@@ -43,3 +43,6 @@ of every session is here.
   from; none where a hypha or a record went unread.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its quest left as it ended.
+- `far-parks-asked.ts`: what a call that seals a hypha says to the
+  sessions parked on it that no wake file here reaches, and which
+  hyphae a call sealed.

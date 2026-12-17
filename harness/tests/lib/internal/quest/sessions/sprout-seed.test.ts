@@ -25,6 +25,28 @@ describe("a sprout's seed", () => {
 		});
 	});
 
+	it("takes the models the person named to its starter, with when they typed each", () => {
+		const named = [{ model: "gemini", at: 1_797_000_000_000 }];
+
+		expect(
+			sproutSeedFrom(seed({ words: "review it", persons_model: named })),
+		).toEqual({
+			words: "review it",
+			named,
+		});
+	});
+
+	it.each([
+		["words", "gemini"],
+		["a sentence for a name", [{ model: "run on any model", at: 5 }]],
+	])("leaves a naming that is %s out alone, the work standing", (_, named) => {
+		expect(
+			sproutSeedFrom(seed({ words: "review it", persons_model: named })),
+		).toEqual({
+			words: "review it",
+		});
+	});
+
 	it("takes a link alone", () => {
 		expect(
 			sproutSeedFrom(seed({ link: "https://github.com/o/r/pull/1" })),

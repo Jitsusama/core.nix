@@ -86,6 +86,7 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+mod said_together;
 pub(crate) mod secret;
 mod sending;
 mod set_aside;
@@ -1685,7 +1686,7 @@ async fn run_paced<S: Store>(
             said!("what a link held back of its ledgers isn't written as it ends: {stopped}");
         }
     }
-    end.say_paths();
+    end.say_paths(true);
     end.say_filed();
     end.tell_filed(true).await;
     let waited = end.leave_waiting();
@@ -3599,7 +3600,7 @@ impl<S: Store> End<S> {
     /// was never told its line reached nobody, so a link dropped
     /// within its minute took a worker's word and left no mark of it.
     fn say_what_is_left(&mut self) {
-        self.say_paths();
+        self.say_paths(true);
         self.say_filed();
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
@@ -6073,7 +6074,7 @@ impl<S: Store> End<S> {
         self.keep_carried()?;
         self.keep_held_back(false);
         self.say_unkept();
-        self.say_paths();
+        self.say_paths(false);
         self.say_filed();
         self.tell_filed(false).await;
         // Those said back and counted are said by the clock too, so a
@@ -6418,39 +6419,6 @@ impl<S: Store> End<S> {
             }
         }
         self.paths.lines += usize::from(named);
-    }
-
-    /// Says in the log whose word of its lines' paths this end took
-    /// since it last said so, and of how many it passed one over
-    /// ([`Self::note_path`]): once a minute, at the keep, and as the
-    /// link ends, left or dropped ([`Self::say_what_is_left`]), or
-    /// one that ended within its minute would take a worker's word
-    /// and say nothing of it.
-    fn say_paths(&mut self) {
-        let Paths {
-            lines,
-            machines,
-            unfit,
-        } = std::mem::take(&mut self.paths);
-        if lines > 0 {
-            let machines: Vec<String> = machines.into_iter().collect();
-            said!(
-                "{} takes {}'s word that {lines} of its lines went on to {} by links it runs \
-                 itself, so none of them is told of as reaching nobody",
-                self.here,
-                self.other,
-                machines.join(", ")
-            );
-        }
-        if unfit > 0 {
-            said!(
-                "{} passes over the path {} named for {unfit} of its lines, each of more than \
-                 {PATH_MOST} machines or holding what is no machine's name, so they are \
-                 judged as lines that named none",
-                self.here,
-                self.other
-            );
-        }
     }
 
     /// Sends what changed in this machine's living sessions since last
@@ -7983,6 +7951,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_one_node;
     mod catch_up_left;
     mod catch_up_week;
     mod chemosense;
