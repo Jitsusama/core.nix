@@ -34,6 +34,8 @@ mod bearing;
 pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod bulk;
+pub use bulk::{BulkAsked, BulkFared, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -66,6 +68,8 @@ pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
 pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
+mod rests;
+pub use rests::{Rest, Rests};
 mod returned;
 pub use returned::{Returned, Unread};
 mod saying;
@@ -73,7 +77,7 @@ pub use saying::Saying;
 mod sprout;
 pub use sprout::{Screen, Sprout};
 mod stands;
-pub use stands::Stands;
+pub use stands::{Stands, StandsOn};
 mod started;
 pub use started::{CutTree, Started};
 mod stay;
@@ -151,6 +155,10 @@ pub enum Request {
     /// something in a session's name asks it, to learn whether that
     /// session is over; a worker socket takes the same line.
     Stands(Vec<String>),
+    /// How each session named stands on the machine named, asked of
+    /// it by this node over the link that reaches it now, once
+    /// ([`StandsOn`]). A node takes it at its own socket alone.
+    StandsOn(StandsOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -277,7 +285,7 @@ pub enum Request {
         /// an ask that can't be read.
         #[serde(
             default,
-            deserialize_with = "asked_by",
+            deserialize_with = "hypha::asked_by",
             skip_serializing_if = "Option::is_none"
         )]
         asked_by: Option<AskedBy>,
@@ -294,6 +302,12 @@ pub enum Request {
     /// own records and watches nothing. A node from before it reads
     /// this as no request.
     Chemosense(Chemosense),
+    /// Send a carried session's scratch parts to a machine by the
+    /// bulk road ([`BulkAsked`]): answered with
+    /// [`Response::BulkFared`] once the send is taken.
+    BulkSend(BulkAsked),
+    /// How each part of such a send fared ([`Response::BulkFared`]).
+    BulkFared(BulkAsked),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -1585,14 +1599,12 @@ pub struct Run {
     /// [`Self::act`], and runs nothing with no commit laid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<Box<crate::run::at_commit::Commit>>,
-}
-
-/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
-/// of a shape this build doesn't read: it is for the log alone, so an
-/// ask is never refused for its shape.
-fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok())
+    /// Whether the code it runs is not the person's own
+    /// ([`crate::run::stranger`]). Written only where it is, and a
+    /// node from before the word reads past it, so it is asked only
+    /// of a machine that says the words such a run goes through.
+    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
+    pub stranger: crate::run::stranger::Whose,
 }
 
 /// The word that asks for a quest's open view ([`Open`]), standing
@@ -2029,6 +2041,9 @@ pub enum Response {
     /// What each machine asked said of its own quests' words
     /// ([`Request::Chemosense`]).
     Chemosense(Chemosensed),
+    /// How each part a node sends of a session fares
+    /// ([`Request::BulkSend`], [`Request::BulkFared`]).
+    BulkFared(BulkFared),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started, boxed so what it says may grow.
@@ -2376,74 +2391,6 @@ impl KeptHold {
     pub const UNKEPT: &'static str = "unkept";
 }
 
-/// Which of the machines a node links itself it would let its link
-/// with rest, as it judges now ([`Request::Rests`]). Nothing rests by
-/// it: it is the judgement, said so it is read before anything acts
-/// on it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rests {
-    /// The whole in a line a person reads.
-    pub says: String,
-    /// What the node weighed of each machine, by the names
-    /// [`Rest::keeps`] says them under. What a node doesn't name here
-    /// it never asked of any machine, so a machine nothing keeps is
-    /// one none of these keeps, and unknown in all else.
-    #[serde(default)]
-    pub weighs: Vec<String>,
-    /// Each machine whose claim the node's own process holds now, in
-    /// the order of their names, as [`Business::linked`] names them.
-    pub machines: Vec<Rest>,
-}
-
-/// A machine a node links itself, and what keeps the node's link
-/// with it from resting.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rest {
-    /// Its name.
-    pub machine: String,
-    /// What keeps its link, each by a name of [`Rest::WEIGHS`], in
-    /// that order; left out where nothing weighed does.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub keeps: Vec<String>,
-    /// Whether its link would rest by all that was weighed: said, and
-    /// never read from `keeps` being left out, so a reader that loses
-    /// a word of `keeps` reads no machine as one to rest. Left out
-    /// where it wouldn't.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub rests: bool,
-    /// How many rooms beside it name it as one their own link stands
-    /// with ([`crate::facts::Machine::stands`]), counting only a
-    /// worker of the node's that the node links itself and hears,
-    /// and whose own link the node keeps for what is on it or as
-    /// ground; left out where none does, and of a machine that is no
-    /// worker of the node's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub named_by: Option<usize>,
-}
-
-impl Rest {
-    /// What this build weighs of a machine before its link would
-    /// rest, by the names [`Rest::keeps`] says them under, in the
-    /// order they are said: `lasting`, it is no worker of the node's;
-    /// `sessions`, the node holds a session there that hasn't ended;
-    /// `parked`, it holds one that ended and stands still; `unheard`,
-    /// the machine's own word of itself isn't fresh; `holds`, its
-    /// node holds a program running or hasn't said; `runs`, its
-    /// harness has a heavy run running or waiting; `untold`, it says
-    /// none of its harness's runs; `leaving`, it declares a leaving
-    /// it means; `tells`, it tells the node of a session on a
-    /// machine the node links none of; `starting`, a start the node
-    /// placed is on its way there; `handed`, a run the node handed
-    /// on runs there; `carries`, a carry the node asked has it in
-    /// hand; `unnamed`, no room beside it names it; `ground`, it is
-    /// one of the few rooms kept linked so that work has somewhere
-    /// to land.
-    pub const WEIGHS: [&'static str; 14] = [
-        "lasting", "sessions", "parked", "unheard", "holds", "runs", "untold", "leaving", "tells",
-        "starting", "handed", "carries", "unnamed", "ground",
-    ];
-}
-
 /// What a node's providers' programs offer, and why any couldn't say.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Offers {
@@ -2468,6 +2415,7 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod bulk;
     mod chemosense;
     mod entries_as;
     mod event;
@@ -3424,44 +3372,5 @@ mod tests {
                  {other}"
             );
         }
-    }
-
-    // Between nodes an act is a run that names no command and says
-    // its act, with who asked it where a node proved a session asks.
-    // A run that is none writes no such key, so a node from before the
-    // word is sent every run as it was. What that node makes of a run
-    // that says its act is shown where a node hears it
-    // (`src/node/tests/acted.rs`), not here.
-    #[test]
-    fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
-        let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
-        let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
-        let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(act),
-            "its act and who asked it are written as said: {written}"
-        );
-        assert_eq!(
-            serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request,
-            "what it writes reads back as the run it was, its act and asker among it"
-        );
-        let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
-        let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(r#""act":{"name":"wake-watcher"}"#),
-            "an act no session was proved to ask says no asker: {written}"
-        );
-        let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
-        let request = serde_json::from_str::<Request>(plain).expect("a run reads");
-        let written = serde_json::to_value(&request).expect("a run writes");
-        assert_eq!(
-            written["Run"].get("act"),
-            None,
-            "a run that is no act writes no such key, as nodes before the word wrote \
-             runs: {written}"
-        );
     }
 }

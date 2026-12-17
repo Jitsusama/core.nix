@@ -1,37 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { kindOf } from "../../../../lib/internal/priority/queue.ts";
-import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 /** A machine told the heavy builders the queue knew before a config told them. */
-const there = { ...BEFORE_TOLD, home: "/home/j" };
+const there = { ...PLACE_TOLD, home: "/home/j" };
 
 describe("the heavy work a shell's quoted words or a merge gate's check runs", () => {
 	it("reads a build a shell runs from its quoted words", () => {
 		for (const build of [
 			// Lean 000039 on #2709: a shell given the build as one quoted word.
-			"bash -c 'tec build //a:b'",
+			"bash -c 'tex build //a:b'",
 			"timeout 600 bash -lc 'cd x && nix build .#y'",
 			'sh -ec "pnpm test"',
 			"/bin/bash -o pipefail -c 'cargo build 2>&1 | tail'",
 			"bash --norc -c 'make -j8'",
-			"sudo -u x bash -c 'tec build //a:b'",
-			"x=$(bash -c 'tec build //a:b')",
-			"bash -c \"sh -c 'tec build //a:b'\"",
-			'bash -c "cd \\"$D\\" && tec build //a:b"',
-			"systemd-run --user --scope -- bash -c 'tec build //a:b'",
-			"cd x; bash -c 'tec build //a:b' > log 2>&1",
+			"sudo -u x bash -c 'tex build //a:b'",
+			"x=$(bash -c 'tex build //a:b')",
+			"bash -c \"sh -c 'tex build //a:b'\"",
+			'bash -c "cd \\"$D\\" && tex build //a:b"',
+			"systemd-run --user --scope -- bash -c 'tex build //a:b'",
+			"cd x; bash -c 'tex build //a:b' > log 2>&1",
 			// Lean 000004 on #2715, C: options after c, shopt's, and $'...'.
 			"sh -ce 'make -j8'",
-			"bash -O globstar -c 'tec build //a:b'",
+			"bash -O globstar -c 'tex build //a:b'",
 			"bash +o history -c 'cargo build'",
-			"bash -c $'cd x\\ntec build //a:b'",
-			"bash -c $'tec build \\'//a:b\\''",
+			"bash -c $'cd x\\ntex build //a:b'",
+			"bash -c $'tex build \\'//a:b\\''",
 			// Round 000001 on #2765, H: past a wrapper the queue doesn't strip.
-			"jobs-broker run -- bash -c 'tec build //a:b'",
-			"/usr/bin/nice sh -c 'tec build //a:b'",
-			"env -C /tmp bash -c 'tec build //a:b'",
-			"watch -n 60 'tec build //a:b'",
-			"flock /tmp/l -c 'tec build //a:b'",
+			"jobs-broker run -- bash -c 'tex build //a:b'",
+			"/usr/bin/nice sh -c 'tex build //a:b'",
+			"env -C /tmp bash -c 'tex build //a:b'",
+			"watch -n 60 'tex build //a:b'",
+			"flock /tmp/l -c 'tex build //a:b'",
 		]) {
 			expect(kindOf(build, there), build).toBe("build");
 		}
@@ -44,7 +44,7 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 			"./main-gate.sh check --there 2ccc277b",
 			"sh merge-gate-main.sh check --there ce785801 > log 2>&1",
 			"timeout 3600 merge-gate.sh check",
-			"gate.sh check //home/dana-okafor",
+			"gate.sh check //holm/dana-okafor",
 			// Lean 000013 on #2715: a name of more words before gate.
 			"./pre-merge-gate.sh check",
 			"harness-merge-gate.sh check --there x",
@@ -55,20 +55,20 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 
 	it("reads a shell's quoted words only where that shell runs here", () => {
 		for (const light of [
-			`echo "bash -c 'tec build //a:b'"`,
-			"echo bash -c 'tec build //a:b'",
-			"nix-offload there --run -- bash -c 'tec build //a:b'",
-			"ssh host bash -c 'tec build //a:b'",
-			"ls # bash -c 'tec build //a:b'",
-			"cat <<'EOF' > x.sh\nbash -c 'tec build //a:b'\nEOF",
-			"bash -c 'echo tec build is slow'",
+			`echo "bash -c 'tex build //a:b'"`,
+			"echo bash -c 'tex build //a:b'",
+			"nix-offload there --run -- bash -c 'tex build //a:b'",
+			"ssh host bash -c 'tex build //a:b'",
+			"ls # bash -c 'tex build //a:b'",
+			"cat <<'EOF' > x.sh\nbash -c 'tex build //a:b'\nEOF",
+			"bash -c 'echo tex build is slow'",
 			"bash -c 'ls -la'",
 			`grep "bash -c 'nix build'" x`,
 			"bash x.sh -c 'nix build'",
 			"bash -O globstar -c 'ls **/x'",
-			"bash -c $'echo tec build'",
-			"jobs-broker run -- ssh host bash -c 'tec build //a:b'",
-			"watch -n 60 'tec query //a/...'",
+			"bash -c $'echo tex build'",
+			"jobs-broker run -- ssh host bash -c 'tex build //a:b'",
+			"watch -n 60 'tex query //a/...'",
 		]) {
 			// Read by the builder these name, or each passes unread.
 			expect(kindOf(light, there), light).toBeUndefined();
@@ -109,11 +109,11 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 		// to it, so the cost grows with the square of their count.
 		const asked = (count: number) =>
 			Array.from({ length: count }, () => "echo sh -c 'a b'").join("; ");
-		expect(kindOf(`${asked(7)}; bash -c 'tec build //a:b'`, there)).toBe(
+		expect(kindOf(`${asked(7)}; bash -c 'tex build //a:b'`, there)).toBe(
 			"build",
 		);
 		expect(
-			kindOf(`${asked(8)}; bash -c 'tec build //a:b'`, there),
+			kindOf(`${asked(8)}; bash -c 'tex build //a:b'`, there),
 		).toBeUndefined();
 	});
 });

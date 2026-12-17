@@ -36,12 +36,25 @@ import {
 	endingOf,
 	lastLineOf,
 } from "../../lib/internal/session/ending.ts";
+import { askIn, needsNothing } from "./asking.ts";
 
 /** Idle runs in a row before the nudging stops. */
 export const MAX_IDLE_RUNS = 3;
 
 /** Nudges in one absence before the nudging stops regardless. */
 export const MAX_NUDGES = 50;
+
+/**
+ * A reply that ended on an ask, with another reply after it before
+ * the session settled: the ask stands though the last text judged
+ * says nothing of it.
+ */
+export interface EarlierAsk {
+	/** That reply's text, whole. */
+	readonly lastText: string;
+	/** When that reply ended, in milliseconds. */
+	readonly endedAt: number;
+}
 
 /** What one run, from prompt to settling, did. */
 export interface RunSummary {
@@ -51,7 +64,37 @@ export interface RunSummary {
 	readonly toolCalls: number;
 	/** Whether its last assistant message was stopped by the person. */
 	readonly aborted: boolean;
+	/**
+	 * When its last assistant message ended, in milliseconds, where
+	 * that message is a reply that ended by itself: one that stopped
+	 * to call no tool and was not cut short.
+	 */
+	readonly repliedAt?: number;
+	/**
+	 * The newest reply before its last that ended on an ask, where no
+	 * reply since took that ask back or asked anew.
+	 */
+	readonly earlierAsk?: EarlierAsk;
+	/**
+	 * Whether a reply before its last took back, or asked in the place
+	 * of, whatever ask stood before this run began.
+	 */
+	readonly askCleared?: boolean;
+	/**
+	 * The newest reply before its last that ended `Blocked:`, where no
+	 * reply since ended `Done:`, `Waiting:` or on another `Blocked:`.
+	 */
+	readonly earlierBlocked?: EarlierAsk;
+	/** As {@link RunSummary.askCleared}, of a `Blocked:` that stood. */
+	readonly blockedCleared?: boolean;
 }
+
+/** A run in which nothing was said or done. */
+export const NOTHING_RUN: RunSummary = {
+	lastText: "",
+	toolCalls: 0,
+	aborted: false,
+};
 
 /** The absence the decision is made in. */
 export interface Absence {
@@ -220,46 +263,159 @@ export function afterRun(
 	};
 }
 
-/** What a run did, read from the messages pi hands `agent_end`. */
-export function summarize(messages: readonly unknown[]): RunSummary {
-	let lastText = "";
-	let toolCalls = 0;
-	let aborted = false;
-	for (const message of messages) {
-		if (
-			typeof message !== "object" ||
-			message === null ||
-			!("role" in message) ||
-			message.role !== "assistant" ||
-			!("content" in message) ||
-			!Array.isArray(message.content)
-		)
-			continue;
-		const texts: string[] = [];
-		for (const part of message.content) {
-			if (typeof part !== "object" || part === null || !("type" in part))
-				continue;
-			if (part.type === "toolCall") toolCalls += 1;
-			if (
-				part.type === "text" &&
-				"text" in part &&
-				typeof part.text === "string"
-			)
-				texts.push(part.text);
-		}
-		lastText = texts.join("\n");
-		aborted = "stopReason" in message && message.stopReason === "aborted";
-	}
-	return { lastText, toolCalls, aborted };
+/**
+ * When an assistant message ended: when its request started and how
+ * long it ran, as pi says both, else `now`. One that says no length,
+ * as an older pi's does, ended no sooner than it started, and a line
+ * its person wrote while it ran is then taken as written after it.
+ */
+function endOf(message: object, now: number): number {
+	const began = "timestamp" in message ? message.timestamp : undefined;
+	const ran = "durationMs" in message ? message.durationMs : undefined;
+	if (typeof began !== "number") return now;
+	return began + (typeof ran === "number" ? ran : 0);
 }
 
-/** Two runs' worth, as one: a run can end more than once before it settles. */
+/** What one assistant message did, or nothing where `message` is none. */
+function said(message: unknown, now: number): RunSummary | undefined {
+	if (
+		typeof message !== "object" ||
+		message === null ||
+		!("role" in message) ||
+		message.role !== "assistant" ||
+		!("content" in message) ||
+		!Array.isArray(message.content)
+	)
+		return undefined;
+	let toolCalls = 0;
+	const texts: string[] = [];
+	for (const part of message.content) {
+		if (typeof part !== "object" || part === null || !("type" in part))
+			continue;
+		if (part.type === "toolCall") toolCalls += 1;
+		if (part.type === "text" && "text" in part && typeof part.text === "string")
+			texts.push(part.text);
+	}
+	const stopped = "stopReason" in message ? message.stopReason : undefined;
+	// Only a reply that stopped by itself ended: words before a tool
+	// call, or cut short by a stop or an error, are no reply's end.
+	const ended = stopped === undefined || stopped === "stop";
+	return {
+		lastText: texts.join("\n"),
+		toolCalls,
+		aborted: stopped === "aborted",
+		...(ended ? { repliedAt: endOf(message, now) } : {}),
+	};
+}
+
+/**
+ * What a run did, read from the messages pi hands `agent_end` at
+ * `now`. A message that waited while a reply was written is taken up
+ * in the same run, so one run can hold several replies: each is
+ * counted as a run's end is ({@link combine}), after what the runs
+ * `before` it in the same settling did. Messages in which nothing was
+ * said leave no last text, as a run that said nothing does.
+ */
+export function summarize(
+	messages: readonly unknown[],
+	now = Date.now(),
+	before?: RunSummary,
+): RunSummary {
+	let run = before;
+	let spoke = false;
+	for (const message of messages) {
+		const one = said(message, now);
+		if (one === undefined) continue;
+		run = run === undefined ? one : combine(run, one);
+		spoke = true;
+	}
+	if (spoke && run !== undefined) return run;
+	return before === undefined ? NOTHING_RUN : combine(before, NOTHING_RUN);
+}
+
+/**
+ * The ask that stands once another reply follows `run`'s last, and
+ * whether that leaves none of what stood before `run`: the one that
+ * last reply ended on; none where it ended saying nothing is left for
+ * its person, as `Done:`, `Waiting:` and `Needs you: nothing` do; and
+ * else the one that stood before it.
+ */
+function askAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
+	const { lastText, repliedAt: endedAt } = run;
+	const kept = { ask: run.earlierAsk, cleared: run.askCleared === true };
+	if (endedAt === undefined) return kept;
+	if (askIn(lastText) !== undefined)
+		return { ask: { lastText, endedAt }, cleared: true };
+	const ending = endingOf(lastText);
+	const nothingLeft = ending === "done" || ending === "waiting";
+	return nothingLeft || needsNothing(lastText) ? { cleared: true } : kept;
+}
+
+/**
+ * As {@link askAfter}, of a `Blocked:`: the one `run`'s last reply
+ * ended on; none where it ended `Done:` or `Waiting:`, which say
+ * nothing is left for its person; and else the one before it, which
+ * no ask and no `Needs you: nothing` ends.
+ */
+function blockedAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
+	const { lastText, repliedAt: endedAt } = run;
+	const ending = endedAt === undefined ? undefined : endingOf(lastText);
+	if (endedAt !== undefined && ending === "blocked")
+		return { ask: { lastText, endedAt }, cleared: true };
+	if (ending !== undefined) return { cleared: true };
+	return { ask: run.earlierBlocked, cleared: run.blockedCleared === true };
+}
+
+/**
+ * Two runs' worth, as one: a run can end more than once before it
+ * settles. The ask `earlier` left standing is kept beside `later`'s
+ * last text, which is all that was judged before 17 December 2026: a
+ * reply that ended `Needs you:` with a reply to a peer after it was
+ * read by nothing. Not where a reply of `later` before its last took
+ * that ask back or asked anew. A `Blocked:` is kept the same way.
+ */
 export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
+	const before = askAfter(earlier);
+	const carried = later.askCleared === true ? undefined : before.ask;
+	const earlierAsk = later.earlierAsk ?? carried;
+	const askCleared = later.askCleared === true || before.cleared;
+	const block = blockedAfter(earlier);
+	const blockedCleared = later.blockedCleared === true || block.cleared;
+	const earlierBlocked =
+		later.earlierBlocked ?? (later.blockedCleared ? undefined : block.ask);
 	return {
 		lastText: later.lastText,
 		toolCalls: earlier.toolCalls + later.toolCalls,
 		aborted: later.aborted,
+		...(later.repliedAt === undefined ? {} : { repliedAt: later.repliedAt }),
+		...(earlierAsk === undefined ? {} : { earlierAsk }),
+		...(askCleared ? { askCleared } : {}),
+		...(earlierBlocked === undefined ? {} : { earlierBlocked }),
+		...(blockedCleared ? { blockedCleared } : {}),
 	};
+}
+
+/**
+ * The ask of an earlier reply that is still to be judged as `run`
+ * settles: nothing where its last reply governs, by ending on an ask,
+ * on `Done:`, `Waiting:` or `Blocked:`, or on `Needs you: nothing`.
+ */
+export function earlierAskOf(run: RunSummary): EarlierAsk | undefined {
+	const last = run.lastText;
+	const governs =
+		endingOf(last) !== undefined ||
+		askIn(last) !== undefined ||
+		needsNothing(last);
+	return governs ? undefined : run.earlierAsk;
+}
+
+/**
+ * The `Blocked:` of an earlier reply that is still to be said as
+ * `run` settles: nothing where its last reply ends `Done:` or
+ * `Waiting:`, which end it, or `Blocked:`, which stands in its place.
+ */
+export function earlierBlockedOf(run: RunSummary): EarlierAsk | undefined {
+	return endingOf(run.lastText) === undefined ? run.earlierBlocked : undefined;
 }
 
 /**

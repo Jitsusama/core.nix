@@ -20,7 +20,10 @@ import { registerGuardian } from "../../lib/guardian/register.ts";
 import { bodyReader } from "../../lib/internal/github/body-files.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { auditPublished, PR_AUDIT_MESSAGE } from "./audit.ts";
-import { councilFirstGuardian } from "./council-first.ts";
+import {
+	councilFirstGuardian,
+	councilFirstRegistration,
+} from "./council-first.ts";
 import { createPrGuardian } from "./review.ts";
 
 export default function prGuardianExtension(pi: ExtensionAPI) {
@@ -28,10 +31,7 @@ export default function prGuardianExtension(pi: ExtensionAPI) {
 	// A refusal needs nobody to read a panel, so it holds headless too.
 	// It goes first, so nobody reviews a description in the panel for a
 	// create this then refuses.
-	registerGuardian(pi, councilFirstGuardian, {
-		declaration: GUARDS.councilFirst,
-		enforceWithoutUI: true,
-	});
+	registerGuardian(pi, councilFirstGuardian, councilFirstRegistration);
 	registerGuardian(pi, createPrGuardian(pi), {
 		declaration: GUARDS.pr,
 		enforceWithoutUI: true,

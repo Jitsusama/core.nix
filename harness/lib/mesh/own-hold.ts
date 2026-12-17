@@ -18,6 +18,14 @@
  * program next exits. So what stands by then is answered, for a caller
  * whose own next step fails to say.
  *
+ * A session that kept a will as it was asked whether it may park
+ * (lib/mesh/own-wake.ts) names its time with the park: its node is
+ * asked itself, the time in the park's own ask, since `mycelium holds
+ * self park` takes no time. Only its node can wake it there, so a time
+ * kept in the session's own files alone would wake nothing. Where that
+ * ask fails the hold is parked as before, with no time: the park is
+ * never the time's to lose.
+ *
  * A session that then quits for good, rather than parks, asks its node
  * to end the hold first (`EndOwn`): an exit after an end was asked is
  * an end, where the mark alone would keep the hold parked with no
@@ -28,7 +36,14 @@
  */
 
 import { messageOf } from "../internal/carry/message.ts";
-import { endOwn, nameAgain, takeBackAgain } from "../internal/reload/laid.ts";
+import {
+	endOwn,
+	nameAgain,
+	parkOwn,
+	takeBackAgain,
+} from "../internal/reload/laid.ts";
+import { flowFolder } from "./own-flow.ts";
+import { willOf } from "./own-wake.ts";
 import { type RunProgram, runProgram } from "./sprout.ts";
 import { workerSocket } from "./worker-socket.ts";
 
@@ -42,14 +57,27 @@ export type OwnPark =
 
 /**
  * Ask this room's node to mark the hold this process runs in parked;
- * nothing where `env` names no worker socket.
+ * nothing where `env` names no worker socket. Given `wakesAt`, the
+ * node is first asked itself to park it until that time, and
+ * mycelium's own word, which names none, only where that fails.
  */
 export async function parkOwnHold(asking: {
 	readonly env: NodeJS.ProcessEnv;
 	readonly cwd: string;
 	readonly run?: RunProgram;
+	readonly wakesAt?: string;
+	readonly park?: typeof parkOwn;
 }): Promise<OwnPark | undefined> {
-	if (workerSocket(asking.env) === undefined) return undefined;
+	const socket = workerSocket(asking.env);
+	if (socket === undefined) return undefined;
+	if (asking.wakesAt !== undefined) {
+		const timed = await (asking.park ?? parkOwn)(
+			socket,
+			asking.wakesAt,
+			PARK_OWN_PATIENCE_MS,
+		);
+		if (timed.ok) return { marked: true };
+	}
 	const ran = await (asking.run ?? runProgram)(
 		"mycelium",
 		["holds", "self", "park"],
@@ -109,6 +137,27 @@ export interface KeepingOwnHold {
 	readonly name?: typeof nameAgain;
 	readonly takeBack?: typeof takeBackAgain;
 	readonly run?: RunProgram;
+	/** The time a session's will names; its own kept one unless given. */
+	readonly will?: (session: string) => string | undefined;
+	readonly park?: typeof parkOwn;
+}
+
+/** The time the will `session` kept on this machine names, if any. */
+function ownWill(session: string): string | undefined {
+	return willOf(flowFolder(), session)?.wakes_at;
+}
+
+/** The time the session `command` starts named to be woken at. */
+function namedTime(keeping: KeepingOwnHold): string | undefined {
+	const at = keeping.command.indexOf("--session");
+	const session = at < 0 ? undefined : keeping.command[at + 1];
+	if (session === undefined) return undefined;
+	try {
+		return (keeping.will ?? ownWill)(session);
+	} catch {
+		// A will that can't be read names no time, and the park goes on.
+		return undefined;
+	}
 }
 
 /**
@@ -131,7 +180,11 @@ export async function keepOwnHold(
 	}
 	let why: string;
 	try {
-		const parked = await parkOwnHold(keeping);
+		const wakesAt = namedTime(keeping);
+		const parked = await parkOwnHold({
+			...keeping,
+			...(wakesAt === undefined ? {} : { wakesAt }),
+		});
 		if (parked?.marked === true) return HELD_FOR_WAKE;
 		why = parked?.why ?? "its node has no worker socket to ask through";
 	} catch (error) {

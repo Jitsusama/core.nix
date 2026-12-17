@@ -529,6 +529,64 @@ describe("workspace funnel", () => {
 		expect(verdict).toBeUndefined();
 	});
 
+	describe("where temporary folders lie apart from the scratches", () => {
+		const judged: (
+			state: ReturnType<typeof buildState>,
+			tool: string,
+			input: Record<string, unknown>,
+			cwd: string,
+			options: { tempRoots?: string[]; tempsRoot: string },
+		) => ReturnType<typeof enforceQuest> = enforceQuest;
+
+		it("lets a write in the quest's temporary folder through, as in its scratch", async () => {
+			const state = buildState();
+			await createQuestWithPlan(state);
+			await handle(state, fakePi(), fakeCtx(repoRoot), { action: "build" });
+			const tempsRoot = join(tmpRoot, "quest-temp");
+			const linkRoot = join(tmpRoot, "t");
+			mkdirSync(linkRoot);
+			const dir = questTempDir(
+				defaultWorkspaceRoot(),
+				state.questId,
+				linkRoot,
+				undefined,
+				undefined,
+				tempsRoot,
+			);
+
+			for (const path of [
+				join(dir ?? "", "run.log"),
+				join(tempsRoot, state.questId ?? "", "run.log"),
+			]) {
+				expect(
+					await judged(state, "write", { path }, repoRoot, {
+						tempRoots: [linkRoot],
+						tempsRoot,
+					}),
+					path,
+				).toBeUndefined();
+			}
+		});
+
+		it("names that folder to a write in system temp", async () => {
+			const state = buildState();
+			await createQuestWithPlan(state);
+			const tempsRoot = join(tmpRoot, "quest-temp");
+
+			const verdict = await judged(
+				state,
+				"write",
+				{ path: "/tmp/draft-repro.log" },
+				repoRoot,
+				{ tempsRoot },
+			);
+
+			expect(verdict).toMatchObject({ block: true });
+			expect(verdict?.reason).toContain(join(tempsRoot, state.questId ?? ""));
+			expect(verdict?.reason).not.toContain(join(workspaceOf(state), "tmp"));
+		});
+	});
+
 	it("funnels system temp in draft too", async () => {
 		const state = buildState();
 		await createQuestWithPlan(state);

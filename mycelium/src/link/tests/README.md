@@ -213,6 +213,13 @@ module:
   of reach a shorter while though dropped longer ago, or the very
   machine the stub names. Each word so refused lands once the word
   in its way goes.
+- `let_go_told.rs`: a worker's line that waited here for its
+  sender's presence and was let go, as its time ran out, as the
+  oldest behind more than may wait, or by its machine's watch once
+  its link ended and none came. Whoever answers to the name it was
+  signed with is told which line, by which machine, why, and a way
+  that works, in a finding that goes to the worker once a session of
+  its says it is reached by that name.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
   tests and in those of the files beside `../mod.rs`, the record

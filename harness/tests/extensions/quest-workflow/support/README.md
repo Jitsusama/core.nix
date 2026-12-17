@@ -16,3 +16,7 @@ rows it raises heard as their launcher hears them.
 merged change has reached share: a fresh quests root and a folder of
 sockets around each test, and a node a case starts that says what the
 machine kestrel is built from.
+
+`listed-hypha.ts` is what the tests that read who still works on which
+hypha share: a hypha written to disk as its README lists its sessions
+and its trees.
