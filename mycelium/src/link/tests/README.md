@@ -426,8 +426,9 @@ module:
   where a run says it is theirs, and the words this machine's node
   reads, which gain none. And an ask answered no because its asker
   is a worker, counted in this machine's own folder by what was
-  asked, its answer as it was, and a start refused where gates are
-  answered by why it was. A sprout of a machine only declared
+  asked, its answer as it was, a start refused where gates are
+  answered by why it was, and a run refused a worker for its input
+  or its folder. A sprout of a machine only declared
   a worker is refused as each start of one no key proved.
   `refused_roads/` holds a run one of the person's machines asks
   another: handed to the node over a link a key proved or this
