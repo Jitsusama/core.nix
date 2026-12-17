@@ -7913,6 +7913,7 @@ mod tests {
     mod parks_ended;
     mod person_ends;
     mod read_as_here;
+    mod refusals_counted;
     mod refused_ids;
     mod refused_roads;
     mod regrows;
@@ -18277,11 +18278,7 @@ mod tests {
         let twice: Vec<Frame> = stubs().chain(stubs()).chain([present("kest01")]).collect();
         says(&mut far_writing, &opens_saying("kestrel", twice)).await;
         until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
-        assert_eq!(
-            said_times("refused tern"),
-            REMEMBERED,
-            "each it remembers is said once, and those past them not at all"
-        );
+        assert_eq!(said_times("refused tern"), 4, "only the first few whole");
 
         far_writing.shutdown().await.expect("shut");
         drop((far_writing, far_reading));
@@ -18388,7 +18385,7 @@ mod tests {
                 .put_presence(&named(n), "tern", &relayed)
                 .expect("tern's word of it, as another machine's");
         }
-        let (_skiff_end, _far_reading, mut far_writing) =
+        let (_skiff_end, far_reading, mut far_writing) =
             skiff_over(skiff.clone(), |connection| connection, None);
         let first = (0..=REMEMBERED).map(|n| stub_of_terns(&named(n)));
         let ends = (0..REMEMBERED).map(|n| Frame::Ended { session: named(n) });
@@ -18400,14 +18397,17 @@ mod tests {
             .collect();
         says(&mut far_writing, &opens_saying("kestrel", said)).await;
         until(&skiff, |store| lives_on(store, "kest01", "kestrel")).await;
-        for n in after() {
-            let refused = format!("refused {} from kestrel", named(n));
-            assert_eq!(
-                said_times(&refused),
-                1,
-                "one said after their ends is said: {refused}"
-            );
-        }
+        let again = after().map(|n| stub_of_terns(&named(n)));
+        let again: Vec<Frame> = again.chain([present("kest02")]).collect();
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| lives_on(store, "kest02", "kestrel")).await;
+        far_writing.shutdown().await.expect("shut");
+        drop((far_writing, far_reading));
+        let ended = said_holding("link ended having said").await;
+        assert!(
+            ended.contains("said 4 more presences"),
+            "the one past those it remembers and each of the three said again: {ended}"
+        );
     }
 
     // Held back behind tern's own word, kestrel's stub of tern's session

@@ -53,7 +53,8 @@ mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
 pub use hypha::{
-    AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece, Shares, Taken, TakenUp,
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaFrom, HyphaPiece, Kept, Piece, Shares, Taken,
+    TakenUp,
 };
 mod joined;
 pub use joined::{Afar, Joined};
@@ -94,7 +95,7 @@ pub use sprout::{Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod start;
-pub use start::Start;
+pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
 pub use started::{CutTree, NOTHING_STARTED, Started, nothing_started};
 mod stay;
@@ -283,8 +284,7 @@ pub enum Request {
     /// [`Response::Guarded`].
     Guarded {},
     /// The hyphae this node took up from the workers that began
-    /// them, for a reader that tells one left behind on a worker
-    /// from live work: answered with [`Response::TakenUp`].
+    /// them: answered with [`Response::TakenUp`].
     TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
@@ -1126,26 +1126,6 @@ impl<'de> serde::de::Visitor<'de> for Said {
     }
 }
 
-/// The longest title a start may name, in characters, so a cell's name
-/// fits a line of the map.
-pub const TITLE_LONGEST: usize = 120;
-
-/// Why `title` can't name a start's cell, if it can't: it is empty, longer
-/// than [`TITLE_LONGEST`] characters, or holds a control character, a line
-/// break among them, which would break the map's one line per cell.
-#[must_use]
-pub fn title_refused(title: &str) -> Option<String> {
-    if title.trim().is_empty() {
-        Some("a title says something".to_owned())
-    } else if title.chars().count() > TITLE_LONGEST {
-        Some(format!("a title is at most {TITLE_LONGEST} characters"))
-    } else if title.chars().any(char::is_control) {
-        Some("a title is one line, with no control characters".to_owned())
-    } else {
-        None
-    }
-}
-
 /// Who asks a carry the person didn't: a program on the machine that
 /// made a room, by the unit it runs in, and why it asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1431,6 +1411,10 @@ pub enum Response {
     /// The quest's record asked for, with the document asked for of it if
     /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
+    /// The same as a machine beside the node answered it, written under
+    /// the same name and never read back ([`HyphaFrom`]).
+    #[serde(rename = "Hypha", skip_deserializing)]
+    HyphaFrom(Box<HyphaFrom>),
     /// What each machine asked said of its own quests' words
     /// ([`Request::Chemosense`]).
     Chemosense(Chemosensed),
@@ -1703,6 +1687,7 @@ mod tests {
     mod sprouts;
     mod starts;
     mod steer;
+    mod taken_up;
     mod takes;
     mod watch;
 }

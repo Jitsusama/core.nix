@@ -53,7 +53,7 @@ none where it had nothing to do.
 Usage:
   pi-carry QUEST --to MACHINE
   pi-carry arrive QUEST --from MACHINE --session ID
-      [--by ADDRESS --why REASON]
+      [--by ADDRESS --why REASON] [--say where,fence]
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID
@@ -71,7 +71,9 @@ Forms:
            holds into the hypha's handover, on the machine it leaves
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
-           carried it and why
+           carried it and why; --say has one that came whole
+           print what where and fence print as its last lines,
+           one for each word asked, empty where one says nothing
   where    print the folder the arrived session starts in
   fence    print what PI_SANDBOX the arrived session starts under
   settle   let go of the trees a confirmed carry left here

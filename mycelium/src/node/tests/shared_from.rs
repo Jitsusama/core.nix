@@ -3,7 +3,8 @@
 //! copy. Its share step would refuse it once the session had been
 //! told, had carried its work into the handover and had ended, so
 //! it is refused as it is judged, with nothing kept and nobody told,
-//! on the worker socket and on the node's own alike.
+//! on the worker socket and on the node's own alike, and a carry the
+//! person asks with it.
 //!
 //! Each case asks where code from before the refusal ends too: of a
 //! machine beside that no link reaches, which is carried no session,
@@ -184,4 +185,65 @@ async fn a_carry_asked_on_the_nodes_own_socket_is_refused_the_same_before_it_is_
         "nothing refused reaches its session"
     );
     assert!(!kept.exists(), "and nothing refused is kept as carried");
+}
+
+// A carry the person asks is told by the node and made by the
+// command's own steps, so no judge of a carry the node makes is
+// asked of it. That command asks whether the quest's record waits
+// and never whether it has a folder, so the session told ended and
+// the share then found nothing here.
+#[tokio::test]
+async fn a_carry_the_person_asks_of_a_quest_with_no_folder_here_is_refused_before_it_is_told() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let places = dir.path().join("places");
+    let sharing = Places {
+        quests: places.join("quests"),
+        scratch: places.join("scratch"),
+        home: places.join("home"),
+        state: places.join("state"),
+    };
+    let record = sharing.record("QEST-20261115-HARBOR");
+    let (_stop, _node, _client) = harbour_sharing(
+        &Memory::default(),
+        &socket,
+        (&orchestrations(), &[]),
+        ("strict", STRICT),
+        Some(sharing),
+    )
+    .await;
+    keeps_no_folder(&record);
+    let inbox = inboxes(&socket).join("HARBOR");
+    let kept = socket.with_file_name("carries.jsonl");
+    // Asked though its quest shows no realm, the person's own word,
+    // so the judge of what leaves refuses nothing of it.
+    let carry = || {
+        let mut typed = json!({"act": "carry", "to": "tern", "from": "person"});
+        typed["though_unshown"] = json!(true);
+        ask(socket.clone(), Request::Steer(Tell::to("harbor", typed)))
+    };
+    asks_as_the_person(&socket);
+    assert_eq!(
+        carry().await,
+        Err(
+            "skiff keeps no folder of QEST-20261115-HARBOR, so a carry would end HARBOR and \
+             share nothing; none is made. Share the hypha with skiff from a machine that \
+             keeps it, then ask again"
+                .to_owned()
+        ),
+        "refused in the sentence a session's own carry is refused in"
+    );
+    assert_eq!(
+        held_in(&inbox),
+        Vec::<Value>::new(),
+        "its session is told nothing, so it stands"
+    );
+    assert!(!kept.exists(), "and nothing is kept as the person's carry");
+    fs::create_dir_all(&record).expect("its folder is made");
+    let told = carry().await;
+    assert!(
+        matches!(told, Ok(Response::Steered { .. })),
+        "with the folder here the same carry is told: {told:?}"
+    );
+    assert_eq!(held_in(&inbox).len(), 1, "and its session is told it once");
 }

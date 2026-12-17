@@ -24,10 +24,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { createEventBus, type EventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	replaceInPlace,
-	restartEnvironment,
-} from "../../../extensions/park-workflow/restart.ts";
+import { restartEnvironment } from "../../../extensions/park-workflow/restart.ts";
 import {
 	judgedEntry,
 	KEPT_BY_LINE,
@@ -45,6 +42,7 @@ import {
 	type WatchOptions,
 	watch,
 } from "../../../extensions/park-workflow/watch.ts";
+import { replaceInPlace } from "../../../lib/internal/process/replace-in-place.ts";
 import { RUN_UNDER_WAY } from "../../../lib/internal/session/free.ts";
 import {
 	awakePath,

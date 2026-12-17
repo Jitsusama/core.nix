@@ -173,7 +173,7 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			trunk: Type.Optional(
 				Type.String({
 					description:
-						"For restack, sync and tidy: what the bottom of the stack sits on. Required for a restack, which replays every tracked branch, so a guessed base rewrites all of them onto the wrong thing.",
+						"For restack, sync and tidy: what the bottom of the stack sits on. Required for a restack, which replays every tracked branch, so a guessed base rewrites all of them onto the wrong thing. For rebase: what trunk is, in a tree with no remote trunk to judge the branch's own commits by.",
 				}),
 			),
 			order: Type.Optional(

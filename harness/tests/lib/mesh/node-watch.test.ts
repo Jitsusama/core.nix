@@ -10,7 +10,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FeedEvents } from "../../../lib/internal/files/folder-mirror.ts";
+import type { FeedEvents } from "../../../lib/internal/files/mirrored-files.ts";
 import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	linesOf,
