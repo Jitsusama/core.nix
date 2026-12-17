@@ -54,7 +54,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import {
-	cellBegun,
+	cellStarted,
 	haltOf,
 	heldOf,
 	painOf,
@@ -187,7 +187,11 @@ function canPut(pi: ExtensionAPI): boolean {
 /** The words a put's call sent, by the fields either tool sends them in. */
 function sentWords(input: unknown): string {
 	if (!isRecord(input)) return "";
-	return [input.text, input.about, input.words]
+	// The mesh carries what a send is about only for a need.
+	const toNeed =
+		typeof input.to === "string" &&
+		input.to.split(",").some((one) => one.trim() === "need");
+	return [input.text, toNeed ? input.about : undefined, input.words]
 		.filter((one): one is string => typeof one === "string")
 		.join("\n");
 }
@@ -402,12 +406,12 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			then(() => putKept(held.sign, put));
 			return undefined;
 		}
-		// A need the mesh began a cell for was put, to that cell, though the
-		// mesh gives its answer as an error since no live cell was sent it.
-		// Any other send that was refused put nothing, and is read as a pain.
-		const begun = cellBegun(sent);
-		if (!begun && (event.isError || painOf(sent))) return undefined;
-		const put = { at, session, to: begun ? [] : reachedBy(event.details) };
+		// A need the mesh started a cell for was put, to that cell, though
+		// the mesh gives its answer as an error since no live cell was sent
+		// it. Any other send that went nowhere put nothing.
+		const started = cellStarted(sent);
+		if (!started && (event.isError || painOf(sent))) return undefined;
+		const put = { at, session, to: started ? [] : reachedBy(event.details) };
 		for (const sign of new Set(signs)) then(() => putKept(sign, put));
 		return undefined;
 	});

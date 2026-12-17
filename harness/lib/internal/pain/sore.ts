@@ -235,16 +235,26 @@ function tellingOf(value: unknown): Telling | undefined {
 	return { at, session, ...(back === true && { back }) };
 }
 
-/** Whether `value` reads as a hypha's tag or a cell's address. */
+/** Whether `value` reads as a hypha's tag. */
 function tagged(value: unknown): value is string {
 	return typeof value === "string" && /^[A-Z0-9]{6}$/u.test(value);
 }
 
-/** The send a mark says put its pain, or nothing where it says none. */
+/** Whether `value` reads as a cell's address: a hypha's six or a session's eight. */
+function addressed(value: unknown): value is string {
+	return typeof value === "string" && /^[A-Za-z0-9]{6,8}$/u.test(value);
+}
+
+/**
+ * The send a mark says put its pain, or nothing where it says none.
+ * One that names a holding hypha by no tag is read as no put at all:
+ * counted as put, it would give the day minutes that measure nothing.
+ */
 function putOf(value: unknown): Mark["put"] {
 	if (!isRecord(value)) return undefined;
 	const { at, session, to, held, cell } = value;
 	if (typeof at !== "string" || typeof session !== "string") return undefined;
+	if (held !== undefined && !tagged(held)) return undefined;
 	const reached = Array.isArray(to)
 		? to.filter((one): one is string => typeof one === "string")
 		: [];
@@ -252,7 +262,7 @@ function putOf(value: unknown): Mark["put"] {
 		at,
 		session,
 		to: reached,
-		...(tagged(held) && { held, ...(tagged(cell) && { cell }) }),
+		...(tagged(held) && { held, ...(addressed(cell) && { cell }) }),
 	};
 }
 

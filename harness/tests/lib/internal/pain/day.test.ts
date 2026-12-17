@@ -240,6 +240,23 @@ describe("a day of a machine's pains", () => {
 		expect(day?.found[0]?.heldBy, "the cell on it").toBeUndefined();
 	});
 
+	it("reads a mark that names a holding hypha by no tag as neither held nor put", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+			held: "a hypha",
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day, "the day's sums").toMatchObject({ put: 0, held: 0 });
+		expect(day?.medianMinutes, "the day's median").toBeUndefined();
+	});
+
 	it("counts what a program said of itself apart from any session", async () => {
 		await keepPain(folder(), pain(1));
 		for (const hoursAgo of [4, 3, 2, 1, 0]) {

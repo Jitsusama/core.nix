@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	cellBegun,
+	cellStarted,
 	type EndedCall,
 	haltOf,
 	heldOf,
@@ -292,20 +292,39 @@ describe("what a finished call comes to", () => {
 		});
 	});
 
-	it("leaves a need the mesh began a cell for, or found one begun for its words", () => {
-		const begun =
-			"Not sent to a live cell: no word of its about is one any cell works on. So a cell was started for it, with nobody's word: a lane of its own on tern, held there as lane-1.";
-		const before =
-			"Not sent to a live cell: no word of its about is one any cell works on. A cell was started for these words 4 min ago, for a need of 0CD34E's, a lane on tern held there as lane-1, so no second was started.";
+	it("reads a cell named by its session's eight as well as by a hypha's six", () => {
+		const eight =
+			"Not sent: 0CD34E, dc1dc38c said it is no work of theirs, as many as a need is sent on past. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and DC1DC38C, 0EF56G are on it now.";
 
-		expect(cellBegun(errored("mesh_send", begun)), "a cell begun").toBe(true);
-		expect(cellBegun(errored("mesh_send", before)), "one begun before").toBe(
+		expect(heldOf(errored("mesh_send", eight))).toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+			cell: "DC1DC38C",
+		});
+	});
+
+	it("takes as put a need the mesh started a cell for, and as no pain any it answered with a cell of its own", () => {
+		const why =
+			"Not sent to a live cell: no word of its about is one any cell works on.";
+		const started = `${why} So a cell was started for it, with nobody's word: a lane of its own on tern, held there as lane-1.`;
+		// The mesh's other answers of a cell: each says when to ask again.
+		const others = [
+			`${why} So a cell was asked for it, with nobody's word, and may have started: the start timed out. If it stands, it answers 0AB12C on the mesh.`,
+			`${why} A cell was started for these words 4 min ago, for a need of 0CD34E's, a lane on tern held there as lane-1, so no second was started. Once it is on the mesh, this need asked again reaches it.`,
+			`${why} A cell was asked for these words 4 min ago, for a need of 0CD34E's, and may have started, so no second was asked for. If none answers within the hour, ask again then.`,
+			`${why} A cell is being asked for these words now, for a need of 0CD34E's put 2 min ago, so no second was asked for. Ask again in a few minutes.`,
+		];
+
+		expect(cellStarted(errored("mesh_send", started)), "a cell started").toBe(
 			true,
 		);
-		expect(painOf(errored("mesh_send", begun)), "its pain").toBeUndefined();
-		expect(painOf(errored("mesh_send", before)), "its pain").toBeUndefined();
+		expect(painOf(errored("mesh_send", started)), "its pain").toBeUndefined();
+		for (const other of others) {
+			expect(cellStarted(errored("mesh_send", other)), other).toBe(false);
+			expect(painOf(errored("mesh_send", other)), other).toBeUndefined();
+		}
 		expect(
-			cellBegun(errored("mesh_sprout", begun)),
+			cellStarted(errored("mesh_sprout", started)),
 			"another tool's answer",
 		).toBe(false);
 	});
@@ -324,6 +343,10 @@ describe("what a finished call comes to", () => {
 			"Not sent: this peer works on hypha 0AB12C, which holds pain-393f04e717 already, and no live cell is on it.";
 		const unsaid =
 			"Not sent: hypha 0AB12C holds pain-393f04e717 already. Ask its cell.";
+		// A refusal that carries the sender's own input where the mesh's
+		// word of why no cell was started would stand.
+		const echoed =
+			"Not sent: this realm's node has no flow to x. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it, so nothing sent here reaches it.";
 
 		expect(heldOf(errored("mesh_send", lost)), "a send lost").toBeUndefined();
 		expect(painOf(errored("mesh_send", lost))?.kind, "a send lost").toBe(
@@ -352,6 +375,10 @@ describe("what a finished call comes to", () => {
 		expect(
 			heldOf(errored("mesh_send", unsaid)),
 			"no word of whether a cell is on it",
+		).toBeUndefined();
+		expect(
+			heldOf(errored("mesh_send", echoed)),
+			"the sender's own input echoed",
 		).toBeUndefined();
 	});
 });

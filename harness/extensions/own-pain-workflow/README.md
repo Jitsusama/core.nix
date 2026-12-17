@@ -188,9 +188,12 @@ what became of the finding:
 
 - **put**: a session the pain was told to sent a message, or started
   a cell, whose words hold the signature. Nothing more is said of the
-  pain for a week. A need the mesh began a cell for is a put too: its
-  answer opens «Not sent to a live cell» and comes as an error, and
-  the need is held by the cell begun. A send of a session never told
+  pain for a week. A need the mesh started a cell for is a put too:
+  its answer opens «Not sent to a live cell», says «So a cell was
+  started for it» and comes as an error, and the need is held by that
+  cell. Where such an answer says a cell may have started, or was
+  asked for by another need of the same words, nothing is put and no
+  pain is counted: the answer says when to ask again. A send of a session never told
   is no put: cells name a pain to each other in talk of it, and the
   first pain to go sore on a machine read as put for that. Known
   wrong: a told session
@@ -273,7 +276,9 @@ send; on a machine whose mesh is from before that answer, the need
 still reaches the cell that holds it. A held pain is quiet for its
 week whether or not the hypha's mend held, and whether or not a cell
 is on the hypha: one sore again after its hypha ended is said apart
-in the day and told to nobody. The mesh reads the first signature of
+in the day and told to nobody. A hypha holds a pain by its summary's
+words alone, so a cell that lists a pain's signature there for any
+reason is answered as its holder to every machine. The mesh reads the first signature of
 a need, so a second pain named in the same need is neither held nor
 put, and its telling runs out. A harness from before this reads a
 held mark as put to a cell. A need is routed by the words
