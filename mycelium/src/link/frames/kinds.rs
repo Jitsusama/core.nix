@@ -415,6 +415,20 @@ pub enum Frame {
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
     },
+    /// Ask the other end what each of `sessions` uses on its
+    /// machine, by its id, as its node says it of its own holds
+    /// ([`crate::wire::Request::UsesOn`], named that machine):
+    /// answered by [`Frame::Started`] with
+    /// [`crate::wire::Response::Uses`]. It changes nothing there,
+    /// and is sent only when a socket's asker asks. An end hands it
+    /// to its node as it hands an ask how sessions stand
+    /// ([`Frame::Stands`]).
+    Uses {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The sessions asked of, each by its id.
+        sessions: Vec<String>,
+    },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by

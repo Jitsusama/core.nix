@@ -148,6 +148,9 @@ enum Carried {
     Stands {
         sessions: Vec<String>,
     },
+    Uses {
+        sessions: Vec<String>,
+    },
     Stops(crate::stop_kept::Act),
     StartsOf(crate::wire::StartsAct),
     Carry {
@@ -213,6 +216,7 @@ impl Carried {
             Asked::Regrow { session, by, asker } => Self::Regrow { session, by, asker },
             Asked::Weigh { start } => Self::Weigh { start },
             Asked::Stands { sessions } => Self::Stands { sessions },
+            Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -285,6 +289,7 @@ impl Carried {
             Self::Regrow { session, by, asker } => Asked::Regrow { session, by, asker },
             Self::Weigh { start } => Asked::Weigh { start },
             Self::Stands { sessions } => Asked::Stands { sessions },
+            Self::Uses { sessions } => Asked::Uses { sessions },
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

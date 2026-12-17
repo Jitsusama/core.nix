@@ -86,6 +86,17 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Takes `frame`, an ask of this machine's sessions by their ids:
+    /// how they stand here ([`Self::stands`]) or what they use
+    /// ([`Self::uses`]).
+    pub(super) fn of_its_sessions(&mut self, frame: Frame) {
+        match frame {
+            Frame::Stands { ask, sessions } => self.stands(ask, sessions),
+            Frame::Uses { ask, sessions } => self.uses(ask, sessions),
+            _ => {}
+        }
+    }
+
     /// Hands the other end's ask, numbered `ask`, how each of
     /// `sessions` stands here, to this machine's node, and answers
     /// what the node says.

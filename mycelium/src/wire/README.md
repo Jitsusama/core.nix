@@ -75,6 +75,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
 - `ran.rs`: what a run says as it goes.
+- `uses.rs`: the ask a node takes what sessions use on a machine
+  it names, and the openings its refusals are told apart by, which
+  a reader's own copy is held to.
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
   is answered.

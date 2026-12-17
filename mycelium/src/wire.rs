@@ -112,6 +112,8 @@ mod unattended;
 pub use unattended::Unattended;
 mod unbegun;
 pub use unbegun::Unbegun;
+pub mod uses;
+pub use uses::UsesOn;
 mod watch;
 pub use watch::Watch;
 mod words;
@@ -175,6 +177,9 @@ pub enum Request {
     /// it by this node over the link that reaches it now, once
     /// ([`StandsOn`]). A node takes it at its own socket alone.
     StandsOn(StandsOn),
+    /// What each session named uses on the machine named, asked of
+    /// it as [`Request::StandsOn`] is, at a node's own socket alone.
+    UsesOn(UsesOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -800,6 +805,10 @@ pub enum Request {
         /// is handed none.
         #[serde(default)]
         stands: bool,
+        /// Whether the link carries a node's ask what sessions use on
+        /// the machine it reaches; a link that doesn't say is handed none.
+        #[serde(default)]
+        uses: bool,
         /// Whether the link carries a node's ask that a stop's record
         /// be kept or dropped ([`Request::Stops`]), which one older
         /// than that can't read; a link that doesn't say is handed
@@ -1390,6 +1399,9 @@ pub enum Response {
     /// How each session asked of stands here, by its id
     /// ([`Request::Stands`]).
     Stands(BTreeMap<String, Stands>),
+    /// What each session asked of uses, by its id; one its machine
+    /// says none of is left out ([`Request::UsesOn`]).
+    Uses(BTreeMap<String, crate::hold::uses::Uses>),
     /// What the node's providers offer.
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).

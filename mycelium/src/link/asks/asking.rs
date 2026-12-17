@@ -324,6 +324,7 @@ impl<S: Store> End<S> {
             Asked::Regrow { session, by, asker } => regrows::asks(id, session, by, asker),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
+            Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

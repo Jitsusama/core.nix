@@ -245,6 +245,8 @@ pub(super) enum Asked {
     Weigh { start: Box<Start> },
     /// Say how each of `sessions` stands there, by its id.
     Stands { sessions: Vec<String> },
+    /// Say what each of `sessions` uses there, by its id.
+    Uses { sessions: Vec<String> },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

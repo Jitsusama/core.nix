@@ -3234,8 +3234,8 @@ struct End<S: Store> {
     /// said while its link stands ([`Self::weigh`]).
     weigh_refused: u8,
     /// The reasons this end has said in its log that it refused an
-    /// ask how sessions stand, each a bit, so each is said once
-    /// while its link stands ([`Self::stands`]).
+    /// ask how sessions stand or what they use, each a bit, so each
+    /// is said once while its link stands ([`Self::stands`]).
     stands_refused: u8,
     /// The reasons this end has said in its log that it refused a
     /// secret's value, each a bit, as those above
@@ -4123,7 +4123,7 @@ impl<S: Store> End<S> {
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
             asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
-            Frame::Stands { ask, sessions } => self.stands(ask, sessions),
+            of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4348,10 +4348,10 @@ impl<S: Store> End<S> {
             // And an arrival to weigh is judged as it's answered
             // ([`Self::weigh`]), as the arrival itself would be.
             | Frame::Unbegun { .. } | Frame::Weigh { .. }
-            // Judged as it's answered ([`Self::stands`]), by what
-            // proved the link: how a session stands here is said to
-            // a machine that is the one it says.
-            | Frame::Stands { .. }
+            // Judged as they're answered ([`Self::stands`], [`Self::uses`]),
+            // by what proved the link: how a session stands here, and
+            // what it uses, is said to a machine that is the one it says.
+            | Frame::Stands { .. } | Frame::Uses { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
