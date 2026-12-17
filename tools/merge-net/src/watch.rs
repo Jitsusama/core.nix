@@ -1700,8 +1700,9 @@ pub fn round_beside(
             // stands now: a settle can make one after its test was
             // heard, and the holds the round began with missed it.
             // A count over its figure alone fails no round (`over.rs`),
-            // but where a hold stands on its check already.
-            Outcome::Failed if !on_hold(test) && over::stood(state, (&base, &head), test) => {}
+            // but where a hold stands on its check, read as it stands
+            // now: its own search may have made one meanwhile.
+            Outcome::Failed if over::stood(state, (&base, &head), test) => {}
             Outcome::Failed => {
                 failed = true;
                 failed_twice(state, settler, test, &head)?;
