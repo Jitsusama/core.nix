@@ -90,6 +90,28 @@ impl<S: Store> End<S> {
         ids
     }
 
+    /// Holds, as the link ends, what its first catch-up would have
+    /// taken from before its reach ([`Self::owed_from_before`]),
+    /// where no catch-up of its own took it: each as a word the
+    /// link after is handed ([`HeldBack::hand_on`]), named in the
+    /// record this one leaves. The first link to a worker marks its
+    /// machine linked as it is let in, so the link after one that
+    /// ended before its catch-up reaches ten minutes back and reads
+    /// no two hours: unnamed, what a session come to live there is
+    /// owed was sent it by no link. Only an end that leaves in
+    /// order keeps them, as it does all it holds.
+    ///
+    /// [`HeldBack::hand_on`]: crate::link::messages::sent::held_back::HeldBack::hand_on
+    pub(super) fn hand_on_what_is_owed(&mut self) {
+        let Some(from) = self.held_back.take_first_from() else {
+            return;
+        };
+        let owed = self.owed_from_before(from.max(self.has.reads_from()));
+        for id in self.lines_that_cross(owed) {
+            self.held_back.hand_on(id);
+        }
+    }
+
     /// `ids` where a line may cross this link, and none where the
     /// other end is the machine that keeps copies ([`copies`]): the
     /// writer would hold each back, so none is judged for it, noted

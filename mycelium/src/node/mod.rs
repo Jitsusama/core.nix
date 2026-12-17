@@ -140,6 +140,8 @@ mod passes;
 use passes::accept_passes;
 mod feeding;
 mod fences;
+mod forage_cells;
+use forage_cells::forage_cells;
 mod formed;
 pub use formed::Formed;
 pub(crate) mod document;
@@ -211,6 +213,7 @@ pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_behind;
 mod start_unread;
+mod starter_ends;
 mod steer_surface;
 use start_unread::start_taken;
 mod start_refused;
@@ -1944,7 +1947,7 @@ fn shown_since() -> jiff::Timestamp {
 /// disk as the asker sees it where `processes` shows it: the asker's
 /// process and its start ticks as it connected. Where that can't be
 /// read, the person's ask is judged on this disk from where it says it
-/// is, and an agent's is refused, since its view is the bound. What the
+/// is, and an agent's on no disk ([`sprouted::unseen`]). What the
 /// judging refuses is answered `Refused` with its code, so a launcher
 /// tells each apart; anything else, `Err`. As this machine has `declared`
 /// work like it should go ([`sprout::as_declared`]), judged on the same
@@ -1988,10 +1991,7 @@ fn sprouted(
                 (declared, guarded),
             )
         }
-        By::Agent(_) => Err(Answer::Err(format!(
-            "an agent's sprout is judged on the disk as it sees it, and {unseen}; \
-             the person can start it"
-        ))),
+        By::Agent(_) => sprouted::unseen(asked, (home, here), &unseen, (declared, guarded)),
     }
 }
 
@@ -7978,6 +7978,8 @@ struct Inner {
     /// counted apart from every other ([`Shared::goes_beside`]); kept
     /// only while the node runs.
     beside: run_beside::Going,
+    /// The cells last made for the forages ([`forage_cells`]).
+    forage_cells: forage_cells::Kept,
 }
 
 /// What a node sees bringing its ended sessions back, for judging a
@@ -8710,13 +8712,10 @@ fn keep_forages(
         wanted,
         said.sessions.subscribe(),
         move || {
-            forage_cells(
-                &state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-                &machine,
-                &starts,
-            )
+            let state = state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            forage_cells(&state, &machine, &starts).to_vec()
         },
         said.forages.clone(),
     ));
@@ -9851,77 +9850,6 @@ fn named_by(session: &mut Session, line: &BookLine) {
     session.asked_by = naming.asked_by.map(Box::new);
 }
 
-/// The cells of `machine` that work on a quest, each with what its forage
-/// is made of, ordered by address. A cell was started by the cell this
-/// node's book of `starts` says asked for its hold, by the session that
-/// claimed the asker as it started it, else by the orchestrator its
-/// presence names, and the forage says which. It split from and into the
-/// cells its presence names, and serves and relies on the needs it lists,
-/// each kept only where it reads. It names the other living sessions of
-/// its quest, of any machine, and the one whose forage says the quest's
-/// purpose in its place where another holds it ([`hub::doubles`]).
-fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<forage::Cell> {
-    // The book names a hold's starter only where one living session
-    // claims it, as each reader of it that judges an end or a
-    // reopening does.
-    let sessions = inner.state.shared_sessions();
-    let each = || sessions.iter().map(AsRef::as_ref);
-    let starters = starts.starters().but_shared(claims(each()));
-    // Judged of every session held, whatever machine runs it, so a
-    // cell here is told of its double elsewhere, and the one the book
-    // started holds the quest's purpose.
-    let doubled = hub::doubles(each(), |session| {
-        session
-            .held
-            .as_deref()
-            .and_then(|held| starters.of(&session.machine, held))
-            .is_some()
-    });
-    let mut cells: Vec<forage::Cell> = each()
-        .filter(|session| session.machine == machine)
-        .filter_map(|session| {
-            let started = session
-                .held
-                .as_deref()
-                .and_then(|held| starters.of(machine, held))
-                .map(str::to_owned);
-            let lineage = &session.presence["lineage"];
-            let split_from = lineage["split_from"]
-                .as_str()
-                .filter(|address| forage::is_address(address))
-                .map(str::to_owned);
-            let quest = session.quest.clone()?;
-            // Only a living one of a double is told it: one parked or
-            // ended keeps its own purpose and names none.
-            let double = doubled
-                .get(&quest)
-                .filter(|double| double.ids.contains(&session.id));
-            Some(forage::Cell {
-                doubles: double
-                    .map(|double| double.others(&session.id))
-                    .unwrap_or_default(),
-                borrows: double
-                    .filter(|double| double.holder != session.id)
-                    .map(|double| double.holder_address.clone()),
-                quest,
-                address: session.address.clone(),
-                session: session.id.clone(),
-                started_by_book: started.is_some(),
-                started_by: started.or_else(|| {
-                    let by = session.orchestrated_by.as_ref();
-                    by.filter(|address| forage::is_address(address)).cloned()
-                }),
-                split_from,
-                split_into: forage::addresses(&lineage["split_into"]),
-                serves: forage::joins(&session.presence["serves"]),
-                relies: forage::joins(&session.presence["relies"]),
-            })
-        })
-        .collect();
-    cells.sort_by(|one, other| one.address.cmp(&other.address));
-    cells
-}
-
 impl Inner {
     /// What a node of `realm` holds as it starts: nothing, but the crossings
     /// its log says were judged before it restarted, which aren't handed
@@ -10203,7 +10131,7 @@ impl<S: Store> Shared<S> {
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
             biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
-            arrangements: arrangements::kept_beside(&carries, &hello.realm, &asks),
+            arrangements: arrangements::beside(&carries, &hello.realm, &asks, sharing.as_ref()),
             let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
@@ -12309,26 +12237,6 @@ impl<S: Store> Shared<S> {
             .is_some_and(|settler| settler.moved(&self.runs_on()))
         {
             self.settle_due();
-        }
-    }
-
-    /// What only this machine's handover shows of `carry`: whether its
-    /// session refused, saying why, and whether it left.
-    fn handed(&self, carry: &kept::Kept) -> kept::Seen {
-        let session = carry.said("session");
-        let Some(handover) = self
-            .scratch
-            .as_ref()
-            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.hostname))
-        else {
-            return kept::Seen::default();
-        };
-        kept::Seen {
-            refused: through::refused(&handover, session, carry.at, &self.unreadable, |error| {
-                said!("a carry's refusal couldn't be read: {error}");
-            }),
-            left: through::left(&handover, session, carry.at),
-            ..kept::Seen::default()
         }
     }
 
@@ -16608,95 +16516,6 @@ impl<S: Store> Shared<S> {
             .but_shared(claims(sessions))
             .of(&self.machine, held)
             .is_some_and(|starter| starter.eq_ignore_ascii_case(address))
-    }
-
-    /// Ends the session held here as `held` for good, as the node of the
-    /// linked machine `from` asks for `cell`, whose start that node's book
-    /// says it is: only from this node's own process or the person's, as
-    /// a link's end is, and only where this node's book let the start go
-    /// ahead as relayed from `from` and landed here: an agent's, or the
-    /// person's over a link its key proved, as [`Self::relayed_start`]
-    /// books it, so no machine ends a start asked here, another
-    /// machine's, or one relayed over a link no key proved (ISXEG8,
-    /// 3305003f). It ends as the person's own end does, what it
-    /// sprouted with it ([`end_with_its_sprouts`]), and each is said,
-    /// with its hold, cell and relaying machine. Where `orphaned` says the
-    /// cell has ended and its orchestrator asks in its place, it ends only
-    /// as [`Self::orphan_barred_here`] lets it, and its quest and the
-    /// orchestrator's word on its tree are said too.
-    async fn end_start(
-        &self,
-        held: &str,
-        from: &str,
-        cell: &str,
-        orphaned: Option<&hold::end::Orphaned>,
-    ) -> Reply {
-        let ((by, ..), unlisted) = self.judged_noting().await?;
-        // Taken from the asker a start is booked relayed from
-        // ([`Self::relayed_start`]): on a machine no person works on that
-        // is any asker, since its sessions ask on the worker socket and
-        // only the node's own account reaches this one, as the link's
-        // end does; where they run as that account they may signal any
-        // hold themselves, so taking their ask gains them nothing. Where a
-        // person works, the node's own process and the person's login are
-        // taken, as a link's end is, and a start one of them relayed is
-        // found below only where a link's key proved the machine it was
-        // booked from.
-        if !(self.processes.is_unattended() || asker::relays(self.client, by)) {
-            said!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
-            return Err(format!(
-                "{} takes a starter's end only where no person works, as from a link's end, \
-                 and a person works here, so this asker, judged {by}, isn't taken{}",
-                self.machine,
-                since_unlisted(unlisted.as_ref())
-            ));
-        }
-        let relayed = self.starts.relayed_from(held, &self.machine);
-        if relayed.as_deref() != Some(from) {
-            said!("{from:?} asked to end {held:?} for {cell:?}, refused: not its start");
-            return Err(format!(
-                "{} ends {held} for its starter only where it took it as a start \
-                 relayed from {from}, and its book says no such start landed as it",
-                self.machine
-            ));
-        }
-        if let Some(orphaned) = orphaned {
-            // The book here names no starter of a relayed start but
-            // the one a carry's arrival was said to have left with,
-            // since the link's end asked for it, so who started it is
-            // the relaying node's word, as for any end of its start
-            // above; but this node sees its own sessions afresh, so a
-            // starter standing here bars it.
-            if let Err(why) = self.orphan_barred_here(held, orphaned).await {
-                said!(
-                    "{from:?} asked to end {held:?} for {orphaned}, refused: {}",
-                    why.escape_debug()
-                );
-                return Err(why);
-            }
-        }
-        let folder = self.held.clone();
-        let id = held.to_owned();
-        let ending = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id))
-            .await
-            .map_err(|error| format!("its end stopped: {error}"))?
-            .map_err(|error| {
-                said!("{from:?} asked to end {held:?} for {cell:?}, failed: {error}");
-                format!("{held} didn't end: {error}")
-            })?;
-        match orphaned {
-            Some(orphaned) => {
-                said!("ended {held:?}, held here, for {orphaned}, whose start {from:?} relayed");
-            }
-            None => {
-                said!("ended {held:?}, held here, for {cell:?}, whose start {from:?} relayed");
-            }
-        }
-        Ok(Response::Ended {
-            machine: self.machine.clone(),
-            held: held.to_owned(),
-            ending,
-        })
     }
 
     /// Proves `address`, asking from its session `asking`, orchestrates the
@@ -26559,6 +26378,8 @@ mod tests {
     mod words_passed;
     // And that a reader of the sessions is handed those held.
     mod held_shared;
+    // And that the forages' cells are made again only for a move.
+    mod forages_made;
     // And that a making reads again only what moved.
     mod kept_read;
     // And what its log is told of a mission that is not kept.
@@ -72945,8 +72766,9 @@ esac
         assert_eq!(
             refused,
             Err(Answer::Err(
-                "an agent's sprout is judged on the disk as it sees it, and the asker's \
-                 folders can't be read here; the person can start it"
+                "osprey judges an agent's sprout into a folder as its asker sees the disk, \
+                 and the asker's folders can't be read here; nothing was started: `--in \
+                 none` begins it with no repository"
                     .to_owned()
             ))
         );

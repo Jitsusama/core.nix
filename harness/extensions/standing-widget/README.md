@@ -118,13 +118,25 @@ left Landed naming the change before.
   landings its quest's record holds in that day, the cells with a
   question put to it and unanswered, its plan's unchecked items and
   the live quests under its own, the cells it started in that day,
-  and then the start rule whole and the tool that starts a cell.
-  - Three signs, each a named number with its reason: three or more
+  the questions and findings put to it by address in the last hour
+  with the cells that put them, and then the start rule whole and
+  the tool that starts a cell.
+  - Four signs, each a named number with its reason: three or more
     compactions in a day and more of them than landings; three or
     more cells with a question put to it unanswered in two hours;
-    more than seven live quests under its own. Nothing is told while
-    none holds, and landings or live quests that could not be read
-    are said as not known and hold no sign. The second and third are
+    more than seven live quests under its own; fifteen or more
+    questions and findings put to it by address in an hour by five
+    cells or more. The last is not the second counted over an hour:
+    a desk answers each ask as it comes, none waits behind it, and
+    it is a funnel all the same, which spends its turns on answers.
+    On 16 December eleven cells of one cloud machine were put that
+    many in an hour; what many cells ask of one is that cell's own
+    work to split.
+    Nothing is told while none holds, and landings, live quests or
+    asks that could not be read are said as not known and hold no
+    sign. A count is said to six figures at the most, which no day
+    reaches, so every sentence fits the block's fixed length; the
+    record keeps each whole. The second, third and fourth are
     other cells' to move, by putting a question or filing a quest
     under this one; cells are counted and not questions so that no
     one cell brings the block about alone. A cell is the address a

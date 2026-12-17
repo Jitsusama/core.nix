@@ -32,6 +32,7 @@
 //! - `offers`: whether it can begin in the cloud, as the node's providers say.
 //! - `asker`: whether the shell asked, for what only it may ask.
 //! - `peered`: the asks answered by the connection each came on.
+//! - `by_page`: a page's words, said to the node as pressed on a page.
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `returning`: what this machine's node says of bringing each back
 //!   after a boot, laid on its record to reopen.
@@ -61,6 +62,7 @@
 //! - `realm`: the realm as one making reads it, each cell judged once.
 //! - `ready`: the mycelium's places, each made only while it's watched.
 //! - `watching`: which of those places the watches name, as each begins.
+//! - `rested`: the rest between makings of what is watched at a pace alone.
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
@@ -115,6 +117,7 @@ pub mod arrangement;
 pub mod asker;
 pub mod asks;
 pub mod beside;
+pub mod by_page;
 pub mod carried;
 pub mod carried_place;
 pub mod carries;
@@ -175,6 +178,7 @@ pub mod receipts;
 pub mod recent;
 pub mod rent;
 pub mod reopen;
+pub mod rested;
 pub mod returning;
 pub mod ride;
 pub mod row;

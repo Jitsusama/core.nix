@@ -1553,6 +1553,33 @@ holder in another seat reads, and a session re-owning its trees
 still drops such a holder from a record it shares. A half-removed
 tree such a holder joined is kept and counted in neither.
 
+A session started anew in another seat (a park woken, a harness
+laid anew) runs in a new pi, in a pid namespace of its own, and
+the records of its trees still name the pi it ran in before, which
+it can't see ended. Asked by name, that row counted as another
+holder: on 16 December a release of a clean, pushed worktree gave
+up only the session's share, took its id off the record and said
+«Released» of a folder, a git entry and a row that all stood, 906
+MB of them; an hour on the session was refused that worktree as
+«another running session (pid 2)», pid 2 being its own pi. A
+plain pi's row now says which session it ran, and a row that says
+the asking conversation's own session, started before the asker
+in a pid namespace the asker can't see, and not seen running, is
+read as the session's own earlier pi and no holder
+(`lib/core/work/holders.ts`). So the session releases its tree
+whole and takes it up again, and the sweep's log says each row so
+set aside (`ownEarlier`). A release that leaves a tree for other
+holders says how many and that nothing was removed, and a refusal
+says a holder counted in another pid namespace is not seen to
+have ended, never that it runs. A row written before rows said
+their session, as on every tree cut before this, still counts,
+since nothing says whose it was, until the sweep outside every
+fence ends it, as the next paragraph says; and a sweep sets no row
+aside by this rule, since it asks nothing by name. Not known from
+a fence: that the earlier pi ended. The rule rests on a session's
+log being one pi's at a time; of two pis on one session in two
+fences, the later reads the earlier as ended.
+
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
 another. So a row whose pi had ended still counted as a holder to a
@@ -1771,7 +1798,17 @@ own word of a reason its `whyKept` gave) is logged the same and
 remembered by nothing, so the next run asks of the tree again
 (`keep-waits.ts`): a provider that reads a few trees a run answers
 the rest so, and on 11 December 24 snapshots told once to wait were
-never asked of again. They go last, oldest
+never asked of again. One whose record
+names no holder is judged the same way, as a git snapshot's is, and
+its line says "its record naming no holder": kept for that alone it
+stood for good and no line of any run named it, as a session on a
+Mac read of one hypha's snapshots on 16 December. Where a folder has
+several records the line is read off one that names a holder, if any
+does. Should its removal fail with the tree standing, its record
+names whoever tried: the sweeping process, or in a host the
+conversation the sweep ran in, which then lists the snapshot among its
+own until it closes. The ended rules judge it once that has ended.
+They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 
