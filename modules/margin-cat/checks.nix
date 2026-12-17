@@ -31,7 +31,8 @@ onLinux {
   # in sight, as tests/margin-cat-follows.qml holds it, and leaps after it
   # where its way climbs, as tests/margin-cat-leaps.qml holds it, and
   # comes in behind it on its next workspace, as tests/margin-cat-comes.qml
-  # holds it, and is alive at rest, as tests/margin-cat-rests.qml holds
+  # holds it, and keeps its ground as windows change under it, as
+  # tests/margin-cat-grounds.qml holds it, and is alive at rest, as tests/margin-cat-rests.qml holds
   # it, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
@@ -47,6 +48,7 @@ onLinux {
           ./MarginCatFloats.js
           ./MarginCatFollows.js
           ./MarginCatGames.js
+          ./MarginCatGrounds.js
           ./MarginCatHops.js
           ./MarginCatLeaps.js
           ./MarginCatLedges.js
@@ -77,6 +79,7 @@ onLinux {
           ./tests/margin-cat-floats.qml
           ./tests/margin-cat-follows.qml
           ./tests/margin-cat-games.qml
+          ./tests/margin-cat-grounds.qml
           ./tests/margin-cat-journeys.qml
           ./tests/margin-cat-leaps.qml
           ./tests/margin-cat-letters.qml

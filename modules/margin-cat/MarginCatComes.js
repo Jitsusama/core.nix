@@ -316,7 +316,8 @@ function edged(lies, top, tiles) {
 // reach the same edge of the screen, each over its own end, along
 // level tops or in its one bound (edged()), it waits RUNS short of
 // that end, runs out over the edge at its level and in at hers, never
-// out by one edge and in by the other. It gives what
+// out by one edge and in by the other. Down to another column's lower
+// row it hops yet, forward off its top's end. It gives what
 // Hops.heads does: the `side` the pile lies on next, that edge's; the
 // `puppy` as it's counted from her seat; and its `legs`, the end it
 // `leaves` by, its way `out` and its run in to the bag's place. Of two
@@ -325,6 +326,9 @@ function rounds(lies, at, puppy, around) {
     const perch = around.perch;
     const apart = Boolean(lies && puppy && at.seat && at.column && around.tiles && perch)
         && Math.abs(perch.top - at.column.top) >= 1;
+    const stacked = apart && Math.abs(perch.left - at.column.left) < 1
+        && Math.abs(perch.width - at.column.width) < 1;
+    const goes = stacked || (apart && (perch.floors || at.column.top < perch.top));
     const round = side => {
         const { next, out: off, x, lifted } = Hops.counted(lies, at, puppy, side);
         if (!next || next.ends < Letters.REACH || next.closed.ends) {
@@ -353,7 +357,7 @@ function rounds(lies, at, puppy, around) {
                 { runs: Mail.OVER, up: 0, bound: hers.bound, from: Math.round(edge),
                     gaps: hers.gaps.map(gap => ({ from: gap.from, to: gap.to })) }] };
     };
-    const ways = apart ? [round(1), round(-1)].filter(way => way !== null) : [];
+    const ways = goes ? [round(1), round(-1)].filter(way => way !== null) : [];
     return ways.sort((one, other) => one.far - other.far)[0] ?? null;
 }
 

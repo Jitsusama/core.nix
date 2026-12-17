@@ -8,13 +8,18 @@
 import QtQuick
 import "Cases.js" as Cases
 import "MarginCatGrounds.js" as Grounds
+import "MarginCatMail.js" as Mail
+import "MarginCatTrots.js" as Trots
 
 QtObject {
     Component.onCompleted: {
         const failures = Cases.failed(expect => {
             stands(expect);
             lands(expect);
-            sinks(expect);
+            reads(expect);
+            leaves(expect);
+            falls(expect);
+            draws(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -34,52 +39,169 @@ QtObject {
 
     function stands(expect: var): void {
         expect("its own tile on the glass yet is its ground, whatever else is there",
-            Grounds.under([west, half], half, spans), half);
+            Grounds.under([west, half], half, spans, 1438), half);
         expect("her window taken into a column: the column's upper row lies under the row "
             + "at its level, and is its ground",
-            Grounds.under([west, upper, lower], half, spans), upper);
+            Grounds.under([west, upper, lower], half, spans, 1438), upper);
         expect("a top eight pixels short of the row's end holds it yet, one further doesn't",
-            [Grounds.under([{ left: 968, top: 32, width: 110 }], half, spans) !== null,
-                Grounds.under([{ left: 968, top: 32, width: 109 }], half, spans)],
+            [Grounds.under([{ left: 968, top: 32, width: 110 }], half, spans, 1438) !== null,
+                Grounds.under([{ left: 968, top: 32, width: 109 }], half, spans, 1438)],
             [true, null]);
         expect("a top at another level, or under a part of the row only, is no ground",
-            [Grounds.under([lower], half, spans), Grounds.under([west], half, spans)],
+            [Grounds.under([lower], half, spans, 1438), Grounds.under([west], half, spans, 1438)],
             [null, null]);
+        expect("only the part of the row on the glass is asked a top: cut by the glass's "
+            + "edge the seen part of its tile holds it, and scrolled off it stands on its own",
+            [Grounds.under([{ left: 735, top: 32, width: 265 }], half, spans, 1000),
+                Grounds.under([west], half, spans, 900)],
+            [{ left: 735, top: 32, width: 265 }, half]);
         expect("no tiles said, nothing is known gone: it stands on its own",
-            [Grounds.under(undefined, half, spans), Grounds.gone(undefined, half, spans)],
+            [Grounds.under(undefined, half, spans, 1438),
+                Grounds.gone(undefined, half, spans, 1438)],
             [half, false]);
         expect("the floor stands whatever is on the glass",
-            Grounds.under([west], ground, spans), ground);
+            Grounds.under([west], ground, spans, 1438), ground);
         expect("its ground is gone only where tiles are said and none holds it",
-            [Grounds.gone([west, half], half, spans), Grounds.gone([west], half, spans),
-                Grounds.gone([west, upper, lower], half, spans)],
+            [Grounds.gone([west, half], half, spans, 1438),
+                Grounds.gone([west], half, spans, 1438),
+                Grounds.gone([west, upper, lower], half, spans, 1438)],
             [false, true, false]);
     }
 
+    // Her seat's own stretch at 1,054, she 32 wide.
+    readonly property var seat: ({ from: 1054, to: 1086 })
+
     function lands(expect: var): void {
-        expect("her lone window closed: nothing under the row but the floor",
-            Grounds.lands([], spans, 32, ground), ground);
-        expect("the highest top lower than its own under all the row is where it lands",
-            Grounds.lands([west, lower, { left: 900, top: 700, width: 400 }], spans, 32, ground),
+        expect("her lone window closed: nothing under her seat but the floor",
+            Grounds.lands([], seat, 32, ground), ground);
+        expect("the highest top lower than its own under her seat is where it lands",
+            Grounds.lands([west, { left: 900, top: 700, width: 400 }, lower], seat, 32, ground),
             lower);
-        expect("a top beside the row, or at its own level, is none to land on",
-            Grounds.lands([west, upper], spans, 32, ground), ground);
+        expect("a top beside her seat, at its own level, or a floating window's, is none",
+            [Grounds.lands([west, upper], seat, 32, ground), Grounds.lands([Object.assign(
+                { floats: true }, lower)], seat, 32, ground)], [ground, ground]);
     }
 
-    function sinks(expect: var): void {
-        const kept = { up: true, grounded: false, drawn: { x: 1054, y: 0 } };
-        const falls = { place: { x: 1054, y: 212 }, moving: false, sliding: false, held: false };
-        expect("its ground gone and she straight under where it's drawn: it goes down as "
-            + "far as she has", Grounds.sinks(kept, falls), 212);
-        expect("its ground standing, it goes nowhere",
-            Grounds.sinks(Object.assign({}, kept, { grounded: true }), falls), 0);
-        expect("nothing up on it, there's nothing to go down",
-            Grounds.sinks(Object.assign({}, kept, { up: false }), falls), 0);
-        expect("she's gone aside, as on a walk or by a window's side: it keeps where it is",
-            Grounds.sinks(kept, Object.assign({}, falls, { place: { x: 1060, y: 212 } })), 0);
-        expect("she's over it, never under: it's never raised",
-            Grounds.sinks(kept, Object.assign({}, falls, { place: { x: 1054, y: -20 } })), 0);
-        expect("as her workspace slides it goes with the glass, not with her",
-            Grounds.sinks(kept, Object.assign({}, falls, { sliding: true })), 0);
+    // What's kept of a row drawn on her half-width window, and her as
+    // she sits, the tiles heard.
+    readonly property var kept: ({ on: half, spans, seated: true, level: false, across: 1438 })
+    readonly property var sat: ({ sitting: true, heard: true, tiles: [west, half],
+        place: { x: 1054, y: 0 } })
+
+    function reads(expect: var): void {
+        const read = (more, column) => Grounds.reads(kept, Object.assign({}, sat, more), column);
+        expect("drawn on her own tile it asks for nothing, whatever is heard",
+            [read({}, half).asks, read({ tiles: [] }, half).falls], [false, false]);
+        expect("its tile hers no longer, it asks for every tile and waits to hear them, "
+            + "judging nothing by the few it has",
+            read({ heard: false, tiles: [lower] }, lower),
+            { asks: true, on: half, holds: false, falls: false, waits: true });
+        expect("heard, the column's upper row under it is its ground, and it goes on",
+            read({ sitting: false, tiles: [west, upper, lower] }, lower),
+            { asks: true, on: upper, holds: false, falls: false, waits: false });
+        const unsat = Object.assign({}, kept, { seated: false });
+        expect("she sits with no seat said and its ground stands: it holds as it is",
+            Grounds.reads(unsat, Object.assign({}, sat, { tiles: [west, half, lower] }), lower),
+            { asks: true, on: half, holds: true, falls: false, waits: false });
+        expect("she's away, as in the overview, with no place: it holds to nothing",
+            Grounds.reads(unsat, Object.assign({}, sat, { place: null, tiles: [west, half, lower] }),
+                lower).holds, false);
+        expect("no top under it and she has left: it falls",
+            [read({ sitting: false, tiles: [west] }, null).falls,
+                read({ sitting: false, tiles: [] }, null).falls], [true, true]);
+        expect("her window made narrower than the row, her seat said level with it yet: no "
+            + "ground gone, it stands as it is",
+            Grounds.reads(Object.assign({}, kept, { level: true }),
+                Object.assign({}, sat, { sitting: false, tiles: [west] }), null),
+            { asks: true, on: half, holds: false, falls: false, waits: false });
+        expect("no top under it and she sits there yet with no seat said: it waits for her",
+            Grounds.reads(unsat, Object.assign({}, sat, { tiles: [west] }), null),
+            { asks: true, on: half, holds: false, falls: false, waits: true });
+        expect("laid on the floor it asks nothing: the floor is under every window",
+            Grounds.reads(Object.assign({}, kept, { on: ground }), sat, half).asks, false);
+        expect("with nothing kept, nothing is asked",
+            Grounds.reads({ on: null, spans: null, seated: true }, sat, half).asks, false);
+    }
+
+    function leaves(expect: var): void {
+        const drawn = { x: 1054, y: 0 };
+        const fell = { home: { x: 937, y: 428 }, place: { x: 1054, y: 120 }, sitting: false,
+            departing: false, heard: true, tiles: [west, upper, lower] };
+        const left = Grounds.leaves(fell, drawn, lower, null);
+        expect("fallen for a seat on another level with no seat to be said: to the puppy "
+            + "she leaves for it, over the tiles as heard",
+            [left.departing, left.bound], [true, { x: 937, y: 428, left: 0, column: lower,
+                tops: null, tiles: [west, upper, lower], fell: true }]);
+        expect("and so it stays once the ledge is drawn at that seat, until she sits",
+            [Grounds.leaves(fell, fell.home, lower, left.bound).departing,
+                Grounds.leaves(fell, fell.home, lower, { x: 937, y: 428 }).departing,
+                Grounds.leaves(Object.assign({}, fell, { sitting: true }), fell.home, lower,
+                    left.bound).departing], [true, false, false]);
+        const same = more => Grounds.leaves(Object.assign({}, fell, more), drawn, lower, null);
+        expect("never where her screen says her way, she sits, her seat is level with the "
+            + "row, the tiles aren't heard, or nothing is up",
+            [same({ bound: { x: 1 } }).bound, same({ sitting: true }).bound,
+                same({ home: { x: 937, y: 0 } }).bound, same({ heard: false }).bound,
+                Grounds.leaves(fell, null, lower, null).bound],
+            [{ x: 1 }, undefined, undefined, undefined, undefined]);
+    }
+
+    function falls(expect: var): void {
+        // Her cell two pixels and she 64 tall, as on his laptop: 800 px a
+        // second each second, and never over 3,456 px a second.
+        const at = { y: 0, to: 824, her: null, cell: 2, tall: 64, clock: 1000 };
+        const first = Grounds.falls(null, at);
+        expect("as it begins it's where it was", [first.y, first.landed], [0, false]);
+        const half = Grounds.falls(first.fall, Object.assign({}, at, { clock: 1500 }));
+        expect("left to itself it falls at her weight: 100 px in half a second",
+            [Math.round(half.y), half.landed], [100, false]);
+        const beside = Grounds.falls(half.fall,
+            Object.assign({}, at, { y: half.y, her: 300, clock: 1516 }));
+        expect("she straight under it and further on, it's beside her", beside.y, 300);
+        const alone = Grounds.falls(beside.fall,
+            Object.assign({}, at, { y: 300, her: null, clock: 1532 }));
+        expect("she gone aside, it goes on down from there at the speed it had, no hitch: "
+            + "699 px a second over the next frame, 300 px down",
+            Math.round((alone.y - 300) / 0.016), 699);
+        const down = Grounds.falls(alone.fall, Object.assign({}, at, { y: alone.y, clock: 9000 }));
+        expect("it lands on its ground and goes no further", [down.y, down.landed], [824, true]);
+        const up = Grounds.falls(half.fall,
+            Object.assign({}, at, { y: 100, her: 60, clock: 1516 }));
+        expect("she lifted by a window grown from under her, it rises with her",
+            [up.y, up.landed], [60, false]);
+        expect("she over it and it lower already, it's never raised to her by its own fall",
+            Grounds.falls(null, Object.assign({}, at, { y: 100, her: 100 })).y, 100);
+    }
+
+    // The ledge with two letters lying, the bag laid and the puppy sat.
+    function stood(puppy: var, held: var): var {
+        return Object.assign(Mail.bare(), { side: 1, lie: [14, 19], bag: 51, puppy, held });
+    }
+
+    function draws(expect: var): void {
+        const sat = stood(Mail.posed(Mail.DRAWN.sits, 76, "sat"), null);
+        const falls = Grounds.aloft(sat, 400);
+        expect("sat side on as its ground goes: its seated fall, where it sat, the pile and "
+            + "the bag as they lay",
+            [falls.puppy.pose, falls.puppy.x, falls.lie, falls.bag, falls.beat],
+            ["puppySettlingFalling", 76, [14, 19], 51, "falls"]);
+        const lain = stood(Mail.posed(Mail.DRAWN.lies, 76, "lying"), null);
+        expect("turned out, the fall drawn facing out; lying, its drop, legs down near the ground",
+            [Grounds.aloft(stood(Mail.posed(Mail.DRAWN.turned, 76, "sat"), null), 400).puppy.pose,
+                Grounds.aloft(lain, 400).puppy.pose, Grounds.aloft(lain, 40).puppy.pose],
+            ["puppyWaitingFalling", "puppyDroppingA", "puppyDroppingB"]);
+        expect("its bag on, and a letter in its jaws too, it falls as it drops from the top",
+            [Grounds.aloft(stood(Mail.posed("puppyPostingA", 46, "laden"), null), 400).puppy.pose,
+                Grounds.aloft(stood(Mail.posed("puppyPostingA", 46, "laden"),
+                    Mail.jaws(46, Mail.CARRIED)), 400).puppy.pose],
+            ["puppyPostingDroppingA", "puppyBearingDroppingA"]);
+        const offers = stood(Mail.posed(Mail.DRAWN.sits, 76, "offering"), Mail.jaws(76, -2));
+        const thud = Grounds.thuds(offers, { slowdown: 1, ends: 400 });
+        expect("landed, it's down on its haunches five frames, the letter it holds out two "
+            + "rows lower with its head, and then as it was",
+            [thud.steps.length, thud.steps[0].stands.puppy.pose, thud.steps[0].stands.held.y,
+                Math.round(thud.ends / Trots.TICK), thud.done.puppy.pose, thud.done.held.y,
+                thud.done.lie],
+            [1, "puppySettlingLanding", 0, 5, Mail.DRAWN.sits, -2, [14, 19]]);
     }
 }

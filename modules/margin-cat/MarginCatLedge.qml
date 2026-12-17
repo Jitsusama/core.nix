@@ -300,14 +300,18 @@ Item {
     // sits with no seat said; and with none under it, it goes down as one
     // piece, nothing packed in the air and nothing gone (Grounds.falls),
     // lands, and is settled from there. Whether this turn settles no more.
-    function grounds(now: var): bool {
-        const rooted = up && perch === null && tailed === "" && !rode.on && lies !== null;
+    function grounds(now: var, held: bool): bool {
+        const rooted = up && perch === null && tailed === "" && !rode.on && lies !== null
+            && !(now.riding || now.carried || now.moving || now.sliding);
         if (rooted && fall !== null && now.sitting && Letters.there(home, drawnAt)) {
             stood(fall.stood);
             [fall, drawnOn] = [null, column];
         }
-        const read = Grounds.reads({ on: rooted ? drawnOn : null, seated: home !== null,
-            spans: rooted ? Grounds.spans(lies, drawnAt, wide, stands.puppy) : null }, now, column);
+        const read = Grounds.reads({ on: rooted ? drawnOn : null, seated: home !== null, across,
+            level: home !== null && drawnAt !== null && Math.abs(home.y - drawnAt.y) < 0.5,
+            spans: rooted ? Grounds.taken(lies, drawnAt, wide, stands.puppy) : null }, now, column);
+        if (held && !(read.falls || fall !== null))
+            return true;
         if (read.asks && !astray)
             scout.restart();
         astray = read.asks;
@@ -441,12 +445,15 @@ Item {
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
     function settle(read: var): void {
-        if (rode.on || (!read && (stale() || (blink.running && Letters.unsettled(home, doing)))))
+        if (rode.on)
             return;
         const [hid, now] = [unseen(false), Grounds.leaves(
             Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt),
-            up ? drawnAt : null, column)];
-        if (!read && grounds(now))
+            up ? drawnAt : null, column, heard.bound)];
+        // The row's fall waits on no blink: a window niri grows into the
+        // place is over the row at once, the ledge drawn under the windows.
+        const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));
+        if ((!read && grounds(now, held)) || held)
             return;
         // Caught as she walked off, she rides the scroll that caught her,
         // the row hers no longer: what the puppy was about plays on where
