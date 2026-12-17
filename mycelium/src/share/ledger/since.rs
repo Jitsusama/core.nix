@@ -86,6 +86,8 @@ mod turn;
 
 pub(in crate::share) use heard::{Heard, is_journal};
 use journal::Laid;
+#[cfg(test)]
+pub(super) use keys::compared_here;
 use keys::{Deep, Keys, lay_deep, lay_part, moved, moved_deep};
 pub(super) use number::number_of;
 use number::{Numbered, number_anew};

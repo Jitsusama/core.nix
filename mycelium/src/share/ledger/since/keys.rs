@@ -14,11 +14,27 @@ pub(super) type Keys<V> = BTreeMap<String, Option<V>>;
 /// went whole.
 pub(super) type Deep<V> = BTreeMap<String, Option<Keys<V>>>;
 
+#[cfg(test)]
+thread_local! {
+    /// How many keys this thread has had two maps compared by, so a
+    /// test can tell a keep that compares a map from one that passes
+    /// it by.
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many keys this thread has had two maps compared by.
+#[cfg(test)]
+pub(in crate::share::ledger) fn compared_here() -> usize {
+    COMPARED.with(std::cell::Cell::get)
+}
+
 /// What moved from the map `was` to the map `is`.
 pub(super) fn moved<V: Clone + PartialEq>(
     was: &BTreeMap<String, V>,
     is: &BTreeMap<String, V>,
 ) -> Keys<V> {
+    #[cfg(test)]
+    COMPARED.with(|compared| compared.set(compared.get() + was.len() + is.len()));
     let mut moved = Keys::new();
     for (key, held) in is {
         if was.get(key) != Some(held) {
