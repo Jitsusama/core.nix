@@ -71,6 +71,7 @@ import { crossedAnswerRefused, nodeAnswerRefused } from "./no-answer.ts";
 import { peersNamed, reach, unheardOf } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { stopsText } from "./stop.ts";
+import { unheardText } from "./unheard.ts";
 
 /** What mesh_send hands back beside its words. */
 export interface SendDetails {
@@ -796,10 +797,12 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			!tooLong.includes(group) &&
 			!askerGone.some(({ to: gone }) => gone === group),
 	);
-	const flows = unheard.length > 0 ? ((await at.flows?.()) ?? []) : [];
+	// Each said as it stands where the records know it as a cell's.
+	const unheardSaid =
+		unheard.length > 0 ? await unheardText(at, unheard, everyone) : undefined;
 	if (to.length === 0) {
 		const why = [
-			...(unheard.length > 0 ? [unheardText(unheard, flows)] : []),
+			...(unheardSaid === undefined ? [] : [unheardSaid]),
 			...(tooLong.length > 0 ? [tooLongText] : []),
 			...(askerGone.length > 0 ? [goneText(askerGone)] : []),
 		];
@@ -808,10 +811,8 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			refused: [...unheard, ...tooLong, ...askerGone.map(({ to }) => to)],
 		} satisfies SendDetails);
 	}
-	if (unheard.length > 0) {
-		notes.push(
-			`Not written to ${unheard.join(", ")}: ${unheardText(unheard, flows)}`,
-		);
+	if (unheardSaid !== undefined) {
+		notes.push(`Not written to ${unheard.join(", ")}: ${unheardSaid}`);
 	}
 	// Only peers still there count as in a group: one whose every other
 	// member has ended is one nobody hears this in until someone joins.
@@ -1181,19 +1182,6 @@ function goneText(gone: readonly AskerGone[]): string {
 				`no session answers to ${to.slice(1)} now: it was told from ${machine}, which no longer tells of it, so what is written to it is read by nobody. Send what matters to a live peer.`,
 		)
 		.join(" ");
-}
-
-/** Why a send leaves out the addresses no session here goes by. */
-function unheardText(
-	unheard: readonly string[],
-	flows: readonly string[] = [],
-): string {
-	const names = unheard.map((group) => group.slice(1)).join(" or ");
-	const elsewhere =
-		flows.length > 0
-			? `. This realm's node lets it send to ${flows.join(" and ")}: if it is meant for a session there, send it again with realm set to that realm.`
-			: "; tell the person in your reply what it was for if it is meant for another realm.";
-	return `no session in this realm goes by ${names}, there or ended. Realms are kept apart, so a session in another realm can't be reached from here, and a mistyped address reaches nobody. mesh_groups lists who is here${elsewhere}`;
 }
 
 function anyoneElseIn(
