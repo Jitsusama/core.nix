@@ -10043,7 +10043,7 @@ impl<S: Store> Shared<S> {
             through::asked_as_stopped(places);
         }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
-        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()));
+        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()).on(&hello.machine));
         // Told its realm, so it builds the words that join what another
         // machine starts for it itself and takes none from that machine.
         let asks = Asks::in_realm(&hello.realm).resting(refusals.at_rest.clone());

@@ -20,6 +20,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::reader::{NONE_HELD, Reader};
+use super::tagged::is_tag;
 use super::{
     Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
 };
@@ -265,7 +266,7 @@ fn kept_from(here: &str, proved: bool) -> String {
 /// It tells the two apart no more than the view that call reads
 /// does, in the words a worker's node knows it by ([`NONE_HELD`]).
 /// The quest is named as it was asked for: the book is asked only
-/// of an id shaped as a quest's ([`reads_as_here`]).
+/// of an id shaped as a quest's, or of a tag ([`reads_as_here`]).
 fn no_document(between: &Between, quest: &str) -> String {
     let Between { here, other } = between;
     format!(
@@ -300,7 +301,11 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
 /// the node at `node` says of its book of starts that the hold reads
 /// so, and the quest doesn't keep its documents home ([`kept_home`]),
 /// which is read as kept where its README can't be. The hold asked of
-/// is the one the reader's grew below, where its node says one.
+/// is the one the reader's grew below, where its node says one. A
+/// tag comes here only where this machine's node answered no one
+/// hypha by it ([`super::tagged`]), so it is read as a hypha held
+/// nowhere here is, and no folder named as a tag is shaped is read
+/// by it.
 ///
 /// # Errors
 ///
@@ -309,8 +314,9 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
 /// error of this kind: [`Unreached::NotAsHere`] with the node's
 /// reason where its book reads the hold as none it started, or as
 /// one started strict; [`Unreached::ByMarks`] where the reader names
-/// no hold or the id is no quest's; [`Unreached::KeptHome`] where
-/// the node says yes and the quest keeps its documents home; and
+/// no hold or the id is no quest's and no tag; [`Unreached::KeptHome`]
+/// where the node says yes and the quest keeps its documents home,
+/// or is named by a tag; and
 /// [`Unreached::NoWord`] where the node refused the ask, as a node
 /// from before it does, or said a word this build doesn't know.
 fn reads_as_here(
@@ -324,7 +330,7 @@ fn reads_as_here(
     let Some(held) = reader.hold() else {
         return Ok(Err(Unreached::ByMarks));
     };
-    if !is_quest(quest) {
+    if !is_quest(quest) && !is_tag(quest) {
         return Ok(Err(Unreached::ByMarks));
     }
     let unsaid = format!("its node didn't say whether a hold of {other}'s reads as here");
@@ -343,7 +349,9 @@ fn reads_as_here(
         Err(error) => return Err(io::Error::new(error.kind(), format!("{unsaid}: {error}"))),
     };
     Ok(match said {
-        Ok(Response::ReadsAsHere(ReadsAs::Yes)) if kept_home(&places.quests, quest) => {
+        Ok(Response::ReadsAsHere(ReadsAs::Yes))
+            if !is_quest(quest) || kept_home(&places.quests, quest) =>
+        {
             Err(Unreached::KeptHome)
         }
         Ok(Response::ReadsAsHere(ReadsAs::Yes)) => Ok(()),
@@ -358,7 +366,7 @@ fn reads_as_here(
 /// `reason`: in words that are the same whether this machine holds
 /// the quest or not, and end on the call any cell is answered by. The
 /// call names the quest as it was asked for: a reason comes only of
-/// an id shaped as a quest's ([`reads_as_here`]).
+/// an id shaped as a quest's, or of a tag ([`reads_as_here`]).
 fn not_as_here(between: &Between, reason: &str, quest: &str) -> String {
     let Between { here, other } = between;
     format!(
