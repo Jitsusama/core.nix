@@ -7,17 +7,10 @@
  * piece at a time and no further than a bound, whatever the log holds.
  */
 
-import {
-	appendFileSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import spendWorkflow from "../../../extensions/spend-workflow/index.ts";
 import { indexSessionLogs } from "../../../extensions/spend-workflow/indexer.ts";
 import {
 	HEAD_BYTES,
@@ -29,9 +22,7 @@ import {
 	type TurnStore,
 } from "../../../lib/core/observability/index.ts";
 import { numberLedger } from "../../../lib/core/observability/ledger/index.ts";
-import { cleanupSessionResults } from "../../../lib/core/result/location.ts";
-import { type FakePi, fakePi } from "../../support/fake-pi.ts";
-import { resultSession } from "../../support/result-session.ts";
+import { loadedSpendTool } from "./loaded-tool.ts";
 
 /** A log's header, naming the log it continues where it continues one. */
 const header = (parentSession?: string) => ({
@@ -96,10 +87,10 @@ afterEach(() => {
 	rmSync(dir, { recursive: true, force: true });
 });
 
-/** Write the log `name` of these entries into the store of logs. */
+/** Write these entries to the end of the log `name` in the store of logs, as pi writes one. */
 function log(name: string, entries: readonly unknown[]): string {
 	const path = join(root, "work", name);
-	writeFileSync(path, asLines(entries), "utf8");
+	appendFileSync(path, asLines(entries), "utf8");
 	return path;
 }
 
@@ -177,14 +168,11 @@ describe.each(["first", "numbered"] as const)(
 		});
 
 		it("reads a log again for its role until its head says one", async () => {
-			const path = log("started.jsonl", [header()]);
+			log("started.jsonl", [header()]);
 			await pass();
 			expect(await store.rolesUnread()).toEqual(["started.jsonl"]);
 
-			appendFileSync(
-				path,
-				asLines([changed("role", "watch"), answer("w1", 1, 1)]),
-			);
+			log("started.jsonl", [changed("role", "watch"), answer("w1", 1, 1)]);
 			await pass();
 
 			expect(await byRole()).toEqual([["watch", 1, 1]]);
@@ -265,56 +253,7 @@ describe("the head of a log, read for its role", () => {
 });
 
 describe("the spend tool, asked by role", () => {
-	const ctx = resultSession();
-	const saved = {
-		agent: process.env.PI_CODING_AGENT_DIR,
-		state: process.env.XDG_STATE_HOME,
-	};
-	let pi: FakePi;
-
-	function restore(
-		name: "PI_CODING_AGENT_DIR" | "XDG_STATE_HOME",
-		value?: string,
-	) {
-		if (value === undefined) delete process.env[name];
-		else process.env[name] = value;
-	}
-
-	/** The spend tool as this load registered it. */
-	function spend() {
-		const tool = pi.recorded.tools.find((one) => one.name === "spend");
-		if (!tool) throw new Error("the spend tool was not registered");
-		return tool;
-	}
-
-	/** What the tool answers a call. */
-	async function answered(call: Record<string, unknown>): Promise<string> {
-		const said = (
-			await spend().execute(
-				"a",
-				call as never,
-				undefined,
-				undefined,
-				ctx as never,
-			)
-		).content[0];
-		return said?.type === "text" ? said.text : "";
-	}
-
-	beforeEach(() => {
-		process.env.PI_CODING_AGENT_DIR = join(dir, "agent");
-		process.env.XDG_STATE_HOME = join(dir, "state");
-		pi = fakePi();
-		spendWorkflow(pi);
-	});
-
-	afterEach(async () => {
-		const ending = pi.recorded.handlers.get("session_shutdown") ?? [];
-		for (const handler of ending) await handler({}, {});
-		cleanupSessionResults(ctx);
-		restore("PI_CODING_AGENT_DIR", saved.agent);
-		restore("XDG_STATE_HOME", saved.state);
-	});
+	const { tool: spend, answer: answered } = loadedSpendTool(() => dir);
 
 	it("offers role among what it groups by, and says what a role is", () => {
 		const tool = spend();
