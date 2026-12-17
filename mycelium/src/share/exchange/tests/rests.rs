@@ -291,6 +291,35 @@ fn a_state_whose_folders_cant_be_watched_is_said_once_and_never_trusted() {
     assert_eq!(said_holding(&line).len(), 1, "and the log is told once");
 }
 
+// A machine that has shared nothing has no folder of ledgers. Its
+// lack read as a watch refused, so a machine new to sharing said
+// it was deaf and its links looked whole, though the state's own
+// watch hears that folder made.
+#[test]
+fn a_state_with_no_ledger_yet_is_trusted_and_hears_the_first_kept() {
+    let skiff = Machine::new("skiff");
+    let state = &skiff.places.state;
+    fs::create_dir_all(state).expect("the state is there");
+    let table = Moved::apart(state);
+    let before = table.count();
+    assert!(table.since(before).is_some(), "what moved can be told");
+    let line = format!("the folders of {} that hold", state.display());
+    let said = said_holding(&line);
+    assert!(said.is_empty(), "and the log is told nothing: {said:?}");
+    let keep = |id: &str| {
+        let mut held = skiff.places.ledgers().hold(id).expect("held");
+        held.ledger.scratch.insert("notes".to_owned());
+        held.keep().expect("kept");
+    };
+    keep(QUEST);
+    let heard = table.waits_past(before, HEARD_WITHIN);
+    assert!(heard, "the folder of ledgers is heard made");
+    let (_, after) = table.since(before).expect("it is told still");
+    keep(BESIDE);
+    let heard = table.waits_past(after, HEARD_WITHIN);
+    assert!(heard, "a ledger kept in it after is heard");
+}
+
 #[test]
 fn a_ledger_kept_is_heard_by_the_states_watch() {
     let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
