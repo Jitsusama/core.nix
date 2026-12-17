@@ -7833,6 +7833,7 @@ mod tests {
     mod refused_roads;
     mod regrows;
     mod said_stuck;
+    mod settle;
     mod stands;
     mod started_keys;
     mod starts_of;
