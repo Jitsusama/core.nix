@@ -88,7 +88,7 @@ const TIDY_MEASURE_MS = 15_000;
 
 /**
  * How long one tree's status may take before tidy keeps it unread. A
- * World tree holding 2.3 million files took 46 s at load 40, and one
+ * heavy tree holding 2.3 million files took 46 s at load 40, and one
  * took 733 s, which held every survey of the trees beside it.
  */
 const TIDY_STATUS_MS = 60_000;

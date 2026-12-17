@@ -53,94 +53,175 @@ pub(super) struct Weighed {
     pub clash: Option<String>,
 }
 
-/// Whether `value`, a setting git reads as a yes or a no, is a no.
-fn off(value: &str) -> bool {
-    let value = value.to_ascii_lowercase();
-    matches!(value.as_str(), "false" | "no" | "off" | "0")
+/// The key under which the config `git` reads names a program to
+/// merge files by, if it names one. The plain merge starts such a
+/// program itself: the driver it pins is `text`, a name git looks for
+/// among the config's own first, and a mark in the repository's
+/// `info/attributes` reaches it too. So a tree whose git names any is
+/// weighed by no merge here: one would run a program of the asker's
+/// with no limit of time, and commit what it wrote as the plain merge.
+fn driven(git: &Git) -> Result<Option<String>, String> {
+    let keys = git(&["config", "--list", "--name-only", "-z"])?;
+    let mut keys = keys.split('\0');
+    let driver = keys.find(|key| key.starts_with("merge.") && key.ends_with(".driver"));
+    Ok(driver.map(str::to_owned))
 }
 
 /// The setting by which the tree `git` reads merges another way
 /// than the plain merge, if one does: each word `plain` pins
 /// (`gits.rs`) is read as the tree has it, and one set otherwise is
-/// said with what it is set to. Unset, git follows renames in a
-/// merge as it is set to in a diff.
+/// said with what it is set to and what the plain merge has, which
+/// is the way back. Unset, git follows renames in a merge as it is
+/// set to in a diff. Git reads a yes or a no itself: it takes an
+/// empty value and a zero written any way for a no, which no reading
+/// of the word here would, and a value it can't read is no answer.
 fn set_apart(git: &Git) -> Result<Option<String>, String> {
-    let read = |key: &str, unset: &str| git(&["config", "--default", unset, "--get", key]);
-    let renames = read("merge.renames", &read("diff.renames", "true")?)?;
-    let renormalize = read("merge.renormalize", "false")?;
-    let folders = read("merge.directoryRenames", "conflict")?;
-    let driver = read("merge.default", "text")?;
+    let read = |kind: &str, key: &str, unset: &str| {
+        git(&["config", kind, "--default", unset, "--get", key])
+    };
+    let word = "--type=bool-or-str";
+    let renames = read(word, "merge.renames", &read(word, "diff.renames", "true")?)?;
+    let follows = ["true", "copies", "copy"];
+    let unfollowed = !follows.iter().any(|way| renames.eq_ignore_ascii_case(way));
+    let renormalize = read("--type=bool", "merge.renormalize", "false")?;
+    let folders = read("--no-type", "merge.directoryRenames", "conflict")?;
+    let driver = read("--no-type", "merge.default", "text")?;
     let each = [
-        ("merge.renames or diff.renames", off(&renames), renames),
-        ("merge.renormalize", !off(&renormalize), renormalize),
+        ("merge.renames or diff.renames", unfollowed, renames, "true"),
+        (
+            "merge.renormalize",
+            renormalize != "false",
+            renormalize,
+            "false",
+        ),
         (
             "merge.directoryRenames",
             !folders.eq_ignore_ascii_case("conflict"),
             folders,
+            "conflict",
         ),
-        ("merge.default", driver != "text", driver),
+        ("merge.default", driver != "text", driver, "text"),
     ];
-    let found = each.into_iter().find(|(_, apart, _)| *apart);
-    Ok(found.map(|(key, _, set)| {
+    let found = each.into_iter().find(|(_, apart, ..)| *apart);
+    Ok(found.map(|(key, _, set, plain)| {
         format!(
-            "this tree's git is set to merge another way ({key} is {})",
+            "this tree's git is set to merge another way ({key} is {}, where the plain \
+             merge has {plain})",
             plainly(&set)
         )
     }))
 }
 
-/// The file both `head` and `main` moved that the tree at `folder`
-/// marks to merge another way than by lines, if it marks one: by a
-/// driver, or by no line, as `-merge` and `binary` say. Only a file
-/// both moved is merged by its lines, so a mark on any other costs
-/// nothing: a tree that marks its pictures `binary` is still moved
-/// where main changed one. Git is asked what the mark is and runs no
-/// driver for it.
-fn marked(git: &Git, folder: &Path, head: &str, main: &str) -> Result<Option<String>, String> {
+/// What one side of a merge moved since the merge base: each file,
+/// the ones it added and the ones it took away. Git is asked to
+/// follow no rename, so a file renamed is one taken away and one
+/// added.
+struct Moved {
+    all: Vec<String>,
+    added: Vec<String>,
+    gone: Vec<String>,
+}
+
+/// What `side` moved since `base`, as `git` names it.
+fn moved_by(git: &Git, base: &str, side: &str) -> Result<Moved, String> {
+    let said = git(&["diff", "--name-status", "--no-renames", "-z", base, side])?;
+    // Git answers how a file moved and then its name.
+    let words: Vec<&str> = said.split_terminator('\0').collect();
+    let (pairs, odd) = words.as_chunks::<2>();
+    if !odd.is_empty() {
+        return Err("git named a file with no word for how it moved".to_owned());
+    }
+    let moved_as = |how: &str| -> Vec<String> {
+        let moved = pairs.iter().filter(|pair| pair[0].starts_with(how));
+        moved.map(|pair| pair[1].to_owned()).collect()
+    };
+    Ok(Moved {
+        all: moved_as(""),
+        added: moved_as("A"),
+        gone: moved_as("D"),
+    })
+}
+
+/// The file the tree `git` reads marks to merge another way than by
+/// lines, by a driver or by no line as `-merge` and `binary` say,
+/// among those the merge of `main` into `head` may make of what both
+/// wrote, if it marks one. Only such a file is merged by its lines,
+/// so a mark on any other costs nothing: a tree that marks its
+/// pictures `binary` is still moved where one side changed one. A
+/// file both moved is one. So is each file a side added where it
+/// took away one the other moved: git follows a rename there, writes
+/// the file under its new name and reads the mark by that name, and
+/// which file it takes for the renamed one isn't asked, so each
+/// added is. Git is asked what the mark is and runs no driver for it.
+fn marked(git: &Git, head: &str, main: &str) -> Result<Option<String>, String> {
     let base = git(&["merge-base", head, main])?;
-    let theirs = crate::touched_in(folder, &base, main)?;
-    let both = crate::touched_in(folder, &base, head)?
-        .into_iter()
-        .filter(|file| theirs.contains(file));
-    let files: Vec<String> = both.collect();
+    let sides = [moved_by(git, &base, head)?, moved_by(git, &base, main)?];
+    let [ours, theirs] = &sides;
+    let shared = ours.all.iter().filter(|file| theirs.all.contains(file));
+    let mut files: Vec<&String> = shared.collect();
+    for (side, other) in [(ours, theirs), (theirs, ours)] {
+        if side.gone.iter().any(|file| other.all.contains(file)) {
+            files.extend(&side.added);
+        }
+    }
+    files.sort();
+    files.dedup();
     if files.is_empty() {
         return Ok(None);
     }
+    // What git said was read as text, so a name that isn't text is
+    // another name here, and its mark would be asked of the wrong file.
+    if files.iter().any(|file| file.contains('\u{fffd}')) {
+        return Err("a file the merge may make of both has a name that isn't text".to_owned());
+    }
     let asked: Vec<&str> = ["check-attr", "-z", "merge", "--"]
         .into_iter()
-        .chain(files.iter().map(String::as_str))
+        .chain(files.iter().copied().map(String::as_str))
         .collect();
-    let said = crate::said_at(folder, &asked)?;
-    // Git answers a file, the attribute's name and what it is set to.
-    let mut words = said.split('\0');
-    while let (Some(file), Some(_), Some(how)) = (words.next(), words.next(), words.next()) {
-        if !matches!(how, "unspecified" | "set" | "text") {
-            return Ok(Some(format!(
-                "this tree marks {}, which both moved, to merge another way (merge: {})",
-                plainly(file),
-                plainly(how)
-            )));
-        }
+    let said = git(&asked)?;
+    // Git answers a file, the attribute's name and what it is set to,
+    // for each file asked of: fewer is no answer for the rest.
+    let words: Vec<&str> = said.split_terminator('\0').collect();
+    if words.len() != files.len() * 3 {
+        return Err("git said the mark of fewer files than it was asked of".to_owned());
     }
-    Ok(None)
+    let (answers, _) = words.as_chunks::<3>();
+    let mut answers = answers.iter();
+    let apart = answers.find(|answer| !matches!(answer[2], "unspecified" | "set" | "text"));
+    Ok(apart.map(|answer| {
+        format!(
+            "this tree marks {}, which the merge may make of what both wrote, to merge \
+             another way (merge: {})",
+            plainly(answer[0]),
+            plainly(answer[2])
+        )
+    }))
 }
 
-/// What a writer is told where the tree `git` reads, at `folder`,
-/// would merge `main` into `head` another way than the plain merge
-/// made here, if it would. The merge made here is committed on the
-/// writer's branch, and no merge of the host's comes after it to
-/// refuse what the tree's marks would have: so such a tree is left
-/// to its writer, as one set for another strategy is (`brought.rs`).
-/// What is read is what the plain merge pins against, a setting or
-/// a file's mark, and each is named, so its writer knows what to
-/// look at. Until 17 December the tree's own git was asked to make
-/// the merge beside the plain one: that ran whatever driver the
-/// asker's config names, with no limit of time, and could say only
-/// that the two differed.
-pub(super) fn unheeded(git: &Git, folder: &Path, head: &str, main: &str) -> Option<String> {
-    let found = set_apart(git)
-        .and_then(|set| set.map_or_else(|| marked(git, folder, head, main), |set| Ok(Some(set))));
-    match found {
+/// How the tree `git` reads would merge `main` into `head` another
+/// way than the plain merge, if it would: by a setting, or by a
+/// file's mark.
+fn another_way(git: &Git, head: &str, main: &str) -> Result<Option<String>, String> {
+    match set_apart(git)? {
+        None => marked(git, head, main),
+        set => Ok(set),
+    }
+}
+
+/// What a writer is told where the tree `git` reads would merge
+/// `main` into `head` another way than the plain merge made here, if
+/// it would. The merge made here is committed on the writer's
+/// branch, and no merge of the host's comes after it to refuse what
+/// the tree's marks would have: so such a tree is left to its
+/// writer, as one set for another strategy is (`brought.rs`). What
+/// is read is what the plain merge pins against, a setting or a
+/// file's mark, and each is named, so its writer knows what to look
+/// at. Until 17 December the tree's own git was asked to make the
+/// merge beside the plain one: that ran whatever driver the asker's
+/// config names, with no limit of time, and could say only that the
+/// two differed.
+pub(super) fn unheeded(git: &Git, head: &str, main: &str) -> Option<String> {
+    match another_way(git, head, main) {
         Ok(what) => what.map(|what| {
             format!(
                 "merge-net takes origin's main in itself only by the plain merge the host \
@@ -153,6 +234,24 @@ pub(super) fn unheeded(git: &Git, folder: &Path, head: &str, main: &str) -> Opti
             plainly(&why)
         )),
     }
+}
+
+/// What a writer is told where the plain merge of `main` into `head`
+/// clashes, as `clash` names its files. Their own git may make
+/// another merge of the two, as where the tree marks a file that
+/// clashes for a union of lines: then the clash named here is one
+/// their merge by hand won't show, so what sets their git apart is
+/// said after the files. Where that can't be read the clash is said
+/// alone, which leaves the tree as well.
+pub(super) fn clashing(clash: &str, git: &Git, head: &str, main: &str) -> String {
+    let too = another_way(git, head, main).ok().flatten();
+    let too = too.map_or_else(String::new, |what| {
+        format!("; {what}, so its own git may merge the two otherwise")
+    });
+    format!(
+        "merge-net takes origin's main in itself only where git merges it with no clash, \
+         and merging it here clashes{clash}{too}"
+    )
 }
 
 /// What merging `main` into `head`, the commit asked of, makes in the
@@ -170,6 +269,19 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
             plainly(why.trim())
         )
     };
+    let asked = |arguments: &[&str]| crate::git_at(folder, arguments);
+    match driven(&asked) {
+        Ok(None) => {}
+        Ok(Some(key)) => {
+            return Err(format!(
+                "merge-net weighs no merge of origin's main here, so it takes main in for \
+                 no one here: this tree's git names a program to merge files by ({}), and \
+                 the merge merge-net makes would start it",
+                plainly(&key)
+            ));
+        }
+        Err(why) => return Err(unweighed(&why)),
+    }
     // Git is set for the plain merge (`gits.rs`), so what is taken
     // in is the tree the host makes of the two, and the tree `ready`
     // weighs.

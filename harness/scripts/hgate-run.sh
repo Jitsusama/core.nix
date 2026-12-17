@@ -1061,6 +1061,18 @@ if [[ -f $log ]]; then
   grep -E "^ (✓|❯|×|↓) \|process\| tests/host/(parity|soak)" "$log" | tail -n 20 | plain | cut -c1-160 >> "$R"
   grep -nE "^ FAIL|^ +× " "$log" | cut -c1-300 > ../out/test-host-failed.txt
   tail -n 300 "$log" > ../out/test-host-tail.log
+  # What each case asked twice failed with at its first asking, whole,
+  # as the run's reporter said it (tests/host/end-to-end/support/
+  # every-case-ran.mts): its block's first line, then every indented
+  # line under it. The tail keeps the run's last lines alone, and the
+  # line that names such a case keeps 160 characters of its failure.
+  awk '
+    /^pnpm test:host kept what [0-9]+ first asking\(s\) failed with, whole:$/ {
+      on = 1; print; next
+    }
+    on && /^  / { print; next }
+    { on = 0 }
+  ' "$log" > ../out/test-host-asked-twice.txt
 elif grep -q "^host-gate: .* touches nothing pi hosts run, so test:host isn't needed" ../out/gate.log; then
   say "part test-host not owed: the gate found no host runs what changed"
 elif [[ $check != 0 ]]; then

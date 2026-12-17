@@ -347,6 +347,40 @@ describe("the reporter", () => {
 		);
 	});
 
+	it("says what a first asking failed with whole, in a block before the names", async () => {
+		const message =
+			"Error: Timed out waiting for the reload onto three.\n\nThe host wrote:\nits open took 61.0 s\n";
+		const { exitCode, said } = await report(
+			[
+				file("reload.test.ts", [
+					{
+						name: "reloads",
+						state: "passed",
+						twice: true,
+						errors: [{ message }],
+					},
+					{ name: "opens", state: "failed", errors: [{ message: "no" }] },
+				]),
+			],
+			"linux",
+		);
+		expect(exitCode).toBe(0);
+		// The gate's run cuts the first block out by its first line and the
+		// indent under it (scripts/hgate-run.sh), a failure's blank line too.
+		expect(said).toBe(
+			[
+				"pnpm test:host kept what 1 first asking(s) failed with, whole:",
+				"  reload.test.ts: reloads:",
+				"    Error: Timed out waiting for the reload onto three.",
+				"    ",
+				"    The host wrote:",
+				"    its open took 61.0 s",
+				"pnpm test:host asked 1 case(s) twice, each passing the second time:",
+				"  reload.test.ts: reloads (first: Error: Timed out waiting for the reload onto three.)",
+			].join("\n"),
+		);
+	});
+
 	it("says nothing of asking twice where no case was", async () => {
 		const { said } = await report(
 			[file("engine.test.ts", [{ name: "opens", state: "passed" }])],

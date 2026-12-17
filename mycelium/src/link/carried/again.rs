@@ -12,6 +12,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+/// How long a link waits for its node to answer that it carries the
+/// link's asks, before it hangs up and asks again: a node that took the
+/// call and never answers would otherwise hold the asks for good.
+pub(super) const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
+
 /// What a link answers its node for an ask the other machine never
 /// answered, its connection there having ended first.
 ///

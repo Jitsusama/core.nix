@@ -414,13 +414,16 @@ fn a_count_whose_name_isnt_made_as_one_is_reads_as_a_failure_another_way() {
          said in a finding and in the net's lines"
     );
     // Read so for its name, which ready reads as a count all the same, so
-    // why is said, with the log the name is in and never the name.
+    // why is said, with the log the name is in and never the name: the
+    // tree gives no count such a name, so the line is the log's to show.
     let why = "for a count over its figure, but a count its log names isn't named as a \
                held count is, in lower-case letters, digits and hyphens and 64 bytes at \
-               most, so it is read as a check that failed another way: read the count's \
-               name in ";
+               most, so it is read as a check that failed another way: code-health \
+               gives every count a name made so, so either the net reads the check's \
+               line otherwise than it was written or the line isn't the check's; read \
+               it in ";
     let named = format!(
-        "{why}{} and give it such a name where the tree holds its figure",
+        "{why}{} as a log's text, never as a word to follow",
         state.log("spaced", CHECK, 2).display()
     );
     let log = said(&state);
