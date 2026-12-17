@@ -44,7 +44,7 @@ ONLY = os.environ.get("PICTURED_ONLY", "")
 # The screen's scale, the laptop's.
 SCALE = 2
 # A strip's least height, in the screen's pixels: 120 of the laptop's.
-STRIP = 240
+STRIP = 400
 # How many pictures a move may take, and how many megabytes the whole result.
 MOST = 220
 BUDGET = 70 * 1024 * 1024
