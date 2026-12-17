@@ -53,3 +53,22 @@ pub(super) fn by(why: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::ungiven::MAY_HAVE_GONE;
+    use super::by;
+
+    /// The why of an answer that may have gone has its word in the
+    /// set, the one a record of it serves (`ungiven.rs`), so the
+    /// set names every word said under the field and no second
+    /// place says one (KP0L6A, 2026-12-17).
+    #[test]
+    fn an_answer_that_may_have_gone_has_the_sets_word_sent() {
+        assert_eq!(
+            by(MAY_HAVE_GONE),
+            Some("sent"),
+            "the why of an answer that may have gone bears another word than `sent`, or none"
+        );
+    }
+}
