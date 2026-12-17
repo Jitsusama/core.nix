@@ -14,3 +14,7 @@ What `../feed.rs` keeps apart from itself for its length:
   asked through a team alone.
 - `said.rs`: what a receptor may say of the items it names: the
   changes and events it may name, and who it may say wrote a change.
+- `unstaffed.rs`: a desk that holds changes and has no cell to be
+  fed them, which its node asks a cell started for at most once in
+  ten minutes a desk, and what counts as fed once a session of that
+  start is present.

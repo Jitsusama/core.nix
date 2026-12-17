@@ -35,6 +35,12 @@ pub(in crate::node::worker) struct Started {
     /// relayed it, or this one of a start whose surface it proved.
     #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<SaidAsked>,
+    /// What this node was fed that it asked the start for by itself,
+    /// a cell for a desk that had none, as the book keeps it
+    /// ([`crate::node::starts::Kept::fed`]): what its session was
+    /// told first is of this change. Left out of every other start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fed: Option<crate::node::starts::Fed>,
     /// What the book keeps of its asking ([`super::super::sprout::told`]).
     #[serde(flatten)]
     asking: super::super::sprout::Told,
@@ -140,15 +146,20 @@ pub(in crate::node::worker) fn started<S: Store>(
             from,
         })
     });
-    Ok(Said::StartedOwn(Started {
+    // What the node was fed is its own word of a start it asked
+    // itself, and of the hold's first program alone.
+    let fed = kept.as_ref().filter(|_| !marked);
+    let fed = fed.and_then(|one| one.fed.clone());
+    Ok(Said::StartedOwn(Box::new(Started {
         held,
         by,
+        fed,
         unattended: kept.as_ref().is_some_and(|one| one.unattended.said()),
         at: kept.as_ref().map(|one| one.at),
         asking: super::super::sprout::told(kept.as_ref().filter(|_| !marked)),
         relayed_from: kept.and_then(|one| one.relayed_from),
         asked,
-    }))
+    })))
 }
 
 /// Answers `writing`, a connection whose first and only ask is who

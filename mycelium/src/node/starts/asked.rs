@@ -42,6 +42,7 @@ impl Kept {
             made_by: asked.made_by.clone(),
             asked: None,
             unattended: asked.unattended,
+            fed: None,
             session: Vec::new(),
             first_session: None,
             ended: None,

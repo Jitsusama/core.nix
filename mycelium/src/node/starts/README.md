@@ -4,6 +4,13 @@ What `../starts.rs` keeps apart from itself, each a module of it:
 
 - `asked.rs`: a start's line as it is first written, of what its
   ask says and nothing the node judged of it.
+- `fed.rs`: what the node was fed that it asked a start for by
+  itself, a cell for a desk that had none, as that start's line
+  keeps it and no ask can say.
+- `landed.rs`: who started each hold the book's lines landed as,
+  and what the newest start of each named of it, read of the lines
+  once and handed out again until a line is borrowed to be changed,
+  which the lines themselves mark.
 - `lives.rs`: the starts held past the book's bound. The newest start
   of each hold says who asked for its cell, what it is called, who may
   end it and what it sprouted from, and nothing else keeps those, so

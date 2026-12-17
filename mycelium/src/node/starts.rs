@@ -39,12 +39,14 @@ use crate::record::{Session, State};
 use crate::wire::{ArrivalKept, By};
 
 mod asked;
+mod fed;
 mod landed;
 mod lives;
 mod named;
 mod new_pi;
 mod told;
 
+pub use fed::Fed;
 pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
 pub(super) use named::found_asking;
@@ -406,6 +408,14 @@ pub struct Kept {
     /// again, reads as a session somebody attends.
     #[serde(default, skip_serializing_if = "crate::wire::Unattended::unsaid")]
     pub unattended: crate::wire::Unattended,
+    /// What the node was fed that it asked this start for by itself,
+    /// a cell for a desk that had none ([`Fed`]): no ask can say it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Fed::or_none"
+    )]
+    pub fed: Option<Fed>,
     /// The sessions that named the hold it landed as, by their
     /// ids, newest first and eight at the most, as the node's
     /// judgements told the book ([`lives`]). A start's ask names
@@ -1765,6 +1775,7 @@ mod tests {
             made_by: None,
             asked: None,
             unattended: crate::wire::Unattended::Unsaid,
+            fed: None,
             session: Vec::new(),
             ended: None,
             first_session: None,
