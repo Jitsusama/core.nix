@@ -457,6 +457,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
@@ -626,6 +627,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
         node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
+        node-maker = script "node-maker" ../../modules/gcp-node/node-maker.sh { };
         node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
