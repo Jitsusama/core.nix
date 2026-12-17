@@ -32,11 +32,16 @@
 # is the daemon where it runs as nix-daemon, as it did on that Mac and
 # does on Linux. Where a machine's daemon runs under the name nix, or
 # a nix of root's never ends, this bars every night, with no bound in
-# time as the lock has, since nothing the account can read says when
-# root's nix began; the nights' lines then say what barred them.
+# time as the lock has: the three hours are the lock's writer's own
+# word for how long its build may run, and root's nix has given none,
+# so a long one is taken as at work. The nights' lines then say what
+# barred them.
 #
-# It never ends 1 but by finding none: a line it can't write is passed
-# over, and a failure it didn't foresee ends 69.
+# A line it can't write is passed over, so what it found still decides
+# how it ends. A command that fails where no failure was looked for
+# ends 69 and says so: a backstop, which nothing the test can make
+# fail reaches, and which bash's own refusals, as of a variable never
+# set, pass by.
 #
 # It asks once and at once, since git-upkeep asks it before every
 # repository: a build between two of its steps runs none of them
@@ -46,8 +51,9 @@
 # Usage: git-upkeep-a-build-is-on [LOCK]
 # LOCK is mycelium-keeps-up's own where none is given. Exits 0 where a
 # build is on, saying which sign said so, 1 where none is, 64 when
-# called wrongly and 69 where pgrep can't say, since a build can't then
-# be ruled out. Only its test sets UPKEEP_PGREP, the pgrep it asks.
+# called wrongly and 69 where pgrep can't say or it failed, since a
+# build can't then be ruled out. Only its test sets UPKEEP_PGREP, the
+# pgrep it asks.
 
 if (($# >= 1)) && [[ $1 == --help || $1 == -h ]]; then
 	cat <<'HELP'
@@ -67,21 +73,22 @@ Exits:
   0   a build is on, and it says by which sign
   1   no build is on
   64  it was called wrongly
-  69  pgrep couldn't say, so one can't be ruled out
+  69  pgrep couldn't say or it failed, so one can't be
+      ruled out
 HELP
 	exit 0
 fi
-
-# Only finding no sign may end this 1, the one end that lets git
-# start, so what fails unforeseen ends as what can't be told.
-set -E
-trap 'exit 69' ERR
 
 # Says a line, and goes on where it can't be written: what was found
 # is said by how this ends, whoever reads its words or doesn't.
 says() {
 	echo "git-upkeep-a-build-is-on: $*" || true
 }
+# Finding no sign is what ends this 1, the one end that lets git
+# start, so a command that fails unforeseen ends as what can't be
+# told, and says which it was.
+set -E
+trap 'says "it failed where it looked for no failure, so no build is ruled out" >&2; exit 69' ERR
 if (($# > 1)); then
 	says "give it one LOCK at most; git-upkeep-a-build-is-on --help says more" >&2
 	exit 64
