@@ -79,7 +79,9 @@ const MODULE_LISTS: [(&str, &str); 3] = [
 
 /// A module main listed, or took off its list, between `onto` and `base`
 /// in a list among `moved`, which a line the change to `commit` adds
-/// names, as `homeModules.zsh`. Replayed back onto `onto`, such a change
+/// names, as `homeModules.zsh` or, as the lists hand one module to
+/// another, `inherit (self.homeModules) zsh;` written on one line.
+/// Replayed back onto `onto`, such a change
 /// is checked where the module isn't listed as its own base lists it,
 /// and fails or passes for that alone. Until 17 December a list was
 /// lines of flake.nix, so any listing sent the change to its own base.
@@ -91,7 +93,10 @@ fn names_a_listing(
 ) -> Result<Option<String>, &'static str> {
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     let lines = |from: &str, to: &str, file: Option<&str>| {
-        let mut asked = vec!["diff", "--no-renames", "--unified=0", from, to];
+        // The patch is read as text, so no program or colour the tree's
+        // config names may make it: a fenced session can write that config.
+        let mut asked = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
+        asked.extend(["--no-renames", "--unified=0", from, to]);
         asked.extend(file.into_iter().flat_map(|file| ["--", file]));
         git(&asked).ok_or("git couldn't read the lines that moved")
     };
@@ -107,7 +112,7 @@ fn names_a_listing(
                 .filter_map(|line| line.strip_prefix(['+', '-']))
                 .filter_map(|line| line.trim().split_once(" = "))
                 .filter(|(name, _)| !name.is_empty() && name.chars().all(is_name))
-                .map(|(name, _)| format!("{output}.{name}")),
+                .map(|(name, _)| (output, name.to_owned())),
         );
     }
     if listed.is_empty() {
@@ -124,9 +129,24 @@ fn names_a_listing(
         line.match_indices(name)
             .any(|(at, _)| !line[at + name.len()..].starts_with(is_name))
     };
-    Ok(listed
-        .into_iter()
-        .find(|name| added.iter().any(|line| names(line, name))))
+    // `inherit (self.homeModules) one two;` hands each word up to the `;`.
+    let inherits = |line: &str, output: &str, name: &str| {
+        let from = format!("{output})");
+        line.match_indices(&from).any(|(at, _)| {
+            let handed = line[at + from.len()..]
+                .split(';')
+                .next()
+                .unwrap_or_default();
+            handed.split_whitespace().any(|word| word == name)
+        })
+    };
+    Ok(listed.into_iter().find_map(|(output, name)| {
+        let dotted = format!("{output}.{name}");
+        added
+            .iter()
+            .any(|line| names(line, &dotted) || inherits(line, output, &name))
+            .then_some(dotted)
+    }))
 }
 
 /// Whether a move of `file` on main reaches no check of a change that
