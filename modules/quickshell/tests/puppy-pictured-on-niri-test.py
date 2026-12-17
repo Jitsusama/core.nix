@@ -328,6 +328,63 @@ def test_she_climbs_a_stack_and_goes_down_it(shell: Shell) -> None:
     scene("the stack", play)
 
 
+def keys_to(shell: Shell, window: Json) -> None:
+    """Send the keys to a window."""
+    shell.as_account(f"niri msg action focus-window --id {window['id']}")
+
+
+def test_her_window_rides_cut_by_the_glass(shell: Shell) -> None:
+    """Her column made too wide to show beside the next: the scroll leaves her window cut."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        lower, second = kept["lower"], kept["second"]
+        shell.as_account("niri msg action set-column-width 80%")
+        time.sleep(2)
+        waited(heard, rests(lower, 2), 60 + 40 * SLOW, "the pile lies on her widened column")
+        time.sleep(1)
+        note("windows: " + shell.as_account("niri msg --json windows").strip())
+        still(shell, heard, "h0-on-her-widened-column")
+        keys_to(shell, second)
+        burst(shell, heard, "h-rides-cut-by-the-glass", rests(second, 2), 40 + 40 * SLOW)
+        still(shell, heard, "h1-on-the-second-top")
+
+    scene("cut by the glass", play)
+
+
+def test_two_columns_in_a_row_the_second_scrolling(shell: Shell) -> None:
+    """Columns half the glass wide, as his are: two steps in a row, the second scrolls."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        first, second, third = kept["first"], kept["second"], kept["third"]
+        for window in (third, second, first):
+            keys_to(shell, window)
+            time.sleep(0.5)
+            shell.as_account("niri msg action set-column-width 50%")
+            time.sleep(1 + SLOW)
+        waited(heard, rests(first, 2), 90 + 40 * SLOW, "the pile lies on the first top")
+        time.sleep(1)
+        note("windows: " + shell.as_account("niri msg --json windows").strip())
+        still(shell, heard, "i0-half-columns-on-the-first-top")
+        for name, gap, over in (
+            ("i-two-steps-he-is-packing", 0.9, (second, third)),
+            ("i-two-steps-back-he-is-packing", 0.9, (second, first)),
+            ("j-two-steps-he-is-running", 2.6, (second, third)),
+            ("j-two-steps-back-he-is-running", 2.6, (second, first)),
+            ("k-two-steps-at-a-tap", 0.25, (second, third)),
+            ("k-two-steps-back-at-a-tap", 0.25, (second, first)),
+        ):
+            keys_to(shell, over[0])
+            time.sleep(gap)
+            keys_to(shell, over[1])
+            burst(shell, heard, name, rests(over[1], 2), 40 + 40 * SLOW)
+            time.sleep(2)
+            still(shell, heard, f"{name}-at-rest")
+
+    scene("two columns in a row", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 
