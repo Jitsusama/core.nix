@@ -76,7 +76,7 @@ pub(super) fn page(file: &str) -> bool {
 /// Whether a head that moves `head` may stand past a main that moved
 /// `main`, by their names alone: the head moves a file, and main
 /// moved none the head moves but a [`page`], none of this program's
-/// own, neither of [`FLAKE`], no `Cargo.toml` or `Cargo.lock` a
+/// own, none of [`FLAKE`], no `Cargo.toml` or `Cargo.lock` a
 /// file of the head's is built from, and under a head of the
 /// crate's no lock under the crate's folder nor a file its gate is
 /// made of. Ready's gate for the crate reads its scripts from main

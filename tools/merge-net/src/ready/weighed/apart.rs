@@ -212,7 +212,7 @@ fn line((files, of_crate, gated, pages): &Moves, at: &str, is: &str) -> String {
     let on = short(at);
     format!(
         "origin's main moved from {on} to {} while this was weighed{moved}, flake.nix, \
-         a list of modules it reads, \
+         a list of modules the flake reads, \
          flake.lock, a file of merge-net's own{lock}{read}. No file either moved names a \
          path the other took away, and git merges the two with no conflict{among}, so the \
          yes stands, said for {on}, the main that was weighed; what the two make \
@@ -465,7 +465,7 @@ mod tests {
         let said = format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
              these: {own}, a Cargo.toml or Cargo.lock in a folder above {them}, flake.nix, \
-             a list of modules it reads, \
+             a list of modules the flake reads, \
              flake.lock, a file of merge-net's own{more}. No file either moved names a \
              path the other took away, and git merges the two with no conflict, so the \
              yes stands, said for AT, the main that was weighed; what the two make \
