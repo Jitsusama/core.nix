@@ -648,11 +648,17 @@ The harness mesh's messages and presence, carried between machines:
   stopped it, that is cordoned outright, the mark `cordoned`
   on it as a taint that says never: it would come up and take
   no work. It reads so by the last record the machine said,
-  which stands while it is stopped, or by a line of the node's
-  taints file (`--vias-taints`), which a person takes out
-  again while the machine is stopped. The node's own cordon
-  only prefers not and bars no start, nor does a taint of any
-  other key, whatever it says. A start is one of its
+  which stands while it is stopped: that mark lifts only once
+  a person starts the machine and it says itself without it.
+  It reads so by its maker's marks, for as long as the make
+  stands. And it reads so by a line of the node's taints file
+  (`--vias-taints`), which a person takes out again while the
+  machine is stopped, and which bars only a machine whose
+  record declares anything at all. The node's own cordon only
+  prefers not and bars no start, nor does a taint of any other
+  key, whatever it says. While the taints file was never read
+  the node starts none, as it makes none: it can't tell which
+  machines the file sets aside. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
@@ -712,10 +718,13 @@ The harness mesh's messages and presence, carried between machines:
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
   arming file names it, twenty minutes on at the soonest, so
-  it is cordoned outright first, or its line is taken out of
-  that file; a machine passed over as cordoned is passed in
-  silence, no line saying why a need starts nothing; a machine
-  whose way
+  it is cordoned outright first, which any session of the
+  node's account can undo in the record, or its line is taken
+  out of that file, which only root can put back; a machine
+  passed over as cordoned is passed in silence, no line
+  saying why a need starts nothing; one the node stopped whose
+  record is gone or declares nothing is started though the
+  taints file cordons it; a machine whose way
   in says nothing of its provider reads out of reach, not
   stopped, and is started only if the node stopped it itself;
   a machine a person started and

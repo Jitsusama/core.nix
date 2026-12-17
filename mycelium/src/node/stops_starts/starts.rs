@@ -32,7 +32,7 @@ use rustix::fs::{Mode, OFlags};
 use serde::Serialize;
 use tokio::time::Instant;
 
-use super::super::demand::names_a_machine;
+use super::super::demand::{UNREAD, names_a_machine};
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
@@ -197,13 +197,20 @@ pub(super) enum By {
 /// started inside twenty minutes of its stop, whoever stopped it.
 /// One that reads stopped and runs still, its link at rest or
 /// holding the node off, is none to start, nor is one of either
-/// kind that is cordoned outright ([`set_aside`]).
+/// kind that is cordoned outright ([`set_aside`]). And none is
+/// while the node's taints file was never read ([`UNREAD`]): it
+/// can't tell which machines a line of it sets aside, and one
+/// started would be kept from work as every machine is, which is
+/// why none is made then either.
 pub(super) fn to_start(
     may: &May,
     others: &[facts::Machine],
     kept: &[String],
     now: Timestamp,
 ) -> Vec<String> {
+    if others.iter().any(|one| never(one, UNREAD)) {
+        return Vec::new();
+    }
     let long = i64::try_from(ASKED_AGAIN_AFTER.as_secs()).unwrap_or(i64::MAX);
     let aside: Vec<&str> = (others.iter().filter(|one| set_aside(one)))
         .map(|one| one.name.as_str())
@@ -227,17 +234,26 @@ pub(super) fn to_start(
 /// the mark [`CORDONED`] on it says never ([`Effect::Never`]), as
 /// a hand lays it to set a machine aside, where the node's own
 /// cordon only prefers not. It reads so by the last record the
-/// machine said, which stands while it is stopped, or by a line of
-/// the node's taints file, which a hand takes out again with the
-/// machine still down. No other taint that says never is read:
-/// the node lays one of its own on each machine its ways mark as
-/// reaching world, and on every machine while its taints file is
-/// unread, and work that names those lands there all the same.
+/// machine said, which stands while it is stopped and lifts only
+/// once a person starts the machine and it says itself without
+/// the mark; by its maker's marks, for as long as the make stands;
+/// or by a line of the node's taints file, which a person takes
+/// out again while the machine is stopped, and which bars only a
+/// machine whose record declares anything at all. No other key
+/// that says never bars a machine: the node lays `world` so on
+/// each machine its ways mark as reaching it, and work that names
+/// that lands there all the same.
 fn set_aside(machine: &facts::Machine) -> bool {
-    let outright = |its: &crate::declared::Declared| {
-        (its.taints.iter()).any(|one| one.key == CORDONED && one.effect == Effect::Never)
+    never(machine, CORDONED)
+}
+
+/// Whether `machine`, as the node holds it, carries a taint of
+/// `key` that says never.
+fn never(machine: &facts::Machine, key: &str) -> bool {
+    let says = |its: &crate::declared::Declared| {
+        (its.taints.iter()).any(|one| one.key == key && one.effect == Effect::Never)
     };
-    machine.declared.as_ref().is_some_and(outright)
+    machine.declared.as_ref().is_some_and(says)
 }
 
 /// When an armed node's last start ended well, in memory alone.
