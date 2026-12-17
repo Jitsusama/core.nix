@@ -3,7 +3,9 @@
  * asked, once, and only for the command the row showed.
  */
 
+import { createPrivateKey } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { hpkeOpen } from "../../../../lib/internal/secrets/hpke.ts";
 import {
 	oneUseKey,
 	type Shown,
@@ -69,6 +71,46 @@ describe("a key made for one ask", () => {
 		["a text too short to hold a key", "AAAA"],
 	])("opens nothing of %s", (_what, sealed) => {
 		expect(oneUseKey().open(sealed, SHOWN)).toBeUndefined();
+	});
+});
+
+describe("a value the passwords daemon's own code sealed", () => {
+	// Sealed once by the daemon (modules/passwords), to RFC 9180 A.2.1's
+	// receiving key, and kept here as it came: the two ends are written
+	// apart, in two languages, and this is where they are held together.
+	const DAEMONS = {
+		skRm: "8057991eef8f1f1af18f4a9491d16a1ce333f695d4db8e38da75975c4478e0fb",
+		sealedTo: "QxDul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio",
+		shown: {
+			item: "op://Private/Release Test/password",
+			given: "NPM_TOKEN",
+			tree: "/world/trees/core.nix",
+			argv: ["npm", "publish", "--tag next"],
+		},
+		sealed:
+			"JMjaZWmiZBVQwHtAij0eQrRYcgG7xD5yOQwNmm2BcHL6P4lAWnWHW-nbjhgNwY6gt5efrRp31ZafsxD83Gw8QfCX",
+		value: "tr0ub4dor & v\u00e4lue",
+	};
+
+	it("opens to the value, under what its row showed", () => {
+		const mine = createPrivateKey({
+			key: {
+				kty: "OKP",
+				crv: "X25519",
+				d: Buffer.from(DAEMONS.skRm, "hex").toString("base64url"),
+				x: DAEMONS.sealedTo,
+			},
+			format: "jwk",
+		});
+
+		const opened = hpkeOpen(
+			mine,
+			Buffer.from(DAEMONS.sealed, "base64url"),
+			shownAs(DAEMONS.shown),
+			Buffer.alloc(0),
+		);
+
+		expect(opened?.toString("utf8")).toBe(DAEMONS.value);
 	});
 });
 

@@ -24,12 +24,10 @@ describe("a released command's output", () => {
 			`json ${JSON.stringify(VALUE)}`,
 		].join("; ");
 
-		const { said, cut } = masked(printed, VALUE);
-
-		expect(cut).toBe(false);
-		expect(said).toBe(
-			`plain ${MASK}; b64 ${MASK}; bare ${MASK}.; url ${MASK}; json "${MASK}"`,
-		);
+		expect(masked(printed, VALUE)).toEqual({
+			said: `plain ${MASK}; b64 ${MASK}; bare ${MASK}.; url ${MASK}; json "${MASK}"`,
+			cut: false,
+		});
 	});
 
 	it("leaves an output that holds none of it as it was", () => {
@@ -48,9 +46,9 @@ describe("a released command's output", () => {
 
 		const { said, cut } = masked(long, VALUE);
 
-		expect(cut).toBe(true);
+		expect({ cut }).toEqual({ cut: true });
 		expect(Buffer.byteLength(said)).toBeLessThanOrEqual(MOST_OUTPUT_BYTES);
-		expect(said.endsWith("\ufffd")).toBe(false);
+		expect(said).not.toContain("\ufffd");
 	});
 
 	it("masks before it cuts, so no half of the value is left at the cut", () => {
