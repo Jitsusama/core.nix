@@ -381,9 +381,13 @@ function stateIt(
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
 	if (stated === undefined) {
-		return refuse(
-			`${target.questId} states no mission yet, so give both: \`note\` what its cell is for, and \`until\` what ends it or \`role\` keeper, owner or lead.`,
-		);
+		// A session new to the verb gave what ends it as `reason`, five
+		// times in a day on one machine, and was told only to give both.
+		const give =
+			word.quote !== undefined && said.end === undefined
+				? ": give `note` what its cell is for, and beside it `until` what ends it or `role` keeper, owner or lead. `reason` is left out, since it is never what ends one."
+				: ", so give both: `note` what its cell is for, and `until` what ends it or `role` keeper, owner or lead.";
+		return refuse(`${target.questId} states no mission yet${give}`);
 	}
 	if (held !== undefined) {
 		const still =

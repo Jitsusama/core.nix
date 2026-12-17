@@ -712,7 +712,9 @@ input pipeline or screen. No unit or running host is installed yet.
   for it, letting `STARTS_AT_ONCE` (2) between their unit's start and
   their first answer at once, since many building their conversations
   together on a loaded machine were each judged slow and started
-  again. Those someone waits on (a wake, an open, an adopt, or a
+  again. While the machine's node has an ask to ease standing, which
+  is its word that memory is short, one is let through at a time.
+  Those someone waits on (a wake, an open, an adopt, or a
   start's resume a wake comes to wait on) go first, the rest in the
   order they asked. A turn is given back once its child answers,
   fails or is given up, or once held its listen and answer times

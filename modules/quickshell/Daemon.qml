@@ -524,7 +524,8 @@ Scope {
     // While an opening is felt its hearing is noted too, from when it
     // began to be heard, whole and by its parsing and comparing, so a
     // stall says whose lines the thread was in (Hearing.noted), and is
-    // charged to the lines' share; otherwise no clock is read for that.
+    // charged to the lines' share; its whole is kept of late either way,
+    // for a key that waited behind it (Hearing.heardWhole).
     function heardRead(line, at, held) {
         const began = held ? KeyTimes.now() : at;
         const was = Hearing.begun(at, heardAs);
@@ -532,11 +533,7 @@ Scope {
             hear(line);
         } finally {
             Hearing.ended(was);
-            if (Hearing.listening()) {
-                const now = KeyTimes.now();
-                Hearing.linesTook(now - began, now);
-                Hearing.noted("hearing", notedAs, began, now);
-            }
+            Hearing.heardWhole(notedAs, began, KeyTimes.now());
         }
     }
 

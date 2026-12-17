@@ -63,8 +63,8 @@ says what crosses between machines and how clients speak to a node.
 - A refusal is under 240 characters, names its machine first and
   ends on a way that works.
 - A row in a table many heads add to goes where its subject stands,
-  never at the end: in `RETRIES.md` directly under its keeper's last
-  row, or under the heading for a keeper with none.
+  never at the end. A `RETRIES.md` row is a file under `retries/`,
+  named as its section 1 says.
 - `RETRIES.md` holds what waits on, or asks again of, a machine, a
   node or a person. A bound that only ages a figure is said with the
   figure, one bounded ask is a sentence of its page, and a test that
@@ -315,8 +315,8 @@ How this repository keeps Joel's repository standard:
   no page, no line main changed lies ten lines or fewer from one the
   head changed; a page under this folder is set aside from that
   reading, and where both moved one a case reads (`PROTOCOL.md`,
-  `RETRIES.md`, a page under `protocol/` or `tests/calls.md`) its
-  writer runs the pages' programs ready names again on the merge's
+  `RETRIES.md`, one under `protocol/` or `retries/`, `tests/calls.md`)
+  its writer runs the pages' programs ready names again on the merge's
   tree, and nothing else for it; no name the head takes out of this
   folder's Rust, and no quoted string it takes out or rewords under
   this folder, is in a line main added under it since, a name being
@@ -334,9 +334,9 @@ How this repository keeps Joel's repository standard:
   their counts said with the landing, and a red there is the writer's
   revert inside ten minutes. Any one unmet, the run is asked again as
   above.
-  Where the only files of the head main moved are `PROTOCOL.md`, a
-  page under `protocol/` or `RETRIES.md`, that run is the three
-  programs that read the pages,
+  Where the only files of the head main moved are `PROTOCOL.md`,
+  `RETRIES.md`, a page under `protocol/` or `retries/`, that run is
+  the three programs that read the pages,
   `cargo test --test written --test mission_written --test idle_written`,
   the pages' own cases,
   `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .`

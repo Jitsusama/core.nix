@@ -479,6 +479,7 @@ impl<S: Store> Shared<S> {
     /// What a node that is armed no more lets go of: each machine it
     /// emptied and has yet to stop takes work again.
     pub(super) fn acts_no_more(&self, hands: &Hands) {
+        self.stops_starts.arm(false);
         for machine in hands.emptied.lapsed(None, Instant::now()) {
             self.demand.uncordon(&machine);
             said!("keeps work off {machine} no longer: it emptied it and is armed no more");
@@ -500,6 +501,7 @@ impl<S: Store> Shared<S> {
         hands: &mut Hands,
         folder: &Path,
     ) {
+        self.stops_starts.arm(true);
         let now = Instant::now();
         for machine in hands.emptied.lapsed(Some(may), now) {
             self.demand.uncordon(&machine);

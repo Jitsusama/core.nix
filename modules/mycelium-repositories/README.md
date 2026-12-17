@@ -55,6 +55,33 @@ Neither lays a commit no branch holds. A forge hands out by its id the
 head of a change a stranger proposes, which it keeps under a name that
 is no branch's, and the program refuses it before fetching it.
 
+What a commit holds is the person's own code only where nobody else
+pushes to its source, so a repository says that too, as `othersPush`:
+
+| `othersPush` | What the declaration says | How a command runs at a commit      |
+| ------------ | ------------------------- | ----------------------------------- |
+| `true`, said | `"others_push": true`     | as a stranger's code: only through  |
+| by saying    |                           | the words the machine's strict      |
+| nothing      |                           | fence declares for a stranger's     |
+|              |                           | run, and refused where it declares  |
+|              |                           | none                                |
+| `false`      | no such key               | as the person's own code does, in   |
+|              |                           | the strict fence                    |
+
+A node from before the word reads no row that says `others_push`, so
+it lays no commit of such a repository as the person's own. Say
+`othersPush = false` only of a source the person's own account and
+sessions alone push to:
+
+```nix
+jitsusama.mycelium.repositories.own-work = {
+  source = "https://example.org/me/own-work.git";
+  held = "branch";
+  othersPush = false;
+  says = "my own work, built and tested at a commit";
+};
+```
+
 To know what the source holds there, the program fetches the commits of
 that branch or of every branch, and no file of any, into a folder beside
 the one it lays, and removes it however it ends: a few seconds and tens

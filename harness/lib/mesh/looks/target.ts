@@ -7,17 +7,104 @@
 import { isSessionId } from "../../core/session/roster.ts";
 import { sessionAddress } from "../address.ts";
 
+/** The scheme of a link the person's desktop hands their launcher. */
+const LAUNCHER_LINK = "mycelium:";
+
+/**
+ * A name such a link carries, as the desktop's handler takes one: a
+ * letter or a digit first, so it is never read as an option, then
+ * letters, digits, dots, hyphens and underscores, 64 in all at most.
+ */
+const NAME = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}";
+
+/**
+ * The places of the person's launcher a page's link may name, held
+ * here once, each as its link is written, with ADDRESS, ID or NAME
+ * standing for the step that names which cell, quest or budget. The
+ * other end is the launcher's own list of them (core's
+ * modules/quickshell/launcher/Mycelium.js, beside `linked`), which
+ * the desktop's handler for the scheme (modules/quickshell/
+ * mycelium-link) says to the launcher's `place`. The two lists are
+ * to stay equal, string for string: a place added there opens for a
+ * look once it is added here, and the launcher's side reads this one
+ * by its name in this file, so neither moves without that side.
+ * That handler follows more links than these: one that talks to a
+ * cell, goes to it, carries it home or starts work acts for the
+ * person, and a look only ever opens something for them to read, so
+ * none of those is here. A link is held to its plainest writing, with
+ * no slashes after the scheme and no machine, query or fragment, so
+ * one place folds as one look.
+ */
+const LAUNCHER_PLACES = [
+	"mycelium:",
+	"mycelium:health",
+	"mycelium:footprint",
+	"mycelium:footprint/node",
+	"mycelium:cell/ADDRESS/page",
+	"mycelium:quest/ID",
+	"mycelium:budget/NAME",
+] as const;
+
+/**
+ * What a step that names which one may be, by the word that stands
+ * for it in a place's written link: a cell's address in capitals and
+ * digits, twelve at most, and a quest's id or a budget's name.
+ */
+const NAMING_STEPS: Readonly<Record<string, string>> = {
+	ADDRESS: "[A-Z0-9]{1,12}",
+	ID: NAME,
+	NAME,
+};
+
+/** The whole links a place written as `place` is opened by. */
+function linksOf(place: string): RegExp {
+	const steps = place
+		.split("/")
+		.map((step) =>
+			Object.hasOwn(NAMING_STEPS, step) ? NAMING_STEPS[step] : step,
+		);
+	return new RegExp(`^${steps.join("/")}$`);
+}
+
+/** The links that open a place of the launcher, one shape for each place. */
+const PLACE_LINKS: readonly RegExp[] = LAUNCHER_PLACES.map(linksOf);
+
+/** The places a link may name, as a refusal lists them. */
+function placesSaid(): string {
+	const said = LAUNCHER_PLACES.map((place) =>
+		place === LAUNCHER_LINK ? `${place} alone` : place,
+	);
+	return `${said.slice(0, -1).join(", ")} or ${said.at(-1)}`;
+}
+
+/**
+ * Why a page can't open by `target`, or nothing when it can: a web
+ * address, or a link to one of the launcher's places. Anything else
+ * under the launcher's scheme is told which places open, since the
+ * desktop would follow it or let it go where no session could see.
+ */
+function pageRefusal(target: string): string | undefined {
+	if (/^https?:\/\//.test(target)) return undefined;
+	if (!target.trim().toLowerCase().startsWith(LAUNCHER_LINK)) {
+		return "A page opens by its URL.";
+	}
+	if (PLACE_LINKS.some((links) => links.test(target))) return undefined;
+	return `A ${LAUNCHER_LINK} link opens as a page only where it names a place the launcher opens: ${placesSaid()}.`;
+}
+
 /**
  * Why show_person refuses `target` for a look of `kind`, or nothing
- * when it opens: a pull request or a page by its web address, a file by
- * its absolute path, so an editor never reads one as an option.
+ * when it opens: a pull request by its web address, a page by its web
+ * address or by its link where it is a place of the launcher, a file
+ * by its absolute path, so an editor never reads one as an option.
  */
 export function targetRefusal(
 	kind: string,
 	target: string,
 ): string | undefined {
-	if ((kind === "pr" || kind === "page") && !/^https?:\/\//.test(target)) {
-		return `A ${kind === "pr" ? "pull request" : "page"} opens by its URL.`;
+	if (kind === "page") return pageRefusal(target);
+	if (kind === "pr" && !/^https?:\/\//.test(target)) {
+		return "A pull request opens by its URL.";
 	}
 	if (kind === "file" && !target.startsWith("/")) {
 		return "A file opens by its absolute path.";
@@ -40,7 +127,7 @@ export const CALL_AGAIN = "Call show_person again with";
  */
 const TARGET_SAID: Readonly<Record<string, string>> = {
 	pr: "the pull request's URL, beginning https://",
-	page: "the page's URL, beginning https://",
+	page: "the page's URL, beginning https://, or a mycelium: link to a place the launcher opens",
 	file: "the file's absolute path, beginning with a slash",
 	diff: "the diff's URL, beginning https://, or its file's absolute path, beginning with a slash",
 	terminal:

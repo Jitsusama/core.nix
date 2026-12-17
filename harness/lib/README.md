@@ -52,7 +52,8 @@ barrel, never from a file behind it.
   its tool returns and the host that says its result, and
   `jobs/hand-off.ts`, which moves a tool call still running after
   a minute to a job, or soon after the person types a line, as
-  `jobs/steer.ts` says on the bus, `jobs/report.ts`, how a message
+  `jobs/steer.ts` says on the bus, or at once when a call under it
+  asks, as `jobs/move-above.ts` does, `jobs/report.ts`, how a message
   reporting jobs' results reads, `jobs/take-up.ts`, which
   hands work a move carried to the extension that answers for its
   kind, and `jobs/waits.ts`, the jobs a session waits on as its
