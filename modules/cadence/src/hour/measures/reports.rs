@@ -3,10 +3,10 @@
 //! cleared once seen, and the hour saw none of it. A look is read from
 //! this machine's look folder and from the presences of the sessions the
 //! node names, since one laid on another machine is only there
-//! (`with_carried`). A report whose own words say it needs nothing of him
-//! isn't counted (`asks::needs_him`): on 16 and 17 December he said a row
-//! that only reports wastes his time, so a finished report that asks
-//! nothing is told in a reply and rightly lays no look.
+//! (`with_carried`). A report whose own «Needed from you:» line says only
+//! nothing isn't counted (`asks::needs_him`): on 16 and 17 December he
+//! said a row that only reports wastes his time, so a finished report
+//! that asks nothing is told in a reply and rightly lays no look.
 
 use std::collections::BTreeMap;
 
@@ -154,8 +154,8 @@ pub fn unasked(
     fallback: &str,
 ) -> Measure {
     let says = "drafted reports and reviews no look on Joel's list asks him about \
-                within 2 hours (one that says it needs nothing from him isn't \
-                counted; a post on the change itself isn't read)";
+                within 2 hours (one whose \"Needed from you:\" line says only \
+                \"nothing\" isn't counted; a post on the change itself isn't read)";
     let unread = |why: &str| Measure {
         key: "reports-unasked".to_owned(),
         class: Class::Cells,
@@ -303,6 +303,11 @@ mod tests {
                 asks: false,
                 ..drafted("TTTTTT", 9, "draft")
             },
+            // One that needs nothing and wouldn't count anyway isn't named.
+            Report {
+                asks: false,
+                ..drafted("UUUUUU", 9, "concluded")
+            },
         ];
         let looks = [
             // Seen, asking nothing: 9ZI7PR's case, which still counts.
@@ -340,6 +345,7 @@ mod tests {
             quest_of("KKKKKK", "active", "driving", None),
             quest_of("LLLLLL", "active", "driving", None),
             quest_of("TTTTTT", "active", "driving", None),
+            quest_of("UUUUUU", "active", "driving", None),
         ];
         let unasked = unasked(&reports, Some(&looks), Some(&quests), NOW, "FALLBACK");
         assert_eq!(
@@ -360,8 +366,9 @@ mod tests {
             "a report left off went unnamed, or another was named: {}",
             unasked.says
         );
+        let asking: Vec<Report> = reports.iter().filter(|r| r.asks).cloned().collect();
         assert!(
-            !super::unasked(&reports[..12], Some(&looks), Some(&quests), NOW, "F")
+            !super::unasked(&asking, Some(&looks), Some(&quests), NOW, "F")
                 .says
                 .contains("left off"),
             "reports were said left off where none was"
