@@ -1,10 +1,12 @@
 //! The reader over a gateway that gives no thread as Slack's own JSON,
 //! the one form a thread is asked for in: it words the thread for a
-//! model all the same, or refuses the form. Its wording puts lines of
-//! its own behind a first message's quote, so none of it is read, and the
-//! thread has no first message to say what a stop in it is about. The
-//! stop is kept all the same, reaching everything rather than what a
-//! wording says, and the journal says why.
+//! model all the same, refuses the form, or gives a first message that
+//! isn't the thread's. Its wording puts lines of its own behind a first
+//! message's quote, so none of it is read, and another message's words
+//! aren't the thread's, so the thread has no first message to say what a
+//! stop in it is about. The stop is kept all the same, reaching
+//! everything rather than what either says, and the journal names the
+//! thread and says why.
 
 use serde_json::{Value, json};
 
@@ -74,7 +76,24 @@ fn a_thread_the_gateway_words_for_a_model_gives_no_first_message() {
             ) })
             .to_string()
         },
-        "<4>the gateway gave a thread's first message in no JSON of Slack's",
+        "<4>the gateway gave no first message for the thread 1700000000.000001 in C0ONE00001, \
+         so a stop said in it reaches the wider: its answer isn't Slack's saying it read the \
+         thread",
+    );
+}
+
+#[test]
+fn a_first_message_that_isnt_the_threads_own_is_no_first_message() {
+    reaches_everything(
+        |tool, asked, now| {
+            if tool != "slack_read_thread" {
+                return beside(tool, asked, now);
+            }
+            // A reply where the thread's first message belongs.
+            let reply = json!({ "ts": "1700000000.000002", "text": "merge example/shop#99" });
+            json!({ "ok": true, "messages": [reply] }).to_string()
+        },
+        ": the first message it gives isn't the one the thread starts with",
     );
 }
 

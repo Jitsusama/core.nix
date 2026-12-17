@@ -148,6 +148,37 @@ pub fn wrapped(said: &str, key: &str) -> String {
     inner.unwrap_or(said).to_owned()
 }
 
+/// What the message starting the thread `thread` says, from the
+/// gateway's answer to an ask for that thread as Slack's own JSON. The
+/// first message it gives is held to the thread's own timestamp, so no
+/// other message's words, a reply's or another thread's, say what a
+/// stop in the thread is about.
+///
+/// # Errors
+///
+/// Why it gives none, in words of this program's alone, as the answer
+/// may hold a message's: it's no JSON, as the gateway's wording of a
+/// thread or an answer it cut short isn't; Slack doesn't say in it that
+/// the thread was read; or its first message isn't the thread's own or
+/// has no text, as an app's that says all it says in what it attaches.
+pub fn root(said: &str, thread: &str) -> Result<String, &'static str> {
+    let Ok(said) = serde_json::from_str::<Value>(said) else {
+        return Err("its answer is no JSON");
+    };
+    if said["ok"] != true {
+        return Err("its answer isn't Slack's saying it read the thread");
+    }
+    let first = &said["messages"][0];
+    if first["ts"] != thread {
+        return Err("the first message it gives isn't the one the thread starts with");
+    }
+    let text = first["text"]
+        .as_str()
+        .filter(|text| !text.trim().is_empty());
+    text.map(str::to_owned)
+        .ok_or("the thread's first message has no text")
+}
+
 /// The messages a detailed search's results hold, oldest first, when it
 /// gives every one it counts.
 ///
@@ -472,6 +503,8 @@ fn thread_of(link: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// Two results as a gateway gives them: a reply naming its thread, and
@@ -1034,6 +1067,56 @@ mod tests {
         assert_eq!(wrapped("one\ntwo", "results"), "one\ntwo", "as given bare");
         let counted = r#"{"results": 2}"#;
         assert_eq!(wrapped(counted, "results"), counted, "or wrapping no text");
+    }
+
+    #[test]
+    fn a_threads_first_message_is_read_from_slacks_json_and_held_to_its_thread() {
+        let thread = "1794574128.837949";
+        let answer = |first: &Value| {
+            let reply = json!({ "ts": "1794574195.000200", "text": "and example/shop#99" });
+            json!({ "ok": true, "messages": [first, reply] }).to_string()
+        };
+        let whole = answer(&json!({ "ts": thread, "text": "review example/shop#12" }));
+        assert_eq!(
+            root(&whole, thread).as_deref(),
+            Ok("review example/shop#12"),
+            "the first message's text, and no reply's"
+        );
+        let cut = &whole[..whole.len() - 9];
+        assert_eq!(
+            root(cut, thread),
+            Err("its answer is no JSON"),
+            "an answer cut short gives none, whatever it holds: {cut}"
+        );
+        let worded =
+            json!({ "messages": "=== THREAD PARENT MESSAGE ===\n> review example/shop#12" });
+        let refused = json!({ "ok": false, "error": "thread_not_found" });
+        for unread in [worded, refused] {
+            assert_eq!(
+                root(&unread.to_string(), thread),
+                Err("its answer isn't Slack's saying it read the thread"),
+                "nor does one worded for a model, or Slack's refusal: {unread}"
+            );
+        }
+        let another =
+            answer(&json!({ "ts": "1794574195.000200", "text": "merge example/shop#99" }));
+        assert_eq!(
+            root(&another, thread),
+            Err("the first message it gives isn't the one the thread starts with"),
+            "a first message of another time isn't the thread's"
+        );
+        let files = json!([{ "name": "example-shop-99.pdf" }]);
+        for silent in [
+            json!({ "ts": thread, "files": files }),
+            json!({ "ts": thread, "files": files, "text": " \n" }),
+        ] {
+            assert_eq!(
+                root(&answer(&silent), thread),
+                Err("the thread's first message has no text"),
+                "and one with no text, or none but space, says nothing, its files' names \
+                 neither: {silent}"
+            );
+        }
     }
 
     #[test]

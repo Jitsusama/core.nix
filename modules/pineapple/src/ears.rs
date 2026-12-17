@@ -687,11 +687,14 @@ impl Ears for Through {
         let asked =
             json!({ "channel_id": channel, "message_ts": thread, "limit": 1, "format": "json" });
         let said = self.called("slack_read_thread", &asked).ok()?;
-        let root = slack::root(&serde_json::from_str(&said).unwrap_or_default());
-        if root.is_none() {
-            eprintln!("<4>the gateway gave a thread's first message in no JSON of Slack's");
+        let root = gateway::root(&said, thread);
+        if let Err(why) = root {
+            eprintln!(
+                "<4>the gateway gave no first message for the thread {thread} in {channel}, so a \
+                 stop said in it reaches the wider: {why}"
+            );
         }
-        root
+        root.ok()
     }
 
     fn unread(&mut self, query: &str) -> Unread {
