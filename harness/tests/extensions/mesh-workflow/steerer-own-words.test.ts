@@ -7,12 +7,14 @@
  * an answer written to it was said lost.
  */
 import { describe, expect, it } from "vitest";
+import {
+	TO_APPROVAL,
+	TO_APPROVAL_OVER,
+} from "../../../extensions/mesh-workflow/peer/steer-unshown.ts";
 import { HELD_TALK } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
 	EARLIER_ENTRY,
 	OVER,
-	TO_APPROVAL,
-	TO_APPROVAL_OVER,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import { ANSWER_TAKEN } from "../../../extensions/mesh-workflow/talks.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
@@ -489,10 +491,10 @@ describe("words answered to a want that is no closing-line ask", () => {
 			expect(one.logged, name).toEqual([
 				[EARLIER_ENTRY, { ...TO_APPROVAL, want }],
 			]);
-			expect(receipt.map((line) => line.stage), name).toEqual([
-				"delivered",
-				"replied",
-			]);
+			expect(
+				receipt.map((line) => line.stage),
+				name,
+			).toEqual(["delivered", "replied"]);
 			expect(
 				withSession(SESSION, () => sessionWants().stands?.(kind)),
 				`${name}: still stands`,

@@ -26,10 +26,12 @@
 
 import { describe, expect, it } from "vitest";
 import {
-	ANSWER_GONE,
-	answerSteered,
 	TO_APPROVAL,
 	TO_APPROVAL_OVER,
+} from "../../../extensions/mesh-workflow/peer/steer-unshown.ts";
+import {
+	ANSWER_GONE,
+	answerSteered,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import {
 	ANSWER_ASKED_ANEW,
@@ -51,6 +53,7 @@ import type { SinglePromptConfig } from "../../../lib/ui/types.ts";
 import {
 	hearNoScreen,
 	hearWants,
+	screenlessCtx,
 	standingWant,
 } from "../../support/heard-wants.ts";
 
@@ -331,7 +334,9 @@ describe("a pick that named a raising since given way", () => {
 		const stale = pick(first.heard, { asked: WINDOW });
 		back.abort();
 		await first.asked;
-		void approvalSaid(hearNoScreen().ctx, GATE);
+		// Asked again by the same session, whose wants count on: a session
+		// heard afresh could say the same count in the same millisecond.
+		void approvalSaid(screenlessCtx(), GATE);
 
 		const { took, told } = given(stale);
 
