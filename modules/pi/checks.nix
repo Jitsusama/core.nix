@@ -116,13 +116,13 @@ import ./host-checks.nix args
   # after them however many blank lines they begin or end with, and
   # the standards whole after that; notes of blank lines alone are
   # none, and notes that name a store path keep it as something the
-  # text needs, in what a switch lays and in what a repository is given. A repository built on core is given the same text, for
-  # a machine with no such account. The file is written over what
-  # stands there, and the
-  # step that keeps a hand's notes (pi-keeps-the-notes-a-hand-laid runs
-  # it) is handed the declared file, after the switch's checks and
-  # before its links. It proves what a switch lays, not that a pi reads
-  # the file or heeds it.
+  # text needs, in what a switch lays and in what a repository is
+  # given. A repository built on core is given the same text, for a
+  # machine with no such account. The file is written over what stands
+  # there, and the step that keeps a hand's notes
+  # (pi-keeps-the-notes-a-hand-laid runs it) is handed the declared
+  # file, after the switch's checks and before its links. It proves
+  # what a switch lays, not that a pi reads the file or heeds it.
   pi-s-own-notes-are-the-kept-standards =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";
