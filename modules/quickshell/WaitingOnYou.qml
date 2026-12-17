@@ -54,6 +54,10 @@ pragma ComponentBehavior: Bound
 // one that has come, once each; one whose ask changed under his put-off
 // is drawn and counted and rings nothing. None rings that is found the
 // first time this is ever run, at the update that brought it.
+//
+// Long because every row of For You is weighed here from the same few
+// things: the folder's items, those said on other machines, his word on
+// each and what was said as a notice, and each part reads the others'.
 import qs
 import Quickshell
 import Quickshell.Io
