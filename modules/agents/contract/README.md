@@ -1194,12 +1194,16 @@ every cell that hasn't ended while `lens/heaviest` or its fold is
 shown, which orders them all by it, as the shell's `shown` says the
 place and while a watch still holds it. A place only watched, a drawer
 out on a row elsewhere and a launcher shut ask nothing, since each ask
-crosses a link and has that machine read its holds. It is asked every
-five seconds, at once as another machine comes to be shown, of the
-sessions there in a hold of their own, one ask out to a machine at a
-time and of 64 machines at most. Which sessions are asked of is kept
-too: a cell says its node hasn't answered only while that node is
-asked of it, and one nothing asks of says so whatever its machine's
+crosses a link and has that machine read its holds. A page asks its
+cell's machine every five seconds; the lens, which asks every machine,
+asks each every thirty, two asks a minute of each. A machine is asked
+at once as it comes to be shown and no oftener than that after, though
+what shows it went and came back, of the sessions there in a hold of
+their own, one ask out to it at a time and of 64 machines at most. A
+reading asked for each thirty seconds is one of now for forty-two.
+Which sessions are asked of is kept too: a cell says its node hasn't
+answered only while that node is asked of it, and one nothing asks of
+says so whatever its machine's
 node says of another. Its answer is heard as this machine's is. A
 session it leaves out has no figure there and says "not counted". A
 refusal is said in the drawers in the node's own words, held to one

@@ -417,8 +417,55 @@ fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
 fn asked_of(sessions: &[&str], at: Instant) -> Told {
     let sessions = sessions.iter().map(|id| (*id).to_owned()).collect();
     let mut told = Told::default();
-    told.asked(&BTreeMap::from([("heron".to_owned(), sessions)]), at);
+    told.asked(&BTreeMap::from([("heron".to_owned(), sessions)]), at, PACE);
     told
+}
+
+#[test]
+fn what_a_node_asked_less_often_said_is_a_reading_of_now_that_much_longer() {
+    let now = Instant::now();
+    let slow = crate::uses_far::LENS_PACE;
+    let (far, here) = (held(false), record("s-2", &uses(0, [1, 2, 3])));
+    let asked = ["s-3".to_owned()];
+    let shown = BTreeMap::from([("heron".to_owned(), asked.to_vec())]);
+    let brought = |seconds: u8, cpu: u64, heard: Instant| {
+        let reply = json!({"Ok": {"Uses": {"s-3": uses(seconds, [cpu, 2, 3])}}});
+        crate::uses_far::answer("heron", &asked, Some(&reply), heard)
+    };
+    let mut told = Told::default();
+    told.asked(&shown, now, slow);
+    told.hear(brought(0, 1_000_000, now));
+    told.hear(listed_at(&[&here], now));
+    let next = now + slow;
+    assert!(
+        matches!(told.of(Session(&far), || 3, || false, next), Uses::Said(_)),
+        "a reading the lens asked for stands until its machine is asked again"
+    );
+    assert_eq!(
+        told.used("s-2", next),
+        None,
+        "while this machine's, read each pace, is one of now no longer than it was"
+    );
+    told.asked(&shown, next, slow);
+    told.hear(brought(30, 16_000_000, next));
+    let Uses::Said(used) = told.of(Session(&far), || 3, || false, next) else {
+        panic!("a reading of now is said");
+    };
+    assert_eq!(
+        used.cores,
+        Figure::Said(0.5),
+        "and a rate is made of two readings that far apart"
+    );
+    assert_eq!(
+        told.of(
+            Session(&far),
+            || 3,
+            || false,
+            next + slow + WANTED_FOR + PACE
+        ),
+        Uses::Unread(Unread::Far),
+        "until its machine is asked no more"
+    );
 }
 
 #[test]
@@ -467,7 +514,7 @@ fn a_cell_elsewhere_says_its_node_is_unanswered_only_while_it_is_asked_of() {
         Some(&json!({"Err": why})),
         now,
     ));
-    closed.asked(&BTreeMap::new(), now);
+    closed.asked(&BTreeMap::new(), now, PACE);
     assert_eq!(
         of(&closed, &far),
         Uses::Unread(Unread::Far),

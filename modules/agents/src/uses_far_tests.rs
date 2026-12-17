@@ -1,7 +1,7 @@
 //! The cases of `uses_far.rs`: what a node's answer for another
 //! machine is read as, and the asker asking each pace while a cell
-//! there is shown, one ask out to a machine at a time, and no more
-//! once none is.
+//! there is shown, one ask out to a machine at a time, no oftener
+//! for what shows it going and coming back, and no more once none is.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -154,7 +154,7 @@ fn node(case: &str) -> (PathBuf, mpsc::Receiver<(Value, UnixStream)>) {
 /// An asker of the node at `socket`, asking of what the case last set
 /// shown: what wakes it, what it tells, and its thread.
 struct Asker {
-    shown: Arc<Mutex<Shown>>,
+    shown: Arc<Mutex<(Shown, Duration)>>,
     wake: SyncSender<()>,
     told: mpsc::Receiver<Said>,
     thread: thread::JoinHandle<()>,
@@ -163,13 +163,13 @@ struct Asker {
 impl Asker {
     /// An asker whose hearer stays while `hears` says so.
     fn of(socket: &Path, hears: Arc<AtomicBool>) -> Self {
-        let shown = Arc::new(Mutex::new(Shown::new()));
+        let shown = Arc::new(Mutex::new((Shown::new(), PACE)));
         let (wake, woken) = mpsc::sync_channel(1);
         let (tell, told): (Sender<Said>, _) = mpsc::channel();
         let (socket, read) = (socket.to_owned(), Arc::clone(&shown));
         let thread = thread::spawn(move || {
             let read = move || read.lock().expect("what the case set").clone();
-            ask_while_shown(&socket, &woken, PACE, read, move |said| {
+            ask_while_shown(&socket, &woken, read, move |said| {
                 let _ = tell.send(said);
                 hears.load(Ordering::Acquire)
             });
@@ -185,10 +185,15 @@ impl Asker {
     /// Has `machines` be what is shown, each with its sessions, and
     /// wakes the asker as the shell's line does.
     fn shows(&self, machines: &[(&str, &[&str])]) {
+        self.shows_at(machines, PACE);
+    }
+
+    /// The same, asked at `pace`.
+    fn shows_at(&self, machines: &[(&str, &[&str])], pace: Duration) {
         let shown = machines
             .iter()
             .map(|(machine, named)| ((*machine).to_owned(), ids(named)));
-        *self.shown.lock().expect("what the case sets") = shown.collect();
+        *self.shown.lock().expect("what the case sets") = (shown.collect(), pace);
         let _ = self.wake.try_send(());
     }
 }
@@ -227,9 +232,10 @@ fn a_machine_is_asked_each_pace_while_shown_and_one_ask_is_out_to_it_at_a_time()
         "and once its ask ended, it is asked again at the next pace"
     );
     let first = asker.told.recv_timeout(WAITS).expect("the asker tells");
+    let paced = |shown: &Shown, pace: &Duration| shown.contains_key("heron") && *pace == PACE;
     assert!(
-        matches!(&first, Said::Asked(shown, _) if shown.contains_key("heron")),
-        "which sessions are asked of is said ahead of any answer: {first:?}"
+        matches!(&first, Said::Asked(shown, _, pace) if paced(shown, pace)),
+        "which sessions are asked of, and how often, is said ahead of any answer: {first:?}"
     );
     let until = Instant::now() + WAITS;
     let left = || until.saturating_duration_since(Instant::now());
@@ -277,13 +283,54 @@ fn nothing_is_asked_once_nothing_is_shown_and_the_asker_ends_with_its_hearer() {
     );
     let said: Vec<Said> = asker.told.try_iter().collect();
     // The straggler's answer may come after it.
-    let cleared = |said: &Said| matches!(said, Said::Asked(shown, _) if shown.is_empty());
+    let cleared = |said: &Said| matches!(said, Said::Asked(shown, ..) if shown.is_empty());
     assert!(
         said.iter().rev().take(2).any(cleared),
         "and that none is asked of any more is said, so no cell says it is: {said:?}"
     );
     hears.store(false, Ordering::Release);
     asker.shows(&[("heron", &["s-3"])]);
+    asker
+        .thread
+        .join()
+        .expect("the asker ends once its hearer has gone");
+    let _ = std::fs::remove_file(socket);
+}
+
+#[test]
+fn a_machine_is_asked_no_oftener_than_its_pace_though_what_shows_it_came_back() {
+    let (socket, asks) = node("slow");
+    let hears = Arc::new(AtomicBool::new(true));
+    let asker = Asker::of(&socket, Arc::clone(&hears));
+    // A pace no case outlasts, as the lens's is to a launcher's turns.
+    asker.shows_at(&[("heron", &["s-3"])], WAITS);
+    let (_ask, held) = asks.recv_timeout(WAITS).expect("heron is asked once shown");
+    answers(held, &json!({"Ok": {"Uses": {}}}));
+    asker.shows(&[]);
+    asker.shows_at(&[("heron", &["s-3", "s-4"])], WAITS);
+    assert!(
+        asks.recv_timeout(QUIET).is_err(),
+        "shown again inside its pace, the machine is not asked again for that"
+    );
+    let said: Vec<Said> = asker.told.try_iter().collect();
+    let last = said.iter().rev().find_map(|said| match said {
+        Said::Asked(shown, ..) => Some(shown.get("heron").map_or(0, Vec::len)),
+        Said::Answered(_) => None,
+    });
+    assert_eq!(
+        last,
+        Some(2),
+        "though which of its sessions are asked of now is said: {said:?}"
+    );
+    asker.shows(&[("heron", &["s-3"])]);
+    let (ask, _held) = asks.recv_timeout(WAITS).expect("heron is asked again");
+    assert_eq!(
+        ask["UsesOn"]["sessions"],
+        json!(["s-3"]),
+        "and a page of a cell there asks at its own pace, which has passed"
+    );
+    hears.store(false, Ordering::Release);
+    asker.shows(&[]);
     asker
         .thread
         .join()

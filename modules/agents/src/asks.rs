@@ -377,7 +377,7 @@ pub fn shared(
     let hears = to.clone();
     let tell = move |said| {
         let told = match said {
-            Said::Asked(shown, at) => Told::UsesAsked(shown, at),
+            Said::Asked(shown, at, pace) => Told::UsesAsked(shown, at, pace),
             Said::Answered(answer) => Told::Uses(answer),
         };
         hears.send(Heard::Measured(told)).is_ok()

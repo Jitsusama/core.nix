@@ -346,6 +346,9 @@ pub struct Told {
     /// The sessions another machine's node is asked of now, by that
     /// machine and pi's id, and when that was last said.
     asked: HashMap<(String, String), Instant>,
+    /// How often such a node is asked, as that was last said: nought
+    /// until one is.
+    far_pace: Duration,
 }
 
 /// Whether a session runs in a pi host: its record names its host, or
@@ -372,6 +375,7 @@ impl Told {
             said,
             refused,
         } = answer;
+        let life = self.life(&machine);
         match refused {
             Some(why) => self.refused.insert(machine.clone(), (heard, why)),
             None => self.refused.remove(&machine),
@@ -411,7 +415,7 @@ impl Told {
                 } else {
                     let apart = pair.now.at - held.now.at;
                     let near = (1..=SPAN_MOST_MS).contains(&apart)
-                        && Self::lately(held.heard, heard)
+                        && heard.saturating_duration_since(held.heard) <= life
                         && held.now.since == pair.now.since;
                     pair.before = near.then_some(held.now);
                 }
@@ -419,16 +423,26 @@ impl Told {
             self.readings.insert(id, pair);
         }
         self.stood.insert(machine, (heard, stood));
-        let lately = |at: Instant| Self::lately(at, heard);
-        self.readings.retain(|_, pair| lately(pair.heard));
-        self.unsaid.retain(|_, (at, _)| lately(*at));
-        self.refused.retain(|_, (at, _)| lately(*at));
+        let (own, far) = (self.life(""), self.life("far"));
+        let lately = |machine: &str, at: Instant| {
+            let life = if machine.is_empty() { own } else { far };
+            heard.saturating_duration_since(at) <= life
+        };
+        self.readings
+            .retain(|_, pair| lately(&pair.from, pair.heard));
+        self.unsaid
+            .retain(|(machine, _), (at, _)| lately(machine, *at));
+        self.refused.retain(|machine, (at, _)| lately(machine, *at));
     }
 
     /// Takes which sessions each other machine's node is asked of from
-    /// `at` on, whole: one named no more is asked of no longer, and
-    /// says so rather than that its node hasn't answered.
-    pub fn asked(&mut self, shown: &BTreeMap<String, Vec<String>>, at: Instant) {
+    /// `at` on, whole, and at what `pace`: one named no more is asked
+    /// of no longer, and says so rather than that its node hasn't
+    /// answered.
+    pub fn asked(&mut self, shown: &BTreeMap<String, Vec<String>>, at: Instant, pace: Duration) {
+        if !shown.is_empty() {
+            self.far_pace = pace;
+        }
         let named = shown.iter().flat_map(|(machine, sessions)| {
             let keyed = |id: &String| ((machine.clone(), id.clone()), at);
             sessions.iter().map(keyed)
@@ -436,18 +450,32 @@ impl Told {
         self.asked = named.collect();
     }
 
-    /// Whether what was heard at `heard` is still a reading of `now`:
-    /// the reader rests once no place shows one, and what it read
-    /// before is not what is used now.
-    fn lately(heard: Instant, now: Instant) -> bool {
-        now.saturating_duration_since(heard) <= WANTED_FOR + PACE
+    /// How long what `machine`'s node said is a reading of now: a pace
+    /// of its asker's and as long again as a reader is wanted for.
+    /// Another machine's node is asked at the pace last said, which is
+    /// never read as faster than this machine's is read.
+    fn life(&self, machine: &str) -> Duration {
+        let pace = if machine.is_empty() {
+            PACE
+        } else {
+            self.far_pace.max(PACE)
+        };
+        WANTED_FOR + pace
+    }
+
+    /// Whether what `machine`'s node said at `heard` is still a reading
+    /// of `now`: the reader rests once no place shows one, and what it
+    /// read before is not what is used now.
+    fn lately(&self, machine: &str, heard: Instant, now: Instant) -> bool {
+        now.saturating_duration_since(heard) <= self.life(machine)
     }
 
     /// What the session `id` uses, as a reading of `now` says it.
     #[must_use]
     pub fn used(&self, id: &str, now: Instant) -> Option<Use> {
         let pair = self.readings.get(id)?;
-        Self::lately(pair.heard, now).then(|| pair.used())
+        self.lately(&pair.from, pair.heard, now)
+            .then(|| pair.used())
     }
 
     /// What can be said at `now` of what `session` uses. `shares` counts
@@ -479,22 +507,22 @@ impl Told {
         // Whatever its machine's node says of another cell there, or
         // refuses, nothing is being asked of this one.
         let asked = self.asked.get(&named);
-        if !here && !asked.is_some_and(|at| Self::lately(*at, now)) {
+        if !here && !asked.is_some_and(|at| self.lately(node, *at, now)) {
             return Uses::Unread(Unread::Far);
         }
         let refused = self.refused.get(node);
-        let refused = refused.filter(|(heard, _)| Self::lately(*heard, now));
+        let refused = refused.filter(|(heard, _)| self.lately(node, *heard, now));
         if let Some((_, why)) = refused {
             return Uses::Refused(why.clone());
         }
         let stood = self.stood.get(node);
-        let stood = stood.filter(|(heard, _)| Self::lately(*heard, now));
+        let stood = stood.filter(|(heard, _)| self.lately(node, *heard, now));
         let stood = stood.map(|(_, stood)| *stood);
         // What its own machine's node last said of it, where that node
         // listed it: this machine's lists every session of the realm,
         // and says nothing by it of one that runs elsewhere.
         let unsaid = self.unsaid.get(&named);
-        let unsaid = unsaid.filter(|(heard, _)| Self::lately(*heard, now));
+        let unsaid = unsaid.filter(|(heard, _)| self.lately(node, *heard, now));
         match (unsaid.map(|(_, misread)| *misread), stood) {
             (Some(true), _) => Uses::Unread(Unread::Misread),
             // Listed with no figure by a node that counts others: its

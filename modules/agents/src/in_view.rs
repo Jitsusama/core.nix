@@ -19,8 +19,10 @@
 //! What is shown also says which other machines' nodes are asked what
 //! their sessions use (`uses_far.rs`): the machine of the cell whose
 //! page is shown, or every machine a live cell runs on while the lens
-//! ordered by what each uses is, and no other. That ask crosses a link, so a place only
-//! watched, or a drawer out elsewhere, asks nothing.
+//! ordered by what each uses is, the first each pace this machine's
+//! node is read at and the second far less often, and no other. That
+//! ask crosses a link, so a place only watched, or a drawer out
+//! elsewhere, asks nothing.
 //!
 //! All of it is worked out on a thread of its own, from the rows as
 //! they were last told and the sessions the loop holds, read beside
@@ -240,16 +242,19 @@ impl Reads {
     /// where it shows the lens ordered by what each uses or its fold,
     /// while a watch holds that place. A drawer shows none: its cell's
     /// page says the same, and is one step away.
-    fn far(&self, said: &Said) -> Shown {
+    fn far(&self, said: &Said) -> (Shown, Duration) {
         let held = self.held(said);
         let page = held.page();
         let every = held.place.as_deref().is_some_and(lens::shows_uses);
+        // A page asks its one machine as often as this machine's node
+        // is read; the lens asks every machine, so far less often.
+        let pace = if every { uses_far::LENS_PACE } else { PACE };
         if page.is_none() && !every {
-            return Shown::new();
+            return (Shown::new(), pace);
         }
         let inputs = watching::read(&self.inputs);
         let sessions = inputs.sessions.records().map(|(_, record)| record);
-        far(page.as_deref(), every, sessions)
+        (far(page.as_deref(), every, sessions), pace)
     }
 
     /// The session each row of `place` names, as it was last told.
@@ -312,11 +317,10 @@ impl Held {
 
     /// The sessions shown whose machine's node is asked what they use,
     /// none until there is something to read them from.
-    fn far(&self) -> Shown {
+    fn far(&self) -> (Shown, Duration) {
         let said = (self.said.lock().unwrap_or_else(PoisonError::into_inner)).clone();
-        self.reads
-            .get()
-            .map_or_else(Shown::new, |reads| reads.far(&said))
+        let reads = self.reads.get();
+        reads.map_or_else(|| (Shown::new(), PACE), |reads| reads.far(&said))
     }
 }
 
@@ -379,7 +383,7 @@ impl InView {
         let (far, woken) = mpsc::sync_channel(1);
         let read = Arc::clone(&self.held);
         thread::spawn(move || {
-            uses_far::ask_while_shown(&node, &woken, PACE, || read.far(), tell);
+            uses_far::ask_while_shown(&node, &woken, || read.far(), tell);
         });
         self.far = Some(far);
         self

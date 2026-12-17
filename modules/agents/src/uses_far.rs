@@ -7,8 +7,11 @@
 //! Such an ask crosses a link, and the machine asked reads its holds
 //! for it, so it is made only while the launcher shows a cell there:
 //! that cell's page, or the lens ordered by what each cell uses, which
-//! orders every live cell by it (`in_view.rs` says which). Each pace
-//! while one is shown, and at once as another machine comes to be;
+//! orders every live cell by it (`in_view.rs` says which, and at what
+//! pace: a page asks its one machine as often as this machine's node
+//! is read, and the lens asks every machine, so each [`LENS_PACE`]).
+//! A machine is asked at once as it comes to be shown and no oftener
+//! than the pace after, though what shows it went and came back;
 //! never while the launcher is shut, and never for a place only
 //! watched. Which sessions are asked of is said each time too, so a
 //! cell says its node hasn't answered only while that node is asked.
@@ -47,6 +50,16 @@ pub const ID_MOST: usize = 128;
 /// realm's records name the machines, and nothing else bounds them.
 pub const MACHINES_MOST: usize = 64;
 
+/// How often the lens ordered by what each cell uses asks a machine:
+/// it asks every machine with a cell, each of which reads its holds
+/// for the answer, and an order needs no fresher figure. Two asks a
+/// minute of each, so 66 a minute of 33 machines.
+pub const LENS_PACE: Duration = Duration::from_secs(30);
+
+/// How long a machine's last ask is remembered once nothing shows it:
+/// past any pace, so one shown again is asked no sooner for that.
+const REMEMBERED: Duration = Duration::from_secs(60);
+
 /// The most of a refusal's words that are kept.
 const WORDS_MOST: usize = 240;
 
@@ -56,8 +69,9 @@ pub type Shown = BTreeMap<String, Vec<String>>;
 /// What the asker tells its hearer.
 #[derive(Debug)]
 pub enum Said {
-    /// These sessions are asked of from this moment on, and no other.
-    Asked(Shown, Instant),
+    /// These sessions are asked of from this moment on, and no other,
+    /// each machine at this pace.
+    Asked(Shown, Instant, Duration),
     /// A machine's node answered, or didn't.
     Answered(Answer),
 }
@@ -148,51 +162,58 @@ impl Asking {
 }
 
 /// Asks the node at `node` what the sessions `shown` names use on each
-/// other machine, each `pace` while it names any and at once as it
-/// comes to name another machine, handing `tell` which are asked of
-/// and then each answer, until `tell` says its hearer has gone or
-/// nothing can wake it any more. `woken` says what is shown may have
-/// moved. Its own thread's, and each ask is on a thread of its own, so
-/// a machine slow to answer holds up no other.
+/// other machine, at the pace it says beside them: a machine at once
+/// as it comes to be named, and again each pace after its last ask,
+/// handing `tell` which are asked of and then each answer, until
+/// `tell` says its hearer has gone or nothing can wake it any more.
+/// `woken` says what is shown may have moved. Its own thread's, and
+/// each ask is on a thread of its own, so a machine slow to answer
+/// holds up no other.
 pub fn ask_while_shown(
     node: &Path,
     woken: &Receiver<()>,
-    pace: Duration,
-    shown: impl Fn() -> Shown,
+    shown: impl Fn() -> (Shown, Duration),
     tell: impl Fn(Said) -> bool + Send + Sync + 'static,
 ) {
     let asking = Arc::new(Asking::default());
     let tell = Arc::new(tell);
-    let mut asked: BTreeSet<String> = BTreeSet::new();
-    let mut due = Instant::now();
+    // When each machine was last asked, and what was last said asked.
+    let mut asked: HashMap<String, Instant> = HashMap::new();
+    let mut said = Shown::new();
     while !asking.gone.load(Ordering::Acquire) {
-        let far = shown();
+        let (far, pace) = shown();
         let now = Instant::now();
-        if far.is_empty() {
-            // Nothing far is shown any more, which is said once, and
-            // then nothing is asked or said on any beat.
-            if !(asked.is_empty() || tell(Said::Asked(far, now))) {
+        asked.retain(|_, at| now.saturating_duration_since(*at) < REMEMBERED);
+        let owed = |machine: &&String| {
+            let last = asked.get(*machine);
+            last.is_none_or(|at| now.saturating_duration_since(*at) >= pace)
+        };
+        let owed: Vec<String> = far.keys().filter(owed).cloned().collect();
+        // Said as it changes too, with nothing owed: a cell shown again
+        // inside its machine's pace is asked of, and one shown no more
+        // is not, from now.
+        if !(owed.is_empty() && far == said) {
+            if !tell(Said::Asked(far.clone(), now, pace)) {
                 return;
             }
-            asked.clear();
-            if woken.recv().is_err() {
-                return;
-            }
-            continue;
+            said.clone_from(&far);
         }
-        let another = far.keys().any(|machine| !asked.contains(machine));
-        if now >= due || another {
-            asked = far.keys().cloned().collect();
-            due = now + pace;
-            if !tell(Said::Asked(far.clone(), now)) {
-                return;
-            }
-            for (machine, sessions) in far {
-                ask(node.to_owned(), machine, sessions, &asking, &tell);
-            }
+        for machine in owed {
+            let sessions = far.get(&machine).cloned().unwrap_or_default();
+            // One with an ask still out is left until its next pace.
+            asked.insert(machine.clone(), now);
+            ask(node.to_owned(), machine, sessions, &asking, &tell);
         }
-        let wait = due.saturating_duration_since(Instant::now());
-        if woken.recv_timeout(wait) == Err(RecvTimeoutError::Disconnected) {
+        let next = far.keys().filter_map(|machine| asked.get(machine)).min();
+        let ended = match next {
+            // Nothing far is shown, so nothing is asked on any beat.
+            None => woken.recv().is_err(),
+            Some(last) => {
+                let wait = (*last + pace).saturating_duration_since(Instant::now());
+                woken.recv_timeout(wait) == Err(RecvTimeoutError::Disconnected)
+            }
+        };
+        if ended {
             return;
         }
     }

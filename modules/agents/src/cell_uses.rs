@@ -419,7 +419,8 @@ mod tests {
         let reply = json!({"Err": refusal});
         let asked = ["s-tide01".to_owned()];
         let shown = [(machine.clone(), asked.to_vec())].into();
-        refused.measured.uses.asked(&shown, Instant::now());
+        let pace = crate::holds::PACE;
+        refused.measured.uses.asked(&shown, Instant::now(), pace);
         let answer = crate::uses_far::answer(&machine, &asked, Some(&reply), Instant::now());
         refused.measured.uses.hear(answer);
         let cases = vec![
