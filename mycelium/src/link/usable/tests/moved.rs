@@ -358,3 +358,80 @@ fn a_link_judging_by_one_reading_is_not_moved_by_the_next() {
         "what was taken of the first reading still judges by that reading"
     );
 }
+
+/// How often what is known was worked out for a reading on this
+/// thread, and how many presences were read for it, since either
+/// was last asked.
+fn worked_out() -> [usize; 2] {
+    crate::link::built::taken_each(["lives", "lives read"])
+}
+
+#[test]
+fn a_reading_that_differs_in_one_presence_reads_that_one_alone() {
+    // Proves what is known of a reading that follows another on a
+    // thread costs what moved between the two. Every presence's
+    // names were read again for each reading, so a node holding
+    // thousands of sessions read them all each time one of them
+    // said its presence again, and that for each link that judged a
+    // message by it. A presence that stands is the one read before,
+    // marked as it was, and is not read again.
+    let kestrel = sent("kestrel-1", "kestrel", "KESTR1");
+    let tern = sent("tern-1", "tern", "TERN01");
+    let goes = |reading: &Reading, to: &str| {
+        let lives = Lives::among(known(reading, NOW), "osprey", true);
+        lives.use_for(&json!({"to": [to]}), |_| None)
+    };
+    let osprey = sent("osprey-1", "osprey", "OSPRE1");
+    let first = Reading::new(vec![kestrel.clone(), osprey, tern.clone()]);
+    assert!(
+        goes(&first, "@OSPRE1"),
+        "osprey's session lists the address"
+    );
+    worked_out();
+    let renamed = sent("osprey-1", "osprey", "NEWONE");
+    let second = Reading::new(vec![kestrel, renamed, tern]);
+    assert!(
+        goes(&second, "@NEWONE") && !goes(&second, "@OSPRE1"),
+        "by the reading after, it lists another"
+    );
+    assert_eq!(
+        worked_out(),
+        [1, 1],
+        "one presence of three moved between two readings, and only it is read: \
+         [times worked out, presences read]"
+    );
+}
+
+#[test]
+fn a_session_come_or_gone_has_no_presence_that_stood_read_again() {
+    // Proves a session that begins or ends costs its own presence
+    // and no other's: it moves the place of every presence after it
+    // in a reading, and a walk that took each of those for another
+    // session's would read them all again, as often as any session
+    // of thousands begins or ends.
+    let kestrel = sent("kestrel-1", "kestrel", "KESTR1");
+    let osprey = sent("osprey-1", "osprey", "OSPRE1");
+    let tern = sent("tern-1", "tern", "TERN01");
+    let come = sent("kestrel-0", "kestrel", "NEWONE");
+    let asked = |presences: Vec<Presence>| {
+        let reading = Reading::new(presences);
+        let shown = known(&reading, NOW).shown_off("NEWONE", "osprey");
+        (shown, worked_out())
+    };
+    assert!(
+        !asked(vec![kestrel.clone(), osprey.clone(), tern.clone()]).0,
+        "no session lists the address yet"
+    );
+    assert_eq!(
+        asked(vec![come.clone(), kestrel.clone(), osprey, tern.clone()]),
+        (true, [1, 1]),
+        "one session came before three that stood, and only its presence is read: \
+         (the address shown, [times worked out, presences read])"
+    );
+    assert_eq!(
+        asked(vec![come, kestrel, tern]),
+        (true, [1, 0]),
+        "one session went from among three that stood, and no presence is read for it: \
+         (the address shown, [times worked out, presences read])"
+    );
+}
