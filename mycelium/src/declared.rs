@@ -36,6 +36,7 @@ mod raw;
 mod rules_told;
 mod seal;
 mod surfaces;
+mod takes_bulk;
 mod trees;
 
 use basin::basin_or_none;
@@ -51,6 +52,7 @@ pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
+pub use takes_bulk::takes_bulk;
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -1664,6 +1666,7 @@ mod tests {
     mod on_no_pipe;
     mod rules_heard;
     mod surfaces;
+    mod takes_bulk;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
