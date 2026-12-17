@@ -3235,6 +3235,17 @@ them again. It puts no session to sleep for its cores, and a machine
 whose pressure can't be felt eases itself by this no more than by
 pressure.
 
+A machine with more work than cores waits no ten minutes. Where the
+last minute's load is at the machine's cores its node judges its
+processors saturated and the machine over them, whatever its
+pressure: a task asleep on memory it is kept from waits on no
+processor, and is in the load. At the second such look on end it
+carries one session, chosen, paced and placed as one carried for busy
+cores, and its line says `NAME over at load N since TIME with more
+work than cores while OTHER has room`. At the first its line says,
+beside why it does nothing, `and it has had more work than cores for
+1 look, not 2 on end`; a look with less work starts the count again.
+
 A session orchestrates others where this node's record of
 orchestrations holds a claim of its naming a quest, or where the
 quests' record names its quest as another quest's `orchestrator`, or
