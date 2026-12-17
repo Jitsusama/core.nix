@@ -3927,9 +3927,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_mac_comparison_that_compared_nothing_for_a_day_is_told_and_let_go() {
-        let state = state("mac-uncompared-day");
+    /// The Mac comparison of the merge `m1`, kept settling in a state
+    /// named `name` since a day long past and free to be tried at once,
+    /// and the world it is tried in, main at `h`: the state, the check
+    /// and that world.
+    fn a_mac_comparison_kept(name: &str) -> (Scratch, String, Stand) {
+        let state = state(name);
         let check = crate::macs::check("s");
         state.set_heads("h", "h").unwrap();
         state
@@ -3943,8 +3946,14 @@ mod tests {
             merges: names("h"),
             changed: changed("vm-a"),
             ..Stand::default()
-        }
-        .exits("m1", &check, &[UNCOMPARED]);
+        };
+        (state, check, world)
+    }
+
+    #[test]
+    fn a_mac_comparison_that_compared_nothing_for_a_day_is_told_and_let_go() {
+        let (state, check, world) = a_mac_comparison_kept("mac-uncompared-day");
+        let world = world.exits("m1", &check, &[UNCOMPARED]);
         round(&world, &state, "s").unwrap();
         assert!(
             findings(&state)
@@ -3962,22 +3971,8 @@ mod tests {
     fn a_failure_a_mac_saw_before_a_day_of_comparing_nothing_is_told_with_its_log() {
         // A Mac failed it once, then the network went for the rest of the
         // day: the owner is told of the failure, not of a hang.
-        let state = state("mac-failed-then-uncompared");
-        let check = crate::macs::check("s");
-        state.set_heads("h", "h").unwrap();
-        state
-            .keep_settling(
-                &check,
-                &json!({"kind": "mac", "merge": "m1", "test": check, "since": 0, "after": 0}),
-            )
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("m1", &check, &[1, UNCOMPARED]);
+        let (state, check, world) = a_mac_comparison_kept("mac-failed-then-uncompared");
+        let world = world.exits("m1", &check, &[1, UNCOMPARED]);
         rounds_past_rests(&world, &state, "s", 3);
         let log = state.log("m1", &check, 1).display().to_string();
         let told = findings(&state);
@@ -4001,22 +3996,8 @@ mod tests {
         // A Mac took it once and the run stopped unfinished, then nothing
         // compared it for the day: the owner hears a Mac took it, not that
         // none did.
-        let state = state("mac-stalled-then-uncompared");
-        let check = crate::macs::check("s");
-        state.set_heads("h", "h").unwrap();
-        state
-            .keep_settling(
-                &check,
-                &json!({"kind": "mac", "merge": "m1", "test": check, "since": 0, "after": 0}),
-            )
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("m1", &check, &[STALL, UNCOMPARED]);
+        let (state, check, world) = a_mac_comparison_kept("mac-stalled-then-uncompared");
+        let world = world.exits("m1", &check, &[STALL, UNCOMPARED]);
         rounds_past_rests(&world, &state, "s", 3);
         let told = findings(&state);
         let log = state.log("m1", &check, 1).display().to_string();
@@ -4035,22 +4016,8 @@ mod tests {
     fn a_stall_after_a_failure_names_the_log_it_wrote() {
         // Each run appends to the log of the failures before it, plus one,
         // so a stall after a failure wrote the second.
-        let state = state("mac-failed-then-stalled");
-        let check = crate::macs::check("s");
-        state.set_heads("h", "h").unwrap();
-        state
-            .keep_settling(
-                &check,
-                &json!({"kind": "mac", "merge": "m1", "test": check, "since": 0, "after": 0}),
-            )
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("m1", &check, &[1, STALL, UNCOMPARED]);
+        let (state, check, world) = a_mac_comparison_kept("mac-failed-then-stalled");
+        let world = world.exits("m1", &check, &[1, STALL, UNCOMPARED]);
         rounds_past_rests(&world, &state, "s", 4);
         let (failed, stalled) = (
             state.log("m1", &check, 1).display().to_string(),
@@ -4073,24 +4040,11 @@ mod tests {
         // confirmed and told, and its stall told as one, rather than
         // either told as no Mac comparing it.
         for (kind, exits) in [("failed", [1, 1]), ("stalled", [STALL, STALL])] {
-            let state = state(&format!("mac-late-{kind}"));
-            let check = crate::macs::check("s");
-            state.set_heads("h", "h").unwrap();
-            state
-                .keep_settling(
-                    &check,
-                    &json!({"kind": "mac", "merge": "m1", "test": check, "since": 0, "after": 0}),
-                )
-                .unwrap();
-            let world = Stand {
-                head: "h".into(),
-                merges: names("h"),
-                changed: changed("vm-a"),
-                ..Stand::default()
-            }
-            .exits("m1", &check, &exits)
-            // Main's head still fails, so it wasn't fixed forward.
-            .exits("h", &check, &[1, 1]);
+            let (state, check, world) = a_mac_comparison_kept(&format!("mac-late-{kind}"));
+            let world = world
+                .exits("m1", &check, &exits)
+                // Main's head still fails, so it wasn't fixed forward.
+                .exits("h", &check, &[1, 1]);
             round(&world, &state, "s").unwrap();
             assert!(
                 findings(&state).is_empty() && !state.settling().is_empty(),
@@ -4243,11 +4197,11 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_mac_comparison_that_compared_nothing_rests_before_it_is_tried_again() {
-        // On 17 November a hold on the Mac's load stopped 135 comparisons
-        // before a builder took them, and 65 merges were let go unchecked.
-        let state = state("mac-uncompared");
+    /// A round, in a state named `name`, in which the Mac comparison of
+    /// the merge `m1`, handed as skipped, compared nothing: the state, the
+    /// check and the world the round ran in.
+    fn a_round_a_mac_compared_nothing_in(name: &str) -> (Scratch, String, Stand) {
+        let state = state(name);
         let check = crate::macs::check("s");
         let world = Stand {
             head: "h".into(),
@@ -4258,6 +4212,14 @@ mod tests {
         }
         .exits("m1", &check, &[UNCOMPARED]);
         round(&world, &state, "s").unwrap();
+        (state, check, world)
+    }
+
+    #[test]
+    fn a_mac_comparison_that_compared_nothing_rests_before_it_is_tried_again() {
+        // On 17 November a hold on the Mac's load stopped 135 comparisons
+        // before a builder took them, and 65 merges were let go unchecked.
+        let (state, check, world) = a_round_a_mac_compared_nothing_in("mac-uncompared");
         let sent = world
             .built()
             .iter()
@@ -4326,17 +4288,7 @@ mod tests {
     fn a_resting_mac_comparison_keeps_its_rest_when_its_merge_is_handed_again() {
         // A round that ends unfinished hands its merges again from the same
         // base, and one resting would lose its rest and its day.
-        let state = state("mac-rest-kept");
-        let check = crate::macs::check("s");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("m1 h"),
-            changed: changed("vm-a"),
-            mac_skipped: names("m1"),
-            ..Stand::default()
-        }
-        .exits("m1", &check, &[UNCOMPARED]);
-        round(&world, &state, "s").unwrap();
+        let (state, check, world) = a_round_a_mac_compared_nothing_in("mac-rest-kept");
         let resting = state.settling();
         let settler = Settler::new(&world, &state);
         hand_skipped_macs(&world, &settler, "s", "h").unwrap();
@@ -4353,17 +4305,7 @@ mod tests {
 
     #[test]
     fn a_held_net_rests_a_mac_comparison_rather_than_sending_it() {
-        let state = state("mac-held");
-        let check = crate::macs::check("s");
-        let world = Stand {
-            head: "h".into(),
-            merges: names("m1 h"),
-            changed: changed("vm-a"),
-            mac_skipped: names("m1"),
-            ..Stand::default()
-        }
-        .exits("m1", &check, &[UNCOMPARED]);
-        round(&world, &state, "s").unwrap();
+        let (state, check, world) = a_round_a_mac_compared_nothing_in("mac-held");
         let mut rested = state.settling().remove(0);
         // Handed three hours ago, so the hold's rest moves its day on.
         let since = now() - 3 * 60 * 60;

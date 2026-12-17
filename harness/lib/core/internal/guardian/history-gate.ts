@@ -16,6 +16,10 @@
  * plus what to do instead: an irrecoverable match carries a remedy
  * a host can hand back, and a rewrite where the safe form means the
  * same thing and needs no judgement.
+ *
+ * Git's upkeep words are read here too, apart from those patterns:
+ * whether one loses anything turns on the repository it runs in,
+ * which only a host reading the disk can say.
  */
 
 /** How dangerous a destructive git operation is. */
@@ -122,6 +126,45 @@ function leasedPush(command: string): string {
 	return command.replace(PUSH_SEGMENT, (push) =>
 		push.replace(BARE_FORCE, "$1--force-with-lease"),
 	);
+}
+
+/**
+ * An option of git's own, written before its verb: `-C` and `-c` with
+ * the word each takes, a long one that takes its word after a space
+ * or an equals sign, and any other.
+ */
+const GIT_OPTION =
+	/(?:-[Cc]\s+\S+|--(?:git-dir|work-tree|namespace|super-prefix|config-env|attr-source)(?:=\S*|\s+\S+)|--?[A-Za-z][\w-]*(?:=\S*)?)/;
+
+/**
+ * The words of git's that drop objects from a store, or start the
+ * upkeep that does: a gc, a prune, a repack, maintenance run now or
+ * set to run, reflog entries expired, and a multi-pack index's packs
+ * expired or repacked. `prune` comes before `prune-packed` and still
+ * yields to it, since neither may be followed by more of a word.
+ */
+const UPKEEP_WORDS =
+	/(gc|prune|prune-packed|repack|maintenance\s+(?:run|start|register)|reflog\s+expire|multi-pack-index(?:\s+-\S+)*\s+(?:expire|repack))/;
+
+/** A git command whose verb, past git's own options, is one of them. */
+const STORE_UPKEEP = new RegExp(
+	`\\bgit(?:\\s+${GIT_OPTION.source})*\\s+${UPKEEP_WORDS.source}(?![\\w.-])`,
+);
+
+/**
+ * The upkeep `command` runs on a git store, by the words git knows it
+ * by (`git gc`, `git maintenance run`), or null where it runs none.
+ *
+ * In a clone that keeps no linked trees these lose nothing its own
+ * refs name. In a store several trees share they can drop objects
+ * another tree or a clone leaning on the store still reads, so a host
+ * that finds one asks next where it would run. `command` is one
+ * command with its quoted data taken out, as the patterns above read.
+ */
+export function detectStoreUpkeep(command: string): string | null {
+	const words = STORE_UPKEEP.exec(command)?.[1];
+	if (words === undefined) return null;
+	return `git ${words.replace(/\s+-\S+/g, "").replace(/\s+/g, " ")}`;
 }
 
 /** A command matched against the destructive patterns. */

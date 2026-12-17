@@ -11,7 +11,8 @@ Each lands behind a seam above, or as a seam of its own:
   already start sessions through it, and work needing a tool goes where
   the realm's kit holds it; next, a place says what it offers, such as
   evaluating and building for a system, so work that needs it is placed
-  there, and a provider's offer promises the kit its machine would carry.
+  there, and a provider's offer promises the kit its machine would
+  carry.
 - **Providers:** programs beside a node that offer shapes of machine
   and make one for a start that may cost (`"Offers"` and `"Start"`,
   above), reach it and let it go, such as a program that lives
@@ -20,8 +21,8 @@ Each lands behind a seam above, or as a seam of its own:
   machine that can't dial out is dialled in, through its provider's
   program (`--via`, above), reaching a node that answers links on a port
   only its own machine can reach, which is next.
-- **Connections of the node's own:** machines dialled by key, found on the
-  network without a cloud, and encrypted always, behind `Dial` and
+- **Connections of the node's own:** machines dialled by key, found on
+  the network without a cloud, and encrypted always, behind `Dial` and
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.

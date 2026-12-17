@@ -22,6 +22,7 @@ import { treeTeller } from "./arrival-tells.ts";
 import type { ArrivalLine, Arriving } from "./arrive.ts";
 import { type Listings, listArrived, unlistedSaid } from "./listed-here.ts";
 import { messageOf } from "./message.ts";
+import type { ParentCame } from "./parent-laid.ts";
 import { runsByRecord } from "./quest-here.ts";
 import { laidSaid, type ScratchLaid } from "./scratch-laid.ts";
 import type { TakenSaid } from "./scratch-taken.ts";
@@ -67,6 +68,7 @@ export interface ArrivesHere {
 		| "say"
 		| "scratchLaid"
 		| "archiveTaken"
+		| "parentCame"
 		| "treesLeft"
 	>;
 	/**
@@ -75,14 +77,16 @@ export interface ArrivesHere {
 	 * quest's record for this machine or couldn't, as its records say
 	 * them; nothing of each where the arrival was told nothing of it.
 	 * With it, what an earlier arrival's record says of its scratch's
-	 * archive taken away since, carried on.
+	 * archive taken away since, carried on, and what became of the
+	 * whole log its session's file was rolled from (parent-laid.ts).
 	 */
-	readonly laid: () => Partial<TakenSaid> & {
-		readonly scratch?: ScratchLaid;
-		readonly treesLeft?: TreesLeft;
-		readonly listed?: Listings["listed"];
-		readonly unlisted?: Listings["unlisted"];
-	};
+	readonly laid: () => Partial<TakenSaid> &
+		Partial<ParentCame> & {
+			readonly scratch?: ScratchLaid;
+			readonly treesLeft?: TreesLeft;
+			readonly listed?: Listings["listed"];
+			readonly unlisted?: Listings["unlisted"];
+		};
 	/** Every line the arrival said, in order. */
 	readonly said: ArrivalLine[];
 	/**
@@ -145,6 +149,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const trees = treeTeller(steers, session, records, warn);
 	let scratch: ScratchLaid | undefined;
 	let taken: TakenSaid | undefined;
+	let parent: ParentCame | undefined;
 	let lacks: { readonly laid: ScratchLaid; readonly from: string } | undefined;
 	let left: { readonly trees: TreesLeft; readonly from: string } | undefined;
 	const placed = () => {
@@ -226,6 +231,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 			archiveTaken: (said) => {
 				taken = said;
 			},
+			parentCame: (came) => {
+				parent = came;
+			},
 			treesLeft: (named, from) => {
 				left = { trees: named, from };
 				warn(treesLeftSaid(named, from));
@@ -235,6 +243,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 		laid: () => ({
 			...(scratch === undefined ? {} : { scratch }),
 			...taken,
+			...parent,
 			...(left === undefined ? {} : { treesLeft: left.trees }),
 			...(listings === undefined || listings.listed.length === 0
 				? {}

@@ -353,6 +353,33 @@ describe("a strict run laying the nest", () => {
 		rmSync(packageConfigPath({}, home));
 	});
 
+	it("takes no door of the machine's, and hides each door's folder from a nested program", () => {
+		const made = fenceRunText(
+			{ kind: "strict", folder: work, words: ["true"] },
+			{
+				env: { XDG_RUNTIME_DIR: runtime },
+				home,
+				sandbox: {
+					...laid(true),
+					doors: () => [{ name: "relay", folder: "/run/relay-door" }],
+				},
+				// The relay's folder stands on no machine these cases run on.
+				nest: { journal, standing: () => "folder" },
+			},
+		);
+		if (!("text" in made)) throw new Error(JSON.stringify(made));
+		const args = argsOf(made.text);
+		const following = (option: string) =>
+			args.filter((_, at) => args[at - 1] === option);
+		expect(following("--tmpfs"), "hidden whole").toContain("/run/relay-door");
+		expect(following("--ro-bind"), "never bound").not.toContain(
+			"/run/relay-door",
+		);
+		expect(made.text, "no Landlock rule for it").not.toMatch(
+			/--unix '?\/run\/relay-door/,
+		);
+	});
+
 	it("starts bubblewrap, and so the runner, with only the variables the command may keep", () => {
 		const made = strict(true);
 		if (!("text" in made)) throw new Error(JSON.stringify(made));

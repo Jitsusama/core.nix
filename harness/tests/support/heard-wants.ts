@@ -17,6 +17,7 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { onTestFinished } from "vitest";
+import { type Giver, givenBy } from "../../lib/internal/session/given-by.ts";
 import {
 	boundWithNoScreen,
 	forgetNoScreen,
@@ -116,21 +117,28 @@ export function standingWant(heard: readonly WantEvent[]): StandingWant {
 	return last;
 }
 
+/** Who gives an answer the node vouched the person gave at a window of their own. */
+export const AT_HIS_WINDOW: Giver = { asked: { surface: "launcher" } };
+
 /**
  * Answer the want standing among `heard` as its reader would, naming
  * the raising it read: what became of the answer, as the want's ask
- * says it.
+ * says it. Given `by` the person at a window of their own, where no
+ * other giver is named.
  */
 export function answerStanding(
 	heard: readonly WantEvent[],
 	given: GivenAnswer,
+	by: Giver = AT_HIS_WINDOW,
 ): Took {
 	const want = standingWant(heard);
-	return answerWant(
-		wantId(want.kind, want.since),
-		given,
-		undefined,
-		want.ask?.raised,
+	return givenBy(by, () =>
+		answerWant(
+			wantId(want.kind, want.since),
+			given,
+			undefined,
+			want.ask?.raised,
+		),
 	);
 }
 
