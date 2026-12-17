@@ -152,8 +152,9 @@ impl Lays {
         let now = (self.clock)();
         // One let go to keep to the most owed is sent no more: its
         // session asks the person itself.
-        drop(held.book.owe(laid.clone(), now));
-        if ended {
+        let rests = ended.then(|| laid.clone());
+        drop(held.book.owe(laid, now));
+        if let Some(laid) = rests {
             held.book.rested(&laid);
         }
         self.stirred(held);
