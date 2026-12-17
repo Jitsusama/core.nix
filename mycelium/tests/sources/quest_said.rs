@@ -1,10 +1,10 @@
-//! The word quest, which only falls in what the crate says. A hypha
-//! was a quest until its tool took the name hypha, and a sentence a
-//! person or a session reads says the new word. A few sentences stay
-//! a while, each because another build matches it by its words and
-//! so turns reader first. Until none is left, what stands is counted
-//! by the file: no file may say the word in more sentences than its
-//! line lets, and a line only falls.
+//! The word quest, which only falls in what the crate says. A
+//! sentence a person or a session reads names the work a hypha. A
+//! few sentences that say quest stay a while, each because another
+//! build matches it by its words, so it is turned only after its
+//! reader is. Until none is left, what stands is counted by the
+//! file: no file may say the word in more sentences than its line
+//! lets, and a line only falls.
 //!
 //! A sentence is a string that holds a space. It says the word where
 //! the word stands by itself, with an `s` after it or not, once what
@@ -19,11 +19,17 @@
 //! test, no comment and no page is counted.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use super::old::{Piece, pieces};
+use super::{outside_its_tests, sources_that_run, src};
 
 /// The word, as a sentence opens with it and as it stands inside one.
 const OLD: [&str; 2] = ["Quest", "quest"];
+
+/// The list of how many sentences of each file may say the word,
+/// under the crate.
+const CEILINGS: &str = "tests/quest-said.txt";
 
 /// `said` with a space in the place of each put-in between braces,
 /// each span between backticks and each span between quotes; one
@@ -192,4 +198,67 @@ fn a_list_of_sentences_is_read_only_in_order_and_whole() {
     ] {
         assert!(ceilings(wrong).is_err(), "«{wrong}» is read as a list");
     }
+}
+
+// A sweep turned the crate's sentences to the new word, and within
+// hours a head that had been cut before it landed two more that said
+// the old one, which nothing refused. What holds them is a ceiling
+// for each file: a file that says the word in more sentences than its
+// line is refused, and so is one with no line. A file with fewer
+// passes, and is said with the line to write, so a head that turns a
+// sentence lowers its line or leaves it for the next to lower. No
+// line rises but with the yes of mycelium's lead.
+#[test]
+fn no_file_says_quest_in_more_sentences_than_its_line_lets() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let list = std::fs::read_to_string(root.join(CEILINGS)).unwrap_or_default();
+    let lets = ceilings(&list).unwrap_or_else(|wrong| panic!("{CEILINGS}: {wrong}"));
+    let mut files = sources_that_run(&src());
+    files.sort();
+    let mut over = Vec::new();
+    let mut under = Vec::new();
+    let mut seen = Vec::new();
+    for file in &files {
+        let path = file.strip_prefix(root).expect("a file of the crate");
+        let path = path.to_str().expect("a path of plain letters");
+        let text = std::fs::read_to_string(file).expect("a source");
+        let found = sentences(&outside_its_tests(&text));
+        let most = lets.get(path).copied().unwrap_or(0);
+        seen.push(path.to_owned());
+        if found.len() > most {
+            let each: Vec<String> = found.iter().map(|said| format!("  «{said}»")).collect();
+            over.push(format!(
+                "{path} says it in {} and its line lets {most}; the line as it stands would \
+                 be «{path} {}»:\n{}",
+                found.len(),
+                found.len(),
+                each.join("\n")
+            ));
+        } else if found.len() < most {
+            under.push(format!("{path} {}", found.len()));
+        }
+    }
+    for path in lets
+        .keys()
+        .filter(|path| !seen.iter().any(|read| read == *path))
+    {
+        under.push(format!("{path} 0"));
+    }
+    if !under.is_empty() {
+        println!(
+            "these say quest in fewer sentences than {CEILINGS} lets; write each line so, \
+             or take it off at 0:\n{}",
+            under.join("\n")
+        );
+    }
+    assert!(
+        over.is_empty(),
+        "these files say quest in more sentences than {CEILINGS} lets, a file with no line \
+         being let none:\n{}\nSay hypha: a sentence a person or a session reads names the work \
+         a hypha. A key, a flag or a field named quest stays, written with no space about it \
+         or in backticks. A sentence another build matches by its words is turned only after \
+         its reader is; until then its line stays in {CEILINGS}, with the yes of mycelium's \
+         lead.",
+        over.join("\n")
+    );
 }
