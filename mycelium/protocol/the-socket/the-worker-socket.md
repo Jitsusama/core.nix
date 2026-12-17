@@ -2166,12 +2166,8 @@ again with --fence strict or without the option`.
 A node from before the key refuses the ask that says it, as it does
 any key it doesn't know, and begins nothing, and the command asks
 nothing in its stead. `mycelium sprout --fence strict` says the key
-to this socket alone. A known wrong: the node's own socket takes no
-fence for a sprout, which is not built, so a session on a person's
-machine can't sprout a strict lane where a worker's can, and the
-command refuses the option there, `this build's node takes --fence
-only from a worker's session, so nothing was started: ask again
-without it, or from a worker's session`. It may say `typed`, what the
+to whichever socket it asks, and the node's own socket takes it on
+the terms said there (`"Sprout"`). It may say `typed`, what the
 person typed to its session that the lane comes of, as a start's
 `asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
