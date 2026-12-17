@@ -112,13 +112,13 @@ const NO_AGENTS_STOP: &str = "skiff keeps no agent's word as what stopped wren's
                               name, so the stop is held as the person's, which no agent \
                               lifts; list them to see how they stand";
 
-/// What refuses an agent's drop of the record `id` no agent's word
-/// kept.
-fn no_agents_record(id: &str) -> Value {
-    record_ended(&json!({"unasked": {"why": format!(
-        "skiff keeps no agent's word as what kept {id} on wren, so it is held as the \
-         person's, which no agent lifts; keep what you need under another id"
-    )}}))
+/// What refuses an agent's drop of a record no agent's word kept,
+/// which names no id: the asker said it, and one may be long.
+fn no_agents_record() -> Value {
+    record_ended(&json!({"unasked": {"why":
+        "skiff keeps no agent's word as what kept that record on wren, so it is held as \
+         the person's, which no agent lifts; keep what you need under another id"
+    }}))
 }
 
 #[tokio::test]
@@ -211,7 +211,11 @@ async fn an_agent_resumes_no_starts_by_name_while_the_persons_stop_stands() {
     let shared = works_here(dir.path());
     let (person, agent) = (persons(&shared), unfenced(&shared));
     let mut link = carried(&shared, &carries()).await;
-    assert_eq!(starts(&person, "stop").await, stand(true));
+    assert_eq!(
+        starts(&person, "stop").await,
+        stand(true),
+        "the person's stop said here stands"
+    );
     stopped_with_ours(&mut link, 0).await;
     assert_eq!(
         crosses_no_link(&agent, &mut link, &of_wren("resume")).await,
@@ -238,13 +242,15 @@ async fn starts_an_agent_stopped_by_name_are_the_persons_once_the_person_says_a_
             &[(0, "list", "allowed"), (1, "stop", "stopped")]
         )
         .await,
-        stopped
+        stopped,
+        "an agent stops wren's starts by name"
     );
     // The person stops them by name too: from then the stop is the
     // person's, and no agent's to lift.
     assert_eq!(
         starts_cross(&shared, &mut link, "stop", &[(2, "stop", "stopped")]).await,
-        stopped
+        stopped,
+        "and the person stops them by name after it"
     );
     assert_eq!(
         crosses_no_link(&agent, &mut link, &of_wren("resume")).await,
@@ -259,7 +265,11 @@ async fn a_word_an_agent_says_of_a_machine_by_name_is_said_in_the_log_as_an_agen
     let shared = works_here(dir.path());
     let (person, agent) = (persons(&shared), unfenced(&shared));
     let mut link = carried(&shared, &carries()).await;
-    assert_eq!(starts(&person, "stop").await, stand(true));
+    assert_eq!(
+        starts(&person, "stop").await,
+        stand(true),
+        "the person's stop said here stands"
+    );
     stopped_with_ours(&mut link, 0).await;
     // Wren's starts are found allowed again, as of a machine begun
     // anew since, and the agent stops them by name.
@@ -272,7 +282,8 @@ async fn a_word_an_agent_says_of_a_machine_by_name_is_said_in_the_log_as_an_agen
             &[(2, "list", "allowed"), (3, "stop", "stopped")]
         )
         .await,
-        starts_ended(&json!({"stopped": {"newest": []}}))
+        starts_ended(&json!({"stopped": {"newest": []}})),
+        "an agent stops by name the starts it finds allowed"
     );
     let said: Vec<_> = crate::lines::said().into_iter().skip(before).collect();
     assert!(
@@ -308,7 +319,7 @@ async fn an_agent_shown_unfenced_has_a_stops_record_kept_and_dropped() {
     let drop_again = json!({"Stops": {"machine": "wren", "act": {"drop": "stop-1"}}});
     assert_eq!(
         crosses_no_link(&agent, &mut link, &drop_again).await,
-        no_agents_record("stop-1"),
+        no_agents_record(),
         "once dropped, no agent's record of that id stands to drop"
     );
 }
@@ -328,31 +339,33 @@ async fn an_agent_drops_and_writes_over_no_record_the_person_kept() {
     assert_eq!(
         crosses_no_link(&agent, &mut link, &over).await,
         record_ended(&json!({"unasked": {"why":
-            "skiff keeps the person's word as what kept stop-1 on wren, and an agent writes \
-             over no stop the person laid; keep it under another id"
+            "skiff keeps the person's word as what kept that record on wren, and an agent \
+             writes over no stop the person laid; keep it under another id"
         }})),
         "an agent keeps no copy over it, which could say the stop resumed"
     );
     let dropped = json!({"Stops": {"machine": "wren", "act": {"drop": "stop-1"}}});
     assert_eq!(
         crosses_no_link(&agent, &mut link, &dropped).await,
-        no_agents_record("stop-1"),
+        no_agents_record(),
         "and drops it not"
     );
     // A record an agent kept is the person's once the person keeps
     // one of its id.
     assert_eq!(
         record_crosses(&agent, &mut link, (1, &keep("stop-2")), "kept").await,
-        record_ended(&json!("kept"))
+        record_ended(&json!("kept")),
+        "an agent keeps a record of its own on wren"
     );
     assert_eq!(
         record_crosses(&shared, &mut link, (2, &keep("stop-2")), "kept").await,
-        record_ended(&json!("kept"))
+        record_ended(&json!("kept")),
+        "and the person keeps one of that id over it"
     );
     let dropped = json!({"Stops": {"machine": "wren", "act": {"drop": "stop-2"}}});
     assert_eq!(
         crosses_no_link(&agent, &mut link, &dropped).await,
-        no_agents_record("stop-2"),
+        no_agents_record(),
         "the person's word stands over the agent's"
     );
 }
