@@ -107,10 +107,14 @@ impl Reading {
             .iter()
             .map(|(key, when)| (key.clone(), when.as_i64()))
             .collect();
-        Some(Self {
-            at,
-            withdrawn: BTreeMap::new(),
-        })
+        // None where the file is from before any was kept.
+        let withdrawn = said["withdrawn"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, when)| Some((key.clone(), when.as_i64()?)))
+            .collect();
+        Some(Self { at, withdrawn })
     }
 
     /// What the launcher kept of Joel's reading before the daemon did, in
@@ -147,7 +151,8 @@ impl Reading {
             fs::create_dir_all(folder)?;
         }
         let writing = path.with_extension("json.new");
-        fs::write(&writing, json!({"read": self.at}).to_string())?;
+        let kept = json!({"read": self.at, "withdrawn": self.withdrawn});
+        fs::write(&writing, kept.to_string())?;
         fs::rename(&writing, path)
     }
 
@@ -158,11 +163,16 @@ impl Reading {
     /// `held` let go ([`Self::keep_only`]), so a key of nothing drops
     /// nothing either.
     pub fn mark(&mut self, keys: &[String], now: i64, (served, held): Standing) -> bool {
-        // As he read until now: every key sent, a landing's or not.
-        let _ = served;
+        let anew: Vec<&String> = keys
+            .iter()
+            .filter(|key| served.contains(key.as_str()) && !self.at.contains_key(*key))
+            .collect();
+        if anew.is_empty() {
+            return false;
+        }
         self.keep_only(held);
-        for key in keys {
-            self.at.entry(key.clone()).or_insert(Some(now));
+        for key in anew {
+            self.at.insert(key.clone(), Some(now));
         }
         true
     }
@@ -172,8 +182,18 @@ impl Reading {
     /// only one of a landing `held`, listed or not, the first said of
     /// it standing, and none of it among what he read.
     pub fn withdraw(&mut self, said: &[(String, i64)], held: &HashSet<String>) -> bool {
-        let _ = (said, held);
-        false
+        let anew: Vec<&(String, i64)> = said
+            .iter()
+            .filter(|(key, _)| held.contains(key) && !self.withdrawn.contains_key(key))
+            .collect();
+        if anew.is_empty() {
+            return false;
+        }
+        self.keep_only(held);
+        for (key, at) in anew {
+            self.withdrawn.insert(key.clone(), *at);
+        }
+        true
     }
 
     /// Keeps of what he read, and of what was withdrawn, only what's
@@ -697,7 +717,8 @@ impl Listing {
 /// him no more and is no reading of his for History.
 fn tried(record: &Value) -> Option<Value> {
     let said = &record["landed"];
-    (said["tries"] == true && !said["read"].is_boolean()).then(|| {
+    let withdrawn_unread = said["withdrawn"].is_number() && said["read"].is_null();
+    (said["tries"] == true && !said["read"].is_boolean() && !withdrawn_unread).then(|| {
         let mut waits = json!({"landing": record["key"], "read": said["read"]});
         if let Some(kind) = said.get("noticeKind") {
             waits["noticeKind"] = kind.clone();
@@ -969,7 +990,10 @@ pub fn landed<'a>(
             // never as that. Not of a review approved for him or a post
             // made in his name, which are his record of what was said as
             // him: no session takes those from it.
-
+            let in_his_name = said["approval"].is_object() || said["posted"].is_object();
+            if let Some(at) = read.withdrawn.get(&key).filter(|_| !in_his_name) {
+                said["withdrawn"] = json!(at);
+            }
             let read_by = format!("landed:{place}:{key}");
             json!({"key": read_by, "kind": "landed", "order": -at.unwrap_or(0), "landed": said})
         })

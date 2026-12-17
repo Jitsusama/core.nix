@@ -17,6 +17,10 @@
 //! takes a withdrawal back: the same ref landed again lands at another
 //! time, and reads anew.
 
+use serde_json::Value;
+
+use crate::clock;
+use crate::landed;
 use crate::session::Session;
 
 /// The field of a presence that says them.
@@ -29,18 +33,36 @@ pub const SAID: &str = "landingsWithdrawn";
 /// says neither an id nor an address, which keys nothing, and none of
 /// an entry that names no ref or no time its landing landed.
 pub fn said(session: Session, now: i64) -> Vec<(String, i64)> {
-    let _ = (session, now);
-    Vec::new()
+    let by = if session.id().is_empty() {
+        session.address()
+    } else {
+        session.id()
+    };
+    let entries = session
+        .presence()
+        .and_then(|presence| presence[SAID].as_array())
+        .filter(|_| !by.is_empty());
+    let named = |one: &Value| {
+        one["ref"].as_str().is_some_and(|said| !said.is_empty()) && !one["at"].is_null()
+    };
+    entries
+        .into_iter()
+        .flatten()
+        .filter(|one| named(one))
+        .map(|one| {
+            let at = clock::ms_of(&one["withdrawn"]).map_or(now, |at| at.min(now));
+            (landed::key_by(by, one), at)
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
-    use serde_json::{Value, json};
+    use serde_json::json;
 
     use super::*;
-    use crate::clock;
     use crate::landed::{Reading, TRY, landed};
 
     const TRY_IT: &str = "After the next switch, open Agents.";

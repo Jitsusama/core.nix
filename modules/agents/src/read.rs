@@ -52,13 +52,37 @@ impl Reads {
     /// `from_any`, from any program of the account, which is said to
     /// the journal once, here.
     pub fn of(landings: Landings, from_any: bool) -> Self {
-        let _ = from_any;
+        if from_any {
+            eprintln!(
+                "agents: started {FROM_ANY}, as a check starts it: a read is taken from any \
+                 program of this account, so what is marked read may be more than the \
+                 person read"
+            );
+        }
         Self {
             landings,
-            shell: asker::the_shell,
+            shell: if from_any {
+                |_| Ok(())
+            } else {
+                asker::the_shell
+            },
         }
     }
 }
+
+/// How a session takes a landing of its own off the person's list,
+/// which every refusal here ends on: the harness's away tool, by the
+/// landing's ref.
+const WITHDRAW: &str =
+    "a session withdraws a landing of its own with the away tool's `withdraw: \"landing:<ref>\"`";
+
+/// The most of a landing's key the journal's line says, as long as the
+/// daemon makes one; the most a refusal says, its session and its ref,
+/// since the asker sent it; and the most of why an asker couldn't be
+/// told. So no line grows with what was sent.
+const KEY_MOST: usize = 76;
+const KEY_REFUSED_MOST: usize = 56;
+const WHY_MOST: usize = 70;
 
 /// What a read is answered, by the connection it came on: how many of
 /// its `keys` a landing served has, each of which the loop is `told`
@@ -80,20 +104,68 @@ pub fn answer(
     let Some(keys) = said["keys"].as_array() else {
         return refused("not-an-ask", "a read names no `keys`");
     };
-    // As it was answered until now, whoever asked and whatever it named.
-    let _ = (shell, landings, journal);
-    let keys: Vec<String> = keys
+    let keys: Vec<&str> = keys.iter().filter_map(Value::as_str).collect();
+    let Some(first) = keys.first() else {
+        return refused("not-an-ask", "a read names no `keys`");
+    };
+    let more = keys.len() - 1;
+    if let Err(why) = shell() {
+        if why == asker::REFUSED {
+            return refused(
+                "refused",
+                &format!(
+                    "only the launcher says what the person read, and what asked isn't it, so \
+                     nothing was marked read: {WITHDRAW}"
+                ),
+            );
+        }
+        journal(unproved(first, more, &why), &why);
+        return refused(
+            "unproved",
+            &format!(
+                "{}, so nothing was marked read: opening the landing again asks anew, and \
+                 {WITHDRAW}",
+                cut(&why, WHY_MOST)
+            ),
+        );
+    }
+    let served: Vec<&str> = keys.iter().filter_map(|key| landings.own(key)).collect();
+    let unserved: Vec<&str> = keys
         .iter()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
+        .filter(|key| landings.own(key).is_none())
+        .copied()
         .collect();
-    let count = keys.len();
-    let _ = told.send(Heard::Read(keys, now));
-    json!({"read": count})
+    if served.is_empty() {
+        let others = match more {
+            0 => String::new(),
+            1 => ", nor the 1 more asked".to_owned(),
+            more => format!(", nor any of the {more} more asked"),
+        };
+        return refused(
+            "no-landing",
+            &format!(
+                "no landing served has the key {:?}{others}, so nothing was marked read; \
+                 {WITHDRAW}",
+                cut(first, KEY_REFUSED_MOST)
+            ),
+        );
+    }
+    let read = served.iter().map(|key| (*key).to_owned()).collect();
+    let _ = told.send(Heard::Read(read, now));
+    let mut answer = json!({"read": served.len()});
+    if !unserved.is_empty() {
+        answer["unserved"] = json!(unserved);
+    }
+    answer
 }
 
 fn refused(code: &str, message: &str) -> Value {
     json!({"error": {"code": code, "message": message}})
+}
+
+/// The first `most` characters of `said`.
+fn cut(said: &str, most: usize) -> String {
+    said.chars().take(most).collect()
 }
 
 /// What the journal says of a read refused because who asked couldn't
@@ -101,8 +173,16 @@ fn refused(code: &str, message: &str) -> Value {
 /// `more`: it may be the person's own, which the launcher then shows
 /// him didn't take, so the line is counted and should never be said.
 pub fn unproved(first: &str, more: usize, why: &str) -> String {
-    let _ = (first, more, why);
-    String::new()
+    let others = match more {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    format!(
+        "agents: a read of the person's refused, launcher not proved ({}): of the key \
+         {:?}{others}",
+        cut(why, WHY_MOST),
+        cut(first, KEY_MOST)
+    )
 }
 
 #[cfg(test)]
