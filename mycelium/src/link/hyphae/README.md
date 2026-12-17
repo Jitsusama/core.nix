@@ -44,13 +44,16 @@ and each judgement, is asked every time.
 `reach.rs` holds by which of this machine's records an end reaches
 a quest, and the one that is no mark of a quest given: for a session
 the asking end's node says runs in a hold, this machine's own book of
-starts, asked of its node once. A hold the book started, and not
-strict, is read any quest that doesn't keep its documents home, as
-the same session would be here; any other answer of the node's is no
+starts, asked of its node once. A hold the book began as no strict
+one is read any quest that doesn't keep its documents home, as the
+same session would be here, on a worker, a machine made or a
+machine beside this one alike; any other answer of the node's is no
 yes, a node that gives none is one to ask again, and an end whose
 name was only said has its word of a hold taken for nothing. It
 holds too what an end refused a quest is told and how the log says
-it went (`Reach::refused`).
+it went (`Reach::refused`): a session read as here is told of a
+quest kept home, or held nowhere here, what is so and the open
+view's call, in words that name no share.
 
 `reader.rs` holds where a session that asks for a quest runs on its
 machine, the hold, the hold that one grew below and the session held
