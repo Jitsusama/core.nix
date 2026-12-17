@@ -113,6 +113,8 @@ keyed, and costs its ask that word alone.
 | `{"CarryAsked": {"quest", "to", "from", "unit", "why", "stands"?, "withdrawn"?}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed", "standsUntil"?}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address, and `standsUntil` the time its order stands until where `stands` said for how long; or refused with no session told (below). Said with `withdrawn`, `step` `withdrawn` once each session of `quest` running here is told the order is taken back, `sessions` each address told |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
+| `{"Settle": {"machine", "tree"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of the trees a carry left on `machine`, which the session asking was carried from, or of the one `tree`, as that machine's node said it: this node asks that machine for the session it proves asks and for no other, or an `Err` saying why none was let go ([A Session Asks the Machine It Left to Settle](carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)) |
+| `{"SettleAsked": {"session", "tree"?, "from"?}}` | `{"Settled": {"trees", "scratch"?, "let"}}`, what became of each tree the carry of `session` left on this machine, or of the one `tree`, settled now, to the end of its link with `from` alone and only where this node sees `session` running on `from`, or an `Err` saying why none is let go (the same section) |
 | `{"RelayedEnded": {"from"?}}` | `{"RelayedEnded": {"ended", "cut"?, "unsettled", "at"?}}`, how the holds that starts relayed from the machine `from` began on this one ended, by this node's book of starts, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
@@ -141,7 +143,7 @@ keyed, and costs its ask that word alone.
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
 | `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "uses", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows", "machine_moved", "sessions", "settles"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -774,6 +776,11 @@ A link says `uses` as it connects too, since one older can't read a
 `Uses`, and to one that doesn't the node answers that ask itself as
 `<machine>'s link here is too old to carry an ask what sessions
 use`.
+A link says `settles` as it connects too, since one from before it
+can't read a `Settle`, and to one that doesn't the node answers that
+ask itself as `<machine>'s link here is from before this ask, so
+<machine> was asked nothing and let no tree go; ask again once that
+link is made afresh`.
 A link says `starts_of` as it connects too, since one older can't
 read a `StartsOf`, and to one that doesn't the node answers that ask
 itself, `too-old` with `<machine>'s link here is too old to carry an
@@ -2899,10 +2906,10 @@ That start, or a carried session's arrival word for word, starts with
 `PI_SANDBOX` set to its fence, beside the fence `PI_FENCE_DECLARED=1`,
 so pi fences its commands so. On a machine whose `declared` says
 `pi_fences_itself`, a sprout's own command, word for word, starts so
-too, as the `pi` it runs: within that machine's launcher its login
-shell reads no profile of the home and finds no `pi`. On every other
-machine a sprout's own command starts within the launcher. Where the
-node's sessions run as an
+too, as the `pi` it runs: within that machine's launcher the command's
+login shell reads no profile of the home and finds no `pi`. On every
+other machine a sprout's own command starts within the launcher. Where
+the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
 opens the node's socket; so there every start held in a fence its
@@ -5859,8 +5866,14 @@ starting again: a `MACHINE KEY WHY` line each, MACHINE the name the
 machine says for itself, WHY optional, blank lines and those starting
 `#` passed over. Each line's taint is `never`, so work that doesn't
 tolerate KEY never goes to MACHINE, as `--tolerate KEY` on a start lets
-it; a taint only narrows where work goes, so the file can't widen it,
-and a line naming a machine alone gives nothing. It is given after the
+it. A line whose third word is `prefer_not`, as
+`MACHINE KEY prefer_not WHY`, is the one other: its taint only prefers
+not, so MACHINE refuses no work, weighs as any machine a `prefer_not`
+taint is on, and where KEY is `cordoned` is chosen after every machine
+ranked alike that isn't cordoned. A node from before the word reads
+such a line as `never`, taking the word as the start of its WHY.
+Neither widens where work goes, and a line naming a machine alone
+gives nothing. It is given after the
 maker's marks, which it never changes. A machine the file names that
 said nothing of itself is held out of reach instead, taking no work
 while the file names it, since a carry takes a machine that says

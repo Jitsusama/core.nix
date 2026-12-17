@@ -9,6 +9,7 @@ import QtQuick
 import "Cases.js" as Cases
 import "Ledge.js" as Ledge
 import "MarginCat.js" as MarginCat
+import "MarginCatComes.js" as Comes
 import "MarginCatDrawings.js" as Drawings
 import "MarginCatFollows.js" as Follows
 import "MarginCatHops.js" as Hops
@@ -27,6 +28,7 @@ QtObject {
             heads(expect);
             waits(expect);
             stacks(expect);
+            rounds(expect);
             crosses(expect);
             floats(expect);
             quits(expect);
@@ -45,7 +47,13 @@ QtObject {
         over: { left: 32, top: 32, width: 672 },
         under: { left: 32, top: 466, width: 672 },
         tall: { left: 736, top: 32, width: 672 },
-        floating: { left: 856, top: 252, width: 380, floats: true }
+        floating: { left: 856, top: 252, width: 380, floats: true },
+        loneOver: { left: 384, top: 32, width: 672 },
+        loneUnder: { left: 384, top: 466, width: 672 },
+        west: { left: 32, top: 32, width: 437 },
+        midOver: { left: 501, top: 32, width: 437 },
+        midUnder: { left: 501, top: 466, width: 437 },
+        east: { left: 970, top: 32, width: 437 }
     })
     readonly property var glass: [tiles.over, tiles.under, tiles.tall]
     function laidOn(tile: string, x: real, more: var): var {
@@ -301,12 +309,84 @@ QtObject {
         const rise = frames(shown(packed("under", 300, { side: 1 }), "over", 240, {}));
         const sprung = rise.filter(on => on.up !== -434 && on.up !== 0);
         const start = rise.indexOf(sprung[0]);
-        expect("going up he gathers ten frames, springs beside the side and comes in over the top",
+        expect("going up he gathers ten frames, is out from under the window over him before "
+            + "he's higher than his drawing is clear, springs beside the side and comes in "
+            + "over the top",
             [rise.slice(0, start).filter(on => on.pose === "Squatting").length,
                 told(sprung), sprung.slice(sprung.findIndex(on => on.x === 224))
                     .find(on => on.x < 224).up >= 4,
-                Math.max(...sprung.map(on => on.up))],
-            [10, ["Springing", "Tucked", "Reaching"], true, 10]);
+                Math.max(...sprung.map(on => on.up)),
+                sprung.filter(on => on.x < 224 && on.up < -217)
+                    .every(on => on.up + 434 <= clear(on))],
+            [10, ["Springing", "Tucked", "Reaching"], true, 10, true]);
+    }
+
+    // Between the rows of a stack he goes round by the screen's edge
+    // (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the
+    // screen"): he sprang a window's height beside the side in one
+    // drawing, a thing hoisted on a wire (a real niri, 2026-12-17).
+    function rounds(expect) {
+        const found = (from, tile, x, around) => Comes.climbs(from.lies, laidOn(tile, x, {}),
+            from.packs.done.puppy, { tiles: around, perch: from.perch });
+        const kinds = head => head.legs.map(leg => leg.hops
+            ?? (leg.leaves ? "leaves" : leg.out ? "out" : leg.turns ? "turns" : "runs"));
+        const up = found(packed("under", 300, { side: 1 }), "over", 240, glass);
+        const down = found(packed("over", 300, { side: 1 }), "under", 240, glass);
+        expect("a stack by the screen's edge: round by that edge, up and down, the pile "
+            + "on that side of her next, and he waits his run-up short of the end",
+            [up.side, up.puppy.lifted, kinds(up), up.legs[0].runs - up.legs[0].leaves,
+                up.legs[1].edge, down.side, down.puppy.lifted, kinds(down)],
+            [-1, -434, ["leaves", "out", "runs"], 62, 256, -1, 434, ["leaves", "out", "runs"]]);
+        const alone = [tiles.loneOver, tiles.loneUnder];
+        const lone = found(packed("loneUnder", 704, { side: 1 }), "loneOver", 650, alone);
+        const thirds = [tiles.west, tiles.midOver, tiles.midUnder, tiles.east];
+        const mid = found(packed("midUnder", 704, { side: 1 }), "midOver", 650, thirds);
+        const come = packed("over", 300, { side: 1 });
+        expect("a stack alone: out and in by a bound each; one in a middle column has no "
+            + "way to an edge from its lower row, and he hops as he did; come to her top, "
+            + "the top he left kept yet, he has no way round left",
+            [lone.side, kinds(lone), lone.legs[1].bound, lone.legs[2].bound, kinds(mid),
+                Comes.rounds(come.lies, laidOn("over", 240, {}), come.packs.done.puppy,
+                    { tiles: glass, perch: tiles.under })],
+            [1, ["leaves", "out", "runs"], true, true, ["turns", "backs", "runs"], null]);
+        // Each frame of his going, she whole on her new top and sat.
+        const gone = (from, tile, x, around) => {
+            const head = found(from, tile, x, around);
+            const lies = Letters.laid(laidOn(tile, x, { side: head.side }));
+            const begun = Waits.raised(Mail.relaid(from.packs.done, head.side, head.puppy),
+                head.puppy.lifted);
+            const all = frames(Posts.shows(begun, Object.assign({ along: "there" }, off,
+                { side: head.side }), paced(lies, { chase: { legs: head.legs, her: 0, left: 0,
+                pace: 2 } })));
+            const edge = lies.ends + lies.screen.ends;
+            const hid = all.filter(on => on.x >= edge);
+            return { all, hid: hid.length, out: all[all.indexOf(hid[0]) - 1],
+                back: all[all.lastIndexOf(hid[hid.length - 1]) + 1] };
+        };
+        const air = /Springing|Dropping|Squatting|Landing/;
+        const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),
+            gone(packed("over", 300, { side: 1 }), "under", 240, glass)];
+        expect("on his halves he's off the glass 0.73 s, as long as his bolt takes over the "
+            + "height, out at his own top's level and in at hers, and never hops",
+            halves.map(way => [way.hid, Math.abs(way.out.up) > 420, Math.abs(way.back.up) < 12,
+                way.all.filter(on => air.test(on.pose) && Math.abs(on.up) > 12).length,
+                way.all[way.all.length - 1].x]),
+            [[44, true, true, 0, 46], [44, true, true, 0, 46]]);
+        const bounds = [gone(packed("loneUnder", 704, { side: 1 }), "loneOver", 650, alone),
+            gone(packed("loneOver", 704, { side: 1 }), "loneUnder", 650, alone)];
+        expect("a stack alone: out in a bound and in by one, off the glass 0.57 s, for the "
+            + "height between where he crosses out and in",
+            bounds.map(way => [way.hid, way.out.up, way.back.up,
+                way.all.filter(on => air.test(on.pose)).length]),
+            [[34, -427, -100, 0], [34, 334, 2, 0]]);
+        const stood = from => frames(Posts.shows(Waits.raised(Mail.relaid(from.packs.done, -1,
+            up.puppy), up.puppy.lifted), Object.assign({ along: "there waits" }, off, { side: -1 }),
+        paced(Letters.laid(laidOn("over", 240, { side: -1 })), { chase: { legs: up.legs, her: 300,
+            left: 9000, pace: 2, waits: true, faces: 1 } })));
+        const wait = stood(packed("under", 300, { side: 1 }));
+        expect("he waits there sat, turned out the way he'll go, and never past his run-up",
+            [wait[wait.length - 1].pose, wait[wait.length - 1].faces, wait[wait.length - 1].x,
+                Math.max(...wait.map(on => on.x))], ["Sat", 1, 62, 62]);
     }
 
     // To the next column's lower window and back up: forward all the way.
@@ -314,10 +394,15 @@ QtObject {
         const all = frames(shown(packed("tall", 896, { side: -1 }), "under", 420, {}));
         const air = all.filter(on => on.up !== 434 && on.up !== 0);
         const first = all.indexOf(air[0]);
-        expect("off his top's inner end he goes forward and down beside the next column's side",
+        // In under the window over her top he's no higher than his drawing
+        // has rows clear: his head was behind its corner (a real niri, 2026-12-17).
+        const clear = on => MarginCat.clearOver(Drawings.poses[`puppyPosting${on.pose}`]);
+        expect("off his top's inner end he goes forward and down beside the next column's "
+            + "side, and in under the window over hers only at its foot",
             [all[first - 1].x, told(air), air.every((on, at) => at === 0 || on.x <= air[at - 1].x),
-                Math.min(...air.slice(0, -6).map(on => on.x)), air[air.length - 1].x],
-            [300, ["Leaping", "Tucked", "DroppingA", "DroppingB"], true, 268, 241]);
+                Math.min(...air.slice(0, -2).map(on => on.x)), air[air.length - 1].x,
+                air.filter(on => on.x < 268).every(on => on.up <= clear(on))],
+            [300, ["Leaping", "Tucked", "DroppingA", "DroppingB"], true, 268, 252, true]);
         const walks = frames(shown(packed("tall", 896, { side: -1 }), "under", 420,
             { her: 200, left: 3000 }));
         const on = walks.filter(one => one.up === 0);

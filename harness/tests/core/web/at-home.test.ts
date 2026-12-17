@@ -108,6 +108,21 @@ describe("a page the person's own machine doesn't hand back", () => {
 		);
 	});
 
+	it("says so too where that machine's node refused the host before anything ran", async () => {
+		const refused = await refusal(
+			ran(
+				255,
+				"",
+				"mycelium act: kestrel's act signed-in-page takes one https address whose host is one of: docs.example, wiki.example. This ask's word is no such address, so nothing is run: ask it as `mycelium act signed-in-page --on kestrel -- https://HOST/PAGE`\n",
+			),
+		);
+
+		expect(refused.kind).toBe("unlisted");
+		expect(refused.message).toBe(
+			"The person's own machine reads no page for another machine at the address it was asked, so https://pages.example/a?b=1 was not read: \"kestrel's act signed-in-page takes one https address whose host is one of: docs.example, wiki.example. This ask's word is no such address, so nothing is run: ask it as `mycelium act signed-in-page --on kestrel -- https://HOST/PAGE`\". Read a page of a host that line names, by an https address, or say to the person once that this page wants pages.example added to that list.",
+		);
+	});
+
 	it("says the page still asks a sign-in there, with no command for the person", async () => {
 		const refused = await refusal(ran(4));
 

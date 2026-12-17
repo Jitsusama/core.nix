@@ -17708,6 +17708,44 @@ onLinux {
         # and `cut` of src/node/ended/asked_there/own_sessions.rs and
         # src/wire/sessions_on.rs. Not read: the tests.
         "frame Sessions"
+        # Another machine's node asking this machine's node to let go
+        # now the trees a carry of this machine left here of a
+        # session it names by id, or the one tree it names by whole
+        # path, rather than a day after this node sees the session
+        # arrive. Each end says `settles` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and one for an
+        # end that never said it is answered by the asking end and
+        # never sent (`cannot_carry` of src/link/asks/older.rs). The
+        # end hands the ask to its node only where something proved
+        # which machine the other end is, it names a session of at
+        # most 128 bytes and a tree by a whole path of at most
+        # 4096, and it runs beside a node (`settle` of
+        # src/link/settle.rs); a refusal is in the end's own words,
+        # said once a reason in its log while the link stands. The
+        # node judges again (`settle_asked` of
+        # src/node/carried/settle_asked.rs): it answers only the
+        # end of its own link with the machine named, and only
+        # where the newest carry it keeps of that session is one
+        # from this machine, it doesn't see the session running
+        # here, and it sees it itself running on the machine that
+        # asks. It then runs the harness's `pi-carry settle` for
+        # that carry, one settling of a carry at a time, never for
+        # one kept for good (`settle_asked` of
+        # src/carry/settle/asked.rs), and answers what became of
+        # each tree and of the scratch, each why cut to 240
+        # characters. So by this frame a proved machine can have
+        # let go here, sooner than the day's settling would, the
+        # trees a carry this machine ordered left of a session this
+        # node sees running on that machine: any such session, not
+        # only one whose own process asked, since the asking node's
+        # word of who asked is not this node's to read. The tree it
+        # names is handed to that program as it is said, so what a
+        # named tree may be is the harness's to hold, and is not
+        # held here. It crosses no link with the machine that keeps
+        # copies (`crosses` of src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests, and `pi-carry`.
+        "frame Settle"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

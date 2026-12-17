@@ -11,12 +11,6 @@
  * answer to a want says here, for as long as the want takes it, what
  * the node laid on the steer.
  *
- * Such a raising is remembered by its want's id and its count, while
- * it stands and after: the person's words to it answer nothing and
- * run no call, so whoever was given them hands them on as a line of
- * theirs, and tells that raising from a row held for their word, which
- * shares the id's opening, by asking here.
- *
  * Kept in a session's cell and not in this module: a reload loads the
  * module afresh while an approval raised by the old copy still stands,
  * and its take must read what the new copy's giver said.
@@ -45,23 +39,6 @@ export function givenBy<T>(giver: Giver, take: () => T): T {
 		if (before === undefined) cell.clear();
 		else cell.set(before);
 	}
-}
-
-const ASKED = "agentic-harness.answer-giver-asked";
-
-/** How many raisings are remembered: more than a session's gates leave unanswered words to. */
-const MOST_ASKED = 32;
-
-/** Remember that raising `raised` of the want `id` asks who gives its answer. */
-export function asksGiver(id: string, raised: number): void {
-	const cell = sessionCell<readonly string[]>(ASKED);
-	cell.set([...(cell.get() ?? []), `${id}#${raised}`].slice(-MOST_ASKED));
-}
-
-/** Whether raising `raised` of the want `id` asked who gives its answer, standing or over. */
-export function askedGiver(id: string, raised: number | undefined): boolean {
-	const asked = sessionCell<readonly string[]>(ASKED).get() ?? [];
-	return raised !== undefined && asked.includes(`${id}#${raised}`);
 }
 
 /**

@@ -122,8 +122,12 @@
   # (modules/pi/notes.nix). pi reads it at `~/.pi/agent/AGENTS.md`, in
   # the home of the account that runs it, from whatever that repository
   # lays it with: core lays it nowhere but in homeModules.pi. Notes
-  # said as `own` end in the Nix store, which every account of the
-  # machine reads, so they hold nothing secret.
+  # said as `own` end in the Nix store, as does any file they name by
+  # path, whole, and every account of the machine reads it, so they
+  # hold and name nothing secret. The text needs what those notes
+  # name, so it is laid by something that takes such a text, as
+  # `pkgs.writeText` does; `builtins.toFile` takes one that names a
+  # file by path and refuses one that names a package.
   piNotes = import ./modules/pi/notes.nix { inherit (nixpkgs) lib; };
 
   # How a repository built on core gives the machines its provider makes

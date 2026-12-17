@@ -1,0 +1,7 @@
+{
+	"name": "NODE_TELL_PATIENCE_MS",
+	"where": "host/cutover/node-told.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long this machine's node may take to say it steered a release's move to plain pi: it reads which process asks, and wakes a parked session, before it answers. A node that hasn't answered by then is asked nothing more by that release, which writes each inbox itself, so a release of many waits for a silent node once."
+}

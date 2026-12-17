@@ -5,11 +5,11 @@
 //! one standing cover it. What a row of the machine's own leads to out of
 //! the home is hidden from it too.
 
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::facts;
 use super::grants::on_main;
 use super::own::pipe;
 use super::{
@@ -25,14 +25,6 @@ const MACHINE: &str = "room-8";
 /// naming no tree: `tree` is only where one asked here would have run.
 fn put_up_from(running: &Running, tree: &Path, id: &str, argv: &[&str]) {
     put_up_saying(running, tree, id, LISTED, argv, Some(MACHINE));
-}
-
-/// The names of the facts a row's drawer says, with what each says.
-fn facts(row: &Value) -> BTreeMap<&str, &Value> {
-    let said = row["drawer"]["facts"].as_array().unwrap();
-    said.iter()
-        .map(|fact| (fact["name"].as_str().unwrap(), &fact["said"]))
-        .collect()
 }
 
 #[test]

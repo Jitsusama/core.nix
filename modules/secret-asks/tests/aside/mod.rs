@@ -51,6 +51,7 @@ fn a_reading() -> String {
         given: "TOKEN".to_owned(),
         minutes: 1,
         from: None,
+        sealed_to: None,
     };
     reading::line(&ask, Outcome::Released, Some(300))
 }

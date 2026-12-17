@@ -4,9 +4,9 @@
 //! anything as anyone. The node answers only that account, keeps each
 //! presence under its own process, and judges every message before it is
 //! kept, so a worker says to a peer by address or to a group of the
-//! mesh's, never the machine's, a whole kind named alone or the
-//! receptors' network, hears the groups its presence lists and what
-//! the machine's says, and steers nothing. It sprouts a lane below its
+//! mesh's, never the receptors' network and to the machine's only a
+//! hold or its end, hears the groups its presence lists and what
+//! the machine's says, and pivots nothing. It sprouts a lane below its
 //! hold ([`sprout`]), borrows a builder of the machine that made it
 //! ([`lend`]) and runs a command on a room beside it ([`run`]), each for
 //! the session the kernel's word names, and reads its machine's cells
@@ -280,13 +280,12 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
+        Ok(Asked::Settle(asked)) => holdings.settle_there(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
-        Ok(Asked::Chemosense(asking)) => {
-            hyphae::chemosense::answer(&shared, client, asking, writing).await;
-        }
+        Ok(Asked::Chemosense(asking)) => chemosense::answer(&shared, client, asking, writing).await,
         Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
@@ -433,6 +432,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
                     }
+                    Ok(Asked::Settle(_)) => Err(own::settle::OPENS.to_owned()),
                     Ok(
                         Asked::Sprout(_)
                         | Asked::Regrow(_)
@@ -677,6 +677,7 @@ mod unsaid;
 mod wanted;
 mod went;
 
+use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};

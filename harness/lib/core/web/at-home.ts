@@ -52,6 +52,12 @@ const ENDS_UNREAD = 64;
 /** What a refusal mended by asking again says, in the node's words. */
 const ASK_AGAIN = "ask it again";
 
+/**
+ * What the node of the person's own machine says of a word its act's
+ * row does not take, before it names the hosts the row lists.
+ */
+const HOST_ONE_OF = "whose host is one of";
+
 /** What the node's own line opens with, which a quote of it leaves out. */
 const NODE_OPENS = /^mycelium(?: act)?: /;
 
@@ -163,6 +169,12 @@ function refused(url: string, ran: Ran, asks: number): HomeReadRefused {
 		return new HomeReadRefused(
 			"node",
 			`This machine's mycelium took no such ask: it reads no word with an act yet, so ${url} was not asked of the person's own machine. A read of the page works once this machine's mycelium takes a word with an act; until then, tell the session that asked for this work that the page can't be read from here.`,
+		);
+	}
+	if (ran.code === ENDS_REFUSED && ran.stderr.includes(HOST_ONE_OF)) {
+		return new HomeReadRefused(
+			"unlisted",
+			`The person's own machine reads no page for another machine at the address it was asked, so ${url} was not read: "${line}". Read a page of a host that line names, by an https address, or say to the person once that this page wants ${host} added to that list.`,
 		);
 	}
 	if (ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN)) {
