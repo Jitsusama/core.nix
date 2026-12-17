@@ -22,6 +22,7 @@ import { displayPath } from "../../../ui/path.ts";
 import { type Exec, run } from "../../exec/index.ts";
 import { withoutCredentials } from "../../remote/index.ts";
 import { fullRefRefusal } from "../author.ts";
+import { folderStands } from "../being-cut.ts";
 import type { TreeProvider } from "../broker.ts";
 import { ownReal, wayRefused } from "../confined.ts";
 import { FETCHED_LATELY_MS, refreshStart } from "../fresh-start.ts";
@@ -502,6 +503,12 @@ export function createGitTreeProvider(deps: {
 		id: ID,
 		specificity: GENERAL,
 		appliesTo: () => true,
+
+		// Named for what it is, so where it will stand is known uncut.
+		willStandAt: (request) => join(deps.stateDir, treeIdentity(request).key),
+
+		// A git worktree is its folder and nothing more that a record names.
+		stands: (held) => folderStands(held.path),
 
 		async ensure(request, options) {
 			const exec = execOf(options?.signal);

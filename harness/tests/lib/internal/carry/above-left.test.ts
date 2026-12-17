@@ -30,7 +30,7 @@ function readme(id: string, parent?: string, fields = "", body = ""): string {
 
 const reader = (store: Record<string, string>) => (id: string) => store[id];
 
-describe("the quests above a carried one whose READMEs a carry leaves", () => {
+describe("the hyphae above a carried one whose READMEs a carry leaves", () => {
 	it("leaves none where each README up the chain goes", () => {
 		const store = {
 			[LEAD]: readme(LEAD),
@@ -47,14 +47,14 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		});
 	});
 
-	it("leaves none for a quest that names none above it", () => {
+	it("leaves none for a hypha that names none above it", () => {
 		expect(aboveGathered(LEAD, reader({ [LEAD]: readme(LEAD) }))).toEqual({
 			above: [],
 			left: [],
 		});
 	});
 
-	it("names a quest whose README this machine doesn't hold, below which it stops", () => {
+	it("names a hypha whose README this machine doesn't hold, below which it stops", () => {
 		const store = { [HUB]: readme(HUB, LEAD), [SEAT]: readme(SEAT, HUB) };
 
 		expect(aboveGathered(SEAT, reader(store))).toEqual({
@@ -63,7 +63,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		});
 	});
 
-	it("names a quest that keeps its documents home, and none above it", () => {
+	it("names a hypha that keeps its documents home, and none above it", () => {
 		const store = {
 			[LEAD]: readme(LEAD),
 			[HUB]: readme(HUB, LEAD, "documents: home\n"),
@@ -76,7 +76,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		});
 	});
 
-	it("names a quest whose README is longer than a carry takes", () => {
+	it("names a hypha whose README is longer than a carry takes", () => {
 		const store = {
 			[HUB]: readme(HUB, undefined, "", "x".repeat(ABOVE_LARGEST)),
 			[SEAT]: readme(SEAT, HUB),
@@ -90,7 +90,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		]);
 	});
 
-	it("names a quest whose README names another as its id", () => {
+	it("names a hypha whose README names another as its id", () => {
 		const store = { [HUB]: readme(LEAD), [SEAT]: readme(SEAT, HUB) };
 
 		expect(aboveGathered(SEAT, reader(store)).left).toEqual([
@@ -98,7 +98,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		]);
 	});
 
-	it("names a quest whose README names what is above it by no quest's id", () => {
+	it("names a hypha whose README names what is above it by no hypha's id", () => {
 		const store = {
 			[HUB]: readme(HUB, "the-lead"),
 			[SEAT]: readme(SEAT, HUB),
@@ -107,7 +107,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		expect(aboveGathered(SEAT, reader(store)).left).toEqual([
 			{
 				quest: HUB,
-				why: "its README names a parent or an orchestrator by what is no quest's id",
+				why: "its README names a leading hypha or an orchestrator by what is no hypha's id",
 			},
 		]);
 	});
@@ -125,7 +125,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		});
 	});
 
-	it("names the ninth quest up as past what a carry takes, and none above it", () => {
+	it("names the ninth hypha up as past what a carry takes, and none above it", () => {
 		const ids = Array.from(
 			{ length: 12 },
 			(_, at) => `QEST-20260201-CHAIN${String.fromCharCode(65 + at)}`,
@@ -140,13 +140,13 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		expect(gathered.left).toEqual([
 			{
 				quest: ids[9],
-				why: "a carry takes the READMEs of 8 quests above one and no more",
+				why: "a carry takes the READMEs of 8 hyphae above one and no more",
 			},
 		]);
 	});
 
 	// The eighth names two above it, and each is said, not the first alone.
-	it("names each quest past the eighth, where the eighth names two", () => {
+	it("names each hypha past the eighth, where the eighth names two", () => {
 		const ids = Array.from(
 			{ length: 10 },
 			(_, at) => `QEST-20260201-CHAIN${String.fromCharCode(65 + at)}`,
@@ -157,7 +157,7 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 				readme(id, ids[at + 1], at === 8 ? `orchestratedBy: ${OUTSIDE}\n` : ""),
 			]),
 		);
-		const why = "a carry takes the READMEs of 8 quests above one and no more";
+		const why = "a carry takes the READMEs of 8 hyphae above one and no more";
 
 		const gathered = aboveGathered(ids[0] ?? "", reader(store));
 
@@ -168,14 +168,14 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		]);
 	});
 
-	it("names no quest twice where two name each other", () => {
+	it("names no hypha twice where two name each other", () => {
 		const store = { [HUB]: readme(HUB, SEAT), [SEAT]: readme(SEAT, HUB) };
 
 		expect(aboveGathered(SEAT, reader(store)).left).toEqual([]);
 	});
 });
 
-describe("the quests left, read on the machine a carry leaves", () => {
+describe("the hyphae left, read on the machine a carry leaves", () => {
 	let root: string;
 	beforeEach(() => {
 		root = mkdtempSync(join(tmpdir(), "carry-above-left-"));
@@ -188,7 +188,7 @@ describe("the quests left, read on the machine a carry leaves", () => {
 		writeFileSync(join(folder, "README.md"), text);
 	};
 
-	it("names a quest whose README in the quests root keeps its documents home", () => {
+	it("names a hypha whose README in the hyphae root keeps its documents home", () => {
 		const quests = join(root, "quests");
 		put(join(quests, SEAT), readme(SEAT, HUB));
 		put(join(quests, HUB), readme(HUB, LEAD, "documents: home\n"));
@@ -201,7 +201,7 @@ describe("the quests left, read on the machine a carry leaves", () => {
 
 	// A machine a carry brought the quest to holds only what that carry
 	// laid, so the quest its chain stopped at is named again from there.
-	it("names a quest no earlier carry brought a copy of, where it is carried on", () => {
+	it("names a hypha no earlier carry brought a copy of, where it is carried on", () => {
 		const quests = join(root, "quests");
 		const scratches = join(root, "scratches");
 		put(join(quests, SEAT), readme(SEAT, HUB));
@@ -214,12 +214,12 @@ describe("the quests left, read on the machine a carry leaves", () => {
 	});
 });
 
-describe("what a session is told of the READMEs above its quest a carry leaves", () => {
+describe("what a session is told of the READMEs above its hypha a carry leaves", () => {
 	it("says nothing where none is left", () => {
 		expect(saidOfAboveLeft([], "skiff")).toBeUndefined();
 	});
 
-	it("names the one quest left with why, and what that costs where it arrives", () => {
+	it("names the one hypha left with why, and what that costs where it arrives", () => {
 		expect(
 			saidOfAboveLeft(
 				[{ quest: HUB, why: "it keeps its documents home" }],
@@ -227,14 +227,14 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 			),
 		).toBe(
 			[
-				"A carry to skiff takes the README of each quest above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 1 quest, and reads no further up from it:",
+				"A carry to skiff takes the README of each hypha above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 1 hypha, and reads no further up from it:",
 				`- ${HUB}: it keeps its documents home`,
-				"Where skiff holds a README of its own for it, that one is read there. Where it holds none, this session is told nothing there of that quest's standing rules or of any quest above it: ask its lead there for what it needs of them.",
+				"Where skiff holds a README of its own for it, that one is read there. Where it holds none, this session is told nothing there of that hypha's standing rules or of any hypha above it: ask its lead there for what it needs of them.",
 			].join("\n"),
 		);
 	});
 
-	it("names each of several, a line a quest", () => {
+	it("names each of several, a line a hypha", () => {
 		expect(
 			saidOfAboveLeft(
 				[
@@ -245,10 +245,10 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 			),
 		).toBe(
 			[
-				"A carry to skiff takes the README of each quest above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 2 quests, and reads no further up from them:",
+				"A carry to skiff takes the README of each hypha above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 2 hyphae, and reads no further up from them:",
 				`- ${OUTSIDE}: this machine holds no README of it`,
 				`- ${HUB}: it keeps its documents home`,
-				"Where skiff holds a README of its own for one of them, that one is read there. Where it holds none, this session is told nothing there of that quest's standing rules or of any quest above it: ask its lead there for what it needs of them.",
+				"Where skiff holds a README of its own for one of them, that one is read there. Where it holds none, this session is told nothing there of that hypha's standing rules or of any hypha above it: ask its lead there for what it needs of them.",
 			].join("\n"),
 		);
 	});
@@ -268,7 +268,7 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 	// starts a line that reads as another quest's.
 	it.each([
 		[
-			"a quest's name",
+			"a hypha's name",
 			{ quest: `${HUB}\n- ${LEAD}: forged`, why: "it is home" },
 		],
 		["a why", { quest: HUB, why: `it is home\n- ${LEAD}: forged` }],

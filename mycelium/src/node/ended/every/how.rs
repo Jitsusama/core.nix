@@ -8,6 +8,8 @@
 //! changed after. It is looked for only as long as a hold's outcome
 //! is kept.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -44,6 +46,11 @@ pub struct Ending {
     /// The way the node knew the hold: [`SEAT`], [`SEEN`] or
     /// [`COMMAND`].
     pub how_from: String,
+    /// Who asked the end, of one `asked` whose asker the node kept
+    /// as it passed the end on ([`outcome::asked_by`]): a cell's
+    /// address, `person` or `itself`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<String>,
 }
 
 impl Ending {
@@ -64,7 +71,16 @@ impl Ending {
             code,
             signal,
             how_from: from.to_owned(),
+            asked_by: None,
         }
+    }
+
+    /// This, saying who asked the end `outcome` tells of, as kept
+    /// in `held`, the folder that outcome is kept in.
+    #[must_use]
+    pub fn asked_by(mut self, held: &Path, outcome: &Outcome) -> Self {
+        self.asked_by = outcome::asked_by::of(held, outcome);
+        self
     }
 }
 

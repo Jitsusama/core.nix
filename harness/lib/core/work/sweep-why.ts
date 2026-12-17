@@ -112,7 +112,7 @@ export const CLAIM_SPENT_BY_NODE =
  * says, whatever it held, a branch or a commit no remote holds among
  * it. The entry names the ref and the quests that claimed it.
  */
-export const ENDED_CLAIM_PUT_ASIDE = `${ENDED}; a quest claimed it, and ${CLAIM_SPENT_BY_NODE}; its work was put aside whole under the ref this names, and git read the tree as holding nothing more before it went`;
+export const ENDED_CLAIM_PUT_ASIDE = `${ENDED}; a hypha claimed it, and ${CLAIM_SPENT_BY_NODE}; its work was put aside whole under the ref this names, and git read the tree as holding nothing more before it went`;
 
 /**
  * Another provider's tree, which the sweep read only as still for a

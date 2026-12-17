@@ -145,7 +145,7 @@ function warningOf(settled: SettledPlace): string | undefined {
 	].filter((line) => line !== undefined);
 	return said.length === 0
 		? undefined
-		: `${said.join(" ")} \`quest config\` names the file.`;
+		: `${said.join(" ")} \`hypha config\` names the file.`;
 }
 
 const UNREFUSED = "No heavy build is refused on this machine";

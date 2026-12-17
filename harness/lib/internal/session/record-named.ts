@@ -22,12 +22,14 @@
  * session started in place, and marks the hold for any other, for
  * good: a marked hold is told of no asker again. It knows a hold's own
  * session by the command the hold was started with, where that names
- * one, and else by the session it first saw there at a look of its
- * own, a minute apart, which nothing tells a pi of. So a pi names only
- * where its hold's record shows that command names its session
- * (KP0L6A's ruling, 16 December), read from the node itself
- * (`askHeld`), and one whose hold's command names none, as a sprout's
- * first pi, is named nothing and says so, so each can be counted.
+ * one, and else by the session it took first in that hold, which it
+ * says beside the hold's record (`own_session`). So a pi names only
+ * where that record, read from the node itself (`askHeld`), shows the
+ * command names its session or the node says the hold's own is it.
+ * One whose hold's command names none, as a sprout's first pi, is
+ * named nothing while its node says no such session, as a node from
+ * before that word never does, or says another; it says so, so each
+ * can be counted, and asks again after a while.
  *
  * Nor is one named where a wake would not come back as itself, where
  * its launcher keeps no record across a start, or where it runs
@@ -125,9 +127,16 @@ export const KEEPS_NONE =
 export const STRICT_NAMED_NONE =
 	"it runs strictly fenced, where its node names no command: one named would start within what its hold was first started in, which may be looser";
 
-/** Why none is named for a pi whose hold's command names no session. */
+/**
+ * Why none is named for a pi whose hold's command names no session
+ * and whose node says no session that hold is its own.
+ */
 export const FIRST_PI_UNNAMED =
-	"its hold's command names no session, as a sprout's first pi's, so its node can't yet tell a naming of it from another's and would mark its hold for good";
+	"its hold's command names no session, as a sprout's first pi's, and its node hasn't said this session is its hold's own, so a naming could mark its hold for good";
+
+/** Why none is named for a pi whose node holds another as its hold's own. */
+export const OWN_IS_ANOTHER =
+	"its node holds another session as its hold's own, so a naming of this one would mark its hold for good";
 
 /** A held pi, as it knows itself at a start. */
 export interface HeldPi {
@@ -275,8 +284,11 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 			const why = `its node wouldn't say what its hold starts with: ${held.why}`;
 			return { why, passing: true };
 		}
-		if (!commandNames(held.command, its.session)) {
-			return { why: FIRST_PI_UNNAMED, first: true };
+		const own = held.ownSession;
+		if (own !== its.session && !commandNames(held.command, its.session)) {
+			return own === undefined
+				? { why: FIRST_PI_UNNAMED, first: true, passing: true }
+				: { why: OWN_IS_ANOTHER, passing: true };
 		}
 		const command = againCommand(
 			its.session,

@@ -195,6 +195,11 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`void-line/`**: what becomes of a line the person says at the
+  launcher's talk line, decided by a program with no model's turn:
+  written down, sent to the live cell that claims it or answered as
+  held by none so a cell starts for it, and kept in the void's own
+  record with how long they waited, for `scripts/void-line.ts`.
 - **`web/`**: the token a page is lent as the package's config
   names its host, for a read and for a browser sent there, and what
   each says of one that went unsent.
@@ -202,10 +207,12 @@ no caller reads by.
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
   queue times, the build tools and the large repositories whose work
-  the queue orders (`heavy.ts`), the host its changes live on and the
-  launcher's command that prints a host's key. The package holds no place's
-  names, so a machine told nothing does without. The host and the
-  command are read from the home folder's own config alone
+  the queue orders (`heavy.ts`), the host its changes live on, the
+  launcher's command that prints a host's key and the programs a
+  fence's nest runs outside its Landlock. The package holds no place's
+  names, so a machine told nothing does without. The host, the
+  command and the programs are read from the home folder's own
+  config alone
   (`own-config.ts`), and only where no link on the way to that file
   strays from the home's settings, since a fenced command must move
   neither; the fence's reader of the same file holds to the same
@@ -274,7 +281,8 @@ no caller reads by.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
   window) and from the quests that claim it, for
-  `scripts/void-owner.ts`.
+  `scripts/void-owner.ts`, and which of those places a quest itself
+  claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension
   and for carrying a session's work.

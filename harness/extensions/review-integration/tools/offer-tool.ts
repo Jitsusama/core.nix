@@ -86,7 +86,7 @@ const OFFER_PARAMETERS = Type.Object({
 	title: Type.Optional(
 		Type.String({
 			description:
-				"For propose and edit: the title. On propose it defaults to the last commit's subject.",
+				"For propose and edit: the title, in Title Case and at most 72 characters, naming the value the change brings; conventional commit form ('fix(auth): ...') is refused, so never give a commit's subject. Left out on propose, it is made from the last commit's subject: a conventional type and scope taken off and the rest put in Title Case.",
 		}),
 	),
 	...sectionParameters(),

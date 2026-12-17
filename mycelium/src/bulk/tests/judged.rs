@@ -157,7 +157,7 @@ async fn a_staged_file_that_bears_another_name_too_is_never_added_to() {
     assert_eq!(
         why,
         "tern couldn't write 0193-ab.scratch.1.tar (what is staged of it is no plain file of \
-         one name); mend its disk and send again, which goes on from what is staged"
+         one name); see its bulk folder and send again, which goes on from what is staged"
     );
     assert_eq!(fs::read(&kept).expect("the node's file is read"), b"kept");
 }
@@ -180,7 +180,7 @@ async fn a_folder_anyone_may_write_is_no_folder_parts_are_laid_in() {
         why,
         format!(
             "tern lays no part of {QUEST}: its bulk folder there is no folder of the account \
-             and group it expects; mend it on tern and send again"
+             and group it expects; see its owner, group and mode on tern and send again"
         )
     );
 }

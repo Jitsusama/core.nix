@@ -190,7 +190,7 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 const HELD_AS_THEIRS = {
 	asked: {
 		opens: (named: string) => `The person asked for ${named}`,
-		since: "you asked for this quest",
+		since: "you asked for this hypha",
 	},
 	start: {
 		opens: (named: string) =>
@@ -323,9 +323,11 @@ function openOn(
 		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
 	if (liveChildren === undefined) {
-		open.push("a folder of quests that can't be read");
+		open.push("a folder of hyphae that can't be read");
 	} else if (liveChildren > 0) {
-		open.push(`${count(liveChildren, "child quest")} still live`);
+		open.push(
+			`${count(liveChildren, "hypha it leads", "hyphae it lead")} still live`,
+		);
 	}
 	if (left === undefined) {
 		open.push("a record of what it proposed that can't be read");
@@ -615,7 +617,7 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
+	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	const theirs = why.opens(named);
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	if (mergeAlone) {
@@ -647,12 +649,12 @@ export function sealHeld(
 			session,
 			key,
 			action === "conclude"
-				? `concluding ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
-				: `retiring ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}: ${reason}`,
+				? `autolysing ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
+				: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}: ${reason}`,
 			Date.now(),
 			asks
 				? {
-						yes: action === "conclude" ? "Conclude It" : "Retire It",
+						yes: action === "conclude" ? "Autolyse It" : "Regress It",
 						leave: KEEP_IT_OPEN,
 						since: why.since,
 						typed,

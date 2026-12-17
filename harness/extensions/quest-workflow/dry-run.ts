@@ -58,7 +58,7 @@ const PREVIEWS: ReadonlySet<string> = new Set([
 
 /** What the refusals say previews, so a caller knows where a dry run works. */
 const WHAT_PREVIEWS =
-	"Only reparent, conclude and retire of quests not loaded here, spawn, reopen-sessions and budget-sweep take a dry run.";
+	"Only rebranch, autolyse and regress of hyphae this session doesn't extend, inoculate, reopen-sessions and budget-sweep take a dry run.";
 
 /**
  * The refusal for a call whose action would ignore its `dryRun`, or
@@ -126,7 +126,7 @@ function undoing(entry: JournalEntry): string {
 	const quests = [...byQuest]
 		.map(([id, changes]) => `${id} (${changes.join(", ")})`)
 		.join("; ");
-	return `the ${entry.op} of ${entry.ts}, putting ${count(byQuest.size, "quest")} back, skipping any changed since: ${quests}.`;
+	return `the ${entry.op} of ${entry.ts}, putting ${count(byQuest.size, "hypha", "hyphae")} back, skipping any changed since: ${quests}.`;
 }
 
 /**
@@ -140,6 +140,6 @@ export function refuseSealingDryRun(
 ): QuestResult | undefined {
 	if (params.dryRun !== true) return undefined;
 	return refuse(
-		`A dry run of ${action} previews only a sweep of quests not loaded here. This would ${action} ${what} for real, so nothing was done. Call it without dryRun when you mean it. ${WHAT_PREVIEWS}`,
+		`A dry run of ${action} previews only a sweep of hyphae this session doesn't extend. This would ${action} ${what} for real, so nothing was done. Call it without dryRun when you mean it. ${WHAT_PREVIEWS}`,
 	);
 }

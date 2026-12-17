@@ -429,7 +429,7 @@ export async function decideStart(
 			kind: choice.kind,
 			questId: start.questId,
 			cwd: start.cwd,
-			chosenBy: "the quest's folder, as the launcher started it",
+			chosenBy: "the hypha's folder, as the launcher started it",
 			untold: true,
 			...(start.orchestrate ? { orchestrate: true } : {}),
 			...(start.model ? { model: start.model } : {}),

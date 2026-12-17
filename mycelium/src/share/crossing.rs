@@ -86,17 +86,20 @@ impl Kept {
     /// it had got since it began. One asked past there, its last piece
     /// alone or no bytes at its end, moves it once and gives no count
     /// back, or two asks in turn would read as movement without end.
+    /// Answers whether the file begins with this piece: its first, of
+    /// a file kept at no length or another, or one that begins again.
     fn asked(
         &mut self,
         (machine, quest, file): (&str, &str, &str),
         (from, asked, len): (u64, u64, u64),
         now: Instant,
-    ) {
+    ) -> bool {
         let key = (machine.to_owned(), quest.to_owned(), file.to_owned());
         let asked = asked.min(len);
         if let Some(kept) = self.0.get_mut(&key) {
             let again = from == 0 && asked < kept.asked && kept.again < AGAIN_AT_MOST;
             let further = asked > kept.asked;
+            let begins = from == 0 && (kept.len != len || again);
             if kept.len != len {
                 kept.again = 0;
                 kept.gap = from > 0;
@@ -114,7 +117,7 @@ impl Kept {
                 kept.at = now;
             }
             kept.len = len;
-            return;
+            return begins;
         }
         if self.0.len() >= KEPT_AT_MOST {
             let oldest = (self.0.iter())
@@ -132,6 +135,7 @@ impl Kept {
             gap: from > 0,
         };
         self.0.insert(key, kept);
+        from == 0
     }
 
     /// Each file of `quest` that `machine` asked for in pieces, by key.
@@ -152,11 +156,20 @@ fn kept() -> MutexGuard<'static, Kept> {
     KEPT.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// The length past which the log names a file as it begins to cross,
+/// 10 MB: the quest and the file a link's bytes go on.
+const SAID_PAST: u64 = 10_000_000;
+
 /// Keeps that `machine` was sent the piece at `at`, `piece` bytes long,
-/// of the file `file` of `quest`, `len` bytes long in all.
+/// of the file `file` of `quest`, `len` bytes long in all, and names
+/// in the log one longer than [`SAID_PAST`] as it begins.
 pub fn asked(to: (&str, &str, &str), at: u64, piece: usize, len: u64) {
     let piece = u64::try_from(piece).unwrap_or(u64::MAX);
-    kept().asked(to, (at, at.saturating_add(piece), len), Instant::now());
+    let begins = kept().asked(to, (at, at.saturating_add(piece), len), Instant::now());
+    if begins && len > SAID_PAST {
+        let (machine, quest, file) = to;
+        said!("{quest}: a file of {len} bytes begins to cross to {machine} in pieces: {file}");
+    }
 }
 
 /// How far each file of `quest` that `machine` asked this process for
@@ -413,6 +426,23 @@ mod tests {
             said.get("record/a").map(|one| (one.asked, one.len)),
             Some((65_636, 70_000)),
             "where its piece ended, and how long the file is"
+        );
+    }
+
+    #[test]
+    fn a_file_past_ten_megabytes_is_named_in_the_log_as_its_first_piece_goes() {
+        let quest = "QEST-20261216-LARGE1";
+        let (large, small) = ("scratch/built/large.tar", "scratch/built/small.tar");
+        asked(("tern", quest, small), 0, 65_536, 10_000_000);
+        for at in [0, 65_536, 131_072] {
+            asked(("tern", quest, large), at, 65_536, 10_000_001);
+        }
+        let said =
+            format!("{quest}: a file of 10000001 bytes begins to cross to tern in pieces: {large}");
+        assert_eq!(
+            crate::lines::said_holding(quest),
+            [said],
+            "the quest, the file, its length and where it goes, said once and of no file shorter"
         );
     }
 

@@ -1,15 +1,25 @@
 //! How long a node's record of carries is, as the node says it in
-//! its log once at each start: nothing trims that record and each
-//! look reads it whole, so a start's log is where its length is
-//! read.
+//! its log once at each start, and the trim of one past the length
+//! a trim is owed at: each look reads the record whole, so a trim
+//! is what bounds a look, and a start's log is where the record's
+//! length and what a trim let go of it are read.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Read as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+use crate::carry::kept;
 
 /// The lines of a node's record of carries past which a trim of it
 /// is owed.
 const TRIM_OWED_PAST: usize = 10_000;
+
+/// By a record's path, the lines past which a look next trims it in
+/// this run of the node, where a trim of it was made or failed
+/// ([`trim`]).
+static NEXT_OWED_PAST: Mutex<BTreeMap<PathBuf, usize>> = Mutex::new(BTreeMap::new());
 
 /// The most bytes of the record a start counts lines in.
 const COUNTED_MOST: u64 = 16 << 20;
@@ -55,14 +65,17 @@ fn counted(carries: &Path) -> io::Result<(usize, bool)> {
 /// is, for a node to call once as it starts: its lines beside the
 /// count past which a trim of it is owed; of one longer than a start
 /// counts, the lines counted; and of one that can't be read, why.
-pub(in crate::node) fn say(carries: &Path) {
-    let said = match counted(carries) {
+/// It then trims a record that could be counted, where it is past
+/// that length ([`trim`]).
+pub(in crate::node) fn at_start(carries: &Path, machine: &str) {
+    let counted = counted(carries);
+    let said = match &counted {
         Err(error) => format!("can't be counted: {error}"),
         Ok((lines, true)) => format!(
             "is longer than the {COUNTED_MOST} bytes a start counts lines in, which hold \
              {lines}: a trim of it is owed past {TRIM_OWED_PAST} lines"
         ),
-        Ok((lines, false)) if lines > TRIM_OWED_PAST => {
+        Ok((lines, false)) if *lines > TRIM_OWED_PAST => {
             format!("holds {lines} lines, past the {TRIM_OWED_PAST} at which a trim of it is owed")
         }
         Ok((1, false)) => {
@@ -73,4 +86,54 @@ pub(in crate::node) fn say(carries: &Path) {
         }
     };
     said!("this node's record of carries {said}");
+    if counted.is_ok() {
+        let mut next = NEXT_OWED_PAST
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        trim(carries, machine, &mut next);
+    }
+}
+
+/// Trims `carries`, the record of carries of `machine`'s node, for
+/// a look whose own read found it to hold `lines`, where those are
+/// more than a trim is owed past: [`TRIM_OWED_PAST`], and after a
+/// trim in this run of the node, as many more than that trim left
+/// standing. A record whose every line a trim keeps is so written
+/// again once for each such growth, never at each look.
+pub(in crate::node) fn at_look(carries: &Path, machine: &str, lines: usize) {
+    let mut next = NEXT_OWED_PAST
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    if lines > next.get(carries).copied().unwrap_or(TRIM_OWED_PAST) {
+        trim(carries, machine, &mut next);
+    }
+}
+
+/// Trims `carries`, the record of carries of `machine`'s node, where
+/// it holds more than [`TRIM_OWED_PAST`] lines ([`kept::trim`]), and
+/// keeps in `next` the lines past which a look next trims it. The
+/// log says how many lines the record held, how many stand and how
+/// many were let go. A trim that fails leaves the record as it was:
+/// the log says why once, and no look of this run of the node tries
+/// that record's trim again, so one that can't be made costs a look
+/// nothing more; the node's next start tries it.
+fn trim(carries: &Path, machine: &str, next: &mut BTreeMap<PathBuf, usize>) {
+    match kept::trim(carries, machine, TRIM_OWED_PAST) {
+        Ok(None) => {}
+        Ok(Some(kept::Trimmed { all, stand })) => {
+            let gone = all - stand;
+            said!(
+                "this node's record of carries is trimmed from {all} lines to {stand}, {gone} \
+                 let go"
+            );
+            next.insert(carries.to_owned(), stand + TRIM_OWED_PAST);
+        }
+        Err(error) => {
+            said!(
+                "this node's record of carries couldn't be trimmed and stands as it was: \
+                 {error}"
+            );
+            next.insert(carries.to_owned(), usize::MAX);
+        }
+    }
 }

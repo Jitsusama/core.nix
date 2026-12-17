@@ -179,7 +179,7 @@ describe("one ask of the node", () => {
 
 			expect(await askShare(asking, word)).toEqual({
 				kind: "refused",
-				why: "nothing was asked, since what was to be shared is no quest's id",
+				why: "nothing was asked, since what was to be shared is no hypha's id",
 			});
 			expect(ran).toEqual([]);
 		},

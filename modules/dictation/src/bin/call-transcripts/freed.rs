@@ -123,10 +123,19 @@ const GAVE: &str = "no group being left to ask for idle cache";
 /// Why it ends where the account holds nothing above its own floors.
 const HELD: &str = "its account holding no more above its own floors";
 
+/// What names, in MiB, the least memory free a room's making begins
+/// with: the machine's one setting (modules/call-transcripts), given
+/// to the account's service and to root's unit alike.
+const LEAST_FREE: &str = "SUMMARIZER_LEAST_FREE";
+
 /// The memory a model loads into, so a case can stand in for the kernel.
 pub trait Memory {
     /// The memory no program or cache holds, in bytes.
     fn free(&mut self) -> Result<u64, String>;
+    /// The least memory free a room's making begins with here, in
+    /// bytes, none where the machine names none; or why what it names
+    /// isn't read (ask.rs says why a making waits for it).
+    fn least_free(&mut self) -> Result<u64, String>;
     /// The memory a new program could have, in bytes, idle cache it
     /// would have to give up first among it.
     fn available(&mut self) -> Result<u64, String>;
@@ -339,6 +348,34 @@ pub struct Kernel {
     uncounted: BTreeSet<String>,
     /// The lists the kernel ranks pages by, which say what is idle.
     lists: Lists,
+    /// The least memory free a room's making begins with, or why what
+    /// the machine names for it isn't read.
+    least: Result<u64, String>,
+}
+
+/// The least memory free a room's making begins with, in bytes, as
+/// this process is told it.
+pub(crate) fn least_free_here() -> Result<u64, String> {
+    match std::env::var(LEAST_FREE) {
+        Ok(said) => least_free_said(Some(&said)),
+        Err(std::env::VarError::NotPresent) => least_free_said(None),
+        Err(why) => Err(format!("{LEAST_FREE} isn't read: {why}")),
+    }
+}
+
+/// The least memory free a room's making begins with where the
+/// machine says it as `said`, a count of MiB, in bytes: none where it
+/// says nothing, as on a machine with no such setting, and no figure
+/// where what it says is no count, so that no making begins on a
+/// figure nobody set.
+fn least_free_said(said: Option<&str>) -> Result<u64, String> {
+    let Some(said) = said else {
+        return Ok(0);
+    };
+    said.trim()
+        .parse::<u64>()
+        .map(|mib| mib.saturating_mul(1 << 20))
+        .map_err(|_| format!("{LEAST_FREE} says {said:?}, no count of MiB"))
 }
 
 /// The lists a kernel ranks a group's pages by, which decide what its
@@ -406,14 +443,18 @@ impl Kernel {
     /// The kernel as this process finds it, with the user's group read
     /// from `/proc/self/cgroup`.
     pub fn here() -> Self {
-        Self::run_under(
-            fs::read_to_string("/proc/self/cgroup")
-                .map_err(|why| format!("reading /proc/self/cgroup: {why}")),
-        )
+        Self {
+            least: least_free_here(),
+            ..Self::run_under(
+                fs::read_to_string("/proc/self/cgroup")
+                    .map_err(|why| format!("reading /proc/self/cgroup: {why}")),
+            )
+        }
     }
 
     /// The kernel as a process finds it whose `/proc/PID/cgroup` says
-    /// `cgroup`, or why that wasn't read.
+    /// `cgroup`, or why that wasn't read, a room's making beginning
+    /// with any memory free.
     fn run_under(cgroup: Result<String, String>) -> Self {
         let found = cgroup.and_then(|cgroup| {
             users_group(&cgroup)
@@ -433,6 +474,7 @@ impl Kernel {
             proc: PathBuf::from("/proc"),
             uncounted: BTreeSet::new(),
             lists: Lists::here(),
+            least: Ok(0),
         }
     }
 
@@ -485,6 +527,10 @@ pub(crate) fn said_by(path: &Path) -> Result<String, String> {
 impl Memory for Kernel {
     fn free(&mut self) -> Result<u64, String> {
         free_by(&self.proc)
+    }
+
+    fn least_free(&mut self) -> Result<u64, String> {
+        self.least.clone()
     }
 
     fn available(&mut self) -> Result<u64, String> {
@@ -761,6 +807,11 @@ pub mod stand_in {
 
     pub struct Stood {
         pub free: u64,
+        /// The least memory free a room's making begins with, none
+        /// unless a case names one.
+        pub least: u64,
+        /// Why what the machine names for it can't be read.
+        pub unread_least: Option<String>,
         /// The idle cache [`GROUP`] says it holds above the floors.
         pub idle: u64,
         /// The cache [`GROUP`] gives when asked, all it says is idle
@@ -818,6 +869,8 @@ pub mod stand_in {
         pub fn with(free: u64, idle: u64) -> Self {
             Self {
                 free,
+                least: 0,
+                unread_least: None,
                 idle,
                 gives: idle,
                 others: Vec::new(),
@@ -855,6 +908,10 @@ pub mod stand_in {
                 Some((after, why)) if self.read_free > *after => Err(why.clone()),
                 _ => Ok(self.free),
             }
+        }
+
+        fn least_free(&mut self) -> Result<u64, String> {
+            self.unread_least.clone().map_or(Ok(self.least), Err)
         }
 
         fn available(&mut self) -> Result<u64, String> {
@@ -1389,6 +1446,7 @@ mod tests {
             proc: dir.to_owned(),
             uncounted: BTreeSet::new(),
             lists: Lists::Generations,
+            least: Ok(0),
         }
     }
 
@@ -1439,6 +1497,30 @@ mod tests {
             .iter()
             .map(|(group, bytes)| ((*group).to_owned(), *bytes))
             .collect()
+    }
+
+    #[test]
+    fn the_least_free_a_making_begins_with_is_the_machines_count_of_mib_or_none() {
+        assert_eq!(
+            least_free_said(None),
+            Ok(0),
+            "a machine that names none held a making back"
+        );
+        assert_eq!(least_free_said(Some("1340")), Ok(1340 * MIB));
+        assert_eq!(least_free_said(Some(" 0\n")), Ok(0));
+        assert_eq!(
+            least_free_said(Some("1.3G")),
+            Err("SUMMARIZER_LEAST_FREE says \"1.3G\", no count of MiB".to_owned()),
+            "a figure that reads as no count was taken for one, or for none"
+        );
+        assert_eq!(
+            least_free_said(Some(&u64::MAX.to_string())),
+            Ok(u64::MAX),
+            "a count past what bytes can say wrapped to a small one"
+        );
+        let mut kernel = kernel_in(tempfile::tempdir().unwrap().path());
+        kernel.least = least_free_said(Some("1340"));
+        assert_eq!(kernel.least_free(), Ok(1340 * MIB));
     }
 
     #[test]
@@ -1808,6 +1890,7 @@ mod tests {
             proc: PathBuf::from("/proc"),
             uncounted: BTreeSet::new(),
             lists: Lists::Generations,
+            least: Ok(0),
         };
         assert_eq!(
             kernel.idle(),
