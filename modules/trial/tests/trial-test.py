@@ -1646,6 +1646,9 @@ def a_next_turn_is_put_to_the_call_that_wrote_the_piece(program: str, here: Path
     assert isinstance(given, dict), piece
     assert isinstance(from_, dict), piece
     assert (given["turns"], from_["arm"]) == (2, "alder-high"), piece
+    # The same call a turn on reads what came before from the cache, and is priced warm so.
+    counts = rows(table(answered(program, "report", str(folder)), "counts", "counts"), "arm")
+    assert counts["alder-again"]["usd_warm"] == counts["alder-high"]["usd_warm"], counts
     arm = folder / "arms" / "alder-again.toml"
     changed(arm, 'model = "alder"', 'model = "birch"')
     other = trial(program, "check", str(folder))
