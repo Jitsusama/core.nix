@@ -35,14 +35,10 @@ async fn told_an_order(dir: &Path) -> (PlayedSession, Shared<Memory>) {
     (machine, end)
 }
 
-/// Where skiff's session writes that it left or refused, all skiff
-/// keeps being in `dir`.
+/// Where skiff's session writes that it left or refused, under the
+/// name skiff's node goes by, all skiff keeps being in `dir`.
 fn its_handover(dir: &Path) -> PathBuf {
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
-    let handover = through::handover(&dir.join("places").join("scratch"), QUEST, &host);
+    let handover = through::handover(&dir.join("places").join("scratch"), QUEST, "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     handover
 }
