@@ -1,0 +1,189 @@
+# His side: the files where a change can ring the person, lay, move or
+# drop a row of theirs, lose or misdeliver their answer, or post in their
+# name. A head that moves one of these is read by a his-side reader at
+# its sha before it merges; a head that moves none is never asked.
+# One path or path prefix a line (a prefix ends in /). Tests and READMEs
+# under a prefix do not count. Kept by the his-side readers.
+#
+# Made from path names, from what its readers have read and from the
+# program files the heads they read moved. Each block's owner corrects
+# it. Lines marked ? are unread and are the owner's to keep or strike.
+
+# The agents daemon: what it serves as a want, keeps for an unheard or
+# out-of-reach session, hands the node as an answer, and says it let go.
+modules/agents/src/wants.rs
+modules/agents/src/wants/
+modules/agents/src/unreached.rs
+modules/agents/src/receipts.rs
+modules/agents/src/answered.rs
+modules/agents/src/by_page.rs
+modules/agents/src/landed.rs
+modules/agents/src/withdrawn.rs
+modules/agents/src/approval.rs
+modules/agents/src/seen.rs
+# What is served as a row and when; what rings; their mark and put-off;
+# whom a typed line reaches; what they said of a landing.
+modules/agents/src/served.rs
+modules/agents/src/sources.rs
+modules/agents/src/joels.rs
+modules/agents/src/joels/
+modules/agents/src/row.rs
+modules/agents/src/tell.rs
+modules/agents/src/talks.rs
+modules/agents/src/feedback.rs
+# Wide, kept knowingly: their presses are answered here.
+modules/agents/src/main.rs
+modules/agents/src/inputs.rs ?
+modules/agents/src/read.rs ?
+modules/agents/src/peered.rs ?
+
+# The to-do daemon: a far to-do's row, and the done handed to its session.
+modules/to-do/src/sends.rs
+modules/to-do/src/owed.rs
+modules/to-do/src/far.rs
+modules/to-do/src/far/
+modules/to-do/src/acts.rs
+modules/to-do/src/acts/
+modules/to-do/src/settle.rs ?
+modules/to-do/src/laid.rs ?
+modules/to-do/src/stream.rs ?
+
+# The launcher and shell: what a row shows, what a press sends, the bell.
+modules/quickshell/launcher/Agents.qml
+modules/quickshell/launcher/Now.qml
+modules/quickshell/launcher/AnswerIds.js
+modules/quickshell/launcher/TalkReceipts.js
+modules/quickshell/launcher/TalkAnswers.js
+modules/quickshell/launcher/AnswersUngiven.js
+modules/quickshell/launcher/LookStands.js
+modules/quickshell/launcher/LookWants.js
+modules/quickshell/launcher/Looks.js
+modules/quickshell/launcher/NeedsYou.js
+modules/quickshell/launcher/ForYouAsks.js
+modules/quickshell/launcher/Wanted.js
+modules/quickshell/launcher/RowsKept.js
+modules/quickshell/launcher/Ask.qml
+modules/quickshell/launcher/Asking.js
+modules/quickshell/launcher/NoticeAsks.qml
+modules/quickshell/launcher/Landed.js
+modules/quickshell/launcher/Raised.js
+modules/quickshell/launcher/words/agents.json
+modules/quickshell/launcher/words/on.json
+modules/quickshell/WaitingWord.js
+# Left out knowingly, too wide to ask of: modules/quickshell/Sessions.qml
+# (nearly every shell head moves it). A head that changes a close or a
+# return there is its writer's to bring to a reader until those parts
+# stand in a file of their own.
+modules/quickshell/WantMoves.js
+modules/quickshell/WantRaisings.js
+modules/quickshell/WantSums.js
+modules/quickshell/WantsLeft.js
+modules/quickshell/Waiting.js
+modules/quickshell/WaitingAfar.js
+modules/quickshell/WaitingOnYou.qml
+modules/quickshell/ForYouHolds.qml
+modules/quickshell/Away.qml
+modules/quickshell/Knock.js ?
+modules/quickshell/Knocks.qml ?
+modules/quickshell/Asks.js ?
+modules/quickshell/Kept.js ?
+modules/local-sites/kit/ask.ts
+modules/local-sites/look-acts.nix
+
+# The node: a steer laid, vouched and marked; a want served; an answer
+# carried, kept or turned back; what the person bid.
+mycelium/src/steer.rs
+mycelium/src/steer/
+mycelium/src/link/steers.rs
+mycelium/src/link/asks/steered.rs
+mycelium/src/link/starts/steer_asked.rs
+mycelium/src/node/daemon_steers.rs
+mycelium/src/node/steer_surface.rs
+mycelium/src/node/unsteered.rs
+mycelium/src/node/worker/own/steers.rs
+mycelium/src/node/worker/wanted.rs
+mycelium/src/node/typed_said.rs
+mycelium/src/wire/typed.rs
+mycelium/src/take/vouched.rs
+mycelium/src/record/want.rs
+mycelium/src/sense/wanted.rs
+mycelium/src/carry/answer.rs
+mycelium/src/carry/kept.rs
+mycelium/src/carry/kept/
+mycelium/src/carry/through/looks.rs
+mycelium/src/node/bidding.rs
+mycelium/src/node/bidding/
+mycelium/src/link/asks/biddings.rs
+mycelium/src/link/asks/biddings/
+mycelium/src/node/ended/lost/unanswered.rs ?
+mycelium/src/unanswered.rs ?
+mycelium/src/node/asks_carry.rs ?
+mycelium/src/node/asks_carry/ ?
+
+# The emptying of a machine: a session carried while a row of theirs stands.
+modules/mycelium/empties/
+mycelium/src/node/stops_starts/empties.rs
+
+# The harness: a want raised and kept, a steer taken or turned back, a
+# look, a landing said, a hold against a carry, a post in their name.
+harness/extensions/mesh-workflow/steer.ts
+harness/extensions/mesh-workflow/talks.ts
+harness/extensions/mesh-workflow/look-want.ts
+harness/extensions/mesh-workflow/end-hold.ts
+harness/extensions/mesh-workflow/ordered-carry.ts
+harness/extensions/mesh-workflow/peer/steer-vouched.ts
+harness/extensions/mesh-workflow/peer/steerer.ts
+harness/extensions/mesh-workflow/peer/ordered-holds.ts
+harness/extensions/mesh-workflow/peer/order-stands.ts
+harness/extensions/mesh-workflow/peer/steer-unshown.ts
+harness/extensions/mesh-workflow/peer/steer-counts.ts
+harness/extensions/mesh-workflow/peer/delivery-closes.ts
+harness/extensions/mesh-workflow/peer/start-presence.ts ?
+harness/extensions/mesh-workflow/tools/held-review.ts
+harness/extensions/mesh-workflow/tools/end-typed.ts
+harness/extensions/mesh-workflow/tools/end-self.ts
+harness/extensions/mesh-workflow/tools/end-own.ts
+harness/extensions/away-workflow/
+harness/lib/mesh/steer.ts
+harness/lib/mesh/steer-vouch.ts
+harness/lib/mesh/worker-link.ts
+harness/lib/mesh/biddings.ts
+harness/lib/mesh/stands-apart.ts
+harness/lib/mesh/looks/
+harness/lib/mesh/want.ts
+harness/lib/mesh/talk.ts
+harness/lib/mesh/parked.ts
+harness/lib/mesh/typed-say.ts
+harness/lib/mesh/waiting.ts
+harness/lib/mesh/waiting-laid.ts
+harness/lib/mesh/waiting-known.ts
+harness/lib/mesh/presence-to-dos.ts
+harness/lib/internal/session/wants.ts
+harness/lib/internal/session/want-choice.ts
+harness/lib/internal/session/held-asks.ts
+harness/lib/internal/session/took.ts
+harness/lib/internal/session/landings.ts
+harness/lib/internal/session/person-behind.ts
+harness/lib/internal/session/person-said-since.ts
+harness/lib/internal/session/ended-on-reply.ts
+harness/lib/internal/session/askings.ts
+harness/lib/internal/session/asks-said.ts
+harness/lib/internal/session/kept-wants.ts
+harness/lib/internal/session/line-ask.ts
+harness/lib/internal/session/word-came-in.ts
+harness/lib/internal/session/held-review.ts
+harness/lib/internal/secrets/ask-home.ts ?
+harness/lib/guardian/wanted.ts
+harness/lib/guardian/kept-rows.ts
+harness/lib/guardian/typed-lines.ts
+harness/lib/ui/panel/panel-said.ts
+# An ending while an ask of theirs stands.
+harness/extensions/quest-workflow/endings/
+harness/extensions/quest-workflow/sessions/held-as-theirs.ts
+harness/extensions/quest-workflow/sessions/held-by-id.ts
+harness/extensions/quest-workflow/sessions/left-close.ts
+harness/extensions/quest-workflow/verbs/seal-asked.ts
+harness/lib/core/review/posting/
+harness/extensions/review-integration/bidden/
+harness/extensions/review-integration/typed.ts
+harness/extensions/review-integration/tools/draft-shown.ts
