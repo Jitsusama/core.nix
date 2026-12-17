@@ -415,8 +415,8 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
 
 /// The node's ask for an answer kept, as it is handed at `now`: a talk
 /// where what is kept says his answer in words, which answers no ask
-/// of its session's, and else his answer to the ask kept, held to what
-/// that ask says (wants.rs's `answer_of`).
+/// of its session's, and else his answer to the ask kept, held to and
+/// naming the raising that ask says (wants.rs's `handed_of`).
 ///
 /// A talk that says when he gave its words (`at`, kept.rs's `to_give`)
 /// is his words alone to a line its session says again, and is dated
@@ -426,7 +426,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
 /// asked at the socket is said now (acts.rs's `steer_of`).
 fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
     let mut steer = acts::steer_of(&give.ask, now)
-        .or_else(|| wants::answer_of(&give.ask, std::slice::from_ref(&give.record), now))
+        .or_else(|| wants::handed_of(&give.ask, &give.record, now))
         .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))?;
     if give.ask["ask"] == "talk" && give.ask["at"].is_string() {
         steer["steer"]["at"] = give.ask["at"].clone();

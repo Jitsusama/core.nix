@@ -163,20 +163,37 @@ impl Wants {
     /// For one the node wouldn't hand its session (unreached.rs),
     /// which `answer_by` had steered, so it is held to its ask as
     /// that steer was (`answer_of`); none where it answers nothing
-    /// held so. It bears the raising that steer went with (`raised`),
-    /// where its ask counts one: the keep takes it a turn of the loop
-    /// later, and holds it for that raising alone (kept/unreached.rs).
+    /// held so. It bears the raising it was pressed on (`raised`),
+    /// where its ask counts one: the count the press named, else the
+    /// one its ask stood at as that steer was made. The steer itself
+    /// went with only what the press named (`answer_of`); here the
+    /// daemon keeps, and what it keeps it answers for, as it does
+    /// where it hands one on (`handed_of`). The keep takes it a turn
+    /// of the loop later, and holds it for that raising alone
+    /// (kept/unreached.rs).
     #[must_use]
     pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let ask = answer_of(said, &held.records, now_ms)?.ok()?;
-        drop(held);
         let address = ask["address"].as_str()?.to_owned();
+        let stood = held
+            .records
+            .iter()
+            .find(|one| {
+                one["address"]
+                    .as_str()
+                    .is_some_and(|own| capitals(own) == address)
+            })
+            .and_then(|record| raising(&offered(record, &said["want"])["raised"]));
+        drop(held);
         let mut answer = json!({});
         for field in ["want", "value", "other", "raised"] {
             if !ask["steer"][field].is_null() {
                 answer[field] = ask["steer"][field].clone();
             }
+        }
+        if let (None, Some(stood)) = (answer.get("raised"), stood) {
+            answer["raised"] = json!(stood);
         }
         Some((address, answer))
     }
@@ -1721,11 +1738,14 @@ fn raising(said: &Value) -> Option<u64> {
 /// where its session's ask now counts another, and is steered with the
 /// count it named, which the session checks against the one standing as
 /// the answer arrives: the id alone held his answer to a session's first
-/// ask to be one to its next. One naming none goes with the count its
-/// ask says here, where it says one: with none the session took it for
-/// whatever stood under the id as it arrived (the harness's `answer`,
-/// read at 659a251e), an ask raised since among them (the same
-/// council). One naming a `raised` that's no count is refused here, saying
+/// ask to be one to its next. One naming none goes naming none: which
+/// raising he read is its asker's to say, the row that drew it, and the
+/// count this ask says here by the time he presses is only what stands
+/// now. Filled in here, as it was, it told the session he had read a
+/// raising no row had shown him, so the session could refuse no pick for
+/// naming none (F31DTY's read, 2026-12-17). Only an answer the daemon
+/// kept goes with the count held here ([`handed_of`]). One naming a
+/// `raised` that's no count is refused here, saying
 /// so: left out, as it was, it went as an answer to whatever its session
 /// asked by then, the very thing a count is named to stop (#9167's
 /// round).
@@ -1801,7 +1821,7 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         "from": "joel",
         "at": clock::text_of(i64::try_from(now_ms).unwrap_or(0)),
     });
-    if let Some(raised) = raised.or(standing) {
+    if let Some(raised) = raised {
         steer["raised"] = json!(raised);
     }
     if let Some(talk) = talk {
@@ -1821,6 +1841,25 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     Some(Ok(
         json!({"ask": "steer", "address": address, "steer": steer}),
     ))
+}
+
+/// [`answer_of`] for an answer the daemon kept and hands now, `said`
+/// what is kept of it as an ask (kept.rs's `to_give`) and `record` the
+/// ask its session says again: steered with the count that record says,
+/// where it says one. What is kept names no raising, and no row is
+/// pressed as it goes; the keep hands it only where the ask said again
+/// shows him what the one he answered did (kept.rs's `said_again`), so
+/// the count is one the daemon answers for (DM2UB0's ruling,
+/// 2026-12-17), where at a press it would be a guess at what he read.
+pub fn handed_of(said: &Value, record: &Value, now_ms: u128) -> Option<Result<Value, String>> {
+    let mut ask = answer_of(said, std::slice::from_ref(record), now_ms)?;
+    let standing = raising(&offered(record, &said["want"])["raised"]);
+    if let (Ok(ask), Some(standing)) = (&mut ask, standing)
+        && ask["steer"].get("raised").is_none()
+    {
+        ask["steer"]["raised"] = json!(standing);
+    }
+    Some(ask)
 }
 
 #[cfg(test)]
@@ -4310,9 +4349,10 @@ mod tests {
     /// something else, and the bell rang for a thing nothing here could
     /// answer (a council, 2026-12-12). An answer naming a want served
     /// beside the first is steered to it, held to the raising that
-    /// thing says, which it goes with where it names none; one naming
-    /// no want, where more than one thing can be answered, is refused,
-    /// as is one naming a want the session doesn't ask.
+    /// thing says where it names one, and naming none where it names
+    /// none; one naming no want, where more than one thing can be
+    /// answered, is refused, as is one naming a want the session
+    /// doesn't ask.
     #[test]
     fn an_answer_reaches_a_thing_asked_beside_the_first() {
         let question = json!({"id": "question@2026-12-12T01:06:10.000Z", "kind": "question",
@@ -4370,7 +4410,7 @@ mod tests {
             ],
             [
                 steer("approval@2026-12-12T01:26:11.000Z", "yes", json!(6)),
-                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(6)),
+                steer("approval@2026-12-12T01:26:11.000Z", "no", json!(null)),
                 other(),
                 steer("question@2026-12-12T01:06:10.000Z", "high", json!(4)),
                 which(),
@@ -4924,8 +4964,9 @@ mod tests {
             answer_of(&named(json!(null)), &counted, 0)
                 .and_then(Result::ok)
                 .map(|ask| ask["steer"].get("raised").cloned()),
-            Some(Some(json!(1_796_800_000_007_u64))),
-            "an answer naming no raising is steered with the one its ask says here"
+            Some(None),
+            "an answer naming no raising was steered naming one, which only its asker \
+             can say he was shown"
         );
         assert_eq!(
             answer_of(&named(json!(null)), &skiff_asks(), 0)
@@ -4933,6 +4974,22 @@ mod tests {
                 .map(|ask| ask["steer"].get("raised").cloned()),
             Some(None),
             "and with none where its ask says none"
+        );
+        let handed = |record: &[Value]| {
+            handed_of(&named(json!(null)), &record[0], 0)
+                .and_then(Result::ok)
+                .map(|ask| ask["steer"].get("raised").cloned())
+        };
+        assert_eq!(
+            (handed(&counted), handed(&skiff_asks())),
+            (Some(Some(json!(1_796_800_000_007_u64))), Some(None)),
+            "an answer the daemon kept wasn't handed with the count the ask it is kept \
+             for says, or was handed one where that ask says none"
+        );
+        assert_eq!(
+            handed_of(&named(json!(1_796_800_000_006_u64)), &counted[0], 0),
+            Some(Err("SKIFF asks something else now".to_owned())),
+            "one handed naming a raising since replaced wasn't refused as one pressed is"
         );
         assert_eq!(
             answer_of(&named(json!(1_796_800_000_007_u64)), &counted, 0)
