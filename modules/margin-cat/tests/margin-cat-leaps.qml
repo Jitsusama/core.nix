@@ -396,6 +396,13 @@ QtObject {
                 Waits.grounds(null, right, Object.assign({}, to, { column: left }), 1)],
             [[left, mid, right], [left, mid, right], [left, mid, right], [right], null, null,
                 null, null, null, [left, mid, right]]);
+        // Cut by the glass, the top he packed on and her seat's are said
+        // among the tiles as far as they're seen.
+        const [cut, next, far] = [top(-200), top(520), top(1240)];
+        expect("what's seen of his own top or of hers among the tiles is no tile between them",
+            Waits.grounds(null, cut, { x: 1300, y: 2, column: far, tiles: [
+                { left: 0, top: 34, width: 488 }, next, { left: 1240, top: 34, width: 200 }] }, 1),
+            [cut, next, far]);
         const whole = { wide: 32, across: 1440, part: false };
         const part = { wide: 32, across: 1440, part: true };
         expect("a seat's name is one though two sums of it differ in the last place; and he's "
