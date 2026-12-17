@@ -257,4 +257,19 @@ describe("a pain's signature", () => {
 		).toBe("Blocked: --amend is not allowed.");
 		expect(signatureWords("")).toBe("");
 	});
+
+	it("makes of its own words the same words again", () => {
+		const cut = `${"x".repeat(153)} ABCDEFG y`;
+
+		expect(signatureWords(cut)).toBe(`${"x".repeat(153)} A`);
+		for (const text of [
+			cut,
+			"⊘ «his words» at 480496613b held 12 times",
+			"⊘ No such user 'ada lovelace' or ada@host.example",
+			"⊘ The purpose can't be kept: it isn't short",
+		]) {
+			const words = signatureWords(text);
+			expect(signatureWords(words), text).toBe(words);
+		}
+	});
 });

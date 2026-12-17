@@ -113,6 +113,7 @@ fn nowhere() -> mycelium::facts::Sources {
         },
         busy: false,
         reads_within: Duration::from_secs(30),
+        takes_hyph: mycelium::facts::TakesHyph::Unread,
     }
 }
 

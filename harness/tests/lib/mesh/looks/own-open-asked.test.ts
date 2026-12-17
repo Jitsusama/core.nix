@@ -16,6 +16,7 @@ import type {
 import {
 	keepProposed,
 	ownerFolder,
+	saidElsewhereBeside,
 } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	dueToAsk,
@@ -199,6 +200,18 @@ describe("asking which of a quest's changes hold its conclude", () => {
 
 		expect(left).toEqual({ open: [], unanswered: [] });
 		expect(asks.asked).toEqual([]);
+	});
+
+	// A change is the quest's whichever machine its session proposed it on.
+	it("asks of one only another machine said the quest proposed, and holds on it by name while its host says open", async () => {
+		keepProposed(saidElsewhereBeside(dir), QUEST, [pull(1), pull(2)]);
+
+		const left = await heldAfterAsking(hosts({ 1: "OPEN", 2: "MERGED" }));
+
+		expect([urls(left?.open), urls(left?.unanswered)]).toEqual([[pull(1)], []]);
+		expect(left && openLeftHeldOn(left)).toEqual([
+			"1 open change it proposed (widgets#1)",
+		]);
 	});
 
 	it("holds on one proposed after the hosts were asked, as unanswered", async () => {

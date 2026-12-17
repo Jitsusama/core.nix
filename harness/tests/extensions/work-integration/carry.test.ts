@@ -108,7 +108,7 @@ async function workOnUnpushedTree() {
 }
 
 describe("carrying a tree home", () => {
-	it("writes the bundle and this session into the quest's handover folder", async () => {
+	it("writes the bundle and this session into the hypha's handover folder", async () => {
 		loaded(QUEST);
 		const { tree, run } = await workOnUnpushedTree();
 
@@ -133,13 +133,13 @@ describe("carrying a tree home", () => {
 		});
 	});
 
-	it("is refused with no quest loaded, having nowhere to go home", async () => {
+	it("is refused with no hypha loaded, having nowhere to go home", async () => {
 		const { tree, run } = await workOnUnpushedTree();
 
 		const carried = await run({ action: "carry", tree });
 
 		expect(carried.details?.ok, "nothing is carried").not.toBe(true);
-		expect(carried.content[0]?.text).toContain("No quest is loaded");
+		expect(carried.content[0]?.text).toContain("This session extends no hypha");
 		expect(existsSync(questWorkspacesRoot()), "and nothing is written").toBe(
 			false,
 		);

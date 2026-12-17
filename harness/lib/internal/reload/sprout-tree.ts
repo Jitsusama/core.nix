@@ -36,7 +36,7 @@
  * brought into a folder under a sprout's name is judged by that tree
  * though its hold enters another. A seat the idle clock parks asks
  * the same of its tree, since its wake is cut the same way
- * (park-workflow's worker-clock.ts); one its person parks asks nothing.
+ * (session/worker-clock.ts); one its person parks asks nothing.
  */
 
 import {
@@ -50,9 +50,20 @@ import {
 import { isAbsolute, join, sep } from "node:path";
 import { FRESH_NAME } from "../../mesh/sprout.ts";
 import { isGone } from "../files/errno.ts";
+import {
+	type LauncherWord,
+	launcherFile,
+	launcherSays,
+} from "./launcher-says.ts";
 
 /** Set to `1` by a room whose cut takes a sprout's tree on any branch. */
 export const CUT_TAKES_MOVED_ENV = "PI_ROOM_CUT_TAKES_MOVED";
+
+/** That, as a launcher says it in the file its machine lays too. */
+const CUT_TAKES_MOVED: LauncherWord = {
+	laid: "cut-takes-moved",
+	began: CUT_TAKES_MOVED_ENV,
+};
 
 /**
  * A folder named for a sprout: the name a start is given where it
@@ -86,11 +97,14 @@ const AT_ONCE = constants.O_RDONLY | constants.O_NONBLOCK;
 
 /**
  * Why a start made again would not take the tree `folder` lies in, or
- * nothing where it would or no sprout's tree holds it.
+ * nothing where it would or no sprout's tree holds it. Which tree the
+ * cut takes is its launcher's word, read now from the file at `saysAt`
+ * or, where none is laid, from `env` (launcher-says.ts).
  */
 export function treeMoved(
 	folder: string | undefined,
 	env: NodeJS.ProcessEnv = process.env,
+	saysAt: string = launcherFile(),
 ): string | undefined {
 	// A path that isn't whole is another check's to refuse (laid.ts).
 	if (folder === undefined || !isAbsolute(folder)) return undefined;
@@ -113,7 +127,7 @@ export function treeMoved(
 		const branch = ON_A_BRANCH.exec(head.trimEnd())?.[1];
 		if (branch === KEPT_AS_A_TABLE) return unread;
 		if (branch === name) return undefined;
-		if (env[CUT_TAKES_MOVED_ENV] !== "1") {
+		if (!launcherSays(CUT_TAKES_MOVED, env, saysAt)) {
 			return `its tree was cut as ${name} and stands on ${said(branch)}, ${untaken}`;
 		}
 		const holds = holdsBranch(kept, name);

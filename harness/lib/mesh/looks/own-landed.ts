@@ -12,10 +12,11 @@
  * so the count moves with no session's turn.
  *
  * How a change stands is a file beside the one that keeps the change,
- * written whole each read. It is no `.json`, so the record's own
- * readers and a rollover's carry pass it by. An answer never replaces a
- * newer one, nor one that settled the change, so two asks in flight
- * leave what the later ask read.
+ * written whole each read and read back by one rule (stands-kept.ts).
+ * It is no `.json`, so the record's own readers and a rollover's carry
+ * pass it by. An answer never replaces a newer one, nor one that
+ * settled the change, so two asks in flight leave what the later ask
+ * read.
  *
  * Only a change merged onto its repository's trunk is settled, and
  * never asked of again. An open one is asked of every turn. One
@@ -30,6 +31,16 @@
  * quest's, is on trunk and merged no earlier than it did; until then,
  * and where no such change is known or a host says no times, the count
  * says it merged beneath another.
+ *
+ * A quest's sessions run on more than one machine, and each machine
+ * keeps only what its own proposed. What the others said they proposed
+ * is kept beside this record, apart from it (changes-shared.ts), and a
+ * quest's changes are read with those after this machine's own: one
+ * only another machine keeps is among them, marked as said, and stands
+ * as that machine read it until this one asks its host. One this
+ * machine keeps stands as this machine read it and no other way:
+ * another's word never settles it, and its record is never written
+ * from another's word.
  */
 
 import { readFileSync } from "node:fs";
@@ -37,13 +48,26 @@ import { endsOnOurTrailer } from "../../internal/guardian/commit-trailer.ts";
 import { isRecord } from "../../internal/record.ts";
 import {
 	type HandedLine,
-	handedLine,
 	mergedByLoop,
 } from "../../internal/session/handed-landing.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
-import { changeKeptIn, proposedFiles } from "./own-changes.ts";
+import {
+	changeKeptIn,
+	proposedFiles,
+	proposedKey,
+	saidElsewhereBeside,
+} from "./own-changes.ts";
+import {
+	branch,
+	commitId,
+	type LandedAs,
+	standsIn,
+	time,
+	titled,
+} from "./stands-kept.ts";
+import { type WrittenBy, writtenBy } from "./written-by.ts";
 
 /** The version of a kept standing's shape. */
 const STANDS_VERSION = 1;
@@ -69,8 +93,8 @@ const MOST_WHY = 160;
 /** What a host with no word of its trunk is taken to call one. */
 const TRUNKS: ReadonlySet<string> = new Set(["main", "master", "trunk"]);
 
-/** How a change stands on its host, as last read. */
-export interface Stands {
+/** How a change stands on its host, as last read, and who wrote it. */
+export interface Stands extends WrittenBy {
 	readonly state: "open" | "merged" | "closed";
 	/** When the ask that read it began, in milliseconds. */
 	readonly readAt: number;
@@ -119,12 +143,6 @@ export interface Stands {
 	readonly mergeRead?: true;
 }
 
-/** A commit id as a host writes one, whole. */
-const COMMIT = /^[0-9a-f]{7,64}$/;
-
-/** The most characters of a change's title that are kept. */
-const MOST_TITLE = 200;
-
 /** A host asked of a change and giving no answer for it. */
 export interface Unanswered {
 	/** When the last such ask began, in milliseconds. */
@@ -145,81 +163,17 @@ export interface OwnChange extends Kept {
 	readonly url: string;
 	/** The file that keeps the change. */
 	readonly file: string;
+	/**
+	 * That another machine said its sessions proposed it and this one
+	 * keeps no change of its own for it, so it is known here by that
+	 * machine's word.
+	 */
+	readonly said?: true;
 }
 
 /** The file a change's standing is kept in, beside the change's own. */
 function standsFile(file: string): string {
 	return file.replace(/\.json$/, ".state");
-}
-
-/** A time as kept: a number a date holds. */
-function time(value: unknown): number | undefined {
-	return typeof value === "number" && Number.isFinite(value)
-		? value
-		: undefined;
-}
-
-/** A branch's name as kept, or none. */
-function branch(value: unknown): string | undefined {
-	return typeof value === "string" && value.trim() !== ""
-		? value.trim()
-		: undefined;
-}
-
-/** A change's title as kept: one line, cut, or none. */
-function titled(value: unknown): string | undefined {
-	if (typeof value !== "string") return undefined;
-	const line = value.replace(/\s+/g, " ").trim();
-	return line === "" ? undefined : line.slice(0, MOST_TITLE);
-}
-
-/** A commit's id as kept, or none where it isn't one. */
-function commitId(value: unknown): string | undefined {
-	if (typeof value !== "string") return undefined;
-	const id = value.trim().toLowerCase();
-	return COMMIT.test(id) ? id : undefined;
-}
-
-/** What is kept of the commit a change merged as, and of what it is called. */
-type LandedAs = Pick<
-	Stands,
-	"title" | "commit" | "mergeCommit" | "byTool" | "byLoop" | "mergeRead"
->;
-
-/** The title and the merge among what a file keeps. */
-function landedAsIn(parsed: Record<string, unknown>): LandedAs {
-	const title = titled(parsed.title);
-	const commit = commitId(parsed.commit);
-	return {
-		...(title === undefined ? {} : { title }),
-		...(commit === undefined ? {} : { commit }),
-		...(parsed.mergeCommit === true ? { mergeCommit: true } : {}),
-		...(parsed.byTool === true ? { byTool: true } : {}),
-		...(isRecord(parsed.byLoop) ? { byLoop: handedLine(parsed.byLoop) } : {}),
-		...(parsed.mergeRead === true ? { mergeRead: true } : {}),
-	};
-}
-
-/** The standing among what a file keeps, or none where it holds none whole. */
-function standsIn(parsed: Record<string, unknown>): Stands | undefined {
-	const { state } = parsed;
-	const readAt = time(parsed.readAt);
-	if (state !== "open" && state !== "merged" && state !== "closed") {
-		return undefined;
-	}
-	if (readAt === undefined) return undefined;
-	const mergedAt = time(parsed.mergedAt);
-	const base = branch(parsed.base);
-	const head = branch(parsed.head);
-	return {
-		state,
-		readAt,
-		...(mergedAt === undefined ? {} : { mergedAt }),
-		...(typeof parsed.onTrunk === "boolean" ? { onTrunk: parsed.onTrunk } : {}),
-		...(base === undefined ? {} : { base }),
-		...(head === undefined ? {} : { head }),
-		...landedAsIn(parsed),
-	};
 }
 
 /** The unanswered ask among what a file keeps, or none. */
@@ -282,10 +236,13 @@ const SETTLED = new Map<string, OwnChange>();
 const MOST_REMEMBERED = 2_000;
 
 /**
- * Every change kept as proposed under `owner`, with how each stands. A
- * record that is there and can't be listed throws (own-changes.ts).
+ * Every change this machine's own tools kept as proposed under `owner`,
+ * with how each stands: for what is this machine's alone to do with
+ * them, as saying a landing nobody said or writing them beside the
+ * quest's record. A record that is there and can't be listed throws
+ * (own-changes.ts).
  */
-export function ownChanges(dir: string, owner: string): OwnChange[] {
+export function changesKeptHere(dir: string, owner: string): OwnChange[] {
 	return proposedFiles(dir, owner).flatMap((file) => {
 		const remembered = SETTLED.get(file);
 		if (remembered) return [remembered];
@@ -302,6 +259,33 @@ export function ownChanges(dir: string, owner: string): OwnChange[] {
 		}
 		return [change];
 	});
+}
+
+/**
+ * Every change kept as proposed under `owner`, with how each stands:
+ * this machine's own ({@link changesKeptHere}) as this machine read
+ * them, then each the quest's other machines said they proposed that
+ * this one keeps none of, marked `said`. A record of this machine's
+ * that is there and can't be listed throws (own-changes.ts); what
+ * other machines said, unreadable, is left out.
+ */
+export function ownChanges(dir: string, owner: string): OwnChange[] {
+	const here = changesKeptHere(dir, owner);
+	let said: OwnChange[];
+	try {
+		said = changesKeptHere(saidElsewhereBeside(dir), owner);
+	} catch {
+		// Unreadable now: the quest reads as this machine alone knows it.
+		return here;
+	}
+	if (said.length === 0) return here;
+	const mine = new Set(here.map((one) => proposedKey(one.url)));
+	return [
+		...here,
+		...said
+			.filter((one) => !mine.has(proposedKey(one.url)))
+			.map((one): OwnChange => ({ ...one, said: true })),
+	];
 }
 
 /** Write what is kept beside a change, whole. */
@@ -418,8 +402,10 @@ export function byHost(changes: readonly OwnChange[]): Due {
 /**
  * The changes to ask of at `now`: each whose wait has passed, the one
  * asked longest ago first and those never asked before any, so every
- * one is asked in its turn however many there are. A settled change is
- * never among them.
+ * one is asked in its turn however many there are. This machine's own
+ * go before those another machine said, so no file a machine wrote
+ * holds back the asks about what this one proposed. A settled change
+ * is never among them.
  */
 export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 	const due = changes
@@ -427,7 +413,11 @@ export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 			(change) =>
 				!settled(change.stands) && now - lastAsked(change) >= waits(change),
 		)
-		.sort((a, b) => lastAsked(a) - lastAsked(b));
+		.sort(
+			(a, b) =>
+				Number(a.said === true) - Number(b.said === true) ||
+				lastAsked(a) - lastAsked(b),
+		);
 	const { pulls, elsewhere } = byHost(due);
 	return {
 		pulls: pulls.slice(0, MOST_PULLS_ASKED),
@@ -561,6 +551,12 @@ export function standsFrom(
 				? Date.parse(pull.mergedAt)
 				: Number.NaN;
 		const trunk = branch(fields(repository?.defaultBranchRef)?.name);
+		const author = loginOf(pull.author);
+		// The signed-in account's own change, in its own repository.
+		const own =
+			signedIn !== undefined &&
+			loginOf(repository?.owner) === signedIn &&
+			author === signedIn;
 		return {
 			state: "merged",
 			readAt: now,
@@ -569,12 +565,8 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
-			...landedAsSaid(
-				pull,
-				signedIn !== undefined &&
-					loginOf(repository?.owner) === signedIn &&
-					loginOf(pull.author) === signedIn,
-			),
+			...writtenBy(author, own),
+			...landedAsSaid(pull, own),
 		};
 	});
 }

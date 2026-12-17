@@ -28,7 +28,9 @@ function vmsOf(
 	return Object.fromEntries(
 		Object.entries(commands).map(([name, command]) => [
 			name,
-			vmStepsHere(command, cwd, words, HOME)?.map(({ text }) => text.trim()),
+			vmStepsHere(command, cwd, { timedProjects: words }, HOME)?.map(
+				({ text }) => text.trim(),
+			),
 		]),
 	);
 }
@@ -253,7 +255,7 @@ describe("the steps of a command that run a VM here", () => {
 		const command = `cd ${HOME}/src/other && ${VM}; ( cd ${HOME}/src/third && ${VM} ); bash -c 'cd ${HOME}/src/fourth && ${VM}'; cd "$W" && ${VM}`;
 
 		expect(
-			vmStepsHere(command, PUBLIC, [], HOME)?.map(({ cwd }) => cwd),
+			vmStepsHere(command, PUBLIC, {}, HOME)?.map(({ cwd }) => cwd),
 		).toEqual([
 			`${HOME}/src/other`,
 			`${HOME}/src/third`,

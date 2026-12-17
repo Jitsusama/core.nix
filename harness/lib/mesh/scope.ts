@@ -11,12 +11,14 @@
  * - its quest, `#quest/<root>/.../<own>`, named down the quest's parent
  *   chain, so a message to `#quest/5gv2ah` reaches every peer on that
  *   quest or a quest under it, as nested groups do;
- * - each orchestration it is in, `#orchestration/<address>`: the one
- *   its quest answers to, and its own when its quest orchestrates, so
- *   an orchestrator nested under another hears both and the sessions
- *   under it hear only its own (see internal/quest/fields/orchestration.ts);
  * - each repository its work is in, `#repo/<name>`;
  * - the machine, `#all`.
+ *
+ * A mark on a quest above is no level of the work: until 16 December
+ * it put a peer in `#orchestration/<address>` too, the one its quest
+ * answered to and its own where its quest was marked. Nothing was sent
+ * to one on 15 December and one message the day before, and the
+ * quest's group already names the same chain down from its root.
  *
  * Scopes follow the work: loading another quest or adding a tree moves
  * a peer between them, and it cannot leave one while the work is there.
@@ -39,11 +41,6 @@ export interface Work {
 	readonly questChain: readonly string[];
 	/** The names of the repositories its work is in. */
 	readonly repositories: readonly string[];
-	/**
-	 * The orchestrating quests it is in: the one above its quest, and its
-	 * quest when that orchestrates. Missing when it is in none.
-	 */
-	readonly orchestrations?: readonly string[];
 }
 
 /** The deepest quest group that is written out; deeper is very rare. */
@@ -95,14 +92,9 @@ export function scopesOf(work: Work): string[] {
 	const repositories = work.repositories
 		.map(repositoryGroup)
 		.filter((group) => group !== undefined);
-	const orchestrations = (work.orchestrations ?? [])
-		.map((id) => part(questAddress(id)))
-		.filter(Boolean)
-		.map(orchestrationGroup);
 	return [
 		...new Set([
 			...(quest.length > 0 ? [`#quest/${quest.join("/")}`] : []),
-			...orchestrations,
 			...repositories,
 		]),
 	].sort();
@@ -122,21 +114,6 @@ export function sharedRepositories(
 		const group = repositoryGroup(name);
 		return group !== undefined && scopes.includes(group);
 	});
-}
-
-/**
- * The group of the orchestration an orchestrator's address heads:
- * `#orchestration/wcjqsg`. Named by address rather than short name,
- * since an address stays put while a short name changes and holds
- * spaces.
- */
-export function orchestrationGroup(address: string): string {
-	return `#orchestration/${part(address)}`;
-}
-
-/** Whether a group is an orchestration's. */
-export function isOrchestrationGroup(group: string): boolean {
-	return group.startsWith("#orchestration/");
 }
 
 /**

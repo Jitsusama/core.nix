@@ -56,7 +56,20 @@
     vm-apps-come-first = "app is systemd's app.slice, by its name";
   };
 
-  # Names waiting on a rename, each with the quest that owns it.
+  # Names waiting on a rename, each with the hypha that owns it. The eight
+  # that say quest wait on the hypha that renames the quest system
+  # (QEST-20261216-O4Z7Q7): the glossary took hypha once the tool said it,
+  # and each program, option and check here is renamed with its readers, in
+  # a change of its own.
   waiting = {
+    "jitsusama.open-quests.into" = "O4Z7Q7: the open-quests list's option, renamed with the list";
+    "jitsusama.spend-watch.paths.quests" =
+      "O4Z7Q7: spend-watch's path to the hyphae's folder, renamed with the folder";
+    open-quests-are-listed-each-hour = "O4Z7Q7: the open-quests list's check, renamed with the list";
+    open-quests-lists-what-each-quest-leaves-open = "O4Z7Q7: the open-quests list's check, renamed with the list";
+    quests-makes-the-launchers-rows = "O4Z7Q7: the quests program's check, renamed with the program";
+    quests-passes-clippy = "O4Z7Q7: the quests program's check, renamed with the program";
+    quests-runs-in-each-account = "O4Z7Q7: the quests program's check, renamed with the program";
+    the-launcher-finds-the-quests = "O4Z7Q7: the launcher's check, renamed once the launcher says hypha";
   };
 }

@@ -14,10 +14,15 @@
  * So the first quest such a session makes says it: the one made while
  * no quest is loaded, which is the start's own work. The cell is the
  * one its node's book counted the start toward, asked of the node
- * through the worker socket and never read from the words the session
- * was started with, which whoever started pi chose. One made later,
- * with a quest loaded, is that quest's work and splits from no cell
- * by this.
+ * through the worker socket and not read from the words the session
+ * was started with. One made later, with a quest loaded, is that
+ * quest's work and splits from no cell by this.
+ *
+ * Only the first: the node says the same of a hold for as long as it
+ * stands, so a quest made once the first was let go would count one
+ * start again. That the split was said is kept in the session's log,
+ * which a rollover carries, and a session whose log says so asks no
+ * more.
  *
  * Joel, that day: «cells should be auto-splitting.» A session is told
  * when its work has outgrown one cell (lib/mesh/outgrown.ts), and the
@@ -44,6 +49,10 @@
  */
 
 import { join } from "node:path";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { SPLIT_FROM } from "../../../lib/internal/quest/fields/split-from.ts";
@@ -118,24 +127,67 @@ async function splitSaid(
 	return told === undefined ? counted : { ...counted, [SPLIT_TOLD]: told };
 }
 
+/** The custom entry a session's log keeps that its start's split was said. */
+const SPLIT_SAID_ENTRY = "split-said";
+
+/** Whether the session's log says its start's split was said already. */
+function saidBefore(ctx: ExtensionContext): boolean {
+	try {
+		return ctx.sessionManager
+			.getBranch()
+			.some(
+				(entry) =>
+					entry.type === "custom" && entry.customType === SPLIT_SAID_ENTRY,
+			);
+	} catch {
+		// A log that can't be read says nothing was said.
+		return false;
+	}
+}
+
 /**
  * What a quest made now, in a session whose loaded quest is `loaded`,
  * says of the cell it split from: the cell this pi's node counted its
- * start toward, where no quest is loaded, when it counted it, and the
- * telling that start came after, where there was one. Nothing where a
- * quest is loaded, where
- * the machine names no worker socket, in a conversation a host runs,
- * whose node speaks of the host's start alone, and where the node
- * names no cell or gives no answer: the quest is made all the same.
+ * start toward, where no quest is loaded and the session's log says
+ * of no quest before it that it split, when the node counted it, and
+ * the telling that start came after, where there was one. Nothing
+ * where a quest is loaded, where the machine names no worker socket,
+ * in a conversation a host runs, whose node speaks of the host's
+ * start alone, and where the node names no cell or gives no answer:
+ * the quest is made all the same, and a later one may still say it.
+ * Once the quest is written, {@link splitWasSaid} keeps that it was
+ * said.
  */
 export async function splitAtBirth(
 	loaded: string | null | undefined,
+	ctx: ExtensionContext,
 	env: NodeJS.ProcessEnv = process.env,
 	presences: () => Promise<readonly Presence[]> = presencesHere,
 ): Promise<Readonly<Record<string, string>>> {
 	if (loaded || hosted()) return {};
 	const socket = workerSocket(env);
-	if (socket === undefined) return {};
+	if (socket === undefined || saidBefore(ctx)) return {};
 	const started = await cellStartedOwn(socket);
 	return started === undefined ? {} : splitSaid(started, presences);
+}
+
+/**
+ * Keep in the session's log that the quest just written says `said`
+ * of the start's split, where it says a cell: only once it is
+ * written, since a create that was refused after the node answered
+ * said nothing, and the next quest is then the first.
+ */
+export function splitWasSaid(
+	pi: ExtensionAPI,
+	said: Readonly<Record<string, string>>,
+): void {
+	const cell = said[SPLIT_FROM];
+	if (cell === undefined) return;
+	try {
+		pi.appendEntry(SPLIT_SAID_ENTRY, { cell });
+	} catch {
+		// A log that can't be written keeps nothing: a later quest of
+		// this session would say the split again, and a count reads
+		// each pair of cell and time once.
+	}
 }

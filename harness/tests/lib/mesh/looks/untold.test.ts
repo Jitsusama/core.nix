@@ -131,7 +131,7 @@ describe("what the net does of a change found on trunk", () => {
 		);
 	});
 
-	it("marks nothing for a change the quest never proposed", () => {
+	it("marks nothing for a change the hypha never proposed", () => {
 		const change = landed(MERGED);
 
 		keepByFault([change], "https://github.com/acme/widgets/pull/8", NOON);
@@ -286,7 +286,7 @@ describe("which changes the net judges", () => {
 		).toEqual({ v: 1, how: "untold", at: NOON });
 	});
 
-	it("leaves the record of what the quest proposed as it was", () => {
+	it("leaves the record of what the hypha proposed as it was", () => {
 		const change = landed(MERGED);
 
 		keepJudged(change.file, "untold", NOON);
@@ -350,12 +350,52 @@ describe("what the net does of a change a carry brought into the record", () => 
 		});
 	});
 
-	// A read keeps a loop's line only of the account's own change in its
-	// own repository, so it is no word a done file chose.
-	it("says one a keeper's loop merged after it came with the line its writer left, by its name and never its title", () => {
+	// A change their own account wrote in its own repository is one of
+	// their sessions' making, as one this machine's tool put up is: its
+	// title stands on their list on the same trust, whoever named it.
+	it("says their own account's own by its title on their list, and by its name alone to its session", () => {
 		const change = carried({
 			...MERGED,
 			mergedAt: CAME + MINUTE,
+			author: "acme",
+			own: true,
+		});
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "untold",
+			landing: { ref: "widgets#7", what: "Count the Widgets Twice" },
+		});
+		if (!("landing" in verdict) || verdict.landing === undefined) {
+			throw new Error("no landing was said");
+		}
+		const telling = untoldTelling(verdict.landing, true);
+		expect(telling).toContain("widgets#7, widgets#7 merged, which this hypha");
+		expect(telling).not.toContain("Count the Widgets Twice");
+	});
+
+	it("says one that is not their account's own by its name alone, whoever its file says wrote it", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "others",
+		});
+
+		expect(judge(change, known(change), NOON + 10 * MINUTE)).toMatchObject({
+			landing: { what: "widgets#7 merged" },
+		});
+	});
+
+	// A read keeps a loop's line only of the account's own change in its
+	// own repository, so it is no word a done file chose; and such a
+	// read says the change is the account's own, so its title stands.
+	it("says one a keeper's loop merged after it came with the line its writer left, and its title", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "acme",
+			own: true,
 			byLoop: { person: "Try the count on the home page." },
 		});
 
@@ -364,7 +404,7 @@ describe("what the net does of a change a carry brought into the record", () => 
 		expect(verdict).toMatchObject({
 			judged: "kept",
 			landing: {
-				what: "widgets#7 merged",
+				what: "Count the Widgets Twice",
 				person: "Try the count on the home page.",
 			},
 		});
@@ -415,7 +455,7 @@ describe("what the reading session is told of an untold landing", () => {
 		}
 
 		expect(untoldTelling(verdict.landing)).toBe(
-			`widgets#7, Count the Widgets Twice, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
+			`widgets#7, Count the Widgets Twice, which this hypha put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
 		);
 	});
 

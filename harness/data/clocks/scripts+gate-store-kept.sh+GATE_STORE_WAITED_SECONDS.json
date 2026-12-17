@@ -1,0 +1,7 @@
+{
+	"name": "GATE_STORE_WAITED_SECONDS",
+	"where": "scripts/gate-store-kept.sh",
+	"number": 300,
+	"unit": "s",
+	"why": "How long a gate naming a commit waits for another gate's tidy of the store to end before it reads the store regardless: a collection of a large store takes minutes, and a tidy that hung must not hold every merge."
+}

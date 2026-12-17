@@ -105,6 +105,19 @@ QtObject {
             [[1, 2 / 3, 2].map(Trots.hers), most(trails(3)), took(trails(2)) - took(trails(3)),
                 turns(trails(2)) - turns(trails(3))],
             [[2, 3, 2], 3, 107, 0]);
+        // As fast to the eye on both: 1,500 of his pixels on his desk's
+        // screen are as far across the glass as 1,000 on his laptop's.
+        const desk = span => Trots.way(46 + span, 46, Object.assign(Rounds.gaited(false),
+            { starts: true, stops: true, slowdown: 1, glass: 1.5,
+                hurries: { out: 0, back: 0, pace: 3 } }));
+        const drawn = steps => steps.filter(on => on.pose.indexOf("Bolting") >= 0)
+            .map(on => on.pose).filter((pose, at, all) => at === 0 || pose !== all[at - 1]).length;
+        expect("on his desk's screen his run and his bolt are half again the pixels a frame, "
+            + "each step whole pixels and his gallop's drawings turning as fast",
+            [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
+                desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
+                drawn(desk(1500))],
+            [10, 15, 267, 232, true, 6, 48]);
     }
 
     // Whether he can run after her, and where he's counted from once the
@@ -175,16 +188,14 @@ QtObject {
         const bolts = Ledge.drawn(ran(packed(1, false), 0, 0)).map(on => on.stands)
             .find(on => on.puppy.pose === Mail.DRAWN.gallops[1]);
         const cut = [trots, bolts].map(on => Follows.stops(on, paced(packed(1, false).lies, {})));
-        expect("her mind changed, his run is cut short where he is: stood, his hail, in sight",
+        expect("her mind changed, his run is cut short where he is: stood, no wag, in sight",
             [cut.map(Ledge.beats), cut.map(all => all.steps.map(frames)),
                 cut.map(all => all.steps.map(step => step.stands.puppy.pose.slice(5))),
                 cut.map(all => [all.done.puppy.set, all.done.puppy.past]),
                 cut.every(all => all.steps.every(step => step.stands.puppy.past === 1)
                     && all.steps[all.steps.length - 1].rest),
                 cut[0].done.puppy.x === trots.puppy.x, cut[1].done.puppy.x === bolts.puppy.x],
-            [[["hails"], ["hails"]], [[6, 6, 6], [4, 6, 6, 6]],
-                [["PostingB", "PostingWag", "PostingB"],
-                    ["BoltingD", "PostingB", "PostingWag", "PostingB"]],
+            [[["hails"], ["hails"]], [[6], [4, 6]], [["PostingB"], ["BoltingD", "PostingB"]],
                 [["laden", 1], ["laden", 1]], true, true, true]);
         // She's only 40 pixels past him as he's packed, walking yet.
         const close = ran(packed(1, false), 722, 6000);
@@ -233,13 +244,12 @@ QtObject {
             [air.map(shape).filter((pose, at, all) => pose !== all[at - 1]),
                 air.filter(on => shape(on) === "Tucked").length],
             [["Leaping", "Tucked", "Reaching"], 3]);
-        // The three are drawn low in their square, his bag five rows under
-        // where his trot has it, ten rows clear over each.
+        // His pack hangs across his trunk, so his lift is the arc itself.
         const high = on => on.y;
-        expect("he leaves his bag where his trot had it, and rises half her arc more to the tuck",
+        expect("he leaves the ground by a row and rises her arc to the tuck, two rows a frame",
             [air[0].y, air.filter(on => shape(on) === "Tucked").map(high),
                 air.map(high).every((y, at, all) => at === 0 || Math.abs(y - all[at - 1]) <= 2)],
-            [6, [10, 10, 10], true]);
+            [1, [10, 10, 10], true]);
         expect("64 pixels over the ground in 19 frames, ten up at its top, no slower than he came",
             [way[first - 1].x - down.x, air.length, Math.max(...air.map(high)),
                 Math.min(...air.map(on => on.came)) >= way[first - 1].came],
@@ -250,10 +260,10 @@ QtObject {
             Trots.way(400, 46, Object.assign(Rounds.gaited(false),
                 { starts: true, stops: true, slowdown: 1 })), [{ from: 292, to: 324 }], false)
             .filter(on => on.y > 0);
-        expect("with no room over his square he rises ten all the same, his bag never cut off",
+        expect("with no room over his square he rises ten all the same, his head never cut off",
             [low.length, Math.max(...low.map(high)), Follows.LEAPS.clear,
                 low.filter(on => /Tucked/.test(on.pose)).map(high)],
-            [19, 10, 10, [10, 10, 10]]);
+            [19, 10, 11, [10, 10, 10]]);
         // She has sat by the time he's packed, and he gallops over the gap.
         const fast = went(ran(packed(1, false), 0, 0));
         const flat = fast.filter(on => on.y > 0);
@@ -262,7 +272,7 @@ QtObject {
         expect("at his gallop he jumps flatter and sooner, never slower than he ran",
             [flat.length, Math.max(...flat.map(high)),
                 Math.min(...flat.map(on => on.came)) >= fast[from - 1].came - 1],
-            [17, 9, true]);
+            [17, 8, true]);
         expect("no drawing is skipped: he takes off from his push or gather, down into his gather",
             [[gallop[0], gallop[3]].indexOf(fast[from - 1].pose) >= 0,
                 fast[from + flat.length].pose,
@@ -272,10 +282,10 @@ QtObject {
         const bears = ran(packed(1, true), 544, 4533);
         const lifted = Ledge.drawn(bears).filter(on => (on.stands.puppy.lifted ?? 0) > 0);
         const top = lifted.find(on => on.stands.puppy.pose === "puppyBearingTucked");
-        expect("the letter rides his mouth through it, a row lower in each as his head comes down",
+        expect("the letter rides his mouth through it, a row lower as his head comes down",
             [lifted.map(on => on.stands.held.y + on.stands.puppy.lifted)
                 .filter((y, at, all) => y !== all[at - 1]),
                 top.stands.held.y],
-            [[1, 2, 3], 2 - 10]);
+            [[0, 1], 0 - 10]);
     }
 }

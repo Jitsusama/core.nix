@@ -85,7 +85,7 @@ export function telling(
 	laid: string,
 	runs: string,
 ): { of: string; text: string } {
-	const head = `Another harness is laid for this room than this session runs: ${laid} is laid, ${runs} runs.`;
+	const head = `Another harness is laid for this machine than this session runs: ${laid} is laid, ${runs} runs.`;
 	const roads = keeps.roads === undefined ? "" : ` ${keeps.roads}.`;
 	return keeps.passing
 		? {
@@ -119,7 +119,7 @@ export const LAID_ELSEWHERE = "harness-laid-elsewhere";
  * keep it from.
  */
 export function laidSaid(stands: Stands): string {
-	const laid = `Another harness is laid for this room than this session runs (${stands.laid}).`;
+	const laid = `Another harness is laid for this machine than this session runs (${stands.laid}).`;
 	return stands.why === undefined
 		? `${laid} Nothing is reloaded: the session starts again on it by itself, on this conversation, once this run has ended and nothing it holds would be lost. Carry on with your work. To read this folder's settings again now, on the code it runs, call reload with onto "installed".`
 		: `${laid} Nothing is reloaded, and it keeps the code it runs: ${stands.why}. To read this folder's settings again all the same, call reload with onto "installed".`;

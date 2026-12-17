@@ -171,7 +171,7 @@ fn said(head: &str, wrote: Result<(), String>) -> String {
 /// Why no status is written from a checkout whose origin is `slug`
 /// by a merge-net that watches `watched`, or nothing where one is: a
 /// status is GitHub's, and the yes is of the watched repository.
-fn elsewhere(slug: &str, watched: &str) -> Option<String> {
+pub(super) fn elsewhere(slug: &str, watched: &str) -> Option<String> {
     if !watched.contains("github.com") {
         return Some(format!(
             "the repository merge-net watches ({watched}) isn't at GitHub, which alone \

@@ -23,6 +23,7 @@ import {
 import {
 	keepProposed,
 	ownerFolder,
+	saidElsewhereBeside,
 } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -162,6 +163,17 @@ describe("the quests still asked about", () => {
 		keepJudged(file, "said", NOON);
 
 		expect(rotation()).toEqual([]);
+	});
+
+	it("leave out a quest whose only open change another machine said", () => {
+		proposed(1, DAY, { state: "closed" });
+		keepProposed(saidElsewhereBeside(dir), quest(1), [pull(7)]);
+
+		expect(
+			ownChanges(dir, quest(1)).map((one) => one.url),
+			"what the quest's readers are handed",
+		).toEqual([pull(1), pull(7)]);
+		expect(rotation(), "what this machine says landed").toEqual([]);
 	});
 
 	it("keep a quest whose change merged beneath another, off trunk", () => {

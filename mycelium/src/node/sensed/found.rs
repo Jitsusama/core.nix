@@ -1,6 +1,8 @@
 //! A receptor's saying taken into the tray ([`Tray::found`]): each line
 //! of a unit some sense here is of, or some room asks of, is kept, and
-//! where it moved, every sense that takes it is told.
+//! where it moved, every sense that takes it is told. A line of a unit
+//! that lay unsensed is the reading its new askers waited on, and is
+//! told to each of them whether it moved or not ([`super::unsensed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +11,7 @@ use serde_json::Value;
 use super::asked::Asking;
 use super::record::Record;
 use super::source::{Reads, counted};
-use super::{Held, Kept, Tray, at, let_go, machines};
+use super::{Held, Kept, Tray, at, let_go, machines, unsensed};
 use crate::sense::changes;
 use crate::sense::{Event, Unit};
 
@@ -83,7 +85,7 @@ impl Found {
 
 /// Whether some sense of `records` is of `unit` or of one above it,
 /// or some ask of `workers` or of `asking` is.
-fn sensed(
+pub(super) fn sensed(
     records: &BTreeMap<(String, String), Record>,
     (workers, asking): (&machines::Machines, &Asking),
     unit: &Unit,
@@ -119,6 +121,33 @@ fn rouse_for(records: &mut BTreeMap<(String, String), Record>, unit: &Unit) -> b
         roused |= record.rouse_for(unit);
     }
     roused
+}
+
+/// Tells each of `records` that takes it what `event` says moved of
+/// `unit`, ended or not as `ends` says, `at` that time, each at a
+/// count of its own past `seq`; one told nothing of a unit that
+/// `lay` unsensed is told how it stands in place of what moved
+/// ([`Record::stood`]). The unit moved at the count the last of them
+/// took, and at the next where none took the move, which `seq` then
+/// is. Each is told by a saying that may wake its cell where it
+/// `wakes`. The address of each cell so told.
+fn told_each(
+    records: &mut BTreeMap<(String, String), Record>,
+    (unit, event, ends): (&Unit, &Event, bool),
+    lay: bool,
+    (at, seq): (&str, &mut u64),
+    wakes: bool,
+) -> BTreeSet<String> {
+    let (untold, mut fed) = (*seq, BTreeSet::new());
+    for record in records.values_mut() {
+        let stood = lay && record.stood(unit, (&event.fields, ends), at, *seq + 1, wakes);
+        if stood || record.take(event, ends, at, *seq + 1, wakes) {
+            *seq += 1;
+            fed.insert(record.cell.clone());
+        }
+    }
+    *seq += u64::from(*seq == untold);
+    fed
 }
 
 impl Tray {
@@ -184,7 +213,8 @@ impl Tray {
         } = &mut *held;
         machines.let_go();
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
-        let (mut roused, mut asked) = (false, false);
+        let (mut roused, mut asked, from) = (false, false, *seq);
+        let wakes = by.wakes();
         for line in lines {
             let said = match reads.line(line) {
                 Ok(said) => said,
@@ -198,6 +228,8 @@ impl Tray {
                 continue;
             }
             let was = units.get(&said.unit);
+            // Whether this is the first word of it since it lay unsensed.
+            let lay = was.is_some_and(|kept| kept.unsensed);
             let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
             let here = by.read_here(was.and_then(|kept| kept.here), now);
             let was = was.map(|kept| kept.ended);
@@ -210,10 +242,15 @@ impl Tray {
                 if let Some(kept) = units.get_mut(&said.unit) {
                     (kept.said, kept.here) = (now, here);
                     *unrested = true;
-                    if by.wakes() && kept.lanes_alone {
+                    if wakes && kept.lanes_alone {
                         kept.lanes_alone = false;
                         roused |= rouse_for(records, &said.unit);
                     }
+                    // Where it lay unsensed this is the reading its
+                    // new askers waited on.
+                    let unit = (&said.unit, kept);
+                    let fed = unsensed::said_anew(records, unit, (&at, &mut *seq), wakes);
+                    found.fed.extend(fed);
                 }
                 continue;
             }
@@ -238,16 +275,10 @@ impl Tray {
                 changed,
                 fields,
             };
-            let untold = *seq;
-            for record in records.values_mut() {
-                if record.take(&event, ends, &at, *seq + 1, by.wakes()) {
-                    *seq += 1;
-                    found.fed.insert(record.cell.clone());
-                }
-            }
-            // The unit moved at the count its last record did, and at
-            // the next where none took the move.
-            *seq += u64::from(*seq == untold);
+            let moved = (&said.unit, &event, ends);
+            found
+                .fed
+                .extend(told_each(records, moved, lay, (&at, &mut *seq), wakes));
             let kept = Kept {
                 fields: event.fields,
                 ended: ends,
@@ -255,11 +286,15 @@ impl Tray {
                 moved: *seq,
                 lanes_alone: by == Sayer::Lanes,
                 here,
+                unsensed: false,
+                said_anew: 0,
             };
             units.insert(said.unit, kept);
             *unrested = true;
         }
-        machines.moved(found.moved);
+        // The count moved with each unit that did, and with each said
+        // anew, which is a word to a worker machine that asks of it.
+        machines.moved(usize::from(*seq > from));
         *unrested |= let_go(units, now);
         drop(held);
         // Only a record that moved is a word to a cell that waits, and

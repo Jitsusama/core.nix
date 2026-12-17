@@ -1009,7 +1009,7 @@ ShellRoot {
             "summary of mycelium"]);
         Expect.same("its parts, its names and its acts, in the daemon's order", names(rows),
             ["Standing", "Work", "Cells", "Networks", "Machine", "AI Spend", "Footprint",
-                "Landed", "Address", "Quest Id", "Session", "Folder", "Go To", "Talk", "Favourite",
+                "Landed", "Address", "Hypha Id", "Session", "Folder", "Go To", "Talk", "Favourite",
                 "Map", "Pause", "Carry Home", "Stop"]);
         const inside = named(named(rows, "Cells").verbs(), "Reef Survey");
         Expect.same("a cell on another's page is a door, its Return still Go To",
@@ -1034,7 +1034,7 @@ ShellRoot {
         Expect.same("so Return on it holds still and says there's nothing more",
             [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
             [true, "nothing more here", "undefined", undefined]);
-        const quest = named(named(rows, "Work").verbs(), "Quest");
+        const quest = named(named(rows, "Work").verbs(), "Hypha");
         Expect.same("a figure whose place the launcher holds none for copies, so it's no line",
             [quest.figure, quest.watches === undefined, quest.idle, quest.still],
             [true, true, undefined, undefined]);

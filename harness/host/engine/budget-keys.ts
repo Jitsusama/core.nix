@@ -9,21 +9,21 @@
  * launcher's provider reads it from a variable of the launcher's naming,
  * which the host's settings name (service/settings.ts), and the
  * harness's own provider reads OWN_KEY_VARIABLE. Nothing here holds a
- * launcher's name.
+ * launcher's name. The harness's own two names live under `lib`
+ * (lib/internal/gateway-key-variables.ts), where the agent fence reads
+ * them too, and are handed on from here to the host's own modules.
  */
 import {
 	BUDGET_KEYS_VARIABLE,
 	budgetDrawnOn,
 	budgetKeysOf,
 } from "../../lib/budget/record.ts";
+import { OWN_KEY_VARIABLE } from "../../lib/internal/gateway-key-variables.ts";
 
-/**
- * The variable the gateway key goes under whatever the host is told:
- * the harness's own name for it, which a provider written against the
- * harness reads. The package registers no such provider itself; one
- * comes from an extension outside it.
- */
-export const OWN_KEY_VARIABLE = "PI_PROXY_API_KEY";
+export {
+	AUTH_HEADER_VARIABLE,
+	OWN_KEY_VARIABLE,
+} from "../../lib/internal/gateway-key-variables.ts";
 
 /**
  * The variables the gateway key goes under, each holding the same key:
@@ -38,9 +38,6 @@ export function keyVariablesOf(
 		OWN_KEY_VARIABLE,
 	];
 }
-
-/** The header the work provider sends its key in, when a budget laid one. */
-export const AUTH_HEADER_VARIABLE = "PI_PROXY_AUTH_HEADER";
 
 /** The variables a conversation's budget laid, each with the value it laid, empty ones left out. */
 export function laidKeys(

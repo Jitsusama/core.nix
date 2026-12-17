@@ -16,7 +16,6 @@ import {
 	closeSync,
 	constants,
 	fstatSync,
-	lstatSync,
 	openSync,
 	readdirSync,
 	readSync,
@@ -61,13 +60,6 @@ export const DAYS_READ = 14;
  */
 const DAY_AT_MOST = 16 * 1024 * 1024;
 
-/**
- * The most of a session's log read for its own line: its tail, since the
- * line that counts comes after the last message sent to it, and a log
- * runs past a hundred megabytes.
- */
-const LOG_TAIL_AT_MOST = 8 * 1024 * 1024;
-
 /** The sweep's own words, alone on a line of an assistant's text. */
 const OWN_WORDS = /^necromass:[ \t]*(\{.*\})[ \t]*$/gm;
 
@@ -78,9 +70,6 @@ const LINE_AT_MOST = 300;
 
 /** How long an end waits for a session's own line before going ahead. */
 const OWN_WORDS_WAIT_MS = 120_000;
-
-/** How often the wait looks for the line. */
-const OWN_WORDS_LOOK_MS = 2_000;
 
 /** The humus, where XDG_STATE_HOME or ~/.local/state keeps it. */
 export function humusDir(
@@ -351,7 +340,7 @@ export function firstRead(
 	return [
 		`The last cell on ${hypha} to end left this necromass. ${NOTES_NOT_ORDERS}`,
 		necromassSaid(newest),
-		"quest action=necromass lists every one kept.",
+		"hypha action=necromass lists every one kept.",
 	].join("\n");
 }
 
@@ -441,73 +430,6 @@ export function entriesEndOnOwnWords(entries: readonly unknown[]): boolean {
 	return false;
 }
 
-/** A log's entries from byte `from` on, skipping a line cut short. */
-function logEntries(log: string, from: number): unknown[] {
-	let text: string;
-	try {
-		text = textFrom(log, from);
-	} catch {
-		// A log gone can't say it; the wait ends at its time.
-		return [];
-	}
-	const entries: unknown[] = [];
-	for (const raw of text.split("\n")) {
-		if (!raw.trim()) continue;
-		try {
-			entries.push(JSON.parse(raw));
-		} catch {
-			// A line still being written is read at the next look.
-		}
-	}
-	return entries;
-}
-
-/**
- * The text a log holds from byte `from` on, at most its last
- * {@link LOG_TAIL_AT_MOST} bytes; a line the tail cuts into is skipped
- * as one cut short. Nothing for a log that isn't a plain file.
- */
-function textFrom(path: string, from: number): string {
-	const kind = lstatSync(path);
-	// A link, a pipe or a device holds no session's lines.
-	if (!kind.isFile()) return "";
-	const size = kind.size;
-	const start = Math.max(from, 0, size - LOG_TAIL_AT_MOST);
-	if (size <= start) return "";
-	return plainBytes(path, start, size - start)?.toString("utf8") ?? "";
-}
-
-/**
- * Whether what stands at a session's log is something other than a plain
- * file (a link, a pipe, a device or a folder), whose lines are never read
- * here. Nothing there, or nothing that can be looked at, is not.
- */
-export function logIsNotPlain(log: string): boolean {
-	try {
-		return !lstatSync(log).isFile();
-	} catch {
-		// A log gone, or one that can't be looked at, is told apart by its
-		// readers, which find nothing in it, not by its kind.
-		return false;
-	}
-}
-
-/**
- * Whether a session's log, another process's, ends on its own line, as
- * {@link entriesEndOnOwnWords} reads one.
- */
-export function logEndsOnOwnWords(log: string): boolean {
-	return entriesEndOnOwnWords(logEntries(log, 0));
-}
-
-/**
- * Whether a session's log, from byte `from` on, holds its own line,
- * reading only the bytes from there.
- */
-export function logSaysOwnWords(log: string, from = 0): boolean {
-	return logEntries(log, from).some(entrySaysOwnWords);
-}
-
 /** How the ask a session is sent as it is ended opens. */
 const ENDING_OPENS = "This session is being ended (";
 
@@ -525,44 +447,8 @@ export function isOwnWordsAsk(text: string): boolean {
  */
 export function ownWordsAsk(endedBy: string): string {
 	return [
-		`${ENDING_OPENS}${endedBy}). Before it ends, leave your necromass for the next cell on this quest: write this alone on one line of your reply's text, as one-line JSON, not in a tool call:`,
+		`${ENDING_OPENS}${endedBy}). Before it ends, leave your necromass for the next cell on this hypha: write this alone on one line of your reply's text, as one-line JSON, not in a tool call:`,
 		'necromass: {"learnt": [...], "undone": [...]}',
 		`At most ${LEARNT_AT_MOST} learnt and ${UNDONE_AT_MOST} undone, each under ${LINE_AT_MOST} characters: what you learnt that the next cell can't read from the code or the journal, and what you leave undone with where it stands. Write that line and stop; the end goes ahead in about ${OWN_WORDS_WAIT_MS / 60_000} minutes whether or not it is written.`,
 	].join("\n");
-}
-
-/** What waiting for a session's own line needs. */
-interface OwnWordsWait {
-	/** Whether the line is written yet. */
-	readonly said: () => boolean;
-	readonly waitMs?: number;
-	readonly lookMs?: number;
-	/** Stops the wait early, as though its time had passed. */
-	readonly signal?: AbortSignal;
-}
-
-/**
- * Wait until the line is written, its time passes or its signal stops
- * it; answers whether it was written. Never rejects, and its timers
- * never hold a process open.
- */
-export function waitForOwnWords(wait: OwnWordsWait): Promise<boolean> {
-	const until = Date.now() + (wait.waitMs ?? OWN_WORDS_WAIT_MS);
-	const said = (): boolean => {
-		try {
-			return wait.said();
-		} catch {
-			// A look that can't be made is no line; the next one may be.
-			return false;
-		}
-	};
-	return new Promise((resolve) => {
-		const look = (): void => {
-			if (wait.signal?.aborted) resolve(false);
-			else if (said()) resolve(true);
-			else if (Date.now() >= until) resolve(false);
-			else setTimeout(look, wait.lookMs ?? OWN_WORDS_LOOK_MS).unref?.();
-		};
-		look();
-	});
 }

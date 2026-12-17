@@ -16,10 +16,17 @@
  * folders on `PATH`) and their preferences:
  *
  * - **Mach services only by name** (`MACH_ALLOWED`): LaunchServices
- *   (`open -a Terminal`), Apple Events (`osascript`) and launchd
- *   (`launchctl submit`) each run a command outside any profile, so a
- *   list of what to refuse would miss the next one (ISXEG8, 16
- *   November). The list grows from the refusals the unified log names.
+ *   (`open -a Terminal`) and Apple Events (`osascript`) each run a
+ *   command outside any profile, so a list of what to refuse would
+ *   miss the next one (ISXEG8, 16 November). The list grows from the
+ *   refusals the unified log names.
+ * - **No job of launchd's:** `launchctl submit` and `launchctl
+ *   bootstrap` would run a command outside any profile, in the
+ *   account's own domain. No mach name keeps them out: macOS refuses a
+ *   sandboxed program the operation `job-creation` unless its profile
+ *   allows it by name, `(allow default)` or not (tried on macOS 26 on
+ *   16 December), and the profile denies it by name as well, so the
+ *   refusal is written here and not left to that.
  * - **Its own processes only:** no signal to, or reading of, a process
  *   outside its sandbox, as Linux's pid namespace keeps.
  * - **The sockets and local ports it is given:** every other unix
@@ -30,6 +37,7 @@
 import { realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { quoted } from "../sandbox/sandbox-shell.ts";
+import { gatewayKeyUnset } from "./fence-gateway-key.ts";
 
 /** Where macOS keeps sandbox-exec, the one program trusted to run it. */
 export const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -60,6 +68,13 @@ export const MACH_ALLOWED = [
 	"com.apple.cfprefsd.agent",
 	"com.apple.FSEvents",
 ] as const;
+
+/**
+ * The rule that keeps a fenced command from handing launchd a job, by
+ * `launchctl submit` or a plist's bootstrap. Named, so a test holds
+ * that the profile carries it and never its opposite.
+ */
+export const JOB_CREATION_DENIED = "(deny job-creation)";
 
 /**
  * The Mac's own secrets in the home folder, beyond Linux's hidden list:
@@ -455,6 +470,8 @@ export function seatbeltProfile(
 		// A second wall behind mach-lookup's: no Apple Event reaches an app,
 		// which could act as the person (Finder, Terminal, System Events).
 		"(deny appleevent-send)",
+		// launchd runs a submitted job outside every profile, as the person.
+		JOB_CREATION_DENIED,
 		"(deny process-info* (target others))",
 		"(allow process-info* (target same-sandbox))",
 		"(deny signal (target others))",
@@ -583,17 +600,23 @@ const REFUSED = 126;
  * The profile is first tried on `true`, and one that doesn't apply
  * exits 126 saying so, so nothing runs unfenced because the profile
  * failed (ISXEG8, 16 November). The SSH agent's socket goes unnamed,
- * since a Mac has no proxy that signs only for named hosts.
+ * since a Mac has no proxy that signs only for named hosts. Given
+ * `withheld`, as the agent fence gives it, the model gateway's key
+ * goes unnamed too, under those names and under what a budget laid
+ * (`fence-gateway-key.ts`); strict gives none, and hands on what it
+ * did.
  */
 export function seatbeltText(
 	command: string,
 	profile: string,
 	sandboxExec: string = SANDBOX_EXEC,
+	withheld?: readonly string[],
 ): string {
 	const run = (words: string) =>
 		`${quoted(sandboxExec)} -p ${quoted(profile)} ${words}`;
 	return [
 		"unset SSH_AUTH_SOCK",
+		...(withheld ? [gatewayKeyUnset(withheld)] : []),
 		`${run("/usr/bin/true")} || { echo "pi-fence: sandbox-exec didn't apply the fence's profile, so nothing runs (pi may already run inside a sandbox, which a reload checks again)" >&2; exit ${REFUSED}; }`,
 		`exec ${run(`/bin/bash -c ${quoted(command)}`)}`,
 	].join("\n");

@@ -10,6 +10,8 @@
  * would vouch for whatever rule forgot its own.
  */
 
+import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
+
 /** What the first rule read of a tree before anything else. */
 const ENDED = "every session its record named had ended";
 
@@ -61,6 +63,15 @@ export const IDLE_EMPTIED =
 	", its only changes tracked files deleted from it and not staged";
 
 /**
+ * What an idle take's reason ends with where a claim listed the
+ * snapshot and kept it no more, its holders having said every hypha
+ * that lists it went {@link SWEEP_NUMBERS.sessionlessHyphaDays} days
+ * with no living session, so a take by that rule is told from one of
+ * a snapshot nobody claimed.
+ */
+export const IDLE_SESSIONLESS = `, and the hyphae that list it have had no living session for ${SWEEP_NUMBERS.sessionlessHyphaDays} days`;
+
+/**
  * Why an ended tree nobody claims went, by what its offer read: on a
  * branch, at a commit a ref holds or at its pin, and for a snapshot
  * whether it was clean or held only files deleted and not staged.
@@ -101,7 +112,7 @@ export const CLAIM_SPENT_BY_NODE =
  * says, whatever it held, a branch or a commit no remote holds among
  * it. The entry names the ref and the quests that claimed it.
  */
-export const ENDED_CLAIM_PUT_ASIDE = `${ENDED}; a quest claimed it, and ${CLAIM_SPENT_BY_NODE}; its work was put aside whole under the ref this names, and git read the tree as holding nothing more before it went`;
+export const ENDED_CLAIM_PUT_ASIDE = `${ENDED}; a hypha claimed it, and ${CLAIM_SPENT_BY_NODE}; its work was put aside whole under the ref this names, and git read the tree as holding nothing more before it went`;
 
 /**
  * Another provider's tree, which the sweep read only as still for a

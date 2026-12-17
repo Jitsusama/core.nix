@@ -473,6 +473,52 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
     );
 }
 
+// The id a sprout names for its quest to be made under is held as
+// the quest it names is: refused before who asks is read, in words
+// that open on the node's machine, where it is none and where it is
+// said beside a quest that stands. The log says one line of either,
+// a clause in the refusal's place.
+#[tokio::test]
+async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_no_letter_of_it() {
+    let line = "a sprout is refused at the node's socket: the id it names for its quest to be \
+                made under isn't one it may name\n";
+    for (more, opens) in [
+        (
+            json!({"quest_as": "Typed;By its asker"}),
+            "skiff makes no quest under \"Typed;By its asker\", so nothing was started: ",
+        ),
+        (
+            json!({"quest_as": "QEST-20261207-K3STR1", "quest": "QEST-20261116-42P0R4"}),
+            "skiff takes `quest` or `quest_as` on a sprout, never both, so nothing was started: ",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+        let logged = logged_by(&mut skiff);
+        let mut asked = serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout said");
+        let said = asked.as_object_mut().expect("an object");
+        said.extend(more.as_object().expect("an object").clone());
+        let asked: Sprout = serde_json::from_value(asked).expect("a sprout may name the id");
+
+        let refusal = answered(&skiff, asked).await;
+
+        let Answer::Refused(refused) = refusal else {
+            panic!("it is refused by a code, saying {more}: {refusal:?}");
+        };
+        assert_eq!(refused.code, flow::Code::NotACell, "saying {more}");
+        assert!(
+            refused.why.starts_with(opens),
+            "its asker is told why, saying {more}: {}",
+            refused.why
+        );
+        assert_eq!(
+            logged(),
+            line,
+            "the log says one line, the socket and a clause, saying {more}"
+        );
+    }
+}
+
 /// What skiff's node, asked by `by`, answers the sprout `asked` makes
 /// of its folder, and what its log says of it.
 async fn answered_and_said(by: By, asked: impl FnOnce(&Path) -> Sprout) -> (Answer, String) {
@@ -586,9 +632,9 @@ async fn a_sprout_naming_a_forge_unknown_here_says_one_line_and_not_the_word() {
     .await;
 }
 
-// An agent's sprout is judged on the disk as its asker sees it, and
-// refused where that can't be read, in words that say nothing typed:
-// the line says them whole.
+// An agent's sprout into a folder is judged on the disk as its asker
+// sees it, and refused where that can't be read, in words that say
+// nothing typed: the line says them whole.
 #[tokio::test]
 async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusals_words() {
     let agent = By::Agent(crate::declared::Kind::Strict);
@@ -598,9 +644,10 @@ async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusa
     };
     assert_eq!(
         why,
-        "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
-         can't be read here; the person can start it",
-        "its asker is told why, and who can start it"
+        "skiff judges an agent's sprout into a folder as its asker sees the disk, and the \
+         asker's folders can't be read here; nothing was started: `--in none` begins it \
+         with no repository",
+        "its asker is told why, and what begins it"
     );
     assert_eq!(
         said,

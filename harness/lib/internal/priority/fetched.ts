@@ -1,7 +1,10 @@
 /**
- * A fetch of World's main answered by one that has just made it.
+ * A fetch of a heavy checkout's main answered by one that has just
+ * made it.
  *
- * Every World tree is a worktree of one repository, `~/world/git`, so a
+ * Every tree of a heavy checkout is a worktree of one repository, the
+ * git its config tells within its folder (told.ts's `sharedGit`, which
+ * names none where a machine tells more than one checkout), so a
  * fetch of origin's main from any of them leaves the same `origin/main`,
  * and every commit it names, for all of them. A second fetch of main
  * still walks: from 4 to 5 November one started within two minutes of
@@ -14,7 +17,7 @@
  * `origin/main`, every fetch of main waiting or asked in the next
  * {@link ANSWERED_FOR_MS} gets its turn at once, past the walks, with
  * fetched-git.mjs first on its shell's PATH as `git`. That answers each fetch
- * of origin's main in World from the ref the other left, writing
+ * of origin's main in that repository from the ref the other left, writing
  * FETCH_HEAD as git does, and runs the real git for everything else.
  * A fetch answered so sees main as it stood up to a minute before, as
  * it would had it run a minute earlier.
@@ -22,17 +25,18 @@
  * The fetch that answers is known to have moved `origin/main` by its
  * own shell, which reads the ref as its turn begins and as it ends:
  * a fetch's exit says little, since most are piped into `tail` or
- * `grep`, and World's refs are a reftable no file read can follow.
+ * `grep`, and such a repository's refs may be a reftable no file read
+ * can follow.
  */
 
 import { chmodSync, mkdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeWhole } from "../write-whole.ts";
 import { limited } from "./limited.ts";
 import type { Outcome } from "./outcome.ts";
 import type { Job } from "./queue.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** How long a read of main may take, in seconds. */
 const MAIN_READ_S = 10;
@@ -48,11 +52,6 @@ export const FETCHED_FOLDER = "fetched";
 
 /** The ref a fetch of origin's main moves, read before and after. */
 const MAIN_REF = "refs/remotes/origin/main";
-
-/** World's one repository, which every World tree is a worktree of. */
-export function worldGit(home: string = homedir()): string {
-	return join(home, "world", "git");
-}
 
 /**
  * The fetch of main that answers fetches of main now: the last to end
@@ -78,7 +77,7 @@ export function answerable(jobs: readonly Job[]): Job[] {
 		(job) =>
 			job.started === undefined &&
 			!job.planning &&
-			job.kind === "world-walk" &&
+			job.kind === WALK &&
 			job.walk === "main-fetch",
 	);
 }
@@ -94,8 +93,8 @@ export function movedMain(before: string, after: string): boolean {
 }
 
 /**
- * The shell line that reads `origin/main` in World's repository into
- * `file`, quietly, which leaves `$?` as it found it.
+ * The shell line that reads `origin/main` in the repository at
+ * `gitDir` into `file`, quietly, which leaves `$?` as it found it.
  */
 export function readsMain(gitDir: string, file: string): string {
 	return `{ ${limited(MAIN_READ_S, `git --git-dir='${gitDir}' rev-parse -q --verify ${MAIN_REF}`)}; } > ${file} 2>/dev/null || :`;
@@ -103,18 +102,18 @@ export function readsMain(gitDir: string, file: string): string {
 
 /**
  * The `git` an answered shell runs: this node running fetched-git.mjs,
- * told its own folder and World's repository. Nothing for a path that
- * can't be quoted plainly.
+ * told its own folder and the repository at `shared`. Nothing for a
+ * path that can't be quoted plainly.
  */
 export function fetchedGit(
-	world: string,
+	shared: string,
 	node: string = process.execPath,
 	script: string = fileURLToPath(new URL("./fetched-git.mjs", import.meta.url)),
 ): string | undefined {
-	if ([world, node, script].some((path) => path.includes("'"))) {
+	if ([shared, node, script].some((path) => path.includes("'"))) {
 		return undefined;
 	}
-	return `#!/bin/sh\nexec '${node}' '${script}' "\${0%/*}" '${world}' "$@"\n`;
+	return `#!/bin/sh\nexec '${node}' '${script}' "\${0%/*}" '${shared}' "$@"\n`;
 }
 
 /**
@@ -122,8 +121,8 @@ export function fetchedGit(
  * runnable, unless it is there as it is: its folder is what an answered
  * shell puts first on its PATH. Whether it is there to run.
  */
-export function placeFetchedGit(dir: string, world: string): boolean {
-	const wrapper = fetchedGit(world);
+export function placeFetchedGit(dir: string, shared: string): boolean {
+	const wrapper = fetchedGit(shared);
 	if (wrapper === undefined) return false;
 	const folder = join(dir, FETCHED_FOLDER);
 	const file = join(folder, "git");

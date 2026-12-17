@@ -27,7 +27,7 @@
 # three letters only as a word of their own. A zone's top folder after two
 # slashes isn't one where a file's address in a home folder puts them
 # there. A line stands-alone-waits already counts, by one of
-# its ten spellings, is that list's and isn't counted here, so no line is
+# its eight spellings, is that list's and isn't counted here, so no line is
 # owed twice. The repository's bare name as a capitalised word waits on a
 # reading of its lines: it is the commonest of them, and a word of plain
 # English too.
@@ -52,7 +52,7 @@ let
     ''(?i:\bclouddo\b)''
     "(?<!file:/)//(?:areas|system|home)/"
   ];
-  # The ten spellings stands-alone-waits counts, whose lines are its own.
+  # The eight spellings stands-alone-waits counts, whose lines are its own.
   inherit (import ./stands-alone-waits.nix { inherit lib pkgs; }) leaving;
   counted = "(?i:${lib.concatMapStringsSep "|" (word: "\\Q${word}\\E") leaving})";
   # A name as it's looked for: on a line none of those spellings is on.

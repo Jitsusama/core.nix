@@ -1,7 +1,9 @@
 //! A session's entries asked as a session its own machine's node
 //! says runs looser than strictly fenced: read a session this
-//! node may send, over a link whose key proved that machine, whoever
-//! made which and whoever started the session asked for. The word
+//! node keeps, over a link whose key proved that machine, whoever
+//! made which, whoever started the session asked for and whatever
+//! quest it is on or none, but one on a quest that says another
+//! realm or keeps its documents home. The word
 //! is another node's, so it is weighed only as a link's end says
 //! it of a machine its key proved; an id this node keeps no
 //! session of is refused, and no reader hears of any refusal. What
@@ -17,9 +19,15 @@ const ONLY_A_LINK: &str = "a session of another machine is read what this machin
                            wrote only as a link whose key proved that machine says it asks: \
                            ask through your own machine's node";
 
-/// Why a node reads a session of another machine none of a session
-/// it can't show to be its realm's work.
-const STAYS_HERE: &str = "node finds it on no quest of its realm that sends its documents";
+/// The line a node on `machine` refuses the session `asker`, of
+/// another machine, the entries of `session` by where its quest
+/// says it is another realm's, or keeps its documents home.
+fn stays_here(asker: &str, session: &str, machine: &str) -> Value {
+    json!({"Err": format!(
+        "{machine}'s node gives {asker} none of {session}'s entries: its quest names another \
+         realm or keeps its documents home; ask a session of that quest"
+    )})
+}
 
 /// A quest skiff's store holds that names skiff's realm, whose
 /// documents it sends by name.
@@ -38,6 +46,13 @@ const TWICE: &str = "QEST-20261116-KITES3";
 const OPEN: &str = "QEST-20261116-GULLS4";
 const BELOW: &str = "QEST-20261116-OSPRY5";
 
+/// One that names skiff's realm and another's, one that names
+/// skiff's in quotes, and one that names another's in a front
+/// matter that doesn't close.
+const BOTH: &str = "QEST-20261116-KSTRL6";
+const QUOTED: &str = "QEST-20261116-TERNS7";
+const OPEN_ANOTHERS: &str = "QEST-20261116-HERON8";
+
 /// Has skiff's store, under `dir`, hold the quests these cases
 /// name, and `node`'s record list the session `s-tern-02` on this
 /// machine, on the quest `quest` where one is given.
@@ -51,6 +66,15 @@ fn listed_on(node: &Shared<Memory>, dir: &Path, quest: Option<&str>) {
         (TWICE, format!("---\n{realm}\n{realm}\n---\n# Row\n")),
         (OPEN, format!("---\n{realm}\nstatus: active\n# Row\n")),
         (BELOW, format!("---\nstatus: active\n---\n{realm}\n")),
+        (BOTH, format!("---\n{realm}\n{realm}s\n---\n# Row\n")),
+        (
+            QUOTED,
+            format!("---\nrealm: {:?}\n---\n# Row\n", node.realm),
+        ),
+        (
+            OPEN_ANOTHERS,
+            format!("---\n{realm}s\nstatus: active\n# Row\n"),
+        ),
     ] {
         let folder = dir.join("quests").join(id);
         fs::create_dir_all(&folder).expect("the quest's folder");
@@ -170,65 +194,124 @@ async fn a_session_said_looser_is_refused_unless_a_proved_links_end_says_so() {
     }
 }
 
-// A node keeps sessions that are no work of the realm it serves: a
-// session presents to its machine's first realm unless it is told
-// another, and what one wrote can't be taken back once another
-// machine has it. So a session of another machine is read only a
-// session this node's record shows on a quest that names this
-// node's realm and whose documents it sends by name. A store holds
-// quests that name no realm, a person's own among them, and few of
-// those are marked to stay, so one that names none, another's, or
-// this one in no way that is sure is refused as one that keeps its
-// documents home is, as is a session on a quest the store holds
-// none of, on no quest, or that the record doesn't list, and no
-// reader hears of it. Such a session is read on its own machine
-// alone. A refusal's reader may show its first 240 characters, so
-// the line is whole in them where both ids are the 36 a harness
-// makes and the machine's name is 34.
+// The person said that anything on a realm has the information
+// anything else on it has: the realm is the bound, and the realm a
+// session is of is the realm of the node that keeps it. So a
+// session of another machine is read a session this node keeps
+// whatever quest it is on, and on none: one on a quest that names
+// no realm, one whose quest's README can't be read to say, one on
+// a quest the store holds none of, one the record lists on no
+// quest or doesn't list, and one kept by a node with no store of
+// quests are each read as one on a quest of the node's realm is,
+// and the day's record says each may leave.
 #[tokio::test]
-async fn a_session_said_looser_is_read_no_session_not_shown_on_a_quest_whose_documents_are_sent() {
+async fn a_session_said_looser_is_read_a_session_this_node_keeps_on_no_quest_of_another_realm() {
+    for (case, quest, store) in [
+        ("a quest that names no realm", Some(Some(NO_REALM)), true),
+        (
+            "a quest that names its realm twice",
+            Some(Some(TWICE)),
+            true,
+        ),
+        (
+            "a quest whose front matter doesn't close",
+            Some(Some(OPEN)),
+            true,
+        ),
+        (
+            "a quest that names it below its front matter",
+            Some(Some(BELOW)),
+            true,
+        ),
+        (
+            "a quest the store holds none of",
+            Some(Some("QEST-20261116-GULLS9")),
+            true,
+        ),
+        ("no quest", Some(None), true),
+        ("a session the record doesn't list", None, true),
+        ("a node with no store of quests", Some(Some(SENT)), false),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut node = keeping_under(dir.path());
+        asks_as(dir.path(), false);
+        let lines = entry("e1");
+        reads(&mut node, dir.path(), "true", &lines);
+        began(&node, "s-tern-02", Some(MAKER), Some("s-osprey-01"));
+        if let Some(quest) = quest {
+            listed_on(&node, dir.path(), quest);
+        }
+        if !store {
+            node.shares = None;
+        }
+        let entries = json!({"session": "s-tern-02"});
+
+        let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries).await;
+
+        assert_eq!(
+            next(&mut said).await,
+            entering(),
+            "{case}: wanted a session this node keeps read to one of its realm"
+        );
+        let (text, ended) = rest(&mut said).await;
+        assert_eq!(text, lines, "{case}: each line, unchanged");
+        assert_eq!(ended, json!("Ended"), "{case}: then its end");
+        assert_eq!(
+            judged(&node),
+            [json!({"road": "entries", "session": "s-tern-02", "answer": "may-leave"})],
+            "{case}: wanted it kept that its words may leave"
+        );
+    }
+}
+
+// One thing a node can read says a session it keeps is none of its
+// realm's: its quest. A session presents to its machine's first
+// realm unless it is told another, so a node keeps sessions of
+// quests that are another realm's, and what one wrote can't be
+// taken back once another machine has it. So a session on a quest
+// whose README says a realm that is not this node's to the letter,
+// on any line of its front matter, closed or not, beside this
+// node's or quoted, is read to no session of another machine, as
+// one on a quest that keeps its documents home is, and no reader
+// hears of it. Such a session is read on its own machine alone. A
+// refusal's reader may show its first 240 characters, so the line
+// is whole in them where both ids are the 36 a harness makes and
+// the machine's name is 34.
+#[tokio::test]
+async fn a_session_said_looser_is_read_no_session_on_a_quest_of_another_realm_or_one_kept_home() {
     let entries = json!({"session": "s-tern-02"});
     let (id, name) = (
         "0191e8a2-7c1d-7b3e-9f40-5a6b7c8d9e0f",
         "kestrel-heron-kite-gull-wren-00001",
     );
-    let longest = refused(id, id, name, STAYS_HERE);
+    let longest = stays_here(id, id, name);
     assert_eq!(
         longest.get("Err").and_then(Value::as_str).map(str::len),
-        Some(239),
+        Some(227),
         "wanted the refusal whole in what a reader shows: {longest}"
     );
     for (case, quest) in [
-        ("a quest that keeps its documents home", Some(Some(HOME))),
-        ("a quest that names no realm", Some(Some(NO_REALM))),
-        ("a quest that names another realm", Some(Some(ANOTHERS))),
-        ("a quest that names its realm twice", Some(Some(TWICE))),
-        ("a quest whose front matter doesn't close", Some(Some(OPEN))),
+        ("a quest that keeps its documents home", HOME),
+        ("a quest that names another realm", ANOTHERS),
+        ("a quest that names its realm and another", BOTH),
+        ("a quest that names its realm in quotes", QUOTED),
         (
-            "a quest that names it below its front matter",
-            Some(Some(BELOW)),
+            "a quest that names another in a front matter left open",
+            OPEN_ANOTHERS,
         ),
-        (
-            "a quest the store holds none of",
-            Some(Some("QEST-20261116-GULLS9")),
-        ),
-        ("no quest", Some(None)),
-        ("a session the record doesn't list", None),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut node = made_by_tern(dir.path());
         asks_as(dir.path(), false);
         reads(&mut node, dir.path(), "true", &entry("e1"));
         began(&node, "s-tern-02", Some(MAKER), Some("s-kite-07"));
-        if let Some(quest) = quest {
-            listed_on(&node, dir.path(), quest);
-        }
+        listed_on(&node, dir.path(), Some(quest));
 
         let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries.clone()).await;
 
         assert_eq!(
             next(&mut said).await,
-            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            stays_here("s-kite-07", "s-tern-02", "skiff"),
             "{case}: wanted what it wrote kept on this machine"
         );
         assert!(
@@ -313,10 +396,10 @@ fn judged(node: &Shared<Memory>) -> Vec<Value> {
     lines
 }
 
-// The outcome is that nothing leaves unless it is shown to be the
-// realm's work, and counted: a judge nobody can read the answers
-// of is taken on trust, which is how three changes reached a gate
-// with the same gap. So each answer is kept as a line of its day's
+// The outcome is that what leaves and what stays is counted: a
+// judge nobody can read the answers of is taken on trust, which is
+// how three changes reached a gate with the same gap. So each
+// answer is kept as a line of its day's
 // file beside the node's carries, naming the road, the session and
 // the answer, once for each of the three however often it is
 // asked: a session that polls another's talk grows no file.
@@ -335,12 +418,12 @@ async fn what_the_judge_of_what_leaves_answers_is_kept_by_its_day_once_for_each_
         assert_eq!(next(&mut said).await, entering(), "wanted it read");
         rest(&mut said).await;
     }
-    listed_on(&node, dir.path(), Some(NO_REALM));
+    listed_on(&node, dir.path(), Some(ANOTHERS));
     for _ in 0..2 {
         let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries.clone()).await;
         assert_eq!(
             next(&mut said).await,
-            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            stays_here("s-kite-07", "s-tern-02", "skiff"),
             "wanted it refused"
         );
     }
@@ -349,51 +432,29 @@ async fn what_the_judge_of_what_leaves_answers_is_kept_by_its_day_once_for_each_
         judged(&node),
         [
             json!({"road": "entries", "session": "s-tern-02", "answer": "may-leave"}),
-            json!({"road": "entries", "session": "s-tern-02", "answer": "not-shown"}),
+            json!({"road": "entries", "session": "s-tern-02", "answer": "another-realm"}),
         ],
         "wanted one line for each answer, naming the road and the session and no more"
     );
 }
 
-// A count that says only «refused» can't tell a personal session
-// kept back, which is the judge working, from the realm's own work
-// kept back for want of a line, which is a fault to mend. So each
-// line says which of the four reasons kept a session's words.
+// A count that says only «refused» can't tell a session of another
+// realm's quest kept back from one whose quest keeps its documents
+// home. So each line says which of the two reasons kept a
+// session's words on this road.
 #[tokio::test]
 async fn why_a_sessions_words_stayed_is_kept_by_its_reason() {
-    let gone = "QEST-20261116-GULLS9";
-    for (case, quest, store, answer) in [
-        (
-            "a quest that keeps its documents home",
-            Some(Some(HOME)),
-            true,
-            "kept-home",
-        ),
-        (
-            "a quest that names no realm",
-            Some(Some(NO_REALM)),
-            true,
-            "not-shown",
-        ),
+    for (case, quest, answer) in [
+        ("a quest that keeps its documents home", HOME, "kept-home"),
         (
             "a quest that names another realm",
-            Some(Some(ANOTHERS)),
-            true,
-            "not-shown",
+            ANOTHERS,
+            "another-realm",
         ),
         (
-            "a quest the store holds none of",
-            Some(Some(gone)),
-            true,
-            "not-shown",
-        ),
-        ("no quest", Some(None), true, "no-quest"),
-        ("a session the record doesn't list", None, true, "no-quest"),
-        (
-            "a node with no store of quests",
-            Some(Some(SENT)),
-            false,
-            "no-store",
+            "a quest that names its realm and another",
+            BOTH,
+            "another-realm",
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -401,19 +462,14 @@ async fn why_a_sessions_words_stayed_is_kept_by_its_reason() {
         asks_as(dir.path(), false);
         reads(&mut node, dir.path(), "true", &entry("e1"));
         began(&node, "s-tern-02", Some(MAKER), Some("s-kite-07"));
-        if let Some(quest) = quest {
-            listed_on(&node, dir.path(), quest);
-        }
-        if !store {
-            node.shares = None;
-        }
+        listed_on(&node, dir.path(), Some(quest));
         let entries = json!({"session": "s-tern-02"});
 
         let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries).await;
 
         assert_eq!(
             next(&mut said).await,
-            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            stays_here("s-kite-07", "s-tern-02", "skiff"),
             "{case}: wanted what it wrote kept on this machine"
         );
         assert_eq!(
@@ -438,7 +494,7 @@ async fn a_days_record_of_what_was_judged_grows_no_further_once_it_is_full() {
     asks_as(dir.path(), false);
     reads(&mut node, dir.path(), "true", &entry("e1"));
     began(&node, "s-tern-02", Some(MAKER), Some("s-osprey-01"));
-    listed_on(&node, dir.path(), Some(NO_REALM));
+    listed_on(&node, dir.path(), Some(ANOTHERS));
     let folder = node.carries.with_file_name("leaves");
     fs::create_dir_all(&folder).expect("the folder");
     // Today's and tomorrow's, so a midnight between here and the
@@ -458,7 +514,7 @@ async fn a_days_record_of_what_was_judged_grows_no_further_once_it_is_full() {
         let mut said = asked_looser(&node, (BESIDE, true), "s-kite-07", entries.clone()).await;
         assert_eq!(
             next(&mut said).await,
-            refused("s-kite-07", "s-tern-02", "skiff", STAYS_HERE),
+            stays_here("s-kite-07", "s-tern-02", "skiff"),
             "wanted it answered all the same"
         );
     }

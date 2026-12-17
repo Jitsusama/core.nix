@@ -2,7 +2,7 @@
  * The programs a step runs, read past the words that run a later one:
  * the shell's own, such as `do` and `then`, and the programs that run
  * the next word as theirs, such as `sudo`, `nice` and `flock`. The queue
- * reads a step's kind from them, and the World-build refusal its
+ * reads a step's kind from them, and the heavy-build refusal its
  * builders, so this reading changes apart from either.
  */
 
@@ -53,7 +53,7 @@ const MOST_PREFIXES = 32;
 
 /**
  * The program a step runs, past every prefix in whatever order they
- * come: `do timeout 3000 tec build` and `nice timeout 60 tec build`
+ * come: `do timeout 3000 forge make` and `nice timeout 60 forge make`
  * mix the two kinds, and reading each kind once left both light (lean
  * 000027 on #2702).
  */
@@ -69,9 +69,9 @@ export function programRun(step: string): string {
 
 /**
  * The programs a step runs: its own, and each it runs within
- * ({@link RUNS_WITHIN}), as `find . -exec tec build {} +` and
- * `cp $(tec build //a:b) out` do. An `-exec` is read once the step or
- * a substitution before it runs find, as `cp $(find . -exec tec build
+ * ({@link RUNS_WITHIN}), as `find . -exec forge make {} +` and
+ * `cp $(forge make //a:b) out` do. An `-exec` is read once the step or
+ * a substitution before it runs find, as `cp $(find . -exec forge make
  * {} +) out` does (lean 000039 on #2709, A).
  */
 export function programsRun(step: string): string[] {

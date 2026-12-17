@@ -1464,7 +1464,7 @@ mod tests {
                 ],
                 "body": "Nothing changes on screen.",
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
-                    {"label": "Quest", "value": "QEST-1"}],
+                    {"label": "Hypha", "value": "QEST-1"}],
             }),
             "who landed it by its session's title, when as a time the shell words, its ids folded"
         );
@@ -1536,7 +1536,7 @@ mod tests {
                 ],
                 "body": "It reads slow chips every five seconds.",
                 "nerd": [{"label": "Change", "value": "core.nix#2140"},
-                    {"label": "Quest", "value": "QEST-1"},
+                    {"label": "Hypha", "value": "QEST-1"},
                     {"label": "Repository", "value": "o/r"},
                     {"label": "Machine", "value": "skiff"}],
             }),

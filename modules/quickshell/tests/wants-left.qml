@@ -674,6 +674,38 @@ QtObject {
             [quiet, quiet, [true, none], [true, none], SUM, marked]);
     }
 
+    // The daemon stopped summing a look's kind of notice with the rest
+    // of what it says (its wants/summed.rs), so a look that says one
+    // sums otherwise than what was kept of it before, and is served
+    // the sum it had beside the one it has (`sumWas`). An ask he put
+    // off under the sum it had is the one put off still, under its own
+    // name and raised anew, and from then is kept under the sum it
+    // has; one that had another sum is a new ask, as ever.
+    function putOffHoldsUnderTheSumAnAskHad(expect) {
+        const [WAS, NOW, OTHER] = ["00000000000000a1", "00000000000000c3", "00000000000000b2"];
+        const call = (raised, more) => Object.assign({
+            known: `SKIFF approval@pile raised:${raised}`, wants: "approval",
+            since: "2026-12-16T07:00:00.000Z", said: "Read the report",
+            whole: "It is short.", sum: NOW, rings: false, putOff: false,
+            answers: { want: "approval@pile", raised: raised, choices: [
+                { value: "seen", label: "Seen" }] } }, more);
+        const record = first => Object.assign({ key: "want:agents:SKIFF", kind: "want",
+            address: "SKIFF", also: [] }, first);
+        const putAt = Date.parse("2026-12-16T07:05:00Z");
+        const off = WantsLeft.left({}, "SKIFF", call(8, { sum: WAS }), putAt);
+        const held = (was, now) => WantsLeft.isLeft(was, "SKIFF", now, record(now));
+        expect("an ask put off under the sum it had is the one put off where the daemon "
+            + "says it had that sum, under its own name and raised anew; one that had "
+            + "another, or says none it had, is a new ask",
+            [held(off, call(8, { sumWas: WAS })), held(off, call(9, { sumWas: WAS })),
+                held(off, call(8, { sumWas: OTHER })), held(off, call(8, {}))],
+            [true, true, false, false]);
+        const stands = WantsLeft.standing(off, { SKIFF: record(call(8, { sumWas: WAS })) });
+        expect("and it is kept under the sum the ask has now from then, so it holds once "
+            + "the daemon says the sum it had no more",
+            [stands.SKIFF?.sum, held(stands, call(8, {}))], [NOW, true]);
+    }
+
     function run() {
         const failures = [];
         const expect = (name, got, want) => {
@@ -687,6 +719,7 @@ QtObject {
         putOffReachesTheAskRaisedAnew(expect);
         putOffAsksOnlyOfWhatIsShown(expect);
         putOffIsShownByTheDaemonsSum(expect);
+        putOffHoldsUnderTheSumAnAskHad(expect);
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);

@@ -64,15 +64,17 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize};
 
 use super::part::or_none;
-use super::{HELD_FROM, Load, ROOM_MEMORY, ROOM_PROCESSOR, STALE_SECONDS, WINDOW};
-use crate::facts::{Machine, Readiness};
+use super::{HELD_FROM, Load, ROOM_MEMORY, ROOM_PROCESSOR, WINDOW};
+use crate::facts::Machine;
 use crate::placement;
 use crate::record::{Session, State};
 
 mod emptiest_first;
 mod held;
+mod reached;
 pub(super) mod unplaced;
 
+pub use emptiest_first::Emptiest;
 pub use held::VerdictHeld;
 
 /// Whether the machines that cost money and take work pack. Each part
@@ -325,7 +327,7 @@ pub struct Unsaid {
 #[serde(rename_all = "snake_case")]
 pub enum Lacks {
     /// Facts measured at a time it says, no further from now, either
-    /// way, than may be placed by ([`STALE_SECONDS`]).
+    /// way, than may be placed by ([`super::STALE_SECONDS`]).
     FreshFacts,
     /// How busy its cores are, which only a machine that declares its
     /// cores need not say.
@@ -342,19 +344,6 @@ pub enum Lacks {
     Memory,
     /// A room, which says how much of its memory is free.
     Room,
-}
-
-/// The machine that would be drained first.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Emptiest {
-    /// The machine.
-    pub machine: String,
-    /// The sessions it holds, which would move.
-    pub sessions: usize,
-    /// The cores work may use on it.
-    pub cores: u32,
-    /// How many of those are taken, in whole cores.
-    pub cores_taken: f64,
 }
 
 /// What one minute says of the machines weighed.
@@ -378,6 +367,8 @@ struct Weighed<'a> {
     memory: u64,
     used: u64,
     sessions: usize,
+    /// The heavy runs it says it has in hand, running and waiting.
+    in_hand: Option<u32>,
     space: bool,
     /// Whether sessions go there, as they don't where runs alone do.
     takes_sessions: bool,
@@ -385,7 +376,7 @@ struct Weighed<'a> {
 
 /// Whether `machines` that cost money and take work pack as of `now`,
 /// with the `sessions` the mesh knows and the `loads` this reading made
-/// of them, or nothing where none that is ready costs money. One whose
+/// of them, or nothing where [`reached::paid`] counts none. One whose
 /// row says it refuses, and takes no runs, is named and not weighed;
 /// where each does, the pack is of none weighed and names them, so a
 /// reading says why it holds no verdict.
@@ -395,12 +386,7 @@ pub(super) fn read(
     loads: &[Load],
     now: jiff::Timestamp,
 ) -> Option<Pack> {
-    let counts = |machine: &&Machine| {
-        let costs = |declared: &crate::declared::Declared| {
-            declared.costs_money && declared.within.is_none()
-        };
-        machine.state == Readiness::Ready && machine.declared.as_ref().is_some_and(costs)
-    };
+    let counts = |machine: &&Machine| reached::paid(machine, now);
     let load_of = |machine: &Machine| loads.iter().find(|load| load.machine == machine.name);
     let refuses = |machine: &Machine| load_of(machine).is_some_and(|load| load.refuses.is_some());
     let runs = |machine: &Machine| load_of(machine).is_some_and(|load| load.takes_runs.is_still());
@@ -499,12 +485,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     pack.cores_taken = Some(taken);
     pack.memory = Some(memory);
     pack.memory_used = Some(used);
-    pack.emptiest = emptiest.map(|one| Emptiest {
-        machine: one.machine.name.clone(),
-        sessions: one.sessions,
-        cores: one.cores,
-        cores_taken: one.taken,
-    });
+    pack.emptiest = emptiest.map(Emptiest::of);
     if verdict == Verdict::OneFewer {
         (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent, held);
     } else if verdict == Verdict::OneMore {
@@ -535,7 +516,7 @@ fn cores_of(machine: &Machine) -> Option<u32> {
 
 /// What `machine` says now, with whether it is `roomy`, or each thing
 /// it lacks where it doesn't say all of it: facts measured at a time it
-/// says, no further from now than may be placed by ([`STALE_SECONDS`]);
+/// says, no further from now than may be placed by ([`reached::fresh`]);
 /// how busy its cores are, unless it declares its cores, when its runs
 /// in hand alone count; its cores and what is taken of them
 /// ([`placement::cores_taken`]), held between none and all of them;
@@ -546,8 +527,7 @@ fn weigh<'a>(
     roomy: bool,
     now: jiff::Timestamp,
 ) -> Result<Weighed<'a>, Vec<Lacks>> {
-    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok();
-    let fresh = measured.is_some_and(|at| now.duration_since(at).as_secs().abs() <= STALE_SECONDS);
+    let fresh = reached::fresh(machine, now);
     let declares = machine.declared.as_ref().and_then(|said| said.cores);
     let busy = declares.is_some() || machine.cpu.busy.is_some_and(f64::is_finite);
     let cores = cores_of(machine);
@@ -580,6 +560,7 @@ fn weigh<'a>(
     let held = machine
         .holds
         .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
+    let in_hand = machine.room.as_ref().and_then(|room| room.in_hand);
     Ok(Weighed {
         machine,
         cores,
@@ -587,6 +568,7 @@ fn weigh<'a>(
         memory,
         used: memory.saturating_sub(free),
         sessions: known.max(held),
+        in_hand: in_hand.map(|runs| runs.running.saturating_add(runs.waiting)),
         space: roomy,
         takes_sessions: true,
     })
@@ -618,7 +600,9 @@ mod tests {
 
     mod emptiest_first;
     mod half;
+    mod in_hand;
     mod machines;
+    mod out_of_reach;
     mod runs;
     mod unplaced;
 
@@ -657,6 +641,7 @@ mod tests {
                 "memory": 1536 * GIB, "memory_used": 300 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                    "in_hand": 0,
                 },
                 "emptiest_first": ["skiff", "osprey", "wren", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
@@ -935,6 +920,7 @@ mod tests {
                 "memory": 3 * 384 * GIB, "memory_used": 120 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                    "in_hand": 0,
                 },
                 "emptiest_first": ["skiff", "osprey", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
@@ -1128,7 +1114,7 @@ mod tests {
     fn the_emptiest_holds_the_fewest_sessions_then_has_the_fewest_cores_taken() {
         let emptiest = |machines: &[Machine]| pack(machines)["emptiest"]["machine"].clone();
         let mut away = machine("kestrel", 0, 0.0, 40, 0);
-        away.state = Readiness::Unreachable;
+        away.state = Readiness::Stopped;
         let mut free = machine("wren", 0, 0.0, 40, 0);
         free.declared = None;
         let machines = [
@@ -1141,7 +1127,7 @@ mod tests {
         assert_eq!(
             (emptiest(&machines), pack(&machines)["machines"].clone()),
             (json!("tern"), json!(3)),
-            "of the two holding fewest, the one with no cores taken; one out of reach \
+            "of the two holding fewest, the one with no cores taken; one stopped \
              and one that costs nothing are not weighed"
         );
         let alike = [
@@ -1166,7 +1152,9 @@ mod tests {
         let line = serde_json::to_value(read(&known, &sessions, now())).expect("a reading");
         assert_eq!(
             line["pack"]["emptiest"],
-            json!({"machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0}),
+            json!({
+                "machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0, "in_hand": 0,
+            }),
             "a machine holds the more of what its node counts and the mesh knows there"
         );
     }
@@ -1408,7 +1396,7 @@ mod tests {
         assert_eq!(two["refusing"], json!(["skiff", "tern"]));
         assert_eq!(two["weighed"], json!(["osprey"]));
         let mut away = refusing(skiff.clone());
-        away.state = Readiness::Unreachable;
+        away.state = Readiness::Stopped;
         let mut free = refusing(skiff.clone());
         free.declared.as_mut().expect("declared").costs_money = false;
         let mut within = refusing(skiff.clone());
@@ -1531,7 +1519,6 @@ mod tests {
     // machine could say of another. A host is kept by its own word.
     #[test]
     fn a_kept_machine_is_weighed_and_said_and_a_guests_word_keeps_no_host() {
-        // Kept with work on it, its work and its room still count.
         let mut free = pack(&packing_without("skiff"));
         let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
         assert_eq!(
@@ -1545,7 +1532,8 @@ mod tests {
             "and says nothing of it with none kept"
         );
         kept.as_object_mut().expect("a pack").remove("kept");
-        free["emptiest_first"] = json!(["skiff"]);
+        let all = std::mem::replace(&mut free["emptiest_first"], json!(["skiff"]));
+        assert_eq!(all, json!(["skiff", "osprey", "tern"]), "all three may go");
         assert_eq!(kept, free, "weighed as any other, and may not go");
 
         let mut unsaid = keeping(packing_without("skiff"), &["tern"]);

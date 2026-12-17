@@ -1,17 +1,17 @@
 //! Which sprouts end with the hold they came from.
 //!
 //! A hold sprouted from another ends with it only where that one was
-//! ended by an act that means what it sprouted too: an end asked of it
-//! by another than its own session, which is the person's, its
-//! orchestrator's or its starter's, or this node's own as it ends a
-//! family ([`end_with_its_sprouts`]). The node keeps that such an end
+//! ended by an act that means what it sprouted too: the person's own
+//! end of it, or this node's own as it ends a family
+//! ([`end_with_its_sprouts`]). The node keeps that such an end
 //! was asked, at the act, in a folder of its own beside the folder of
 //! held sessions ([`meant_by`]), and its sweep ([`sweep`]) ends a held
 //! sprout only below a hold so kept that is held no more, or below one
 //! it ends then. A hold gone any other way ends nothing: one carried to
 //! another machine, lost to a boot or to a machine short of memory,
-//! parked, or ended by its own session leaves what it sprouted living,
-//! to end itself or be ended by the person or the cell that sprouted
+//! parked, or ended by a session, its own or another cell's that
+//! orchestrates or started it, leaves what it sprouted living, to end
+//! itself or be ended by the person or the cell that sprouted
 //! it. Until 11 December 2026 a hold gone for any cause ended them, so
 //! a seat carried to another room took every lane it had sprouted
 //! down behind it.
@@ -26,7 +26,8 @@ use super::super::super::Shared;
 use super::{family, forget, is_an_id, its_own, keep, keeping, kept_by, left_nothing, orphans};
 use super::{take_away, taken};
 use crate::hold::Held;
-use crate::hold::end::{Ending, GRACE, end};
+use crate::hold::end::{Asker, Ending, GRACE, end};
+use crate::hold::outcome::asked_by;
 use crate::node::starts::Starts;
 use crate::store::Store;
 
@@ -42,9 +43,10 @@ fn meant_by(held: &Path) -> PathBuf {
     held.with_extension("families")
 }
 
-/// Ends the hold `id` in `folder` for good ([`end`]), for another than
-/// the session in it, so what it sprouted ends with it: that is kept
-/// first ([`meant_by`]), so a sweep that looks while it ends reads it,
+/// Ends the hold `id` in `folder` for good ([`end`]), for the person
+/// or as this node ends a family, so what it sprouted ends with it:
+/// that is kept first ([`meant_by`]), so a sweep that looks while it
+/// ends reads it,
 /// and taken back where the end failed and left the hold's record or
 /// its socket there, since a hold that didn't end takes nothing with
 /// it. Where it can't be kept the hold ends all the same and what it
@@ -80,18 +82,41 @@ pub(crate) fn end_with_its_sprouts(folder: &Path, id: &str) -> io::Result<Ending
     ended
 }
 
+/// Ends the hold `id` in `folder` for `asker`, as the node that was
+/// first asked proved who asks, keeping who asked first, beside how
+/// the hold then ends ([`asked_by::keep`]): what it sprouted with it
+/// for the person ([`end_with_its_sprouts`]), and the hold alone for
+/// any session or cell ([`end`]), whose word `own` says came from
+/// inside it.
+///
+/// # Errors
+///
+/// As [`end`] fails.
+pub(crate) fn end_asked(folder: &Path, id: &str, asker: &Asker, own: bool) -> io::Result<Ending> {
+    if let Some(by) = asked_by::word(asker, own) {
+        asked_by::keep(folder, id, &by);
+    }
+    if *asker == Asker::Person {
+        end_with_its_sprouts(folder, id)
+    } else {
+        end(folder, id, GRACE)
+    }
+}
+
 /// Ends the lane held here as `held` for the cell at `address` in the
 /// hold `below`, whose start this node's book says it is
 /// ([`super::beside::ended`]), as the node's own socket ends a hold
-/// for its starter and in the words its log says that in: what the
-/// lane sprouted ends with it ([`end_with_its_sprouts`]).
+/// for its starter and in the words its log says that in: that lane
+/// alone ([`end_asked`]), a cell's end as any other, so what it
+/// sprouted lives.
 pub(super) async fn for_its_starter<S: Store>(
     shared: &Shared<S>,
     (address, below): (&str, &str),
     held: &str,
 ) -> Result<Ending, String> {
     let (folder, id) = (shared.held.clone(), held.to_owned());
-    let ended = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id));
+    let starter = Asker::Starter(address.to_owned());
+    let ended = tokio::task::spawn_blocking(move || end_asked(&folder, &id, &starter, false));
     let ending = match ended.await {
         Ok(Ok(ending)) => ending,
         Ok(Err(error)) => {

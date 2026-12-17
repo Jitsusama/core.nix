@@ -45,6 +45,7 @@ import {
 	WALKS_AT_ONCE,
 	walksAtOnce,
 } from "./needs.ts";
+import { WALK } from "./walk-kind.ts";
 import { walksLeadingFirst } from "./walk-order.ts";
 
 /** How far apart two turns are given. */
@@ -130,7 +131,7 @@ function memoryHolder(jobs: readonly Job[], room: Room): (job: Job) => boolean {
 	// The machine itself stalling holds walks too, as it shuts the lane.
 	const thrashing = (room.memoryFullMinute ?? 0) >= MOST_MEMORY_STALL_FOR_ONE;
 	return (job) => {
-		if (job.kind === "world-walk" && walks !== undefined) {
+		if (job.kind === WALK && walks !== undefined) {
 			return (walks || thrashing) && !startsPressed(job);
 		}
 		return pressed && !startsPressed(job) && !(lane && !isVm(job));
@@ -343,9 +344,9 @@ function memoryWaitedMs(job: Job, now: number): number {
  * {@link LIGHT_GIB} or less, builds aside, starts while memory is short.
  * 13: walks of World's objects one at a time from needs.ts's
  * `ONE_WALK_FROM_PRESSURE`, and git's rebase, cherry-pick, merge and
- * sparse-checkout in a World checkout read as walks. 14: no walk starts
+ * sparse-checkout in a heavy checkout read as walks. 14: no walk starts
  * beside one started within {@link WALK_SETTLES_MS}, and git's revert in
- * a World checkout reads as a walk. 15: a quick push opens no settling
+ * a heavy checkout reads as a walk. 15: a quick push opens no settling
  * window, and a command chaining another walk before a push is no quick
  * push, though its push still leaves out its LFS scan. 16: an
  * `elsewhere run` placed on another machine, from a session on a quest,
@@ -360,7 +361,7 @@ function memoryWaitedMs(job: Job, now: number): number {
  * while the person is on a call here, only the work that starts while
  * memory is short starts, each job held waiting on `call`. 21: a `find`,
  * `rg`, recursive `grep` or `fd` of the whole home folder or the disk
- * reads as a build, as a search of a whole World checkout does. 22:
+ * reads as a build, as a search of a whole heavy checkout does. 22:
  * so does one of pi's installed packages or session logs, or a folder
  * holding them. 23: a Mac is pressed under 35% available or on a
  * swap-out in the last minute, read from one history the machine's
@@ -659,7 +660,7 @@ function walkWaits(
 	fetching: boolean,
 	room: Room,
 ): boolean {
-	if (job.kind !== "world-walk") return false;
+	if (job.kind !== WALK) return false;
 	const allowed = walks.settling ? 1 : walksAtOnce(room.memoryFullMinute);
 	return walks.running >= allowed || (job.walk === "main-fetch" && fetching);
 }
@@ -765,8 +766,7 @@ function standing(
 	// World's push gate's own turn; one holding the gate's turn that no
 	// job here runs walks all the same (gate-line.ts).
 	const walking = running.filter(
-		(job) =>
-			job.kind === "world-walk" && !isQuick(job) && job.inGateLine !== true,
+		(job) => job.kind === WALK && !isQuick(job) && job.inGateLine !== true,
 	);
 	const beside = running.filter(
 		(job) => job.kind === "build" && !stillQuick(job),

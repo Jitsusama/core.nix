@@ -64,3 +64,75 @@ fn a_run_saying_where_it_was_asked_reads_and_writes_as_said() {
         "a run no node passed on says nothing of it, as nodes before it wrote runs"
     );
 }
+
+#[test]
+fn a_run_says_a_link_proved_it_only_where_one_did() {
+    let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+    let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+        panic!("a run: {said}");
+    };
+    assert!(
+        !run.proven,
+        "a run saying nothing of it is proven by no link"
+    );
+    assert!(
+        !serde_json::to_string(&run)
+            .expect("a run writes")
+            .contains("proven"),
+        "and says nothing of it, as nodes before it wrote runs"
+    );
+    let proven = Run {
+        proven: true,
+        ..run
+    };
+    let written = serde_json::to_string(&proven).expect("a run writes");
+    assert!(written.contains(r#""proven":true"#), "{written}");
+    assert_eq!(
+        serde_json::from_str::<Run>(&written).expect("it reads back"),
+        proven
+    );
+}
+
+// KP0L6A's ruling (915bf27f) on a run at a commit:
+// its word carries its command, so a node from before the word reads
+// a run that names none and runs nothing, where one that read the
+// command beside it would run it with no commit laid.
+#[test]
+fn a_run_at_a_commit_names_its_command_beside_the_commit_and_none_of_its_own() {
+    let said = r#"{"Run":{"work":{},"command":[],"commit":{"repository":"nest","id":"0123456789abcdef0123456789abcdef01234567","command":["true"]}}}"#;
+    let request = serde_json::from_str::<Request>(said).expect("a run reads");
+    let written = serde_json::to_value(&request).expect("a run writes");
+    assert_eq!(
+        written["Run"]["commit"],
+        serde_json::json!({
+            "repository": "nest",
+            "id": "0123456789abcdef0123456789abcdef01234567",
+            "command": ["true"],
+        }),
+        "the commit is written as it was read, its command inside it: {written}"
+    );
+    assert_eq!(
+        written["Run"]["command"],
+        serde_json::json!([]),
+        "and the run names no command of its own, which an older node refuses: {written}"
+    );
+    let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
+    let plain = serde_json::from_str::<Request>(plain).expect("a run reads");
+    assert!(
+        !serde_json::to_string(&plain)
+            .expect("a run writes")
+            .contains("commit"),
+        "a run at no commit says nothing of one, as nodes before it wrote runs"
+    );
+}
+
+// A word inside the commit that this build doesn't know may change
+// what is laid, so the whole run is refused, never read past.
+#[test]
+fn a_run_at_a_commit_saying_a_word_no_commit_holds_is_no_run() {
+    let said = r#"{"Run":{"work":{},"command":[],"commit":{"repository":"nest","id":"0123456789abcdef0123456789abcdef01234567","command":["true"],"depth":1}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(said).is_err(),
+        "a commit holds its repository, its id and its command and no other word"
+    );
+}

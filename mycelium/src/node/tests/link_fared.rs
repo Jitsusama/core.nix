@@ -117,6 +117,8 @@ async fn how_a_link_fared_makes_no_network_or_cell_anew() {
 
     let (cells, networks, made) = cells_and_networks(&skiff, models);
     assert_eq!(made, 0, "no model is made for how a link fared");
+    assert!(!cells.is_empty(), "skiff holds cells to say a link of");
+    assert!(!networks.is_empty(), "and networks");
     for (key, record) in cells.iter().chain(&networks) {
         let record = record.value().to_string();
         assert!(!record.contains("dropped_last_day"), "{key}: {record}");
@@ -185,8 +187,11 @@ fn a_links_refusal_is_said_by_when_it_was_kept_until_one_is_admitted() {
     let tern = record_of(&skiff, "tern");
     let at = tern["link"]["refused"]["at"].as_str().unwrap_or_default();
     let kept = at.parse().map(jiff::Timestamp::as_second);
+    // A store may date a refusal by a clock that reads a moment
+    // behind the one asked here, so the second before counts, as it
+    // does where the store's own cases date one.
     assert!(
-        kept.is_ok_and(|kept| (before..=after).contains(&kept)),
+        kept.is_ok_and(|kept| (before - 1..=after).contains(&kept)),
         "the last, kept from {before} to {after}, over the one before: {tern}"
     );
     assert!(

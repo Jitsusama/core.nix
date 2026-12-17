@@ -1,1 +1,1 @@
-{ "modules/quickshell" = 316; }
+{ "modules/quickshell" = 5; }

@@ -165,6 +165,7 @@ import {
 	waitKept,
 } from "./told.ts";
 import { STANDING_TOOL } from "./tool-words.ts";
+import { willWatch } from "./will.ts";
 
 /** The id of the entry a `branch` ends at, where it has one. */
 function leafOf(branch: readonly unknown[]): string | undefined {
@@ -259,6 +260,7 @@ export default function standingWidget(
 	 */
 	let readBefore: ReadingLine | undefined;
 	flowWatch(pi, reading, () => standing.waitingOn !== undefined);
+	willWatch(pi, reading, () => standing.waitingOn !== undefined);
 
 	/**
 	 * The session's own reading at a landing said at `now`, kept in its

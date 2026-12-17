@@ -21,11 +21,12 @@ import {
 import { queueFolder } from "../../../../lib/internal/priority/folder.ts";
 import {
 	queuedExec,
-	runsInWorld,
+	runsInCheckout,
 	WORLD_PUSH_TURN,
 } from "../../../../lib/internal/priority/queued-exec.ts";
 import { queueHeavyWork } from "../../../../lib/internal/priority/turn.ts";
 import "../../../../lib/internal/priority/unrooted-git.sh";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import { heldGit } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { at } from "../../../support/at.ts";
 
@@ -54,6 +55,7 @@ function keepQueue(holding = false): void {
 		session: "session-a",
 		room: () => (holding ? undefined : roomy),
 		cgroupFor: () => undefined,
+		told: () => BEFORE_TOLD,
 	});
 }
 
@@ -550,14 +552,16 @@ describe("World's push gate's turn", () => {
 });
 
 describe("a git run in a World tree", () => {
-	const home = "/home/someone";
+	const checkouts = ["/home/someone/world"];
 
 	it.each([
 		["World's own checkout", ["-C", "/home/someone/world", "push"]],
 		["a tree under it", ["-C", "/home/someone/world/trees/a", "push"]],
 		["a path that walks into it", ["-C", "/home/someone/x/../world/trees/a"]],
 	])("is read as World's for %s", (_, args) => {
-		expect(runsInWorld(args, home), "read as in World's tree").toBe(true);
+		expect(runsInCheckout(args, checkouts), "read as in World's tree").toBe(
+			true,
+		);
 	});
 
 	it.each([
@@ -566,6 +570,9 @@ describe("a git run in a World tree", () => {
 		["no folder", ["push", "origin"]],
 		["World's path given to something else", ["push", "/home/someone/world"]],
 	])("is not read as World's for %s", (_, args) => {
-		expect(runsInWorld(args, home), "read as outside World's tree").toBe(false);
+		expect(
+			runsInCheckout(args, checkouts),
+			"read as outside World's tree",
+		).toBe(false);
 	});
 });

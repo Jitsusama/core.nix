@@ -225,15 +225,17 @@ let
             "stop"
             "close"
             "talk"
+            "answer"
           ]
         );
         default = [ ];
         description = ''
           The acts a page may ask the feed's daemon to do to a session, named
-          by its address: each of these but talk as the steer of its name,
-          and talk as words said to it. The server writes each as a steer
-          from Joel (src/act.rs), so a feed naming any lets a page steer his
-          sessions as he does. Only a page on the acting name,
+          by its address: each of these but talk and answer as the steer
+          of its name, talk as words said to it, and answer as a pick of a
+          choice it offers, which the server asks of the feed `agents`. The
+          server writes each other as a steer from Joel (src/act.rs), so a
+          feed naming any lets a page steer his sessions as he does. Only a page on the acting name,
           http://${acting}:${toString port}, may ask one, since no document is
           served there; a page on any other name is refused, as is every
           act on a feed that names none.
@@ -534,6 +536,10 @@ in
       # server keeps a line of each asked. A command in a fence reads
       # neither the word nor that browser's own copy of it, which the
       # harness hides from one; no words can be said to a session yet.
+      # A cell that asks is answered by a pick of a choice it offers,
+      # which the server hands to the launcher's daemon, the feed
+      # `agents` below: it finds the want and keeps what bids on a change
+      # to a key of his own (modules/agents/src/wants.rs).
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
@@ -543,6 +549,7 @@ in
           "wake"
           "stop"
           "close"
+          "answer"
         ];
         kinds = {
           forage.fields = [
@@ -609,6 +616,11 @@ in
       to-do = {
         socket = "daemons/to-do.sock";
         kinds.look.fields = [ "look" ];
+      };
+      # The launcher's daemon, asked only for an answer: no page reads it.
+      agents = {
+        socket = "daemons/agents.sock";
+        kinds = { };
       };
     }
     // lib.optionalAttrs (roots != null) {

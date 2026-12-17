@@ -558,7 +558,12 @@ fn read_realms(
     measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
     measures.push(measures::mapped(exit, &out, fallback));
-    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
+    // A look laid on another machine never reaches this folder: it is on
+    // his list by its session's presence, which each realm's node names.
+    let looks = measures::with_carried(
+        looks(&state_home.join("pi/agentic-harness.pi/looks")),
+        &sessions,
+    );
     measures.push(measures::unasked(
         // The measure judges the last 3 days alone, so older files
         // aren't opened.
@@ -1969,7 +1974,7 @@ mod tests {
         assert_eq!(
             landed_by_session([("6EAC3DA6", note)], |a| a != "6EAC3DA6", quest_of),
             BTreeMap::from([("core.nix#6020".to_owned(), "ZINAWZ".to_owned())]),
-            "a merge's rounds went to a session that has ended rather than its quest"
+            "a merge's rounds went to a session that has ended rather than its hypha"
         );
     }
 

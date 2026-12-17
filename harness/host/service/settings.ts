@@ -28,6 +28,11 @@ import {
 	type ConfigLoadResult,
 	loadPackageConfig,
 } from "../../lib/internal/config/loader.ts";
+import {
+	HOST_SECTION,
+	keyVariablesIn,
+	OWN_PREFIX,
+} from "../../lib/internal/gateway-key-variables.ts";
 import { packageConfigPath } from "../../lib/internal/paths.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { namesACredential } from "../../lib/internal/secrets/secrets.ts";
@@ -40,16 +45,13 @@ import {
 	settledTokenCommand,
 	whyNoTokenCommand,
 } from "../../lib/internal/workplace/token-command.ts";
-import { keyVariablesOf, OWN_KEY_VARIABLE } from "../engine/budget-keys.ts";
+import { keyVariablesOf } from "../engine/budget-keys.ts";
 import {
 	type GatewayKey,
 	gatewayKey,
 	NO_TOKEN_COMMAND,
 	type ToldCommand,
 } from "./gateway-key.ts";
-
-/** The config file's section the host reads. */
-export const HOST_SECTION = "host";
 
 /** What the host's section sets. */
 export interface HostSettings {
@@ -75,9 +77,6 @@ const DEFAULTS: HostSettings = { collectWhenQuiet: true, keyVariables: [] };
 /** A name a shell would take for a variable. */
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** What the harness's own variables start with, which no launcher's may. */
-const OWN_PREFIX = "PI_";
-
 /** Variables every command leans on, which the host must never write over. */
 const LEANT_ON: ReadonlySet<string> = new Set(["PATH", "HOME"]);
 
@@ -86,47 +85,6 @@ interface SectionRead {
 	readonly settings: HostSettings;
 	/** Each refusal, as the words that follow "The host section of FILE". */
 	readonly refused: readonly string[];
-}
-
-/**
- * Why `name` can't be a variable the gateway key goes under, or nothing
- * where it can. The key is written under each such name in every
- * conversation, request and subagent, so one the harness gives another
- * meaning is refused, and so is one whose name doesn't say it holds a
- * credential, since the scrubber judges a credential by its name.
- */
-function keyRefusal(name: string): string | undefined {
-	if (!VARIABLE_NAME.test(name)) return "isn't a variable's name";
-	if (name.startsWith(OWN_PREFIX))
-		return "is one of the harness's own variables";
-	if (!namesACredential(name))
-		return "doesn't say by its name that it holds a credential (as one ending _KEY or TOKEN does), so its value would go unscrubbed from what a command prints";
-	return undefined;
-}
-
-/** The key variables `value` names that the host can take, in their order, each once. */
-function keyVariablesIn(value: unknown, refused: string[]): readonly string[] {
-	if (value === undefined) return DEFAULTS.keyVariables;
-	if (!Array.isArray(value)) {
-		refused.push("has a keyVariables that isn't a list of variables' names");
-		return DEFAULTS.keyVariables;
-	}
-	const taken: string[] = [];
-	for (const [at, name] of value.entries()) {
-		// The harness's own is a key variable whatever is named.
-		if (name === OWN_KEY_VARIABLE) continue;
-		const why =
-			typeof name === "string" ? keyRefusal(name) : "isn't a variable's name";
-		// Said by its place and never quoted: a key pasted where a name
-		// goes would be written whole into the host's journal.
-		if (why !== undefined)
-			refused.push(
-				`names, as entry ${at + 1} of keyVariables, one that ${why}`,
-			);
-		else if (typeof name === "string" && !taken.includes(name))
-			taken.push(name);
-	}
-	return taken;
 }
 
 /**
@@ -305,7 +263,7 @@ export function keyFailedLate(path: string, why: string): string {
 export function keyGaveNone(path: string, why: string, late: boolean): string {
 	const next = late
 		? `The host started told none, so it reads ${path} again at its next request, and a command named wrongly is mended there with no restart`
-		: `The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host`;
+		: "The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host";
 	return `The launcher's command ${path} names gave no key at a request: ${why}. ${next}. This is said once for each command, until it prints a key.`;
 }
 

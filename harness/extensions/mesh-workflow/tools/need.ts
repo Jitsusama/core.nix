@@ -69,14 +69,6 @@ import { recallForNeed } from "./recall.ts";
 import type { SendDetails, SendParams } from "./send.ts";
 
 /**
- * Said of a need lost where it was routed at a worker machine's door:
- * that door lists only the ties its own machine's messages make, so
- * "no cell within three ties" there is not the realm's whole answer.
- */
-const LOOKED_AT_A_DOOR =
-	" It was looked for at this machine's node, which holds only the ties this machine's messages make, so a cell tied to this one elsewhere may work on it.";
-
-/**
  * What a sent need's answer says of a cell found by shared words that
  * turns out not to work on it, so its asker doesn't send it again.
  */
@@ -101,7 +93,7 @@ export const NEED_TAKES = {
 
 /** What every need's answer says, since a fit is no owner. */
 export const NEED_GRANTS_NOTHING =
-	"A need finds who works on something; a yes, ruling or grant still comes only from the person or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address.";
+	"A need finds who works on something; a yes, ruling or grant still comes only from the person or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address.";
 
 /**
  * What a lost need's refusal says to do when the asker can't name who it
@@ -110,7 +102,7 @@ export const NEED_GRANTS_NOTHING =
  * wherever the asker sits, and never a cell above it.
  */
 export const FIND_WHO_OWNS_IT =
-	"Not knowing who, find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
+	"Not knowing who, find the owner in mesh_groups, which names what each peer works on and its own hypha, and ask it by address.";
 
 /**
  * What a refused need's answer says of it beside what a send's does:
@@ -329,7 +321,7 @@ export async function needRead(
 				? "Name another peer it is for by address."
 				: "Name the peers it is for by address.";
 		return refused(
-			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place. ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
 			true,
 		);
 	}

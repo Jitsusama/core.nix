@@ -156,8 +156,22 @@ export function heardAs(one: Message): Message {
 	return { ...one, hosted: true };
 }
 
+/** How long a link opened here first waits to open a dropped connection again. */
+export const RETRY_MS = 10;
+
 /** How far apart a link opened here says its leases. */
 export const LEASES_SPACED_MS = 40;
+
+/**
+ * How long a link opened here lets its node stay out of reach before it
+ * tells its session: no time at all, unless a test says one.
+ */
+let unreachedGraceMs = 0;
+
+/** Has the next link opened here tell a node out of reach only after `ms`. */
+export function tellsUnreachedAfter(ms: number): void {
+	unreachedGraceMs = ms;
+}
 
 /** How long after a list's first refusal a link opened here tries again. */
 export const LEASES_AGAIN_MS = 30;
@@ -208,7 +222,8 @@ export function linked(
 		reachedAgain: () => {
 			session.reachedAgain += 1;
 		},
-		retryMs: 10,
+		retryMs: RETRY_MS,
+		unreachedGraceMs,
 		...(mostLine === undefined ? {} : { mostLine }),
 		...(leases
 			? {
@@ -247,6 +262,7 @@ export function useStandInNode(): void {
 			join(process.env[SOCKET_ROOT] ?? tmpdir(), "worker-link-"),
 		);
 		path = join(dir, "worker.sock");
+		unreachedGraceMs = 0;
 	});
 	afterEach(async () => {
 		link?.close();

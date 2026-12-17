@@ -1,0 +1,7 @@
+{
+	"name": "ABOUT_MOST_WORDS",
+	"where": "lib/mesh/need-start.ts",
+	"number": 12,
+	"unit": "words",
+	"why": "The most words of what a need is about that its cell is told, as routing keeps a need's words."
+}

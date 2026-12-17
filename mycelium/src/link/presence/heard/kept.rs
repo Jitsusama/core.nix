@@ -155,7 +155,11 @@ impl<S: Store> End<S> {
     /// its worker's node gone longer than a session it leaves unnamed
     /// is held. The rows are read only for a worker's word of a hold
     /// that is an address, since each presence kept moves them and
-    /// the next ask reads them anew.
+    /// the next ask reads them anew. The session's own row is asked
+    /// first, and where every session lives is worked out only for
+    /// a word that row doesn't bear out: a working lane says its
+    /// presence again every few seconds, and that is built anew of
+    /// each reading.
     pub(in crate::link) fn starter_kept(
         &mut self,
         session: &str,
@@ -167,8 +171,8 @@ impl<S: Store> End<S> {
             return Some(by);
         }
         let reading = self.store.reading();
-        let known = usable::known(&reading, now());
-        if !known.shown_off(&by, &self.other) || names_already(&reading, session, &self.other, &by)
+        if names_already(&reading, session, &self.other, &by)
+            || !usable::known(&reading, now()).shown_off(&by, &self.other)
         {
             return Some(by);
         }

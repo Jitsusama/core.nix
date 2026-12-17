@@ -3,8 +3,9 @@
     {
       "id": "agents:task",
       "in": "agents",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "once": ["Quest"],
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "id": "agents:to-reopen",
@@ -146,6 +147,9 @@
         "void": "the void",
         "letGo": "{who} let it go",
         "gone": "{who} ended",
+        "unheld": "no cell has it yet",
+        "unstarted": "no cell started for it: {why}",
+        "unsaid": "nothing came back from sending it, so it may not have gone: look here again before saying it twice",
         "has": "{who} has it",
         "tookUp": "{who} took it up",
         "began": "{who} began from it",
@@ -180,6 +184,7 @@
         "startWhereNone": "starts nothing: {place} names no one repository or zone listed",
         "startWhereUnsaid": "starts nothing: no repository or zone was picked",
         "starting": "starting a cell of your own",
+        "startingAs": "{who} is starting for it",
         "startBusy": "one start at a time: the last is still starting",
         "startUnplaced": "say which repository: right after the cell, as in //zone, over a session's window, or after a start from Start New Work",
         "startUnknown": "{place} isn't listed to start in; Start New Work lists what is",
@@ -315,12 +320,13 @@
     {
       "id": "agents:start",
       "in": "agents",
-      "name": "On a Quest",
+      "name": "On a Hypha",
       "words": ["start a session"],
+      "also": "quest",
       "verb": "more",
       "glyph": "agent",
       "tells": {
-        "holding": "A new session, in one of the quests still open."
+        "holding": "A new session, in one of the hyphae still open."
       }
     },
     {
@@ -331,7 +337,7 @@
       "glyph": "agent",
       "also": "cell sprout quest link new work begin",
       "tells": {
-        "holding": "New work from a link or a few words, as a quest of its own. Its window opens for you as soon as its session is up."
+        "holding": "New work from a link or a few words, as a hypha of its own. Its window opens for you as soon as its session is up."
       },
       "said": {
         "starting": "starting",
@@ -532,7 +538,7 @@
         "onMachines": "on {count} machines",
         "shape:ties": "working together",
         "shape:repository": "repository",
-        "shape:quest": "quest",
+        "shape:quest": "hypha",
         "shape:tree": "tree",
         "shape:file": "file",
         "shape:group": "group",
@@ -556,7 +562,8 @@
     {
       "id": "agents:quests",
       "in": "agents",
-      "name": "Quests"
+      "once": ["Quests"],
+      "name": "Hyphae"
     },
     {
       "id": "agents:groups",
@@ -748,7 +755,8 @@
         "eyebrow": "on {realm} \u00b7 cells",
         "toFind": "{count} more \u00b7 type to find",
         "toReopen": "{count} to reopen",
-        "lastAsked": "last asked: {ask}"
+        "lastAsked": "last asked: {ask}",
+        "writtenTo": "written to {time} \u00b7 waiting for its reply"
       }
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },
@@ -964,6 +972,10 @@
     { "id": "agents:this-turn", "in": "agents", "name": "This Turn" },
     { "id": "agents:since", "in": "agents", "name": "Since" },
     { "id": "agents:last-spoke", "in": "agents", "name": "Last Spoke" },
+    { "id": "agents:ask-led-to", "in": "agents", "name": "Led to It" },
+    { "id": "agents:ask-options", "in": "agents", "name": "Options" },
+    { "id": "agents:ask-choice", "in": "agents", "name": "Its Choice" },
+    { "id": "agents:ask-holds-up", "in": "agents", "name": "Holds Up" },
     { "id": "agents:mission", "in": "agents", "name": "Mission" },
     { "id": "agents:plan", "in": "agents", "name": "Plan", "term": "Agents/plan" },
     { "id": "agents:tree", "in": "agents", "name": "Tree" },
@@ -973,7 +985,7 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
-    { "id": "agents:quest-id", "in": "agents", "name": "Quest Id" },
+    { "id": "agents:quest-id", "in": "agents", "name": "Hypha Id", "also": "quest id" },
     {
       "id": "agents:delivered",
       "in": "agents",

@@ -31,7 +31,7 @@ const HOME = `${QUEST} is shared here already, so nothing changes; kestrel, the 
 /** A program from before a room could ask, sharing with nobody. */
 const ITSELF = `${QUEST} is shared, with 3 files; each link carries it from its next look`;
 
-const AGAIN = ` \`mycelium share ${QUEST}\` asks again; where it answers the same, a send to need about the quest share (mesh_send to: need, about: "quest share") finds who holds it.`;
+const AGAIN = ` \`mycelium share ${QUEST}\` asks again; where it answers the same, a send to need about the hypha share (mesh_send to: need, about: "hypha share") finds who holds it.`;
 
 /** Stands in for mycelium with one answer, keeping what was run. */
 function node(answer: ExecResult | Error): { ran: string[][]; asking: Exec } {
@@ -72,7 +72,7 @@ const LOOK: Look = {
 };
 
 describe("what a look's session asks of its node", () => {
-	it("asks the share of the quest that keeps the file, by its id and nothing else", async () => {
+	it("asks the share of the hypha that keeps the file, by its id and nothing else", async () => {
 		const { ran, asking } = node(printed(HOME));
 
 		await sharedSaid(COPY, { env: ROOM, asking });
@@ -100,7 +100,7 @@ describe("what a look's session asks of its node", () => {
 		expect(ran).toEqual([]);
 	});
 
-	it("asks nothing for a look whose file is kept in no quest's record", async () => {
+	it("asks nothing for a look whose file is kept in no hypha's record", async () => {
 		const { ran, asking } = node(printed(HOME));
 
 		const said = await sharedSaid(undefined, { env: ROOM, asking });
@@ -109,7 +109,7 @@ describe("what a look's session asks of its node", () => {
 		expect(ran).toEqual([]);
 	});
 
-	it("asks nothing of a quest whose id is not a quest's, since it goes to a command", async () => {
+	it("asks nothing of a hypha whose id is not a hypha's, since it goes to a command", async () => {
 		const { ran, asking } = node(printed(HOME));
 
 		const flag = await sharedSaid(
@@ -129,7 +129,7 @@ describe("what a look's session asks of its node", () => {
 	});
 });
 
-describe("what a look's session is told of its quest's share", () => {
+describe("what a look's session is told of its hypha's share", () => {
 	it("says the node's own words where the machine that made the room takes it up", async () => {
 		const said = await sharedSaid(COPY, {
 			env: ROOM,
@@ -137,7 +137,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Asked now, this room's node says that quest is shared with the machine that made the room: "${HOME}".`,
+			` Asked now, this room's node says that hypha is shared with the machine that made the room: "${HOME}".`,
 		);
 	});
 
@@ -154,10 +154,10 @@ describe("what a look's session is told of its quest's share", () => {
 			});
 
 			expect(home).toBe(
-				` Asked now, this room's node says that quest is shared with the machine that made the room: "${HOME}".`,
+				` Asked now, this room's node says that hypha is shared with the machine that made the room: "${HOME}".`,
 			);
 			expect(itself).toBe(
-				` Asked now, this room's node answered "${ITSELF}", which does not say the machine that made the room holds that quest.${AGAIN}`,
+				` Asked now, this room's node answered "${ITSELF}", which does not say the machine that made the room holds that hypha.${AGAIN}`,
 			);
 		},
 	);
@@ -169,18 +169,18 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Asked now, this room's node answered "${ABOVE}", which does not say the machine that made the room holds that quest.${AGAIN}`,
+			` Asked now, this room's node answered "${ABOVE}", which does not say the machine that made the room holds that hypha.${AGAIN}`,
 		);
 	});
 
-	it("says the file will not open where the quest is shared only as one above another", async () => {
+	it("says the file will not open where the hypha is shared only as one above another", async () => {
 		const said = await sharedSaid(COPY, {
 			env: ROOM,
 			...node(printed(ABOVE, "above")),
 		});
 
 		expect(said).toBe(
-			` Asked now, this machine's node says that quest is shared only as a quest above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Send as a finding to need (mesh_send to: need, about: quest share) that ${QUEST} is shared on this machine only as a quest above another. The node's words: "${ABOVE}".`,
+			` Asked now, this machine's node says that hypha is shared only as a hypha above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Send as a finding to need (mesh_send to: need, about: hypha share) that ${QUEST} is shared on this machine only as a hypha above another. The node's words: "${ABOVE}".`,
 		);
 	});
 
@@ -191,7 +191,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Asked now, this room's node answered "${ITSELF}", which does not say the machine that made the room holds that quest.${AGAIN}`,
+			` Asked now, this room's node answered "${ITSELF}", which does not say the machine that made the room holds that hypha.${AGAIN}`,
 		);
 	});
 
@@ -202,7 +202,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Whether that quest is shared with the person's machine is not known: the ask came back refused: "no such quest here".${AGAIN}`,
+			` Whether that hypha is shared with the person's machine is not known: the ask came back refused: "no such quest here".${AGAIN}`,
 		);
 	});
 
@@ -213,7 +213,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Whether that quest is shared with the person's machine is not known: this room's node gave no answer in 10 s.${AGAIN}`,
+			` Whether that hypha is shared with the person's machine is not known: this room's node gave no answer in 10 s.${AGAIN}`,
 		);
 	});
 
@@ -224,7 +224,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Whether that quest is shared with the person's machine is not known: the node's answer could not be read.${AGAIN}`,
+			` Whether that hypha is shared with the person's machine is not known: the node's answer could not be read.${AGAIN}`,
 		);
 	});
 
@@ -239,7 +239,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Whether that quest is shared with the person's machine is not known: this room's mycelium is from before a session could ask its node. A send to need about the quest share (mesh_send to: need, about: "quest share") finds who holds it.`,
+			` Whether that hypha is shared with the person's machine is not known: this room's mycelium is from before a session could ask its node. A send to need about the hypha share (mesh_send to: need, about: "hypha share") finds who holds it.`,
 		);
 	});
 
@@ -250,7 +250,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Whether that quest is shared with the person's machine is not known: the ask came back refused: "spawn mycelium ENOENT".${AGAIN}`,
+			` Whether that hypha is shared with the person's machine is not known: the ask came back refused: "spawn mycelium ENOENT".${AGAIN}`,
 		);
 	});
 
@@ -264,7 +264,7 @@ describe("what a look's session is told of its quest's share", () => {
 	});
 });
 
-describe("a look raised with its quest's share", () => {
+describe("a look raised with its hypha's share", () => {
 	it("raises first, tells where the file is kept, then asks, and says both", async () => {
 		const order: string[] = [];
 		const asking: Exec = async () => {
@@ -292,7 +292,7 @@ describe("a look raised with its quest's share", () => {
 
 		expect(order).toEqual(["raised", "kept", "asked"]);
 		expect(said).toBe(
-			`It is on their list. Asked now, this room's node says that quest is shared with the machine that made the room: "${HOME}".`,
+			`It is on their list. Asked now, this room's node says that hypha is shared with the machine that made the room: "${HOME}".`,
 		);
 	});
 
@@ -313,7 +313,7 @@ describe("a look raised with its quest's share", () => {
 		expect(ran).toEqual([]);
 	});
 
-	it("asks of the quest that keeps the file, which need not be the session's own", async () => {
+	it("asks of the hypha that keeps the file, which need not be the session's own", async () => {
 		const { ran, asking } = node(printed(HOME));
 
 		await raisedShared(

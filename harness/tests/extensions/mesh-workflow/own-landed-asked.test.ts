@@ -13,7 +13,10 @@ import {
 	askAboutOwnChanges,
 	askAboutThisQuests,
 	type OwnAsk,
+	SHARE_EVERY_MS,
+	shareThisQuests,
 } from "../../../extensions/mesh-workflow/peer/own-landed.ts";
+import { sharedChangesFrom } from "../../../lib/internal/carry/shared-changes.ts";
 import { ASK_EVERY_MS } from "../../../lib/mesh/looks/github.ts";
 import type { HostedOf } from "../../../lib/mesh/looks/own-asked.ts";
 import {
@@ -34,6 +37,11 @@ import {
 	pullsHost,
 	type PullState as State,
 } from "../../lib/mesh/support/pulls-host.ts";
+import {
+	fileFrom,
+	mergedOnTrunk,
+	questHeld,
+} from "../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-08T12:00:00Z");
@@ -367,6 +375,7 @@ describe("asking about the quest a session is on", () => {
 		>[0]["pi"],
 		paths: {
 			sessions,
+			quests: join(dir, "quests"),
 			...(over.looks === "" ? { looks } : {}),
 		} as Parameters<typeof askAboutThisQuests>[0]["paths"],
 		ownAsks: undefined as Map<string, { again: boolean }> | undefined,
@@ -406,6 +415,68 @@ describe("asking about the quest a session is on", () => {
 		askAboutThisQuests(mesh(), "never-seen", false, held);
 
 		expect(asks).toEqual([]);
+	});
+
+	/** What osprey reads this machine wrote beside `quest`'s record. */
+	const saidHere = (quest: string, at = Date.now()) =>
+		sharedChangesFrom(join(dir, "quests", quest), quest, "osprey", at).from.map(
+			(one) => one.changes.map((change) => change.url).sort(),
+		);
+
+	// Home knew what a quest's sessions on another machine spent and
+	// nothing of what they merged: 45 of 585 rows whole, 16 December.
+	it("shares the quest's changes with its other machines as an ask ends", async () => {
+		const questDir = questHeld(join(dir, "quests"), QUEST);
+		keepProposed(ownChangesBeside(looks), QUEST, [pull(1)]);
+		fileFrom(
+			questDir,
+			QUEST,
+			"osprey",
+			[{ url: pull(2), stands: mergedOnTrunk(NOON) }],
+			{ written: NOON },
+		);
+		onQuest("one", QUEST);
+
+		askAboutThisQuests(mesh(), "one", false, held);
+		asks[0]?.end();
+		await settle();
+
+		expect([
+			saidHere(QUEST),
+			ownChanges(ownChangesBeside(looks), QUEST)
+				.map((one) => [one.url, one.stands?.state])
+				.sort(),
+		]).toEqual([
+			[[pull(1)]],
+			[
+				[pull(1), undefined],
+				[pull(2), "merged"],
+			],
+		]);
+	});
+
+	it("shares a quest once in five minutes, at once when asked to, and again once five have passed", () => {
+		const other = "QEST-20261201-DEF456";
+		questHeld(join(dir, "quests"), other);
+		const kept = ownChangesBeside(looks);
+		const now = Date.now();
+		keepProposed(kept, other, [pull(1)]);
+		shareThisQuests(mesh(), other, false, now);
+
+		keepProposed(kept, other, [pull(2)]);
+		shareThisQuests(mesh(), other, false, now + SHARE_EVERY_MS - 1);
+		const within = saidHere(other);
+		shareThisQuests(mesh(), other, true, now + SHARE_EVERY_MS - 1);
+		const atOnce = saidHere(other);
+		keepProposed(kept, other, [pull(3)]);
+		const later = now + 2 * SHARE_EVERY_MS - 1;
+		shareThisQuests(mesh(), other, false, later);
+
+		expect([within, atOnce, saidHere(other, later)]).toEqual([
+			[[pull(1)]],
+			[[pull(1), pull(2)]],
+			[[pull(1), pull(2), pull(3)]],
+		]);
 	});
 
 	// Every landing with a page began a whole ask of its own, however

@@ -13,7 +13,13 @@
  *   gone, the home's secrets hidden. Either layer alone refuses the
  *   person's sockets on a current kernel; both stand, so an older
  *   kernel's Landlock that let a connect through still finds nothing
- *   there.
+ *   there. What it runs is told `PI_SANDBOX=strict`, whatever its
+ *   starter named: a node may start a whole pi inside, whose mesh
+ *   reaches its node by the worker socket the run is let through to,
+ *   and on 16 December 2026 a command of such a pi on a cloud machine
+ *   connected to that socket too. Told so, the pi fences each command
+ *   once more, by landrun alone (`sandbox.ts`'s `wrapFor`), shut from
+ *   that socket.
  *
  * On a Mac, both are a sandbox-exec profile read from the same mounts
  * (`fence-seatbelt.ts`): strict also keeps the home folder read-only
@@ -64,6 +70,7 @@ import { strictHomeReads, strictRules } from "../sandbox/strict-rules.ts";
 import { real, worktreeRepository } from "../sandbox/tree-git.ts";
 import { onDisk, unfencedFolder } from "../sandbox/unfenced-folder.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
+import type { NestProgram } from "../workplace/nest-programs.ts";
 import { type FencePlace, fenceArgs, fenceRefusesWrite } from "./fence.ts";
 import { BWRAP_MOST_ARGS, bwrapArgsFile } from "./fence-args-file.ts";
 import {
@@ -75,6 +82,7 @@ import { ARGS_FD } from "./fence-command.ts";
 import { keptConfigHome } from "./fence-config-home.ts";
 import type { Disk } from "./fence-disk.ts";
 import { dockerHoldsCredentials } from "./fence-docker.ts";
+import { gatewayKeyVariables } from "./fence-gateway-key.ts";
 import { offloadHidden } from "./fence-grant-folder.ts";
 import {
 	hiddenHome,
@@ -182,8 +190,8 @@ It exits with the command's status, 126 when it refuses
 to run, saying why, and 2 when asked wrongly.
 
 Inside a strict fence on a machine whose grants file
-says "nest": true, nest runs tec, or a test partition's
-bin/run, as Nix built them, outside the fence's
+says "nest": true, nest runs a program the machine's
+config names, as Nix built it, outside the fence's
 Landlock, so it can lay a sandbox of its own. It
 refuses, with 126, any other program, and anywhere
 the fence lays no nest.
@@ -356,12 +364,13 @@ export interface FenceRunPlace {
 	 */
 	readonly nodeFolders?: () => NodeFolders;
 	/**
-	 * Where the nest journals its runs, where its programs must lie and
-	 * what it hides, its own unless given (`fence-nest.ts`).
+	 * Where the nest journals its runs, where its programs must lie, which
+	 * it runs and what it hides, its own unless given (`fence-nest.ts`).
 	 */
 	readonly nest?: {
 		readonly journal?: string;
 		readonly store?: string;
+		readonly programs?: readonly NestProgram[];
 		readonly hide?: readonly string[];
 		readonly standing?: (path: string) => "folder" | "other" | undefined;
 	};
@@ -433,6 +442,7 @@ export function fenceRunText(
 			treesRoot,
 			tree: away.tree,
 			hides,
+			keys: machine.keyVariables,
 		});
 	}
 	// fence-child.ts hands the text to bash in a variable, never as its
@@ -456,8 +466,6 @@ export function fenceRunText(
 	const unmade = makeSandboxFolders(home, env);
 	if (unmade) return { refused: unmade };
 	const runtimeDir = fenceRuntimeDir(env);
-	const workerSocket = fencedWorkerSocket(env, sandbox.workerSockets);
-	const worker = workerSocket ? { workerSocket } : {};
 	const inboxes = steerInboxes(env);
 	const steer = inboxes ? { steerInboxes: inboxes } : {};
 	// Kept in a strict run's root too, whose folder may hold it; a
@@ -475,8 +483,16 @@ export function fenceRunText(
 	const grants = (sandbox.grants ?? machineGrants)(
 		grantPlace(home, runtimeDir),
 	);
+	// Where the grants close the network the node's socket is closed
+	// too, since it leads to the mesh and every machine on it.
+	const workerSocket =
+		grants.network === false
+			? undefined
+			: fencedWorkerSocket(env, sandbox.workerSockets);
+	const worker = workerSocket ? { workerSocket } : {};
 	// A run that took a door to Nix shows its nested programs that door.
 	const nest = layNest(grants, runtimeDir, {
+		home,
 		...place.nest,
 		...(nixAgents ? { nixDoor: nixAgents } : {}),
 	});
@@ -497,7 +513,16 @@ export function fenceRunText(
 			...(nest ? [nest.rule] : []),
 		],
 		sandbox.landrun,
-		{ ...workerSocketPassed(workerSocket), ...nest?.passed },
+		{
+			...workerSocketPassed(workerSocket),
+			...nest?.passed,
+			// A pi started inside lays the strict profile round each command
+			// it runs once more, which is let through to no worker socket:
+			// the pi asks its node, a command it runs asks nothing.
+			[SANDBOX_VARIABLE]: STRICT,
+		},
+		// The root laid below is given a network of its own.
+		grants.network === false ? { by: "root" } : undefined,
 	);
 	const inner = nest ? nest.served(landlocked) : landlocked;
 	const offload = offloadHidden(home);
@@ -524,6 +549,9 @@ export function fenceRunText(
 			place.disk,
 		),
 		...(nest?.hidden ?? []),
+		// Where the machine's grants close the network, a namespace with
+		// nothing in it, since Landlock refuses TCP alone.
+		...(grants.network === false ? ["--unshare-net"] : []),
 	];
 	const made = strictText(sandbox.bwrap, root, inner, command, {
 		home,
@@ -701,6 +729,8 @@ function macFenceText(
 		readonly tree: string | undefined;
 		/** What the fence hides in the home, the machine's own rows with it. */
 		readonly hides: readonly string[];
+		/** The key variables the same reading of the machine's config told. */
+		readonly keys: readonly string[] | undefined;
 	},
 ): FenceRunMade {
 	const { treesRoot, tree, hides } = laid;
@@ -870,6 +900,8 @@ function macFenceText(
 			].join("; "),
 			profile,
 			sandboxExec,
+			// The agent fence alone: strict here hands on what it did.
+			ask.kind === STRICT ? undefined : gatewayKeyVariables(home, laid.keys),
 		),
 	};
 }

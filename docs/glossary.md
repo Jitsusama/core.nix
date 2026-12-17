@@ -55,7 +55,8 @@ beside Processor, Memory and Heat, and Mail and Calendar are places inside
 Programs. Security, which the others lean on, has one place, Passwords, on a
 machine with a password manager. The Library and Checks, which are core.nix's
 own, are never places, and nor is Omnipotus, the whole's own name, whose
-words are the `omni` command's.
+words are the `omni` command's, nor Trials, whose words are the `trial`
+command's.
 
 - **People reaches across Programs**: a person is found in mail, meetings,
   calls and chat at once, each program a source of people.
@@ -110,27 +111,23 @@ says; inside a part, each context below keeps its own words.
 A cell's actions are what a fungal cell does: new is germination, pause is
 dormancy, resume regrowth, move dispersal (today's carry), fork a hyphal tip
 branching in two, and end autolysis, what the cell held returning to its
-work. Eight words inside the parts are chosen and wait on the code that
-says them, moving into Agents' table as the launcher, the quest tool and
-the node take them up:
+work. Hypha and ramus are Agents' words, since the hypha tool says them
+(16 December 2026). A hypha's fields still to come are what it seeks (the
+needs it has out and its next open item), what it offers and its reach
+(the machines and networks its cells are on); it is to replace forage
+too. A hypha that came up beside another becomes a hypha tied to it once
+ties are kept, and until then the tool says it as an anastomosis. `omni
+hypha` answers to quest too, since the launcher still says quest. Six
+more words inside the parts are chosen and wait on the code that says
+them, moving into Agents' table as the launcher and the node take them
+up:
 
-- **hypha**, replacing quest and forage: one thread of fungal growth, for
-  a piece of Joel's work with its purpose, its documents, its journey and
-  every cell that has worked on it. Its fields are its purpose, what it
-  seeks (the needs it has out and its next open item), what it offers and
-  its reach (the machines and networks its cells are on). A sidequest
-  becomes a hypha tied to the one it came up beside. A hypha takes new,
-  end once it has landed, and drop. `omni hypha` lists the hyphae the
-  node holds, shows one and starts one, and answers to quest too, since
-  the launcher and the quest tool still say quest.
-- **ramus**, replacing subquest: a branch, for a hypha that is part of
-  another's work.
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
   of the flumen, such as the launcher's or Joel's asks.
 - **tie**: what joins two cells, by its cause: talk between them, a tree
   or a file they share, one starting the other, a need one answers or a
   change one reviews; a link joins machines. A network then becomes the
-  cells working with each other now, across quests, joined by their ties
+  cells working with each other now, across hyphae, joined by their ties
   and named by what most of them share.
 - **spore**: what a cell germinates from, as a new cell's brief or the
   bundle a moved cell travels as and regrows from; today's carry bundle
@@ -143,8 +140,8 @@ the node take them up:
   sealing a hypha; a cell ended this way leaves a necromass saying it
   was ended by tending.
 
-Until then quest, subquest, sidequest and forage stay Agents' words, and
-a network keeps the meaning Agents' table gives it.
+Until then forage stays Agents' word beside hypha, and a network keeps
+the meaning Agents' table gives it.
 
 ## Agents
 
@@ -154,12 +151,12 @@ Machines, AI Spend, Footprint, Health, Landed and Start New Work. A
 network, a machine and a cell each have a page of the same parts, only
 those it has, and no cell stands under another. Cells lists the ones that
 need Joel, his favourites and the ones he was with lately, then a count
-for each way a cell stands; typing finds any other. Quests, Runs and the
+for each way a cell stands; typing finds any other. Hyphae, Runs and the
 Queue are found from the cell, the spend or the check they belong to, and
 by typing; Budgets and Spec, how the agents deliver against the bars Joel
 set, are checks of Health. A cell can be gone to, talked to, peeked at,
 mapped, paused, resumed, woken, carried home, stopped and closed, and an
-ended one reopened from Cells' Ended; a quest can start a session,
+ended one reopened from Cells' Ended; a hypha can start a session,
 orchestrate, go first in the queue and conclude. A cell once said to be
 working is moving, one listening is quiet and one parked is dormant. The
 trees, checkouts and changes agents work in are [Code](#code)'s words.
@@ -169,29 +166,30 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | agent | a model working for Joel, as a session or a subagent; For You's Agents holds what they raise | AI, assistant, bot, agents asking | `for-you:kind:agent` |
 | sandbox | the fence around a command an agent runs: what it may read, write, reach and be told | | `PI_SANDBOX`, landrun |
 | broker | a program outside the sandbox holding a credential or a door the sandbox shuts, which hands what's inside only a short-lived or narrow part of it | | `github-broker`, `gcloud-broker`, `jobs-broker` |
-| quest | a piece of Joel's work, with its own folder, README and documents, and at most one live cell at a time; work with an aim of its own beside it is a subquest or sidequest, with a cell of its own | task, project, todo | `QEST-` ids, the `quest` tool |
-| short name | a quest's name in two or three words, on its windows and in the launcher | | `short:` |
-| subquest | a quest that is part of another's work | | `kind: subquest` |
-| sidequest | a quest that came up beside another, not part of it | | `kind: sidequest` |
-| plan | a quest's document for building something, through think, draft and build | | `PLAN-` ids |
-| research | a quest's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
-| brief | a quest's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
-| report | a quest's document on what happened, its outcomes and lessons | | |
+| hypha | one thread of the mycelium: a piece of Joel's work, with its purpose, its own folder, README and documents, its journey and every cell that has worked on it, and at most one live cell at a time; work with an aim of its own beside it is a ramus or an anastomosis, with a cell of its own | quest, task, project, todo | the `hypha` tool, `omni hypha`, `QEST-` ids, `kind: quest` |
+| short name | a hypha's name in two or three words, on its windows and in the launcher | | `short:` |
+| ramus | a hypha that is part of another's work, branching from its leading hypha | subquest | `kind: subquest` |
+| anastomosis | a hypha that came up beside another, not part of it, fused to it as two hyphae fuse; the hypha tool's word for it until a tie says the same | sidequest | `kind: sidequest` |
+| leading hypha | the hypha a ramus branches from | parent quest | `parent:`, the hypha tool's `leading` |
+| plan | a hypha's document for building something: foraged for, colonised, then fruited | | `PLAN-` ids; stages `think`, `draft`, `build` |
+| research | a hypha's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
+| brief | a hypha's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
+| report | a hypha's document on what happened, its outcomes and lessons | | |
 | landing | what a session finished and handed Joel: a merged change, a built plan or a hand-off, at its ref, with a line saying what to try | fruiting body | presence `landings` |
 | Landed | the group of landings in Agents, named for its state as Unread and Recent are | | `agents:landed` |
 | read | a landing Joel has seen, by its drawer or Return, which leaves For You for its History, as mail he has opened is read | | `agents:landed`'s mark |
 | approval | a review a session approved on a change for Joel, said as a landing of its own so he sees it was made and can take it back | | a landing's `approval` |
 | bidding | what Joel bids of a post in his name on a change: post, it goes; show, the review is done whole and held for one press of his; decline, not this one, which takes an earlier one back too. The node keeps one for each change, and only of a press at a surface it proves | permission, consent | `"Bid"`, the `bidding` kind |
 | withdraw | taking back an approval: asked of the session that made it, which dismisses the review on its host and says how that went; the launcher takes the session's word for it and says so | | `agents:landed`'s act, `:withdraw` |
-| Journey | a quest's dated log of what happened | | `quest journal` |
-| open-quests list | what every quest that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each quest's id, title, active sessions and unticked lines, and no other word of its documents; beside them, each quest that ended in the last three weeks with when it ended and the lines it left unticked; with it, what the person said these last three days to sessions on open quests listed with their lines, as the harness records it, and when and to which session he said a line where no quest was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
-| open-work record | what of the open-quests list no live cell holds, written after each list and again at forty past the hour by a machine that runs a node, from that list and what each of its realms' nodes says of its cells: open quests with lines left and no cell up to take a turn, by how they are marked; what ended quests left that no word settles; what the person said these last days to a quest nobody holds now; quests their owner put down, apart; and quests still marked open with nothing left and nobody on or under them; what a cell or the person said of a quest is read from a file of words beside it, and a cell kept as carrying a quest holds it only while that cell is live, such a quest being named; a cell out of reach holds its quest for half an hour; a pass that can't read the list whole or ask a node, or finds the list over two hours old or the words unreadable, writes nothing, so the last record stands | the open-quests list, which says what is open and not who holds it | `open-work-record write`, `open-work.txt`, `open-work-counts.json`, `open-work-words.json` |
+| Journey | a hypha's dated log of what happened | | `hypha journal` |
+| open-quests list | what every hypha that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each hypha's id, title, active sessions and unticked lines, and no other word of its documents; beside them, each hypha that ended in the last three weeks with when it ended and the lines it left unticked; with it, what the person said these last three days to sessions on open hyphae listed with their lines, as the harness records it, and when and to which session he said a line where no hypha was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
+| open-work record | what of the open-quests list no live cell holds, written after each list and again at forty past the hour by a machine that runs a node, from that list and what each of its realms' nodes says of its cells: open hyphae with lines left and no cell on them, up to take a turn or dormant, by how they are marked; those whose cell is dormant, which its node wakes for a message meant for it, counted and listed apart; what ended hyphae left that no word settles; what the person said these last days to a hypha nobody holds now; hyphae their owner put down, apart; and hyphae still marked open with nothing left and nobody on or under them; what a cell or the person said of a hypha is read from a file of words beside it, and a cell kept as carrying a hypha holds it only while that cell is live, such a hypha being named; a cell out of reach holds its hypha for half an hour; a pass that can't read the list whole or ask a node, or finds the list over two hours old or the words unreadable, writes nothing, so the last record stands | the open-quests list, which says what is open and not who holds it | `open-work-record write`, `open-work.txt`, `open-work-counts.json`, `open-work-words.json` |
 | open-work page | the record of open work, written by this machine where it runs a node and otherwise kept on another machine, laid as a page of this machine's sites from that plain text, every character escaped so the page shows its words and runs nothing; it says when the record came, that none has come since once that is two hours past, and why one sent since can't be shown; the last whole record it keeps is what `open-work` says in a terminal, its count and where the work sits or the whole of it | | `open-work-page lay`, the sites' `open-work/`, `open-work show`, `open-work list`, `omni mycelium open-work`, the launcher's Open Work, which opens the page and says at its side how many items no live cell holds |
-| session | a pi working for Joel on a quest, in a window of its own | | `agents` in the launcher |
-| carry | moving a quest's work and its session to another machine; Agents lists the day's in a row of their own, each by its session's title, else its quest's, how it stands, where it went and when it was ordered, and since a carry asks nothing of Joel, none stands in For You; the session stays the same cell at one address, so while it stands in two places the arriving one is the cell and the leaving one only its shell, never two | | `carry`, `agents:carried` |
+| session | a pi working for Joel on a hypha, in a window of its own | | `agents` in the launcher |
+| carry | moving a hypha's work and its session to another machine; Agents lists the day's in a row of their own, each by its session's title, else its hypha's, how it stands, where it went and when it was ordered, and since a carry asks nothing of Joel, none stands in For You; the session stays the same cell at one address, so while it stands in two places the arriving one is the cell and the leaving one only its shell, never two | | `carry`, `agents:carried` |
 | stuck | the node's word for work standing still: a carry it judges stuck, by its own rule, said in alert in Agents' row of carries with the node's reason, or a network's cell standing paused and wanting nothing at all, which the node counts stuck in that network's counts and its site draws stuck; as a cell's standing, a cell the node says can't go on by itself, said with the node's reason | | a carry's `stuck`, a network's `stuck` count |
-| orchestrator | a session whose quest holds other quests: it hands out their work and gathers what waits on Joel | steward | `orchestrator: true` |
-| orchestration | an orchestrator and every session on a quest below it | | `#orchestration/<address>` |
+| orchestrator | a session whose hypha holds other hyphae: it hands out their work and gathers what waits on Joel | steward | `orchestrator: true` |
+| orchestration | an orchestrator and every session on a hypha below it | | `#orchestration/<address>` |
 | talk | Joel's words to an orchestrator or a session, typed in its field from outside its window | steer | `steer/<ADDRESS>/` |
 | offered work | words a page's mycelium: link puts in Start New Work's From a Link, which start only on Joel's own Return once he has checked them; the session the page says they're from is its claim, never vouched for | suggested work | `newWork`, Sprouting.js's `offered` |
 | the Cloud | where Start New Work's In the Cloud starts work: a machine that costs money, one already up with room or one the node's providers make for it, which the node picks | | the need `cloud`, Cloud.js |
@@ -217,7 +215,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | mesh | how sessions on one machine message each other | | `mesh_send` |
 | node | mycelium's program on a machine, carrying its mesh to the machines it links with | | `mycelium node` |
 | link | two machines' nodes joined, carrying the mesh's messages and sessions between them | | `mycelium link`, `jitsusama.mycelium.links` |
-| named act | one thing a machine lets its node do as root: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
+| named act | one thing a machine lets its node do as root, or as its own account where the act says so: a fixed command a session asks for by its name, passing nothing | root command | `jitsusama.mycelium.acts`, `mycelium act` |
 | realm | a set of machines whose nodes link, such as Joel's work or personal ones, with nothing crossing between realms | | `jitsusama.mycelium.realm` |
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
@@ -231,20 +229,20 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | at rest | of a list of cells or of networks, those with nothing moving, stuck or waiting on Joel, folded under one row | | a row of kind `fold` |
 | footprint | what the agents take of the machines: processors, memory, disk and traffic, for a cell, a network, a machine or the whole mycelium, apart from what files take on a filesystem | | `agents:footprint` |
 | health | whether the mycelium is well, as ten checks each read good, worth a look or bad: cells, machines, links, the queue, receptors, starts, carries, budgets, Spec and Asked For | | `agents:health` |
-| desk | a quest the person names to be fed what is asked of him on changes no quest here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
+| desk | a hypha the person names to be fed what is asked of him on changes no hypha here claims, where a receptor says the change is by an author he names | review desk | `jitsusama.mycelium.desks`, the table's `desks` |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |
 | reviews receptor | the receptor that keeps the changes whose review is asked of Joel on a host GitHub's receptor doesn't read; an item of its names an owner, a name and a number and never a host, so the account says where they open, and the launcher finds none of them where it says no place; For You is given none either way | | `reviews.items.json`, `jitsusama.to-do.reviewsAt` |
 | sense | what a cell asks to be told of something outside the mycelium, such as a change under review: it names units, and its node tells it what moved of them, so the cell holds no credential and reads nothing itself | | `mycelium sensed`, `jitsusama.mycelium.senses` |
 | unit | one thing a cell can sense, written `source/part/part`, such as a repository's changes as `changes/HOST/OWNER/NAME` and one of them as that with its number, or a repository's main branch as `refs/WORD/main`, WORD being the word the machine names it by; naming a unit names everything beneath it | | a sense's `unit`, `jitsusama.mycelium.readers.refs` |
 | reader | the program on a machine that reads an outside source for the cells that sense it: each round it asks every node what is wanted, runs the programs the machine names for each place the units are kept, hands the nodes what they found, and says to each how it stands as that source's receptor; Slack's is its daemon, which reads with the sign-in it already holds and hands on a stamp, a count and ids alone; a source no node knows by itself is said to it in the machine's table of senses, as the shapes its units take and the fields a reader may say of one | | `sense-reader`, `jitsusama.mycelium.readers`, `jitsusama.mycelium.senses.sources`, `jitsusama.slack.senseWorkspace`, `jitsusama.slack.senseTeam` |
-| delegate | what a cell does when its purpose outgrows it but stays one aim: it keeps its identity and purpose, hands needs to other cells and judges the whole itself; a need goes first to the live cell already working on it, and only where none is in reach to a new cell on a subquest of its own, minted with its purpose line | | |
+| delegate | what a cell does when its purpose outgrows it but stays one aim: it keeps its identity and purpose, hands needs to other cells and judges the whole itself; a need goes first to the live cell already working on it, and only where none is in reach to a new cell on a ramus of its own, minted with its purpose line | | |
 | split | what a cell does when its purpose has become two aims: it ends as an ancestor, and each part goes to a new cell born of it, with its own purpose and networks | | |
 | necromass | what a cell leaves when it ends, one line of what its log, its record and its presence said of it, written by a sweep every quarter of an hour, or as it ends on a machine this one made by the gatherer watching the node, saying how the cell ended: landed, septum (handed on to a cell that carries its session on), autolysis (it ended itself unfinished, what it held put to the cells on its mission or to the network), ended by tending, lost or dieback (its log 30 days unwritten with no end), or nothing with the reason none shows; the plural is the same | | `omni necromass`, the necromass module |
 | humus | the folder every necromass is written into, a file a day for each machine; not a noun of `omni` | | `~/.local/state/humus/<machine>/<day>.jsonl` |
-| own reading | what a session's harness tells it of its own record, and only it: fixed sentences that counts alone fill, of what its quest named and left open, its landings and whether each is known to have reached Joel, what the quest spent in seven days, its mission and the questions put to it unanswered; it judges nothing, asks nothing and names no way out, and each saying is kept as one line of counts, a file a day | | the `reading` kind, `readings/<day>.jsonl` |
-| chemosense | an ask of a node for which quests' records say a need's words, answered by each node of its own machine's records with a short passage of each; it asks the swarm's own records and watches nothing, where a sense watches a source outside | | the socket's `Chemosense` |
-| forage | a cell's own purpose, read from the one quest the cell works on, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
+| own reading | what a session's harness tells it of its own record, and only it: fixed sentences that counts alone fill, of what its hypha named and left open, its landings and whether each is known to have reached Joel, what the hypha spent in seven days, its mission and the questions put to it unanswered; it judges nothing, asks nothing and names no way out, and each saying is kept as one line of counts, a file a day | | the `reading` kind, `readings/<day>.jsonl` |
+| chemosense | an ask of a node for which hyphae's records say a need's words, answered by each node of its own machine's records with a short passage of each; it asks the swarm's own records and watches nothing, where a sense watches a source outside | | the socket's `Chemosense` |
+| forage | a cell's own purpose, read from the one hypha the cell works on, with the research, plans and reports it keeps for it, which go with the cell and end with it | | `mycelium forage`, the `forage` kind |
 | finder | a float that finds one thing among many as its name is typed, the chosen one shown beside the list: Neovim's over files, the ostiole's over the node's cells | | `finder` |
 | ostiole | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, the mode they are in, with nothing ever beside the cell | portal | `ostiole`, `portal`; `omni mycelium session go` |
 | ostioles daemon | the one address a program asks about ostiole windows: which are open, what each shows, and to show a cell in one | | `ostioles`, `daemons/ostioles.sock`, the `window` kind |
@@ -257,13 +255,13 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | hold-off | a machine refusing another machine's link for up to thirty minutes, lifted at its time or when ended, so the links left can be shown to carry what that one did; apart from a hold, which is a mesh message | | `omni solum machine hold-off`; `mycelium hold-off` |
 | pivot | an orchestrator changing what a session it orchestrates is doing, each answering once it has changed course | | `intent: pivot` |
 | fyi | a mesh message given as context only, asking nothing | | `intent: fyi` |
-| hand | a subagent, seen on the mesh as its parent's hands; no cell, it works inside its parent's purpose and ends with its turn, so it counts as none on its parent's quest | | `hand.ts` |
+| hand | a subagent, seen on the mesh as its parent's hands; no cell, it works inside its parent's purpose and ends with its turn, so it counts as none on its parent's hypha | | `hand.ts` |
 | cut | making a tree | scaffold | `work tree` |
-| release | giving back a tree one holds | prune, reap | `work release`; `quest tree-release` |
+| release | giving back a tree one holds | prune, reap | `work release`; `hypha tree-release` |
 | tidy | reporting which trees on the machine are spent, removing nothing | | `work tidy` |
 | reclaim | taking back the trees nobody owns | | `work reclaim` |
 | tree sweep | the harness giving back ended sessions' spent trees, each quarter hour by a timer of its own once 86 to 101 minutes past the last sweep, or past that rest by its second unit, pi-sweep-now, started by hand, once the machine has room, whose run the timer's waits for, or by each pi host on its thread unless that timer's sweep finished in the last two hours and judged every provider the host has, so always on a Mac, which runs no timer | | `pi-sweep`, `pi-sweep-now`, `jitsusama.pi.sweep` |
-| scratch folder | a quest's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
+| scratch folder | a hypha's folder for clones, data and builds, its tmp/ cleared when it concludes | | the quest workspace |
 | version | one commit of a pi package installed on the machine, which a pi runs | | `versions/<commit>` |
 | crossing | pi-packages moving a package's current version to a commit of a branch that no longer holds the one it left, as after the branch was made again or wound back; said once by the update and kept on file for `pi-packages status` | a step back on a branch that holds what is installed, which is refused | `crossings` |
 | sweep | pi-packages removing the versions no pi runs, keeping current and the one before, at each pi's start or end; not the tree sweep | | `pi-packages sweep` |
@@ -287,7 +285,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec, or not counted yet where nothing counts it | | `agents:spec`, cadence-spec |
 | reading | what cadence read at a moment: of an axis, one figure from one source, in spec or out of spec; of the headline of Spec or of Asked For, when it was read and until when that stands, served beside a headline read so what judges by one can tell it stale | | cadence's `Reading`, cadence-spec's `read:<place>` |
-| Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
+| Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its hypha, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
 | order | what Joel said matters most, as ranks, highest first, which cadence's day tells the orchestrator its late lines by and Asked For lists its sessions by; no date ranks anything | | `jitsusama.cadence.order` |
 | rank | one step of the order: its name, and what it covers; a late line says the rank it is of, and so does a session's drawer in Asked For | | `--rank` |
 | piece | one landing, or up to fifteen in a row by one session that gave Joel nothing to see, each merge moving a file the one before did, counted once by the card's line of landings that gave him nothing, so a chain of small changes to one place is one, said with how many landings it is and how long ago it began; the margin's pieces are another thing, in the desktop's context | | `pieces` in `cadence landed` |
@@ -469,7 +467,7 @@ screens themselves are the machine's, in Machine.
 | to-do daemon | what finds a to-do done or ready by itself, running its check and hearing its signal | the desktop's daemon | `modules/to-do`, `verdicts.json` |
 | check | the command that settles a to-do, which succeeds once it's done, apart from the checks core.nix holds | | `doneWhen.check` |
 | look | something a session points Joel at to see, a pull request, a page, a file, a diff or a terminal, kept in For You until he opens or clears it | | `on:waiting:look`, the looks folder |
-| asker | who a look comes from, in plain words: what its session writes, else its quest's name without its id, said in its row's note and its drawer's eyebrow | the quest's title, its id | a look's `asker` |
+| asker | who a look comes from, in plain words: what its session writes, else its hypha's name without its id, said in its row's note and its drawer's eyebrow | the quest's title, its id | a look's `asker` |
 | ask | what waits on Joel, any row For You holds, as omni's noun lists them; a look with choices is one, its choices at its row's side and first in its step, each answered by one Return once Joel has stepped in, while Return on the row opens it and never answers | | omni's `ask`, a look's `ask` |
 | to propose | to offer an answer to an ask for Joel to confirm with his Return, which leaves the ask open where a plain reply, as omni's message new sends, would close it | answer for Joel | `omni ask answer`, mycelium's `send --proposes` |
 | if you do nothing | what happens if Joel leaves a look as it is: what its session writes, else that it expires into History at its time where it has one, or goes quiet into History three days after it came | | a look's `ifNothing` |
@@ -477,7 +475,7 @@ screens themselves are the machine's, in Machine.
 | to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, or a day from when it landed | | |
 | to read | a look that asks nothing of Joel, only to be seen, kept in For You's last row 24 hours and then put in History as expired | | `for-you:kind:read` |
 | Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's; a row stands in For You while one of its own notices is critical, unread and off the screen, so Mail's never does, and stays there until the launcher next opens unless it comes to hold nothing | | |
-| What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its quest: what landed, else that a date moved, else what it took on, and the next date it owes; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
+| What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date it owes; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
 | clipboard | what was copied last, and what was copied before it | | |
 | selected text | what Joel has selected in any window, Wayland's primary selection, read only when asked and never kept | | `selection:primary` |
 | On the Selection | the place on Super+X: the selected text at its head, and what an agent can do with it as pi-verbs serves them, Ask last | | `OnSelection.qml`, `pi-verbs` |
@@ -614,7 +612,7 @@ off.
 | Linux builder | a VM on a Mac that builds what Linux machines run, so the Mac's work builds there | | `darwinModules.linux-builder`, `darwin.linux-builder-vz` |
 | container | a program run apart from the machine, with its own files | | Podman |
 | update | the machine switched to its repository's main, signed, by root's own choosing when asked | upgrade, self-update | `update-to-main` |
-| quest backup | the agents' quests pushed to a repository of their own each hour, by core's quest-backup module where an account names a remote; `system status` says it worth a look once nothing has backed up for over 2 hours, or when its time file gives no time it can count from, and bad from 7 whole hours | | `quest-backup`, its time file `landed` |
+| quest backup | the agents' hyphae pushed to a repository of their own each hour, by core's quest-backup module where an account names a remote; `system status` says it worth a look once nothing has backed up for over 2 hours, or when its time file gives no time it can count from, and bad from 7 whole hours | | `quest-backup`, its time file `landed` |
 
 ## Network
 
@@ -841,6 +839,50 @@ says which module broke.
 | pace | how many times longer than at idle a test's wait or timed step may take on a machine this busy: its ready tasks per processor, from one up to a most | load factor | `vm_helpers.pace`, `test_pace::Timed` |
 | shot | a picture a VM test takes of one state of the screen | photograph | `screendump`, `shots-changed` |
 | decision record | a document saying why the design is what it is | ADR | `docs/decisions/` |
+
+## Trials
+
+Comparing models, efforts and standing instructions on real work, so that
+which to use is settled by a count rather than a feeling. Never a launcher
+place: its command is `trial`, its guide `modules/trial/README.md`, and the
+`trial` skill says how to design one that isn't fooled.
+
+| Word | Means | Not | In code |
+| ---- | ----- | --- | ------- |
+| trial | one comparison, declared in a folder of plain files: what it asks, its arms, its items and its measures | | `trial.toml`, the `trial` command |
+| arm | one way of doing the work that a trial compares: a model at an effort, with whatever it is given besides, or made from another arm's piece | | `arms/<arm>.toml` |
+| item | one piece of real material every arm is given, such as a session and a line of the person's, saying where it came from | | `items/<item>/item.toml` |
+| scenario | the kind of work an item is, by which items are tabled together | | an item's `scenario` |
+| rung | one of several asks of one context, from a line to a report, by which one context's answers are read side by side | | an item's `rung` |
+| piece | what an arm made of an item on one repeat, or what was really written at the time | | `records/pieces/` |
+| repeat | one more piece of an item by the same arm, to see how far an arm differs from itself | | `repeats` |
+| measure | one thing read of every piece: counts, a quiz, a panel, truth or tests | | `[[measure]]` |
+| maker | who made a model, by which a reader is kept from judging its own maker's piece | | a model's `maker` |
+| reader | a model, or the person, reading pieces for a measure, given only what a real reader of them would hold | grader, rater | a measure's `readers` |
+| reading | one reader's answer about one piece, or one item's pieces side by side, kept with what it was given | | `records/readings/` |
+| panel | a measure in which readers mark and rank an item's pieces blind, under letters, in an order and its mirror | | `kind = "panel"` |
+| quiz | a measure of what got across: a reader holding one piece alone answers what the person most needed | | `kind = "quiz"` |
+| key | what the person most needed of an item, as questions and answers two models agreed on | rubric | `records/keys/` |
+| truth | a measure whose reader holds the item's context, to count a piece's wrong claims, tabled apart from those read cold | | `kind = "truth"` |
+| cold | of a reading, made holding only what the real reader would: the person's line and the piece | | a measure's `holds` |
+| flip | a reader deciding a pair one way in an order and the other way in its mirror, counted as a tie | | a pair's `flipped` |
+| own-maker lift | how much more often a reader puts its own maker's piece first than the other readers do | self-preference | `own_maker_lift` |
+| set aside | of a call that failed, was cut off or answered what couldn't be read: kept with why, never counted, made again by the next run | | `records/set-aside/` |
+| stale | of a record read from a piece or key since made again: left out of every table, made anew by the next run | | a record's `read` |
+| way | how an arm makes its piece: by one call to a model, or by a session | | an arm's `way` |
+| session | a whole headless run of an agent in a fresh tree, started by a script of the trial's and stopped at its caps | | `way = "session"` |
+| cap | the turns, dollars or minutes a session is stopped at; a capped run is kept, tabled apart and isn't a finished one | | an arm's `[caps]` |
+| tests | a measure in which an item's own script runs its hidden tests over the tree a session left | | `kind = "tests"` |
+| solved | of a session's run whose tree passes every test it had to make pass and breaks none that passed before | | a tests reading's `solved` |
+| habit | a pattern counted over the shell commands a session ran, declared by the trial | | `[measure.habits]` |
+| heavy | of a session or a scoring, which waits its turn on the machine and is left unmade while it stays loaded | | `[heavy]` |
+| blind set | a few pairs of a trial's pieces laid out under letters for the person to pick from, half drawn evenly and half from pairs the readers split on | | `trial export`, `records/person/` |
+| pick | the person's choice between the two pieces of a pair, or neither, by which each model reader is checked | | `trial pick`, `picks.json` |
+| good enough | of a piece that meets the least a trial says will do, by one of its measures, so that what such a piece costs can be said | | `[good_enough]` |
+| publish | to copy out of a trial only its report and its declaration, refusing a run of words copied from its private material | | `trial publish`, `public` |
+| settled | of a lead the items bear out: a panel's by a sign test over items that clears a coin, a share's by intervals that don't meet, and never where the result is thin | | the report's `settled` |
+| argued | of a rule a trial left, with its reason in the file, which every report prints | waived | a measure's `[argued]` |
+| thin | of a result resting on too little to act on, said with why: few items, an interval that takes in an even split, readers split | | a table's `thin` |
 
 ## Still to Settle
 

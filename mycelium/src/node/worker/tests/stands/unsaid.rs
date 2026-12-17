@@ -345,11 +345,12 @@ async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
     tokio::time::advance(Duration::from_secs(1)).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
-    assert_eq!(said.len(), 1, "one whose waking never says it: {said:?}");
+    let [(_, text)] = said.as_slice() else {
+        panic!("one whose waking never says it: {said:?}");
+    };
     assert!(
-        said[0].1.contains("has run a program 45 s"),
-        "it counts from the waking: {}",
-        said[0].1
+        text.contains("has run a program 45 s"),
+        "it counts from the waking: {text}"
     );
 }
 
@@ -532,7 +533,8 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
         ["peer.oar001", "peer.own001"],
         "still unread five minutes past its judgement, by the book"
     );
-    let text = &told(&shared)[0].1;
+    let said = told(&shared);
+    let (_, text) = said.first().expect("the starter is told");
     let part = "A session on skiff is not presenting: its hold 5e551011 has run a program 360 s";
     assert!(text.contains(part), "it says {part:?}: {text}");
     let why = "This is told to the starter and owner the book of starts names for its hold.";

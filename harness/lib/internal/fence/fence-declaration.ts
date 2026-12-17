@@ -101,7 +101,7 @@ export function fenceDeclared(
 		? { ok: true, declaration: { kind: questWord, from: "quest" } }
 		: {
 				ok: false,
-				refusal: `The quest's README says fence: ${JSON.stringify(questWord)}, which is neither fence nor strict; set it with need-add and fence, or name fence on the spawn.`,
+				refusal: `The hypha's README says fence: ${JSON.stringify(questWord)}, which is neither fence nor strict; set it with need-add and fence, or name fence on the spawn.`,
 			};
 }
 
@@ -188,7 +188,7 @@ export function declarationSaid(
 		declaration.from === "spawn"
 			? "as the spawn declared"
 			: declaration.from === "quest"
-				? "as its quest declares"
+				? "as its hypha declares"
 				: "declared by nobody";
 	const runs = declaration.kind === "none" ? "unfenced" : declaration.kind;
 	return `It runs ${runs}, ${by}.`;

@@ -12,9 +12,12 @@
  * stripping the types:
  *
  *   node scripts/idle-cells.ts [--day YYYY-MM-DD] [--json] [--out <file>]
+ *   node scripts/idle-cells.ts [--day YYYY-MM-DD] --sums
  *
  * Without a day it counts the UTC day before today. It prints a
- * report to read, or with `--json` every cell and wake as data.
+ * report to read, or with `--json` every cell and wake as data. With
+ * `--sums` it writes the day as a few sums where the machine keeps
+ * them to be taken home (`idle-cells-day.ts`), and prints no report.
  */
 
 import {
@@ -40,6 +43,14 @@ import {
 	type ShortKept,
 	shortKeptOf,
 } from "./idle-cells-cache.ts";
+import {
+	type DaySums,
+	daysLine,
+	type MachinesDay,
+	readDays,
+	sumDays,
+	sumsRun,
+} from "./idle-cells-day.ts";
 import {
 	CACHE_WINDOW_MS,
 	LogCount,
@@ -168,6 +179,13 @@ export interface IdleCells {
 	 * its node didn't say; missing from a count that asked no node.
 	 */
 	readonly realms?: readonly RealmRead[];
+	/**
+	 * The other machines' days that were gathered here, summed for the
+	 * day counted and for the day before it, each with nothing where
+	 * no machine has said that day; missing where no machine's day is
+	 * gathered at all, as on a worker machine.
+	 */
+	readonly days?: readonly MachinesDay[];
 	/** Logs written since the day began that couldn't be read. */
 	readonly logsUnread: number;
 	readonly knownWrong: readonly string[];
@@ -402,6 +420,7 @@ export function formatIdleCells(count: IdleCells): string {
 		`- **Wakes not meant for the cell:** ${s.notMeant.wakes}, begun by a mesh message that was context only, sent to more than it and answering nothing, for ${dollars(s.notMeant.cost)}.`,
 		suspendedLine(s.suspended),
 		...cacheLines(s.afterRestart, s.shortKept),
+		...(count.days ?? []).map(({ day, sum }) => daysLine(day, sum)),
 		"",
 		"| Woken by | Wakes | Their runs cost |",
 		"|---|---|---|",
@@ -650,10 +669,11 @@ export async function countHere(
 	day: string,
 	now: number,
 	realms: () => readonly RealmRead[] = readRealms,
+	gathered: (day: string) => DaySums[] | undefined = readDays,
 ): Promise<IdleCells> {
 	const machine = hostname();
 	const { logs, unread } = await readLogs(sessionsDir(), day, now);
-	return idleCells({
+	const count = idleCells({
 		day,
 		now,
 		machine,
@@ -667,10 +687,24 @@ export async function countHere(
 			memoryHeld,
 		),
 	});
+	// The day counted, which machines at rest since it closed haven't
+	// said yet, and the day before it, which by now they have.
+	const before = new Date(Date.parse(`${day}T00:00:00.000Z`) - DAY_MS)
+		.toISOString()
+		.slice(0, 10);
+	const days: MachinesDay[] = [];
+	for (const one of [day, before]) {
+		const far = gathered(one);
+		if (far === undefined) return count;
+		// Its own day is the count above, whatever was gathered of it.
+		const others = far.filter((sums) => sums.machine !== machine);
+		days.push({ day: one, sum: sumDays(one, others) });
+	}
+	return { ...count, days };
 }
 
 const USAGE =
-	"Usage: node scripts/idle-cells.ts [--day YYYY-MM-DD] [--json] [--out <file>]";
+	"Usage: node scripts/idle-cells.ts [--day YYYY-MM-DD] [--json] [--out <file>] [--sums]";
 
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
@@ -687,6 +721,7 @@ async function main(): Promise<void> {
 	const known = args.every(
 		(arg, at) =>
 			arg === "--json" ||
+			arg === "--sums" ||
 			(valued.has(arg) && args[at + 1] !== undefined) ||
 			valued.has(args[at - 1] ?? ""),
 	);
@@ -696,6 +731,18 @@ async function main(): Promise<void> {
 	if (!(known && dated)) {
 		console.error(USAGE);
 		process.exit(2);
+	}
+	if (args.includes("--sums")) {
+		// The sums hold nothing of a realm or of other machines' days.
+		const own = () =>
+			countHere(
+				day,
+				now,
+				() => [],
+				() => undefined,
+			);
+		process.exitCode = await sumsRun(day, now, own);
+		return;
 	}
 	const count = await countHere(day, now);
 	const said = args.includes("--json")

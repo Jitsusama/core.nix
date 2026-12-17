@@ -80,14 +80,12 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Unanswered(_)
         | Action::Vita(_)
         | Action::Forage(_) => Taken::Read,
-        Action::Receptors(ReceptorsAsked { act, .. }) => match act {
+        Action::Receptors(ReceptorsAsked { act }) => match act {
             // The list of them is read as the cells are.
-            None | Some(ReceptorAct::List { .. }) => Taken::Begun,
+            ReceptorAct::List { .. } => Taken::Begun,
             // A say is written by the node, since the account's own
             // folder is read by nobody.
-            Some(ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_)) => {
-                Taken::Read
-            }
+            ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_) => Taken::Read,
         },
         Action::Sprout(_)
         | Action::Regrow(_)
@@ -120,6 +118,12 @@ pub(super) fn of(action: &Action) -> Taken {
             ForgeAct::Serve { .. } => Taken::Apart,
         },
         Action::Said(_) => Taken::Said,
+        Action::Bearing(asked) => match asked.act {
+            // Laid at the node no machine made, by its own account.
+            super::bearing::BearingAct::Lay { .. } => Taken::Nodes,
+            // Printed from the file the node shows.
+            super::bearing::BearingAct::Show => Taken::Apart,
+        },
         Action::Machine { name: None }
         | Action::Link { .. }
         | Action::Shown(_)

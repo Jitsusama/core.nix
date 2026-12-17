@@ -362,6 +362,36 @@ fn a_host_an_author_and_a_repository_are_ascii_letters_that_show() {
     );
 }
 
+// A host, an author, a repository and how one was made are handed
+// to tools by whatever reads an arrangement, and one begun by `-`
+// reads there as other than a name. How it was made is shown too,
+// so it holds no letter that doesn't show and no blank at an end.
+#[test]
+fn a_name_or_a_by_begun_by_a_dash_is_none_and_a_by_is_letters_that_show() {
+    for key in ["host", "author", "repository", "by"] {
+        assert_eq!(
+            refused(&arranging(key, json!("-wren"))),
+            format!("`{key}` begins with `-`, which a tool handed it reads as other than a name"),
+            "why a {key} begun by a dash is none"
+        );
+        assert!(
+            taken(&arranging(key, json!("w-ren"))).is_some(),
+            "a {key} that holds a dash past its start is not read"
+        );
+    }
+    for (said, wrong) in [
+        ("pre\u{200b}ss", "`by` holds a letter that doesn't show"),
+        ("press\n", "`by` holds a letter that doesn't show"),
+        (" press", "`by` begins or ends with a blank"),
+    ] {
+        assert_eq!(
+            refused(&arranging("by", json!(said))),
+            wrong,
+            "why a by said as {said:?} is none"
+        );
+    }
+}
+
 #[test]
 fn a_path_is_whole_steps_none_empty_a_dot_or_begun_by_a_dash_or_a_colon() {
     for inside in [

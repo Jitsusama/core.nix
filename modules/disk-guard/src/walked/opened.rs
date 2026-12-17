@@ -90,8 +90,8 @@ impl Folders for Here {
         crate::pool::pool_held(&folder.fd)
     }
 
-    fn list(&self, folder: &Folder) -> io::Result<Vec<Entry>> {
-        reader::list(folder)
+    fn list(&self, folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
+        reader::list(folder, room)
     }
 
     fn says(&self) -> &'static str {
@@ -99,21 +99,31 @@ impl Folders for Here {
     }
 }
 
-/// Counts the disk `path` is on by walking each of `declared`'s roots
-/// that lie on it, as `who`, laying the swap files the kernel lists
-/// (`swaps`) to none: none where `stop` said to stop before the
-/// walk's end. A class with no root on this disk is another disk's,
-/// and a disk no class has a root on isn't counted: a walk of nothing
-/// learns nothing, and kept it would read as a count made.
+/// Counts the disk the open folder `on` is on, which `path` named, by
+/// walking each of `declared`'s roots that lie on it, as `who`, laying
+/// the swap files the kernel lists (`swaps`) to none: none where `stop`
+/// said to stop before the walk's end. The disk is held for the walk
+/// beneath the `state` folder, as a count of a disk's trees holds its
+/// own, so two counts of one disk never walk it together and the
+/// second is answered that one is under way. The disk is the handle's, so
+/// whoever asked what kind of disk that is asked of the one walked,
+/// whatever `path` has come to name since. A class with no root on
+/// this disk is another disk's, and a disk no class has a root on isn't
+/// counted: a walk of nothing learns nothing, and kept it would read as
+/// a count made.
 pub fn disk(
+    on: &OwnedFd,
     path: &Path,
     declared: &BTreeMap<String, Class>,
     swaps: &[std::path::PathBuf],
+    state: &Path,
     who: &str,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
-    let disk = crate::pool::pool(path)?;
+    let disk = crate::pool::pool_held(on)?;
+    // Held until this returns.
+    let _held = crate::counting::alone(&state.join("account"), disk)?;
     let Some(Walked {
         classes,
         notes,
@@ -146,5 +156,34 @@ pub fn disk(
         disk_read: None,
         kept_bytes: 0,
         notes,
+        walked_of: Some(path.to_path_buf()),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Folders, Here};
+
+    #[test]
+    fn this_machine_s_folders_are_listed_only_in_the_room_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = std::fs::canonicalize(dir.path()).unwrap();
+        for name in ["a", "b", "c"] {
+            std::fs::write(path.join(name), b"").unwrap();
+        }
+        let listed = |room| {
+            let folder = Here.root(&path).unwrap();
+            let listed = Here.list(&folder, room);
+            listed
+                .map(|entries| entries.len())
+                .map_err(|wide| wide.to_string())
+        };
+        let wide = "it holds more entries than the 2 a walk had room left to list at once";
+        assert_eq!(
+            (listed(2), listed(3)),
+            (Err(wide.to_owned()), Ok(3)),
+            "a folder of three wasn't refused a listing in room for two with the room \
+             said, or wasn't listed whole in room for three"
+        );
+    }
 }

@@ -562,23 +562,23 @@ mod tests {
             Class::Cells,
             5.0,
             &[
-                "AAAAAA driving, every cell ended · WM4KSZ",
-                "BBBBBB active, every cell ended · 1GB1PI",
-                "CCCCCC driving, every cell ended · WM4KSZ",
-                "DDDDDD active, every cell ended · 1GB1PI",
-                "EEEEEE active, every cell ended · IHHRPH",
+                "AAAAAA apical, every cell ended · WM4KSZ",
+                "BBBBBB vegetative, every cell ended · 1GB1PI",
+                "CCCCCC apical, every cell ended · WM4KSZ",
+                "DDDDDD vegetative, every cell ended · 1GB1PI",
+                "EEEEEE vegetative, every cell ended · IHHRPH",
             ],
         );
         assert_eq!(
             shown_lines(Class::Cells, &[&ended])[1..],
             [
-                "  BBBBBB active, every cell ended · 1GB1PI",
-                "  DDDDDD active, every cell ended · 1GB1PI",
-                "  EEEEEE active, every cell ended · IHHRPH",
-                "  AAAAAA driving, every cell ended · WM4KSZ",
-                "  CCCCCC driving, every cell ended · WM4KSZ",
+                "  BBBBBB vegetative, every cell ended · 1GB1PI",
+                "  DDDDDD vegetative, every cell ended · 1GB1PI",
+                "  EEEEEE vegetative, every cell ended · IHHRPH",
+                "  AAAAAA apical, every cell ended · WM4KSZ",
+                "  CCCCCC apical, every cell ended · WM4KSZ",
             ],
-            "a cell measure cut its quests short, or didn't group them by owner"
+            "a cell measure cut its hyphae short, or didn't group them by owner"
         );
     }
 
@@ -653,7 +653,7 @@ mod tests {
                 "  $206 today, landed nothing · ZZZZZZ",
                 "  $90 today, landed a#1 · AAAAAA"
             ],
-            "the spend measure hid its quests, or sorted them as if each named an owner"
+            "the spend measure hid its hyphae, or sorted them as if each named an owner"
         );
         let unread = Measure {
             target: None,

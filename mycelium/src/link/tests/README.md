@@ -114,7 +114,12 @@ module:
   leaves it out moves nothing of it; a link ended inside the
   minute says how they fared till then, the line of it counts a
   hold taken back and held anew once, and a presence held back of
-  a session an away names owes no proof of a carry.
+  a session an away names owes no proof of a carry. In
+  `made_anew.rs`, a link made anew while the other end's node is
+  away: a Have behind word of the going ends nothing of what the
+  link before left, at a home node and at any other end, and the
+  node's answer gives each its minute; a Have ahead of that word
+  lets go at once at an end that holds no end.
 - `held_returns/`: what a machine's node says of a held session's
   return after a boot, and of the holds it stood in before, as its
   end of a link asks it and says it on. In `asked.rs`, when an end
@@ -168,7 +173,11 @@ module:
 - `judged_alike.rs`: the addresses a link reads of a session's
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
-  newest, as a worker's refusal and a cell's finder read them.
+  newest, as a worker's refusal and a cell's finder read them. And
+  whose word a name held here is: a worker beside signs with it only
+  an answer of a session it carried here, over a link that proved it
+  and stamped no later than the hold of the arrival started, and an
+  answer follows its sayer to such a worker alone.
 - `keeps_copies/`: the machine that keeps copies of the quests this machine
   shares, as an end of a link meets it. In `alone.rs`, a link with
   that machine: nothing crosses it either way but a hello, what an
@@ -230,6 +239,13 @@ module:
 - `node_away.rs`: a start asked while this machine's node is away, as
   it is while a take restarts it. It is held until the node is back,
   no longer than its asker waits, eight at once, and handed on once.
+- `node_goes.rs`: what an end that runs apart from its node says of
+  that node's sessions as it goes: each one the node kept is named
+  in an `Away` and not said ended, a `Back` follows the node's
+  answer, and one that presents again goes whole; where the node
+  stands, its end is said a few seconds on; an end whose node is
+  gone as its link opens says so ahead of its Have; and a far end
+  that reads neither word is said each end as it comes.
 - `nodes_own.rs`: what a worker's own node says under its machine's
   name, as how a carry it took on ended. It is kept as it comes where
   something held the worker to its name before it said one, and
@@ -267,6 +283,12 @@ module:
   its log; an act it asks is held to no system, and the log names
   it; one fed its asker's input or naming a folder is refused
   in words that say what works, and the node is handed nothing.
+- `beside_one_node.rs`: a kind of line the links of one node say
+  together. Two links beside one node that each take a worker's
+  word of its lines' paths, or each set messages aside, in one
+  minute say one line of the kind, and the next line said ends
+  with how many were kept from the log since, what they counted
+  and the machine of the first.
 - `said_stuck.rs`: what a node says a session is stuck on, across a
   link. It crosses beside the presence of that session and of no
   other, as it comes, moves or is taken back, at once where the
@@ -287,6 +309,12 @@ module:
   socket, only for an end something proved and only where it names no
   more than a node answers of, and says each refusal once a link in
   its log.
+- `stood_dialled.rs`: how this machine's take went, asked by the
+  machine at the far end of a link this machine's own node dialled.
+  One a provider's program reached is answered, at the place it
+  names itself as or at another, though that dial proves no name;
+  one this node's own `--ssh` reached, which pins no name, is
+  refused.
 - `started_keys.rs`: a start's answer that says keys this end doesn't
   know, an address among them, read off the link whole.
 - `starts_of.rs`: a room's starts asked stopped, resumed or listed
@@ -326,12 +354,18 @@ module:
   newer link asked too long ago to be waiting yet. And the older end,
   run apart from its node, asks that node no more once it let its
   machine's claim go.
+- `wants_over.rs`: what a session asks its person, over a running
+  link, at both of its ends. The end that says it sends it inside
+  the pace of its session's last send, with a step that pace held
+  back; and a home node keeps a worker's as it is heard, before any
+  look, though a session of its own moved on either side of it.
 - `watched.rs`: the sessions a worker's viewers show, as the end
   that tells them hears it. One named that goes whole to that worker
   goes with its footer while it is named, and its footer alone moving
   goes on the pace; one that goes as who it is goes without; a frame
   naming more than eight is dropped whole and said once; and an end
-  says in its hello that it takes the frame.
+  says in its hello that it takes the frame. `watched/` holds the
+  other side of it, a held session nobody is joined to.
 - `ways_counted.rs`: which machine a way is counted to among those
   that may yet bring a link dialled out of its rest: by the name the
   way itself gives, by the kept one only until then and for its
@@ -354,7 +388,9 @@ module:
   before that name peers alone, by address or by a peer's own
   group, each going once a session there says the name, and
   nothing that names another group, nobody or what can't be
-  judged.
+  judged. And that a worker's first link that ends before a
+  catch-up of its own leaves those lines to the link after, which
+  sends them once a session there says the name.
 - `parks_ended.rs`: a park of this machine's own that names no wake,
   told ended once the hold it parked in has ended and it has written
   nothing since, its last word saying no park, and told so where
@@ -370,16 +406,17 @@ module:
   this machine's own book of starts started. It is read to that
   session as it would be here, whatever its machine was given, where
   the worker's node names the hold and this machine's node says its
-  book reads it so; a hold the book never started, one started
-  strict and a node that gives no yes are each refused, a node that
-  gives no answer is one to ask again, a quest that keeps its
-  documents home stays kept, and a machine beside this one, or a
-  worker whose name was only said, is never read to so. The words
-  of where the session runs cross from the asking end's node to the
+  book reads it so; a hold the book started strict and a node that
+  gives no yes are each refused, a node that gives no answer is one
+  to ask again, a quest that keeps its documents home stays kept,
+  and a machine beside this one, or a worker whose name was only
+  said, is never read to so. The words of where the session runs
+  cross from the asking end's node to the
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
   it is; of an id shaped as no quest's and of a machine beside it
-  says only that the quest isn't reached.
+  says only that the quest isn't reached. A quest refused an end
+  that doesn't reach it is counted in this machine's own folder.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
@@ -389,7 +426,9 @@ module:
   where a run says it is theirs, and the words this machine's node
   reads, which gain none. And an ask answered no because its asker
   is a worker, counted in this machine's own folder by what was
-  asked, its answer as it was. A sprout of a machine only declared
+  asked, its answer as it was, a start refused where gates are
+  answered by why it was, and a run refused a worker for its input
+  or its folder. A sprout of a machine only declared
   a worker is refused as each start of one no key proved.
   `refused_roads/` holds a run one of the person's machines asks
   another: handed to the node over a link a key proved or this

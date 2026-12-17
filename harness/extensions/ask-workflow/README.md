@@ -11,6 +11,10 @@ each with predefined options. You pick from the options or
 type a free-form response. When there are multiple questions,
 they're navigated via a tab bar.
 
+The tool loads on demand: a session reads one line of it in the
+index of tools that load on demand, and `tool_search` declares it
+when the agent has a question to put.
+
 A question can name a `recommended` option. You see it marked
 as recommended. While you are away (see
 [away-workflow](../away-workflow/)) nothing is asked: the

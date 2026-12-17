@@ -82,7 +82,8 @@ came_whole() {
 }
 
 # What a session's arrival says of its quest's scratch, by its file
-# here, one `came_whole` read as whole. Its first line is `laid`,
+# here, one `came_whole` read as whole, from the landing machine or
+# from one named after the session. Its first line is `laid`,
 # `unlaid` where the carry brought it and it wasn't laid where the
 # session landed, `unsaid` where the file says nothing of it, as an
 # older harness's does, or `unread` where what it says doesn't read:
@@ -107,7 +108,7 @@ came_whole() {
 # does. A path and a why are a session's words, said with no control
 # character in them, so no tab, and 200 characters each at the most.
 scratch_came() {
-	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
+	local file="$arrivals/$1/outbox.from-${3:-$to}/$2.arrival.json"
 	jq -r '
 		def plain: tostring | gsub("\\p{Cc}"; " ") | .[0:200];
 		def whole: type == "number" and . >= 0 and . == floor and . < 9007199254740992;

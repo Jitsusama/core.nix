@@ -36,11 +36,9 @@ import {
 	OWN_KEY_VARIABLE,
 } from "../../../../host/engine/budget-keys.ts";
 import { inheritedKey } from "../../../../host/service/gateway-key.ts";
-import {
-	HOST_SECTION,
-	readHostSection,
-} from "../../../../host/service/settings.ts";
+import { readHostSection } from "../../../../host/service/settings.ts";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { HOST_SECTION } from "../../../../lib/internal/gateway-key-variables.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
 import {
 	STRAYED,

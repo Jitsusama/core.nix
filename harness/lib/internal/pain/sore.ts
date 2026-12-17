@@ -32,6 +32,19 @@
  * found afresh and said again, which is the check on whatever was done
  * about it: a mend that held leaves the signature under the bar.
  *
+ * A program's pain has no session in it: a unit that failed, an
+ * update's try that did not take, a gate red for a reason not its
+ * change's. The program says each as it happens ({@link
+ * countProgramPain}, by `scripts/own-pain.ts met`), and one gone sore
+ * is kept as a mark that names no session told. The next session on
+ * the machine to end a call is then told of it in the first's place
+ * ({@link programPainFor}), since only a session can put a need. What
+ * a program says is paced where a session's calls pace themselves:
+ * {@link PROGRAM_LINES_AN_HOUR} lines an hour are kept of all the
+ * machine's programs, and {@link PROGRAM_SORE_A_DAY} of their pains a
+ * day are marked, so a program that loops costs the sessions neither
+ * their own count nor more than that many needs.
+ *
  * A mark is written whole, so none is ever half one; a file there that
  * reads as no mark is nobody's, and the next finding is written over
  * it.
@@ -39,12 +52,12 @@
  * Nothing here throws, and nothing here is a model's judgement.
  */
 
-import { readFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { withFileLock } from "../../core/internal/file-lock.ts";
 import { isRecord } from "../record.ts";
 import { writeWholeOff } from "../write-whole.ts";
-import { keepPain, type Pain, painsSince } from "./kept.ts";
+import { keepPain, type Pain, PROGRAM, painsSince } from "./kept.ts";
 import { type PainKind, SIGN } from "./met.ts";
 
 /** How many times a signature is met in the window before it is sore. */
@@ -66,6 +79,19 @@ export const TOLD_AT_MOST = 3;
  */
 export const PUT_WITHIN_MS = 30 * 60_000;
 
+/**
+ * How many lines an hour the machine's programs are kept, all of them
+ * together: a week of that is under the file's bound, so no program's
+ * loop turns the sessions' own lines out of it.
+ */
+export const PROGRAM_LINES_AN_HOUR = 30;
+
+/**
+ * How many of the programs' pains are marked sore in a day, and so
+ * how many needs a day the programs can have the sessions put.
+ */
+export const PROGRAM_SORE_A_DAY = 3;
+
 /** How many of the window's lines a soreness carries, the newest. */
 const LINES_SHOWN = 8;
 
@@ -77,12 +103,16 @@ export interface Sore {
 	readonly words: string;
 	/** How many times it was met in the window. */
 	readonly met: number;
-	/** In how many sessions. */
+	/** In how many sessions; none where a program said it. */
 	readonly sessions: number;
 	/** When the first of those was met, as an ISO time. */
 	readonly since: string;
 	/** The newest of the window's lines, oldest first. */
 	readonly lines: readonly Pain[];
+	/** A program said it, and no session met it. */
+	readonly program?: true;
+	/** It was found sore just now, with no mark of it living. */
+	readonly fresh?: true;
 }
 
 /** One session told of a pain. */
@@ -106,6 +136,10 @@ export interface Mark {
 	readonly met: number;
 	readonly sessions: number;
 	readonly told: readonly Telling[];
+	/** A program said it, so a session that never met it is told. */
+	readonly program?: true;
+	/** When a program last said it and it was sore still. */
+	readonly stillAt?: string;
 	/** The send that put it to the network. */
 	readonly put?: {
 		readonly at: string;
@@ -142,7 +176,9 @@ export function sorenessOf(
 		tool: last.tool,
 		words: last.words,
 		met: met.length,
-		sessions: new Set(met.map((row) => row.session)).size,
+		sessions: new Set(
+			met.flatMap((row) => (row.session === PROGRAM ? [] : row.session)),
+		).size,
 		since: first.at,
 		lines: met.slice(-LINES_SHOWN),
 	};
@@ -185,6 +221,8 @@ export function markOf(text: string): Mark | undefined {
 	if (Number.isNaN(Date.parse(soreAt))) return undefined;
 	if (typeof met !== "number" || typeof sessions !== "number") return undefined;
 	const put = putOf(read.put);
+	const program = read.program === true;
+	const stillAt = typeof read.stillAt === "string" ? read.stillAt : undefined;
 	return {
 		sign,
 		kind,
@@ -197,6 +235,8 @@ export function markOf(text: string): Mark | undefined {
 		told: Array.isArray(told)
 			? told.flatMap((one) => tellingOf(one) ?? [])
 			: [],
+		...(program && { program }),
+		...(stillAt !== undefined && { stillAt }),
 		...(put !== undefined && { put }),
 	};
 }
@@ -209,6 +249,33 @@ export async function markKept(
 	if (!SIGN.test(sign)) return undefined;
 	const text = await readFile(soreMark(folder, sign), "utf8").catch(() => "");
 	return text === "" ? undefined : markOf(text);
+}
+
+/** Every mark kept in `folder` that reads as one, by its signature. */
+export async function marksKept(folder: string): Promise<Mark[]> {
+	const names = await readdir(folder).catch(() => [] as string[]);
+	const marks: Mark[] = [];
+	for (const name of names.sort()) {
+		if (!name.endsWith(".sore")) continue;
+		const mark = await markKept(folder, name.slice(0, -".sore".length));
+		if (mark !== undefined) marks.push(mark);
+	}
+	return marks;
+}
+
+/** The mark of a pain found sore at `soreAt`, with nothing yet become of it. */
+function foundAfresh(sore: Sore, soreAt: string): Mark {
+	return {
+		sign: sore.sign,
+		kind: sore.kind,
+		tool: sore.tool,
+		words: sore.words,
+		since: sore.since,
+		soreAt,
+		met: sore.met,
+		sessions: sore.sessions,
+		told: [],
+	};
 }
 
 /** Write `mark` over the one kept in `folder`. */
@@ -290,22 +357,169 @@ export async function countPain(
 			}
 			// No mark, one that reads as none or one past its life: the pain
 			// is found afresh.
-			await keepMark(folder, {
-				sign: sore.sign,
-				kind: sore.kind,
-				tool: sore.tool,
-				words: sore.words,
-				since: sore.since,
-				soreAt: row.at,
-				met: sore.met,
-				sessions: sore.sessions,
-				told: [telling],
-			});
-			return sore;
+			await keepMark(folder, { ...foundAfresh(sore, row.at), told: [telling] });
+			return { ...sore, fresh: true as const };
 		});
 	} catch {
 		// The mark was held too long by another, or the folder stopped
 		// taking writes: either way this session is told nothing.
+		return undefined;
+	}
+}
+
+/** What became of a line a program said of itself. */
+export interface ProgramSaid {
+	/** Whether the line is in the file. */
+	readonly kept: boolean;
+	/** It was not kept because the programs' hour was already full. */
+	readonly paced?: true;
+	/** Its pain went sore with this line, and is marked for a session. */
+	readonly sore?: Sore;
+	/** Its pain is sore and not marked: the programs' day was full. */
+	readonly unmarked?: true;
+}
+
+/** How many program pains' marks in `folder` were made in the day to `now`. */
+async function programsSoreToday(folder: string, now: number): Promise<number> {
+	return (await marksKept(folder)).filter(
+		(mark) =>
+			mark.program === true && now - Date.parse(mark.soreAt) < SORE_WINDOW_MS,
+	).length;
+}
+
+/**
+ * Keep `row`, a program's own pain, in `folder`, and answer what
+ * became of it. Where this line is the one that makes its pain sore
+ * with no mark of it living, the mark is made with no session told,
+ * for the next session on the machine to be told of
+ * ({@link programPainFor}); where the pain's mark lives and nothing
+ * has put it, the mark is told the pain is sore still. A line past
+ * the programs' hour is not kept, and a pain past their day is not
+ * marked. A row that is not a program's is not kept. Never throws.
+ */
+export async function countProgramPain(
+	folder: string,
+	row: Pain,
+): Promise<ProgramSaid> {
+	let kept = false;
+	try {
+		if (row.session !== PROGRAM) return { kept };
+		const now = Date.parse(row.at);
+		const rows = await painsSince(folder, now - SORE_WINDOW_MS);
+		const hourAgo = now - SORE_WINDOW_MS / 24;
+		const inHour = rows.filter(
+			(one) => one.session === PROGRAM && Date.parse(one.at) > hourAgo,
+		);
+		if (inHour.length >= PROGRAM_LINES_AN_HOUR) return { kept, paced: true };
+		kept = await keepPain(folder, row);
+		if (!kept) return { kept };
+		const sore = sorenessOf([...rows, row], row.sign, now);
+		if (sore === undefined) return { kept };
+		return await alone(folder, row.sign, async () => {
+			// Read alone: the program may be saying it twice at once.
+			const mark = await markKept(folder, row.sign);
+			if (mark !== undefined && lives(mark, now)) {
+				if (mark.put === undefined) {
+					await keepMark(folder, { ...mark, met: sore.met, stillAt: row.at });
+				}
+				return { kept };
+			}
+			if ((await programsSoreToday(folder, now)) >= PROGRAM_SORE_A_DAY) {
+				return { kept, unmarked: true as const };
+			}
+			await keepMark(folder, { ...foundAfresh(sore, row.at), program: true });
+			return {
+				kept,
+				sore: { ...sore, program: true as const, fresh: true as const },
+			};
+		});
+	} catch {
+		// The mark was held too long by another, or the folder stopped
+		// taking writes: where the line was kept, the next finds it sore.
+		return { kept };
+	}
+}
+
+/**
+ * Take away those of `marks`, read from `folder`, that nothing reads
+ * any more: one found sore two of a mark's lives before `now` is past
+ * its own life and past the days a count of the week reads back. So
+ * the marks a look reads stay those of a fortnight. Never throws.
+ */
+async function forgetMarks(
+	folder: string,
+	marks: readonly Mark[],
+	now: number,
+): Promise<void> {
+	try {
+		for (const seen of marks) {
+			const old = (mark: Mark | undefined) =>
+				mark !== undefined && now - Date.parse(mark.soreAt) >= 2 * SAID_FOR_MS;
+			if (!old(seen)) continue;
+			await alone(folder, seen.sign, async () => {
+				// Read again, alone: the pain may have been found afresh since.
+				if (old(await markKept(folder, seen.sign))) {
+					await rm(soreMark(folder, seen.sign), { force: true });
+				}
+			});
+		}
+	} catch {
+		// A mark that can't be taken away is read again, and counts for
+		// nothing: it is past its life.
+	}
+}
+
+/**
+ * A program's pain for `session` to be told of at `now`, where one
+ * stands: said by a program and sore when it last said it, within the
+ * day, and kept quiet for this session by nothing. The session is
+ * written into its mark as the one told, so of sessions that look in
+ * the same moment one is. A look lists the folder and reads each
+ * mark, a small file each; the pains file is read only for the
+ * session that is told, for the lines its telling shows. Never throws,
+ * and answers nothing where none stands.
+ */
+export async function programPainFor(
+	folder: string,
+	session: string,
+	now: number,
+): Promise<Sore | undefined> {
+	try {
+		// A pain its program has not said sore for a day is told to nobody.
+		const waits = (mark: Mark | undefined): mark is Mark =>
+			mark?.program === true &&
+			lives(mark, now) &&
+			!quiet(mark, session, now) &&
+			now - Date.parse(mark.stillAt ?? mark.soreAt) < SORE_WINDOW_MS;
+		const marks = await marksKept(folder);
+		await forgetMarks(folder, marks, now);
+		for (const seen of marks.filter(waits)) {
+			const telling: Telling = { at: new Date(now).toISOString(), session };
+			const told = await alone(folder, seen.sign, async () => {
+				// Read again, alone: another session may have been told since.
+				const mark = await markKept(folder, seen.sign);
+				if (!waits(mark)) return undefined;
+				await keepMark(folder, { ...mark, told: [...mark.told, telling] });
+				return mark;
+			});
+			if (told === undefined) continue;
+			const rows = await painsSince(folder, now - SORE_WINDOW_MS);
+			return {
+				sign: told.sign,
+				kind: told.kind,
+				tool: told.tool,
+				words: told.words,
+				met: told.met,
+				sessions: 0,
+				since: told.since,
+				lines: rows.filter((row) => row.sign === told.sign).slice(-LINES_SHOWN),
+				program: true,
+			};
+		}
+		return undefined;
+	} catch {
+		// A mark held too long by another, or a folder that stopped taking
+		// writes: this session is told nothing, and the next one looks.
 		return undefined;
 	}
 }
@@ -342,30 +556,32 @@ export async function painPut(
  * the telling never reached the session (`unread`), it is taken out
  * of the mark as if never made: it uses none of the pain's tellings,
  * and the same session may be told at its next meeting. Nothing where
- * the pain was put, or the session was not the one last told. Never
- * throws.
+ * the pain was put, or the session was not the one last told. Answers
+ * whether the telling was given back or unmade. Never throws.
  */
 export async function tellingBack(
 	folder: string,
 	sign: string,
 	session: string,
 	unread?: "unread",
-): Promise<void> {
+): Promise<boolean> {
 	try {
-		if ((await markKept(folder, sign)) === undefined) return;
-		await alone(folder, sign, async () => {
+		if ((await markKept(folder, sign)) === undefined) return false;
+		return await alone(folder, sign, async () => {
 			const mark = await markKept(folder, sign);
 			const last = mark?.told.at(-1);
-			if (mark === undefined || last === undefined) return;
-			if (mark.put !== undefined || last.session !== session) return;
-			if (last.back === true) return;
+			if (mark === undefined || last === undefined) return false;
+			if (mark.put !== undefined || last.session !== session) return false;
+			if (last.back === true) return false;
 			const before = mark.told.slice(0, -1);
 			const given: Telling = { ...last, back: true };
 			const told = unread ? before : [...before, given];
 			await keepMark(folder, { ...mark, told });
+			return true;
 		});
 	} catch {
 		// A folder that stopped taking writes: the telling stays as it is,
 		// and its time to be put runs out by itself.
+		return false;
 	}
 }

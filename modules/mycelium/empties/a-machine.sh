@@ -60,7 +60,9 @@
 # never as a row that ends one does. The run's last lines say the
 # machine is not to be released while this run kept a row, and a file
 # with no place for a session's rows, 4,096 in all, asks no session
-# more and ends 69.
+# more and ends 69. As a run starts, a row that stands of a scratch
+# whole or of its archive, of any machine, is ended where its
+# session's arrival says its own pi laid it since (laid-late.sh).
 #
 # A session that says in its presence (`carry`) that it refused the
 # carry asked of it is waited for no longer: it is passed over with
@@ -132,8 +134,9 @@
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
 # with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. It reads four parts of itself from its own folder
-# (judges.sh, reads-back.sh, ends.sh, carries.sh), and one it can't
+# keeps, 75. It reads six parts of itself from its own folder
+# (judges.sh, reads-back.sh, ends.sh, carries.sh, a-quest.sh and
+# laid-late.sh), and one it can't
 # read ends it 69 with nothing asked. Its last lines count the sessions
 # moved, those read back whole by an arrival's file apart from those
 # read back by the list alone, and are said however a run that began
@@ -374,11 +377,12 @@ say() {
 # what it was asked: which machine is fit and which session is asked
 # (judges.sh), how one carry is read back (reads-back.sh), how the
 # run ends (ends.sh), how the carries out at once are looked at
-# (carries.sh) and how a quest's sessions are asked together
-# (a-quest.sh). One that can't be read ends the run at 69
+# (carries.sh), how a quest's sessions are asked together
+# (a-quest.sh) and what is made of a scratch laid late
+# (laid-late.sh). One that can't be read ends the run at 69
 # with nothing asked.
 here=$(dirname -- "${BASH_SOURCE[0]}")
-for part in judges reads-back ends carries a-quest; do
+for part in judges reads-back ends carries a-quest laid-late; do
 	if [[ ! -r "$here/$part.sh" ]]; then
 		echo "empties-a-machine: its part $here/$part.sh can't be read;" \
 			"take its folder whole" >&2
@@ -395,6 +399,8 @@ done
 . "$here/carries.sh"
 # shellcheck source=SCRIPTDIR/a-quest.sh
 . "$here/a-quest.sh"
+# shellcheck source=SCRIPTDIR/laid-late.sh
+. "$here/laid-late.sh"
 
 # What the landing machine says now (judges.sh): why it takes no
 # arrival, or `unlisted` (`taken`); whether a carry onto it lays again
@@ -468,6 +474,9 @@ if [[ -z "$list" ]]; then
 	unlisted=1
 	closes
 fi
+# A scratch a session's pi laid since a run kept it bars no machine
+# more, whichever was left (laid-late.sh).
+ends_late "$kept_most" <<<"$list"
 list=$(judged <<<"$list")
 if [[ -z "$list" ]]; then
 	say "no session stands on $from by the list"

@@ -78,10 +78,12 @@ COUNTS = re.compile(
     rb"OPEN WORK WITH NO LIVE OWNER: ([0-9]{1,9}) items? in ([0-9]{1,9}) (?:hyphae?|quests?)"
 )
 # A record's second line, where the machine that keeps it writes one: how many of the first
-# line's items are of quests marked driving or active. A line in any other shape gives none,
-# so an older record, which goes straight to a blank line, is counted as it was.
+# line's items are of hyphae marked apical or vegetative, which an older writer called driving
+# or active. A line in any other shape gives none, so an older record, which goes straight to
+# a blank line, is counted as it was.
 AMONG = re.compile(
-    rb"DRIVING OR ACTIVE AMONG THEM: ([0-9]{1,9}) items? in ([0-9]{1,9}) (?:hyphae?|quests?)"
+    rb"(?:APICAL OR VEGETATIVE|DRIVING OR ACTIVE) AMONG THEM: "
+    rb"([0-9]{1,9}) items? in ([0-9]{1,9}) (?:hyphae?|quests?)"
 )
 # Whitespace a page shows as written; every other control and format character is left out.
 SHOWN = {"\n", "\t"}

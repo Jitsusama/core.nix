@@ -20,16 +20,26 @@
  * answer at all.
  *
  * A node that proved which of the person's own programs asked says
- * that too (`surface`), and it is read by name: "launcher", or
- * "portal" for a portal's ask for new work, and no other, since a
- * word a node says of a program they don't drive by hand is no ask
- * of theirs until it is named here. A start the
+ * that too (`surface`), and it is read by name: "launcher",
+ * "portal" for a portal's ask for new work, or "command" for
+ * `mycelium sprout` asked as the person and by no session, typed or
+ * run by a unit of theirs, and no other, since a word a node says of
+ * a program that isn't theirs to ask by is no ask of theirs until it
+ * is named here. A start the
  * answering node counted itself was relayed by no machine, so its
  * `asked` names none: with a surface it is read as this machine's
  * own word, and without one it stays nobody's; where the answer says
  * a machine relayed the start, an ask that names none is nobody's
  * too. A surface this reader doesn't know makes the ask nobody's,
  * whatever machine is named beside it.
+ *
+ * The command's word is proved by less than the other two: of any
+ * process the node judges the person's, where a launcher's is proved
+ * of one program its machine declares. A process that shed a
+ * session's marks is judged so too and says the word as easily. So
+ * the word makes no start theirs that named no surface before a node
+ * said it: relayed from another machine it is theirs, as such a
+ * start was, and counted by this machine's own node it is nobody's.
  *
  * What `by` is worth: the counting node's reading of the process that
  * asked at its socket, and no more. An agent on that machine that runs
@@ -126,11 +136,15 @@ export function personAskedIn(answer: unknown): PersonAsked | undefined {
 		// A relayed start's ask names its machine: one that names none
 		// is no word of this machine's own node.
 		if (started.relayed_from !== undefined) return undefined;
+		if (surface === COMMAND) return undefined;
 		return { at, words, from: THIS_MACHINE, surface };
 	}
 	if (typeof from !== "string" || !MACHINE.test(from)) return undefined;
 	return { at, words, from, surface };
 }
+
+/** The word a node says of a start `mycelium sprout` asked as the person. */
+const COMMAND = "command";
 
 /** What `from` says where the session's own node counted the start. */
 const THIS_MACHINE = "this machine";
@@ -172,6 +186,19 @@ function saidBehindIn(answer: unknown): SaidBehind | undefined {
 	return askingHold(started);
 }
 
+/**
+ * Why a node that answered is read as silent: what it said is no
+ * word of a start, as a refusal of the ask is from a node from before
+ * it took one.
+ */
+const NOTHING_OF_START = "its node answered, and said nothing of its start";
+
+/** Whether what a node answered `StartedOwn` says anything of a start. */
+function saysOfStart(answer: unknown): boolean {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	return isRecord(done) && isRecord(done.StartedOwn);
+}
+
 /** A hash as a node says one: 64 small hex letters. */
 const HASH = /^[0-9a-f]{64}$/u;
 
@@ -180,7 +207,7 @@ const HASH = /^[0-9a-f]{64}$/u;
  * word a node says of each: read by name, so a new word reads as
  * theirs only once it is written here.
  */
-const SURFACES: readonly string[] = ["launcher", "portal"];
+const SURFACES: readonly string[] = ["launcher", "portal", COMMAND];
 
 /** A machine's name, which is said back to the session: a name's shape alone. */
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
@@ -223,19 +250,55 @@ export async function personAskedStart(
 }
 
 /**
+ * What a node said of who is behind a start: who, or which way it
+ * named nobody. The ways are told apart because only the first two
+ * are the node's word: a start still `going` and a node `silent`
+ * have said nothing yet, and may say otherwise when asked again.
+ */
+export type BehindSaid =
+	| {
+			/** The person asked it, or its asking session said they were behind it. */
+			readonly who: PersonAsked | SaidBehind;
+	  }
+	| {
+			/** It kept the start's line, which names neither. */
+			readonly none: "nobody";
+	  }
+	| {
+			/** It says the start has no person, whoever asked it. */
+			readonly none: "unattended";
+	  }
+	| {
+			/** It said the start was still going when its time was up. */
+			readonly none: "going";
+	  }
+	| {
+			/** It gave no answer that reads. */
+			readonly none: "silent";
+			/** Why none came, as the ask says it. */
+			readonly why: string;
+	  };
+
+/**
  * Ask the node at `socket` who is behind the start of the hold this
  * process runs in: the person's ask where it says one, as
  * {@link personAskedStart} reads it and waits for it, else its
- * asking session's word that the person is behind it.
+ * asking session's word that the person is behind it, else which way
+ * it named nobody.
  */
 export async function behindStart(
 	socket: string,
 	withinMs: number = STARTED_WITHIN_MS,
 	againMs: number = STARTED_AGAIN_MS,
 	goingMs: number = STARTED_GOING_MS,
-): Promise<PersonAsked | SaidBehind | undefined> {
-	const said = await attended(socket, withinMs, againMs, goingMs);
-	return personAskedIn(said) ?? saidBehindIn(said);
+): Promise<BehindSaid> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if ("silent" in kept) return { none: "silent", why: kept.silent };
+	if ("going" in kept) return { none: "going" };
+	if (!saysOfStart(kept.said)) return { none: "silent", why: NOTHING_OF_START };
+	if (unattendedIn(kept.said)) return { none: "unattended" };
+	const who = personAskedIn(kept.said) ?? saidBehindIn(kept.said);
+	return who === undefined ? { none: "nobody" } : { who };
 }
 
 /**
@@ -322,7 +385,119 @@ export async function cellStartedOwn(
 	goingMs: number = STARTED_GOING_MS,
 ): Promise<CellStarted | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	return typeof kept === "string" ? undefined : cellStartedWholeIn(kept.said);
+	return "said" in kept ? cellStartedWholeIn(kept.said) : undefined;
+}
+
+/**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, and answer it only where the node names no person
+ * behind that start: no ask of theirs, and no word of the asking
+ * session that they were behind it. Nothing where the node gives no
+ * answer, the start is still going when its time is up, or it names no
+ * cell: such a start may be the person's, so nothing that they would
+ * notice is done on it.
+ */
+export async function cellAloneStarted(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (!("said" in kept)) return undefined;
+	const cell = cellStartedIn(kept.said);
+	if (cell === undefined || unattendedIn(kept.said)) return cell;
+	return personAskedIn(kept.said) || saidBehindIn(kept.said) ? undefined : cell;
+}
+
+/**
+ * Whether what a node answered `StartedOwn` may say the person asked
+ * the start: it says an ask (`asked`) that isn't a cell's, whole or
+ * not. Wider than {@link personAskedIn}, which takes an ask only
+ * whole, since it is read to do less for the person where a cell
+ * asked: there an ask that can't be read is theirs.
+ */
+function mayBePersonsIn(answer: unknown): boolean {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (!isRecord(started) || started.asked === undefined) return false;
+	const by = isRecord(started.asked) ? started.asked.by : undefined;
+	const cell = isRecord(by) ? by.cell : undefined;
+	return !(typeof cell === "string" && isCellAddress(cell));
+}
+
+/**
+ * The cell a relayed ask names, in what a node answered `StartedOwn`.
+ * A start a cell asked on another machine is counted toward nobody
+ * where it was taken, so `by` names no cell there; the taking node
+ * says instead who asked (`asked.by`, as `{"cell": ADDRESS}`) and the
+ * machine that carried the ask (`asked.from`). It is kept only where
+ * that machine is the one the answer says relayed the start
+ * (`relayed_from`) and the address could be a cell's. Nothing
+ * otherwise, so an ask said in any other shape names nobody.
+ */
+function cellRelayedIn(answer: unknown): string | undefined {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (!isRecord(started) || !isRecord(started.asked)) return undefined;
+	const { by, from } = started.asked;
+	const cell = isRecord(by) ? by.cell : undefined;
+	if (typeof cell !== "string" || !isCellAddress(cell)) return undefined;
+	if (typeof from !== "string" || from === "") return undefined;
+	return started.relayed_from === from ? cell : undefined;
+}
+
+/**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, for who asked for the work its session does: the
+ * cell the node's book counted the start toward ({@link cellStartedIn}),
+ * or, where it counted it toward none, the cell a relayed ask names
+ * ({@link cellRelayedIn}),
+ * also where that cell said the person was behind it, which says whose
+ * voice a post may carry and not who asked for the work. Nothing where
+ * the node may say the person asked the start, whatever it says of the
+ * start having no person; where it names no cell or gives no answer;
+ * or where the start is still going when its time is up. No one answer
+ * is waited on past the time a start still going is given, since a
+ * hypha's making waits on this.
+ *
+ * What it is worth: the node's count of a start, by a claim that
+ * proves nothing. A hypha that names the cell closes on its session's
+ * word, so the person's ask is read wide ({@link mayBePersonsIn}) and
+ * a cell is named only where nothing says they asked.
+ */
+export async function cellAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (!("said" in kept) || mayBePersonsIn(kept.said)) return undefined;
+	return cellStartedIn(kept.said) ?? cellRelayedIn(kept.said);
+}
+
+/**
+ * Ask the node at `socket` whether the person may have asked the start
+ * of the hold this process runs in, or stood behind it: its answer
+ * says an ask that isn't a cell's ({@link mayBePersonsIn}), or the
+ * asking session's word that they are behind it. False where it says
+ * neither, whatever cell it names or none, where it gives no answer,
+ * and where the start is still going when its time is up.
+ *
+ * It is read to ring the person as work that names nobody closes, so
+ * a start nothing says is theirs is not: the narrow side of
+ * {@link cellAskedStart}, which takes that same silence as no cell.
+ */
+export async function personMayHaveAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<boolean> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (!("said" in kept)) return false;
+	return mayBePersonsIn(kept.said) || saidBehindIn(kept.said) !== undefined;
 }
 
 /**
@@ -338,16 +513,19 @@ async function attended(
 	goingMs: number,
 ): Promise<unknown> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	const said = typeof kept === "string" ? undefined : kept.said;
+	const said = "said" in kept ? kept.said : undefined;
 	return unattendedIn(said) ? undefined : said;
 }
 
 /**
  * What a node said of a start once its line is kept; or that the
  * start was still `going` when its time was up; or that the node was
- * `silent`, giving no answer that reads.
+ * `silent`, giving no answer that reads, and why none came.
  */
-type Kept = { readonly said: unknown } | "going" | "silent";
+type Kept =
+	| { readonly said: unknown }
+	| { readonly going: true }
+	| { readonly silent: string };
 
 /**
  * What the node at `socket` says of this process's start once its
@@ -365,13 +543,13 @@ async function keptStart(
 	const going = began + Math.min(goingMs, withinMs);
 	for (;;) {
 		const left = began + withinMs - Date.now();
-		if (left <= 0) return "going";
+		if (left <= 0) return { going: true };
 		const answer = await askStarted(socket, left);
-		if (!answer.ok) return "silent";
+		if (!answer.ok) return { silent: answer.why };
 		if (says(answer.said) || !stillGoing(answer.said)) {
 			return { said: answer.said };
 		}
-		if (Date.now() + againMs > going) return "going";
+		if (Date.now() + againMs > going) return { going: true };
 		await delay(againMs);
 	}
 }
@@ -416,6 +594,6 @@ export async function startUnattended(
 		goingMs,
 		unattendedIn,
 	);
-	if (kept === "silent") return undefined;
-	return kept !== "going" && unattendedIn(kept.said);
+	if ("silent" in kept) return undefined;
+	return "said" in kept && unattendedIn(kept.said);
 }

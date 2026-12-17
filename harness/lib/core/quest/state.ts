@@ -107,9 +107,10 @@ export interface QuestState {
 	 * The quest this session concluded or retired itself, while it is
 	 * still loaded and still sealed, so the session's end can say it
 	 * ended itself rather than name the rule that ends every session of
-	 * a sealed quest. Kept in memory alone: a session restarted between
-	 * its seal and its end names the rule, as one whose quest another
-	 * session sealed does.
+	 * a sealed quest. Kept in memory alone: the end of a session restarted
+	 * between its seal and its end reads who sealed it from the
+	 * machine's journal instead, and names the rule only where that
+	 * doesn't say, as one whose quest another session sealed does.
 	 */
 	sealedHere?: string;
 	/**

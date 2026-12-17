@@ -48,6 +48,23 @@ pub trait Desk {
     fn unlocked(&mut self) -> bool;
 }
 
+/// A desktop no notice is given to and whose screen is taken as locked:
+/// what a pass is told through where only what it writes is looked at,
+/// as a case or a measure of one does.
+pub struct Quiet;
+
+impl Desk for Quiet {
+    fn show(&mut self, _: &str, _: &str, _: bool) -> Result<u32, String> {
+        Ok(0)
+    }
+    fn close(&mut self, _: u32) -> Result<(), String> {
+        Ok(())
+    }
+    fn unlocked(&mut self) -> bool {
+        false
+    }
+}
+
 /// The summary a finding's notice carries: its title without an amount.
 fn summary(finding: &Finding) -> String {
     let title = &finding.title;

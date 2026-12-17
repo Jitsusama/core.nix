@@ -110,11 +110,19 @@ whole:
 - Spend on other machines is each session's own count, as it said it
   on the mesh.
 - The record of what a quest proposed is kept on the machine its
-  sessions ran on when they proposed, and no carry takes it along. A
-  row whose quest has spend said from other machines, or whose
-  sessions called the proposing tool here while this machine keeps no
-  change of theirs, reads "in part": it may have landed more than it
-  says. The head counts the rows this machine's record is the whole of.
+  sessions ran on when they proposed. Each machine writes what it
+  keeps for a quest beside the quest's record, as
+  `attachments/changes-from-<machine>.json`, and a row reads the
+  changes only other machines' files name after this machine's own
+  (`lib/mesh/looks/changes-shared.ts`), standing as that machine
+  said; the gathering itself writes this machine's file for each
+  quest that spent here. A row with spend said from a machine whose
+  file isn't here, or says it holds less than its sessions proposed,
+  or whose sessions called the proposing tool here while this
+  machine keeps no change of theirs, reads "in part" and says which:
+  it may have landed more than it says. A machine that is gone wrote
+  no file, so its quests stay in part. The head counts the rows this
+  machine's record is the whole of.
 - A merge later undone by another reads as live once the machine holds
   both, and a machine's system holding a merge is not every program on
   it running it: a session runs the harness it started with.

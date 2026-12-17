@@ -1,0 +1,25 @@
+# The models the arms are priced as. Nothing listens at these addresses: a session's turns
+# come from its start script.
+[models.alder]
+maker = "first-maker"
+api = "anthropic-messages"
+url = "http://127.0.0.1:9/v1/messages"
+id = "alder-1"
+
+[models.alder.usd_per_million]
+input = 3.0
+output = 15.0
+cache_read = 0.3
+cache_write = 3.75
+
+[models.birch]
+maker = "second-maker"
+api = "openai-responses"
+url = "http://127.0.0.1:9/v1/responses"
+id = "birch-1"
+
+[models.birch.usd_per_million]
+input = 3.0
+output = 15.0
+cache_read = 0.3
+cache_write = 3.75

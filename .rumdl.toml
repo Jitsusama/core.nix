@@ -26,3 +26,8 @@ allow-loose-continuation = true
 # crate's, as mycelium's own check does.
 "mycelium/protocol/**" = ["MD041"]
 "protocol/**" = ["MD041"]
+# mycelium's retries are one table cut into a file for each row, each
+# file the table's head and its row with no heading over them, named
+# both ways as the protocol's pages are.
+"mycelium/retries/**" = ["MD041"]
+"retries/**" = ["MD041"]

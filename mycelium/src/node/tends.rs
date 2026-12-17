@@ -9,6 +9,8 @@
 //!
 //! The hold is never said: the node reads it of the process at the
 //! connection's other end, as the kernel names it and its forebears.
+//! The word is taken so at the node's own socket and at the worker
+//! socket, into one table.
 //! The word names and no more. It ends nothing, starts nothing and
 //! grants nothing, and what a hold's end does to the session it
 //! tends is its tender's to do.
@@ -31,6 +33,10 @@ use crate::{hold, mesh};
 /// session's id whole, and no more of a longer plain word, so no
 /// refusal is as long as the name.
 const SAID_MOST: usize = 36;
+
+/// A tender as the kernel names it at the other end of a connection:
+/// its process and, where the machine tells one, when it started.
+type Client = (i32, Option<u64>);
 
 /// One tender's word that stands, by the key its connection was given.
 #[derive(Debug, Clone)]
@@ -143,6 +149,15 @@ fn tended_already(here: &str, session: &str, other: &str) -> String {
     )
 }
 
+/// Why `here` takes no tender's word on a connection that said a
+/// presence first, as a worker socket's may.
+pub(super) fn after_a_presence(here: &str) -> String {
+    format!(
+        "{here} takes a tender's word only as a connection's first line, and this connection \
+         said a presence first: say it on a connection of its own"
+    )
+}
+
 /// `session` as a refusal says it back: its first [`SAID_MOST`] bytes.
 fn said(session: &str) -> &str {
     let cut = (0..=session.len().min(SAID_MOST)).rev();
@@ -166,18 +181,17 @@ impl<S: Store> Shared<S> {
         super::held_here::hold_of(presence, held).or_else(|| self.tends.tended_by(presence, held))
     }
 
-    /// Keeps the word that the process at the other end tends
-    /// `session`, from the one hold here it runs in, answering the
-    /// key its connection lets it go by.
-    async fn tended(&self, session: &str) -> Result<u64, String> {
+    /// Keeps the word that `client`, the process at the other end of
+    /// either socket, tends `session`, from the one hold here it runs
+    /// in, answering the key its connection lets it go by.
+    async fn tended(&self, client: Option<Client>, session: &str) -> Result<u64, String> {
         let here = self.machine.as_str();
         if !Tends::names_one(session) {
             return Err(unnamed(here));
         }
-        let Some(pid) = self.client else {
+        let Some(client) = client else {
             return Err(unheld(here, session, UNTOLD));
         };
-        let client = (pid, self.client_started);
         let (held, processes) = (self.held.clone(), self.processes.clone());
         // Read off the node's serving thread, as a sprout's asker is.
         let read = move || worker::asker_record(&held, client, &processes);
@@ -196,19 +210,34 @@ impl<S: Store> Shared<S> {
     }
 }
 
-/// Keeps a tender's word that it tends a session a pi host here
-/// holds, until the tender hangs up, judging the sessions again as
-/// it comes and as it goes. The hold is the one the process at the
-/// other end runs in, read once as the word comes: a tender that
-/// left its hold since is found at no later read, and its word goes
-/// with its connection.
+/// [`keep`] at the node's own socket, whose client the node
+/// read as the connection came.
 pub(super) async fn be_tending<S: Store>(
     shared: &Shared<S>,
     word: Tends,
     lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let client = shared.client.map(|pid| (pid, shared.client_started));
+    keep(shared, client, word, lines, writing).await;
+}
+
+/// Keeps a tender's word that it tends a session a pi host here
+/// holds, until the tender hangs up, judging the sessions again as
+/// it comes and as it goes. The hold is the one `client`, the
+/// process at the other end, runs in, read once as the word comes: a
+/// tender that left its hold since is found at no later read, and
+/// its word goes with its connection. The node's own socket and the
+/// worker socket both take the word so, into the one table, so a
+/// session one tends is refused another whichever each speaks on.
+pub(super) async fn keep<S: Store>(
+    shared: &Shared<S>,
+    client: Option<Client>,
+    word: Tends,
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
-    let key = match shared.tended(&word.session).await {
+    let key = match shared.tended(client, &word.session).await {
         Ok(key) => key,
         Err(refused) => {
             // A tender that hung up already hears nothing either way.

@@ -260,7 +260,7 @@ fn what_was_heard_counts_for_its_step_quest_and_hearer_inside_a_day() {
         ],
         [true, true, false, false, false, false, false],
         "what was heard didn't count for its hearer in any case of letters, or counted a \
-         day on, ahead of the clock, for another, of another step or on another quest"
+         day on, ahead of the clock, for another, of another step or on another hypha"
     );
 }
 
@@ -445,12 +445,12 @@ fn one_that_answers_its_quest_wake_is_told_of_not_asked_again() {
     let tells = ticks(&mut told, &[stepless(answered)], &every);
     assert!(
         woken.len() == 1 && woken[0].wakes && tells.len() == 1 && !tells[0].wakes,
-        "one that answered its quest wake was asked again, or its orchestrator not told \
+        "one that answered its hypha wake was asked again, or its orchestrator not told \
          once: {woken:?} {tells:?}"
     );
     assert!(
         tells[0].text.contains(
-            "It was asked at t100000 to take up its quest, and the turns since haven't moved it."
+            "It was asked at t100000 to take up its hypha, and the turns since haven't moved it."
         ),
         "its orchestrator isn't told of the wake its answer didn't move: {}",
         tells[0].text
@@ -480,7 +480,7 @@ fn one_that_worked_on_past_an_answers_time_is_asked_again_as_before() {
         let tells = ticks(&mut told, &[stepless(began)], &every);
         assert!(
             woken.len() == 1 && tells.len() == 1 && tells[0].wakes == asked,
-            "a spell begun {} s after its quest wake was asked again, or left to its \
+            "a spell begun {} s after its hypha wake was asked again, or left to its \
              orchestrator's line, the wrong way round: {tells:?}",
             began - NOW
         );
@@ -505,11 +505,11 @@ fn asked_anew_after_a_night(told: &mut Told) -> i64 {
     let tells = ticks(told, &[stepless(done)], &[asked, asked + 300]);
     assert!(
         woken.len() == 1 && told_to_orchestrator(&heard).len() == 1,
-        "it wasn't woken to its quest and heard of: {woken:?} {heard:?}"
+        "it wasn't woken to its hypha and heard of: {woken:?} {heard:?}"
     );
     assert!(
         tells.len() == 1 && tells[0].wakes,
-        "one first seen idle long after an old quest wake wasn't asked once: {tells:?}"
+        "one first seen idle long after an old hypha wake wasn't asked once: {tells:?}"
     );
     asked
 }
@@ -548,7 +548,7 @@ fn a_quest_wake_long_before_its_spell_isn_t_one_it_answered() {
     let tells = ticks(&mut told, &[stepless(done)], &[found, found + 300]);
     assert!(
         woken.len() == 1 && tells.len() == 1 && tells[0].wakes,
-        "a quest wake of hours before its spell counted as one it answered: {woken:?} \
+        "a hypha wake of hours before its spell counted as one it answered: {woken:?} \
          {tells:?}"
     );
 }

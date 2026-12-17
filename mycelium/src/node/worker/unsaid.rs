@@ -60,7 +60,9 @@
 //! order, and grants nothing: the orchestrator is the session's own
 //! word, as its title is, and the notice says so, with no more than
 //! [`notice::TITLE_MOST`] characters of the title, in quotes. The node wakes
-//! no program, starts none and ends none by it.
+//! no program, starts none and ends none by it. Its own regrow of
+//! one it judged so, asked once that program is shown to stand
+//! still, is apart ([`regrows`]).
 //!
 //! A reading of the presences that came up short says nothing of
 //! whom a seat last named, so the telling at the judgement waits
@@ -143,11 +145,12 @@ use crate::wire::Draft;
 mod before;
 mod judge;
 mod notice;
+mod regrows;
 mod web;
 mod works;
 
 pub(super) use judge::{Closed, END_HELD, Judge, PACE};
-pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting};
+pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 use notice::{By, Names, SessionStood};
 
 /// When a finding was last told of each hold, by its wake, so of one
