@@ -98,9 +98,12 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
     })
 }
 
-/// git in the tree, its output trimmed, or what it said.
+/// git in the tree, its output trimmed, or what it said, given no hook
+/// and no watcher its config names.
 fn git(arguments: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
+        .args(["-c", "core.hooksPath=/dev/null"])
+        .args(["-c", "core.fsmonitor=false"])
         .args(arguments)
         .stdin(Stdio::null())
         .output()
@@ -391,9 +394,12 @@ fn gated_here() -> Result<(String, Repo), Failure> {
             "Run it in the tree to gate.",
         )
     })?;
-    match git(&["status", "--porcelain", "--untracked-files=no"]) {
-        Ok(changes) if changes.is_empty() => {}
-        Ok(_) => {
+    // Read apart from the tree's own repository, where git's status runs
+    // the filter its config and attributes name (`archived/files.rs`).
+    let top = git(&["rev-parse", "--show-toplevel"]).unwrap_or_default();
+    match crate::archived::unchanged(Path::new(&top), &commit, &crate::scratch()) {
+        Ok(true) => {}
+        Ok(false) => {
             return Err(failed(
                 REFUSES,
                 "ask gates a commit",
@@ -405,7 +411,7 @@ fn gated_here() -> Result<(String, Repo), Failure> {
             return Err(failed(
                 Exit::NotFound,
                 "ask couldn't read the tree's changes",
-                &why,
+                &format!("the tree {why}"),
                 "Run it in the tree to gate.",
             ));
         }
