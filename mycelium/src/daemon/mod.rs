@@ -150,6 +150,18 @@ fn listed(
 /// What a daemon does for its clients beyond reading: what the person says
 /// put to one of its sessions.
 pub trait Steers: Send + Sync + 'static {
+    /// Why `said` is no steer for the session going by `address`, by
+    /// what it says alone, whoever asks it and wherever that session
+    /// runs; nothing where it is one, or where this daemon reads no
+    /// steer before it hands it on, as one that says nothing here
+    /// does. A steer so named is handed nowhere and answered
+    /// `not-a-steer`, since nobody takes it however often it is
+    /// asked.
+    fn not_a_steer(&self, address: &str, said: &Value) -> Option<String> {
+        let _ = (address, said);
+        None
+    }
+
     /// Puts `said` into the inbox of the session going by `address`, on
     /// whichever machine runs it, answering which machine that is, or why
     /// it can't be told.
@@ -364,8 +376,9 @@ enum Answer {
 
 /// The answer to `ask`, said now or made in its turn, or none for a
 /// watch, which answers through `answering` for as long as it lasts, a
-/// steer, which answers through it once its session's machine has it,
-/// or an unwatch, which answers not at all.
+/// steer, which answers through it once its session's machine has it
+/// unless what it says is no steer, or an unwatch, which answers not
+/// at all.
 fn answer<H: Holds + Steers>(
     holds: &Arc<H>,
     ask: Ask,
@@ -444,14 +457,17 @@ fn answer<H: Holds + Steers>(
             return None;
         }
         What::Steer { address, said } => {
-            // A session on another machine is told over the link, which
-            // may take a while, so the connection's other asks go on.
-            let holds = Arc::clone(holds);
-            later(answering, id, begun, async move {
-                let machine = holds.steer(&address, &said).await?;
-                Ok(("steered", json!({"machine": machine})))
-            });
-            return None;
+            // Read before it is handed on, so a steer nobody takes is
+            // told apart from one that may be told once asked again.
+            if let Some(why) = holds.not_a_steer(&address, &said) {
+                Err(Refusal::NotASteer(why))
+            } else {
+                // A session on another machine is told over the link, which
+                // may take a while, so the connection's other asks go on.
+                let told = steered(Arc::clone(holds), address, said);
+                later(answering, id, begun, told);
+                return None;
+            }
         }
         What::Update { machine } => {
             // An update takes minutes, so the connection's other asks go on.
@@ -527,6 +543,18 @@ fn later(
         let (field, said) = answered.await?;
         Ok(Map::from_iter([(field.to_owned(), said)]))
     });
+}
+
+/// What `holds` answers a steer of `address` with `said`, once its
+/// session's machine has it: that machine, under the field that says
+/// so. It owns all three until it has.
+async fn steered<H: Steers>(
+    holds: Arc<H>,
+    address: String,
+    said: Value,
+) -> Result<(&'static str, Value), String> {
+    let machine = holds.steer(&address, &said).await?;
+    Ok(("steered", json!({"machine": machine})))
 }
 
 /// What `holds` answers a recall of `asked`, owning both until it has.
