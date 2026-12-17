@@ -250,6 +250,46 @@ fn a_quest_a_worker_began_is_served_what_it_names_above_once_its_readme_is_here(
     );
 }
 
+// A person's stop of a quest is theirs to lift: a worker that names
+// the quest above one it writes shares it with no machine again.
+#[test]
+fn a_quest_a_person_stopped_sharing_is_shared_again_by_no_worker_that_names_it() {
+    let skiff = Machine::new("skiff");
+    let wren = Machine::new("wren");
+    shared(&skiff, QUEST, "---\nparent: null\n---\n# Written there\n");
+    shared(&skiff, OTHER, "---\nparent: null\n---\n# Another's\n");
+    skiff
+        .places
+        .ledgers()
+        .stop(OTHER)
+        .expect("stopped by a person");
+    skiff
+        .places
+        .give_to_write("wren", QUEST)
+        .expect("given to write");
+    let mut near = skiff.exchange(&wren).for_worker();
+    let mut far = wren.exchange(&skiff);
+    talk(&mut near, &mut far);
+    written(&wren, QUEST, &under(OTHER, ""));
+    for _ in 0..4 {
+        talk(&mut near, &mut far);
+    }
+    assert_eq!(
+        there(&skiff, QUEST, "README.md"),
+        Some(under(OTHER, "")),
+        "what the worker wrote of its quest came here"
+    );
+    assert!(
+        !skiff.places.ledgers().shares(OTHER),
+        "the quest it named above stays stopped here"
+    );
+    assert_eq!(
+        there(&wren, OTHER, "README.md"),
+        None,
+        "and its README is served to the worker by nothing"
+    );
+}
+
 // The stop is asked as a README above is served, not only as the
 // line of what stands above was kept.
 #[test]
