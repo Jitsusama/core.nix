@@ -87,9 +87,9 @@ function refsBeside(tree: string): Promise<string> {
 
 /**
  * A twin of `url` at `at` as a checkout that fetched its origin a few
- * times stands: origin's main in a pack a fetch, a tag, and a branch of
- * its own with a commit no remote has, packed apart. Answers that
- * commit and origin's main.
+ * times stands: origin's main in a pack a fetch, a tag on it, and a
+ * branch of its own with a commit no remote has, tagged too and packed
+ * apart. Answers that commit and origin's main.
  */
 async function twinOfManyPacks(url: string, at: string) {
 	const twin = await cloneAt(url, at);
@@ -102,6 +102,7 @@ async function twinOfManyPacks(url: string, at: string) {
 	await git(twin, "tag", "v1", "origin/main");
 	await git(twin, "checkout", "-q", "-b", "mine");
 	const only = await commit(twin, "mine.txt", "the twin's alone\n");
+	await git(twin, "tag", "own", only);
 	await git(twin, "repack", "-q", "-d");
 	return { only, main: await git(twin, "rev-parse", "origin/main") };
 }
@@ -157,7 +158,7 @@ async function takesOnePack(home: string, twinAt: string, through: Exec) {
 	).toEqual([]);
 	expect(
 		await refsBeside(tree),
-		"it views origin as the twin did, and holds the twin's tag",
+		"it views origin as the twin did, with the tag on that and not the one on the twin's own",
 	).toBe(
 		[
 			`refs/remotes/origin/HEAD ${main}`,
@@ -250,23 +251,55 @@ describe("arriving beside a twin git can't link to", () => {
 		);
 	});
 
-	it("bounds the taking by the hour its tree has", async () => {
+	it("keeps the view it took where the twin fetches its origin meanwhile", async () => {
 		const home = folder(made, "arriving");
 		const twinAt = join(home, "src", "twin");
-		const { from, head } = await carriedBeside(twinAt);
-		const { through, fetches } = boundedFetches();
+		const { from, head, main } = await carriedBeside(twinAt);
+		// Once its pack has come, the twin's view of main moves to a commit
+		// the tree never took.
+		const moving: Exec = async (command, args) => {
+			const done = await unlinkable(command, args);
+			if (args.includes("fetch") && args.includes(join(twinAt, ".git"))) {
+				await git(twinAt, "update-ref", "refs/remotes/origin/main", "mine");
+			}
+			return done;
+		};
 
-		const { whole } = await arriveAt(
+		const { whole, said } = await arriveAt(
 			home,
 			from,
 			fakeClock(),
 			[],
 			{},
-			(command, args) =>
-				command === "git" && args.includes("--local")
-					? unlinkable(command, args)
-					: through(command, args),
+			moving,
 		);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(said[0], "sure of origin").not.toHaveProperty("unsure");
+		const tree = join(home, "src", "app");
+		expect(await git(tree, "rev-parse", "HEAD")).toBe(head);
+		expect(
+			await git(tree, "rev-parse", "refs/remotes/origin/main"),
+			"it still views origin's main, as it was sent",
+		).toBe(main);
+	});
+
+	it("bounds the taking by what is left of the hour its tree has", async () => {
+		const home = folder(made, "arriving");
+		const twinAt = join(home, "src", "twin");
+		const { from, head } = await carriedBeside(twinAt);
+		const { through, fetches } = boundedFetches();
+		const clock = fakeClock();
+		// Learning that it can't link, as the clock reads it, takes ten minutes.
+		const slow: Exec = async (command, args) => {
+			if (command !== "git" || !args.includes("--local")) {
+				return through(command, args);
+			}
+			await clock.sleep(600_000);
+			return unlinkable(command, args);
+		};
+
+		const { whole } = await arriveAt(home, from, clock, [], {}, slow);
 
 		expect(whole, "it arrived whole").toBe(true);
 		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
@@ -274,7 +307,7 @@ describe("arriving beside a twin git can't link to", () => {
 			args.includes(join(twinAt, ".git")),
 		);
 		expect(taken, "one fetch from the twin").toHaveLength(1);
-		expect(taken[0]?.seconds, "within the tree's hour").toBe(3600);
+		expect(taken[0]?.seconds, "within what is left of its hour").toBe(3000);
 	});
 
 	it("takes nothing once its tree's hour has run out", async () => {
@@ -343,7 +376,7 @@ describe("arriving beside a twin git can't link to", () => {
 		expect(whole, "a refused tree leaves the arrival not whole").toBe(false);
 		expect(said[0]).toMatchObject({
 			did: "refused",
-			why: `git couldn't clone ${join(twinAt, ".git")}: git was stopped after 3600 seconds.`,
+			why: `git couldn't clone ${join(twinAt, ".git")}: ${CANT_LINK}; and a pack of it didn't come: git was stopped after 3600 seconds.`,
 		});
 		expect(readdirSync(join(home, "src")), "only the twin stands").toEqual([
 			"twin",
