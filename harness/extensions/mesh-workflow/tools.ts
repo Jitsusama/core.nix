@@ -80,7 +80,14 @@ import {
 } from "./tools/groups.ts";
 import { layLook, showHeldReviews } from "./tools/held-review.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
-import { carryingBy, onlyWindowRefusal } from "./tools/look-only-window.ts";
+import {
+	asRead,
+	carryingBy,
+	NO_REAL_CHOICE,
+	offersNoChoice,
+	onlyWindowRefusal,
+	WENT_AS_READ,
+} from "./tools/look-only-window.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
 import {
 	NOTICE_KIND_LEFT_OFF,
@@ -92,8 +99,8 @@ import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
-	ONLY_THE_PERSON_ACTS,
 	waitingRecords,
+	waitsTrailer,
 	whatWaits,
 	whatWaitsText,
 } from "./tools/person.ts";
@@ -199,7 +206,7 @@ export function registerTools(
 		// one a session reading it after a reload concluded it had no mesh
 		// tools and went through codemode; one line names them all.
 		promptSnippet:
-			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack, a meeting on the calendar, a call or a main branch's head rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first; no session ends another.",
+			"Message the other pi sessions on this machine; mesh_read, mesh_groups, mesh_join, mesh_leave and mesh_stop read the mesh and shape who hears what, mesh_wait says what waits on the person, mesh_sprout starts new work as a cell of its own, mesh_bearing reads the one bearing a group keeps or lays the next, mesh_recall finds which cell, live or ended, holds context you lack and says it in that cell's own words, mesh_sense sets up a receptor that watches (monitors) a pull request (PR), Slack, a meeting on the calendar, a call or a branch's head, main's or one by its name, rather than polling it, and mesh_end ends this session itself with its work unfinished, what it held put to its web first; no session ends another.",
 		description: `Send a message to other pi sessions (peers) on this machine; it joins their conversation as context. Only a question or hold put to a peer, or an answer to its question, starts its turn; an fyi or finding is read with its next turn. Send only what changes what a peer should do (a hold before a reboot, a switch or a merge; a question only it can answer) or concerns what it owns (a finding). Never send progress, acknowledgements, thanks or word of heavy work, which the machine's queue orders by itself. Address the narrowest group that reaches everyone affected: a peer's address (5GV2AH), alone for a question to it, since everyone in a group reads what goes there; its hypha's (#quest/5gv2ah, hyphae under it too) or repository's (#repo/agentic-harness-pi); a named group (#harness), which sending joins; or #machine, which everyone hears and which takes only holds and the answers ending them. When you don't know who holds what you need, send to need with about saying what it is about: it goes to the one live cell that works on it, found by the node's hubs and ties, and is refused, passed to nobody in its place, when none is within reach. A question or finding about words no listed cell works on at all starts a cell for it, with nobody's word, where the session's node can say who asked (on a cloud machine), and the answer says where; so put a need to the network before asking a named cell that only might know. A need that reached you and is no work of yours is not yours to answer in its asker's place: answer it with re and notMine, and it goes on by itself. ${NEED_GRANTS_NOTHING} A question goes to peers' addresses alone: with a named group in \`to\`, or with \`to\` left out where the mesh would pick one, it is refused, since it would start a turn in every member. A question to several peers asks each. A message opening by naming peers ('P9R1KI: may I') goes to them alone. When the person asks to pause other sessions' work, as before a reboot, send a hold to #machine asking each peer to answer once parked, then answer it yourself with re and endsHold when work may resume; a reboot ends it too. Answering your own hold without endsHold leaves it held. A pause sent as a question or fyi leaves sessions parked. When the person says another peer's hold is over, answer it with endsHold. Leave \`to\` out and the mesh picks, saying where. mesh_groups lists the groups.`,
 		parameters: Type.Object({
 			to: Type.Optional(
@@ -455,7 +462,9 @@ export function registerTools(
 			const outcome = waitAsked(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
-			// No launcher reads such a machine: only the steward's line reaches.
+			// On a worker machine the item is written and nothing confirms it
+			// is at the person's side: the answer says whether their steward
+			// was told, and never that it is kept.
 			const far = at.onARoom === true ? outcome.far : undefined;
 			const text = far
 				? told.reached
@@ -487,11 +496,11 @@ export function registerTools(
 		parameters: Type.Object({
 			kind: StringEnum([...LOOK_KINDS], {
 				description:
-					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
+					"What it opens: pr or page (a URL, in their browser; a page may instead be a place of their launcher, by its mycelium: link, as mycelium:footprint), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
 			}),
 			target: Type.String({
 				description:
-					"What opens: the URL, the file's absolute path, or the session's id; for this session's own terminal, its mesh address",
+					"What opens: the URL, the launcher place's mycelium: link, the file's absolute path, or the session's id; for this session's own terminal, its mesh address",
 			}),
 			title: Type.Optional(
 				Type.String({ description: "What it is, in a few words" }),
@@ -523,7 +532,7 @@ export function registerTools(
 			choices: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message",
+						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message. One choice alone, or choices whose `follows` all say the same, gives them nothing to choose: the look then goes as a read, or is refused where a read would be. Where one press would grant something, name the no beside it",
 				}),
 			),
 			follows: Type.Optional(
@@ -572,11 +581,15 @@ export function registerTools(
 					{ withdrawn: took },
 				);
 			}
-			const pointing = pointingSaid(params, target);
+			const said = pointingSaid(params, target);
 			const refused =
-				refusalOf(pointing) ??
-				(looksCross() ? crossingRefusal(pointing, at.peer.session) : undefined);
+				refusalOf(said) ??
+				(looksCross() ? crossingRefusal(said, at.peer.session) : undefined);
 			if (refused) return refusals.answer(refused, at.quests, quest);
+			// Choices that give him nothing to choose ask nothing back, so the
+			// look is judged, and laid, as the read it is.
+			const hollow = offersNoChoice(said);
+			const pointing = hollow ? asRead(said) : said;
 			// Whatever kind it is said as: a page look at the change opens it
 			// all the same.
 			const proposed = [
@@ -607,7 +620,10 @@ export function registerTools(
 				quest,
 				carryingBy(pointing, ctx, quest),
 			);
-			if (windowed) return refusals.answer(windowed, at.quests, quest);
+			if (windowed) {
+				const why = hollow ? `${windowed} ${NO_REAL_CHOICE}` : windowed;
+				return refusals.answer(why, at.quests, quest);
+			}
 			if (goByStake(pointing)) refusals.passedByStake(at.quests, quest);
 			const { look, told, where } = await layLook(
 				at,
@@ -618,7 +634,7 @@ export function registerTools(
 				signal,
 			);
 			return answer(
-				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
+				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${hollow ? ` ${NO_REAL_CHOICE} ${WENT_AS_READ}` : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
 			);
 		}, "shown"),
@@ -753,7 +769,7 @@ export function registerTools(
 			return answer(
 				citeListing(openSessionStore(ctx), {
 					view: whatWaitsText(waits, now),
-					trailer: ONLY_THE_PERSON_ACTS,
+					trailer: waitsTrailer(waits),
 					records: waitingRecords(waits),
 					unit: "cells needing the person, their looks, what they said, then what the hyphae have waiting",
 					narrowing:

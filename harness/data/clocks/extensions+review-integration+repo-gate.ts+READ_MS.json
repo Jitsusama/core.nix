@@ -3,5 +3,5 @@
 	"where": "extensions/review-integration/repo-gate.ts",
 	"number": 30,
 	"unit": "s",
-	"why": "How long each read of a checkout may take while a merge looks for the gate its repository names: git reading its own objects, at most one small file fetched where a clone keeps none, and the look for a program of a wanted status's name. A read past it ends, and the merge says the gate file couldn't be read in that time."
+	"why": "How long each read of a checkout may take while a merge looks for the gate its repository names: git reading its own objects, at most one small file fetched where a clone keeps none, the look for a program of a wanted status's name, and each read that weighs a gate's yes on the host against where the base stands now, the one fetch of the base from origin among them where the checkout doesn't hold it (tools/offer-yes-stands.ts). A read past it ends, and the merge says the gate file couldn't be read in that time; a fetch past it ends, and the gate runs or the merge says to ask again."
 }

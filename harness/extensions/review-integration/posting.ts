@@ -78,6 +78,7 @@ import {
 	dropWanted,
 	leftOnItsRow,
 	noteWanted,
+	takeBackDoor,
 } from "../../lib/guardian/wanted.ts";
 import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
@@ -302,7 +303,9 @@ const YES_DOES =
  * and the row is all. A session started with no person is laid none,
  * and a row is promised only where something shows the session's
  * rows to them: a pi with no interface and no mesh says its rows to
- * nobody. An act they left on its row is said as left.
+ * nobody. An act they left on its row is said as left. Any other
+ * that is said as held names the door by which its session takes it
+ * back once it no longer wants it (wanted.ts).
  */
 function heldForYes(
 	session: ExtensionContext,
@@ -326,9 +329,14 @@ function heldForYes(
 		);
 	}
 	if (!fresh && leftOnItsRow(session, key)) return ` ${LEFT}`;
-	if (noPersonHere() || !wantsShown()) return window ? ` ${YES_DOES}` : "";
+	const door = takeBackDoor(key);
+	if (noPersonHere() || !wantsShown()) {
+		return window ? ` ${YES_DOES} ${door}` : "";
+	}
 	const yes = own ? ROW_YES.own : ROW_YES.shared;
-	return window ? ` ${YES_DOES} ${rowToo(yes)}` : ` ${rowDoes(yes)}`;
+	return window
+		? ` ${YES_DOES} ${rowToo(yes)} ${door}`
+		: ` ${rowDoes(yes)} ${door}`;
 }
 
 /** The most of a host's own failure a refusal passes on. */

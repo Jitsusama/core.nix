@@ -28,6 +28,12 @@ sandbox its hour-long tokens.
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;
   and empties a pid's temporary folder the first time, once checked.
+- **`folders-pass.ts`**: takes those folders of sessions and processes
+  gone, a bounded pass at a time: one nothing changed in for seven
+  days, that no roster holds, no session on the mesh is named by and
+  no process stands in. It removes through the folder held open, and
+  a machine takes none until a pass of it has counted one that may
+  go.
 
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the
@@ -92,7 +98,8 @@ sandbox its hour-long tokens.
   the git folder a call outside the fence is held to there.
 - **`quest-folders.ts`**: the folders a session's quest keeps on this
   machine, as the sandbox binds them: its scratch, its shared folder,
-  and those a fenced command's direnv trusts an `.envrc` in.
+  its temporary folder where those lie apart from the scratches, and
+  those a fenced command's direnv trusts an `.envrc` in.
 - **`sandbox-files.ts`**: the check `sandbox-file-interceptor` holds
   pi's own file tools to, under either sandbox.
 - **`session-file-fence.ts`**: that check asked for a session, with

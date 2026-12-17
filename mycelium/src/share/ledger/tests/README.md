@@ -54,4 +54,5 @@ an area, each a module of that `tests` that shares its helpers:
   whole names itself by a number no
   whole before it had; and lines after another numbered whole
   are passed over and said by none. `kept_since/` holds the cases
-  of a line that doesn't read, which share its helpers.
+  of a line that doesn't read and of the node's journal, which
+  share its helpers.

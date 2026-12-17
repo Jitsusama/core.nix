@@ -9,6 +9,7 @@ use super::{Followed, Machine, Session, goes, machine, now, pack, pressed, read,
 use crate::balance::{over, said, stretch_said};
 use crate::facts::Readiness;
 
+mod over_hours;
 mod short_of_none;
 mod whose_word;
 
@@ -268,7 +269,7 @@ fn a_watch_spares_one_fewer_while_a_machine_that_said_what_it_held_says_it_no_mo
 
 /// The sentence a reading of `machines` says of the pack, on one
 /// line.
-fn sentence(machines: &[Machine]) -> String {
+pub(super) fn sentence(machines: &[Machine]) -> String {
     let no_sessions: [Session; 0] = [];
     let drawn = said(&read(machines, &no_sessions, now()), "a realm", 4000, false);
     drawn.split_whitespace().collect::<Vec<_>>().join(" ")

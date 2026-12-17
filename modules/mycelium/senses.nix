@@ -95,6 +95,7 @@ let
       lib.elem level [
         "id"
         "stamp"
+        "name"
       ]
     else
       isWords level;
@@ -223,7 +224,11 @@ in
               description = ''
                 Each shape a unit of the source takes, a level for each
                 part after the source: a list of words the part is one
-                of, or the kind `id` or `stamp`.
+                of, the kind `id` or `stamp`, or `name`, a part a cell
+                spells for itself, as a branch's name is, which the
+                node keeps and tells only for a sense of that very
+                unit. A mycelium built before it read `name` takes no
+                table that says it and shuts every unit.
               '';
             };
             fields = lib.mkOption {
@@ -292,7 +297,7 @@ in
       assertion = faulty == [ ] && builtins.length (lib.attrNames cfg.senses.sources) <= 16;
       message = "jitsusama.mycelium.senses.sources says what mycelium takes no table with, which would shut every unit: ${
         if faulty == [ ] then "more than 16 sources" else lib.concatStringsSep "; " faulty
-      }. A source and a field are named in 1 to 16 lowercase letters; a source has 1 to 8 shapes of unit, each of 1 to 8 levels, a level 'id', 'stamp' or 1 to 16 words; and 1 to 16 fields, each 'count', 'time', 'stamp', 'hex', 'id' or 1 to 16 words.";
+      }. A source and a field are named in 1 to 16 lowercase letters; a source has 1 to 8 shapes of unit, each of 1 to 8 levels, a level 'id', 'stamp', 'name' or 1 to 16 words; and 1 to 16 fields, each 'count', 'time', 'stamp', 'hex', 'id' or 1 to 16 words.";
     }
     # What stays is the same table's, so a word that would refuse it
     # shuts every unit as well, and one the node would take that names

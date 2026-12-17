@@ -11,15 +11,17 @@
 //! refuses it as naming no command.
 
 use super::super::acted::stored;
+use super::super::makers::BESIDE;
+use super::super::runs_beside::{QUEST as BESIDE_QUEST, a_machine_sharing, handed_on};
 use super::asked_on::{crossed_to_wren, keeps_wren_paid_for};
 use super::*;
 
 /// A commit's id, whole.
-const ID: &str = "0123456789abcdef0123456789abcdef01234567";
+pub(super) const ID: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// `run` as the wire says one at the commit `id` of `repository`:
 /// its command beside the commit, none of its own, and no folder.
-fn at_commit(run: &Run, repository: &str, id: &str) -> Run {
+pub(super) fn at_commit(run: &Run, repository: &str, id: &str) -> Run {
     serde_json::from_value(said_at_commit(run, repository, id)).expect("it reads back")
 }
 
@@ -34,7 +36,7 @@ fn said_at_commit(run: &Run, repository: &str, id: &str) -> Value {
 }
 
 /// A run of `script` asked on skiff by the person, for `machine`.
-fn persons(machine: &str, script: &str) -> Run {
+pub(super) fn persons(machine: &str, script: &str) -> Run {
     Run {
         by: Some(By::Person),
         ..run_of(machine, script)
@@ -42,7 +44,7 @@ fn persons(machine: &str, script: &str) -> Run {
 }
 
 /// Has skiff declare `repositories` beside what it declares.
-fn declares(link: &Shared<Memory>, repositories: &Value) {
+pub(super) fn declares(link: &Shared<Memory>, repositories: &Value) {
     let said = fs::read(&link.declared).expect("it declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
     said["repositories"] = repositories.clone();
@@ -52,7 +54,7 @@ fn declares(link: &Shared<Memory>, repositories: &Value) {
 /// The words that lay a commit by running `script` kept under `dir`,
 /// which is handed the id and then the folder: a shell by its whole
 /// path, since they are run with no path to find one on.
-fn lays(dir: &Path, script: &str) -> Value {
+pub(super) fn lays(dir: &Path, script: &str) -> Value {
     let file = dir.join("lays");
     fs::write(&file, script).expect("the script is written");
     json!(["/bin/sh", file])
@@ -67,7 +69,7 @@ fn declares_nest(link: &Shared<Memory>, dir: &Path) {
 
 /// The scratches skiff keeps under `dir` for runs at a commit, by
 /// name, as they sort.
-fn kept(dir: &Path) -> Vec<String> {
+pub(super) fn kept(dir: &Path) -> Vec<String> {
     let Ok(held) = fs::read_dir(dir.join("scratch")) else {
         return Vec::new();
     };
@@ -80,7 +82,7 @@ fn kept(dir: &Path) -> Vec<String> {
 }
 
 /// What a run said on its two outputs and how it ended.
-async fn heard_both(mut said: mpsc::Receiver<Ran>) -> (String, String, Ran) {
+pub(super) async fn heard_both(mut said: mpsc::Receiver<Ran>) -> (String, String, Ran) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     loop {
         let ran = tokio::time::timeout(PATIENCE, said.recv()).await;
@@ -316,7 +318,7 @@ async fn an_agents_run_at_a_commit_leaves_its_machine_only_as_a_run_of_its_sessi
     };
     assert_eq!(
         refused(&link, at_commit(&agents, "nest", ID)).await,
-        "skiff sends wren no run of this session: its node finds it on no quest its realm \
+        "skiff sends wren no run of this session: its node finds it on no hypha its realm \
          shares, so its words stay: run it on skiff instead",
         "an agent's is put to the judge as any run it asks is"
     );
@@ -381,4 +383,93 @@ async fn a_laid_commit_is_kept_past_its_run_and_let_go_as_a_later_one_begins() {
         !scratch.join("commit.2").exists() && laid.exists(),
         "the oldest goes first, as the next begins: {after:?}"
     );
+}
+
+// The person's words: "cloud machines and non
+// cloud machines need to be treated the same". A worker machine laid
+// a commit for every asker but a worker machine beside it, which is
+// where nearly every session works. It lays one for that asker as
+// for any: in a scratch of the run's own, never the scratch of the
+// quest the run names, strictly fenced, counted among the runs it
+// takes for the worker machines beside it.
+#[tokio::test]
+async fn a_run_at_a_commit_a_worker_machine_beside_asks_is_laid_in_a_scratch_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_sharing(dir.path());
+    declares_nest(&link, dir.path());
+    let script = format!("{SAYS_WHERE}; read -r laid < laid; echo \"$laid\"");
+    let asked = at_commit(&handed_on(BESIDE, &script), "nest", ID);
+    let (on, said) = link.run(asked).await.expect("it is taken");
+    assert_eq!(on, "skiff", "it runs on the machine it was asked of");
+    let kept = kept(dir.path());
+    let [own] = kept.as_slice() else {
+        panic!("one scratch of its own: {kept:?}");
+    };
+    let scratch = dir.path().join("scratch").join(own).join("tmp");
+    let laid = fs::canonicalize(scratch.join("nest")).expect("the commit was laid");
+    assert_eq!(
+        says_beside(&link),
+        json!({"going": {BESIDE: 1}, "ran": 1}),
+        "counted for the worker machine that asked"
+    );
+    let (out, err, ended) = heard_both(said).await;
+    assert_eq!(
+        out,
+        format!("strict\n{}\n{}\n{ID}\n", laid.display(), scratch.display()),
+        "strictly fenced, begun in the folder laid, which holds the commit asked, and \
+         told the scratch around it as its temporary folder"
+    );
+    assert_eq!(ended, Ran::Exited(0), "and it says how it ended");
+    assert!(
+        err.lines()
+            .last()
+            .unwrap_or_default()
+            .starts_with("skiff keeps what this run left at"),
+        "its last line says where what it left is kept: {err}"
+    );
+    assert!(
+        !dir.path().join("scratch").join(BESIDE_QUEST).exists(),
+        "the scratch of the quest it names is neither made nor entered"
+    );
+    let strict = By::Agent(crate::declared::Kind::Strict);
+    let kept = begun(&link);
+    let [began] = kept.as_slice() else {
+        panic!("one line of the record a run: {kept:?}");
+    };
+    assert_eq!(
+        (&began["from"], &began["by"], &began["commit"]),
+        (
+            &json!(BESIDE),
+            &json!(strict),
+            &json!({"repository": "nest", "id": ID})
+        ),
+        "kept as that worker machine's, strictly fenced, with its commit: {began}"
+    );
+}
+
+// A worker machine beside's run enters the folder this machine chose
+// and no other, read again as it is entered. At a commit that is the
+// folder laid: where what was laid there leads elsewhere, nothing
+// runs.
+#[tokio::test]
+async fn a_run_at_a_commit_a_worker_machine_beside_asks_enters_the_folder_laid_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_sharing(dir.path());
+    let elsewhere = dir.path().join("elsewhere");
+    fs::create_dir(&elsewhere).expect("another folder");
+    let leads = format!("{} -s {} \"$2\"", stored("ln"), elsewhere.display());
+    declares(&link, &json!({"nest": {"lays": lays(dir.path(), &leads)}}));
+    let mark = elsewhere.join("ran");
+    let script = format!("echo ran > {}", mark.display());
+    let asked = at_commit(&handed_on(BESIDE, &script), "nest", ID);
+    let why = refused(&link, asked).await;
+    assert_eq!(
+        why,
+        format!(
+            "a run handed on as {BESIDE:?}'s, a room beside, begins nowhere: the folder it \
+             would enter isn't the one its commit was laid in"
+        ),
+    );
+    assert!(!mark.exists(), "nothing ran");
+    assert_eq!(says_beside(&link), Value::Null, "and none is counted taken");
 }

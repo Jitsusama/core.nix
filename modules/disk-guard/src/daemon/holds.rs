@@ -186,7 +186,6 @@ impl WritersMarks {
     /// Whether one of the `marks` holds as the last look left them:
     /// asked as at a time before every look, which adds to no age, so
     /// none is older for the asking.
-    #[cfg(target_os = "linux")]
     fn holds_as_looked(&self, marks: &[PathBuf], by: By<'_>) -> bool {
         self.held(marks, by, f64::NEG_INFINITY).is_some()
     }
@@ -340,8 +339,7 @@ impl Guard {
     /// `wall`, by a look that says nothing: a mark it finds too old is
     /// still the next step's to say. It goes by what the steps had
     /// seen, so a mark too old for the step is too old for it. Asked by
-    /// the night's count alone, which only Linux has.
-    #[cfg(target_os = "linux")]
+    /// the night's count alone.
     pub(super) fn a_mark_holds(&self, wall: f64) -> bool {
         let by = By {
             awake: &self.memory.awake,

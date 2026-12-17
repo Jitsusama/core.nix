@@ -195,73 +195,29 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     }
 }
 
-/// Why a Btrfs disk whose trees can't be reached isn't walked in their
-/// place.
-#[cfg(target_os = "linux")]
-const UNREACHED: &str = "its Btrfs trees can't be reached from here, and a walk in their \
-                         place would count what its subvolumes share in each class";
-
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
-/// keeps none a count could read, by a walk of each class's roots.
-#[cfg(target_os = "linux")]
+/// keeps none a count could read, as a Mac's keeps none, by a walk of
+/// each class's roots: as the guard of a machine that asks for a walk
+/// counts either by night.
 fn counted(
     env: &Env,
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
-    use rustix::fs::OFlags;
-    // A machine that swaps to no file has none to place.
+    // A machine that swaps to no file, or keeps no list of them as a
+    // Mac keeps none, has none to place.
     let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
     let swaps: Vec<_> = crate::accounting::swap_files(&listed)
         .into_iter()
         .map(|swap| swap.path)
         .collect();
-    // As root named it, whatever links lie on the way: the count itself
-    // takes no path that passes through one, since by night whoever
-    // owns a folder on the way to a root could aim it anywhere.
+    // As root named it, whatever links lie on the way, and whole,
+    // since a walk's count keeps the path to be found again from
+    // anywhere: the count itself takes no path that passes through a
+    // link, since by night whoever owns a folder on the way to a root
+    // could aim it anywhere.
     let real = std::fs::canonicalize(path)?;
-    match crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false) {
-        Err(error) if crate::counting::said::is_another_kind(&error) => {
-            // One handle says what kind of disk this is and which disk
-            // is walked: asked by name twice, a folder on the way aimed
-            // at a Btrfs disk between the two would have that disk
-            // walked, and its trees' count replaced by the walk's.
-            let none = rustix::fs::Mode::empty();
-            let on = rustix::fs::open(&real, OFlags::PATH | OFlags::CLOEXEC, none)?;
-            // A Btrfs disk whose trees can't be reached, as where its
-            // sysfs isn't mounted, is answered as another kind too.
-            if crate::linux::is_btrfs(&rustix::fs::fstatfs(&on)?) {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::Unsupported,
-                    UNREACHED,
-                ));
-            }
-            let who = "the machine's guard";
-            crate::walked::disk(&on, &real, classes, &swaps, &env.system_state, who, &|| {
-                false
-            })
-        }
-        counted => counted,
-    }
-}
-
-/// On a Mac no disk keeps trees a count could read, so each class's
-/// roots are walked.
-#[cfg(target_os = "macos")]
-fn counted(
-    env: &Env,
-    classes: &std::collections::BTreeMap<String, crate::config::Class>,
-    path: &Path,
-) -> std::io::Result<Option<crate::accounting::Counted>> {
-    use rustix::fs::OFlags;
-    // The whole path, since the count keeps it to be found again from
-    // anywhere. Opened to be asked about and never read, so without
-    // waiting: a pipe's open would wait for a writer.
-    let real = std::fs::canonicalize(path)?;
-    let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let on = rustix::fs::open(&real, how, rustix::fs::Mode::empty())?;
-    let who = "the machine's guard";
-    crate::walked::disk(&on, &real, classes, &[], &env.system_state, who, &|| false)
+    crate::counting::of_any_kind(&real, classes, &swaps, &env.system_state, &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and

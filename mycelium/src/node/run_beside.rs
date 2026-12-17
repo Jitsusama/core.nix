@@ -125,6 +125,12 @@ impl Going {
     }
 }
 
+/// The seconds a laid run a machine beside asks may run, where it
+/// asks `asked`: no longer than such a run goes for at the most.
+pub(super) fn life(asked: u64) -> u64 {
+    asked.min(GOES_AT_MOST.as_secs())
+}
+
 /// What `run`, marked as one a room beside asked of the machine `here`,
 /// says that a link's end hands on of none ([`crate::link`] lets a run
 /// that names no folder and a quest, that the person didn't ask, that
@@ -200,21 +206,52 @@ pub(super) fn bounded(mut said: mpsc::Receiver<Ran>) -> mpsc::Receiver<Ran> {
     heard
 }
 
+/// What is wrong with `ground`, where the folder a worker machine
+/// beside's run `asked` enters was judged to stand, told `temporary`:
+/// nothing where it is the folder this machine chose for the run
+/// itself ([`stands_in`]). That is the folder its commit was laid in
+/// for a run at a commit, which names it by then, and the scratch of
+/// its quest, or the one kept for that machine, for any other.
+pub(super) fn strays(
+    asked: &Run,
+    ground: Option<&Ground>,
+    temporary: Option<&Path>,
+) -> Option<&'static str> {
+    let (chosen, other) = if asked.commit.is_some() {
+        let other = "the folder it would enter isn't the one its commit was laid in";
+        (asked.folder.as_deref(), other)
+    } else if asked.made_alike {
+        // One let on which machine made both rooms has no quest's
+        // scratch, so it is told of its room's.
+        let other = "the folder it would enter isn't the scratch kept for that room itself";
+        (temporary, other)
+    } else {
+        (
+            temporary,
+            "the folder it would enter isn't the scratch of its quest itself",
+        )
+    };
+    (!stands_in(ground, temporary, chosen)).then_some(other)
+}
+
 /// Whether `ground`, where the folder a room beside's run enters was
-/// judged to stand, is `temporary`, the scratch of its quest, itself:
-/// in no work tree, and the folder of that very name by the kernel's
-/// own path for what was opened, below no link. The scratch is told
-/// as a path, which a session of that quest may change before the run
-/// enters it, so what was entered is read again.
-pub(super) fn stands_in(ground: Option<&Ground>, temporary: Option<&Path>) -> bool {
-    let (Some(Ground::Plain(entered)), Some(temporary)) = (ground, temporary) else {
+/// judged to stand, is `chosen` itself, a folder in or at `temporary`,
+/// the scratch it is told: in no work tree, and the folder of that
+/// very name by the kernel's own path for what was opened, below no
+/// link. The scratch is told as a path, which a session of that quest
+/// may change before the run enters it, and a commit is laid by a
+/// program that may leave a link where its folder should be, so what
+/// was entered is read again.
+fn stands_in(ground: Option<&Ground>, temporary: Option<&Path>, chosen: Option<&Path>) -> bool {
+    let (Some(Ground::Plain(entered)), Some(temporary), Some(chosen)) = (ground, temporary, chosen)
+    else {
         return false;
     };
-    // The quests' scratch, two above: `<scratch>/<quest>/tmp`.
+    // The scratch they all lie in, two above: `<scratch>/<quest>/tmp`.
     let Some(scratch) = temporary.ancestors().nth(2) else {
         return false;
     };
-    let Ok(below) = temporary.strip_prefix(scratch) else {
+    let Ok(below) = chosen.strip_prefix(scratch) else {
         return false;
     };
     fs::canonicalize(scratch).is_ok_and(|real| real.join(below) == *entered)

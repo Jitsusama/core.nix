@@ -163,6 +163,10 @@ reader.
   words, printing them whole; and the call they name, run as they
   write it, asking a start in the folder it names and answered as
   held
+- `run_stranger.rs`: `mycelium run --stranger` asked where its node
+  lists no machine that says the words a stranger's run goes
+  through, refused by the command with its node asked what its
+  machines say and no run
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
@@ -593,6 +597,16 @@ reader.
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
   own, for the sessions rooms told it of that live on rooms beside
   them, and printing its answer as one line
+- `bearing.rs`: `mycelium bearing lay FILE` asking this machine's
+  node, a stand-in, to keep a file's text whole as the realm's
+  bearing, and printing the sum, the length and the instant the
+  node keeps it by; failing in the node's words where it is
+  refused; a file past 16384 bytes, one that is no text and one
+  that isn't there refused before the node is asked; `mycelium
+  bearing show` printing the file kept beside the node's socket, of
+  its own realm alone, or beside the worker socket it was told,
+  and nothing where none is kept, the node asked nothing; and the
+  command alone printing what it takes
 - `business.rs`: `mycelium business` asking the node, by a word of
   its own, what it has on each machine it links, and printing its
   answer as one line; and failing, saying to restart it, at a node
@@ -679,11 +693,16 @@ reader.
   for them with `-o json`, saying what it says without; and a group
   named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
   what the node's own spelling asks
+- `stood_in/`: the folder a machine's node keeps its socket in, a
+  stand-in for that node answering each line it is asked, and a
+  command run within a bound with what it printed, that `bearing.rs`
+  and `made_said.rs` share
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share;
   and that node's asks read as JSON (`asks.rs`), which
-  `sprouted_behind.rs` and `sprouted_surface.rs` share
+  `sprouted_behind.rs`, `sprouted_made_as.rs` and
+  `sprouted_surface.rs` share
 - `sprout_before/`: what the tests of a sprout asked of a node from
   before one of its words share. What a node answers a sprout that
   began at either socket, the one ask a node standing in kept, a node
@@ -735,14 +754,20 @@ reader.
   it is asking giving way to what came of it, every word kept in its
   order, and the ending the same
 - `sprouted_fenced.rs`: `mycelium sprout --fence strict`, which asks
-  a worker's node for a lane declared strict whatever fence its
-  asker's session runs in. Said to a worker socket as its asker said
-  it, below its hold and on a machine beside, and only then; refused
-  by the command at the node's own socket, which takes no fence for
-  a sprout; refused for any fence but the strict one, the node
-  asked nothing either time; of a node from before the word, asked
-  once and nothing in its stead; and listed by the help asked at
-  length alone
+  a node for a lane declared strict whatever fence its asker's
+  session runs in. Said to a worker socket as its asker said it,
+  below its hold and on a machine beside, and to the node's own
+  socket, and only then; refused for any fence but the strict one,
+  the node asked nothing; of a node from before the word, at a
+  worker socket and at its own, the one that judges no sprout too,
+  asked once and nothing in its stead; and listed by the help asked
+  at length alone
+- `sprouted_made_as.rs`: `mycelium sprout --quest-as`, which names
+  the id a sprouted session makes its hypha under. The id said to
+  the node's own socket and to a worker socket alike, and no such
+  key where none is named; refused by the command beside `--quest`
+  before either socket is asked; and a node from before the word
+  asked once more without it alone, the command saying so once
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -779,6 +804,11 @@ reader.
   failure with `-o json`; and one from before what was typed too
   asked once more for that alone at its own socket, and once at a
   worker's
+- `sprouted_repository.rs`: `mycelium sprout` from a worker's
+  session naming a repository by its host where it would name a
+  folder. The spelling sent to the worker socket as it was said, for
+  a lane in a tree its machine cuts of that repository, and a folder
+  so named where it is asked from sent whole, as any folder is
 - `sprouted_screenless.rs`: `mycelium sprout --screen none`, which
   asks for a session with no screen of pi's. Said to the node's own
   socket alone, and only where its asker said it; from a worker's
@@ -837,7 +867,7 @@ reader.
 - `stand_in/`: a stand-in node at a realm's own socket that answers
   each ask as its case says and keeps what it was asked, and a call
   asked of it as a session where a node serves it asks, that
-  `run_at_commit.rs` and `run_at_home.rs` share
+  `run_at_commit.rs`, `run_at_home.rs` and `run_stranger.rs` share
 - `standing/`: what a machine declares of itself to the node a test
   starts under a home of its own, a worker's, that `entered_as.rs`,
   `siblings.rs` and `ways.rs` share
@@ -845,7 +875,10 @@ reader.
   ids, of the node's own socket and of the worker socket a room's
   session was told, by one line: a line printed for each in the order
   asked with what the node named escaped, its answer as JSON, and a
-  refusal said as it came
+  refusal said as it came; and with `--on MACHINE`, asking the node
+  of that machine's sessions by one line that names it, each line
+  opening with the machine, and a node from before the ask or a
+  worker socket said by the machine's name with what to do
 - `stays.rs`: `mycelium stays ROOM` asking this machine's node to lay
   the mark that keeps a room on the build it runs, `--lift` to lift
   it, and printing what the node answers stands

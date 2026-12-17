@@ -61,7 +61,7 @@ impl<M: Membership> Membership for KeepsCopies<M> {
 pub fn said_to_keep_copies(here: &str, other: &str) -> String {
     format!(
         "{other}'s link here was started with the word that {other} keeps copies of the \
-         quests shared with it: the word of whoever started this end as {other}'s, as a \
+         hyphae shared with it: the word of whoever started this end as {other}'s, as a \
          line of {here}'s file of keys does"
     )
 }

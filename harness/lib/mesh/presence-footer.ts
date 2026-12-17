@@ -87,6 +87,18 @@ export interface Footer {
 	readonly right: readonly FooterPart[];
 }
 
+/** What a presence says of its session's footer. */
+export interface SaysFooter {
+	/**
+	 * Its footer: the parts of its one line along the bottom, each
+	 * with the rank it gives way by, and whether its pi draws the line
+	 * itself, for a window that frames the session to draw the one
+	 * line. Missing from a session whose pi says none, one from before
+	 * this among them, and from one that ended.
+	 */
+	readonly footer?: Footer;
+}
+
 /**
  * A part's words on one line, its secrets out of sight, cut to what
  * a presence holds; "" for one too long to be read at all.
@@ -149,7 +161,7 @@ export function footerToSay(said: SaidFooter): Footer {
 }
 
 /** The footer a presence read from disk says, held to its shape, or none. */
-export function footerSaid(value: unknown): { footer?: Footer } {
+export function footerSaid(value: unknown): SaysFooter {
 	if (!isRecord(value) || typeof value.drawn !== "boolean") return {};
 	if (!(Array.isArray(value.left) && Array.isArray(value.right))) return {};
 	return {

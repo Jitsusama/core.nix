@@ -24,8 +24,8 @@ const ONLY_A_LINK: &str = "a session of another machine is read what this machin
 /// says it is another realm's, or keeps its documents home.
 fn stays_here(asker: &str, session: &str, machine: &str) -> Value {
     json!({"Err": format!(
-        "{machine}'s node gives {asker} none of {session}'s entries: its quest names another \
-         realm or keeps its documents home; ask a session of that quest"
+        "{machine}'s node gives {asker} none of {session}'s entries: its hypha names another \
+         realm or keeps its documents home; ask a session of that hypha"
     )})
 }
 
@@ -291,7 +291,7 @@ async fn a_session_said_looser_is_read_no_session_on_a_quest_of_another_realm_or
         "wanted the refusal whole in what a reader shows: {longest}"
     );
     for (case, quest) in [
-        ("a quest that keeps its documents home", HOME),
+        ("a hypha that keeps its documents home", HOME),
         ("a quest that names another realm", ANOTHERS),
         ("a quest that names its realm and another", BOTH),
         ("a quest that names its realm in quotes", QUOTED),
@@ -445,7 +445,7 @@ async fn what_the_judge_of_what_leaves_answers_is_kept_by_its_day_once_for_each_
 #[tokio::test]
 async fn why_a_sessions_words_stayed_is_kept_by_its_reason() {
     for (case, quest, answer) in [
-        ("a quest that keeps its documents home", HOME, "kept-home"),
+        ("a hypha that keeps its documents home", HOME, "kept-home"),
         (
             "a quest that names another realm",
             ANOTHERS,

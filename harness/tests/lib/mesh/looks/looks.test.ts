@@ -430,7 +430,7 @@ describe("a look written for the person", () => {
 		);
 		expect(byQuest["QEST-1"]).toMatchObject({
 			state: "resolved",
-			how: "its quest ended",
+			how: "its hypha ended",
 		});
 		expect(byQuest["QEST-2"]?.state, "a live quest's look stays").toBe(
 			"waiting",

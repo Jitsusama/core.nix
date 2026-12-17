@@ -174,6 +174,25 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     judged.map_err(|why| why.unwrap_or_else(unlisted))
 }
 
+/// The first path origin's main moved, from `at` to `is` in the
+/// repository at `repo`, that the list `is` keeps names: none where
+/// it keeps no list or its list names no path, since the list's own
+/// move is asked beside this by its name (`met.rs`).
+pub(super) fn moved_a_judge(repo: &Path, at: &str, is: &str) -> Result<Option<String>, String> {
+    let Some(list) = merged::kept_at(repo, is, LIST)? else {
+        return Ok(None);
+    };
+    let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
+    let globs: Vec<String> = listed(&text).into_iter().map(as_glob).collect();
+    // Asked of no path, git would name every file main moved.
+    if globs.is_empty() {
+        return Ok(None);
+    }
+    Ok(differing(repo, (at, is), globs.into_iter())?
+        .into_iter()
+        .next())
+}
+
 /// How a pass over `based`, a base whose `harness` main no longer has,
 /// stands all the same for `commit` on `main` in the repository at
 /// `repo`: nothing where main keeps no list, so offers no such

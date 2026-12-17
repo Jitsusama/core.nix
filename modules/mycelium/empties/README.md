@@ -9,7 +9,7 @@ both, in the person's login or a unit of theirs, and asks the first
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the six parts below from its    |
+|                 | where it stops; it reads the seven parts below from its  |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
@@ -25,6 +25,8 @@ both, in the person's login or a unit of theirs, and asks the first
 |                 | said and kept of each, and a carry made in part          |
 | `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
 |                 | scratch its session's own pi laid since                  |
+| `cordons.sh`    | its part that cordons the machine left before anything   |
+|                 | is asked of it, and lifts that where a run is called off |
 | `checks.nix`    | the check that runs the program's cases                  |
 | `package.nix`   | the program built as a command, with what it runs        |
 
@@ -40,8 +42,10 @@ again, `../tests/empties-a-machine-at-once.sh` to how many carries it
 has out at once, `../tests/empties-a-machine-together.sh` to how it
 moves the sessions of one quest together,
 `../tests/empties-a-machine-refused.sh` to what it says of a carry that
-failed at a step and `../tests/empties-a-machine-laid-late.sh` to what
-it makes of a scratch laid late, each on
+failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
+it makes of a scratch laid late and
+`../tests/empties-a-machine-cordons.sh` to how it cordons the machine
+left, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -64,7 +68,10 @@ and the session stands there only once its arrival ended. So a session
 whose file says it is under way is waited for an hour from its asking where
 `--within` is shorter, said once; one whose file then says it didn't come
 whole is waited for no longer; and one still under way at the hour stops
-the run at 1, said as still arriving and not as a carry that failed. What
+the run at 1, said as still arriving and not as a carry that failed. When
+the file says the arrival ended (`at`) is said under the move, by the
+landing machine's clock, beside the move's own line, which this machine's
+clock stamps as the list has the session there alone. What
 the file says of the quest's scratch (`scratch`) is said under the move:
 the files and bytes that came, and each path that stayed on the machine
 left with its why, as one that may be needed or one that stays by design,
@@ -310,7 +317,26 @@ between. A release is decided from that file, runs later.
   doesn't say so is refused for every session; and the list is the word of
   the machine it runs on, so a machine that has just said it is refused
   until that machine has heard it.
-- **It stops, ends and unmarks no machine, and looks at no tree.** A tree
+- **It cordons the machine left first, where it is given the placing
+  node's file of taints** (`--cordons`). A cordon is the taint an emptying
+  lays, the key `cordoned` whose effect is `never`: to placement a machine
+  being emptied reads as the emptiest, and one that fills as it empties
+  never ends. Each node places its own starts, so it is laid twice. The
+  machine's own declaration, which only root writes, by its act `cordon`,
+  unless the list of machines says it holds the taint already; then the
+  line `MACHINE cordoned being emptied onto MACHINE` in the file, written
+  whole to a file `mktemp` makes new beside it and renamed under the lock
+  every writer of the file takes (the file's name and `.lock`, opened to
+  add, so one laid as a link empties nothing), waited for thirty seconds.
+  Either
+  failing, the run ends 69 having asked no share and no carry, and says
+  which and the way on. A line another laid for the machine is left as it
+  is. A dry run, a run with no file named and one whose landing machine
+  isn't fit cordon nothing. The cordon stays when the run ends, whatever
+  it moved: only `--calls-off`, with `--from` and `--cordons` alone, lifts
+  it, by the machine's act `uncordon` and by taking this program's own line
+  away, no other's.
+- **It stops and ends no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.
 

@@ -5,8 +5,7 @@
 //! than strict ([`said_looser`]) are judged from what this node holds
 //! itself, never from what the ask says. A lane begun beside is
 //! answered once a session of it is present there ([`present`]), and
-//! ended there for the cell that sprouted it, from the hold it
-//! sprouted it from ([`ended`]). The wait ends nothing.
+//! ended there for its cell ([`ended`]). The wait ends nothing.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -14,7 +13,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, cut, no_repository, shown_by, write};
+use super::super::super::{Shared, no_repository, shown_by, write};
 use super::super::{Reply, Said, own, reads};
 use super::Sprouting;
 use crate::declared::Kind;
@@ -30,7 +29,8 @@ use crate::wire::{Response, Started};
 pub(super) enum Begins {
     /// On this machine, in a folder within its asker's tree.
     Here(PathBuf),
-    /// On a machine beside this one, in a tree it cuts for a zone.
+    /// On a machine, beside this one or this one, in a tree it cuts
+    /// for a zone or of a repository ([`super::repository`]).
     Beside { machine: String, zone: PathBuf },
     /// On this machine, with no repository: below no tree, in a folder
     /// of its own the node makes ([`crate::node::no_repository`]).
@@ -505,7 +505,7 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// Refused in a line where it names a machine that is no such room,
 /// saying which it could be; a folder with one; a zone with none or
 /// with its own machine, saying that the zone left out begins here;
-/// or no zone a cut may be given ([`cut::is_a_zone`]).
+/// or no zone a cut may be given ([`super::repository::zone_beside`]).
 pub(super) fn begins<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -553,16 +553,9 @@ pub(super) fn begins<S: Store>(
     if let Some(on) = asked.on.clone().filter(|_| none) {
         return Ok(Begins::OwnBeside(on));
     }
-    match asked.zone.as_deref().filter(|zone| cut::is_a_zone(zone)) {
-        Some(zone) => Ok(Begins::Beside {
-            machine: named.to_owned(),
-            zone: zone.to_owned(),
-        }),
-        None => Err(format!(
-            "a sprout on {named} names a zone, a path of plain parts within its checkout, \
-             which {named} cuts a tree of its own for, so {hold} sprouts nothing there"
-        )),
-    }
+    let zone = super::repository::zone_beside(shared, hold, named, asked.zone.as_deref())?;
+    let machine = named.to_owned();
+    Ok(Begins::Beside { machine, zone })
 }
 
 /// An end of a lane the asker's cell sprouted, below its own hold or
@@ -603,18 +596,19 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// is still the one that connected ([`own::asker_hold`]): only where
 /// this node's own book names that cell the start's starter and that
 /// hold the one it was sprouted from, as it does a sprout
-/// ([`super::sprout`]), so a session ends no hold but a lane it
-/// sprouted from the hold it runs in, none the person started and
-/// none another cell did, whatever it names, and no lane that more
-/// than one session on its room claims, which is refused in words
-/// that say so and name the person, who alone ends it then, and said
-/// in the log with the sessions that claim it. A cell's address is
-/// what the one session in a
-/// hold says of itself, and the hold is the kernel's word, so the
-/// address alone, said from another hold once its cell ended, ends
-/// nothing; a cell reopened in a new hold ends its earlier lanes by
-/// its orchestrator's route or the person. A lane held here ends as
-/// the node's own socket ends one for its starter, what it sprouted
+/// ([`super::sprout`]), or one the session this node itself began
+/// again in that hold stood in before ([`Shared::came_back_from`]),
+/// so a session ends no hold but a lane its cell sprouted, none the
+/// person started and none another cell did, whatever it names, and
+/// no lane that more than one session on its machine claims, which is
+/// refused in words that say so and name the person, who alone ends
+/// it then, and said in the log with the sessions that claim it. A
+/// cell's address is what the one session in a hold says of itself,
+/// and the hold is the kernel's word, so the address alone, said
+/// from another hold, ends nothing: a cell in a new hold ends its
+/// earlier lanes only where the node's own book and what it kept of
+/// the old hold say its session came back. A lane held here ends as
+/// the node's own socket ends one for its starter, that lane and none
 /// with it ([`super::ends_with::for_its_starter`]): until 11 December
 /// 2026 it was refused, and ended only once its asker's hold had
 /// gone. One beside ends through the
@@ -655,9 +649,9 @@ async fn end_started<S: Store>(
     // below, are of one reading of the book.
     let booked = shared.starts.starters();
     let its = |on: &String| {
-        let starter = booked.of(on, held);
-        starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
-            && shared.starts.sprouted(on).get(held) == Some(&below)
+        let whence = || shared.starts.sprouted(on).remove(held);
+        (booked.of(on, held)).is_some_and(|one| one.eq_ignore_ascii_case(&address))
+            && whence().is_some_and(|from| from == below || shared.came_back_from(&from, &below))
     };
     let landed = Some(held).filter(|id| super::is_an_id(id));
     let Some(on) = landed

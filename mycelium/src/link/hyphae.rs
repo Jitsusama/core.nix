@@ -170,6 +170,8 @@ pub(super) struct Answering {
     views: bool,
     /// What it holds of the chemosenses asked over it.
     sensing: chemosense::Sensing,
+    /// Where a quest it refuses an end that doesn't reach it is counted.
+    unlike: Option<PathBuf>,
 }
 
 impl Answering {
@@ -182,6 +184,7 @@ impl Answering {
             within: NODE_WITHIN,
             views: true,
             sensing: chemosense::Sensing::default(),
+            unlike: None,
         }
     }
 
@@ -262,7 +265,7 @@ impl Answering {
         let held = hands.and_then(|hands| {
             if viewed && !self.views {
                 let other = &between.other;
-                return Err(format!("{other}'s link is too old to read a quest's view"));
+                return Err(format!("{other}'s link is too old to read a hypha's view"));
             }
             // How cells stand is said to this machine's own workers
             // and the machines it made, which hang from it: never to
@@ -278,7 +281,7 @@ impl Answering {
             let turn = Arc::clone(&self.turns).try_acquire_owned();
             turn.map(|turn| (hands, turn)).map_err(|_| {
                 format!(
-                    "{} answers {} {AT_ONCE} quests at a time; ask again",
+                    "{} answers {} {AT_ONCE} hyphae at a time; ask again",
                     between.here, between.other
                 )
             })
@@ -338,13 +341,13 @@ impl Answering {
                     });
                     (
                         Err(format!(
-                            "{}'s node gave no answer for the quest in time; ask again",
+                            "{}'s node gave no answer for the hypha in time; ask again",
                             between.here
                         )),
                         Went::Late,
                     )
                 };
-            telling.tell(said(&between, &asked, &went), &went);
+            telling.tell_judged(said(&between, &asked, &went), &went);
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
         });
@@ -416,9 +419,9 @@ impl Drop for Told {
     fn drop(&mut self) {
         match self.heard.unsaid + self.refused.unsaid + self.unread.unsaid {
             0 => {}
-            1 => said!("mycelium: 1 ask for quests over a link went unsaid as it ended"),
+            1 => said!("mycelium: 1 ask for hyphae over a link went unsaid as it ended"),
             unsaid => {
-                said!("mycelium: {unsaid} asks for quests over a link went unsaid as it ended");
+                said!("mycelium: {unsaid} asks for hyphae over a link went unsaid as it ended");
             }
         }
     }
@@ -473,7 +476,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let quest = if is_quest(&asked.quest) {
         asked.quest.as_str()
     } else {
-        "a quest named as none is"
+        "a hypha named as none is"
     };
     let which = match asked.document.as_deref().map(View::named) {
         Some(Some(View::Open)) => format!("{quest}'s open view"),
@@ -523,20 +526,20 @@ fn answered(
         // until the link writes it.
         Ok(Ok(Ok(Ok(_)))) => (
             Err(format!(
-                "{here}'s node gave no answer for the quest; ask again"
+                "{here}'s node gave no answer for the hypha; ask again"
             )),
-            Went::Gone("what it said is no answer to a quest's ask".to_owned()),
+            Went::Gone("what it said is no answer to a hypha's ask".to_owned()),
         ),
         Ok(Ok(Ok(Err(why)))) => (Err(why.clone()), Went::Kept(why)),
         Ok(Ok(Err(unreached))) => reach.refused(unreached, between, quest),
         Ok(Err(error)) => (
             Err(format!(
-                "{here}'s node gave no answer for the quest; ask again"
+                "{here}'s node gave no answer for the hypha; ask again"
             )),
             Went::Gone(error.to_string()),
         ),
         Err(error) => (
-            Err(format!("{here}'s answer for the quest stopped; ask again")),
+            Err(format!("{here}'s answer for the hypha stopped; ask again")),
             Went::Gone(error.to_string()),
         ),
     }
@@ -548,8 +551,8 @@ fn answered(
 /// by another.
 fn unreached(here: &str, other: &str) -> String {
     format!(
-        "{here} answers {other} for a quest it was given that is shared still, and for one \
-         under such a quest, and this is neither. Nothing above a quest is answered yet. Ask \
+        "{here} answers {other} for a hypha it was given that is shared still, and for one \
+         under such a hypha, and this is neither. Nothing above a hypha is answered yet. Ask \
          for a share of it"
     )
 }
@@ -586,7 +589,7 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
     }
     let unread = |error: std::io::Error| {
         Unreached::Unread(format!(
-            "the record of which machines were given a quest can't be looked at: {error}"
+            "the record of which machines were given a hypha can't be looked at: {error}"
         ))
     };
     if !places.sibling_given(other, quest).map_err(unread)?
@@ -743,7 +746,7 @@ fn reaches_reading(
     let begun = |id: &str| {
         marks.begun(places, id).unwrap_or_else(|error| {
             unread.replace(Some(format!(
-                "a worker's mark of a quest it began can't be looked at: {error}"
+                "a worker's mark of a hypha it began can't be looked at: {error}"
             )));
             true
         })

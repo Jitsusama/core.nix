@@ -6,8 +6,9 @@ whether it is mid-run, what it waits on its person for, and
 the process holding it. Its `state` says the same for the
 desktop in one word: `listening` when idle, `busy` mid-run
 (with `since`, when the run began, and `step`, the tool it
-runs, said at most every 30 seconds so the watched folder
-is not woken on every call), `waiting` when idle with a
+runs, told at most every 30 seconds so its node is not
+woken on every call, see The Pace of Its Words below),
+`waiting` when idle with a
 want standing, or `paused` when its person paused it, or a
 cell's steer did (then `pausedBy` names the cell the steer
 claimed), over all the rest but `parked`: ended idle to hold no memory
@@ -44,8 +45,9 @@ footer: half a character is taken out of a part, a part past
 640 characters is left out, and of a side only its first 48
 parts are read at all. A session that ended says none, and
 neither does a parked one, whose pi has gone until it is
-woken. It is said as a strip is, and kept for each session
-that said one until its peer is made. Its `looks` are the
+woken. It is said on the bus as a strip is, and kept for each
+session that said one until its peer is made; its words are
+told at a pace (The Pace of Its Words). Its `looks` are the
 looks it or its quest has standing on the person's list
 (`lib/mesh/presence-looks.ts`), longest
 standing first, said on every machine so a list of looks is
@@ -205,13 +207,24 @@ session met in this run from one begun again; where the
 machine names no process, each start says another. A presence
 says `realmChosenBy`
 ([`lib/mesh/presence-realm.ts`](../../../lib/mesh/presence-realm.ts))
-where a starter chose its session's realm for this run: the
+where a starter chose its session's realm: the
 starter's kind as one lowercase word (`inoculate`, `reopen`,
 `sprout`, `carry`, `regrow`, `launcher`), which the starter
 leaves in `PI_REALM_CHOSEN_BY` on the pi it starts. The
 session takes the word out of its environment as it reads
-it, so nothing it starts inherits it, says it through a
-reload and reads each new run afresh. It is missing where
+it, so nothing it starts inherits it. A start that takes
+no word says what the session's own presence on this
+machine last said, so the word stands through a reload, a
+park and a wake, a restart in place, a reopen and a newer
+harness taken in a new process; a start that takes one
+says its own. Presences are kept by session id, for each
+realm on each machine, so another session's start finds
+none to take a word from: a spawn, a sprout, a fork and a
+launcher's window say only what their own start left, and
+so does a carry's arrival, since a presence the node wrote
+of the session on another machine hands on nothing. Once
+its presence is gone, as an ended session's is after a day,
+a start with no word says none. It is missing where
 the session only took the realm its shell held, as every
 login shell names the machine's first realm, and where the
 word was out of shape, which its log notes once. A spawn
@@ -336,6 +349,83 @@ read at a refresh drops what was said of the quest's trees
 until it reads again, and nothing is said of them before the
 process has first read the records.
 
+## The Pace of Its Words
+
+A presence is told when something in it moves, and each telling
+costs the session's node a round of every watch that reads it.
+Four of its keys are words a person reads, on a strip or a line,
+which no node judges a running session by, and a working session
+moves them every few seconds: `footer`, `usage`, `step` and
+`stepDetail`. On 16 December 2026
+one node was told a presence anew 293 times in 60 seconds by 70
+sessions; the keys that moved were `footer` 215 times, `usage`
+175, `step` 114 and `stepDetail` 111, against 43 of `state`, and
+the tellings took 18.8% of the node's processor (KP0L6A).
+
+So a telling made for those words alone goes at most once in 30
+seconds a session (`WORDS_EVERY_MS` in
+`lib/mesh/presence-pace.ts`): at once where none went in that
+long, and otherwise when that long is up, as they then stand, so
+a run of changes is told as its first and its last. Anything else
+that moves is told at once and carries the words with it: the
+start and end of a run, a job it waits on, a want, a pause, a
+park, an end. Such a telling is not counted as the words' own,
+since a run's start nearly always carries some and its first
+step would wait on them. Thirty seconds is the pace a step always
+had, and the age usage already reached mid-run: a meter, a total
+and a step that old read the same at a glance, and each is exact
+once the run ends.
+
+A node does read `usage`: it dates a session's idleness by its
+last turn (`mycelium/src/node/idle.rs`), and another machine's
+ledger counts cost from it. That holds because a run's end is
+told at once and carries the usage, so it is exact whenever no
+run goes on. Whoever holds another key to this pace, or judges a
+running session by its usage, has that to keep.
+
+A `load` is no word of this pace, though its count moves at
+each model call and each note handed over: a presence carries
+it as last told, which moves only at an edge a sender acts on
+and at a run's end ([Damping](damping.md)). So wherever it
+moves it is told at once, and a telling made for words carries
+it unmoved.
+
+Not all of a footer waits. Who draws the line (`drawn`), each
+part's rank and tone, and which parts there are, are told at
+once: the session reads its own cell back from its node within
+seconds to learn who draws its line and whether a tone is taken
+(`lib/mesh/footer-laid.ts`, `lib/mesh/footer-tone.ts`). So is a
+part its person sets by hand, which whoever says the footer marks
+(`byHand` on the bus, never in a presence): the status line marks
+the model, how hard it thinks and the panel's height, since a
+key that isn't echoed on the line reads as broken. The presence
+adds no wait to such a part; the status line's own pace of five
+seconds still holds it before the presence hears it.
+
+A session that parks or ends tells what it holds with that word,
+and holds nothing after, since no clock of its own runs on; one
+put down, as a reload puts it down, first tells whatever is
+untold, the usage of its last model call with it. So does a peer
+whose session is started again with no shutdown between, as a
+host starts one given a screen: the next peer is made only once
+the one that stood has told its last and says no more. A presence
+whose file a refresh finds gone, or written by another process,
+is told whole at once. The one timer is the peer's own, cleared
+as the peer goes, and keeps no process alive. A step taken while
+words are held is kept with a quest kept home as one told is.
+
+Known wrong: where a window draws the line from the node, a word
+that moves within 30 seconds of the last told for itself is up
+to that late: a branch switched to, a status an extension says
+and the count in it, the meter. A run that begins in that time
+says it is busy at once and its first step when the time is up,
+and one that ends sooner says no step. A process killed while it
+holds words never tells them, and the usage a start then carries
+on from is up to 30 seconds of model calls short. The pace is
+each session's own, so a node hears as many tellings as it has
+working sessions, twice a minute each, beside every move of what
+it acts on.
+
 ## The Presence Folder
 
 Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`,
@@ -345,7 +435,8 @@ Mesh Lives:
 `presence/`: one file per peer, by session id, so its groups
 survive a reload and a restore. It is written when something
 in it changes (the quest, the groups, a run starting or
-ending), never on a clock. Where a worker socket is named and
+ending), never on a clock, its words at their pace. Where a
+worker socket is named and
 another account keeps this folder, as the node does on a cloud
 room, a session writes nothing in it: it says each presence to
 the node, whose write is the only one, answers its own from
@@ -402,12 +493,14 @@ use and its limit, the `turns` made today and the last one's
 timing, and `pi.cost.usd` at pi's list prices. Today is the
 local `day`; it carries across a reload, a restart and a
 rollover, and a session with none for today counts its own
-log from midnight. Usage is said with the next write, never
-one of its own, so it is at most 30 seconds old while a run
-goes on and current once it ends. `load` is what the mesh took
+log from midnight. Usage is told with the next write, never
+one of its own, and at the pace of the words: about half a
+minute old while a run goes on, and current once it ends.
+`load` is what the mesh took
 of its UTC hour under way, of the day's hours before it and of
-the day before, as [Damping](damping.md) counts a load; it is said with
-the next write too, and at once when the hour passes a bar.
+the day before, as [Damping](damping.md) counts a load; it is
+said as last told: at once at each edge a reader acts on, and
+as it stands at a run's end.
 `waits` is the jobs it has
 running, each its `job` id, `label`, `since` and, for a
 command with a time limit, `until`, as job-workflow's running

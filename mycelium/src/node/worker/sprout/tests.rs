@@ -528,6 +528,7 @@ fn the_word_for_an_askers_own_hold_is_no_holders_id() {
 mod afar;
 mod answered;
 mod asker;
+mod begun_again;
 mod behind;
 mod below;
 pub(in crate::node::worker) mod beside;
@@ -538,6 +539,7 @@ mod ends_with;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
+mod made_as;
 mod made_there;
 pub(in crate::node::worker) mod maker;
 pub(in crate::node::worker) mod named;
@@ -551,6 +553,8 @@ mod refused_early;
 mod regrows;
 mod regrows_refused;
 mod relayed_asker;
+mod relayed_told;
+mod repository;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]
