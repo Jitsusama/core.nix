@@ -96,9 +96,12 @@ export function carriedAsk(
 	};
 }
 
-/** Which reply asked, as a send-back opens: the last, or one before it. */
+/**
+ * Which reply asked, as a send-back opens: the last, or an earlier
+ * one, said so that it is not read as the one just before the last.
+ */
 export function replyThatAsked(earlier: boolean): string {
-	return earlier ? "A reply before your last" : "Your last reply";
+	return earlier ? "An earlier reply of yours" : "Your last reply";
 }
 
 /**

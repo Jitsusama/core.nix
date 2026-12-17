@@ -610,7 +610,7 @@ a peer after it 3.6 seconds on: nothing listed its ask for 3 h 20
 min, while its session took the ask to stand. So an ask an earlier
 reply ended on is judged before the last reply is, as it would have
 been had the session settled between the two: sent back once where
-it is a first ask, saying a reply before the last asked it, and else
+it is a first ask, saying an earlier reply asked it, and else
 listed from when its reply ended. It gives way to a later reply of
 the settling that ends on another ask, on `Done:`, `Waiting:`,
 `Blocked:` or `Needs you: nothing`, and to a line you wrote after

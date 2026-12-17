@@ -132,9 +132,9 @@ describe("what an ask of a session with no person is sent back with", () => {
 		);
 	});
 
-	it("says a reply before the last asked it, where one did", () => {
+	it("says an earlier reply asked it, where one did", () => {
 		expect(askedOfNobody("may I merge it.", true)).toBe(
-			`A reply before your last asks the person: "may I merge it.". ${noPersonSaid("asked")}`,
+			`An earlier reply of yours asks the person: "may I merge it.". ${noPersonSaid("asked")}`,
 		);
 	});
 

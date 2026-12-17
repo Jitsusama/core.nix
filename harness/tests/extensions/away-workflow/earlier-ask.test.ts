@@ -383,7 +383,7 @@ describe("an earlier reply's ask that nothing says to its person yet", () => {
 
 		expect(pi.sentBack).toHaveLength(1);
 		expect(pi.sentBack[0]).toContain(
-			`A reply before your last asks the person: "${LINE}".`,
+			`An earlier reply of yours asks the person: "${LINE}".`,
 		);
 		expect(pi.sentBack[0]).toContain("mesh_send to need");
 		expect(pi.said(), "nothing reached them").toEqual([]);

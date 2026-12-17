@@ -57,7 +57,7 @@ describe("an ask nothing says to its person yet", () => {
 		expect(memory).toEqual({ sentBack: false });
 	});
 
-	it("says a reply before the last asked it, where one did", () => {
+	it("says an earlier reply asked it, where one did", () => {
 		const text = beforeAsking(
 			"may I merge it.",
 			freshSettleFirst(),
@@ -66,7 +66,7 @@ describe("an ask nothing says to its person yet", () => {
 		);
 
 		expect(text).toContain(
-			'A reply before your last asks the person: "may I merge it.". It has not reached them yet.',
+			'An earlier reply of yours asks the person: "may I merge it.". It has not reached them yet.',
 		);
 		expect(text).toContain("If it is theirs, end again on the `Needs you:`");
 	});
