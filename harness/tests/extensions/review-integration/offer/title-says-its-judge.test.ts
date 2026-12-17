@@ -10,6 +10,7 @@ import { registerOfferTool } from "../../../../extensions/review-integration/too
 import {
 	detectTitleViolations,
 	MAX_TITLE_LENGTH,
+	TITLE_AIM,
 } from "../../../../lib/core/title/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 
@@ -35,5 +36,18 @@ describe("review_offer's title, as declared", () => {
 		expect(
 			detectTitleViolations("A".repeat(said + 1)).map((one) => one.issue),
 		).toEqual(["over-length"]);
+	});
+
+	// A limit said alone is written to, and a length judged by eye runs
+	// over: a title of 73 characters was refused against the 72 it read.
+	it("names a length to aim for, with room under the limit for a count made by eye", () => {
+		const aim = Number(/aim for about (\d+)/.exec(titleSays())?.[1]);
+
+		expect(aim).toBe(TITLE_AIM);
+		expect(aim).toBeLessThan(MAX_TITLE_LENGTH);
+		expect(
+			detectTitleViolations("A".repeat(aim + 5)),
+			"a title that misses the aim by five is let through",
+		).toEqual([]);
 	});
 });

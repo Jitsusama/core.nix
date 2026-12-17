@@ -371,6 +371,8 @@ when a reopen replaced that pi a minute later.
   session's own on that log carries, however long after, since
   that exit starts it again all the same; a signal's quit records
   each call cut off, and any other quit stops its jobs as before.
+  A wait for word goes with that start too, taken up by the
+  extension that began it ([park-workflow](../park-workflow/)).
   A room's seat following the harness its node lays starts again
   the same way, by the same ask and mark, and lets a wait for word
   go where a bash call still holds it

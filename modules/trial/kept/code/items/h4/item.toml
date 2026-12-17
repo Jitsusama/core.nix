@@ -1,0 +1,46 @@
+# Count What Is Not Known as Open: pull request 12056 of this repository, as a session is asked for it.
+from = "Pull request 12056 of Jitsusama/core.nix, merged as d5edf4f799; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `harness/` (TypeScript). Its packages are installed: from `harness/`, `pnpm exec vitest run <paths>` runs tests and `pnpm typecheck` checks types.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Count What Is Not Known as Open
+
+## Problem
+
+Four things count as open on a quest: its plan's unchecked items, the quests under it still live, the changes it proposed, and what it has waiting on the person. Only the changes counted as open where their record was there and could not be read. The other three read as none. A README that would not parse, a primary plan that had gone, or a torn waiting file therefore let a quest the person asked for conclude with no row put to them, and let a session's own reading say nothing was open.
+
+## Solution
+
+Each of the four now counts as one thing open where it is not known, and stays none where it is known to be none.
+
+- Not known: a README that is there and can't be read or parsed; a primary plan the README names that can't be found or read; a waiting file that is there and can't be read; quests that can't be listed.
+- Known as none: no folder of the quest's on the machine, no README in it, no primary plan named, a plan with no checkbox or every one checked, no waiting file.
+
+The seal holds the conclude and says each such thing as what it is, never as a count: `a README that can't be read`, `a primary plan it names that can't be found or read`, `a record of what waits on you that can't be read`.
+
+The seal has no phrase for child quests that are not known, and its reading of them is unchanged. It lists the quests itself and still throws where that listing gives up on the disk. A quests folder that is there and can't be listed still reads to it as no quest beneath. Only a session's own reading counts that case as one thing open. The reading's sentences are unchanged.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `harness/tests/extensions/quest-workflow/endings/a-quest-of-theirs-closes-on-their-word.test.ts`, `harness/tests/lib/internal/quest/documents/plan-drift.test.ts`, `harness/tests/lib/mesh/open-on-quest.test.ts`, `harness/tests/lib/mesh/own-record.test.ts`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

@@ -283,10 +283,10 @@ async fn a_machine_held_by_its_reach_is_told_no_title_of_a_quest_kept_home_which
     let crossed = crossed(&heard);
     assert!(
         !crossed.contains("Title Kept Home"),
-        "a machine held by its reach was told the name of a quest kept home: {crossed}"
+        "a machine held by its reach was told the name of a hypha kept home: {crossed}"
     );
     let told = crate::lines::said().join("\n");
-    let as_a_machine = "tern, no worker by its way in, is told each session on a quest kept home \
+    let as_a_machine = "tern, no worker by its way in, is told each session on a hypha kept home \
                      as a room is";
     let taken_for = "this one is no worker, and it is held by a reach";
     assert!(

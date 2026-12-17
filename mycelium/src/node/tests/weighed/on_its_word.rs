@@ -18,11 +18,11 @@
 use super::*;
 
 /// A README that names the realm skiff's node is of.
-const OF_THE_REALM: &str = "---\nrealm: work\n---\n# Carried\n";
+pub(super) const OF_THE_REALM: &str = "---\nrealm: work\n---\n# Carried\n";
 
 /// Lays `readme` as the README of the quest skiff's session is held
 /// in, in the store of quests skiff keeps in `dir`.
-fn quest_reads(dir: &Path, readme: &str) {
+pub(super) fn quest_reads(dir: &Path, readme: &str) {
     let quest = dir.join("places").join("quests").join(QUEST);
     fs::create_dir_all(&quest).expect("the quest's folder");
     fs::write(quest.join("README.md"), readme).expect("its README");
@@ -72,7 +72,9 @@ async fn a_session_carries_itself_on_its_machines_word_to_a_machine_its_maker_ga
         "told to carry itself to heron: {steer}"
     );
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
-    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    // The carry goes on by itself and may have kept how it went since.
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
     assert_eq!(
         (&line["from"], &line["to"], &line["quest"], &line["itself"]),
         (

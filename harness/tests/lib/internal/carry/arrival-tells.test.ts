@@ -33,6 +33,17 @@ const UNHELD = {
 	unheld: "It stood here before.",
 };
 
+/** A tree's line that says some of its other local branches didn't come. */
+const BRANCHLESS = {
+	kind: "tree",
+	path: "/home/w/src/app",
+	branchesLeft: "1 branch not made.",
+};
+
+/** How the steer of a tree's branches that didn't come begins, and names {@link BRANCHLESS}. */
+const OF_BRANCHLESS =
+	/^This session arrived on this machine without some of the local branches 1 tree of its own held where it left, .*"\/home\/w\/src\/app": 1 branch not made\./;
+
 /** Lines of an arrival that put one tree aside and left one unwritten. */
 const SAID = [ASIDE, UNHELD, { kind: "sessions" }];
 
@@ -162,11 +173,12 @@ describe("telling an arrived session of its trees", () => {
 		const root = folder(made, "steer");
 		const { teller } = telling(root);
 
-		const told = teller.ended(SAID);
+		const told = teller.ended([...SAID, BRANCHLESS]);
 
-		expect(told).toHaveLength(2);
+		expect(told).toHaveLength(3);
 		expect(steersOf(root)).toEqual([
 			expect.stringMatching(OF_UNHELD),
+			expect.stringMatching(OF_BRANCHLESS),
 			expect.stringMatching(OF_ASIDE),
 		]);
 	});
@@ -210,7 +222,7 @@ describe("telling an arrived session of its trees", () => {
 		writeFileSync(root, "");
 		const { teller, warned } = telling(root);
 
-		const told = teller.ended(SAID);
+		const told = teller.ended([...SAID, BRANCHLESS]);
 
 		expect(told).toEqual([]);
 		expect(warned).toEqual([
@@ -219,6 +231,9 @@ describe("telling an arrived session of its trees", () => {
 			),
 			expect.stringMatching(
 				/^couldn't tell the session which trees the work tool's records don't name it on: .*ENOTDIR/,
+			),
+			expect.stringMatching(
+				/^couldn't tell the session which of its trees' other branches didn't come: .*ENOTDIR/,
 			),
 		]);
 	});

@@ -249,51 +249,22 @@ async fn present_as_its_pi_says(store: &Memory, socket: &Path) {
 
 /// The line the book beside `socket` keeps of the start the sprout
 /// `asked` at that socket, the node's own, makes: the first line it
-/// gains. The node answers a sprout only once a session of it is
-/// present, which none here is, so no answer is waited on; one that
-/// comes before the line is a refusal, and fails. Held to Linux with
-/// the cases that ask so, the only ones a start is kept for at this
-/// socket.
+/// gains ([`asked_until`]). Held to Linux with the cases that ask
+/// so, the only ones a start is kept for at this socket.
 #[cfg(target_os = "linux")]
 pub(super) async fn kept_of(
     socket: &Path,
     asked: impl std::fmt::Display + Send + 'static,
 ) -> Value {
-    use std::io::{Read as _, Write as _};
     let book = socket.with_file_name("starts.jsonl");
-    let socket = socket.to_owned();
-    let kept = move || {
-        let lines = || -> Vec<Value> {
-            let book = fs::read_to_string(&book).unwrap_or_default();
-            let whole = book.lines().map(serde_json::from_str);
-            whole.map_while(Result::ok).collect()
-        };
-        let before = lines().len();
-        let mut asking =
-            std::os::unix::net::UnixStream::connect(&socket).expect("the node's socket");
-        let line = format!("{asked}\n");
-        asking.write_all(line.as_bytes()).expect("it is asked");
-        let short = Some(Duration::from_millis(20));
-        asking.set_read_timeout(short).expect("a short read");
-        let began = Instant::now();
-        loop {
-            if let Some(line) = lines().into_iter().nth(before) {
-                return line;
-            }
-            let mut answer = [0_u8; 2048];
-            if let Ok(read @ 1..) = asking.read(&mut answer) {
-                let answer = String::from_utf8_lossy(&answer[..read]);
-                panic!("answered before a start was kept: {answer}");
-            }
-            assert!(
-                began.elapsed() < Duration::from_secs(20),
-                "no start was kept"
-            );
-        }
+    let lines = move || -> Vec<Value> {
+        let book = fs::read_to_string(&book).unwrap_or_default();
+        let whole = book.lines().map(serde_json::from_str);
+        whole.map_while(Result::ok).collect()
     };
-    tokio::task::spawn_blocking(kept)
-        .await
-        .expect("the ask's run")
+    let before = lines().len();
+    let gained = move || lines().into_iter().nth(before);
+    asked_until(socket, asked, "a start was kept", gained).await
 }
 
 /// A sprout of a review of `change`, asked at the node's own socket

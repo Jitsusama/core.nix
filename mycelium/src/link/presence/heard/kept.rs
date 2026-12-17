@@ -41,7 +41,7 @@ impl<S: Store> End<S> {
         let put = self.keep_presence(session, body, leases);
         (self.refusals).room_for(session, |told| self.unkept.contains_key(told));
         if self.refusals.first(session, &put) {
-            self.kept(session, put);
+            self.kept_or_counted(session, put);
         } else if put.is_err_and(|error| !store::waits_behind(&error)) {
             self.refusals.unsaid(&self.other);
         }

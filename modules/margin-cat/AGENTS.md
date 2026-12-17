@@ -1273,8 +1273,8 @@ the letters lie for among them (docs/design.md, The Next Letter).
   no end of her top"
 - Held by `margin-cat-letters.qml`: "on a top too short for the puppy the letters lie, and
   none is held out unseen"
-- Held by `margin-cat-letters.qml`: "one more as he holds one out: he keeps holding it, and
-  it slides out to the pile"
+- Held by `margin-cat-letters.qml`: "one more as he holds one out: he goes to his bag with
+  it in his jaws"
 - Held by `margin-cat.qml`: "its room ends before the corner: a seat that would reach it is
   just short"
 - Held by `margin-cat.qml`: "across the top's middle it only walks, with nothing there to hop"
@@ -1307,6 +1307,8 @@ the letters lie for among them (docs/design.md, The Next Letter).
   stands at once with no frame drawn, that her way is read from where she's been, and
   that the pile is laid while keys come.
 - Held by `margin-cat-on-niri-test.py`: "def test_the_puppy_keeps_beside_her_with_a_letter_lying"
+- Held by `margin-cat-ledge-view.qml`: "her seat unsaid for a moment: the pile and the puppy
+  stay on the glass"
 - Owed since 2026-12-14: on nested niri, the pile gone with her in fullscreen and the
   overview.
 - Owed since 2026-12-14: the ledge seen on his own screen at 1.5 and at 2. One letter has
@@ -1355,10 +1357,8 @@ pixels of the pile nothing moves over two
 pixels from one frame to the next but in the air (its drop, its spring,
 its bound, its jump) or running after her, no pile laid yet, its trot's
 drawing turning every three or four frames,
-and a letter moves only in its jaws, by its nose, or under
-its lowered head at its bag, but for those that go into the bag or come
-out of it while it holds another, inside a third of a second of a
-movement of its own.
+and a letter moves only in its jaws, by its nose, under its forepaw
+or under its lowered head at its bag.
 
 No words are drawn on the ledge. Her plays go on beside it: it keeps its
 place whatever she plays from her seat, what she plays with stops short of
@@ -1389,7 +1389,8 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "he sinks eight pixels back off it into his crouch"
 - Held by `margin-cat-letters.qml`: "to his seat he turns about, trots out past it"
 - Held by `margin-cat-letters.qml`: "stopped at the bag's place his tail follows through"
-- Held by `margin-cat-letters.qml`: "a forepaw flicks the rest out of it"
+- Held by `margin-cat-letters.qml`: "a forepaw sweeps the rest out of it"
+- Held by `margin-cat-ledge-view.qml`: "he fetches it only once a while has"
 - Held by `margin-cat-rounds.qml`: "he tugs them out of his bag, twice for a fan of them"
 - Held by `margin-cat-letters.qml`: "once he's in, no laying takes over seven seconds"
 - Held by `margin-cat-letters.qml`: "one read from the pile is gone at once"
@@ -1452,7 +1453,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "the row that rode home goes on as it lay"
 - Held by `margin-cat-ledge-view.qml`: "drawn past her top's end only on his way in"
 - Owed since 2026-12-16: "natural flow of what it does" is not whole: it hides its bag
-  as it packs, and a letter come as it sits holding one out slides out with no paw on it.
+  as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`settle()`).

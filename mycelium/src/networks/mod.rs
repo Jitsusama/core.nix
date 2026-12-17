@@ -48,7 +48,7 @@ pub use shape::Shape;
 
 pub(crate) use made::begun;
 pub use made::{FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_on_worker};
-pub use made::{LIVE, LeadBy, TitleBy, subject_key, subjects};
+pub use made::{LIVE, LeadBy, OfSession, TitleBy, subject_key, subjects};
 pub use shown::{cell, cells, network, overview, receptors};
 pub use subjects::Subjects;
 pub use unpicked::read_asked;
@@ -341,7 +341,8 @@ pub struct Cell {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doing: Option<Box<str>>,
     /// What a session asks its person, `asks`, the whole text it asks
-    /// in, `asked`, and what a person answers it by, where one can:
+    /// in, `asked`, when what it asks began, `asks_since`, and what a
+    /// person answers it by, where one can:
     /// `want`, `raised`, `choices` and `other`.
     #[serde(flatten)]
     pub asking: Asking,

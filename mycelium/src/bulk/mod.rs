@@ -7,12 +7,17 @@
 //! that carries nothing else.
 //!
 //! A pinned key asks it as it asks a link (`mycelium bulk --realm
-//! REALM`, [`crate::ssh::Asked::Bulk`]). The end that asked sends
+//! REALM`, [`crate::ssh::Asked::Bulk`]), over SSH or through a
+//! provider's program. The end that asked sends
 //! ([`sending::Sending`], in [`lines::Sent`]), over one stream after
 //! another where one ends ([`resumed::sent`]); the end the key
 //! reached lands ([`landing::land`]), answering each line
 //! ([`lines::Answered`]). A node sends for the carry that asks it at
-//! its socket ([`sends::Sends`]), one stream a machine at a time.
+//! its socket ([`sends::Sends`]), one stream a machine at a time. Or
+//! the end that asked fetches ([`fetching::Fetching`],
+//! [`resumed::fetched`]): its first line asks the end it reached to
+//! send ([`serving`]), and it lands, so parts cross to a machine
+//! nothing can dial. No node asks a fetch yet.
 //! The landing end alone chooses where bytes lie: a line names a
 //! quest, a session and a part's file, never a path, and a part is
 //! taken only where a done file this machine already holds names it
@@ -20,6 +25,7 @@
 
 pub mod dialled;
 pub mod done;
+pub mod fetching;
 pub mod going;
 pub mod ground;
 pub mod landing;
@@ -28,6 +34,7 @@ pub mod refusals;
 pub mod resumed;
 pub mod sending;
 pub mod sends;
+mod serving;
 pub mod unsent;
 
 #[cfg(test)]

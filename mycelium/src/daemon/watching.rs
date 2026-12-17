@@ -8,6 +8,7 @@ use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::time::Instant;
 
+use super::building::Building;
 use super::built::Given;
 use super::records::{Build, Change, Record, Shared, shared};
 use super::{BETWEEN_SENDS, Holds};
@@ -42,11 +43,21 @@ pub(super) struct Watching {
 /// may be made, so the last change of a stream still reaches it, within
 /// twice [`BETWEEN_SENDS`].
 ///
-/// A watch woken asks at the moment the daemon's watches woken before it
-/// wait for, of whatever kind, where that is still to come and no sooner
-/// than [`BETWEEN_SENDS`] after its own last send ([`asks_at`]): the
-/// kinds they watch are then built one after another there, and none of
-/// them asks later than [`BETWEEN_SENDS`] after it was woken.
+/// A watch woken, or given such a build, asks at the moment the daemon's
+/// watches woken before it wait for, of whatever kind, where that is
+/// still to come and no sooner than [`BETWEEN_SENDS`] after the moment it
+/// last asked at and sent ([`asks_at`]): the kinds they watch are then
+/// built one after another there, as of that moment, and none of them
+/// asks later than [`BETWEEN_SENDS`] after it was woken. Its window to
+/// ask runs from the moment it asked at and not from the end of its
+/// send, which comes as long after as the kinds built before its own
+/// took: while every kind moves again before its watch has sent, a
+/// window counted from each send's end put each kind back at a moment of
+/// its own. What it is then given is sent no sooner than
+/// [`BETWEEN_SENDS`] after its last send ended, as it always was, so a
+/// watch whose kind was built late at one moment and at once at the
+/// next holds that send back as long as the first was late, and no
+/// watch is sent more than ten times in any ten such windows.
 pub(super) async fn keep_watching<H: Holds>(
     holds: Arc<H>,
     id: Value,
@@ -58,10 +69,10 @@ pub(super) async fn keep_watching<H: Holds>(
     // Read before the build is awaited, as what `told` lends can't be held
     // across it.
     let at = *told.borrow_and_update();
-    let Some(first) = held(&holds, &kind, at).await else {
+    let Some(first) = held(&holds, &kind, at, None).await else {
         return;
     };
-    let mut again = asks_again(&first);
+    let behind = first.behind;
     let mut sent: Shared = first
         .build
         .records()
@@ -77,30 +88,39 @@ pub(super) async fn keep_watching<H: Holds>(
     if answering.send(first).await.is_err() {
         return;
     }
+    // When its last send ended, and the moment it asked at for it:
+    // for both, when its first answer went.
     let mut sent_at = Instant::now();
+    let mut paced_from = sent_at;
+    let mut again = asks_again(holds.as_ref(), behind, paced_from);
     loop {
         let owed = tokio::time::sleep_until(again.unwrap_or_else(Instant::now));
-        tokio::select! {
+        // The moment it waited until, where it waited to one.
+        let moment = tokio::select! {
             // While it owes a newer build, it asks for one then, reading
             // whatever `told` has counted to by that moment.
             heard = told.changed(), if again.is_none() => {
                 if heard.is_err() {
                     return;
                 }
-                tokio::time::sleep_until(asks_at(holds.as_ref(), sent_at)).await;
+                let due = asks_at(holds.as_ref(), paced_from);
+                tokio::time::sleep_until(due).await;
+                Some(due)
             }
-            () = owed, if again.is_some() => {}
+            () = owed, if again.is_some() => again,
             asked = when.changed() => {
                 if asked.is_err() {
                     return;
                 }
+                None
             }
-        }
+        };
         let at = *told.borrow_and_update();
-        let Some(now) = held(&holds, &kind, at).await else {
+        let Some(now) = held(&holds, &kind, at, moment).await else {
             return;
         };
-        again = asks_again(&now);
+        let asked = moment.unwrap_or_else(Instant::now);
+        again = asks_again(holds.as_ref(), now.behind, asked);
         let Some((changed, gone)) = answer(
             (when.borrow().as_deref(), keys.as_deref()),
             &deep,
@@ -116,32 +136,41 @@ pub(super) async fn keep_watching<H: Holds>(
         }) else {
             return;
         };
+        // Its kind is built with the others', and what it is sent of it
+        // goes no sooner than a window after its last send ended.
+        if moment.is_some() {
+            tokio::time::sleep_until(sent_at + BETWEEN_SENDS).await;
+        }
         if answering.send(said).await.is_err() {
             return;
         }
         sent_at = Instant::now();
+        paced_from = moment.unwrap_or(sent_at);
     }
 }
 
-/// The moment a watch woken now, which last sent at `sent`, asks `holds`
-/// at: the one its watches woken before this one wait for, of whatever
-/// kind, where it shares its builds and that is still to come
-/// ([`super::Built::due`]), else [`BETWEEN_SENDS`] from now; and no
-/// sooner than [`BETWEEN_SENDS`] after `sent`. Neither is later than
-/// [`BETWEEN_SENDS`] from now, where each watch asked while it waited
-/// that long from its own waking.
-fn asks_at(holds: &impl Holds, sent: Instant) -> Instant {
+/// The moment a watch woken now asks `holds` at, which last asked at
+/// `asked` and sent what it was given: the one its watches woken before
+/// this one wait for, of whatever kind, where it shares its builds and
+/// that is still to come ([`super::Built::due`]), else [`BETWEEN_SENDS`]
+/// from now; and no sooner than [`BETWEEN_SENDS`] after `asked`. Neither
+/// is later than [`BETWEEN_SENDS`] from now, where each watch asked
+/// while it waited that long from its own waking.
+fn asks_at(holds: &impl Holds, asked: Instant) -> Instant {
     let alone = || Instant::now() + BETWEEN_SENDS;
     let due = holds.built().map_or_else(alone, super::Built::due);
-    due.max(sent + BETWEEN_SENDS)
+    due.max(asked + BETWEEN_SENDS)
 }
 
-/// When a watch given `given` asks again of its own accord: once
-/// [`BETWEEN_SENDS`] passes, where `given` may lack a change it was told
-/// of, as by then a newer build may be made, and it sends no sooner than
-/// that after this send; else never, as `told` wakes it for the next.
-fn asks_again(given: &Given) -> Option<Instant> {
-    given.behind.then(|| Instant::now() + BETWEEN_SENDS)
+/// When a watch that asked at `asked` asks again of its own accord:
+/// where what it was given may lack a change it was told of (`behind`),
+/// at the moment a watch woken now would ([`asks_at`]), which is no
+/// sooner than [`BETWEEN_SENDS`] after `asked`, as by then a newer build
+/// may be made, and which the watches woken meanwhile wait for with it,
+/// so its kind is built with theirs; else never, as `told` wakes it for
+/// the next.
+fn asks_again(holds: &impl Holds, behind: bool, asked: Instant) -> Option<Instant> {
+    behind.then(|| asks_at(holds, asked))
 }
 
 /// `kind`'s records as `holds` holds them once its `told` has counted to
@@ -150,21 +179,42 @@ fn asks_again(given: &Given) -> Option<Instant> {
 /// thread, as a network's or a cell's records take every session, team
 /// and machine to make (27 November: 21% of that thread), and every link,
 /// watch and ask waits behind it. None, where the build couldn't run, as
-/// when the runtime is stopping, which ends the watch.
-async fn held<H: Holds>(holds: &Arc<H>, kind: &str, told: u64) -> Option<Given> {
+/// when the runtime is stopping, which ends the watch. They are asked
+/// as of `moment`, the one the watch waited until, where it waited to
+/// one.
+async fn held<H: Holds>(
+    holds: &Arc<H>,
+    kind: &str,
+    told: u64,
+    moment: Option<Instant>,
+) -> Option<Given> {
     let holds = Arc::clone(holds);
     let kind = kind.to_owned();
     let building = tokio::task::spawn_blocking(move || {
         match holds.built() {
-            Some(built) => built.records(holds.as_ref(), &kind, told),
-            None => holds.records(&kind).map(|fresh| Given {
-                build: Arc::new(Build::after(shared(None, fresh), None)),
-                behind: false,
-            }),
+            Some(built) => built.records_at(holds.as_ref(), &kind, told, moment),
+            None => unshared(holds.as_ref(), &kind, moment),
         }
         .unwrap_or_default()
     });
     building.await.ok()
+}
+
+/// `kind`'s records built for the one watch that asks, as a daemon
+/// that shares no builds has them made, as the worker's socket does.
+/// Each ask is a build, and is counted so with the time it took,
+/// apart from the builds a daemon shares ([`Building`]); an ask for a
+/// kind `holds` doesn't hold counts nothing. They are asked as of
+/// `moment`, where the watch waited to one.
+fn unshared<H: Holds>(holds: &H, kind: &str, moment: Option<Instant>) -> Option<Given> {
+    let began = Instant::now();
+    let fresh = holds.records_at(kind, moment)?;
+    let build = Arc::new(Build::after(shared(None, fresh), None));
+    Building::unshared_of_process().made(kind, began.elapsed());
+    Some(Given {
+        build,
+        behind: false,
+    })
 }
 
 /// A watch's first answer, `records` whole, its fields in the order a
@@ -245,6 +295,7 @@ mod tests {
 
     use serde_json::{Map, json};
 
+    use super::super::building::Building;
     use super::super::{Built, record};
     use super::*;
 
@@ -678,6 +729,69 @@ mod tests {
             holds.builds(),
             2,
             "and catching every watch up to it builds the kind once more, not once each"
+        );
+    }
+
+    /// A daemon holding one record of the kind it is named for, sharing
+    /// no builds among its watches, a millisecond in making one.
+    struct Unshared(&'static str);
+
+    impl Holds for Unshared {
+        fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
+            BTreeMap::from([(self.0.to_owned(), Vec::new())])
+        }
+
+        fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+            (kind == self.0).then(|| {
+                // The time its making takes, which a build is to count.
+                std::thread::sleep(Duration::from_millis(1));
+                let one = Record::from(record(kind, "a", 1, json!({})));
+                BTreeMap::from([(format!("{kind}:a"), one)])
+            })
+        }
+
+        fn told(&self, _: &str) -> Option<watch::Receiver<u64>> {
+            None
+        }
+
+        fn health(&self) -> Map<String, Value> {
+            Map::new()
+        }
+    }
+
+    // A node's process holds a daemon that shares its builds and one
+    // that doesn't, the worker's socket, over the same kinds. Mixed,
+    // the shared count would no longer say how well its sharing holds.
+    // The process keeps one count of each: this kind is no other test's.
+    #[tokio::test]
+    async fn a_daemon_that_shares_no_builds_counts_each_ask_s_build_apart_with_its_time() {
+        let holds = Arc::new(Unshared("counted-unshared"));
+        for _ in 0..2 {
+            let built = held(&holds, "counted-unshared", 0, None).await;
+            assert!(built.is_some(), "the kind it holds is built");
+        }
+        let unheld = held(&holds, "counted-unshared-and-not-held", 0, None).await;
+        assert!(unheld.is_some(), "a kind it doesn't hold is answered empty");
+        let unshared = Building::unshared_of_process().taken();
+        let taken = unshared.get("counted-unshared").copied();
+        assert_eq!(
+            taken.map(|took| (took.asks, took.made)),
+            Some((2, 2)),
+            "each watch's ask builds the records for itself"
+        );
+        assert!(
+            taken.is_some_and(|took| took.nanoseconds >= 2_000_000),
+            "each build took the daemon's millisecond at the least, and {taken:?} is counted"
+        );
+        assert_eq!(
+            unshared.get("counted-unshared-and-not-held"),
+            None,
+            "an ask for a kind it doesn't hold counts nothing"
+        );
+        assert_eq!(
+            Building::of_process().taken().get("counted-unshared"),
+            None,
+            "and nothing of it is counted with the builds that are shared"
         );
     }
 }

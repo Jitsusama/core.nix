@@ -18,6 +18,8 @@
 
 use super::ForNode;
 use crate::facts::Here;
+use crate::link::asks::measured::Measured;
+use crate::link::asks::relayed_ends::Handed;
 use crate::link::frames::read_and_sent::send;
 use crate::link::frames::tally::Counted;
 use crate::link::membership::Hello;
@@ -34,7 +36,8 @@ use tokio::sync::watch;
 /// What wakes each link's end the node keeps in its own process, as
 /// the node last said it: that what this machine says of itself
 /// moved ([`Asks::machine_moved`]), and the biddings its node keeps
-/// ([`Asks::biddings_told`]). One value the node writes over, never
+/// ([`Asks::biddings_told`]), and its book of starts, where it handed
+/// one ([`Asks::ends_read_of`]). One value the node writes over, never
 /// a queue: an end that wakes late reads the latest of each.
 #[derive(Debug, Clone, Default)]
 pub(in crate::link) struct Woke {
@@ -43,13 +46,19 @@ pub(in crate::link) struct Woke {
     here: Option<Here>,
     /// How many moves the node has said. Each is heard as another,
     /// the same word said again too.
-    moves: u64,
+    pub(in crate::link) moves: u64,
+    /// The last measure of this machine one of the node's links
+    /// took, which stands a while for them all ([`Measured`]).
+    pub(in crate::link) measured: Measured,
     /// Every bidding the node keeps that stands, as it last handed
     /// them: none until it hands any.
     told: Option<Arc<Vec<Value>>>,
     /// Every arrangement made at the node that it keeps, as it last
     /// handed them: none until it hands any.
     arranged: Option<Arc<Vec<Value>>>,
+    /// The node's book of starts, for how the holds of relayed
+    /// starts ended: none until it hands one.
+    pub(in crate::link::asks) ends: Option<Handed>,
 }
 
 impl Woke {

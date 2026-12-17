@@ -13,10 +13,17 @@
  * written or taken back is said as the session's waits.
  */
 
-import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+	mkdirSync,
+	mkdtempSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import { leftDead } from "../../../extensions/job-workflow/cut-off.ts";
 import type { JobEntry } from "../../../extensions/job-workflow/jobs.ts";
 import {
@@ -29,6 +36,7 @@ import {
 import type { RunningNote } from "../../../extensions/job-workflow/running.ts";
 import type { CarriedShell } from "../../../lib/internal/shell/carried.ts";
 import type { KeptJob } from "../../../lib/internal/shell/kept-jobs.ts";
+import { ownConfigPath } from "../../../lib/internal/workplace/own-config.ts";
 import type { CarriedWork } from "../../../lib/jobs/host.ts";
 import type { JobWait } from "../../../lib/jobs/waits.ts";
 
@@ -583,6 +591,42 @@ describe("saying what a session waits on", () => {
 			2,
 		);
 		expect(said.at(-1)?.[1][0]).toMatchObject({ job: "j1", laidAgain: true });
+	});
+
+	it("says a wait on a program its machine names as one a carry loses nothing of", () => {
+		const root = mkdtempSync(join(tmpdir(), "recorded-named-"));
+		vi.stubEnv("HOME", root);
+		vi.stubEnv("XDG_CONFIG_HOME", "");
+		try {
+			const text = "#!/bin/sh\nsleep 5\n";
+			const program = join(root, "wait.sh");
+			writeFileSync(program, text);
+			const waiting = job("j1", () => shell("m1"), "shell", 1);
+			const label = `bash ${program} skiff-build-1 300; tail -5 out.log`;
+			const entries = [{ ...waiting, spec: { ...waiting.spec, label } }];
+			const unnamed = saying(entries);
+			unnamed.recording.changed();
+			expect(
+				unnamed.said.at(-1)?.[1][0],
+				"a script like any other where no setting names it",
+			).not.toHaveProperty("laidAgain");
+
+			const sha256 = createHash("sha256").update(text).digest("hex");
+			mkdirSync(dirname(ownConfigPath(root)), { recursive: true });
+			writeFileSync(
+				ownConfigPath(root),
+				JSON.stringify({
+					sections: { waits: { programs: [{ path: program, sha256 }] } },
+				}),
+			);
+			const { recording, said } = saying(entries);
+			recording.changed();
+
+			expect(said.at(-1)?.[1][0]).toMatchObject({ job: "j1", laidAgain: true });
+		} finally {
+			vi.unstubAllEnvs();
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 
 	it("says none for the session it left at a rollover, a hand-off and a close", () => {

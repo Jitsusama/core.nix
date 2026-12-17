@@ -3,11 +3,6 @@
 The cases of `../crowded.rs` that stand in files of their own, each
 a module of it, whose helpers it shares.
 
-`saturated.rs` holds a machine with more work than cores, read from
-its kernel's files as a worker of 96 cores said them through a stall:
-that its node judges its processors saturated, and the machine over
-them, from a load of the last minute at its cores whatever its
-pressure, that it carries a session at its second such look on end
-and says at its first how far short it is, that a look with less
-work starts the count again, and that none goes to a machine without
-space.
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

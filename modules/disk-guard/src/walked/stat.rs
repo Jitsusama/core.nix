@@ -5,11 +5,16 @@
 
 use super::opened::Folder;
 use super::{Entry, Kind};
-use rustix::fs::{AtFlags, FileType};
+use rustix::fs::{AtFlags, FileType, Statx, StatxFlags};
 use rustix::io::Errno;
 use std::ffi::OsStr;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
+
+/// What an open failed with, as the kernel says it.
+pub(super) fn told(error: rustix::io::Errno) -> io::Error {
+    error.into()
+}
 
 /// What a walk says of its figures here. No stat says which files
 /// share bytes, so nothing is laid once but a file's own names.
@@ -28,12 +33,38 @@ pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
 /// own are.
 const BLOCK: u64 = 512;
 
+/// How a name is asked of: never through a link, mounting nothing
+/// that waits there to be mounted, and of what the kernel has in
+/// hand, so that a name another filesystem is mounted on, or would be
+/// at its first opening, is answered without asking that filesystem's
+/// server, which may be gone. `fstatat` mounts no such folder and
+/// `statx` does unless told not to: asked without that, each night's
+/// walk mounted every such folder its roots hold, and waited on each
+/// whose server was gone. A disk of the machine's own answers the
+/// same either way.
+const ASKED: AtFlags = AtFlags::SYMLINK_NOFOLLOW
+    .union(AtFlags::NO_AUTOMOUNT)
+    .union(AtFlags::STATX_DONT_SYNC);
+
+/// What is asked of a name: its kind, its number, how many names it
+/// has and the blocks it holds.
+const WANTED: StatxFlags = StatxFlags::TYPE
+    .union(StatxFlags::INO)
+    .union(StatxFlags::NLINK)
+    .union(StatxFlags::BLOCKS);
+
+/// The filesystem what the kernel `said` of a name is on, as a
+/// folder's own is numbered.
+fn on(said: &Statx) -> u64 {
+    rustix::fs::makedev(said.stx_dev_major, said.stx_dev_minor)
+}
+
 /// The entry `name` is, by what the kernel `said` of it, in a folder on
 /// the filesystem `device`: none for a name gone since the folder
 /// listed it, which holds nothing, where one that can't be asked of is
 /// said as unread. A folder's names and what each holds are two asks
 /// here, and a disk in use loses names between them.
-fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) -> Option<Entry> {
+fn entry(name: &OsStr, said: &rustix::io::Result<Statx>, device: u64) -> Option<Entry> {
     let mut entry = Entry {
         name: name.to_owned(),
         kind: Kind::Other,
@@ -51,20 +82,18 @@ fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) 
             return Some(entry);
         }
     };
-    entry.kind = match FileType::from_raw_mode(said.st_mode) {
+    entry.kind = match FileType::from_raw_mode(said.stx_mode.into()) {
         // What is mounted here from another filesystem holds none of
         // this one's bytes, and a folder so mounted is never opened:
         // an open would mount what waits to be, and would wait on a
         // mount whose server is gone as long as the mount does.
-        FileType::Directory if said.st_dev == device => Kind::Folder,
-        FileType::RegularFile if said.st_dev == device => Kind::File,
+        FileType::Directory if on(said) == device => Kind::Folder,
+        FileType::RegularFile if on(said) == device => Kind::File,
         _ => Kind::Other,
     };
-    entry.id = said.st_ino;
-    entry.links = u32::try_from(said.st_nlink).unwrap_or(u32::MAX);
-    entry.allocated = u64::try_from(said.st_blocks)
-        .unwrap_or(0)
-        .saturating_mul(BLOCK);
+    entry.id = said.stx_ino;
+    entry.links = said.stx_nlink;
+    entry.allocated = said.stx_blocks.saturating_mul(BLOCK);
     Some(entry)
 }
 
@@ -80,10 +109,10 @@ pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
         if entries.len() >= room {
             return Err(super::wide(room));
         }
-        let said = rustix::fs::statat(&folder.fd, name, AtFlags::SYMLINK_NOFOLLOW);
+        let said = rustix::fs::statx(&folder.fd, name, ASKED, WANTED);
         entries.extend(entry(
             OsStr::from_bytes(name.to_bytes()),
-            said,
+            &said,
             folder.device,
         ));
     }
@@ -92,14 +121,14 @@ pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Kind, entry};
+    use super::{ASKED, Kind, WANTED, entry, on};
     use rustix::io::Errno;
     use std::ffi::OsStr;
 
     #[test]
     fn a_name_gone_since_its_folder_listed_it_is_no_entry() {
         let name = OsStr::new("gone");
-        let kind = |said| entry(name, Err(said), 1).map(|entry| entry.kind);
+        let kind = |said| entry(name, &Err(said), 1).map(|entry| entry.kind);
         assert_eq!(
             (kind(Errno::NOENT), kind(Errno::ACCESS)),
             (None, Some(Kind::Unread(libc::EACCES))),
@@ -109,10 +138,16 @@ mod tests {
 
     #[test]
     fn a_folder_another_filesystem_is_mounted_on_is_none_to_open() {
-        let said = rustix::fs::stat("/proc").unwrap();
-        let kind = |device| entry(OsStr::new("proc"), Ok(said), device).map(|entry| entry.kind);
+        let said = rustix::fs::statx(rustix::fs::CWD, "/proc", ASKED, WANTED).unwrap();
+        let kind = |device| entry(OsStr::new("proc"), &Ok(said), device).map(|entry| entry.kind);
+        let folder = rustix::fs::stat("/proc").unwrap().st_dev;
         assert_eq!(
-            (kind(said.st_dev), kind(said.st_dev + 1)),
+            on(&said),
+            folder,
+            "a name's filesystem isn't numbered as a folder's own is"
+        );
+        assert_eq!(
+            (kind(folder), kind(folder + 1)),
             (Some(Kind::Folder), Some(Kind::Other)),
             "a folder on the filesystem walked is one to walk, and one on another is passed by"
         );

@@ -125,6 +125,7 @@ import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
+import { saidSeal } from "../../../lib/core/quest/said.ts";
 import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
@@ -143,10 +144,9 @@ import {
 	askerSaid,
 } from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
-import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
+import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
-import { builtFromAt } from "../../../lib/mesh/built-from.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import {
@@ -154,12 +154,14 @@ import {
 	openLeftHeldOn,
 	openLeftSince,
 } from "../../../lib/mesh/looks/own-open.ts";
-import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
+import { reachReadSaid } from "../../../lib/mesh/looks/reach-read.ts";
 import {
 	notOnSaid,
+	reachAsksHere,
 	type Undelivered,
 	undeliveredAsked,
 	unreadSaid,
+	unsaidSaid,
 } from "../../../lib/mesh/looks/undelivered.ts";
 import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
@@ -238,7 +240,7 @@ const HELD_AS_THEIRS = {
  */
 function rowOffered(cellFirst: boolean): string {
 	const row =
-		"A conclude by the same call with a `reason` raises a row in their launcher, which rings them with what is open and your reason: it is for work they asked for or took up";
+		"An autolyse by the same call with a `reason` raises a row in their launcher, which rings them with what is open and your reason: it is for work they asked for or took up";
 	return cellFirst
 		? `Where a cell asked for this hypha, say to that cell why it should close with that open and leave the hypha open, raising no row. ${row}.`
 		: `${row} that should close with that open. Where a cell asked for this hypha and its record doesn't say so, say your reason to that cell and leave the hypha open, raising no row.`;
@@ -260,7 +262,7 @@ export async function askerAtBirth(
 	session: ExtensionContext,
 	loaded: string | null | undefined,
 ): Promise<Readonly<Record<string, string>>> {
-	if (personSpokeIn(logOf(session))) return { [ASKER]: FROM_PERSON };
+	if (personWroteIn(logOf(session))) return { [ASKER]: FROM_PERSON };
 	if (loaded) return { [ASKER]: questAddress(loaded) };
 	const cell = (await cellAskedAtBirth()) ?? cellSeededAtBirth(session);
 	return cell === undefined ? {} : { [ASKER]: cell };
@@ -292,7 +294,7 @@ export type SealStart = "theirs" | "nobodys" | undefined;
  * that would close it: `named` stays open, and no row is raised.
  */
 function namesNobody(named: string, action: "conclude" | "retire"): string {
-	return `Nothing shows who asked for ${named}: its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start. So it stays open: no row is raised and nobody is rung. Where a cell asked for this work, write \`asker: ADDRESS\`, with that cell's address, in the front matter of its README with your edit tool, since no act of this tool writes it, and ${action} again, which needs no word of theirs. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.`;
+	return `Nothing shows who asked for ${named}: its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start. So it stays open: no row is raised and nobody is rung. Where a cell asked for this work, write \`asker: ADDRESS\`, with that cell's address, in the front matter of its README with your edit tool, since no act of this tool writes it, and ${saidSeal(action)} again, which needs no word of theirs. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.`;
 }
 
 /**
@@ -539,26 +541,31 @@ export async function undeliveredAtSeal(
 	if (!state.questId || !concludesLoaded(state, action, params)) {
 		return undefined;
 	}
-	return undeliveredAsked(ownChangesBeside(stateDir("looks")), state.questId, {
-		trunkHeld: trunkHeldDir(),
-		built: () => builtFromAt(),
-		gh: async (args) =>
-			(
-				await pi.exec("gh", [...args], {
-					timeout: HOST_PATIENCE_MS,
-					...(signal ? { signal } : {}),
-				})
-			).stdout,
-		now: Date.now(),
-	});
+	return undeliveredAsked(
+		ownChangesBeside(stateDir("looks")),
+		state.questId,
+		reachAsksHere(
+			async (args) =>
+				(
+					await pi.exec("gh", [...args], {
+						timeout: HOST_PATIENCE_MS,
+						...(signal ? { signal } : {}),
+					})
+				).stdout,
+			Date.now(),
+		),
+	);
 }
 
 /**
  * The answer `result` of a conclude that went on, with what of the
  * quest is `undelivered` said after it: the changes it merged that
  * are not on a machine of the person's, where it concluded all the
- * same (a session's own quest, or theirs on their yes), and those
- * nothing could be held against. A refusal is answered as it was.
+ * same (a session's own quest, or theirs on their yes), those
+ * nothing could be held against, and which machines its changes were
+ * held against and which they could not be, so a conclude that read
+ * every change as delivered says of which machines that is true. A
+ * refusal is answered as it was.
  */
 export function saidWithSeal(
 	result: QuestResult,
@@ -569,10 +576,13 @@ export function saidWithSeal(
 	const said = [
 		...(notOn.length > 0
 			? [
-					`It concluded with ${SAID_TOGETHER.format(notOn)}: merged, not delivered.`,
+					`It autolysed with ${SAID_TOGETHER.format(notOn)}: merged, not delivered.`,
 				]
 			: []),
 		...[unreadSaid(undelivered.unread)].filter((line) => line !== undefined),
+		...[reachReadSaid(undelivered.machines, true)].filter(
+			(line) => line !== "",
+		),
 	];
 	if (said.length === 0) return result;
 	return { ...result, message: `${result.message} ${said.join(" ")}` };
@@ -661,7 +671,7 @@ export function sealHeld(
 	// while its record named the person: but not one whose start they
 	// may have asked, or whose session they wrote in, since work they
 	// asked for or took up is not closed without them.
-	const spoke = personSpokeIn(logOf(session));
+	const spoke = personWroteIn(logOf(session));
 	// One that names nobody is theirs only by a line of theirs here:
 	// its node was asked, and didn't say they asked its start.
 	const nobodys = start === "nobodys" && !spoke;
@@ -701,6 +711,9 @@ export function sealHeld(
 	}
 	const theirs = why.opens(named);
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	// Said to the session after what is open, never on the person's row.
+	const reach = reachReadSaid(undelivered?.machines, true);
+	const reached = reach === "" ? "" : ` ${reach}`;
 	if (mergeAlone) {
 		// All that is open is what it merged that is not on a machine of
 		// the person's, which no word of theirs delivers: no row is raised,
@@ -711,8 +724,12 @@ export function sealHeld(
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
+		// One not known only for want of a living session's code is told
+		// with its cause and the way on (XL4N3E, 17 December).
+		const unsaid = unsaidSaid(notOn);
+		const notKnown = unsaid === undefined ? "" : ` ${unsaid}`;
 		return refuse(
-			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.`,
+			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.${notKnown}${reached}`,
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
@@ -760,13 +777,13 @@ export function sealHeld(
 	}
 	if (!asks) {
 		return refuse(
-			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}`,
+			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
-	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
+	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
 	return refuse(
 		action === "conclude"
-			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.`
-			: `${theirs}, so this session's word alone doesn't retire it. ${held}`,
+			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`
+			: `${theirs}, so this session's word alone doesn't regress it. ${held}`,
 	);
 }

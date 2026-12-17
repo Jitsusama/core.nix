@@ -410,6 +410,18 @@ describe("show with words a hypha's README is asked for", () => {
 		expect(result.message).toContain("Merged change 1065.");
 	});
 
+	it("finds words its front matter holds, numbered as the file counts them", async () => {
+		const { run } = await questWithPlan();
+
+		const result = succeeded(
+			await run({ action: "show", id: "readme", query: "status:" }),
+		);
+
+		expect(result.message).toMatch(
+			/^- \d+, under its front matter: status: \w+$/m,
+		);
+	});
+
 	it("refuses words neither holds, saying it read both", async () => {
 		const { run } = await questWithPlan();
 		const result = refused(
@@ -583,7 +595,7 @@ describe("documents of a quest this session has not loaded", () => {
 
 		expect(result.message).toContain(`It belongs to ${other.id}`);
 		expect(readFileSync(other.planPath, "utf8")).toMatch(/stage: concluded/);
-		expect(journeyOf(other.dir)).toContain(`Concluded plan ${other.planId}.`);
+		expect(journeyOf(other.dir)).toContain(`Sporulated plan ${other.planId}.`);
 		expect(readFileSync(join(state.questDir ?? "", "README.md"), "utf8")).toBe(
 			ownReadme,
 		);
@@ -695,7 +707,7 @@ describe("hand edits of owned front matter", () => {
 			tmpRoot,
 		);
 		const owned = verdicts.find((v) => v.guard === "quest-owned-fields");
-		expect(owned?.reason).toContain("`conclude`");
+		expect(owned?.reason).toContain("`sporulate`");
 	});
 
 	it("let everything else in the file through", async () => {

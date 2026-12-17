@@ -247,6 +247,10 @@ describe("the key files the fence hides beside the rest", () => {
 		expect(HIDDEN).toContain(".local/state/local-sites-word/");
 	});
 
+	it("names the folder a machine keeps how people sound in, whole", () => {
+		expect(HIDDEN).toContain(".local/state/call-transcripts/voices/");
+	});
+
 	it("names the other shells' and consoles' history, where a pasted token lingers too", () => {
 		for (const history of [
 			".histfile",

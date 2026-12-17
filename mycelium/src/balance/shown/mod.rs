@@ -15,7 +15,7 @@ use super::{
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
-use flags::{flagged, listed, refusing, shorts};
+use flags::{flagged, laden, listed, refusing, shorts};
 
 /// The table's columns after the machine's name and how it stands, each
 /// as wide as its header or its widest figure.
@@ -440,6 +440,7 @@ fn packs(pack: &Pack, at: &str) -> Option<String> {
     };
     said.push_str(&unplaced_of(pack));
     said.push_str(&pack.turned_away(pack.roomy, at));
+    said.push_str(&laden(pack));
     if let Some(held) = &pack.held {
         said.push_str(&watched(held));
     }

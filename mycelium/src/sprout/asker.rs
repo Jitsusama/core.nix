@@ -98,10 +98,10 @@ pub fn cells_first(address: &str, from: Option<&str>, quest: Option<&str>, words
     };
     let quested = match quest {
         Some(quest) => works_in("them", quest, Some(address)),
-        None => "Make them a quest of its own now: call quest create with kind quest, priority \
-                 driving, a title of your own drawn from them, and note set to their words as \
-                 they said them. No quest is loaded here, so it is made at the top of the tree \
-                 and loaded."
+        None => "Make them a hypha of its own now: call hypha germinate with kind hypha, \
+                 priority apical, a title of your own drawn from them, and note set to their words \
+                 as they said them. This session extends no hypha, so it is made at the top of the \
+                 tree and extended."
             .to_owned(),
     };
     format!(

@@ -787,25 +787,26 @@ feed speaks.
   moved since its last pass; a wake between passes asks the history
   nothing unless a feed's line came. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
-  on 2026-11-24, 1.3 to 3.6 MB a second. A name those sums and a pass's
+  on 2026-11-24. A name those sums and a pass's
   pieces bear (a session, a model, a quest, a budget) is held once by
   whichever keeps it and pointed at (`src/name.rs`), and a window's turns
   are laid out once: with each row holding text of its own, and the turns
   held twice while they were labelled, a test's process on a Mac stood at
   372 MB after one pass over 263,634 hour rows and 618 MB after three on
   2026-12-12, where it now stands at 210 MB and 248 MB.
-  `cargo run --release --example picture_memory` takes such figures again
-  (`examples/picture_memory.rs`): on that Mac that day, each read after
-  the first taking one hour again, it said 209 MB after one read, 204 MB
+  `cargo run --release --example picture_memory` takes such figures
+  again: on that Mac that day it said 209 MB after one read, 204 MB
   after two and 248 MB after each of the third to the eighth, the picture
   still held. They are a picture's memory on one Mac and less than a
-  daemon's, as the example says, and why the third read adds
-  about 40 MB that later ones don't isn't known. Finding the
-  logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
-  folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
-  a second all day, almost all of it councils finished weeks before. So a
-  settled folder is left (see Agents), and each pass hands the watch the
-  folders it found rather than the watch walking again. Where inotify
+  daemon's, and why the third read adds about 40 MB that later ones
+  don't isn't known. Finding the logs is the other cost: on 2026-11-22
+  the reviewers' pattern read 36,295 folders for 1,283 logs, 42 seconds
+  a walk on a busy disk and about 4 MB a second all day. So a settled
+  folder is left (see Agents), and each pass hands the watch the folders
+  it found rather than the watch walking again. The watch lists a root
+  again for a new project only on a batch heard in that root or an
+  overflow (`src/daemon_folders.rs`), and the harness's runs are read
+  only where its database or the history moved (`runs::Kept`). Where inotify
   can't be had, pi's sessions folder can't be made (the daemon makes it
   before pi's first run, readable by this account alone as the pi module
   keeps it), or the watch can't be read, the daemon polls until it's

@@ -56,13 +56,15 @@ pub enum Newer {
     EntriesAs,
     /// A chemosense asked of the machine the link reaches.
     Chemosense,
+    /// An ask to regrow a session of the machine the link reaches.
+    Regrows,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
 /// carry, what renews it, and the way its asker has meanwhile.
 const ENTRIES_AS_A_SESSION: &str = "entries asked as a session; it carries them once this \
      machine's way in starts a newer build and that machine dials again; until then ask the \
-     quest of the session they are of";
+     hypha of the session they are of";
 
 /// What a link said it carries as it connected. A link runs apart from
 /// its node and may be older than it, so one that doesn't say it
@@ -109,6 +111,7 @@ impl Carries {
             feeds,
             entries_as,
             chemosense,
+            regrows,
         } = request
         else {
             return None;
@@ -134,6 +137,7 @@ impl Carries {
             (Newer::Feeds, *feeds),
             (Newer::EntriesAs, *entries_as),
             (Newer::Chemosense, *chemosense),
+            (Newer::Regrows, *regrows),
         ]);
         Some((machine, said))
     }
@@ -162,6 +166,12 @@ impl Carries {
                 "{machine}'s link is too old to carry {ENTRIES_AS_A_SESSION}"
             ));
         }
+        if matches!(carried.0, Carried::Regrow { .. }) && !self.0.contains(&Newer::Regrows) {
+            return Err(format!(
+                "this machine's link with {machine} is from before a link could carry a \
+                 regrow: ask it there"
+            ));
+        }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the
@@ -181,6 +191,7 @@ impl Carries {
             Carried::Stood => (Newer::Stood, "how a take went"),
             Carried::Stays { .. } => (Newer::Stays, "a brake's word"),
             Carried::Unbegun { .. } => (Newer::Unbegun, "an ask whether an arrival began"),
+            Carried::Regrow { .. } => (Newer::Regrows, "a regrow"),
             Carried::Weigh { .. } => (Newer::Weighs, "an arrival to weigh"),
             Carried::Stands { .. } => {
                 (Newer::Stands, crate::link::stands::AN_OLDER_LINK_CARRIES_NO)

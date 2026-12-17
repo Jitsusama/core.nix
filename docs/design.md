@@ -2692,7 +2692,7 @@ works the same way everywhere.
   the history alone, counted as waiting but never shown, a card, or, when
   it's critical, a card that stays; a notice asking for less reaches less
   far, and none reaches further than its program is kept to. A chat
-  program the machine says who he is in (`notices.senders.<name>.addressed`)
+  program judged by who he is in it (`notices.senders.<name>.addressed`)
   is shown only for what's for him: a person's direct message or a
   mention, which are to him, and a reply in a thread he follows; its
   every other post, and a bot's message, is counted without a card. A
@@ -3971,6 +3971,99 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **Nothing about Joel's Slack is typed** (2026-12-17). A machine
+  could still give his names, the bots that write to him and the
+  channels he set to every message, held together with what Slack's
+  daemon reads that he set there. He had asked why any were typed
+  (2026-12-15). The read held on his laptop over a day: eleven
+  starts of the notices daemon, each told what he set within five
+  seconds, none refused, and no notice of Slack's came inside those
+  seconds. It held both names typed and all three bots typed. Of
+  the seven channels typed, none was among the four Slack holds at
+  every message and unmuted, and Slack holds no other word for a
+  channel than every message, mentions, nothing or none at all, so
+  each of the seven is one Slack tells him no plain post of: the
+  list was typed from a guess. It moved one notice of 78 in the
+  day, a post naming nobody that Slack still told him of, from one
+  that knocks to one counted. So the three options are gone, and
+  `addressed` says only whether a program's notices are judged by
+  who he is in it, which a home must name a daemon to ask for
+  (`posted`): one judged so with nobody to ask would knock at its
+  every notice for good, so it's refused as it builds. With no
+  typed names under it, a start that knew nothing would have every
+  thread's reply and bot's message knock, for the seconds until the
+  daemon answered and for as long as it couldn't, as while pi is
+  signed out of Slack. So the notices daemon keeps what Slack's
+  daemon last said in its state folder, beside the history that
+  already holds each notice's words, and judges by it from its
+  start. Known wrong: before the first reading on a machine, or
+  where what was kept doesn't read, nothing is known of him, so a
+  thread's reply and a bot's message knock as a mention and a
+  person's do, and a channel's plain notice that knocks so spends
+  the channel's one knock, leaving a mention there within the half
+  hour silent while it lies unread. After a boot Slack's daemon has
+  forgotten its bots, which it keeps in the runtime folder, and a
+  bot's message knocks until a round names it again and the notices
+  daemon asks next, within a minute while the count still changes
+  and within ten otherwise; three bots were typed before. A mention
+  by a group's handle inside a reply the daemon doesn't find, or
+  with no other word, can no longer be cured by typing the handle.
+  The read is of the one workspace pi is signed in to, and no
+  machine can say what he goes by in another; his laptop's notices
+  are of one. A post naming nobody that Slack tells him of in a
+  channel he didn't set to every message now knocks once its daemon
+  says it was a post, as any other channel's does; and why Slack
+  tells him of such a post is still unread, which its daemon's line
+  for each will say.
+- **A notice that says the machine is about to stop knocks**
+  (2026-12-17). Joel was told another program sounds only when the
+  machine is about to stop, its battery running out or its disk
+  full. As built such a notice was his kind needs and lay as a
+  letter with no sound, so a battery ran out in silence. A critical
+  notice from a sender the machine lists as saying so (`stopping`
+  in senders.json) now chimes where its card would show, and the
+  shell makes its soft knock for it as for a message to him: no new
+  sound and no new word. The battery says it's low and then, in
+  place, that it's critical, and the disk guard says its one notice
+  again in place too, so one that turns critical in place is judged
+  to chime as well, and the daemon raises it at that turn, since
+  the shell knocks for one said in place only as it's raised and
+  the disk guard raises nothing. Such a sender's turn begins as it
+  first says so and ends only as the sender says less or takes its
+  notice back, the disk having room again or the battery charging.
+  His putting the card away ends none: he knows, and the disk is as
+  full as it was (nothing rings again unless what it asks changed).
+  A turn knocks once, as it begins. Said again while it holds, a
+  percent counted down or the disk guard's next pass, it knocks for
+  nothing, and so does the card he put away when the guard says it
+  anew a minute on. A turn begun inside ten minutes of its sender's
+  last knock only wavered, as a battery does at its threshold, and
+  is silent; one begun while its sender's level held it from the
+  screen stays silent once that lifts. The battery's notice is the
+  shell's, which takes it back only while its card is open, so a
+  turn also ends once its sender has said nothing for an hour: the
+  machine waking at a critical charge would else be silent, inside
+  a turn nobody ended. The journal says each one silent for coming
+  inside a turn or for wavering, by its notice's number. It stands
+  outside a conversation's one knock, as every critical one does.
+  It is held as a message is, at his word ("under any of those we should be silent", 2026-12-11):
+  under Do Not Disturb, his away mark, his locked screen or an hour
+  of still keys it makes no sound then or after, its card standing
+  and the journal saying the knock was held and why, and in a call
+  it knocks once as the call ends. Known wrong: the battery's turn
+  is raised by the daemon and then by the shell a moment later,
+  which only the shell's two seconds between knocks make one
+  sound; a machine about to stop while he's away from it tells him
+  nothing he can hear; a turn the shell wasn't running to hear is
+  knocked for by nothing after; one that eases and truly turns
+  again inside the ten minutes is silent for its length; a sender
+  an hour silent inside its turn knocks again at its next telling;
+  the daemon starting again forgets every turn, so the next said
+  anew knocks; the disk guard's freezing what fills a disk is said
+  over its notice still critical, so it is no turn and silent, as
+  it was; any program that signs itself as one of these senders
+  can knock once in ten minutes; and no battery ran down nor disk
+  filled on a machine to show it.
 - **A notices history set aside gives none of its ids again**
   (2026-12-17). A history that doesn't read is set aside and the
   daemon starts with none, and it began its ids at one again. The

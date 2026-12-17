@@ -357,6 +357,14 @@ async function heldByBoth(
 }
 
 /**
+ * How `git for-each-ref` says a ref only where it names `commit`
+ * itself, a line with nothing on it for any other: the name is
+ * compared as it is written, so git opens no object to answer.
+ */
+const STANDING_AT = (commit: string): string =>
+	`--format=%(if:equals=${commit})%(objectname)%(then)%(objectname) %(refname)%(end)`;
+
+/**
  * The branch of the store `asked` that a need of `commit` is named by;
  * nothing where none of the branches asked holds it; or why git
  * couldn't say. Every branch cut past a commit holds it and git lists
@@ -380,10 +388,12 @@ async function heldByBoth(
  * git matches every ref against every name, four seconds there. So a
  * ref is kept only where it is one asked for, by its whole name or as
  * a remote's view of a branch asked of every remote, and stands only
- * where it names the commit itself and no tag of it. Reading every
- * ref, git fails on one that names no object, which no walk of the
- * branches asked would read: every branch is then asked, as where
- * neither names one.
+ * where it names the commit itself and no tag of it. That is read
+ * from the names alone ({@link STANDING_AT}): asked which refs point
+ * at the commit, git opens what each one names, two seconds for a
+ * store of 540,000 branches and views where the names take half of
+ * one, and it fails on a ref that names no object. Where git can't
+ * say, every branch is asked, as where neither names one.
  */
 async function namedByStore(
 	exec: Exec,
@@ -395,14 +405,12 @@ async function namedByStore(
 	const asked = (ref: string) =>
 		names.has(ref) ||
 		names.has(ref.replace(/^refs\/remotes\/[^/]+\//, "refs/remotes/*/"));
-	// Those asked for, among the store's refs `of`, that hold the commit.
-	const holding = async (...of: readonly string[]) => {
+	// Those asked for, among the store's refs git lists for `listing`.
+	const listed = async (...listing: readonly string[]) => {
 		const said = await exec("git", [
 			`--git-dir=${store}`,
 			"for-each-ref",
-			`--contains=${commit}`,
-			"--format=%(objectname) %(refname)",
-			...of,
+			...listing,
 		]);
 		if (said.code !== 0) return { why: whyNot(said) };
 		return linesOf(said.stdout).flatMap((line) => {
@@ -411,10 +419,13 @@ async function namedByStore(
 			return branch === undefined || !asked(ref) ? [] : [{ tip, branch }];
 		});
 	};
+	// Those asked for, among the store's refs `of`, that hold the commit.
+	const holding = (...of: readonly string[]) =>
+		listed(`--contains=${commit}`, "--format=%(objectname) %(refname)", ...of);
 	const trunks = refs.filter((ref) => branchOf(ref) === trunk);
 	const [owns, stands] = await Promise.all([
 		trunks.length === 0 ? [] : holding(...trunks),
-		holding(`--points-at=${commit}`, "refs/heads", "refs/remotes"),
+		listed(STANDING_AT(commit), "refs/heads", "refs/remotes"),
 	]);
 	if ("why" in owns) return owns;
 	const own = owns.find(({ branch }) => branch === trunk);

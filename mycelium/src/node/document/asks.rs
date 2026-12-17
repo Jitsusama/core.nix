@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::pieces::At;
 use super::{NAMED_MOST, open};
 use crate::forage;
-use crate::node::{Processes, Shared, link_end};
+use crate::node::{Processes, Shared, link_end, worker};
 use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{AskedBy, Chemosense, Chemosensed, Document, Hypha, HyphaPiece, OneMachine};
@@ -25,8 +25,14 @@ impl<S: Store> Shared<S> {
     /// no link's end ([`Self::no_links_end_because`]) they are
     /// dropped, so no session is written of as a link's end is, and
     /// the log says why, once a minute as any line. They are for the
-    /// log alone: who is answered, and what, is the same with them and
-    /// without.
+    /// log, and an ask that says them is answered from this node's
+    /// own store alone, whoever says them.
+    ///
+    /// An ask that says none, for a hypha this node's index doesn't
+    /// hold, is asked of the machines a link here reaches where a
+    /// session in a hold here asks it and the node hangs from no
+    /// machine ([`worker::asked_beside`]): the answer then says
+    /// which machine's copy it is.
     pub(in crate::node) async fn hypha(
         &self,
         quest: String,
@@ -91,6 +97,9 @@ impl<S: Store> Shared<S> {
         let asker = crate::take::told::Asker::of(client, procs, None).to_string();
         let cut =
             |said: &str| -> String { (forage::one_line(said).chars().take(NAMED_MOST)).collect() };
+        // Only an ask whole and of this socket's own asker is one
+        // other machines are asked for.
+        let its_own = asked_by.is_none() && at.is_none();
         let unbelieved = match &asked_by {
             Some(_) => self.no_links_end_because().await,
             None => None,
@@ -111,6 +120,12 @@ impl<S: Store> Shared<S> {
         if let (Some(view @ (View::Cell | View::Cells)), None) = (viewed, &at) {
             let who = (asker.as_str(), named.as_ref());
             return self.cells_asked(who, view, &quest).await;
+        }
+        if its_own && viewed.is_none() {
+            let beside = worker::asked_beside(self, &quest, name.as_deref()).await;
+            if let Some(answered) = beside {
+                return answered;
+            }
         }
         let holding = quest.clone();
         Arc::clone(&self.documents)

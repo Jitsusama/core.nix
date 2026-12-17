@@ -17,14 +17,17 @@ What `../ledger.rs` keeps in files of their own:
   process keeps as read where the file is the one it read, and
   opened only where it isn't.
 - `since.rs`: what moved of a ledger since it was last written
-  whole, kept as lines in a file beside it: what a keep writes,
-  how a read takes the whole and its lines, and where the ledger
-  is written whole again. `since/` holds what is said and kept of
-  lines a read passes over, what moved under a map's keys, a
-  whole's number, and the journal a node may keep of every
-  ledger's lines, which this build reads.
+  whole, kept as lines in the journal its node keeps of every
+  ledger's: what a keep writes, how a read takes the whole and
+  its lines, those of a file a node from before the journal left
+  beside it too, and where the ledger is written whole again.
+  `since/` holds the journal, its turn and what a watch hears of
+  it, what is said and kept of lines a read passes over, what
+  moved under a map's keys, and a whole's number.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
+- `tried.rs`: when a ledger held back because its write failed
+  is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this
   machine's copies: which copy its next write is built on, and
   which file it holds cut to nothing; and which files of the record

@@ -1,0 +1,7 @@
+{
+	"name": "KEPT_LONG_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 45,
+	"unit": "s",
+	"why": "How long a mycelium node must have kept a tender's word before the tender's next wait, once the node closes it, is TOLD_AGAIN_FIRST_MS again. A node that takes the word and closes it sooner is failing as it starts, so the waits go on doubling; one that kept it this long was running, and its next start is told soon."
+}

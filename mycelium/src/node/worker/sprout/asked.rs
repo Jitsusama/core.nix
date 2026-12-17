@@ -330,7 +330,7 @@ pub(super) fn lane(
         let (command, left_out) =
             crate::sprout::Sprouted::lane_made_under(asks, words, note, under);
         for why in left_out {
-            said!("{address} in {hold} sprouts a lane naming an id for its quest: {why}");
+            said!("{address} in {hold} sprouts a lane naming an id for its hypha: {why}");
         }
         command
     });

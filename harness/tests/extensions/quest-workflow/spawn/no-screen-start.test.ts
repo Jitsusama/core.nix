@@ -1,0 +1,288 @@
+/**
+ * A pi started to run with no screen of pi's: what it asks its realm's
+ * background host, which starts it leaves alone, and why one that can't
+ * be handed over keeps its screen.
+ */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	type NoScreenFacts,
+	settleNoScreenStart,
+	startWithNoScreen,
+	tenderArguments,
+} from "../../../../extensions/quest-workflow/starts/no-screen-start.ts";
+import {
+	type ControlCall,
+	OPEN_PATIENCE_MS,
+} from "../../../../extensions/quest-workflow/verbs/spawn-host.ts";
+import type { ControlRequest } from "../../../../host/service/protocol.ts";
+import { startsOwn } from "../../../../lib/internal/automated.ts";
+import { SCREEN_VARIABLE } from "../../../../lib/internal/session/screen-variable.ts";
+
+const OPENED = "0a000000-0000-4000-8000-000000000001";
+const HELD = "0b000000-0000-4000-8000-000000000002";
+const HOST = { key: "work-background", owner: { pid: 1, startedAt: 1 } };
+
+let runtime: string;
+let sent: ControlRequest[];
+let patience: Array<number | undefined>;
+beforeEach(() => {
+	// Short, since a host's socket path has to fit a Unix socket's limit.
+	runtime = mkdtempSync(join(tmpdir(), "ns-"));
+	sent = [];
+	patience = [];
+});
+afterEach(() => {
+	rmSync(runtime, { recursive: true, force: true });
+	delete process.env[SCREEN_VARIABLE];
+});
+
+function identity(sessionId: string, file: string) {
+	return {
+		sessionId,
+		file,
+		cwd: "/w",
+		state: "busy",
+		since: new Date().toISOString(),
+	};
+}
+
+/** A host holding `held`, a log each, that opens or adopts as OPENED. */
+function hostHolding(...held: string[]): ControlCall {
+	return async (_socket, request, timeoutMs) => {
+		sent.push(request);
+		patience.push(timeoutMs);
+		const result =
+			request.op === "list"
+				? { sessions: held.map((file) => identity(HELD, file)), host: HOST }
+				: identity(OPENED, "/logs/opened.jsonl");
+		return { v: 1, id: request.id, ok: true, result };
+	};
+}
+
+/** A pi a hold started with no screen, in the work realm, on a terminal. */
+function facts(more: Partial<NoScreenFacts> = {}): NoScreenFacts {
+	return {
+		argv: ["node", "pi"],
+		env: {
+			[SCREEN_VARIABLE]: "none",
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+		},
+		cwd: "/w",
+		terminal: true,
+		irreplaceable: () => undefined,
+		call: hostHolding(),
+		...more,
+	};
+}
+
+describe("a start with no screen of pi's", () => {
+	it("opens its session in the realm's background host as it was started", async () => {
+		const start = await startWithNoScreen(
+			facts({
+				argv: ["node", "pi", "--model", "anthropic/claude:high"],
+				env: {
+					...facts().env,
+					QUEST_WORKFLOW_FIRST_TEXT: "Mend the harbour.",
+					QUEST_WORKFLOW_SPROUT: '{"v":1}',
+					QUEST_WORKFLOW_AUTOLOAD_ID: "QEST-20261216-ABCDEF",
+					PI_SANDBOX: "agent",
+				},
+			}),
+		);
+
+		expect(start).toEqual({
+			handed: true,
+			socket: join(runtime, "pi-host/work-background.sock"),
+			sessionId: OPENED,
+		});
+		expect(sent).toEqual([
+			{
+				v: 1,
+				id: expect.any(String),
+				op: "open",
+				cwd: "/w",
+				attended: false,
+				quest: "QEST-20261216-ABCDEF",
+				model: { provider: "anthropic", id: "claude" },
+				thinkingLevel: "high",
+				// A start's own, under its header, though the node handed them bare.
+				first: startsOwn("Mend the harbour."),
+				sprout: '{"v":1}',
+				env: { PI_SANDBOX: "agent", [SCREEN_VARIABLE]: "none" },
+			},
+		]);
+		expect(
+			startsOwn("Mend the harbour."),
+			"never bare, as typed words are",
+		).not.toBe("Mend the harbour.");
+		expect(patience).toEqual([OPEN_PATIENCE_MS]);
+	});
+
+	it("tends the conversation its host already holds on its log, and has the host adopt one it doesn't", async () => {
+		// As a holder's restart starts it, its model's flags given again.
+		const argv = [
+			"node",
+			"pi",
+			"--session",
+			"/logs/held.jsonl",
+			"--provider",
+			"anthropic",
+			"--models=a,b",
+		];
+
+		const held = await startWithNoScreen(
+			facts({ argv, call: hostHolding("/logs/held.jsonl") }),
+		);
+		const adopted = await startWithNoScreen(facts({ argv }));
+
+		expect(held).toMatchObject({ handed: true, sessionId: HELD });
+		expect(adopted).toMatchObject({ handed: true, sessionId: OPENED });
+		expect(sent.map((request) => request.op)).toEqual([
+			"list",
+			"list",
+			"adopt",
+		]);
+		expect(sent[2]).toMatchObject({
+			sessionFile: "/logs/held.jsonl",
+			attended: false,
+			env: { [SCREEN_VARIABLE]: "none" },
+		});
+	});
+
+	it("leaves alone a pi not asked for it, one with no terminal and one told to print", async () => {
+		const starts = await Promise.all([
+			startWithNoScreen(facts({ env: { MYCELIUM_REALM: "work" } })),
+			startWithNoScreen(facts({ terminal: false })),
+			startWithNoScreen(facts({ argv: ["node", "pi", "-p", "say hello"] })),
+			startWithNoScreen(facts({ argv: ["node", "pi", "--mode=json"] })),
+		]);
+
+		expect(starts).toEqual(starts.map(() => ({ handed: false })));
+		expect(sent, "no host is asked anything").toEqual([]);
+	});
+
+	it.each([
+		[
+			"a start on a session it can't name to a host",
+			{ argv: ["node", "pi", "--continue"] },
+			"it was started with --continue, which its host can't be told",
+		],
+		[
+			"a flag only a start on a log may carry",
+			{ argv: ["node", "pi", "--model", "a/b", "--provider=a"] },
+			"it was started with --provider, which its host can't be told",
+		],
+		[
+			"words to say first",
+			{ argv: ["node", "pi", "--thinking", "high", "Mend the harbour."] },
+			"it was started with words to say first, which its host can't be told",
+		],
+		[
+			"a log named by no whole path",
+			{ argv: ["node", "pi", "--session", "held.jsonl"] },
+			"named by no whole path",
+		],
+		[
+			"a process that can't become its tender",
+			{ irreplaceable: () => "this node has no execve" },
+			"can't leave a tender in its place (this node has no execve)",
+		],
+		[
+			"a realm no host is named for",
+			{ env: { [SCREEN_VARIABLE]: "none" } },
+			"no host can be named for it",
+		],
+		[
+			"no host listening",
+			{
+				call: (async () => {
+					throw Object.assign(new Error("connect ENOENT"), { code: "ENOENT" });
+				}) as ControlCall,
+			},
+			"no work-background host is listening",
+		],
+		[
+			"a host that refuses it",
+			{
+				call: (async (_socket, request) => ({
+					v: 1,
+					id: request.id,
+					ok: false,
+					error: { code: "draining", message: "The host is restarting" },
+				})) as ControlCall,
+			},
+			"the work-background host refused it: draining, The host is restarting",
+		],
+		[
+			"a host whose answer never came",
+			{
+				call: (async () => {
+					throw new Error("Host control request timed out; outcome unknown");
+				}) as ControlCall,
+			},
+			"it may hold a session of this start's all the same",
+		],
+	])("keeps pi's screen, saying why, for %s", async (_what, more, why) => {
+		const start = await startWithNoScreen(facts(more));
+
+		expect(start).toEqual({
+			handed: false,
+			note: expect.stringContaining("kept pi's screen"),
+		});
+		expect(start).toMatchObject({ note: expect.stringContaining(why) });
+	});
+
+	it("leaves its tender where it was handed over, and says nothing", async () => {
+		const left: string[][] = [];
+
+		const note = await settleNoScreenStart(facts(), (socket, sessionId) =>
+			left.push([socket, sessionId]),
+		);
+
+		expect(note).toBeUndefined();
+		expect(left).toEqual([
+			[join(runtime, "pi-host/work-background.sock"), OPENED],
+		]);
+	});
+
+	it("starts its tender told of its machine's node, where a realm is named", () => {
+		const socket = join(runtime, "pi-host/work-background.sock");
+
+		const named = tenderArguments(socket, OPENED, {
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+		});
+		const unnamed = tenderArguments(socket, OPENED, {
+			MYCELIUM_REALM: "not a realm's name",
+			XDG_RUNTIME_DIR: runtime,
+		});
+
+		expect(named).toEqual([
+			"--socket",
+			socket,
+			"--session",
+			OPENED,
+			"--node",
+			join(runtime, "mycelium/work.sock"),
+		]);
+		expect(unnamed).toEqual(["--socket", socket, "--session", OPENED]);
+	});
+
+	it("drops the variable from a pi that kept its screen, so nothing it starts asks again", async () => {
+		process.env[SCREEN_VARIABLE] = "none";
+
+		const note = await settleNoScreenStart(
+			facts({ irreplaceable: () => "this node has no execve" }),
+			() => {
+				throw new Error("nothing is left");
+			},
+		);
+
+		expect(note).toContain("kept pi's screen");
+		expect(process.env[SCREEN_VARIABLE]).toBeUndefined();
+	});
+});

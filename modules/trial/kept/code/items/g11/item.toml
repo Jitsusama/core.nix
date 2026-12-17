@@ -1,0 +1,47 @@
+# Keep the Window When Escape Leaves a Turn: pull request 12177 of this repository, as a session is asked for it.
+from = "Pull request 12177 of Jitsusama/core.nix, merged as cf97ab4a47; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/portal/` (the portal: Joel's terminal window onto his sessions, in Rust). From `modules/portal/`, `cargo test --offline --lib` builds in about two minutes and runs the library's tests in under one; `cargo test --offline --lib -- window::tests::<module>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Keep the Window When Escape Leaves a Turn
+
+## Problem
+
+When a session ends, its window turns to its next buffer and says so while that one opens. Escape there called the open off, and the window then closed with every buffer it held. Nowhere else does Escape close anything of his, and the design named this unfinished. The line said `Esc closes the window` there and `Esc leaves it` over every other open, so one key meant two things by where it was pressed. A turn held for a node that had stopped answering had the same end.
+
+## Solution
+
+Escape in a turn now leaves the turn as it leaves any other open, rather than letting the open go on under keys he took back. The window stays on the session that ended, as his editor keeps a terminal's buffer whose job ended. The keys are his in Normal, and the line says which session ended, as it would have over the buffer turned to. A turn held for a silent node is asked for no more.
+
+The line says `Esc leaves it` wherever a cell opens, so `Esc closes the window` is said nowhere.
+
+A window left so is handed to no newer portal, its cell is not kept as where he was, and the join's cut is told the shell no more. A review found each: a portal begun on a session that ended joins nothing and closes.
+
+Unchanged: a window with no other buffer still closes when its session ends.
+
+Known wrong: that the session ended is said on the line alone, which his next key clears. What he then types to it goes nowhere, a picture put there still goes to its machine, and the session can't be asked for again from there.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/portal/src/window/tests/naming.rs`, `modules/portal/src/window/tests/naming/turning.rs`, `modules/portal/src/window/tests/opening/outside.rs`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

@@ -23,8 +23,8 @@ pub(super) struct Sprouting {
     /// `~/src` fetching from a remote or a bare repository's trunk (this
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. From a
-    /// worker's session, a machine beside its own, with `--in` its zone,
-    /// a repository by its host, or `none` for no repository.
+    /// worker's session, its own machine or one beside it, with `--in`
+    /// its zone, a repository by its host, or `none` for no repository.
     #[arg(long, value_name = "MACHINE")]
     pub(super) on: Option<String>,
     /// What that machine must be, such as `cloud`.
@@ -57,7 +57,7 @@ pub(super) struct Sprouting {
     /// The folder or place it works in, or `none`.
     ///
     /// The folder it works in, or a place by name, such as
-    /// `//system/reef` or `reef`; or `none`, for work with no
+    /// `//shoals/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
     /// Or a repository by its host, such as `example.com:owner/skiff`
@@ -74,9 +74,9 @@ pub(super) struct Sprouting {
     pub(super) folder: Option<PathBuf>,
     /// The cell it comes from.
     ///
-    /// The cell it comes from, by its address or its quest's id: one
+    /// The cell it comes from, by its address or its hypha's id: one
     /// to forty letters, digits and dashes, opening with no dash. A
-    /// seed names it by an address alone: a quest's id is left out
+    /// seed names it by an address alone: a hypha's id is left out
     /// of the seed, and the log of the node asked says so.
     #[arg(long, value_name = "CELL", hide_short_help = true)]
     pub(super) from: Option<String>,
@@ -122,14 +122,14 @@ pub(super) struct Sprouting {
     /// through a shell says it, and the lane starts all the same.
     #[arg(long, hide_short_help = true)]
     pub(super) behind: bool,
-    /// The quest its session works, where one is made.
+    /// The hypha its session works, where one is made.
     ///
-    /// The quest its session works, by that quest's id, where one is
+    /// The hypha its session works, by that hypha's id, where one is
     /// already made for the work: its session is told to load that
-    /// quest and make none, and where the load is refused there, to
+    /// hypha and make none, and where the load is refused there, to
     /// say so to the session that asked and do nothing more. Without
-    /// it, its session makes a quest of its own. This shares no
-    /// quest: one made on another machine than the session starts
+    /// it, its session makes a hypha of its own. This shares no
+    /// hypha: one made on another machine than the session starts
     /// on is shared with that machine first, by `mycelium share
     /// QUEST --to MACHINE`. A node older than the option starts
     /// nothing for it, and this command says so.
