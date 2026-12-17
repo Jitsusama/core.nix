@@ -39,9 +39,13 @@ if TYPE_CHECKING:
 # that ends in another mark is still found.
 SENTENCE = 40
 WORDS = 5
-# An address or a key is a run by itself: as many letters with no gap and none of the marks
-# such a thing is written against, and of enough kinds that no rule of a table is one.
-ALONE = re.compile(rf"""[^\s"'`()\[\]{{}}<>=,;|]{{{SENTENCE},}}""")
+# An address or a key is a run by itself: as many letters with no gap, and of enough kinds
+# that no rule of a table is one. It is looked for whole, and again in its parts between the
+# marks such a thing is written against, so `KEY=...` is found where only the key was copied.
+ALONE = (
+    re.compile(rf"\S{{{SENTENCE},}}"),
+    re.compile(rf"""[^\s"'`()\[\]{{}}<>=,;|]{{{SENTENCE},}}"""),
+)
 KINDS = 10
 # How a file that may not be text is read and laid again byte for byte.
 BYTES = "surrogateescape"
@@ -51,19 +55,21 @@ def _runs(text: str) -> Iterator[str]:
     """Give each run of a text, however its lines were broken."""
     flat = " ".join(text.split())
     opens = [word.start() for word in re.finditer(r"\S+", flat)]
-    for place, start in enumerate(opens[: len(opens) - WORDS + 1]):
+    # A text of fewer words than a run has none: counted from nought, never from its end.
+    for place, start in enumerate(opens[: max(0, len(opens) - WORDS + 1)]):
         last = max(start + SENTENCE, opens[place + WORDS - 1] + 1)
         if last <= len(flat):
             yield flat[start:last]
-    for word in ALONE.finditer(flat):
-        run = word.group()[:SENTENCE]
-        if len(set(run)) >= KINDS:
-            yield run
+    for alone in ALONE:
+        for word in alone.finditer(flat):
+            run = word.group()[:SENTENCE]
+            if len(set(run)) >= KINDS:
+                yield run
 
 
 def _changed(patch: str) -> str:
     """Give a session's change without the mark that opens each of its lines."""
-    lines = patch.splitlines()
+    lines = patch.split("\n")
     return "\n".join(line[1:] for line in lines if line.startswith(("+", "-", " ")))
 
 
@@ -90,8 +96,10 @@ def _private(trial: Trial) -> Iterator[tuple[str, str]]:
     for path in sorted(pieces.rglob("*.json")) if pieces.is_dir() else []:
         held = records.read(path) or {}
         # What a call said, and what a session said last and changed.
-        yield str(path.relative_to(trial.folder)), records.text_in(held, "text")
-        yield str(path.relative_to(trial.folder)), _changed(records.text_in(held, "patch"))
+        # A change is searched as git wrote it, and again as the lines it added and took read.
+        patch = records.text_in(held, "patch")
+        for text in (records.text_in(held, "text"), patch, _changed(patch)):
+            yield str(path.relative_to(trial.folder)), text
 
 
 def _strings(held: object) -> Iterator[str]:
