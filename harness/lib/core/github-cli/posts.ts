@@ -1,17 +1,20 @@
 /**
  * The words a bash command would put on a pull request with `gh`,
- * past the review tools.
+ * and the edits it would make of one, past the review tools.
  *
  * Nothing is posted in the person's name on a change they did not
  * write but as a review they are behind, which the review tools hold
  * (extensions/review-integration/posting.ts). Until 17 December a
  * session's shell was a road round them: `gh pr comment` and `gh pr
  * review` went up on any author's change, held by nothing. This reads
- * a command for the two, and for the three other `gh` commands that
- * put words on a change: `gh issue comment`, which goes on a pull
- * request by its number as on an issue; `gh pr close` with a comment;
- * and `gh pr edit` with a body. Whoever knows the hosts says whose
- * each change is (extensions/review-integration/shell-posts.ts).
+ * a command for the two, and for the other `gh` commands that act
+ * on a change in the person's name: `gh issue comment`, which goes
+ * on a pull request by its number as on an issue; `gh pr close` and
+ * `gh pr reopen` with a comment; and any `gh pr edit`, since a
+ * title, a label or a reviewer set on a change another put up is as
+ * much an act on it as a new description. Whoever knows the hosts
+ * says whose each change is
+ * (extensions/review-integration/shell-posts.ts).
  *
  * Read as a merge typed in the shell is read (index.ts): the `gh`
  * commands a line is made of, on github.com, which is every
@@ -25,21 +28,23 @@
  * {@link ShellPosts.read} says how many were: a caller that reads
  * deeper refuses those it finds past them. What `xargs` runs, and a
  * verb that comes from a variable or an alias, no reader here finds,
- * so those run. A raw `gh api` call is not read here at all.
+ * so those run. A raw `gh api` call is not read here at all, nor a
+ * `gh issue close` or `gh issue edit`, which nobody has walked on a
+ * pull request's number.
  */
 
 import { tokenize } from "../../command/tokenize.ts";
 import { unquote } from "../../shell/parse.ts";
 import { reachesAnotherHost } from "./index.ts";
 
-/** The `gh` verbs that can put words on a change. */
-type Verb = "comment" | "review" | "close" | "edit";
+/** The `gh` verbs that can put words on a change, or edit one. */
+type Verb = "comment" | "review" | "close" | "reopen" | "edit";
 
 /** Words one `gh` command would put on a change. */
 export interface ShellPost {
 	/**
-	 * What carries them: a comment, a review, a close's comment or an
-	 * edit's new description.
+	 * What carries them: a comment, a review, a close's or a
+	 * reopening's comment, or an edit.
 	 */
 	readonly kind: Verb;
 	/**
@@ -69,24 +74,23 @@ export interface ShellPosts {
 	readonly read: number;
 }
 
+/** The flags that carry a comment with a close or a reopening. */
+const A_COMMENT = ["comment", "c"];
+
 /**
- * Each verb's flags that take a value, long and short, and those
- * among them that carry words onto the change. A flag missing here
- * would have its value read as the change the command names.
+ * Each verb's flags that take a value, long and short, and, where
+ * the verb puts nothing in the person's name without one of them,
+ * those it needs. A flag missing from the valued would have its
+ * value read as the change the command names.
  */
 const FLAGS: Record<
 	Verb,
-	{ readonly valued: readonly string[]; readonly words: readonly string[] }
+	{ readonly valued: readonly string[]; readonly needs?: readonly string[] }
 > = {
-	comment: {
-		valued: ["body", "b", "body-file", "F", "repo", "R"],
-		words: ["body", "b"],
-	},
-	review: {
-		valued: ["body", "b", "body-file", "F", "repo", "R"],
-		words: ["body", "b"],
-	},
-	close: { valued: ["comment", "c", "repo", "R"], words: ["comment", "c"] },
+	comment: { valued: ["body", "b", "body-file", "F", "repo", "R"] },
+	review: { valued: ["body", "b", "body-file", "F", "repo", "R"] },
+	close: { valued: [...A_COMMENT, "repo", "R"], needs: A_COMMENT },
+	reopen: { valued: [...A_COMMENT, "repo", "R"], needs: A_COMMENT },
 	edit: {
 		valued: [
 			"add-assignee",
@@ -110,12 +114,11 @@ const FLAGS: Record<
 			"repo",
 			"R",
 		],
-		words: ["body", "b", "body-file", "F"],
 	},
 };
 
 /** The flags whose value is the words themselves, where they can be read. */
-const SAYS_THE_WORDS = ["body", "b", "comment", "c"];
+const SAYS_THE_WORDS = ["body", "b", ...A_COMMENT];
 
 /** A long flag, with its value where one is attached. */
 const LONG = /^--([a-z-]+)(?:=([\s\S]*))?$/;
@@ -129,11 +132,12 @@ const SHELL_MARKS = /\\\n|['"\\]/g;
 /** `gh`, as a word of its own. */
 const SAYS_GH = /(?<![\w-])gh(?![\w-])/;
 
-/** A verb that can put words on a change, as a word of its own. */
-const SAYS_A_VERB = /(?<![\w-])(?:comment|review|close|edit)(?![\w-])/;
+/** A verb that can put words on a change or edit one, as a word of its own. */
+const SAYS_A_VERB = /(?<![\w-])(?:comment|review|close|reopen|edit)(?![\w-])/;
 
 /**
- * Whether `command` could put words on a change with `gh`: it says
+ * Whether `command` could put words on a change with `gh`, or edit
+ * one: it says
  * `gh` and one of the verbs that do, anywhere, among its own commands
  * or inside another's words, however either is quoted, escaped or
  * folded over a line's end. The cheap question asked of every line
@@ -146,7 +150,7 @@ export function mayPostByGh(command: string): boolean {
 	return SAYS_GH.test(plain) && SAYS_A_VERB.test(plain);
 }
 
-/** Whether `word` is a verb that can put words on a change. */
+/** Whether `word` is a verb that can put words on a change, or edit one. */
 function isVerb(word: string | undefined): word is Verb {
 	return word !== undefined && Object.hasOwn(FLAGS, word);
 }
@@ -165,14 +169,14 @@ function verbAt(words: readonly string[]): number {
 function named(
 	flags: readonly string[],
 	verb: Verb,
-): { change?: string; repo?: string; body?: string; worded: boolean } {
-	const { valued, words } = FLAGS[verb];
+): { change?: string; repo?: string; body?: string; acts: boolean } {
+	const { valued, needs } = FLAGS[verb];
 	const kept: { change?: string; repo?: string; body?: string } = {};
-	let worded = false;
+	let acts = needs === undefined;
 	const keep = (flag: string, value: string | undefined) => {
 		if (value === undefined) return;
 		if (flag === "repo" || flag === "R") kept.repo = value;
-		if (words.includes(flag)) worded = true;
+		if (needs?.includes(flag)) acts = true;
 		if (SAYS_THE_WORDS.includes(flag)) kept.body = value;
 	};
 	for (let at = 0; at < flags.length; at++) {
@@ -194,12 +198,13 @@ function named(
 			kept.change ??= word;
 		}
 	}
-	return { ...kept, worded };
+	return { ...kept, acts };
 }
 
 /**
  * The words `command` would put on a change with `gh` on github.com,
- * in order, less a comment that is the merge's command alone. `env`
+ * and the edits it would make of one, in order, less a comment that
+ * is the merge's command alone. `env`
  * is where `GH_HOST` is read when the command sets none.
  */
 export function postsByGh(
@@ -219,15 +224,14 @@ export function postsByGh(
 		if (!isVerb(verb)) continue;
 		// Of an issue's verbs only its comment reaches a pull request.
 		if (noun === "issue" && verb !== "comment") continue;
-		const said = verb === "comment" || verb === "review";
-		if (noun === "pr" && said) read++;
+		if (noun === "pr" && (verb === "comment" || verb === "review")) read++;
 		if (reachesAnotherHost(one, env)) continue;
-		const { body, worded, ...where } = named(
+		const { body, acts, ...where } = named(
 			[...words.slice(2, at), ...words.slice(at + 1)],
 			verb,
 		);
-		// A close with no comment and an edit of no body say nothing.
-		if (!said && !worded) continue;
+		// A close or a reopening with no comment says nothing.
+		if (!acts) continue;
 		if (verb === "comment" && body !== undefined && MERGE_ALONE.test(body)) {
 			continue;
 		}

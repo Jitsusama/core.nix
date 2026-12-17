@@ -1,7 +1,7 @@
 /**
  * Words put on a change from the shell, on a change the person did
- * not write: a comment, a review, a close's comment or a new
- * description.
+ * not write: a comment, a review, a close's or a reopening's
+ * comment, or an edit of any part of it.
  *
  * Nothing is posted in the person's name on anyone else's change but
  * through the review tools, which ask whose the change is and who is
@@ -14,11 +14,12 @@
  * rather than after.
  *
  * So each such command is read before it runs
- * (lib/core/github-cli/posts.ts), and with it the three other `gh`
- * commands that put words on a change: a comment said as an issue's,
- * a close that carries a comment, and an edit that writes the
- * description anew. Whose its change is, is asked of the change's
- * host as the tools ask it. On the person's own it
+ * (lib/core/github-cli/posts.ts), and with it the other `gh`
+ * commands that act on a change in the person's name: a comment said
+ * as an issue's, a close or a reopening that carries a comment, and
+ * any edit, since a change another put up stays its writer's to
+ * title, label and describe. Whose its change is, is asked of the
+ * change's host as the tools ask it. On the person's own it
  * runs as it always did. On another's, or one that can't be told
  * from theirs, it is refused whatever a guard's mode, and the refusal
  * names the review tools as the way. A comment that is the merge's
@@ -33,8 +34,10 @@
  * A guard on a shell narrows a road and walls none. Still open, and
  * said here so nobody takes it for held: a raw `gh api` call that
  * posts, any other program that reaches a host, what `xargs` runs, a
- * verb that comes from a variable or an alias, and a close's comment
- * or a new description inside another command's words. What posts in
+ * verb that comes from a variable or an alias, a close's comment or
+ * an edit inside another command's words, and a `gh issue close` or
+ * `gh issue edit` on a pull request's number, which nobody has
+ * walked. What posts in
  * the person's name through the review tools is held by their own
  * gate, whatever the shell lets by.
  */
@@ -77,7 +80,7 @@ const REVIEW_BY_THE_TOOLS =
 const ON_THEIR_OWN =
 	"Where the change is the person's own, say a comment with review_say (action comment) or name the change by its page, as https://github.com/OWNER/REPO/pull/NUMBER, in a command of its own.";
 
-/** The way a close or an edit goes on a change that is the person's own after all. */
+/** The way a close, a reopening or an edit goes on a change that is the person's own after all. */
 const BY_ITS_PAGE =
 	"Where the change is the person's own, name it by its page, as https://github.com/OWNER/REPO/pull/NUMBER, in a command of its own.";
 
@@ -119,11 +122,18 @@ const SAID: Record<
 		way: "Close it with review_offer close, which acts on another's change only at the person's word and carries the comment then. Nothing was sent, and nothing here waits on the person.",
 		own: BY_ITS_PAGE,
 	},
-	edit: {
-		called: "description",
+	reopen: {
+		called: "reopening's comment",
 		guard: GUARDS.reviewOffer.name,
-		rule: "a description is not written anew from the shell on a change the person did not write",
-		way: "Edit it with review_offer edit, which acts on another's change only at the person's word. Nothing was sent, and nothing here waits on the person.",
+		rule: "no comment is posted on a change the person did not write, a reopening's among them",
+		way: "Reopen it with review_offer reopen, which acts on another's change only at the person's word, and put the words in a review. Nothing was sent, and nothing here waits on the person.",
+		own: BY_ITS_PAGE,
+	},
+	edit: {
+		called: "edit",
+		guard: GUARDS.reviewOffer.name,
+		rule: "a change the person did not write is not edited from the shell, its title, labels and reviewers no more than its description",
+		way: "Edit its title, description, base, labels or assignees with review_offer edit, and ask its reviewers with review_offer reviewers: each acts on another's change only at the person's word. Nothing was sent, and nothing here waits on the person.",
 		own: BY_ITS_PAGE,
 	},
 };
@@ -288,8 +298,9 @@ function refused(
 
 /**
  * Refuse a `gh` command typed in bash that would put words on a
- * change that is not known to be the person's own, before it runs. No guard's mode lets one by, as none lets a tool's post by
- * (posting.ts).
+ * change that is not known to be the person's own, or edit one,
+ * before it runs. No guard's mode lets one by, as none lets a tool's
+ * post by (posting.ts).
  */
 export function refuseShellPosts(pi: ExtensionAPI): void {
 	pi.on(
