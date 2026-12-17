@@ -4,6 +4,7 @@
 use crate::hold::end::Asker;
 use crate::link::asks::{regrows, roads};
 use crate::link::membership::Hello;
+use crate::link::stands::sessions_here;
 use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
 use crate::wire::Maker;
@@ -110,6 +111,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
         Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
+        Asked::Sessions => (said.sessions, sessions_here::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -216,6 +218,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Weigh { .. }
         | Asked::Stands { .. }
         | Asked::Uses { .. }
+        | Asked::Sessions
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. }

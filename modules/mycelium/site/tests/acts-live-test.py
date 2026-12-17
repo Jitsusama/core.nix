@@ -8,7 +8,8 @@ from a browser proven as his alone.
 Held here: that the map opened under a plain name goes to the acting name once, to the same
 cell; that in a browser not proven it draws no act and asks none at a key, says it is
 proving the browser and follows the server's link for that once; that once the server's
-prover has proven the browser the map draws what he can do to the cell by itself; that p asks
+prover has proven the browser the map draws what he can do to the cell by itself, and says so
+even where it was proven before the node told enough to lay the web out; that p asks
 the node to pause the session the open cell is, as a steer from him for its address and
 nothing more, and the foot says it was done and where; that x and w each ask nothing at a
 first press but a second, and stop it and close it at the second; that a press with the
@@ -114,6 +115,25 @@ def test_a_map_in_a_browser_not_proven_draws_no_act_and_has_it_proven(
     ).to_have_text(OFFERED)
     assert unproven.evaluate("globalThis.followed") == [PROVE], "the link was followed again"
     assert node.steers == [], "a key asked an act of a browser not proven"
+
+
+def test_a_map_proven_before_it_lays_out_its_web_still_says_so(
+    browser: Browser, acting_served: Served, node: StandIn, tmp_path: Path
+) -> None:
+    node.withhold("tie")
+    address = home(acting_served, f"#cell={CELL}")
+    with visiting(browser, address, before=follows_the_proving_link) as tab:
+        proves(tmp_path, tab.page)
+        expect(foot(tab.page), "the foot never said the browser is proven").to_contain_text(
+            "This browser is proven as yours."
+        )
+        node.answer("tie")
+        expect(
+            tab.page.locator("#opened .ways .acts button"), "the cell named never opened"
+        ).to_have_text(OFFERED)
+        expect(foot(tab.page), "opening the cell named took what the page said").to_contain_text(
+            "This browser is proven as yours."
+        )
 
 
 def test_a_map_on_a_plain_name_goes_where_it_acts_and_keeps_its_cell(

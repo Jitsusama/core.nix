@@ -2147,9 +2147,10 @@ pub(crate) mod tests {
     // The loop's weighing and its making, run as it runs them. A
     // record new to a watch is told at once whatever its pace
     // (daemon-serve's change.rs), so only how sessions held do is made
-    // light, and where that brings a row the rows are made with it;
-    // the rest waits for the whole making owed, ahead of the telling,
-    // and what no record told at once reads is left to that alone.
+    // light, and where that brings a row the rows are made with it,
+    // as they are for whatever else may bring one and does; the rest
+    // waits for the whole making owed, ahead of the telling, and what
+    // no record told at once reads is left to that alone.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
         use crate::served::Tier;
@@ -2234,15 +2235,15 @@ pub(crate) mod tests {
                 (Tier::Rows, true),
                 (Tier::Rows, true),
                 Some((Tier::Light, Vec::new())),
-                (Tier::Rows, true),
+                (Tier::Laid, false),
                 (Tier::Whole, true)
             ),
             "the first making whole; a step makes nothing; two that stop working \
              fold, a row to come, so the rows are made; a session begun is made \
              with the rows; one that stops working and folds nothing is made \
-             light, no row moved; one out of reach is made with the rows; and the \
-             whole making owed is made ahead of the telling, the begun session's \
-             drawer with it"
+             light, no row moved; one out of reach, the rows laid the ones \
+             served, has only what is told at once made; and the whole making \
+             owed is made ahead of the telling, the begun session's drawer with it"
         );
         assert_eq!(
             left,
@@ -2253,6 +2254,60 @@ pub(crate) mod tests {
             [&folded, &begun, &away].map(drawn),
             [false; 3],
             "a making of the rows draws no drawer"
+        );
+    }
+
+    // A row left as served while its watch is paced is as old as the
+    // pace in how it stands. The launcher opening asks its watch anew
+    // with no pace, which is told what it held back and then what the
+    // loop makes on hearing it (main.rs's `openings_for_the_shell`):
+    // that making must be the whole one owed, or the row stood as it
+    // was until something else moved.
+    #[test]
+    fn a_watch_asked_anew_with_no_pace_has_a_row_left_as_served_made_as_it_stands() {
+        use crate::served::Tier;
+
+        let paths = paths_in(&std::env::temp_dir().join("agents-laid-then-unpaced"));
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let mut served = crate::served::Served::default();
+        let start = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        // How much the making a batch calls for makes, a watch next
+        // told so long on, whether it moved the session's row, and
+        // whether a whole making stays owed after it.
+        let mut turn = |said: Vec<Heard>, (after, told_in): (u64, u64)| {
+            let at = (start + Duration::from_millis(after), ms);
+            floor.paced(Some(Duration::from_millis(told_in)));
+            inputs.weighed(said, (&mut still, &mut floor), &paths, at)?;
+            let moved = served.take(inputs.made_by(&mut floor, &served));
+            let row = moved.changed.iter().any(|one| one["key"] == "row:agents:P");
+            Some((floor.tier(), row, floor.owed().is_some()))
+        };
+        let session = |state: Option<&str>| {
+            let mut session = json!({"key": "session:P", "standing": "running",
+                "here": true, "presence": {"addresses": ["P"]}});
+            if let Some(state) = state {
+                session["state"] = json!(state);
+            }
+            vec![Heard::Sessions(json!({"changed": [session]}))]
+        };
+        let first = turn(session(None), (0, 10_000));
+        // Its machine lost, eight seconds short of the watch's telling.
+        let lost = turn(session(Some("unreachable")), (2000, 8000));
+        let opened = turn(vec![Heard::Unpaced], (2500, 0));
+        assert_eq!(
+            (first, lost, opened),
+            (
+                Some((Tier::Whole, true, false)),
+                Some((Tier::Laid, false, true)),
+                Some((Tier::Whole, true, false)),
+            ),
+            "the first making whole; a session out of reach, its row the one served, \
+             has only what is told at once made, its row left and the whole making \
+             owed; and the watch asked anew with no pace has that made at its turn, \
+             the row as it now stands"
         );
     }
 

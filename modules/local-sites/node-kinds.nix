@@ -88,4 +88,15 @@
     "since"
     "intent"
   ];
+  # Work a cell landed: the map caps each cell that landed some today
+  # (modules/mycelium/site/landed.ts). Only when and by whom, never what
+  # landed or where, and only the newest 500, which the node lists newest
+  # first: more than the busiest day's landings, so none of today's is cut.
+  landing = {
+    fields = [
+      "at"
+      "address"
+    ];
+    limit = 500;
+  };
 }

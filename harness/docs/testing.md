@@ -524,10 +524,12 @@ names each such path on a line opening `by-tests `. A test that
 fails ends the run as vitest ended, each such file on a line
 opening `related-failed `. The run ends 90 where the tests judged
 less than they were given: where vitest left no report or found no
-test, where a test it found ran no case (`related-unrun `: a
+test, where it ended 0 and its report names a file that failed,
+where a test it found ran no case (`related-unrun `: a
 host's, which a merged run has no runtime for), where a path
 both moved is itself a test it didn't find (`by-tests-unreached `:
-one of the browser's lane), and where both took every such path
+one of the browser's lane, or one named `.test.` under an ending
+neither lane takes), and where both took every such path
 away. Each of those leaves no line, and the
 head is gated again at a join, as it is at any other path both
 moved, where the run ends 96. So a helper that a host's test

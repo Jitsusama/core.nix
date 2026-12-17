@@ -28,15 +28,24 @@ use super::super::Shared;
 use super::super::stood::plain;
 use crate::link::starts::Unsent;
 use crate::store::Store;
-use crate::wire::{Reply, Response, Stands, StandsOn};
+use crate::wire::{Reply, Request, Response, Stands, StandsOn};
 
 // What sessions use there, asked the same way.
 pub(in crate::node) mod uses;
 
-/// What says the ask is answered apart from every ask answered
-/// without waiting.
-pub(in crate::node) const ANSWERED_BY: &str =
-    "how sessions stand on another machine is answered by `stands_on`";
+// A machine's own sessions, asked the same way.
+mod own_sessions;
+
+/// What says an ask of another machine's sessions is answered
+/// apart from every ask answered without waiting.
+pub(in crate::node) const BY: &str =
+    "what is asked of another machine's sessions is answered by `sessions_there`";
+
+/// Whether `asked` is an ask of a machine's sessions that this
+/// node may ask of another machine ([`Shared::sessions_there`]).
+pub(in crate::node) const fn is_one(asked: &Request) -> bool {
+    matches!(asked, Request::StandsOn(_) | Request::SessionsOn(_))
+}
 
 /// The longest word of an answer that is passed on, in bytes: a
 /// time, a machine's name, a rule, how a hold ended or who asked.
@@ -104,6 +113,18 @@ fn shaped(stands: &Stands) -> bool {
 }
 
 impl<S: Store> Shared<S> {
+    /// Answers `asked`, an ask of a machine's sessions
+    /// ([`is_one`]): how those it names stand there
+    /// ([`Self::stands_on`]), or its own sessions as its node says
+    /// them ([`Self::sessions_on`]).
+    pub(in crate::node) async fn sessions_there(&self, asked: Request) -> Reply {
+        match asked {
+            Request::StandsOn(on) => self.stands_on(&on).await,
+            Request::SessionsOn(on) => self.sessions_on(&on).await,
+            _ => Err(BY.into()),
+        }
+    }
+
     /// How each session `on` names stands on the machine it names:
     /// this machine's as this node says it ([`Self::stands`]), and
     /// another's as the machine a link here reaches under that name
