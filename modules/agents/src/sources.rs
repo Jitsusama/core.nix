@@ -2296,6 +2296,7 @@ pub(crate) mod tests {
             Heard::Teams(said.clone()),
             Heard::Networks(said.clone()),
             Heard::Carries(said.clone()),
+            Heard::WantGiven(String::new(), wants::kept::Gave::Missed(String::new())),
         ];
         let eithers = [
             Heard::Windows(said.clone()),
@@ -2333,8 +2334,9 @@ pub(crate) mod tests {
                 all(&his, Whose::His)
             ),
             (true, true, true),
-            "each of the node's watches the fleet's, the desktop's, a file, an inbox and how \
-             the starts stand either's, and each ask of the daemon's own his"
+            "each of the node's watches the fleet's, as is a kept answer the node was never \
+             handed; the desktop's, a file, an inbox and how the starts stand either's; and \
+             each ask of the daemon's own his"
         );
         let paths = paths_in(&std::env::temp_dir().join("agents-asked"));
         let mut inputs = Inputs::default();
