@@ -4,13 +4,7 @@
  * the commit it stood at, and never one moved that stands here.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -19,6 +13,7 @@ import {
 } from "../../../../lib/internal/carry/arrive-branches.ts";
 import { BOUNDS } from "../../../../lib/internal/carry/branches-along.ts";
 import {
+	doneFileOf,
 	type HandedTree,
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
@@ -76,11 +71,9 @@ async function carriedWithBranches() {
 	return { ...sent, tips };
 }
 
-/** The one done file in `from`. */
+/** The done file the carried session's carry wrote in `from`. */
 function doneIn(from: string): string {
-	const [name] = readdirSync(from).filter((one) => one.endsWith(".done.json"));
-	if (name === undefined) throw new Error("no done file was written");
-	return join(from, name);
+	return doneFileOf(from, SESSION);
 }
 
 /** The one tree the done file in `from` names. */

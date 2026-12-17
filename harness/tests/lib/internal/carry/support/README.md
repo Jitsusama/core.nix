@@ -5,6 +5,9 @@ outside both, and clones of it with commits no remote has, changes never
 committed and files never added, all through real git.
 
 - `machines.ts`: the homes, the origin, its clones and commits.
+- `branches.ts`: a checkout of its own with other local branches,
+  pushed and not, and the handover folder its carry writes into, for
+  the tests of what a carry takes of them.
 - `arriving.ts`: a session carried into a handover and arrived on the
   other machine, for the tests of arriving, and what a machine hands
   an arrival with the steers that wait on its session.

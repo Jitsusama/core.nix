@@ -18,43 +18,15 @@ import {
 } from "../../../../lib/internal/carry/handover.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { QUEST } from "./support/arriving.ts";
-import {
-	bareOrigin,
-	cloneAt,
-	commit,
-	exec,
-	folder,
-	removeAll,
-} from "./support/machines.ts";
+import { treeOfBranches as branchesIn } from "./support/branches.ts";
+import { commit, exec, folder, removeAll } from "./support/machines.ts";
 
 /** Each folder a case made, removed once it ends. */
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/**
- * A clone at `~/src/app` on `topic`, a commit ahead of main, with two
- * more branches cut from main: `side`, two commits no remote has, and
- * `pushed`, a commit origin holds; and `stacked`, cut from `pushed`,
- * a commit no remote has on one the tree's own branch lacks.
- */
-async function treeOfBranches() {
-	const origin = await bareOrigin(made);
-	const home = folder(made, "home");
-	const tree = await cloneAt(origin, join(home, "src", "app"));
-	const main = await git(tree, "rev-parse", "HEAD");
-	await git(tree, "checkout", "-q", "-b", "side");
-	await commit(tree, "side.txt", "one\n");
-	const side = await commit(tree, "side-more.txt", "two\n");
-	await git(tree, "checkout", "-q", "-b", "pushed", "main");
-	const pushed = await commit(tree, "pushed.txt", "sent\n");
-	await git(tree, "push", "-q", "origin", "pushed");
-	await git(tree, "checkout", "-q", "-b", "stacked");
-	const stacked = await commit(tree, "stacked.txt", "on top\n");
-	await git(tree, "checkout", "-q", "-b", "topic", "main");
-	const head = await commit(tree, "work.txt", "unpushed\n");
-	const into = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
-	return { origin, home, tree, into, main, side, pushed, stacked, head };
-}
+/** A checkout with other branches, its folders removed with the case. */
+const treeOfBranches = () => branchesIn(made);
 
 describe("the other local branches of a carried checkout", () => {
 	it("names each where it stood and bundles what its own branch doesn't hold", async () => {
