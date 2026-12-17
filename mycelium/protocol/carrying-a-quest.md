@@ -3518,10 +3518,17 @@ whose pressure can't be felt eases itself by this no more than by
 pressure.
 
 A machine with more work than cores waits no ten minutes. Where the
-last minute's load is at the machine's cores its node judges its
-processors saturated and the machine over them, whatever its
-pressure: a task asleep on memory it is kept from waits on no
-processor, and is in the load. At the second such look on end it
+last minute's load is at the machine's cores, and its kernel says
+that through half that minute some work waited on a processor or all
+its work waited at once on memory, its node judges its processors
+saturated and the machine over them, whatever its pressure of the
+last ten seconds. A task asleep on memory it is kept from waits on
+no processor, and is in the load. A task asleep on a disk, as a
+large build's writes hold many, is in the load too and wants no
+core, so a load of those beside idle cores says no machine over. A
+machine whose kernel says no minute of either stall is judged by its
+load alone, and its line says `with more work than cores by its load
+alone`. At the second such look on end it
 carries one session, chosen, paced and placed as one carried for busy
 cores, and its line says `NAME over at load N since TIME with more
 work than cores while OTHER has room`. At the first its line says,
