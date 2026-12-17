@@ -80,6 +80,20 @@ describe("a cell's remains as they are said", () => {
 		);
 	});
 
+	it("counts what it merged that is on no machine of the person's, where that was read", () => {
+		const said = remainsSaid({
+			...REMAINS,
+			open: { ...REMAINS.open, undelivered: 2 },
+		});
+
+		expect(said).toContain(
+			"0 rows waiting on the person, with 2 changes merged and on no machine of the person's; the hypha is left open, not sealed.",
+		);
+		expect(remainsSaid(REMAINS), "unread, it is not said").toContain(
+			"0 rows waiting on the person; the hypha is left open, not sealed.",
+		);
+	});
+
 	it("carries the cell's own words of what it learnt and leaves undone", () => {
 		const said = remainsSaid(REMAINS);
 		expect(said).toContain("The tide table is cached a day.");
