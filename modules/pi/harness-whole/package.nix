@@ -8,7 +8,10 @@
 # this file gives for them, with nothing built (the flake's
 # `lib.harnessAt`, README.md), and take only a path that is the same. A
 # recipe kept anywhere else, or one given a hash at build time, gives a
-# path no machine can check from this repository alone.
+# path no machine can check from this repository alone. It carries one
+# command, `bin/own-pain`, which runs the harness's count of a machine's
+# own pains on the node it was built with, for a program with no session
+# to say its pain by.
 #
 # Only sqlite3 runs a build: its native module, against the node pi runs,
 # from the SQLite source it carries. Every other install script stays
@@ -167,6 +170,15 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
       printf '%s\n' ${toString committed} >"$out/share/agentic-harness/revision"
     ''}
     ${lib.getExe nodejs} ${./made-ahead.mjs} ${pi}/${jiti} "$out" "$out/.jiti"
+    # The one command a program with no session says its own pain by,
+    # on the node the harness was built with: such a program has no
+    # PATH that holds a node, and a machine's link to its harness is the
+    # only name of it that stays as takes change.
+    mkdir -p "$out/bin"
+    printf '%s\n' '#!${pkgs.runtimeShell}' \
+      "exec ${lib.getExe nodejs} --disable-warning=MODULE_TYPELESS_PACKAGE_JSON $out/scripts/own-pain.ts \"\$@\"" \
+      >"$out/bin/own-pain"
+    chmod +x "$out/bin/own-pain"
     runHook postInstall
   '';
 
@@ -175,7 +187,8 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   # Proves, before any machine takes the path, what a session there would
   # otherwise find out: that the build names a whole commit and a time
   # where it was given them, that the native module loads under pi's
-  # node, that nothing left out is there, that pi loads every extension
+  # node, that its own-pain command runs the count, that nothing left
+  # out is there, that pi loads every extension
   # of it, and that what was made ahead is what pi looks for. For the
   # last, the control comes first: started with this harness and an
   # empty temporary folder, pi keeps there what it turns, so a pi that
@@ -213,6 +226,10 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
       fi
     ''}
     ${lib.getExe nodejs} -e "require('$out/node_modules/sqlite3')"
+    if ! HOME=$PWD "$out/bin/own-pain" 2000-01-01 >/dev/null; then
+      echo "the harness's own-pain command doesn't run its count" >&2
+      exit 1
+    fi
     for gone in ${lib.escapeShellArgs leftOut}; do
       if [ -e "$out/$gone" ]; then
         echo "the harness still holds $gone" >&2
