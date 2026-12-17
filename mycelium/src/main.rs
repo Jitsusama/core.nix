@@ -27,7 +27,7 @@ use mycelium::group::Pattern;
 use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
-use mycelium::hold::journal::{Broke, SystemJournal};
+use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
@@ -10103,27 +10103,6 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     Ok(())
 }
 
-/// Says in `journal` that the attach of `session` through `host` of
-/// `realm` broke, where `left` is a fault. However a host lets a window
-/// go is no fault, one that can't be reached among them: the window
-/// says it in words of its own and its holder may wait it out.
-fn break_journalled(
-    journal: &SystemJournal,
-    realm: &str,
-    host: &str,
-    session: &str,
-    left: &io::Result<hosted_attach::Left>,
-) {
-    if let Err(why) = left {
-        journal.broke(&Broke {
-            realm: realm.to_owned(),
-            host: host.to_owned(),
-            session: session.to_owned(),
-            why: why.to_string(),
-        });
-    }
-}
-
 /// Joins what `asked` names, on another machine or through a pi host
 /// here, asking the node at `socket` whether one elsewhere has ended; a
 /// session held here is read as its tree instead.
@@ -16330,7 +16309,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
         let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal listening");
-        super::break_journalled(
+        super::hosted::break_journalled(
             &super::SystemJournal::at(&socket),
             "harbour",
             "harbour-attended",
@@ -16365,7 +16344,7 @@ mod tests {
             super::hosted_attach::Left::Unreachable,
             super::hosted_attach::Left::Detached("the conversation closed".to_owned()),
         ] {
-            super::break_journalled(
+            super::hosted::break_journalled(
                 &super::SystemJournal::at(&socket),
                 "harbour",
                 "harbour-attended",
