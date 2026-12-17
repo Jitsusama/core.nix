@@ -11,20 +11,88 @@
 //! it was relayed from (`presence.relayedFrom`), and by nothing
 //! else: a session of any other machine says `here` false too, and
 //! its answers are taken here.
+//!
+//! So its question has no answers to go in to, a look of it offers
+//! no pick and tells nobody he saw it, and what it asks is said to
+//! be answered on its machine, by that machine's name as the node
+//! says it. Return on its cell is the way to its window, by the
+//! words the node gives to join it as any session elsewhere; where
+//! the node gives none, nothing here opens it, and that is said.
 
 use serde_json::Value;
-use terminal_kit::Failure;
+use terminal_kit::layout::one_line;
+use terminal_kit::{Exit, Failure};
 
+use super::Look;
 use crate::cells::{self, Asks, Cell};
+
+/// The machine the session `session` runs on, where this machine
+/// only hears of it: a word from outside, on one line. None for a
+/// session whose presence says no such machine in words.
+pub fn machine(session: &Value) -> Option<String> {
+    let said = session["presence"]["relayedFrom"].as_str()?;
+    Some(one_line(said).trim().to_owned()).filter(|on| !on.is_empty())
+}
+
+/// What is said of an ask that is answered on the machine `on`.
+fn says(on: &str) -> String {
+    format!("needs your answer \u{b7} on {on}")
+}
+
+/// The look `look` of the session `session` as it is listed: one
+/// of a session only heard of here offers no pick, takes no words
+/// and tells nobody he saw it, and where it asked any of him says
+/// first where that is answered. It asks him still, so its cell
+/// needs him. Any other session's is listed as it was read.
+pub(super) fn listed(session: &Value, mut look: Look) -> Look {
+    let Some(on) = machine(session) else {
+        return look;
+    };
+    let offers = &mut look.offers;
+    look.asks |= offers.words || !offers.choices.is_empty();
+    (offers.choices, offers.words, offers.names) = (Vec::new(), false, None);
+    if look.asks {
+        offers.told.insert(0, says(&on));
+    }
+    look.answer = None;
+    look
+}
+
+/// What the row of a cell that needs him says its session asks,
+/// `asks` being the node's word of it: where `sessions`, as the
+/// node last listed them, say the session of id `session` is only
+/// heard of here, where it is answered, before what it asks.
+pub fn asked(sessions: &[Value], session: &str, asks: String) -> String {
+    let key = format!("session:{session}");
+    let its = sessions.iter().find(|one| one["key"] == key.as_str());
+    match its.and_then(machine) {
+        Some(on) if asks.trim().is_empty() => says(&on),
+        Some(on) => format!("{} \u{b7} {asks}", says(&on)),
+        None => asks,
+    }
+}
 
 /// The words that join `cell`'s session, read from its record as
 /// `cells::joining` reads them.
 ///
 /// # Errors
 ///
-/// What `cells::joining` fails with.
+/// What `cells::joining` fails with; and unavailable, 69, for a
+/// session only heard of here that runs still and comes with no
+/// words to join it, said as on its machine: it is no session that
+/// nothing keeps, and nothing he can type here opens it.
 pub fn joining(session: &Value, asks: Asks, cell: &Cell) -> Result<Vec<String>, Failure> {
-    cells::joining(session, asks, cell)
+    let wordless = session.get("attach").is_none_or(Value::is_null);
+    let runs = session["state"] != "ended";
+    let unopened = |failure| match machine(session).filter(|_| wordless && runs) {
+        Some(on) => {
+            let what = format!("{}'s session is on {on}", cell.address);
+            let why = "this machine only hears of it, and nothing here opens its window";
+            Failure::new(Exit::Unavailable, what).because(why)
+        }
+        None => failure,
+    };
+    cells::joining(session, asks, cell).map_err(unopened)
 }
 
 #[cfg(test)]
@@ -43,8 +111,9 @@ mod tests {
     /// What the row of such an ask says in place of its answers.
     const SAYS: &str = "needs your answer \u{b7} on kestrel";
 
-    fn cell(_: &str) -> Option<(String, String)> {
-        Some(("HERON1".to_owned(), "Sounding the Bar".to_owned()))
+    /// The cell of every session listed in these cases.
+    fn cell() -> impl Fn(&str) -> Option<(String, String)> {
+        |_| Some(("HERON1".to_owned(), "Sounding the Bar".to_owned()))
     }
 
     /// A session of kestrel's as a node lists it, cut to what the
@@ -76,20 +145,20 @@ mod tests {
     }
 
     fn pointed(session: Value) -> Vec<Look> {
-        looks::among(&[session], NOW, cell)
+        looks::among(&[session], NOW, cell())
     }
 
     #[test]
     fn a_question_of_a_session_only_heard_of_here_has_no_answers_to_go_in_to() {
         let kestrel = json!("kestrel");
         let heard = listed(&question(), &kestrel, &Value::Null);
-        let asks = asked::among(&[heard], NOW, cell);
+        let asks = asked::among(&[heard], NOW, cell());
         assert!(asks.is_empty(), "its answers are picked from here");
         // Any other session of another machine is answered here, as
         // is one whose presence says no machine it can be read by.
         for relayed in [Value::Null, json!(7), json!(" \n ")] {
             let reached = listed(&question(), &relayed, &Value::Null);
-            let asks = asked::among(&[reached], NOW, cell);
+            let asks = asked::among(&[reached], NOW, cell());
             assert_eq!(asks.len(), 1, "one relayed from {relayed} asks nothing");
         }
     }

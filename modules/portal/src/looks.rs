@@ -242,6 +242,7 @@ fn pointed(session: &Value) -> Option<(String, Kind, String, Option<String>, boo
 /// its own presence gives what it points at, and then every look
 /// a presence says stands that isn't listed by then: one a quest's
 /// sessions all say is listed once, by the first that says it.
+/// One of a session only heard of here offers no pick (elsewhere.rs).
 pub fn among(
     sessions: &[Value],
     now: i64,
@@ -268,7 +269,7 @@ pub fn among(
         let mut stood = standing(session).into_iter();
         let said = stood.find(|stood| stood.target == target);
         let copy = whole::named(&wants["ask"]["look"]["copy"]);
-        Some(Look {
+        let look = Look {
             whole: copy.or_else(|| said.as_ref()?.whole.clone()),
             key: said.map_or(key, |stood| named(&stood.id, &stood.target)),
             answer: address
@@ -285,7 +286,8 @@ pub fn among(
             offers: Box::new(offers::wanted(wants)),
             ago: ago(&at),
             at,
-        })
+        };
+        Some(elsewhere::listed(session, look))
     };
     let mut all: Vec<Look> = sessions.iter().filter_map(wanted).collect();
     for session in sessions {
@@ -297,7 +299,7 @@ pub fn among(
             if all.iter().any(|look| look.key == key) {
                 continue;
             }
-            all.push(Look {
+            let look = Look {
                 key,
                 address: address.clone(),
                 by: by.clone(),
@@ -313,7 +315,8 @@ pub fn among(
                     .map(|(address, seen)| Answer { address, ..seen }),
                 ago: ago(&stood.at),
                 at: stood.at,
-            });
+            };
+            all.push(elsewhere::listed(session, look));
         }
     }
     all.sort_by(|one, other| (&other.at, &one.key).cmp(&(&one.at, &other.key)));
