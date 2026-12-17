@@ -4,10 +4,11 @@
 //! session went to tells it, and by nothing else that worker says.
 //!
 //! The cases lay what skiff's end of osprey's link keeps of what
-//! osprey told, as that end writes it, and skiff's secret, as its
-//! node keeps it, and swear each line as a worker's end does: so
-//! they hold the file's place, the line's words and the hash to
-//! what a machine running other code than this writes.
+//! osprey told, as that end writes it, skiff's secret, as its node
+//! keeps it, and its makes, as its book keeps them, and swear each
+//! line as a worker's end does: so they hold the file's place, the
+//! line's words and the hash to what a machine running other code
+//! than this writes.
 
 use super::*;
 
@@ -18,25 +19,79 @@ const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789
 const ANOTHERS: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
 /// What a key is derived under, of a machine's secret.
-const CONTEXT: &str = "mycelium 2026-12-17 the key a made worker swears its carries by";
+const CONTEXT: &str =
+    "mycelium 2026-12-17 the key a made worker swears its carries by, of its name and its way";
 
-/// A line that says a session on `quest` left `from` for `to`,
-/// hashed under the key a machine whose secret is `secret` says
-/// the worker `holder`.
-fn sworn_under((secret, holder): (&str, &str), from: &str, to: &str, quest: &str) -> Value {
-    let secret = blake3::Hash::from_hex(secret).expect("a secret is 64 hex digits");
-    let under = blake3::derive_key(CONTEXT, secret.as_bytes());
-    let key = blake3::keyed_hash(&under, holder.as_bytes());
-    let words = [from, to, quest, "s1", "2026-11-16T08:05:00Z"];
+/// The program skiff makes each worker by.
+const PROVIDER: &str = "/usr/bin/lend";
+
+/// The place skiff first made `machine` at.
+fn first_place(machine: &str) -> String {
+    format!("{machine}-place")
+}
+
+/// The make of `machine` at `place`, as skiff's book keeps one.
+fn made_at(machine: &str, place: &str) -> Made {
+    Made {
+        provider: PROVIDER.to_owned(),
+        shape: "scratch".to_owned(),
+        place: place.to_owned(),
+        machine: machine.to_owned(),
+        until: jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24),
+        costs: offer::Costs {
+            hourly: "0.12".to_owned(),
+            currency: "USD".to_owned(),
+        },
+        asker: None,
+        called: None,
+        sessions_at_most: None,
+        marks: None,
+    }
+}
+
+/// The way a make at `place` books its machine over, as skiff's
+/// dial of that machine names its way: its program's file name, a
+/// space and the place.
+fn way_to(place: &str) -> String {
+    format!("lend {place}")
+}
+
+/// The hash under `key` of `words`: each word's length in eight
+/// bytes, least first, and then the word.
+fn hashed(key: &blake3::Hash, words: &[&str]) -> blake3::Hash {
     let mut hasher = blake3::Hasher::new_keyed(key.as_bytes());
     for word in words {
         hasher.update(&(word.len() as u64).to_le_bytes());
         hasher.update(word.as_bytes());
     }
+    hasher.finalize()
+}
+
+/// The key a machine whose secret is `secret` says the worker
+/// `holder`, one a make of its booked over `way`: the worker's name
+/// and the way, hashed under what the secret derives.
+fn key_said(secret: &str, holder: &str, way: &str) -> blake3::Hash {
+    let secret = blake3::Hash::from_hex(secret).expect("a secret is 64 hex digits");
+    let under = blake3::derive_key(CONTEXT, secret.as_bytes());
+    hashed(&blake3::Hash::from_bytes(under), &[holder, way])
+}
+
+/// A line that says a session on `quest` left `from` for `to`,
+/// hashed under `key`.
+fn sworn_by(key: &blake3::Hash, from: &str, to: &str, quest: &str) -> Value {
+    let words = [from, to, quest, "s1", "2026-11-16T08:05:00Z"];
     json!({
         "from": from, "to": to, "quest": quest, "session": words[3], "at": words[4],
-        "sworn": hasher.finalize().to_hex().as_str(),
+        "sworn": hashed(key, &words).to_hex().as_str(),
     })
+}
+
+/// A line that says a session on `quest` left `from` for `to`,
+/// hashed under the key a machine whose secret is `secret` says
+/// the worker `holder`, as it was first made.
+fn sworn_under((secret, holder): (&str, &str), from: &str, to: &str, quest: &str) -> Value {
+    let key = key_said(secret, holder, &way_to(&first_place(holder)));
+    sworn_by(&key, from, to, quest)
 }
 
 /// The line `from` swears under the key skiff said it.
@@ -53,13 +108,20 @@ fn tells_sworn(shares: &Places, teller: &str, lines: &[Value]) {
         .expect("what it told is kept");
 }
 
-/// Skiff as [`skiff_that_made_two`] leaves it, keeping [`SECRET`],
-/// once tern is gone: its link ended, its machine let go, and
-/// nothing told under its name.
+/// Skiff as [`skiff_that_made_two`] leaves it, keeping [`SECRET`]
+/// and, in its book, the make of each of the two, once tern is
+/// gone: its link ended, its machine let go and its make released,
+/// and nothing told under its name.
 fn skiff_whose_tern_is_gone(dir: &Path) -> (Shared<Memory>, Memory, Places) {
     let (skiff, store, shares) = skiff_that_made_two(dir);
     fs::create_dir_all(&shares.state).expect("its state");
     fs::write(shares.state.join("sworn-secret"), format!("{SECRET}\n")).expect("its secret");
+    for machine in ["tern", "osprey"] {
+        let made = made_at(machine, &first_place(machine));
+        skiff.book.made(&made).expect("its make is kept");
+    }
+    let terns = made_at("tern", &first_place("tern"));
+    (skiff.book.released(&terns, "its work was done")).expect("its release is kept");
     store.mark_worker("tern", false);
     store.remove_machine("tern").expect("tern is let go");
     (skiff, store, shares)
@@ -282,5 +344,77 @@ async fn a_line_of_a_quest_taken_back_from_the_worker_that_swore_it_gives_nothin
     assert!(
         !given(&shares, "osprey", QUEST),
         "a quest tern holds no longer gives osprey nothing by tern's word"
+    );
+}
+
+// A machine made again under a name is another machine, which a
+// key of the name alone couldn't tell from the one before it: what
+// that one swore, or whoever holds its key swears yet, would give
+// as the new machine's word. So a key is of the name and the way
+// its make booked it over, and a line gives only under the key of
+// the name's newest make.
+#[tokio::test]
+async fn a_line_sworn_by_an_earlier_make_of_a_name_gives_nothing() {
+    const EARLIER: &str = "QEST-20261115-MOORED";
+    const BY_NAME: &str = "QEST-20261115-ANCHOR";
+    // What a key of a worker's name alone was derived under.
+    const OF_A_NAME: &str = "mycelium 2026-12-17 the key a made worker swears its carries by";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _store, shares) = skiff_whose_tern_is_gone(dir.path());
+    for quest in [EARLIER, BY_NAME] {
+        shares_a_quest(&shares, quest);
+        shares.give_to_write("tern", quest).expect("given to tern");
+    }
+    // Tern is made again, at another place, and let go as the first
+    // was: the book keeps both makes and both releases.
+    let again = made_at("tern", "tern-again");
+    skiff.book.made(&again).expect("its make is kept");
+    (skiff.book.released(&again, "its work was done")).expect("its release is kept");
+    let secret = blake3::Hash::from_hex(SECRET).expect("a secret is 64 hex digits");
+    let of_its_name = blake3::keyed_hash(
+        &blake3::derive_key(OF_A_NAME, secret.as_bytes()),
+        "tern".as_bytes(),
+    );
+    let newest = key_said(SECRET, "tern", &way_to("tern-again"));
+    let told = [
+        sworn("tern", "osprey", EARLIER),
+        sworn_by(&of_its_name, "tern", "osprey", BY_NAME),
+        sworn_by(&newest, "tern", "osprey", LAST),
+    ];
+    tells_sworn(&shares, "osprey", &told);
+    a_minute_until(&skiff, || shares.given_a_session("osprey", LAST)).await;
+    for (quest, what) in [
+        (EARLIER, "a line sworn under the key of the make before"),
+        (BY_NAME, "a line sworn under a key of the name alone"),
+    ] {
+        assert!(
+            !given(&shares, "osprey", quest),
+            "{what} gives osprey nothing of it"
+        );
+    }
+}
+
+// A key is said only to a worker a make of skiff's booked, so a
+// line that names as left a machine skiff's book keeps no make of
+// was sworn under no key skiff said, whatever its hash.
+#[tokio::test]
+async fn a_line_sworn_for_a_machine_the_book_keeps_no_make_of_gives_nothing() {
+    const GULLS: &str = "QEST-20261115-MOORED";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, shares) = skiff_whose_tern_is_gone(dir.path());
+    let gull = facts::measure("gull", &facts::Sources::nowhere());
+    store.put_machine(&gull).expect("the machine is known");
+    store.mark_worker("gull", true);
+    shares_a_quest(&shares, GULLS);
+    shares.give_to_write("gull", GULLS).expect("given to gull");
+    let told = [
+        sworn("gull", "osprey", GULLS),
+        sworn("tern", "osprey", LAST),
+    ];
+    tells_sworn(&shares, "osprey", &told);
+    a_minute_until(&skiff, || shares.given_a_session("osprey", LAST)).await;
+    assert!(
+        !given(&shares, "osprey", GULLS),
+        "a line of a machine skiff never made gives osprey nothing of it"
     );
 }

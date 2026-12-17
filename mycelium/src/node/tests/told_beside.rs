@@ -45,7 +45,9 @@ fn shares_a_quest(shares: &Places, quest: &str) {
 /// Skiff's node, its store and what it shares, all it keeps under
 /// `dir`. It shares [`QUEST`] and [`LAST`] and gave tern each to
 /// write. Tern and osprey are each a worker by its link with skiff,
-/// which stands; kestrel is linked as one of the person's own.
+/// which stands; kestrel is linked as one of the person's own. Its
+/// book of the machines it made is kept under `dir` too, and holds
+/// nothing until a case keeps a make there.
 fn skiff_that_made_two(dir: &Path) -> (Shared<Memory>, Memory, Places) {
     let shares = shares_in(&dir.join("skiffs"));
     let store = Memory::default();
@@ -68,6 +70,7 @@ fn skiff_that_made_two(dir: &Path) -> (Shared<Memory>, Memory, Places) {
     let given = Given {
         state: shares.state.clone(),
         sharing: Some(shares.clone()),
+        book: Book::at(dir.join("made.jsonl")),
         ..bare(dir.join("steer"), None)
     };
     let hello = (membership.hello(), dir.join("node"));
