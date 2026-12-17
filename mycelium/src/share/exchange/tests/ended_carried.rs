@@ -8,6 +8,7 @@
 
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::SystemTime;
 
 /// What skiff's session left in skiff's own folder of the handover.
 const HANDED: &str = "handover/skiff/session.jsonl";
@@ -159,6 +160,14 @@ fn word_made_long_ago(tern: &Machine) {
     fs::write(pair.join("on-its-word"), format!("{then}\n")).expect("its mark dated");
 }
 
+/// Says skiff's gift of the quest to tern was written [`LONG_AGO`].
+fn gift_made_long_ago(skiff: &Machine) {
+    let mark = skiff.places.state.join("given/tern").join(QUEST);
+    let opened = fs::File::options().write(true).open(mark);
+    let timed = opened.and_then(|file| file.set_modified(SystemTime::now() - LONG_AGO));
+    timed.expect("its gift dated");
+}
+
 // A session whose quest had ended on the machine it rested on
 // could not be carried off it, so a machine holding one could not
 // be emptied. An ended quest was carried with none of its scratch,
@@ -300,5 +309,65 @@ fn the_machine_landed_on_takes_an_ended_quests_scratch_away_six_hours_from_the_c
     assert!(
         !shares(&all.tern),
         "and tern shares the quest no longer, as any quest that ended"
+    );
+}
+
+#[test]
+fn the_machine_left_stops_an_ended_quests_share_six_hours_from_its_gift() {
+    let mut all = carried(true, false);
+    gift_made_long_ago(&all.skiff);
+    all.skiff_hears_its_maker();
+    assert!(
+        !all.skiff.places.scratch.join(QUEST).exists(),
+        "a gift written seven hours ago holds nothing off: the ended quest's scratch goes"
+    );
+    assert!(
+        !shares(&all.skiff) && !all.skiff.places.given_to_write("tern", QUEST),
+        "and skiff shares the quest no longer, and takes it back from tern"
+    );
+}
+
+#[test]
+fn a_live_quests_share_on_the_machine_landed_on_ends_on_its_makers_word_six_hours_on() {
+    let mut all = carried(false, true);
+    all.skiff_hears_its_maker();
+    all.the_two_talk();
+    assert!(
+        holds_handed(&all.tern),
+        "the control: the handover crossed on skiff's word"
+    );
+    word_made_long_ago(&all.tern);
+    for _ in 0..3 {
+        all.tern_hears_its_maker();
+    }
+    assert!(
+        !shares(&all.tern),
+        "a mark made seven hours ago holds nothing off: osprey's word that it knows the \
+         quest ends tern's share of it"
+    );
+    assert!(
+        holds_handed(&all.tern),
+        "and the handover of a quest that hasn't ended stays where it is"
+    );
+}
+
+#[test]
+fn an_ended_quest_carried_beside_crosses_with_its_handover_alone_and_on_that_link_alone() {
+    let mut all = carried(true, true);
+    left_in_scratch(&all.skiff, QUEST, "notes/plan.md", b"notes\n");
+    let named = all.skiff.places.name_scratch(QUEST, "notes");
+    named.expect("its notes named");
+    for _ in 0..2 {
+        all.each_link_talks();
+    }
+    assert_eq!(
+        in_scratch(&all.tern, QUEST, "notes/plan.md"),
+        None,
+        "nothing else of an ended quest's scratch crosses to tern"
+    );
+    assert_eq!(
+        in_scratch(&all.osprey, QUEST, HANDED),
+        None,
+        "and its handover crosses to no machine but the one the session is carried to"
     );
 }
