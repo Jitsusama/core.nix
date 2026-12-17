@@ -81,6 +81,21 @@ pub(crate) fn in_this_case(sheds: &Arc<Sheds>) -> InCase {
     InCase
 }
 
+/// Has the exchanges this case's thread runs ask through `sheds`,
+/// as the account `me`, for as long as what it returns is held.
+#[cfg(test)]
+#[must_use]
+pub(crate) fn in_this_case_as(sheds: &Arc<Sheds>, _me: u32) -> InCase {
+    in_this_case(sheds)
+}
+
+/// Whether `scratches`, a machine's folder of scratches, is kept by
+/// another account than `me`.
+#[cfg(test)]
+fn anothers(_scratches: &Path, _me: u32) -> bool {
+    false
+}
+
 /// A case's asking, which ends with it: a thread that runs a case
 /// after this one asks through nothing.
 #[cfg(test)]
@@ -516,6 +531,26 @@ mod tests {
             (asked, said.len()),
             ([Next::Done, Next::Done], 1),
             "wanted one line for both asks, and got {said:?}"
+        );
+    }
+
+    #[test]
+    fn scratches_another_account_keeps_are_asked_of_and_ones_own_are_not() {
+        use std::os::unix::fs::MetadataExt;
+
+        let dir = tempfile::tempdir().expect("a folder");
+        let keeper = fs::metadata(dir.path()).expect("the folder is read").uid();
+        let gone = dir.path().join("no-such");
+        assert_eq!(
+            (
+                anothers(dir.path(), keeper + 1),
+                anothers(dir.path(), keeper),
+                anothers(&gone, keeper + 1),
+            ),
+            (true, false, false),
+            "wanted the asking judged by who keeps the scratches, where the sweep runs: \
+             asked where another account keeps them, and not where this one does or \
+             where there are none"
         );
     }
 }
