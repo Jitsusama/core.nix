@@ -26,6 +26,7 @@ import {
 	joinSpawns,
 	STAGE_VARIABLE,
 } from "../../../../lib/internal/fence/fence-stage.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	parseQuestFrontMatter,
 	serializeQuestFrontMatter,
@@ -135,7 +136,6 @@ async function started(title: string) {
 	const made = await quest(title);
 	resolveStartup(made.state, fakePi(), fakeCtx(), {
 		questId: made.id,
-		orchestrate: false,
 		firstWordsToken: undefined,
 	});
 	return made;
@@ -172,6 +172,28 @@ function liftingMycelium(at: string, first = ""): void {
 		{ mode: 0o755 },
 	);
 	vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+}
+
+/**
+ * Leave the spawning session's presence on the mesh, saying `chosenBy`
+ * chose its realm, or that nothing did where none is given.
+ */
+function spawnerPresent(chosenBy?: string): void {
+	const folder = join(stateDir("mesh-workflow"), "presence");
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(
+		join(folder, "spawner.json"),
+		JSON.stringify({
+			session: "spawner",
+			addresses: ["TERN02"],
+			groups: [],
+			worksOn: "",
+			owns: [],
+			busy: false,
+			at: new Date().toISOString(),
+			...(chosenBy === undefined ? {} : { realmChosenBy: chosenBy }),
+		}),
+	);
 }
 
 function needsIn(dir: string): unknown {
@@ -319,6 +341,61 @@ describe("a quest's needs of a machine", () => {
 		succeeded(await run({ action: "spawn-tab", id, needs: [] }));
 
 		expect(spawned, "it started here, asking no node").toBe("pi");
+	});
+});
+
+describe("the choice of its realm a spawn hands on", () => {
+	it("is handed on under the spawn's own word, where the spawner's realm was chosen", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent("launcher");
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(spawnedEnv?.PI_REALM_CHOSEN_BY).toBe("inoculate");
+	});
+
+	it("is handed on as a reopen's where the spawn takes a session up again", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent("inoculate");
+
+		succeeded(
+			await run({
+				action: "spawn-tab",
+				id,
+				command: "pi --session 019a0000-0000-7000-8000-000000000001",
+			}),
+		);
+
+		expect(spawnedEnv?.PI_REALM_CHOSEN_BY).toBe("reopen");
+	});
+
+	it("is nothing where the spawner only took the realm its shell held", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent();
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(spawned, "it spawned").toBeDefined();
+		expect(spawnedEnv).not.toHaveProperty("PI_REALM_CHOSEN_BY");
+	});
+
+	it("is nothing where the spawner has no presence to say", async () => {
+		const { id, run } = await quest("Alpha");
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(spawned, "it spawned").toBeDefined();
+		expect(spawnedEnv).not.toHaveProperty("PI_REALM_CHOSEN_BY");
+	});
+
+	it("is nothing for a command that isn't pi, whose children would read it", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent("launcher");
+
+		succeeded(await run({ action: "spawn-tab", id, command: "htop" }));
+
+		expect(spawned, "it spawned").toBeDefined();
+		expect(spawnedEnv).not.toHaveProperty("PI_REALM_CHOSEN_BY");
 	});
 });
 

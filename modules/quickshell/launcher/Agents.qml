@@ -1808,9 +1808,10 @@ Provider {
     // Where a link to one of Agents' places leads, as `qs ipc call launcher place` asks it
     // (Launcher.qml's showPlace), by what follows the link's scheme (Mycelium.js's linked):
     // `collection`, the place of the launcher's it opens; `rows`, the walk under it, none
-    // for the top, a part's row for Health and Footprint, and Cells then its page for a
-    // cell; and `lands`, the row to rest on there, a quest's in Quests or a budget's in AI
-    // Spend, which are the launcher's own. Null for a link that names no place, a part the
+    // for the top, a part's row for Health and Footprint, Footprint then the node's cost
+    // for that part of it, offered there as a door's row is (Mycelium.js's nodeCost), and
+    // Cells then its page for a cell; and `lands`, the row to rest on there, a quest's in
+    // Quests or a budget's in AI Spend, which are the launcher's own. Null for a link that names no place, a part the
     // daemon doesn't serve, a cell nobody here has, or a quest or a budget not listed.
     function placeWalk(said) {
         const place = Mycelium.linked(said)?.place ?? "";
@@ -1830,8 +1831,15 @@ Provider {
             return lands === null ? null
                 : { collection: ours.collection, rows: [], lands };
         }
-        const part = place === "" ? null : places.partRow(place);
-        return part === null ? null : here([part]);
+        const cost = Mycelium.nodeCost();
+        const part = place === "" ? null : places.partRow(place === cost.to ? cost.page : place);
+        if (part === null || place !== cost.to)
+            return part === null ? null : here([part]);
+        return here([part, places.partWalk(cost.page, cost.to, {
+            key: cost.key,
+            name: Words.name("agents:footprint:node"),
+            glyph: Words.glyph("agents:footprint:node")
+        })]);
     }
 
     // What the foot says when carryTo names a session with no Carry Home a walk could open:
@@ -2278,8 +2286,7 @@ Provider {
     // session from the launcher ... it is also a bit non-intuitive"): one
     // row listing the unfinished quests with no session, each the quest's
     // own row, whose Return starts one on it and whose step in holds Start
-    // Here, then Orchestrate (Quests.qml), so whether it orchestrates is
-    // an act, never a question asked first (VKCF3Z, 2026-11-07
+    // Here (Quests.qml), never a question asked first (VKCF3Z, 2026-11-07
     // [9a4b1dd0]).
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
@@ -2555,8 +2562,13 @@ Provider {
             : [Object.assign({ key: sprouting }, sproutGiven)]).concat(openings);
     }
     // `on` is "" for work started here, or where it starts elsewhere:
-    // "cloud", or a machine by its name (Cloud.ask).
-    function sprout(key, said, folder, on) {
+    // "cloud", or a machine by its name (Cloud.ask). `door` is "line" where the talk
+    // line asked it, which the daemon says to the node as the start's surface where
+    // the shell asks (modules/agents/src/sprout.rs's door), so the cell begun is told
+    // it came of a line said there; left out, it is the launcher's own. `under` is
+    // the id the void's program minted for the hypha of a cell that line starts
+    // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
         // Asked from outside, or with no launcher to say whose Return it
@@ -2688,7 +2700,10 @@ Provider {
         };
         // With no daemon to send it to, nothing is kept, so none is to come.
         if (rowsKind && rowsKind.wire !== null)
-            rowsKind.ask(Object.assign({ start: token }, ask), heard);
+            rowsKind.ask(Object.assign({ start: token }, ask,
+                door === "line" ? { surface: door } : {},
+                typeof under === "string" && under !== "" ? { quest_as: under } : {}),
+                heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
     }

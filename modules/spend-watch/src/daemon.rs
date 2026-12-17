@@ -37,6 +37,13 @@ use std::time::{Duration, Instant};
 mod beats;
 use beats::{Beat, Lapse, said_again, until_next};
 
+#[path = "daemon_pace.rs"]
+mod pace;
+
+#[cfg(target_os = "linux")]
+#[path = "daemon_folders.rs"]
+mod folders;
+
 /// What wakes the loop.
 enum Wake {
     Line(String, String),
@@ -374,7 +381,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
         std::thread::spawn(move || poll(&config, &wake));
         return None;
     }
-    let roots: Vec<PathBuf> = std::iter::once(config.sessions.clone())
+    let roots = std::iter::once(config.sessions.clone())
         .chain(config.machines.iter().map(|machine| {
             // Unmade, it's found by the passes as it appears, a little
             // later than a watch would.
@@ -382,6 +389,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
             machine.sessions.clone()
         }))
         .collect();
+    let mut projects = folders::Projects::under(roots);
     let watches = match inotify::init(CreateFlags::CLOEXEC) {
         Ok(fd) => Some(Watches::new(fd)),
         Err(error) => {
@@ -390,7 +398,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
         }
     };
     if let Some(watches) = &watches {
-        watches.follow(projects(&roots));
+        watches.follow(projects.all());
     }
     // A sessions folder that couldn't be watched: polling notices its
     // logs, and the passes are handed no watch to feed.
@@ -408,7 +416,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
                 shared.give_up();
                 return poll(&config, &wake);
             };
-            shared.follow(projects(&roots));
+            projects.heard(&touched, &shared);
             if wake.send(Wake::Touched(touched)).is_err() {
                 return;
             }
@@ -427,25 +435,6 @@ fn private_folder(path: &Path) -> std::io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(path)
-}
-
-/// The roots and each project folder in them, looked at again after each
-/// batch heard, so a new project's first log is read at once.
-#[cfg(target_os = "linux")]
-fn projects(roots: &[PathBuf]) -> Vec<PathBuf> {
-    roots
-        .iter()
-        .flat_map(|root| {
-            std::iter::once(root.clone()).chain(
-                std::fs::read_dir(root)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .map(|entry| entry.path())
-                    .filter(|path| path.is_dir()),
-            )
-        })
-        .collect()
 }
 
 /// What the watch has heard since it last asked: each watched folder
@@ -581,17 +570,11 @@ pub fn ask(socket: &Path, what: &str) -> Result<String, String> {
     Ok(said.trim().to_owned())
 }
 
-/// Reads the harness's runs and quests into the history.
-pub fn harness(history: &History, config: &Config) {
-    match crate::runs::read(&config.runs) {
-        Ok(runs) => {
-            // Brought up to date in one transaction, so a report never
-            // sees them half changed.
-            if let Err(error) = history.within(|| crate::runs::store(history, &runs)) {
-                eprintln!("keeping runs: {error}");
-            }
-        }
-        Err(error) => eprintln!("reading runs: {error}"),
+/// Reads the harness's runs and quests into the history: the runs only
+/// where `runs` finds they moved since it last brought them.
+pub fn harness(history: &History, config: &Config, runs: &mut crate::runs::Kept) {
+    if let Err(error) = runs.bring(history, &config.runs) {
+        eprintln!("{error}");
     }
     match crate::quests::read(&config.quests) {
         Ok(quests) => {
@@ -1220,7 +1203,8 @@ pub fn run(config: &Config) -> Result<(), String> {
     listen(&config.socket(), wake.clone(), Arc::clone(&hub))?;
     let watches = watch(config.clone(), wake.clone());
     tick(wake.clone());
-    harness(&history, config);
+    let mut runs = crate::runs::Kept::default();
+    harness(&history, config, &mut runs);
     start.ended("setup");
     let journal = |line: &str| eprintln!("{line}");
     let (mut walks, start) = walked(&history, config, watches.as_deref(), start, journal);
@@ -1229,7 +1213,7 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut desk = Buses::default();
     let mut kept = crate::picture::Kept::default();
     let mut feeds = feeds(config);
-    let mut pace = Pace::Idle;
+    let (mut pace, mut logs) = (Pace::Idle, pace::Logs::default());
     let mut next = NextPass::at_once(Instant::now(), time::now());
     let mut last_harness = Instant::now();
     let mut refresh = Refresh {
@@ -1242,10 +1226,10 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut last_status: Option<(status::Status, Instant, Instant)> = None;
     loop {
         let now = time::now();
-        pace = repace(&history, &mut feeds, pace, now);
+        pace = logs.repace(&history, &mut feeds, pace, now);
         start_due(&history, &mut feeds, &wake, pace);
         if last_harness.elapsed() >= HARNESS {
-            harness(&history, config);
+            harness(&history, config, &mut runs);
             last_harness = Instant::now();
         }
         if due(&refresh, next.left(Instant::now(), now), Instant::now()) {
@@ -1260,6 +1244,7 @@ pub fn run(config: &Config) -> Result<(), String> {
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
             let worked = came.is_ok();
+            logs.passed();
             let opening = ended(came, &mut steps, &mut last_status, &mut start, &mut lapse);
             next = NextPass::after(worked, Instant::now(), time::now());
             journalled(&steps, opening.as_ref());
@@ -1287,7 +1272,7 @@ pub fn run(config: &Config) -> Result<(), String> {
         let mut arrived: Vec<Wake> = first.into_iter().collect();
         arrived.extend(inbox.try_iter());
         let stored_at = time::now();
-        let began = history.begin().is_ok();
+        let began = arrived.iter().any(Wake::stores) && history.begin().is_ok();
         for wake in arrived {
             take(
                 wake,
@@ -1355,27 +1340,6 @@ struct Refresh {
     waiting: Vec<Sender<String>>,
     owed: Vec<String>,
     until: Instant,
-}
-
-/// The pace pi's logs set, working while they moved lately, told to every
-/// feed when it changes.
-fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
-    let logs_at: Option<f64> = history
-        .db
-        .query_row("SELECT MAX(at) FROM turns", [], |row| row.get(0))
-        .ok()
-        .flatten();
-    let paced = if logs_at.is_some_and(|at| now - at < ACTIVE) {
-        Pace::Active
-    } else {
-        Pace::Idle
-    };
-    if paced != pace {
-        for feed in feeds {
-            feed.say(&feed::pace_line(paced));
-        }
-    }
-    paced
 }
 
 /// The history, had in this start's turn: its lock waited for and, while

@@ -55,11 +55,12 @@ word in two hours says so and ends.
 - `slack_read_thread`, by its channel's id and its parent message's
   time (`message_ts`, `ts` or `thread_ts`, as a string);
 - `slack_read_channel`, by its channel's id;
-- either one under pi's own MCP name, `mcp__tool_gateway__` before
-  it;
-- either one run by name through a helper of the gateway
-  (`tool_gateway_run_read_tool`, `tool_gateway_run_tool`, or the
-  short `run_read_tool` and `run_tool`), its tool named as
+- either one under pi's own MCP name, `mcp__`, the server's name
+  and two strokes before it, whichever server serves it;
+- either one run by name through a helper of a gateway, known by
+  how pi's MCP surface names one (`run_read_tool` or `run_tool`,
+  alone or after the gateway's own name and a stroke), its tool
+  named as
   `tool_name` or `name` and its arguments a record or JSON text,
   laid over what stands beside them.
 

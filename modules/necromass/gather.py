@@ -19,8 +19,8 @@ reader's to weigh, as a stranger's. A day kept is asked for no more, one not kep
 for at the next pass, and a pass asks a machine for seven days at most, the newest. None
 holds a machine that is being let go: only a line owed does.
 
-Everything is asked over the node's run, `mycelium run --need machine=<name>`, of the
-machine's own login, with the one script beside this, far.sh. The one program a machine
+All but who asked an end is asked over the node's run, `mycelium run --need machine=<name>`, of
+the machine's own login, with the one script beside this, far.sh. The one program a machine
 must hold is necromass, by that name on its login's path, as its image lays it. A machine
 without it says so, is named once, and is asked nothing more until the next pass of every
 machine; no log of it is brought here in that program's place. A machine another
@@ -29,10 +29,11 @@ choosing, and begins a run that names no folder in the node's home there, which 
 account can't enter: so each run is asked to begin in `/tmp`, which any account may, and
 the script names each place it reads or writes whole. A fence that lets a run read none of
 that account's logs is said by the machine as one, and it is a machine out of reach, never
-one with no logs. A machine that takes only work tolerating what it minds, as one being
-emptied of its sessions does, is asked again saying it tolerates that, by the keys the
-node's refusal names: the gatherer starts nothing there and only reads, and such a
-machine's lines are wanted before any other's, since it is let go next. A run asked from a
+one with no logs. A machine that takes only work tolerating what it minds is asked again
+saying it tolerates that, by the keys the node's refusal names. One being emptied of its
+sessions refuses work and its refusal names no key, so every ask says it tolerates that
+unasked: the gatherer starts nothing there and only reads, and such a machine's lines are
+wanted before any other's, since it is let go next. A run asked from a
 hold is held by the node to 8,192 bytes, its whole command, that script among its words; one
 a unit of the account's asks isn't, and this holds itself to the same wherever it runs. So
 the script goes without its comments and what is asked about many sessions goes in as many
@@ -87,6 +88,19 @@ machine's own word; the rest are another machine's, and are judged again each pa
 machine that lists a longer log under another's session keeps that session's line unwritten
 for as long as it does, and a pass of machines named compares those alone, and the humus.
 
+Who asked a session's end is its machine's node's alone to say: an end asked through a
+session's hold reaches its pi as a signal, and its log names no asker. A run on that machine
+can't ask its node, whose socket no run is told, so the node here is asked, `mycelium stands
+--on <name>`, which asks that machine's over the link that reaches it and passes on its
+answer: only of the ended logs about to be read, a few an ask. Where that says an end was
+asked, and by whom, necromass there is told that as who ended it, which makes the line one
+ended by tending. It is the word of whichever machine a link reaches under that name, so it
+is written on the line and nothing here goes by it. An end a session asked of itself is
+left to its own log and record, which say it better. A node that says nothing of who asked
+leaves the line as its log alone makes it, and so does one that refuses the ask, as it does
+where no link reaches the machine or either node is from before the ask: that machine is
+then asked no more in the pass, and no line waits on it.
+
 `--leaving` is for a machine about to be let go for good, which takes its logs with it:
 every log there a pass may read gets its line now, a parked session's and one nothing says
 has ended too, and so does a session still running there, whose line names who let the
@@ -133,6 +147,13 @@ is asked in only on a connection that opens so, and takes any other for one in i
 words, which it refuses and then holds open, silent. So silence is never taken for a watch:
 a node that answers the watch nothing within two of the waits before a dial, or in words
 that aren't a watch's, is said not to be watched, with what it said, and dialled again.
+
+Three things the watch also says into the machine's own count of pains, where it is told
+how (`--says-pain`): a node that doesn't hear the watch, a pass of every machine that
+reached none, and its ending itself. The count has a session on this machine told of one
+that recurs, so none of the three waits on someone reading the watch's journal. Each is
+fixed words, said as often as the journal says it, and whatever becomes of saying it
+changes nothing here: a count that isn't there, fails or takes too long is left.
 
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
@@ -224,6 +245,9 @@ OPTIONS
   --by <who>                 --leaving: who lets them go,
                              which it must say
   --node <socket>            watch: the node's interface
+  --says-pain <node> <script>
+                             watch: the machine's count of
+                             its own pains, and what runs it
   --mycelium <program>       the node's command
   --format text|json         the form; --json is json
   -h, --help                 this
@@ -251,6 +275,15 @@ FAILED = 1
 USAGE = 64
 # How the watch ends where it ended itself, which its unit starts it no more after.
 OVER = 70
+# The watch's name in the machine's count of its own pains, and the three it says there:
+# fixed words, since the count tells one pain from another by its first six.
+PAINED = "necromass-gather"
+UNHEARD = "The gatherer's watch isn't heard by the node"
+REACHED_NONE = "A gatherer's pass of every machine reached none"
+ENDED_ITSELF = "The gatherer ended itself at what it is held to"
+# How long saying one may take before it is left unsaid, in seconds: what runs the count
+# starts in under one.
+PAIN_WITHIN = 20.0
 OWED = 75
 
 # A log as pi names one, beneath its sessions folder or one folder down: when it began, then
@@ -267,6 +300,10 @@ CLOCK = re.compile(r"now (\d{1,10})")
 ABOUT = re.compile(rf"about ({SESSION})")
 # A record or a presence is the 65,536 bytes far.sh reads of one at most, as base64.
 KEPT = re.compile(r"(sessions|presence) ([A-Za-z0-9+/=]{0,87384})")
+# Who asked an end, as a node says it: a cell's address as a node writes one, or the
+# person. One a session asked of itself is said so, and is left to its own log.
+ASKER = re.compile(r"[A-Za-z0-9]{1,32}")
+ITSELF = "itself"
 FOUND = re.compile(r"log (\d{1,15}) (\d{1,10})")
 # A day's sum as a machine lists it, by its file's name, and as it answers one: its day,
 # then the 2,049 bytes far.sh reads of its file at most, as base64.
@@ -299,6 +336,9 @@ DAILY = 24 * 3600.0
 # the machine's own `timeout` counts, and never none, which that takes for no limit.
 ASKED_WITHIN = 120.0
 READ_WITHIN = 120
+# How long the node here may take to say how sessions stand on a machine: it waits thirty
+# seconds on that machine's answer, and a little is left it to say so.
+STOOD_WITHIN = 35.0
 # How its `timeout` ends a read it stopped.
 STOPPED = 124
 # How long one pass gives one machine before the rest of its logs wait for the next, so one
@@ -390,11 +430,17 @@ LAST_AT_MOST = 1200
 CLAUSE = re.compile(r"[.;:,)] ")
 ITS_END = "the end of what it said: "
 # What the node's command says last of a machine that takes only work tolerating what it
-# minds, as one being emptied does, each by its key; and the most keys a machine is taken
+# minds, each by its key; and the most keys a machine is taken
 # to mind. The gatherer only reads there, so it asks again saying it tolerates them.
 # checks.nix holds it to what core's mycelium says.
 MINDS = re.compile(r": ask again with((?: --tolerate [a-z0-9][a-z0-9-]{0,63})+)")
 MINDS_AT_MOST = 8
+# The key a machine being emptied refuses work by. The node tells no flag past it, since
+# a session told one would begin where every session is being moved off; it still takes
+# work that says it tolerates the key. So every ask says so unasked: the gatherer only
+# reads there, and a machine being emptied is the one let go next. checks.nix holds it to
+# core's mycelium.
+EMPTYING = "cordoned"
 # The most bytes the node carries as one run's command at its worker socket, where a session
 # in a hold asks, its words joined by spaces; a run past it is refused before it leaves. A
 # unit of the account's asks at the node's own socket, which refuses nothing at that size,
@@ -493,6 +539,21 @@ class FailedError(Exception):
 def fail(code: int, what: str, why: str, attempt: str | None = None) -> NoReturn:
     """End the pass, or the command asked wrongly, on what failed."""
     raise FailedError(code, what, why, attempt)
+
+
+def pains(ask: Ask, said: str) -> None:
+    """Say a pain of the watch's own into the machine's count of them, where told how.
+
+    By the harness's command for one, which keeps it where this account's sessions are told
+    of a pain that recurs. What becomes of saying it is nothing to the watch.
+    """
+    if not ask.pain or not Path(ask.pain[-1]).is_file():
+        return
+    runs, count = ask.pain
+    quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
+    asked = [runs, quiet, count, "met", "failed", PAINED, said]
+    with contextlib.suppress(FailedError):
+        outcome(asked, PAIN_WITHIN, "the count of pains")
 
 
 def within(value: object, *keys: str) -> object:
@@ -665,8 +726,14 @@ class Ask:
     tolerates: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Whether each machine's part of a pass is said as it is done: the watch's, in words.
     as_it_goes: bool = False
+    # What was last said became of each log of each machine, by a pass said as it goes: a
+    # watch passes a machine at every end on it, and says a log left alone again only once
+    # what became of it changes.
+    fates: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
     # What is told the machines of a pass once the node has named them, before any is asked.
     named: Callable[[list[str]], None] | None = None
+    # What runs the machine's count of its own pains, and the count: none where none is said.
+    pain: tuple[str, ...] = ()
 
     def spent(self, machine: str) -> float:
         """Give the seconds this pass's asks of a machine have taken so far."""
@@ -900,7 +967,8 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     held waiting to be read, and fills nothing here. One that said its `end` is left a
     moment to end by itself, which its seconds count, and any other is stopped at once.
     """
-    minds = [word for key in ask.tolerates.get(machine, ()) for word in ("--tolerate", key)]
+    keys = dict.fromkeys([EMPTYING, *ask.tolerates.get(machine, ())])
+    minds = [word for key in keys for word in ("--tolerate", key)]
     words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
     words_sent += ["--folder", BEGINS_IN, "--", "sh", "-c", ask.script, "far", *asked]
     within_seconds = ask.gives(machine, within_seconds)
@@ -1047,6 +1115,28 @@ def in_runs(ask: Ask, sessions: list[str]) -> list[list[str]]:
         runs[-1].append(session)
         left -= len(session) + 1
     return runs
+
+
+def asked_by(ask: Ask, machine: str, sessions: list[str]) -> dict[str, str] | None:
+    """Give who asked each of these sessions' ends on a machine, or nothing where none says.
+
+    The node here is asked how they stand there, and passes on that machine's node's answer
+    or refuses in words. Only an end said to be asked, and by a cell's address or the
+    person, names anyone: it is that machine's word, taken by its shape alone.
+    """
+    asked = [ask.mycelium, "stands", "--on", machine, *sessions, "-o", "json"]
+    answered = outcome(asked, ask.gives(machine, STOOD_WITHIN), "the node's command")
+    if answered.returncode != 0:
+        return None
+    stood = read(answered.stdout.encode())
+    who_asked: dict[str, str] = {}
+    for session in sessions:
+        one = within(stood, session)
+        who = words(within(one, "asked_by"))
+        was_asked = (within(one, "is"), within(one, "how")) == ("ended", "asked")
+        if was_asked and who and who != ITSELF and ASKER.fullmatch(who):
+            who_asked[session] = who
+    return who_asked
 
 
 def about(ask: Ask, machine: str, sessions: list[str]) -> dict[str, About]:
@@ -1433,6 +1523,8 @@ class Far:
     missed: int = 0
     # The sessions still running here that letting this machine go ends.
     ends: frozenset[str] = frozenset()
+    # Whether the node here is still asked who asked an end on this machine: until it refuses.
+    says: bool = True
 
     def later(self) -> str | None:
         """Say why the rest of this machine's logs wait for the next pass, or nothing."""
@@ -1449,17 +1541,40 @@ class Far:
 
     def judge(self, logs: list[Log], kept: dict[str, About], roster: Roster) -> None:
         """Say what becomes of each of these logs by what the machine kept of its session."""
+        # On a machine being let go every log has ended.
+        now, told = self.listing.now, self.ask.told
+        living = {
+            log.name: None
+            if self.ask.leaving
+            else has_ended(log, kept.get(log.session, About()), now, told)
+            for log in logs
+        }
+        asked = self.askers([log.session for log in logs if living[log.name] is None])
         for log in logs:
-            of = kept.get(log.session, About())
-            # On a machine being let go every log has ended.
-            leaving = self.ask.leaving
-            lives = None if leaving else has_ended(log, of, self.listing.now, self.ask.told)
+            lives = living[log.name]
             if lives is None and (why := self.later()):
                 lives = (LATER, why)
-            self.became[log.name] = lives or self.reads(log)
+            self.became[log.name] = lives or self.reads(log, asked.get(log.session))
             roster.keep(log, *self.became[log.name])
 
-    def reads(self, log: Log) -> tuple[str, str]:
+    def askers(self, ended: list[str]) -> dict[str, str]:
+        """Give who asked the end of each of these sessions, of those the node here says.
+
+        None of one still running here, which whoever lets the machine go ends, and none
+        where no log is read. A refusal is the last ask of this machine in the pass, so a
+        machine no link reaches costs it one wait; and the wait is the node's here, which
+        takes none of the time this machine is given.
+        """
+        ended = [session for session in ended if session not in self.ends]
+        if not ended or not self.says or self.later():
+            return {}
+        began = time.monotonic()
+        asked = asked_by(self.ask, self.machine, ended)
+        self.until += time.monotonic() - began
+        self.says = asked is not None
+        return asked or {}
+
+    def reads(self, log: Log, asked: str | None) -> tuple[str, str]:
         """Have one ended log read where it lies and take its line, or say why not.
 
         A run that fails where the ask before it answered is that log's to answer for, one
@@ -1468,8 +1583,9 @@ class Far:
         """
         self.ask.holds(self.machine)
         self.read += 1
-        # What still ran here was ended by whoever lets the machine go.
-        by = self.ask.by if log.session in self.ends else None
+        # What still ran here was ended by whoever lets the machine go, and what had ended
+        # by whoever its node says asked that.
+        by = self.ask.by if log.session in self.ends else asked
         try:
             became = reads(self.ask, self.machine, log, by)
         except UnreachedError as lost:
@@ -1555,7 +1671,7 @@ def done_with(ask: Ask, one: From) -> From:
     else:
         ask.bare.discard(one.machine)
     if ask.as_it_goes and not (one.why == BARE and known_bare):
-        print(in_words([one]), flush=True)
+        print(in_words([one], ask.fates), flush=True)
     ask.holds(one.machine)
     return one
 
@@ -1600,11 +1716,29 @@ def gather(ask: Ask) -> list[From]:
     return sorted(machines, key=lambda one: one.machine)
 
 
-def in_words(machines: list[From]) -> str:
+def anew(one: From, fates: dict[str, dict[str, tuple[str, str]]] | None) -> list[Became]:
+    """Give the logs of a machine's part to say: all, or those not said so the pass before.
+
+    A line written is said each time it is. What is kept of a machine is its last part's
+    alone, so a log it no longer lists is forgotten with it.
+    """
+    if fates is None:
+        return one.logs
+    before = fates.get(one.machine, {})
+    fates[one.machine] = {log.log: (log.did, log.why) for log in one.logs}
+    return [
+        log for log in one.logs if log.did == WROTE or before.get(log.log) != (log.did, log.why)
+    ]
+
+
+def in_words(
+    machines: list[From], fates: dict[str, dict[str, tuple[str, str]]] | None = None
+) -> str:
     """Say a pass for a person: each line written, what was left and why, then the counts.
 
     With each machine's counts, how many bytes its answers came to, in how many asks, and
-    how long those took.
+    how long those took. Given what was last said of each machine's logs, it says of a
+    machine only the logs that became something else since, and keeps what it says.
     """
     said: list[str] = []
     for one in machines:
@@ -1613,7 +1747,7 @@ def in_words(machines: list[From]) -> str:
             continue
         said += [
             f"{log.did}  {log.session}  {one.machine}  {log.why}"
-            for log in one.logs
+            for log in anew(one, fates)
             if log.did not in {HELD, LIVES}
         ]
         said += [f"{day.did}  {day.day}  {one.machine}  {day.why}" for day in one.sums]
@@ -1981,6 +2115,7 @@ class Watch:
         """
         dark = len(machines) > 1 and not any(one.reached or one.why == BARE for one in machines)
         if dark and not self.dark:
+            pains(self.ask, REACHED_NONE)
             none = f"x none of the {len(machines)} machines this one made was reached"
             print(
                 f"{none}\n  {machines[0].machine}: {machines[0].why}", file=sys.stderr, flush=True
@@ -2060,6 +2195,9 @@ class Watch:
         except OSError as why:
             if str(why) != self.unwatched:
                 self.unwatched = str(why)
+                # A node gone is dialled again and is no pain: every update restarts one.
+                if isinstance(why, UnansweredError | OtherWordsError):
+                    pains(self.ask, UNHEARD)
                 print(f"the node isn't watched: {why}", file=sys.stderr, flush=True)
             if self.node is not None:
                 self.node.close()
@@ -2074,8 +2212,12 @@ def watch(ask: Ask) -> NoReturn:
     if ask.node is None:
         fail(USAGE, "necromass-gather was asked wrongly", "watch takes --node, the node's socket")
     watching = Watch(ask, ask.node, time.monotonic())
-    while True:
-        watching.step()
+    try:
+        while True:
+            watching.step()
+    except StopsError:
+        pains(ask, ENDED_ITSELF)
+        raise
 
 
 class Asked(argparse.ArgumentParser):
@@ -2137,6 +2279,7 @@ def asked(arguments: list[str]) -> Ask:
     ask.add_argument("--by", type=a_who)
     ask.add_argument("--node", type=Path)
     ask.add_argument("--mycelium", default="mycelium")
+    ask.add_argument("--says-pain", nargs=2, default=())
     ask.add_argument("--format", choices=["text", "json"], default="text")
     ask.add_argument("--json", dest="format", action="store_const", const="json")
     ask.add_argument("--version", action="version", version=f"necromass-gather {VERSION}")
@@ -2179,6 +2322,7 @@ def asked(arguments: list[str]) -> Ask:
         within=read.gives_a_machine if read.command == "watch" else MACHINE_WITHIN,
         leaving=read.leaving,
         by=read.by,
+        pain=tuple(read.says_pain) if read.command == "watch" else (),
     )
 
 

@@ -1,9 +1,10 @@
 //! The cases of a run asked until a machine takes it: one a machine's
 //! queue turned away asked of another, with every need it had and
 //! each machine passed; the runs asked once; and what a first refusal
-//! for cores taken now, or memory held now, ends with; and the flag
-//! that tolerates a taint read each time it is said. A module of the
-//! command's cases, whose imports they share.
+//! for cores taken now, or memory held now, ends with; the flag that
+//! tolerates a taint read each time it is said; and a run at a commit
+//! asked of a worker socket. A module of the command's cases, whose
+//! imports they share.
 
 use super::*;
 
@@ -345,4 +346,99 @@ fn a_run_that_says_the_flag_twice_tolerates_both_taints() {
         ["stepping", "on-loan"],
         "each key said after the flag is a taint the work tolerates, in the order said"
     );
+}
+
+// A run at a commit is asked by one flag beside the machine it names,
+// and never beside a folder or input: the machine lays the folder it
+// runs in, and the run reads nothing.
+#[test]
+fn a_run_names_the_commit_it_runs_at_and_no_folder_or_input_beside_it() {
+    let at = "nest@0123456789abcdef0123456789abcdef01234567";
+    let line = |more: &[&'static str]| {
+        let line = [
+            "mycelium",
+            "run",
+            "--need",
+            "machine=osprey",
+            "--commit",
+            at,
+        ];
+        let typed = (line.into_iter().chain(more.iter().copied())).chain(["--", "true"]);
+        Command::try_parse_from(typed).map(|asked| asked.action)
+    };
+    assert!(
+        matches!(line(&[]), Ok(Some(Action::Run(_)))),
+        "a run's line that names a commit asks for a run"
+    );
+    for beside in [&["--folder", "/var/empty"][..], &["--input"][..]] {
+        assert!(
+            line(beside).is_err(),
+            "{beside:?} beside a commit is refused as it is typed"
+        );
+    }
+}
+
+// A session on a worker machine asks a run at a commit of its worker
+// socket, as it asks any run of a machine it names: the machine, the
+// commit as its repository and its id, and the command beside them,
+// which is all that socket takes of one. What the socket answers is
+// said as this command's own, and nothing is asked of another socket.
+#[test]
+fn a_run_at_a_commit_asked_on_a_worker_machine_goes_by_its_worker_socket() {
+    use std::io::{BufRead as _, Write as _};
+    use std::process::ExitCode;
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let worker = dir.path().join("worker.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&worker).expect("a socket to answer at");
+    let (says, heard) = std::sync::mpsc::channel();
+    let answers = std::thread::spawn(move || {
+        let (mut caller, _) = listener.accept().expect("an asker");
+        let mut ask = String::new();
+        let read = io::BufReader::new(&caller).read_line(&mut ask);
+        read.expect("its ask is read");
+        says.send(ask).expect("the ask is kept");
+        let refusal = b"{\"Err\":\"osprey declares no repository nest\"}\n";
+        caller.write_all(refusal).expect("an answer is said");
+    });
+    let line = [
+        "mycelium",
+        "run",
+        "--need",
+        "machine=osprey",
+        "--commit",
+        "nest@0123456789abcdef0123456789abcdef01234567",
+        "--",
+        "cargo",
+        "test",
+    ];
+    let Ok(Some(Action::Run(asked))) = Command::try_parse_from(line).map(|asked| asked.action)
+    else {
+        panic!("a run's line that names a commit asks for a run");
+    };
+    let node = dir.path().join("node.sock");
+
+    let ended = crate::run_there(&node, Some(&worker), asked).expect("it ends as it was answered");
+
+    let ask = heard
+        .try_recv()
+        .expect("the worker socket is asked the run");
+    let ask: serde_json::Value = serde_json::from_str(&ask).expect("an ask of a worker socket");
+    let commit = serde_json::json!({
+        "repository": "nest",
+        "id": "0123456789abcdef0123456789abcdef01234567",
+    });
+    assert_eq!(
+        ask,
+        serde_json::json!({
+            "Run": {"on": "osprey", "commit": commit, "command": ["cargo", "test"]},
+        }),
+        "its machine, its commit and its command beside them, and nothing else of a run"
+    );
+    assert_eq!(
+        format!("{ended:?}"),
+        format!("{:?}", ExitCode::from(crate::DIDNT_RUN)),
+        "a refusal the socket answers ends it as a run that didn't run"
+    );
+    answers.join().expect("what answered ends");
 }

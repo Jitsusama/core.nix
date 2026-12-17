@@ -327,6 +327,19 @@ pub fn set_aside(of: &Path) -> String {
     )
 }
 
+/// The disk `path` is on, asked through no link where the machine can
+/// ask so: none for a path that is a link or reached through one.
+#[cfg(target_os = "linux")]
+fn placed(path: &Path) -> io::Result<Option<u64>> {
+    crate::linux::placed(path)
+}
+
+/// The disk `path` is on, by its name.
+#[cfg(not(target_os = "linux"))]
+fn placed(path: &Path) -> io::Result<Option<u64>> {
+    crate::pool::pool(path).map(Some)
+}
+
 /// A disk's account.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Account {
@@ -375,8 +388,11 @@ impl Account {
         // id. A walked count is kept under its device's number, which a
         // restart can hand to another disk, so it is this disk's only
         // while the path it was asked of is found here; one that isn't
-        // is set aside, and the account says so in its place.
-        let here_still = |of: &PathBuf| crate::pool::pool(of).is_ok_and(|on| on == here);
+        // is set aside, and the account says so in its place. On Linux
+        // the path is asked through no link, as the walk that made the
+        // count went through none: whoever owns a folder on the way to
+        // it would otherwise say which disk's count this is.
+        let here_still = |of: &PathBuf| placed(of).is_ok_and(|on| on == Some(here));
         let numbered = kept(counts).into_iter().find(|count| count.disk == here);
         let (counted, aside) = match numbered {
             Some(count) if count.walked_of.as_ref().is_none_or(here_still) => (Some(count), None),

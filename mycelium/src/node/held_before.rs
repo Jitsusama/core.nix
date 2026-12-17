@@ -35,7 +35,14 @@
 //! removes none for it.
 //!
 //! Knowing an old id grants nothing: the row names a hold, and a
-//! join of that hold meets the judge every join meets.
+//! join of that hold meets the judge every join meets. A starter's
+//! end asked by an old id is led by the same file to the hold its
+//! session stands in now ([`Kept::held_last`]), and meets there the
+//! judge a starter's end meets ([`Shared::end_start`]). The same
+//! file leads the other way for the cell that started a lane: once
+//! this node has begun that cell's session again, the hold it asks
+//! from is held to be the one its session came back in from the
+//! hold the lane was sprouted from ([`Shared::came_back_from`]).
 //!
 //! What is kept is the node's own word, and is held to that where
 //! another account could write here. Nothing is kept from a line
@@ -182,6 +189,18 @@ impl Kept {
         let mut said = Vec::new();
         kept.take(BACK_MOST).read_to_end(&mut said).ok()?;
         serde_json::from_slice(&said).ok()
+    }
+
+    /// The session this node kept the hold `id` as having held, by
+    /// its own word alone ([`Self::back`]): the one it held last,
+    /// where its program took up more than one. None for an id no
+    /// hold could have, and where nothing is kept of it.
+    pub(super) fn held_last(&self, id: &str) -> Option<String> {
+        if !hold::is_an_id(id) {
+            return None;
+        }
+        let folder = self.there().ok().flatten()?;
+        Self::back(&folder, id).map(|back| back.session)
     }
 
     /// Each hold the folder keeps as one a session stood in, at
@@ -413,6 +432,50 @@ impl<S: Store> Shared<S> {
         let (says, gone) = sorted(backs, here);
         kept.unsay_backs(&gone);
         self.held_before.read(says);
+    }
+
+    /// Whether the session this node itself began again in the hold
+    /// `now` stood before in the hold `old`, so that a lane sprouted
+    /// from `old` is still its cell's to end, by what this node
+    /// alone keeps:
+    ///
+    /// - nothing lies here as `old`, whose own session would else
+    ///   be the one to ask from it;
+    /// - what the node wrote of `old` before it took that hold's
+    ///   line away names the session it held last
+    ///   ([`Kept::held_last`]);
+    /// - and the book of starts keeps `now` as this node's own
+    ///   return of that very session, after a boot or as a regrow
+    ///   asked ([`super::starts::Starts::returned_in`]).
+    ///
+    /// What a session says of itself is none of these, its address
+    /// least of all. A hold a hand, a carry's arrival or a cell's
+    /// start began on that session is no return of the node's own,
+    /// and a hold nothing is kept of leads nowhere: each is told
+    /// apart in the log alone, which says why, so whoever asks
+    /// learns nothing of another cell's holds by asking.
+    ///
+    /// What it gives: a cell its node began again still ends the
+    /// lanes it sprouted from the hold it stood in before.
+    pub(super) fn came_back_from(&self, old: &str, now: &str) -> bool {
+        let stood = self.kept_holds().held_last(old);
+        let returned = self.starts.returned_in(now, &self.machine);
+        let why = match (&stood, &returned) {
+            _ if hold::lies(&self.held, old).unwrap_or(true) => {
+                "a hold still lies here as it, or can't be looked for"
+            }
+            (None, _) => "this node kept no session that it held",
+            (_, None) => "the book keeps the asking hold as no return of this node's own",
+            (Some(stood), Some(returned)) if stood != returned => {
+                "the session it held is not the one this node brought back in the asking hold"
+            }
+            _ => {
+                said!("the session this node began again in {now} stood in {old} before");
+                return true;
+            }
+        };
+        said!("the session in {now} isn't held to have stood in {old} before: {why}");
+        false
     }
 
     /// Reads the files into the book as the node starts, taking

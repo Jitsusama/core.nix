@@ -17,7 +17,8 @@ import type { SessionHost } from "./session-host.ts";
 /** The gateway key every provider request carries, as the service keeps it. */
 export interface EngineKey {
 	current(): Promise<string>;
-	refused(): void;
+	/** The gateway refused `key`, the one a request went with; none named is the one held. */
+	refused(key?: string): void;
 	readonly inherited: boolean;
 }
 

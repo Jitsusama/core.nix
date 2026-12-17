@@ -106,6 +106,9 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"too-many-going",
 		"no-link",
 		"other",
+		// Why a machine's own node refused one, by the name it counted it under.
+		"asker-strict",
+		"worker-not-given-it",
 	],
 };
 

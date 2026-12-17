@@ -20,7 +20,6 @@ import {
 	isPersonsOwnText,
 	isPersonText,
 	isPersonWords,
-	personLastWroteAt,
 	userTextOf,
 } from "../../../lib/internal/session/driven.ts";
 import {
@@ -31,6 +30,7 @@ import {
 	type Entry,
 	keptView,
 } from "../../../lib/internal/session/rollover.ts";
+import { personLastWroteAt } from "../../../lib/internal/session/said-line.ts";
 import {
 	countsMoved,
 	type OwnReading,

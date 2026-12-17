@@ -5,9 +5,10 @@
 //! late for and the tests each runs first. A head whose own change
 //! touches one has those tests named whole, and each holds the head
 //! to main. A test named by its subtests is named for a file it owns
-//! that is no such area, and its pass stands (`carried.rs`), but not
-//! where it is a test of an area main itself moved since the head
-//! parted from it. The change that moved the area ran the test
+//! that is no such area, or by an area the list marks `subtests`,
+//! which names what a revert mends. Its pass stands (`carried.rs`),
+//! but not where it is a test of an area not so marked that main
+//! itself moved since the head parted from it. The change that moved the area ran the test
 //! without this head's change, and this head ran it without main's,
 //! so nothing has run the two together, where a machine that can't
 //! boot or unlock is the cost.
@@ -23,7 +24,11 @@
 //! such a bump merged with its VM tests left for the net, so it holds
 //! only the tests its input's area runs first. And an area sent
 //! through one test end to end names every test for what runs them,
-//! not for what they guard, so it holds none.
+//! not for what they guard, so it holds none. Nor does an area whose
+//! tests are owed by subtests, a module's source: a revert mends what
+//! its tests find, and the agents daemon's moved in 36 of a day's
+//! merges, each of which would send every head that names its tests
+//! back to main.
 
 use std::path::Path;
 
@@ -103,7 +108,8 @@ pub(super) fn mains_moves(repo: &Path, of: (&str, &str, &str)) -> Result<Vec<Str
 /// moves reach, of those `named` for a head, where main moved the
 /// files `mains` and the list holds `areas`: none where each one's
 /// pass may stand. A test named whole is one, and so is a test of an
-/// area main moved.
+/// area main moved, but for an area marked `subtests`: main's move of
+/// a module's source is mended by a revert, and holds no head.
 pub(super) fn late(
     areas: &[Area],
     named: &Named,
@@ -116,7 +122,7 @@ pub(super) fn late(
     if let Some(test) = moved.iter().find(whole) {
         return Some(format!("a revert comes too late for {test}"));
     }
-    let mut guards = areas.iter().filter(|area| !area.there);
+    let mut guards = areas.iter().filter(|area| !area.there && !area.subtests);
     guards.find_map(|area| {
         let runs = |test: &&&str| area.tests.iter().any(|named| rules::matches(named, test));
         let test = moved.iter().find(runs)?;

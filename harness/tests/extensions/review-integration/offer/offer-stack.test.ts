@@ -35,7 +35,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const CAN_STACK: AuthoringCapabilities = {
 	propose: true,
@@ -72,7 +72,7 @@ function recordingProvider(options: { editFails?: boolean } = {}) {
 	const asked: ChangeDraft[][] = [];
 	const edits: { id: string; body?: string }[] = [];
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		capabilities: { authoring: CAN_STACK },
@@ -105,7 +105,7 @@ function recordingProvider(options: { editFails?: boolean } = {}) {
 function madeFrom(id: string, head: string): Change {
 	return {
 		ref: {
-			provider: "meteorite",
+			provider: "elsewhere",
 			repo: world,
 			id,
 			label: `quay/world#${id}`,
@@ -347,6 +347,30 @@ describe("proposing a stack with bodies", () => {
 		expect(asked).toHaveLength(1);
 		expect(asked[0]).toHaveLength(2);
 	});
+
+	it("titles each change from its tip's subject, a conventional type and scope taken off", async () => {
+		// A stack takes no titles, and the title convention refuses
+		// conventional commit form, so a tip's subject can't go up as it is
+		// where commits must be conventional.
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+		const stub = activate({
+			"log -1 --format=%s": { stdout: "fix(share): keep a room's link" },
+		});
+
+		await toolNamed(stub, "review_offer").execute(
+			"1",
+			stack,
+			undefined,
+			undefined,
+			HEADLESS,
+		);
+
+		expect(asked[0]?.map((draft) => draft.title)).toEqual([
+			"Keep a Room's Link",
+			"Keep a Room's Link",
+		]);
+	});
 });
 
 describe("proposing a stack for review that no council of ours has read", () => {
@@ -377,7 +401,7 @@ describe("proposing a stack for review that no council of ours has read", () => 
 		writeFileSync(
 			packageConfigPath(),
 			JSON.stringify({
-				sections: { review: { own: ["meteorite:quay/world"] } },
+				sections: { review: { own: ["elsewhere:quay/world"] } },
 			}),
 		);
 		const { provider, asked } = recordingProvider();

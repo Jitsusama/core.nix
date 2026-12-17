@@ -54,8 +54,8 @@
  *
  * `PI_SANDBOX=fence` asks for the agent fence instead (`fence/fence.ts`):
  * every session's commands kept off the person's desktop, with the
- * work, the network and the environment as they were, and Delta's token
- * from mint, which answers only outside (`delta-token.ts`).
+ * work, the network and the environment as they were, and the change
+ * host's token, asked for outside (`host-token.ts`).
  */
 
 import { mkdirSync, statSync } from "node:fs";
@@ -82,6 +82,7 @@ import { fenceShims } from "../fence/fence-clipboard.ts";
 import {
 	bwrapWords,
 	fencedCommand,
+	fenceGoesBy,
 	isHandedName,
 } from "../fence/fence-command.ts";
 import {
@@ -145,21 +146,22 @@ import { removeTree } from "../files/remove-tree.ts";
 import { withSecretNote } from "../secrets/secret-ask.ts";
 import { cutTreeDir } from "../work-records.ts";
 import {
-	type DeltaTokenSource,
-	deltaTokens,
-	deltaVariables,
-} from "./delta-token.ts";
-import {
 	type CloudGrant,
 	type CloudGrantSource,
 	cloudGrants,
 	namesTheCloud,
 } from "./gcloud-broker.ts";
 import { brokerTokens, type GitHubTokenSource } from "./github-broker.ts";
+import {
+	type HostTokenSource,
+	hostTokens,
+	hostVariables,
+} from "./host-token.ts";
 import { insideMacSandbox, macSandboxExec } from "./mac-sandbox.ts";
 import {
 	type GrantsReader,
 	grantPlace,
+	type MachineGrants,
 	machineGrants,
 	NO_GRANTS,
 } from "./machine-grants.ts";
@@ -168,6 +170,7 @@ import {
 	makeScratches,
 	makeShares,
 	questScratch,
+	questTemp,
 } from "./quest-folders.ts";
 import { makeSandboxFolders } from "./sandbox-folders.ts";
 import { quoted, SANDBOXED_COMMAND } from "./sandbox-shell.ts";
@@ -177,6 +180,7 @@ import {
 	STRICT_TMPDIR,
 	sandboxFolders,
 	sessionFolderName,
+	strictCommand,
 	strictRules,
 } from "./strict-rules.ts";
 import {
@@ -392,6 +396,9 @@ export function sandboxedCommand(
 	].join("\n");
 }
 
+/** A machine that hides nothing of its own, read from no config. */
+const NO_ROWS: MachineHidden = { places: [], from: "" };
+
 /**
  * How a strict command's network is closed where its machine's grants
  * close it: by the root it runs in, which has a network namespace of
@@ -499,10 +506,14 @@ const CLOUD_COUNTED: Readonly<Record<string, string>> = {
 	CLOUDSDK_CONFIG: "",
 };
 
-/** Delta's names a fenced command may be handed, counted the same way. */
-const DELTA_COUNTED: Readonly<Record<string, string>> = deltaVariables({
+/**
+ * The two names a fenced command may be handed for its change host,
+ * counted the same way: whichever two the machine tells, they are two.
+ */
+const HOST_COUNTED: Readonly<Record<string, string>> = hostVariables({
 	token: "x",
 	host: "x",
+	names: { token: "A_TOKEN", host: "A_HOST" },
 });
 
 /**
@@ -568,8 +579,8 @@ export type Sandbox =
 			readonly offload?: Offload;
 			/** The GitHub door's program, where the machine runs the door. */
 			readonly githubDoor?: string;
-			/** Delta's token, minted outside, for dt and the workplace's CI command. */
-			readonly delta?: DeltaTokenSource;
+			/** The change host's token, asked for outside, for the place's tools. */
+			readonly hostToken?: HostTokenSource;
 			/** The disk a room's gcloud door is judged on, unless the real one. */
 			readonly gcloudDoors?: Disk;
 			/**
@@ -620,8 +631,8 @@ const sessionTokens = brokerTokens();
 /** The cloud broker's tokens, asked for in the background from the first fenced command. */
 const sessionGrants = cloudGrants();
 
-/** Delta's tokens from mint, asked for once a quarter hour for the session. */
-const sessionDelta = deltaTokens();
+/** The change host's tokens, asked for once a quarter hour for the session. */
+const sessionHostTokens = hostTokens();
 
 /** The settings folders this process has made fresh, so each is emptied once. */
 const freshSettings = new Set<string>();
@@ -760,7 +771,7 @@ function fenceFor(
 	find: (program: string) => string | undefined,
 	inside: () => boolean,
 	seatbelt: () => string | undefined,
-	delta: DeltaTokenSource,
+	hostToken: HostTokenSource,
 	unowned: () => NoOwner | undefined,
 ): Sandbox {
 	if (platform !== "linux") {
@@ -791,7 +802,7 @@ function fenceFor(
 		landrun,
 		...(githubDoor ? { githubDoor } : {}),
 		...(program && env ? { offload: offloadAt(program, env) } : {}),
-		delta,
+		hostToken,
 	};
 }
 
@@ -818,7 +829,7 @@ export function sandboxFor(
 	staged: (env: NodeJS.ProcessEnv) => boolean = inFirstStageAsStarted,
 	inside: () => boolean = insideMacSandbox,
 	seatbelt: () => string | undefined = macSandboxExec,
-	delta: DeltaTokenSource = sessionDelta,
+	hostToken: HostTokenSource = sessionHostTokens,
 	// Why `find` trusts no owner, read beside it so a refusal says why
 	// the programs it was given weren't found.
 	unowned: () => NoOwner | undefined = () => noOwner(),
@@ -835,7 +846,7 @@ export function sandboxFor(
 		github,
 		gcloud,
 		{ inside, seatbelt },
-		delta,
+		hostToken,
 		unowned,
 	);
 	// A refusal carries the stray value's note too, the way back to a
@@ -863,13 +874,20 @@ function askedFor(
 		readonly inside: () => boolean;
 		readonly seatbelt: () => string | undefined;
 	},
-	delta: DeltaTokenSource,
+	hostToken: HostTokenSource,
 	unowned: () => NoOwner | undefined,
 ): Sandbox {
-	// Strict is never handed Delta's token: it writes as the person, more
-	// than strict's GitHub token, which can't merge.
+	// Strict is never handed the change host's token: it writes as the
+	// person, more than strict's GitHub token, which can't merge.
 	if (asked === FENCE) {
-		return fenceFor(platform, find, mac.inside, mac.seatbelt, delta, unowned);
+		return fenceFor(
+			platform,
+			find,
+			mac.inside,
+			mac.seatbelt,
+			hostToken,
+			unowned,
+		);
 	}
 	if (platform !== "linux") {
 		return offLinux("strict", "Landlock", platform, mac.inside, mac.seatbelt);
@@ -1012,6 +1030,7 @@ export function wrapFor(
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
 	const share = makeShares(scratch);
+	const temp = questTemp(scratch);
 	switch (sandbox.kind) {
 		case "none":
 			return sandbox.asked === "strict" ? heldBackCommand : undefined;
@@ -1115,13 +1134,14 @@ export function wrapFor(
 				...worktrees,
 				scratch,
 				share,
+				...(temp ? { temp } : {}),
 				sshConfig: fenceSshConfig(runtimeDir),
 				npmrc: fenceNpmrc(home, runtimeDir),
 				docker: dockerHoldsCredentials(home),
 				...(devCopies ? { devCopies } : {}),
 				...(gcloudSsh ? { gcloudSsh } : {}),
 				// Only what the fence's own mounts would hide, such as a node's
-				// Delta token; a language server runs no one's ask, so takes none.
+				// change host token; a language server runs no one's ask, so takes none.
 				...(granted
 					? { grants: grantsTheFenceHides(granted, runtimeDir) }
 					: {}),
@@ -1172,7 +1192,7 @@ export function wrapFor(
 			// gcloud's settings folder is counted here before it is made.
 			const counted = bwrapWords({
 				...made,
-				passed: { ...CLOUD_COUNTED, ...DELTA_COUNTED },
+				passed: { ...CLOUD_COUNTED, ...HOST_COUNTED },
 			});
 			// Of the one reading that told the machine's rows.
 			const withheld = gatewayKeyVariables(home, machine.keyVariables);
@@ -1209,12 +1229,25 @@ export function wrapFor(
 					place.env,
 					gcloudDoorLaid(sandbox.gcloudDoors),
 				);
-				// dt and the workplace's CI command read Delta's token from these,
-				// in place of any the person's shell names (`delta-token.ts`).
-				const delta = deltaVariables(sandbox.delta?.());
+				// The place's tools read the change host's token from these, in
+				// place of any the person's shell names (`host-token.ts`). The
+				// machine's config says the two names, so neither is handed
+				// where either is one the fence goes by for this command: a
+				// token under a name it keeps out, as one the gateway's key goes
+				// under on this machine, would reach the tool it is kept from.
+				// And they come first, so a name the fence hands is the fence's.
+				const fences = { ...passed, ...workerSocketPassed(workerSocket) };
+				const told = hostVariables(sandbox.hostToken?.());
+				const host = Object.keys(told).some(
+					(name) =>
+						name in fences ||
+						fenceGoesBy(name, { homes: made.homes, withheld }),
+				)
+					? {}
+					: told;
 				const cloud = {
 					...made,
-					passed: { ...passed, ...delta, ...workerSocketPassed(workerSocket) },
+					passed: { ...host, ...fences },
 					withheld,
 				};
 				const guarded = guardedIn(watched);
@@ -1251,7 +1284,21 @@ export function wrapFor(
 		case "strict": {
 			// Strict lays no hide of its own: it refuses a folder that holds
 			// or lies in a hidden place, so it too needs the machine's rows.
-			const machine = hidden();
+			// A pi that is itself a strict command, as one a node starts
+			// inside pi-fence's strict run is, can't read them: the home
+			// folder is closed to it, the config that holds them too. The
+			// fence it is in was judged by them before it began, and Landlock
+			// laid again only narrows, so its commands are judged by none.
+			// Only where nothing was read of them: a pi that says it is a
+			// strict command and reads its config all the same, as one
+			// started outside every fence with those variables set would,
+			// is judged by its rows and refused as they refuse.
+			const told = hidden();
+			const unread =
+				"refused" in told &&
+				told.read === undefined &&
+				strictCommand(home, place.env);
+			const machine = unread ? NO_ROWS : told;
 			if ("refused" in machine) return () => refused(machine.refused);
 			const unfenced = unfencedFolder(place.cwd, home, undefined, {
 				hides: hiddenHome(machine),
@@ -1265,9 +1312,16 @@ export function wrapFor(
 			const nixAgents = agentsNixDoor(sandbox.nixDoors, { room: false });
 			// A language server runs for no one's ask, so the machine
 			// grants it nothing: its grants are for the person's commands.
-			const grants = served
-				? NO_GRANTS
-				: (sandbox.grants ?? machineGrants)(grantPlace(home, runtimeDir));
+			// What the grants close, though, they close to it too: a
+			// network shut to every command is shut to what serves them.
+			const machines = (sandbox.grants ?? machineGrants)(
+				grantPlace(home, runtimeDir),
+			);
+			const servedGrants: MachineGrants =
+				machines.network === false
+					? { ...NO_GRANTS, network: false }
+					: NO_GRANTS;
+			const grants = served ? servedGrants : machines;
 			const closed: NetworkClosed | undefined =
 				grants.network === false
 					? { by: "bwrap", bwrap: sandbox.bwrap }

@@ -15,11 +15,14 @@ use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
 use crate::hold::Held;
+use crate::hold::outcome::asked_by;
 use crate::store::Store;
 
 mod arriving;
+pub(super) mod marks;
 mod started;
 mod steers;
+mod timed;
 pub(super) use started::{Started, started, tell_started};
 
 /// The most a command named for a hold may be, in bytes, as a sprout's
@@ -401,7 +404,9 @@ fn take_back(held: &Path, id: &str) -> std::io::Result<Vec<&'static str>> {
 /// ([`reads::nodes_word`]); asked `UnnameOwn`, that naming was taken
 /// back ([`unnamed`]); asked `ParkOwn`, that hold marked parked
 /// ([`park`]); asked `StoodOwn`, that hold marked as begun with no
-/// tree ([`stood`]); asked `HeldOwn`, that hold's record ([`held`]). It
+/// tree ([`stood`]); asked `HeldOwn`, that hold's record ([`held`]);
+/// asked of a mark, what a connection that holds no presence is
+/// answered of one ([`marks::alone`]). It
 /// takes the ask whole, since the connection's one reader has no line
 /// to spare for an arm each.
 pub(super) fn named<S: Store>(
@@ -429,9 +434,10 @@ pub(super) fn named<S: Store>(
             naming.name(&shared.held, client, &shared.processes, apart, &said)
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
-        Asked::ParkOwn {} => park(shared, client),
+        Asked::ParkOwn { wakes_at } => park(shared, client, wakes_at),
         Asked::StoodOwn {} => stood(shared, client),
         Asked::HeldOwn {} => held(shared, client),
+        Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_) => marks::alone(shared, asked),
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
 }
@@ -569,9 +575,16 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
 /// log says which hold was marked. The steers that wake the session
 /// presenting in that hold are told its holder then too, before the
 /// program quits ([`steers::tell`]).
-pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+/// The time the ask names is kept first ([`timed::keep`]) and
+/// taken away where the mark can't be written.
+pub(super) fn park<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    wakes_at: &serde_json::Value,
+) -> Reply {
     let held = &shared.held;
     let id = asker_hold(held, client, &shared.processes)?;
+    timed::keep(held, &id, wakes_at);
     let marking = OFlags::WRONLY
         | OFlags::CREATE
         | OFlags::NOFOLLOW
@@ -580,6 +593,7 @@ pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
         | OFlags::CLOEXEC;
     let mark = crate::hold::parked(held, &id);
     if let Err(error) = rustix::fs::open(&mark, marking, Mode::RUSR | Mode::WUSR) {
+        timed::forget(held, &id);
         said!("{id}, held here, couldn't be marked parked: {error}");
         return Err(format!("{id} couldn't be marked parked: {error}"));
     }
@@ -624,13 +638,48 @@ pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) ->
 /// on to say and whatever fence the hold runs in: what it names is
 /// its asker's own start, and which hold each session of the room
 /// runs in the sessions say already. It writes nothing, and the log
-/// says nothing of a read.
+/// says nothing of a read. Beside the record it says the session
+/// this node holds as that hold's own ([`ItsHold`]).
 pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let id = asker_hold(&shared.held, client, &shared.processes)?;
     let kept = crate::hold::held(&shared.held);
-    let own = kept.into_iter().find(|one| one.id == id);
-    own.map(Said::HeldOwn)
-        .ok_or_else(|| format!("{id} is held here no longer"))
+    let record = kept.into_iter().find(|one| one.id == id);
+    let record = record.ok_or_else(|| format!("{id} is held here no longer"))?;
+    let own_session = shared.in_holds.first_of(&id);
+    Ok(Said::HeldOwn(ItsHold {
+        record,
+        own_session,
+    }))
+}
+
+/// What [`held`] answers: a hold's record, as its holder keeps it,
+/// and beside its keys the session the node holds as that hold's
+/// own. The holder knows of no session, and whether a session that
+/// names itself is told who started its hold or marks the hold for
+/// good turns on which one the node holds, so a session reads here
+/// which it is before it names itself.
+#[derive(Debug, serde::Serialize)]
+pub(super) struct ItsHold {
+    /// The record, each of its keys as the holder wrote it.
+    #[serde(flatten)]
+    record: Held,
+    /// The session held as the hold's own
+    /// ([`sessions_held::SessionsHeld::first_of`]), left out while
+    /// the node holds none as that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    own_session: Option<String>,
+}
+
+/// Answers `writing`, a connection whose first and only ask is one
+/// [`named`] answers, what it says of `client`.
+pub(super) async fn tell_named<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    asked: &Asked,
+    mut writing: OwnedWriteHalf,
+) {
+    // A client that hung up already hears nothing either way.
+    let _ = write(&mut writing, &named(shared, client, asked)).await;
 }
 
 /// Answers `writing`, a connection whose first and only ask is an
@@ -717,12 +766,17 @@ impl<S: Store> super::Present<'_, S> {
 }
 
 /// Ends the hold `held` in `folder` for the session running in it, as the
-/// person's own end does, saying on the node's log that it ended itself.
+/// person's own end does, saying on the node's log that it ended itself
+/// and keeping beside how it ends that the ask came from inside it
+/// ([`asked_by::ITSELF`]).
 pub(super) async fn end(folder: &Path, held: String) {
     let folder = folder.to_owned();
     let id = held.clone();
     let grace = crate::hold::end::GRACE;
-    let ends = move || crate::hold::end::end(&folder, &id, grace);
+    let ends = move || {
+        asked_by::keep(&folder, &id, asked_by::ITSELF);
+        crate::hold::end::end(&folder, &id, grace)
+    };
     match tokio::task::spawn_blocking(ends).await {
         Ok(Ok(ending)) => {
             said!("ended {held}, held here, by the worker's session in it: {ending:?}");

@@ -1,0 +1,3 @@
+| Loop | Owner | Dials | Waits before this page | Jitter | Budget | A try costs the far end |
+|---|---|---|---|---|---|---|
+| A laid run's record, let go 7 days after its run ended (`KEPT_FOR`, `place` in `src/run/laid.rs`) | VTE40Q (QL8BQA wrote it) | nothing: the folder `laid` beside `runs.jsonl` in the machine's own node's state | no clock of its own: looked at only as a run is laid. Each record whose run ended more than 7 days ago is let go then, with what it said | none | each record read once a laying: one listing, 256 small files read and 256 locks tried at the most. A machine that lays nothing lets nothing go, so what its ended runs said lies on until its next laying | nothing far |

@@ -55,6 +55,7 @@ import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import { settledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
 import { runsAsAsked } from "../../../lib/mesh/node.ts";
+import { realmHandedOn } from "../../../lib/mesh/presence-realm.ts";
 import { startFromARoom, withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
 import {
 	limitSaid,
@@ -74,6 +75,7 @@ import { terminalOptions } from "../terminal.ts";
 import { trustPromptNote, trustPromptWaits } from "../trust-prompt.ts";
 import {
 	handedPlaceFor,
+	presenceHere,
 	presencesHere,
 	windowPlaceFor,
 } from "../window-place.ts";
@@ -766,6 +768,14 @@ async function spawnNaming(
 		(spawnsPi || startsPi(spawned.command)) && !params.dryRun
 			? spawnedWords(questIdForSpawn, params.note, reopens)
 			: undefined;
+	// The new pi is in this session's realm, so a choice of that realm is
+	// handed on with it, under this start's own word; a session that only
+	// took its realm hands on none (presence-realm.ts). Only to a pi, which
+	// takes the word out of what its own children get.
+	const realmChosen =
+		(spawnsPi || startsPi(spawned.command)) && currentId !== undefined
+			? realmHandedOn(reopens ? "reopen" : "inoculate", presenceHere(currentId))
+			: {};
 	const leftUnder = (key: string): string | undefined => {
 		if (!firstWords) return undefined;
 		try {
@@ -849,6 +859,7 @@ async function spawnNaming(
 			fence,
 			...(sandbox ? { sandbox } : {}),
 			...(staged && local ? { stage: staged } : {}),
+			chosen: realmChosen,
 			command,
 			...(names
 				? { namesSession: (id: string) => namingSession(command, id) }
@@ -929,7 +940,7 @@ async function spawnNaming(
 	const token = leftUnder(forLauncher?.id ?? uuidv7());
 	if (token) env[FIRST_WORDS_VARIABLE] = token;
 	if (staged) env[STAGE_VARIABLE] = staged;
-	Object.assign(env, declaredSandbox(sandbox));
+	Object.assign(env, declaredSandbox(sandbox), realmChosen);
 	if (staged && forLauncher?.fresh) stagedById(forLauncher.id, stage);
 	// The command is typed into a login shell the terminal opens, so the
 	// person's startup files put the right pi on PATH; handed to the

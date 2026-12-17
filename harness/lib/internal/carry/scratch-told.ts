@@ -26,7 +26,9 @@
  * names inside them are the archive's own, which nothing checked:
  * a why of the arrival's quotes the entry it stopped at.
  *
- * What it doesn't do: lay anything later, or try the archive again;
+ * What it doesn't do: lay anything later, which only an archive
+ * that wasn't there yet is, by the session's own pi
+ * (scratch-late.ts), or try an archive that didn't hold up again;
  * tell a session no pi ran as it was carried what its packing left,
  * which only its arrival's record says; say whether the machine it
  * came from still stands; or remember that it told, so a whole
@@ -38,7 +40,7 @@ import { cutWhole, oneLine, plainQuotes } from "../../mesh/one-line.ts";
 import { giveSteer } from "../../mesh/steer.ts";
 import { PI_CARRY } from "./ordered.ts";
 import { type StayedNamed, WHY } from "./scratch-goes.ts";
-import type { ScratchLaid } from "./scratch-laid.ts";
+import { ARCHIVE_ABSENT, type ScratchLaid } from "./scratch-laid.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
 
 /** How many that stayed a steer names; its record names the rest. */
@@ -73,18 +75,18 @@ function quoted(text: string): string {
 }
 
 /**
- * Tells `session`, through its steer inbox under `root`, what of its
- * scratch `laid` says the arrival left it without, where
- * {@link scratchLacks} says it did: it alone knows whether it needs
- * a file, and nothing else it reads says one is missing. The archive
- * is named first, where it wasn't laid, so its why is never among
- * those only counted. `from` is the machine it came from, which
- * holds what wasn't laid while it stands, and `record` where the
- * arrival's record lies, where one was written. Answers the steer's
- * file name.
+ * What `session` is told of what `laid` says it was left without of
+ * its scratch, where {@link scratchLacks} says it was: it alone
+ * knows whether it needs a file, and nothing else it reads says one
+ * is missing. The archive is named first, where it wasn't laid, so
+ * its why is never among those only counted. `from` is the machine
+ * it came from, which holds what wasn't laid while it stands, and
+ * `record` where the arrival's record lies, where one was written.
+ * An archive that wasn't there yet is said to be laid once it lands,
+ * and by what, only where a `record` was written: the session's pi
+ * finds what to lay by that record alone (scratch-late.ts).
  */
-export function tellScratchLacks(
-	root: string,
+export function scratchLacksSaid(
 	session: string,
 	laid: ScratchLaid,
 	from: string,
@@ -105,19 +107,41 @@ export function tellScratchLacks(
 		laid.more === undefined
 			? ""
 			: ` And ${laid.more} more stayed that it doesn't name, needed or not.`;
+	const awaited = lacked.some(
+		({ path, why }) => path === archive && why.startsWith(ARCHIVE_ABSENT),
+	);
+	const later =
+		awaited && record !== undefined
+			? `Where the archive lands later, \`pi-carry lays --session ${session}\` lays it, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself`
+			: "Nothing lays any of it later by itself";
 	const unchecked =
 		"in the arrival's words, where a name is the archive's own and nothing checked it";
 	const parts = [
 		laid.laid
 			? `This session's carry brought its hypha's scratch to this machine but for some of it. These stay as they stand on this machine, not written over by what its carry brought, ${unchecked}: ${named}${uncounted}`
 			: `This session's carry didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing. What wasn't laid, ${unchecked}: ${named}${uncounted}`,
-		`Nothing lays any of it later by itself, and ${from} holds what wasn't laid only while that machine stands. Where one of them matters to the work, say so to whoever carried this session or to its person before that machine is stopped.`,
+		`${later}, and ${from} holds what wasn't laid only while that machine stands. Where one of them matters to the work, say so to whoever carried this session or to its person before that machine is stopped.`,
 		...(record === undefined
 			? []
 			: [`Its arrival's record says the same, ${quoted(record)}.`]),
 	];
+	return parts.join(" ");
+}
+
+/**
+ * Tells `session`, through its steer inbox under `root`, what
+ * {@link scratchLacksSaid} says of `laid`. Answers the steer's file
+ * name.
+ */
+export function tellScratchLacks(
+	root: string,
+	session: string,
+	laid: ScratchLaid,
+	from: string,
+	record?: string,
+): string {
 	return giveSteer(root, sessionAddress(session), {
-		text: parts.join(" "),
+		text: scratchLacksSaid(session, laid, from, record),
 		from: FROM_MACHINE,
 		by: PI_CARRY,
 		at: new Date().toISOString(),

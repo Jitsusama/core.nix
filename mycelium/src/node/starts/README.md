@@ -4,6 +4,9 @@ What `../starts.rs` keeps apart from itself, each a module of it:
 
 - `asked.rs`: a start's line as it is first written, of what its
   ask says and nothing the node judged of it.
+- `fed.rs`: what the node was fed that it asked a start for by
+  itself, a cell for a desk that had none, as that start's line
+  keeps it and no ask can say.
 - `landed.rs`: who started each hold the book's lines landed as,
   and what the newest start of each named of it, read of the lines
   once and handed out again until a line is borrowed to be changed,
@@ -20,13 +23,17 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   newest start of each named of it, as the book is read for them,
   less each hold more than one living session claims; and what a
   cell the book doesn't name a hold's starter is told of who ends it;
-  and the strictest fence the book says a hold or a session began in;
+  and the strictest fence the book says a hold or a session began in,
+  and the other machine its newest start of a session landed on;
   and whether a start let go ahead is answered as having no starter;
   and whether a start's line says it began new work; and what a
-  line keeps of who asked that a session is told.
+  line keeps of who asked that a session is told; and which holds
+  a machine keeps as sprouted, and the lanes one cell sprouted from
+  one hold, read under a single hold of the book.
 - `new_pi.rs`: whether a start's command opens a new session of pi
-  named bare, as a harness's held spawn or a sprout starts one, and
-  whether a program is named pi at all.
+  named bare, as a harness's held spawn or a sprout starts one,
+  whether a program is named pi at all, and whether it is the
+  person's pi.
 - `tests/`: tests of `../starts.rs` that its own file has no room
   for.
 - `told.rs`: whether the session a start's command opens is told,

@@ -19,11 +19,13 @@ use crate::clock;
 use crate::named;
 use crate::offers;
 use crate::places;
+use crate::read::{self, Reads};
 use crate::said::Said;
 use crate::sources::Heard;
 use crate::sprout;
 use crate::starts::{self, Keeping, Starts};
 use crate::starts_stopped;
+use crate::void;
 
 /// What answers the daemon's own asks that no connection is asked of:
 /// the ask, and the surface a press of a row's is said to the node as
@@ -63,8 +65,10 @@ impl Presses {
 /// The asks answered by the connection each came on: what only the
 /// shell may ask, each press of a row's (acts.rs's `PRESSED`), and
 /// whether the screen is shared, held by who said it.
-pub const PEERED: [&str; 16] = [
+pub const PEERED: [&str; 18] = [
+    read::ASK,
     sprout::ASK,
+    void::ASK,
     places::ASK,
     offers::ASK,
     starts::TOLD,
@@ -308,37 +312,45 @@ impl Pace {
 /// says a key of his made it ([`pressed_on`]), and as a page's where
 /// the sites' server sent it and it says words (`by_page.rs`). Whether
 /// the screen is shared is held as [`Sharing`] says, and the loop told.
+/// A line said into the void is done by the program `line` names, asked
+/// only for the shell (void.rs), on a thread of its own as a sprout is.
+/// That he read a landing is taken only from a connection `reads`
+/// says is the shell's (read.rs), and a read whose asker couldn't be
+/// told is said in the journal at the pace a press unmarked is.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
     keeping: Keeping,
-    told: mpsc::Sender<Heard>,
+    (told, reads): (mpsc::Sender<Heard>, Reads),
     (stood, words): (Arc<starts_stopped::Told>, Said),
     presses: Presses,
+    line: Option<Vec<String>>,
 ) {
     let pace = Mutex::new(Pace::default());
     let sharers = Mutex::new(Sharing::<asker::Process>::default());
     shared.peered(
         &PEERED,
         Box::new(move |said, stream| {
-            if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                let journal = |line: String, why: &str| {
-                    // A pace nothing can read says every line.
-                    let paced = match pace.lock() {
-                        Ok(mut pace) => pace.said(line, why, clock::now_ms()),
-                        Err(_) => Some(line),
-                    };
-                    if let Some(line) = paced {
-                        eprintln!("{line}");
-                    }
+            let journal = |line: String, why: &str| {
+                // A pace nothing can read says every line.
+                let paced = match pace.lock() {
+                    Ok(mut pace) => pace.said(line, why, clock::now_ms()),
+                    Err(_) => Some(line),
                 };
+                if let Some(line) = paced {
+                    eprintln!("{line}");
+                }
+            };
+            if said["ask"] == read::ASK {
+                let now = i64::try_from(clock::now_ms()).unwrap_or(0);
+                let shell = || (reads.shell)(stream);
+                let landings = &reads.landings;
+                return Some(read::answer(said, shell, landings, (&told, now), journal));
+            }
+            if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
                 // A page's words first, whatever they say of a key: the
                 // sites' server is never the shell.
-                let paged = by_page::on(
-                    said,
-                    || (presses.sites)(stream),
-                    |which, why| journal(by_page::unmarked(which, why), why),
-                );
+                let paged = by_page::on(said, || (presses.sites)(stream), journal);
                 let surface = paged.or_else(|| {
                     pressed_on(
                         said,
@@ -355,6 +367,13 @@ pub fn sprouts_for_the_shell(
                     let _ = told.send(Heard::Sharing(sharing));
                 });
                 return Some(json!({"sharing": sharing}));
+            }
+            if said["ask"] == void::ASK {
+                return Some(void::answer(
+                    said,
+                    asker::the_shell(stream),
+                    line.as_deref(),
+                ));
             }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
@@ -412,24 +431,28 @@ pub fn sprouts_for_the_shell(
             Some(answer)
         }),
     );
-    // Told asks the shell's systemd who the shell is, as a sprout does.
-    // An answer waits on the node up to acts.rs's PATIENCE, so queued
-    // behind the shell's other acts it could come back after the Talk lets
-    // a second go (TalkAnswers.js's SENT_STANDS_MS). A search of the
-    // mycelium's places makes a realm to find in (asks.rs), and would
-    // hold the next letter's search and a star behind it.
-    shared.slow(&[
-        "answer",
-        "feedback",
-        "search",
-        named::ASK,
-        sprout::ASK,
-        places::ASK,
-        offers::ASK,
-        starts::TOLD,
-        starts_stopped::ASK,
-    ]);
+    shared.slow(&SLOW);
 }
+
+/// The asks done off the shell's other acts, each on a thread of its
+/// own. Told asks the shell's systemd who the shell is, as a sprout
+/// does. An answer waits on the node up to acts.rs's PATIENCE, so queued
+/// behind the shell's other acts it could come back after the Talk lets
+/// a second go (TalkAnswers.js's `SENT_STANDS_MS`). A search of the
+/// mycelium's places makes a realm to find in (asks.rs), and would
+/// hold the next letter's search and a star behind it.
+const SLOW: [&str; 10] = [
+    "answer",
+    "feedback",
+    "search",
+    named::ASK,
+    sprout::ASK,
+    void::ASK,
+    places::ASK,
+    offers::ASK,
+    starts::TOLD,
+    starts_stopped::ASK,
+];
 
 #[cfg(test)]
 mod tests {

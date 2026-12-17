@@ -17,6 +17,7 @@
 .pragma library
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
+.import "MarginCatRests.js" as Rests
 .import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
 
@@ -96,8 +97,11 @@ function amid(to, from, piles) {
 // Letters out from under the bag's lip to their `places` together, two
 // pixels a frame, each stopping where it lies: the pile as it lies in
 // each frame, the last with all of them home. Backwards, into the bag.
-function spills(places) {
-    const frames = Math.ceil((Letters.UNDER - places[0]) / Mail.PUSH);
+// For as many frames as a pile that closes up a `gap` as they come
+// takes too, and never for none.
+function spills(places, gap) {
+    const frames = Math.max(1, Math.ceil(Math.max(Letters.UNDER - places[0], gap ?? 0)
+        / Mail.PUSH));
     return Array.from({ length: frames }, (_, at) => places
         .map(place => Math.max(place, Letters.UNDER - Mail.PUSH * (at + 1))));
 }
@@ -265,7 +269,7 @@ function jumps(to, steps, gaps, bears) {
                 x: from - Math.round((ground * (frame + 1)) / frames),
                 y: Math.min(Math.round(4 * high * share * (1 - share)), room + LEAPS.clear) });
         });
-        const down = Rounds.held(to, Rounds.AIRS.lands,
+        const down = Rounds.held(to, Rests.spread(to, Rounds.AIRS.lands, 1),
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
         // One drawing of its gallop's before and after, the one it was in.
         const up = run.slice(0, off);
@@ -283,7 +287,7 @@ function jumps(to, steps, gaps, bears) {
 }
 
 // It stands with its bag on and watches her go, `frames` long, its
-// tail wagging now and then so it's never a dead hold (Mail.halts).
+// tail wagging now and then so it's never a dead hold (Rests.halts).
 function watches(to, frames) {
     let left = frames;
     while (left > 0) {
@@ -292,7 +296,7 @@ function watches(to, frames) {
         Mail.show(to, still, "follows", {});
         left -= still;
         if (left >= wag) {
-            Mail.halts(to, "follows", {});
+            Rests.halts(to, "follows", {});
             left -= wag;
         }
     }
@@ -354,18 +358,48 @@ function trails(way, wait, her) {
 function runs(to, chase) {
     const begun = to.steps.length;
     const bears = to.now.held !== null;
-    if (to.now.puppy.faces > 0) {
-        Rounds.about(to);
-    }
-    const from = to.now.puppy.x;
+    const stood = Mail.copied(to.now);
     const tick = Trots.TICK * to.slow;
-    const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
-    const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
-        sits: Math.max(0, (chase.left - turned) / tick) };
-    const paced = Object.assign(Rounds.gaited(bears),
-        { starts: true, stops: true, slowdown: to.slow });
-    const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
-        Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+    // Its wait and its way, turned to her first as said: `on` the spot, or
+    // through a step, its run then whole from its first stride (Mail.TURNED).
+    const sets = on => {
+        to.steps.length = begun;
+        Object.assign(to.now, Mail.copied(stood));
+        if (stood.puppy.faces > 0) {
+            Rounds.about(to, on);
+        }
+        const from = to.now.puppy.x;
+        const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
+        const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
+            sits: Math.max(0, (chase.left - turned) / tick) };
+        const paced = Object.assign(Rounds.gaited(bears, to), { starts: true, stops: true,
+            slowdown: to.slow, turned: to.steps.length > begun && on !== Mail.TURNED.spot });
+        const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
+            Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+        return paces(from, her, hurried);
+    };
+    // Through a step where it sets off at once (Joel, 2026-12-16: "natural
+    // flow of what it does"); with her to watch first, about where it stands.
+    const swung = sets(Mail.TURNED.away);
+    const { wait, way } = Math.round(swung.wait) > 0 ? sets(Mail.TURNED.spot) : swung;
+    watches(to, Math.round(wait));
+    for (const step of to.steps.slice(begun)) {
+        step.stands.puppy.past = 1;
+    }
+    if (way.length > 0) {
+        Rounds.stood(to, Mail.OVER, -1);
+        to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
+            stands: Mail.copied(to.now), rest: false });
+    }
+    Rests.halts(to, "hails", {});
+    to.steps[to.steps.length - 1].rest = true;
+}
+
+// Its way after `her` to the bag's place `from` that far out, and the
+// frames it waits first, by the rules of runs(): `hurried` gives the
+// way that trots at her pace for so far `out` from its start and
+// gallops to so far `back` from its stop.
+function paces(from, her, hurried) {
     const trot = hurried(from, 0);
     // Set off that many frames from now: at its trot till she sits and
     // its gallop then, or, where she's far enough ahead, at its gallop
@@ -373,7 +407,7 @@ function runs(to, chase) {
     // keeps her pace behind her (trails()).
     const planned = after => {
         const late = hurried(after >= her.sits ? 0
-            : from - Trots.read(trot, (her.sits - after) * tick).x, 0);
+            : from - Trots.read(trot, (her.sits - after) * her.tick).x, 0);
         const leads = her.sits > after ? her.out * (1 - after / her.sits) : 0;
         if (after >= her.sits || from - leads <= Trots.FAR) {
             return late;
@@ -398,22 +432,13 @@ function runs(to, chase) {
         wait += more;
         way = planned(wait);
     }
-    watches(to, Math.round(wait));
-    for (const step of to.steps.slice(begun)) {
-        step.stands.puppy.past = 1;
-    }
-    if (way.length > 0) {
-        Rounds.stood(to, Mail.OVER, -1);
-        to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
-            stands: Mail.copied(to.now), rest: false });
-    }
-    Mail.halts(to, "hails", {});
-    to.steps[to.steps.length - 1].rest = true;
+    return { wait, way };
 }
 
 // Its run after her cut short where it `stands`, a drawing of its run
 // on her ground, as she changes her mind: stood there, through its
-// gather where it galloped, and its hail, where the script may stop, so
+// gather where it galloped, with no wag, since she isn't there to
+// hail, where the script may stop, so
 // it's set after her anew from where it is and never runs on, past her,
 // to a seat she isn't bound for (Joel, 2026-12-15: "follow after the
 // kitty"). It's drawn past her top's end yet, wherever that leaves it,
@@ -431,7 +456,6 @@ function stops(stands, at) {
     }
     Rounds.stood(to, x, faces);
     Mail.show(to, Mail.HELD.stands, "hails", {});
-    Mail.halts(to, "hails", {});
     to.now.puppy.past = 1;
     for (const step of to.steps) {
         step.stands.puppy.past = 1;

@@ -1,0 +1,7 @@
+{
+	"name": "AT_ONCE_MS",
+	"where": "extensions/mesh-workflow/tools/sense-cut.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "Under this long, a wait the node left unanswered is taken as refused rather than held and cut. A node that can't wait on the tray refuses in milliseconds; five seconds leaves room for a command slow to start on a busy machine. Two such refusals running, each beside a read that answers, are what send a wait to reading in the node's place."
+}

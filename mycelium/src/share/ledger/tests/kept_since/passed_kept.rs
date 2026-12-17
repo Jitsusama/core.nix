@@ -115,7 +115,7 @@ fn the_next_keep_writes_the_whole_and_keeps_the_file_of_lines_passed_over() {
         "and no more at the keep after it"
     );
     assert!(
-        lines_at(other.path()).exists(),
+        fs::symlink_metadata(lines_at(other.path())).is_ok(),
         "which begins the lines anew"
     );
 }
@@ -196,7 +196,7 @@ fn a_process_that_read_the_ledger_passes_over_a_line_added_since_that_doesnt_rea
 fn a_file_of_lines_passed_over_later_takes_the_place_of_the_one_kept() {
     let (other, ledgers, _) = with_a_line_unread(0);
     kept_notes(&ledgers, "three");
-    kept_notes(&ledgers, "four");
+    left_beside(other.path(), "four");
     let later = unread_laid(other.path());
     let third = copied(other.path());
     kept_notes(&Ledgers::in_state(third.path()), "five");
@@ -204,6 +204,40 @@ fn a_file_of_lines_passed_over_later_takes_the_place_of_the_one_kept() {
         fs::read_to_string(aside_at(third.path())).ok(),
         Some(later),
         "a quest keeps one such file, the later in the earlier's place"
+    );
+}
+
+// What is kept is the file the read passed lines of over: one put in
+// its place since, as a hand outside mycelium may, held none of them.
+#[test]
+fn lines_put_in_the_place_of_those_passed_over_are_taken_away_and_kept_by_none() {
+    let (other, ledgers, _) = with_a_line_unread(0);
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let staged = other.path().join("staged.since");
+    fs::write(&staged, "{\"follows\":0}\n").expect("another file of lines written");
+    fs::rename(staged, lines_at(other.path())).expect("put in the place of the one read");
+    let plan = "record/PLAN.md";
+    held.ledger.files.insert(plan.to_owned(), holding("new"));
+    held.keep().expect("kept");
+    drop(held);
+    assert_eq!(
+        (
+            lines_at(other.path()).exists(),
+            aside_at(other.path()).exists()
+        ),
+        (false, false),
+        "no lines stand beside the whole just written, and no file is kept as passed over"
+    );
+    assert_eq!(
+        crate::lines::said_holding(QUEST),
+        Vec::<String>::new(),
+        "of which the log is told nothing"
+    );
+    let anew = on_disk(other.path(), QUEST);
+    assert_eq!(
+        (anew.files.get(NOTES), anew.files.get(plan)),
+        (Some(&holding("two")), Some(&holding("new"))),
+        "and the whole holds what was read and what was kept"
     );
 }
 

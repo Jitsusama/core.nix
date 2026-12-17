@@ -204,7 +204,8 @@ would miss what another binds over it.
   pi, such as the mycelium node's `runs` prefix: the agent fence, or
   the strict profile inside the fence's bubblewrap root, refusing a
   folder whose writes would reach what runs outside
-  (`scripts/pi-fence.ts`). On a Mac it runs the command under
+  (`scripts/pi-fence.ts`). Its strict run tells what it starts that
+  it is strict, so a pi inside fences each command once more. On a Mac it runs the command under
   sandbox-exec instead.
 - **`fence-child.ts`**: pi-fence's run of that command, in a group
   of its own that ends with pi-fence however pi-fence ends, a caller's
@@ -306,6 +307,16 @@ would miss what another binds over it.
   alone keeps none of it; a home reached through a link has no pins
   above one inside it; and it is this pi's config home that is
   kept, not one another pi was started with.
+- **`fence-home-clones.ts`**: the clones programs keep in the home
+  folder's state and data (`~/.local/state`, `~/.local/share`), found
+  by a walk three levels down each time a fence is laid, whose
+  settings, hooks and `info` the fence keeps read-only to commands and
+  to pi's file tools, the tree and what a commit writes left writable:
+  a unit of the person's runs git there later, outside every fence. A
+  process keeps what it read of a folder until the folder's change
+  time moves. Its head says what the walk doesn't close: a clone
+  deeper or made later, a name not yet in a clone, and a `commondir`
+  written into its git folder.
 - **`fence-repository-homes.ts`**: the folders outside the home folder
   the person's settings name in `sections.fence.repositoryHomes`, read
   from the settings file in the home folder whenever it changes, which
@@ -339,7 +350,8 @@ would miss what another binds over it.
   empty file in its place otherwise, so a fenced writer writes no quest.
 - **`fence-quest-temp.ts`**: the session's own quest's `TMPDIR` link,
   made alone in the emptied runtime folder, and a path through it read
-  as the scratch it leads to when pi's file tools write.
+  as the scratch it leads to when pi's file tools write, or as the
+  quest's temporary folder where those lie apart from the scratches.
 - **`fence-ssh.ts`**: the copy of the system's SSH settings the fence
   binds over them, each included file written in, since ssh inside
   refuses root's files as nobody's.

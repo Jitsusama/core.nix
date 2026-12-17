@@ -467,14 +467,72 @@ fn socket(run: &std::path::Path) -> PathBuf {
 /// Asks a running slack-unreads one thing over its socket, and what it
 /// answered.
 fn asked(run: &std::path::Path, ask: &serde_json::Value) -> serde_json::Value {
-    let mut stream = std::os::unix::net::UnixStream::connect(socket(run)).unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
+    let mut stream = reached(run);
     writeln!(stream, "{ask}").unwrap();
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line).unwrap();
     serde_json::from_str(&line).unwrap()
+}
+
+/// A connection to the socket a slack-unreads in `run` answers on, which
+/// gives up on an answer after ten seconds. A socket's name is there a
+/// moment before anything listens on it, since a name is given and then
+/// listened on, so a case that asks as soon as it sees the name is
+/// refused now and then on a busy builder. A refusal is tried again, for
+/// as long as `until` waits; anything else wrong fails at once.
+fn reached(run: &std::path::Path) -> std::os::unix::net::UnixStream {
+    let waited = test_pace::Timed::start();
+    loop {
+        match std::os::unix::net::UnixStream::connect(socket(run)) {
+            Ok(stream) => {
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(10)))
+                    .unwrap();
+                return stream;
+            }
+            Err(why) => assert!(
+                why.kind() == std::io::ErrorKind::ConnectionRefused
+                    && waited.within(Duration::from_secs(10)),
+                "nothing took a connection to the socket: {why} ({})",
+                waited.said(Duration::from_secs(10))
+            ),
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+#[test]
+fn a_socket_named_before_anything_listens_on_it_is_reached_once_something_does() {
+    // A name nothing listens on, as a daemon's is between naming its
+    // socket and listening: what a listener that has gone leaves behind.
+    let run = std::env::temp_dir().join(format!("slack-people-named-{}", std::process::id()));
+    let name = socket(&run);
+    std::fs::create_dir_all(name.parent().unwrap()).unwrap();
+    let _ = std::fs::remove_file(&name);
+    drop(std::os::unix::net::UnixListener::bind(&name).unwrap());
+    let refused = std::os::unix::net::UnixStream::connect(&name).unwrap_err();
+    assert_eq!(
+        refused.kind(),
+        std::io::ErrorKind::ConnectionRefused,
+        "the control: a name nothing listens on refuses"
+    );
+    let listening = thread::spawn({
+        let name = name.clone();
+        move || {
+            // Long enough that the case asks while the name still
+            // refuses, several times over at its twenty milliseconds.
+            thread::sleep(Duration::from_millis(100));
+            std::fs::remove_file(&name).unwrap();
+            let listener = std::os::unix::net::UnixListener::bind(&name).unwrap();
+            let (mut taken, _) = listener.accept().unwrap();
+            writeln!(taken, "here").unwrap();
+        }
+    });
+    let mut said = String::new();
+    BufReader::new(reached(&run)).read_line(&mut said).unwrap();
+    assert_eq!(said, "here\n", "what listens in the end is what's reached");
+    listening.join().unwrap();
+    std::fs::remove_dir_all(name.parent().unwrap()).unwrap();
 }
 
 /// Waits until `held` holds, failing with `what` after the ten seconds

@@ -275,7 +275,7 @@ fn a_quest_that_keeps_its_documents_home_is_reached_only_as_given() {
     quest(&places, BELOW, Some(HOME));
     assert!(
         reached(GIVEN),
-        "a quest given keeps its documents home and is reached: the share sends its record"
+        "a hypha given keeps its documents home and is reached: the share sends its record"
     );
     assert!(
         reached(UNDER) && !reached(HOME),
@@ -428,7 +428,7 @@ async fn a_view_too_long_to_write_crosses_as_no_record() {
     );
     assert_eq!(
         next(&mut answers).await,
-        Err("the quest's view is past what a link answers in one line".to_owned()),
+        Err("the hypha's view is past what a link answers in one line".to_owned()),
         "a view past the most is refused whole"
     );
     let line = format!(
@@ -442,7 +442,7 @@ async fn a_view_too_long_to_write_crosses_as_no_record() {
 /// What skiff's link refuses its node's answer to a view's word with
 /// where that is no view: in words that send nobody to ask again, since
 /// no second ask mends a node's build (our council 000102).
-const NO_VIEW: &str = "skiff's node gave no view of the quest, as one of a build from before \
+const NO_VIEW: &str = "skiff's node gave no view of the hypha, as one of a build from before \
                        the view gives none";
 
 // Joel, 6 December: "we ultimately need to have a way for any cell to

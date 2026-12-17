@@ -28,7 +28,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::door::{self, heavy};
+use crate::door::{self, Evaluator, heavy};
 
 /// One process as the door weighs it: its pid, its start in ticks since
 /// boot, its command line's words joined by spaces, and its cgroup.
@@ -42,7 +42,8 @@ pub struct Known {
 
 impl Known {
     /// The processes `found` by the walk, each with its cgroup, as the door
-    /// weighs them at `uptime`. `start` reads a process's start and `words`
+    /// weighs them at `uptime` on a machine that names `evaluators` of its
+    /// own. `start` reads a process's start and `words`
     /// its command line; either gives none for a process gone since the
     /// walk, which is left out when it had to be read. What isn't found is
     /// forgotten.
@@ -50,6 +51,7 @@ impl Known {
         &mut self,
         found: Vec<(u32, PathBuf)>,
         uptime: u64,
+        evaluators: &[Evaluator],
         mut start: impl FnMut(u32) -> Option<u64>,
         mut words: impl FnMut(u32) -> Option<String>,
     ) -> Vec<Seen> {
@@ -67,7 +69,9 @@ impl Known {
                 continue;
             };
             let read = match self.last.remove(&pid) {
-                Some((_, said)) if !door::young(uptime, began) && !weighs_heavy(&said) => {
+                Some((_, said))
+                    if !door::young(uptime, began) && !weighs_heavy(&said, evaluators) =>
+                {
                     Some(said)
                 }
                 _ => words(pid),
@@ -83,9 +87,10 @@ impl Known {
     }
 }
 
-/// Whether a command line, its words joined by spaces, is heavy work.
-fn weighs_heavy(said: &str) -> bool {
-    heavy(&said.split_whitespace().collect::<Vec<_>>())
+/// Whether a command line, its words joined by spaces, is heavy work on a
+/// machine that names `evaluators` of its own.
+fn weighs_heavy(said: &str, evaluators: &[Evaluator]) -> bool {
+    heavy(&said.split_whitespace().collect::<Vec<_>>(), evaluators)
 }
 
 #[cfg(test)]
@@ -115,6 +120,7 @@ mod tests {
                 .map(|pid| (*pid, scope("work-1.scope")))
                 .collect(),
             uptime,
+            &[],
             |pid| {
                 starts.borrow_mut().push(pid);
                 Some(began)
@@ -183,17 +189,52 @@ mod tests {
     }
 
     #[test]
+    fn an_old_command_of_the_machines_own_evaluator_is_read_again() {
+        let told = [Evaluator::told("dex=eval").expect("an evaluator")];
+        let look = |known: &mut Known, evaluators: &[Evaluator], said: &str| {
+            let mut read = false;
+            let seen = known.look(
+                vec![(7, scope("work-1.scope"))],
+                10_000,
+                evaluators,
+                |_| Some(100),
+                |_| {
+                    read = true;
+                    Some(said.to_owned())
+                },
+            );
+            (seen[0].2.clone(), read)
+        };
+        let mut known = Known::default();
+        look(&mut known, &told, "dex eval //banks/x");
+        assert_eq!(
+            look(&mut known, &told, "bash"),
+            ("bash".to_owned(), true),
+            "an evaluator the machine names was kept as last read"
+        );
+        let mut known = Known::default();
+        look(&mut known, &[], "dex eval //banks/x");
+        assert_eq!(
+            look(&mut known, &[], "bash"),
+            ("dex eval //banks/x".to_owned(), false),
+            "a program no machine names was read again as heavy work is"
+        );
+    }
+
+    #[test]
     fn each_pid_keeps_its_own_start_and_command() {
         let mut known = Known::default();
         let first = known.look(
             vec![(7, scope("a.scope")), (8, scope("b.scope"))],
             10_000,
+            &[],
             |pid| Some(u64::from(pid) * 10),
             |pid| Some(format!("sleep {pid}")),
         );
         let again = known.look(
             vec![(8, scope("b.scope")), (7, scope("a.scope"))],
             10_100,
+            &[],
             |_| None,
             |_| None,
         );
@@ -219,6 +260,7 @@ mod tests {
         let seen = known.look(
             vec![(7, scope("a.scope")), (7, scope("b.scope"))],
             10_000,
+            &[],
             |_| Some(100),
             |_| Some("sleep 9".to_owned()),
         );
@@ -229,7 +271,13 @@ mod tests {
     fn a_process_seen_again_keeps_the_cgroup_the_walk_found_it_in() {
         let mut known = Known::default();
         look(&mut known, &[7], 10_000, 100, "sleep 9");
-        let seen = known.look(vec![(7, scope("work-2.scope"))], 10_100, |_| None, |_| None);
+        let seen = known.look(
+            vec![(7, scope("work-2.scope"))],
+            10_100,
+            &[],
+            |_| None,
+            |_| None,
+        );
         assert_eq!(
             seen,
             vec![(7, 100, "sleep 9".to_owned(), scope("work-2.scope"))]
@@ -239,11 +287,18 @@ mod tests {
     #[test]
     fn a_process_gone_between_the_walk_and_its_reads_is_left_out() {
         let mut known = Known::default();
-        let seen = known.look(vec![(7, scope("work-1.scope"))], 10_000, |_| None, |_| None);
+        let seen = known.look(
+            vec![(7, scope("work-1.scope"))],
+            10_000,
+            &[],
+            |_| None,
+            |_| None,
+        );
         assert_eq!(seen, Vec::<Seen>::new());
         let seen = known.look(
             vec![(8, scope("work-1.scope"))],
             10_000,
+            &[],
             |_| Some(100),
             |_| None,
         );

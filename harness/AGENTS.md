@@ -34,8 +34,8 @@ a rule covers.
 - `scripts/`: programs run by hand, by `pnpm`, by a user
   service or by the machine: the load check, the sensors, the
   launcher's restore file, `pi-carry`, which mycelium runs to
-  carry a quest to another machine, `pi-room-ask`, which it
-  runs to file a secret ask a session on another machine sent,
+  carry a quest to another machine, `pi-machine-ask`, which it
+  runs to file a secret ask another machine's session sent,
   `pi-recall`, which it runs to answer what sessions on its
   machine wrote,
   `pi-record`, which says a session's record as data, a line
@@ -175,7 +175,7 @@ that taught it, is in [`docs/architecture.md`](./docs/architecture.md).
 ## Commands
 
 ```sh
-pnpm check           # lint, typecheck, knip, the tests a change touches (browser too), load check
+pnpm check           # lint, typecheck, knip, a change's tests (browser too), tests/package, load check
 pnpm lint:fix        # auto-fix, then verify
 pnpm lint            # no errors and no warnings, before committing
 pnpm typecheck       # tsc over the whole project, which reports nothing
@@ -199,7 +199,8 @@ Always run `lint:fix` first: Biome's fixes are safe here. Fix the
 code to satisfy the linter rather than suppressing a rule, and fix
 a failing type on the spot rather than excluding its file. There
 is no CI: `pnpm check` runs before merging, on a cloud room, and
-runs only the tests the change touches beside origin's main; run
+runs `tests/package` and the tests the change touches beside
+origin's main; run
 `pnpm test` as well for a change that crosses many modules. The
 load check installs production dependencies only, as pi does from
 git.
@@ -234,9 +235,9 @@ a post in the person's name tells or asks its holder first:
 How this repository holds the `repo-quality-standard` skill's
 rules, and where it doesn't yet.
 
-- **Gate:** `pnpm check`. It runs only the tests a change's
-  imports reach, the browser lane's among them, which need a
-  Chrome.
+- **Gate:** `pnpm check`. It runs `tests/package` and the tests
+  a change's imports reach, the browser lane's among them, which
+  need a Chrome.
 - **Linters:** Biome with every rule on over every `.ts` and
   `.mjs`; `biome.jsonc` turns off by name, each with its reason,
   the rules that don't fit, and the framework domains. `tsc` runs

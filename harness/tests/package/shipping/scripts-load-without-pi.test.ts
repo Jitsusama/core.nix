@@ -92,6 +92,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-fence.ts": () => import("../../../scripts/pi-fence.ts"),
 	"scripts/pi-here.ts": () => import("../../../scripts/pi-here.ts"),
 	"scripts/pi-host.mjs": () => import("../../../scripts/pi-host.mjs"),
+	"scripts/pi-machine-ask.ts": () =>
+		import("../../../scripts/pi-machine-ask.ts"),
 	"scripts/pi-recall.ts": () => import("../../../scripts/pi-recall.ts"),
 	"scripts/pi-record.ts": () => import("../../../scripts/pi-record.ts"),
 	"scripts/pi-room-ask.ts": () => import("../../../scripts/pi-room-ask.ts"),
@@ -107,6 +109,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/runs-counted.ts": () => import("../../../scripts/runs-counted.ts"),
 	"scripts/runs-refused-there.ts": () =>
 		import("../../../scripts/runs-refused-there.ts"),
+	"scripts/shed-ledger.ts": () => import("../../../scripts/shed-ledger.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/splits-on-sign.ts": () =>
 		import("../../../scripts/splits-on-sign.ts"),
@@ -116,6 +119,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ts-import-specifiers.ts": () =>
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
+	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
 	"scripts/what-left.ts": () => import("../../../scripts/what-left.ts"),
@@ -144,6 +148,7 @@ const STARTED_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../lib/subagent/runpi/supervisor.mjs"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/host-join.ts": () => import("../../../scripts/host-join.ts"),
+	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-fence.ts": () => import("../../../scripts/pi-fence.ts"),
 };
 

@@ -1,18 +1,21 @@
 /**
  * Which tree a `work` call means: one the broker holds, named by its key
  * or path, or one something else holds, such as a quest, found by a path
- * inside it.
+ * inside it; and, for a call that names none, which worktrees are its
+ * session's own.
  */
 
 import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, sep } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { HeldTree } from "../../../lib/core/work/broker.ts";
+import type { HeldTree, TreeBroker } from "../../../lib/core/work/broker.ts";
 import {
 	type TreeClaims,
 	WORK_TREE_CLAIMS,
 } from "../../../lib/core/work/events.ts";
+import { real } from "../../../lib/internal/sandbox/tree-git.ts";
+import { CARRIED } from "../../../lib/internal/work-records.ts";
 
 /**
  * A name with home written out where it was written short, as a
@@ -53,6 +56,84 @@ export function heldByName(held: readonly HeldTree[], name: string) {
 	const folder = folderOf(path);
 	if (folder === undefined) return undefined;
 	return held.find((h) => folderOf(h.path) === folder);
+}
+
+/**
+ * Whether any record filed of the folder at `path` is a carry's,
+ * by the path as followed, which is the path as written where it
+ * can't be. Asked for the branch a
+ * carried tree stands on among its own trees, the tool hands the
+ * folder over as already cut and files it under its own key, and a
+ * release by that key would take the folder and every record of it.
+ */
+export function carriedThere(broker: Pick<TreeBroker, "filed">, path: string) {
+	const folder = real(path);
+	return broker
+		.filed()
+		.some((one) => one.providerId === CARRIED && real(one.path) === folder);
+}
+
+/**
+ * The worktrees among `held` a call that names no tree may mean: those
+ * this session asked for itself, cut or taken up, and those whose
+ * records name it, as a session a pi host resumed after a restart
+ * holds its own. A plain pi resumed in a new process is named on none
+ * of its records, so it names its tree, as a listing marks it an
+ * earlier session's.
+ *
+ * The broker lists every tree the machine's records hold, since a tree
+ * outlives the session that cut it, and on a machine many sessions
+ * share that was 99 for a session that had cut one, so no call there
+ * could leave its tree out (five sessions in the day to 17 December).
+ *
+ * None of the rest is acted on unnamed. A snapshot is read and shared,
+ * and pinning one says nothing of where the session commits. A tree a
+ * carry made may be the person's own checkout, and its record is
+ * believed as said. Another session's worktree holds work this one
+ * knows nothing of. A hypha's trees are not the broker's at all, and
+ * extending a hypha takes none of them up here: it lists every tree it
+ * ever cut, and several sessions extend one hypha at once, so it says
+ * nothing of which tree this session works in.
+ *
+ * A plain pi runs one conversation after another in one process, and
+ * a record names the process: a tree whose rows say which conversation
+ * each ran, and none of them `session`, is another conversation's
+ * until this one asks for it or lists it.
+ */
+export async function ownWorktrees(
+	broker: Pick<TreeBroker, "heldHere" | "filed">,
+	held: readonly HeldTree[],
+	session: string | undefined,
+): Promise<HeldTree[]> {
+	const worktrees = held.filter(
+		(one) =>
+			!one.identity.shareable &&
+			one.arrived === undefined &&
+			!ranForAnother(one, session),
+	);
+	const ours = await broker.heldHere(worktrees);
+	return worktrees.filter(
+		(one) => ours.has(one.path) && !carriedThere(broker, one.path),
+	);
+}
+
+/**
+ * Whether a tree's record says which conversation its plain pi rows
+ * ran, and names `session` on none of its rows: neither as the one a
+ * plain pi ran nor as a host's conversation, which its row names
+ * outright. A record that says of no row what it ran is judged by its
+ * process alone, as before.
+ */
+function ranForAnother(tree: HeldTree, session: string | undefined): boolean {
+	const owners: unknown = tree.owners;
+	if (session === undefined || !Array.isArray(owners)) return false;
+	const rows: { ran?: unknown; session?: unknown }[] = owners.filter(
+		(row) => typeof row === "object" && row !== null,
+	);
+	return (
+		rows.some((row) => typeof row.ran === "string") &&
+		!rows.some((row) => row.ran === session || row.session === session)
+	);
 }
 
 /** Who a tree another holder claims was cut by, as far as this tool knows. */

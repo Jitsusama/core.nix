@@ -2,9 +2,10 @@
   the notices daemon judges each notice arriving by its sender's level and Quiet, keeps a thousand
   with none waiting dropped, tells a watch each as one record, says an act on the bus with the
   token first, never takes the name from another server, and keeps its history and ids over a
-  restart; each notice's rows list its card's acts in its order, in three places each worded for
-  its list, signed as the desktop knows its sender; and a notice read where it came from closes,
-  saying where it was read, while one read here stays open; and one from a conversation with one
+  restart, a history set aside giving none of its ids again; each notice's rows list its card's
+  acts in its order, in three places each worded for its list, signed as the desktop knows its
+  sender; and a notice read where it came from closes, saying where it was read, while one read
+  here stays open; and one from a conversation with one
   open takes its place, folding it, read, and saying how many came in all; and a chat
   program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
   known, a reply in a thread he follows being kept and counted the same with no sound; and one
@@ -18,7 +19,12 @@
   meeting's needing him only where the calendar's says he's in it with others and it has begun,
   and chiming then where its card would show, as a reminder still open does once said again in
   place at its start, one that came held too, a start chiming once however often it's said
-  again within ten minutes, while no other sender's said in place is judged again, the
+  again within ten minutes, a critical one that says the machine is about to stop chiming
+  where its card would show too, as it comes or as it turns critical in place, raised then
+  by the daemon, its sender held to one knock a turn however it's said, the turn ending only
+  as the sender says less, takes its notice back or says nothing for an hour and never as
+  Joel puts its card away, one begun inside ten minutes of the last knock or kept from the
+  screen staying silent, while no other sender's said in place is judged again, the
   heaviest of those a conversation's notice took the place of unread; and his names and the
   channels that tell him every message are what the program's daemon read that he set there,
   beside what the machine gives, a direct message from a bot that daemon learned being one

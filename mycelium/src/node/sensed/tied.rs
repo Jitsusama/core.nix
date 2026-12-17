@@ -33,8 +33,11 @@
 //! ([`Tied::fed_of`]) is the day's and not only this run's: a count
 //! that began again at each start could be read whole on no day a
 //! machine was updated. The file is written as a feeding counts and
-//! once a [`MINUTE`] at the most, at a find, so a node that stops
-//! within a minute of its last write loses what it counted since.
+//! once a [`MINUTE`] at the most, at a find, and as the node stops,
+//! whatever the minute ([`Tied::kept_as_it_stops`]): a machine's node
+//! stops at each update of the machine, and the day's count would
+//! read short by what was fed in each such minute. A node that falls
+//! over loses what it counted since its last write.
 //!
 //! A cell is held by the address it senses by and named as its ties
 //! name it only when the records are made, so a cell that comes to go
@@ -262,6 +265,15 @@ impl Tied {
                 )
             }),
         }
+    }
+
+    /// Keeps the day's feedings as the node stops at `now`, where one
+    /// counted since they last were, however lately that was; the
+    /// line to say as [`Self::kept`] gives it.
+    pub(in crate::node) fn kept_as_it_stops(&self, now: i64) -> Option<String> {
+        // With no last keeping to count a minute from, one is due.
+        self.lock().kept = None;
+        self.kept(now)
     }
 
     /// Whether this node keeps the day's feedings and they are to be

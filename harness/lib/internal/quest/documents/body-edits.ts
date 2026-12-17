@@ -400,10 +400,11 @@ export function linesHolding(body: string, query: string): FoundLine[] {
 }
 
 /**
- * What a search asks for: the words as written, or each side of a `|`
- * when every side holds something, so a table's `| H17 |` stays itself.
+ * What a search asks for, in lower case: the words as written, or each
+ * side of a `|` when every side holds something, so a table's `| H17 |`
+ * stays itself. None for a search that asks for nothing.
  */
-function alternativesOf(query: string): string[] {
+export function alternativesOf(query: string): string[] {
 	const whole = query.trim().replace(/\\\|/g, "|").toLowerCase();
 	if (!whole) return [];
 	const sides = whole.split("|").map((one) => one.trim());
@@ -435,6 +436,16 @@ const README_SECTIONS: readonly {
 	{ heading: "🏆 Outcomes", optional: true },
 	{ heading: "🏰 Context", optional: true },
 ];
+
+/**
+ * The headings a README may gain, as words: the format's optional
+ * sections, which the tool's declaration and its refusal both name.
+ */
+export const README_GAINS: string = README_SECTIONS.filter(
+	(one) => one.optional,
+)
+	.map((one) => headingWords(one.heading).replace(/^./, (c) => c.toUpperCase()))
+	.join(", ");
 
 /**
  * What to do with a heading the document does not have: refuse it,
@@ -525,13 +536,7 @@ export function replaceSection(
 	if (target === undefined) {
 		const known = headings.map((h) => h.text).join(", ");
 		const addable =
-			missing === "readme"
-				? ` A README gains only ${README_SECTIONS.filter((one) => one.optional)
-						.map((one) =>
-							headingWords(one.heading).replace(/^./, (c) => c.toUpperCase()),
-						)
-						.join(", ")}.`
-				: "";
+			missing === "readme" ? ` A README gains only ${README_GAINS}.` : "";
 		return {
 			ok: false,
 			reason: `No section is headed "${heading.trim()}".${known ? ` The sections are: ${known}.` : ""}${addable}`,

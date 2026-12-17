@@ -15,3 +15,7 @@ own, so that what it proves holds for a process, not a function:
   holds, so `tests/scripts/lay-cost.test.ts` and
   `tests/lib/internal/cache/restart-probe.test.ts` hold what is done
   around a pi without loading one.
+- `sudo-road.mts`: loaded ahead of `scripts/pi-fence.ts`, it answers the
+  script's census with whether sudo's road out of the fence stands as
+  the test laid it, so `tests/scripts/pi-fence.test.ts` reads the same
+  on a machine whose image has the road and on one without.

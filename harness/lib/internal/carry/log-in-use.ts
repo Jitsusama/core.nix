@@ -66,13 +66,12 @@
  * its log by path as a park does and is asked after by nothing here.
  */
 
-import { readFileSync, type Stats, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { oneLine } from "../../mesh/one-line.ts";
 import { currentBootToken } from "../boot-token.ts";
 import { isGone } from "../files/errno.ts";
-import { machineBooted } from "../machine/booted.ts";
 import { pidNamespaceHere } from "../process/pid-namespace.ts";
 import {
 	localProcessDeps,
@@ -89,7 +88,7 @@ import {
 	rostersRead,
 	unreadRostersSaid,
 } from "../session/host-holds.ts";
-import { parkedPath } from "../session/park.ts";
+import { madeIn, parkedPath } from "../session/park-marker.ts";
 import { messageOf } from "./message.ts";
 
 /** How a session's standing here is asked after; a test says otherwise. */
@@ -212,21 +211,20 @@ function heldHere(session: string, asking: AskingHere): LogHeld | undefined {
 /**
  * Whether `session` is held parked here, as its marker from this boot
  * says, or why its marker couldn't be looked at: one that is there and
- * can't be read may be a park, where one that isn't there is none. The
- * marker is looked at once: looked at twice, one written between the
- * two looks would read as there and of no boot.
+ * can't be looked at may be a park, where one that isn't there is none.
+ * Whether it is there is asked once: asked twice, one written between
+ * the two would read as there and of no boot.
  */
 function parkedHere(session: string): boolean | string {
-	let marker: Stats;
 	try {
-		marker = statSync(parkedPath(session));
+		// Made in another boot, by the token it names or, naming none, by
+		// its time, it is no holder of this boot's; a marker whose boot
+		// the machine can't judge now counts, as every marker did where
+		// the machine wouldn't say when it booted.
+		return (madeIn(parkedPath(session)) ?? "another") !== "another";
 	} catch (error) {
-		return isGone(error) ? false : messageOf(error);
+		return messageOf(error);
 	}
-	// Written before this boot, it is no holder of this boot's; a
-	// machine that won't say when it booted counts every marker.
-	const booted = machineBooted();
-	return booted === undefined || marker.mtimeMs >= booted;
 }
 
 /**

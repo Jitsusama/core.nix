@@ -26,6 +26,16 @@
 //! a look finds, which a look puts in place whole. What a look finds
 //! of a session stands over it.
 //!
+//! A session knows what no node reads of it, as a question nobody
+//! answered, and says so in its own presence
+//! ([`Stuck::by_session`]). Each judgement of the sessions reads
+//! that word of every living session of this machine, and the node
+//! says it in the session's record and to its store as it says what
+//! it finds itself, where it finds nothing of the session: its own
+//! finding stands over the session's word. A word said again with
+//! only its moment moved stands as it was held, since a session at
+//! rest says its word again after each run.
+//!
 //! What this node finds is said to its store as well
 //! ([`Store::say_stuck`]), as the session's record says it, at each
 //! look and each judgement, so whoever reads the store's reading
@@ -65,6 +75,11 @@ pub(super) struct Book {
     /// What the reading last judged held said of each session
     /// another machine runs.
     heard: Mutex<Said>,
+    /// What each living session of this machine says of itself in
+    /// its presence, by id, as the reading last judged held it; a
+    /// word said again for the same cause on the same line as it
+    /// was first held.
+    own: Mutex<HashMap<String, Stuck>>,
 }
 
 impl Book {
@@ -84,14 +99,49 @@ impl Book {
     /// What the last look found of `session`, where that holds of it
     /// as it stands now: one found gone that has said anything since,
     /// or runs again, is stuck no more, whatever the book keeps until
-    /// the next look.
+    /// the next look. Where this node finds nothing of it, what the
+    /// session says of itself.
     pub(super) fn of(&self, session: &Session) -> Option<Stuck> {
         let kept = self.found.lock().unwrap_or_else(PoisonError::into_inner);
         let found = (kept.get(&session.id))
             .filter(|stuck| stuck.why != Why::Gone || went_unsaid(session))
             .cloned();
         drop(kept);
-        found.or_else(|| self.unpresenting().get(&session.id).cloned())
+        found
+            .or_else(|| self.unpresenting().get(&session.id).cloned())
+            .or_else(|| self.own().get(&session.id).cloned())
+    }
+
+    /// What each living session of this machine says of itself, by
+    /// id.
+    fn own(&self) -> MutexGuard<'_, HashMap<String, Stuck>> {
+        self.own.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps what `reading` holds each living session of this
+    /// machine saying of itself ([`Stuck::by_session`]), in place of
+    /// what the reading before held, and answers whether the two
+    /// differ, with the sessions that said a word before and say
+    /// none now. A word said again for the cause and on the line it
+    /// is held with stands as held, its moment with it, so a moment
+    /// that moves alone moves nothing.
+    fn hear_own(&self, reading: &Reading) -> (bool, Vec<String>) {
+        let mut kept = self.own();
+        let says = |presence: &Presence| {
+            if presence.elsewhere.is_some() || !presence.lives {
+                return None;
+            }
+            let said = Stuck::by_session(presence.body.get("stuck")?)?;
+            let held = (kept.get(&presence.session))
+                .filter(|held| held.why == said.why && held.of == said.of);
+            Some((presence.session.clone(), held.cloned().unwrap_or(said)))
+        };
+        let now: HashMap<String, Stuck> = reading.presences.iter().filter_map(says).collect();
+        let left = kept.keys().filter(|id| !now.contains_key(*id));
+        let left: Vec<String> = left.cloned().collect();
+        let moved = *kept != now;
+        *kept = now;
+        (moved, left)
     }
 
     /// Those the judge says are not presenting now, by id.
@@ -201,10 +251,7 @@ impl<S: Store> Shared<S> {
         let mut found = self.went_unsaid(sessions, now);
         found.extend(self.carries_stuck(now));
         let (moved, left) = self.stuck.keep(found);
-        for session in left {
-            self.store.say_stuck(&session, None);
-        }
-        self.say_stuck(|| sessions.to_vec());
+        self.say_stuck(&left, || sessions.to_vec());
         if moved {
             self.said.sessions_moved();
         }
@@ -212,25 +259,43 @@ impl<S: Store> Shared<S> {
 
     /// Takes what `reading`, just judged, tells the node of every
     /// session at once: whether it held them all, which the record of
-    /// every end heeds; what it holds said of sessions stuck, telling
-    /// the watches of the sessions where that moved; and that the
-    /// store be told this node's own word of each as it stands by
-    /// this judgement. `sessions` are the sessions it judged, asked
-    /// for only where this node finds one stuck.
+    /// every end heeds; what it holds said of sessions stuck, by
+    /// another machine's node and by this machine's sessions of
+    /// themselves, telling the watches of the sessions where either
+    /// moved; and that the store be told this node's own word of
+    /// each as it stands by this judgement. `sessions` are the
+    /// sessions it judged, asked for only where this node finds one
+    /// stuck.
     pub(super) fn heard_judged(&self, reading: &Reading, sessions: impl FnOnce() -> Vec<Session>) {
         self.ends.heard(reading.whole && !reading.left_out);
-        if self.stuck.hear(reading) {
+        let (said, unsaid) = self.stuck.hear_own(reading);
+        if self.stuck.hear(reading) || said {
             self.said.sessions_moved();
         }
-        self.say_stuck(sessions);
+        self.say_stuck(&unsaid, sessions);
     }
 
-    /// Says to the store what this node finds each session stuck on,
-    /// as its record says it now ([`Book::of`]): none of one found
-    /// gone that runs again, though the book keeps it until the next
-    /// look. The store tells nothing where the word stands as said.
-    fn say_stuck(&self, sessions: impl FnOnce() -> Vec<Session>) {
+    /// Says to the store what each session is stuck on as its record
+    /// says it now ([`Book::of`]): what a session says of itself
+    /// where this node finds nothing of it, and what this node finds,
+    /// none of one found gone that runs again, though the book keeps
+    /// it until the next look. Each of `unsaid`, said so before, is
+    /// said so no more where neither says anything of it now. The
+    /// store tells nothing where the word stands as said.
+    fn say_stuck(&self, unsaid: &[String], sessions: impl FnOnce() -> Vec<Session>) {
         let found = self.stuck.found();
+        let finds = |id: &String| found.iter().any(|(found, _)| found == id);
+        let own = self.stuck.own().clone();
+        for session in unsaid {
+            if !finds(session) && !own.contains_key(session) {
+                self.store.say_stuck(session, None);
+            }
+        }
+        for (session, stuck) in &own {
+            if !finds(session) {
+                self.store.say_stuck(session, Some(&json_of(stuck)));
+            }
+        }
         if found.is_empty() {
             return;
         }
@@ -249,7 +314,9 @@ impl<S: Store> Shared<S> {
     /// not presenting, as the judge of a worker's connections found
     /// it now, or with none that it says so no more; and tells the
     /// watches of the sessions where that moved. What a look found
-    /// of the session stands over it, in its record and in the store.
+    /// of the session stands over it, in its record and in the store,
+    /// and a word taken back gives way to what the session says of
+    /// itself.
     pub(super) fn says_not_presenting(&self, session: &str, stuck: Option<Stuck>) {
         let said = stuck.as_ref().map(json_of);
         let (moved, over) = self.stuck.judged(session, stuck);
@@ -257,6 +324,7 @@ impl<S: Store> Shared<S> {
             return;
         }
         if !over {
+            let said = said.or_else(|| self.stuck.own().get(session).map(json_of));
             self.store.say_stuck(session, said.as_ref());
         }
         self.said.sessions_moved();
@@ -333,7 +401,7 @@ impl<S: Store> Shared<S> {
         // Newest first as read, so the newer of two is laid last.
         let mut carries = self.carries_here(shown_since());
         carries.reverse();
-        let sightings = self.sightings();
+        let sightings = self.sightings_for(&carries);
         carries
             .into_iter()
             .filter_map(|carry| {

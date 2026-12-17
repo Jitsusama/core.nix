@@ -12,15 +12,15 @@
 //! book, and the owner the start named), so that node says so.
 //!
 //! Each minute the node looks at every session its book names a starter
-//! or an owner for. One idle past [`IDLE_AFTER`], waiting on nothing its
-//! person must answer, is told once to each of those cells running on
-//! this machine: one finding a cell, listing each such lane with its held
-//! id and the words that end it. A lane is told again only once it has
-//! run a turn and gone idle afresh, since its stretch is keyed by when
-//! its last turn ended, or once a day while it stays idle. What was told
-//! is kept in a file of its realm's own beside the node's book of
-//! starts ([`Told`]), so a node started again, as each take of one
-//! starts it, tells nothing twice.
+//! or an owner for. One idle past [`IDLE_AFTER`] long enough to outlast
+//! a park ([`outlasts`]), waiting on nothing its person must answer, is
+//! told once to each of those cells running on this machine: one finding
+//! a cell, listing each such lane with its held id and the words that
+//! end it. A lane is told again only once it has run a turn and gone
+//! idle afresh, since its stretch is keyed by when its last turn ended,
+//! or once a day while it stays idle. What was told is kept in a file of
+//! its realm's own beside the node's book of starts ([`Told`]), so a
+//! node started again, as each take of one starts it, tells nothing twice.
 //!
 //! A lane waiting on a command of its own isn't idle but at work: on
 //! 3 Dec 2026 a watch out for five hours was told as idle, its owner
@@ -65,12 +65,14 @@ use serde_json::Value;
 use crate::forage;
 use crate::record::{Session, State};
 
+mod outlasts;
+
 /// How the harness opens the subject of the lease it claims for each
 /// background command a session hands off, given up as the command ends.
 const BACKGROUND: &str = "background ";
 
-/// How long a lane sits idle before its cells are told: half an hour, the
-/// mark past which hubs treat a quiet lane as stalled.
+/// The mark past which hubs treat a quiet lane as stalled, half an hour:
+/// its cells are told once it holds its process past it ([`outlasts`]).
 pub const IDLE_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);
 
 /// How long a stretch told is remembered, from when it was told: a day,
@@ -401,15 +403,15 @@ pub fn notices(
         .collect()
 }
 
-/// `session` as a lane idle past the mark at `now`: held, idle since its
-/// last turn ended, and waiting on nothing its person must answer.
+/// `session` as a lane to tell of at `now`: held, idle since its last turn
+/// ended long enough, and waiting on nothing its person must answer.
 fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
     if session.state != State::Idle || session.wants.is_some() {
         return None;
     }
     let held = session.held.as_deref()?;
     let since = idle_since(session)?;
-    (now.duration_since(since) >= IDLE_AFTER).then_some(Idle {
+    outlasts::a_park(since, now).then_some(Idle {
         session,
         held,
         since,
@@ -582,9 +584,8 @@ mod tests {
         (now() - jiff::SignedDuration::from_mins(minutes)).to_string()
     }
 
-    /// The session `address` on `machine`, standing as `state`, its last
-    /// turn ended `minutes` ago and its presence written a minute ago, as
-    /// a beat writes it.
+    /// The session `address` on `machine`, standing as `state`, its last turn ended
+    /// `minutes` ago and its presence written a minute ago, as a beat writes it.
     fn session(address: &str, machine: &str, state: State, minutes: i64) -> Session {
         Session {
             id: address.to_ascii_lowercase(),
@@ -614,6 +615,7 @@ mod tests {
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,
+            uses: None,
             attach: None,
             host: None,
             conversation: None,
@@ -1178,14 +1180,12 @@ mod tests {
         );
     }
 
+    // Its harness may park a lane at the mark, inside the minute, so its cells wait five more.
     #[test]
-    fn a_lane_at_the_mark_is_told() {
-        let sessions = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 30)];
-
-        assert_eq!(
-            notices(&sessions, "kestrel", now(), &Told::default()).len(),
-            1
-        );
+    fn a_lane_is_told_once_it_holds_its_process_five_minutes_past_the_mark() {
+        let sessions = |at| [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", at)];
+        let told = |at| notices(&sessions(at), "kestrel", now(), &Told::default()).len();
+        assert_eq!([told(30), told(34), told(35)], [0, 0, 1], "idle 30, 34, 35");
     }
 
     #[test]
@@ -1227,7 +1227,7 @@ mod tests {
         let told = Told::default();
         let idle_first = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
         let still_idle = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
-        let idle_again = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 31)];
+        let idle_again = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 36)];
 
         let first = sent(&idle_first, &told);
         let same_stretch = sent(&still_idle, &told);
@@ -1580,7 +1580,7 @@ mod tests {
         );
 
         // Work's lane runs a turn and sits idle afresh: another stretch.
-        let afresh = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 31)];
+        let afresh = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 36)];
         assert_eq!(sent(&afresh, &works).len(), 1, "which work's node tells");
         let kept = fs::read_to_string(&work).expect("kept");
         assert_eq!(

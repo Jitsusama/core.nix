@@ -1,25 +1,29 @@
 //! What the tray keeps of what receptors found, what it tells each
 //! sense and when, who may say what was found, and how it rests.
 
-use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use serde_json::json;
 
 use super::found::Found;
 use super::*;
 use crate::link::membership::{Membership as _, Realm};
-use crate::sense::changes;
-use crate::sense::{Refused, Sense, Wanted};
+use crate::sense::{Refused, Sense, Wanted, changes};
 use crate::store::memory::Memory;
 
 mod again;
+mod again_moved;
 mod asked;
 mod behind;
 mod bounds;
 mod feedings;
 mod fences;
+mod fresh_lapsed;
+mod fresh_machine;
+mod fresh_machine_same;
+mod fresh_rested;
+mod fresh_same;
+mod fresh_taken;
 mod held;
 mod kept;
 mod kept_moved;
@@ -27,15 +31,18 @@ mod keys;
 mod links;
 mod machines;
 mod named;
+mod older;
 mod passed;
 mod refusals;
 mod rest;
+mod rest_paced;
 mod rolled;
 mod sources;
 mod taken;
 mod ties;
 mod unread;
 mod waits;
+mod whole;
 
 const TERN: &str = "changes/git.example/jsama/tern";
 
@@ -312,11 +319,19 @@ fn a_record_goes_with_its_sense_and_what_its_changes_hold_stays() {
         "and nothing is taken for a sense that went"
     );
     tray.stand(&one(&[&change]), 7_000);
+    assert_eq!(
+        read(&tray, 0)[0]["told"],
+        json!([]),
+        "what the change held was read for the sense that went, so the sense said again \
+         is told nothing of it yet"
+    );
+    let known = found(&tray, &[line(12, json!({"draft": "no"}))], 8);
+    assert_eq!((known.same, known.moved), (1, 0), "it is still known");
     let told = &read(&tray, 0)[0]["told"];
     assert_eq!(
         (&told[0]["fields"], &told[0]["changed"]),
         (&json!({"draft": "no"}), &json!([])),
-        "what the change held is still known, so the sense said again is told how it stands"
+        "so once it is said again the sense is told how it stands, and not as a change"
     );
 }
 
@@ -329,17 +344,22 @@ fn what_a_change_holds_outlasts_its_senses_and_goes_a_day_after_it_was_last_said
     // Gatherings stop, and with them every sense, and then start again.
     tray.stand(&BTreeMap::new(), 2_000);
     tray.stand(&one(&[TERN]), 3_000);
-    let told = &read(&tray, 0)[0]["told"];
     assert_eq!(
-        (&told[0]["unit"], &told[0]["changed"]),
-        (&json!(format!("{TERN}/12")), &json!([])),
-        "its sense is told how it stands, and not as a change"
+        read(&tray, 0)[0]["told"],
+        json!([]),
+        "nothing read it meanwhile, so its sense is told nothing of it yet"
     );
     let known = found(&tray, &[said()], 4);
     assert_eq!(
         (known.same, known.moved),
         (1, 0),
-        "so its receptor's next line is no change to any cell"
+        "its receptor's next line is no change"
+    );
+    let told = &read(&tray, 0)[0]["told"];
+    assert_eq!(
+        (&told[0]["unit"], &told[0]["changed"]),
+        (&json!(format!("{TERN}/12")), &json!([])),
+        "so its sense is told then how it stands, and not as a change"
     );
     // No receptor says anything more, so a gathering lets it go.
     let both = || {
@@ -674,14 +694,14 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
     let (again, why) = Tray::at(Some(&folder));
     assert_eq!((why, again.seq()), (None, 2));
     again.stand(&one(&[&change]), 61_000);
-    let stood = read(&again, 2);
-    assert_eq!(
-        (&stood[0]["seq"], &stood[0]["told"][0]["changed"]),
-        (&json!(3), &json!([])),
-        "its senses are told how things stand, numbered on from where it was"
-    );
+    assert_eq!(read(&again, 2)[0]["seq"], 3, "numbered on from there");
     let known = found(&again, &[line(12, said)], 62);
     assert_eq!((known.same, known.moved), (1, 0), "not as a change");
+    assert_eq!(
+        read(&again, 3)[0]["told"][0]["changed"],
+        json!([]),
+        "so its senses are told then how things stand"
+    );
     // What rests is read as a receptor's lines are: nothing else is
     // taken from it, and a file that is no tray's is said and left.
     let planted = json!({"seq": 9, "units": [
@@ -696,8 +716,9 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
         "counted on from nine by one, for the one unit taken, which rested with no count"
     );
     planted.stand(&one(&[TERN]), 1_000);
+    let same = found(&planted, &[line(13, json!({"draft": "yes"}))], 2).same;
     let told = &read(&planted, 0)[0]["told"];
-    assert_eq!(told.as_array().map(Vec::len), Some(1), "{told}");
+    assert_eq!((same, told.as_array().map(Vec::len)), (1, Some(1)));
     assert_eq!(told[0]["fields"], json!({"draft": "yes"}));
     fs::write(&file, "[1, 2").expect("written");
     let (empty, why) = Tray::at(Some(&folder));

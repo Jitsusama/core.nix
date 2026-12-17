@@ -63,9 +63,10 @@ const DRAWN = {
     // itself: its head right down at the bag's lip and then drawn back
     // over planted legs, a letter coming with it; a forepaw reached out
     // and drawn back, a letter kept in its jaws; its breath after a
-    // shove of its nose; and its forelegs down before the rest of it lies.
+    // shove of its nose; and its slide between its sit and lying, its fore
+    // paws out under its head and then its chest nearly down.
     tugs: ["puppyTuggingA", "puppyTuggingB"], sweeps: ["puppySweepingA", "puppySweepingB"],
-    eases: "puppyNosingEasing", downs: "puppyDowning",
+    eases: "puppyNosingEasing", sinks: ["puppySlidingA", "puppySlidingB"],
     veers: { none: "puppyVeering", letter: "puppyCarryingVeering", bag: "puppyPostingVeering",
         both: "puppyBearingVeering" },
     halts: { none: "puppyStandingWag", bag: "puppyPostingWag", both: "puppyBearingWag" },
@@ -89,6 +90,10 @@ const SETTLES = Letters.SEAT + 1;
 // paw as it scratches and its rump as it lies, since her top may end where its sit does.
 const LIES = Letters.SEAT + 4;
 const OUT = { scratches: 28, lies: 31 };
+// How far out each drawing of its slide is, between its seat and where
+// it lies: its fore paws stay off the bag as its rump goes back, never
+// over two pixels a drawing.
+const SINKS = [Letters.SEAT + 1, Letters.SEAT + 3];
 // A letter in its jaws: the drawing of the letter begins JAWS short of the
 // puppy's, so the last ink of the letter's top edge is at its mouth, column
 // 10 of its square; and how many rows off the ground line that edge is in
@@ -114,11 +119,15 @@ const OFFERED = -2;
 // it, which is as far as it ever trots backwards too, four drawings: a puppy
 // trotting backwards for longer reads as a tape run the wrong way. Any way
 // longer than that from her it turns for, about its seat, which brings its
-// drawing TURNS nearer the way it faced. And how far past a letter's
-// drawing its own begins with its nose pushed up to that letter's outer
-// edge.
+// drawing TURNS nearer the way it faced. It turns through a step and
+// not on the spot (Joel, 2026-12-16: "natural flow of what it does"):
+// how far the way it faced each of a turn's three drawings is, setting
+// off (`away`) and coming round to a stop (`round`), which is the ease
+// its trot has no need of then. And how far past a letter's drawing its
+// own begins with its nose pushed up to that letter's outer edge.
 const BACKS = 8;
 const TURNS = 4;
+const TURNED = { spot: [0, 0, 0], away: [0, -1, -2], round: [1, 2, 2] };
 const REACHES = 23;
 // A push of its nose is two pixels, and how many bring a letter home: the
 // first letter is set down six pixels out and nudged to her side, and each
@@ -144,11 +153,13 @@ const TUG = 10;
 // at her, and its hind paw raised to its ear and then each stroke of the
 // scratch, five a second. Its head down at the lip before each tug, a
 // forepaw's wind-up before each sweep, and its breath after a shove.
+// Each drawing of its slide down, the second longer as its weight
+// settles, and back up the other way about.
 const HELD = {
     lowers: [6, 8], lets: 8, stands: 6, crouches: 4, gathers: [10, 12], pushes: 4, shoves: 3,
     rests: 10, settles: 10, sits: 30, wags: 6, glances: 24, slides: 2,
     shoulders: [8, 6], turns: 5, veers: 4, squats: 4, halts: 6, looks: 72, scratches: [10, 6],
-    tugs: 5, sweeps: 4, eases: 6
+    tugs: 5, sweeps: 4, eases: 6, sinks: [5, 7]
 };
 
 // The ledge with nothing on it: the `side` of her it's on, 0 for neither;
@@ -198,12 +209,14 @@ function count(stands) {
 // their drawings to: its `steps`, how it stands `now`, the theme's `slow`
 // and how far out her top `ends` on the pile's side and how far `back` on
 // her other, which of those is `closed`, no end to go by, and how far
-// off the `screen`'s edges are (Letters.laid). A step is the ledge for its `ms`,
-// with the gesture's name as its `beat`; one it may stop at, the puppy at
-// rest, says `rest`.
+// off the `screen`'s edges are (Letters.laid), and the `glass` its run
+// is scaled to (Trots.far). A step is the ledge for its `ms`, with the
+// gesture's name as its `beat`; one it may stop at, the puppy at rest,
+// says `rest`.
 function script(from, at) {
     return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
-        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen };
+        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen,
+        roll: at.roll, glass: at.glass ?? 1 };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.
@@ -239,15 +252,16 @@ function borne(pose, x, faces) {
 // It steps to `x` beside the pile the way it faces, or backwards where
 // that's behind it, the letter in its jaws going with it; nothing where
 // it's there already; backwards in whole steps, four at the most (BACKS);
-// in a hurry where the script is `brisk` (Trots.near, Follows.packs).
-function steps(to, x, beat) {
+// in a hurry where the script is `brisk` (Trots.near, Follows.packs);
+// `turned` at both ends, its trot is whole, the turns its ease.
+function steps(to, x, beat, turned) {
     const { x: from, faces } = to.now.puppy;
     const carrying = to.now.held !== null;
     const gait = carrying ? DRAWN.carries : DRAWN.trots;
     const backing = (x > from ? 1 : -1) !== faces;
     const back = Math.ceil(Math.abs(x - from) / Trots.STEP);
     const how = backing ? { backing, first: Trots.wrapped(Trots.LEAVES + back - 1) }
-        : { starts: true, stops: true, brisk: to.brisk };
+        : { starts: !turned, stops: !turned, brisk: to.brisk };
     for (const step of Trots.near(from, x, how)) {
         show(to, step.frames, beat, {
             puppy: posed(gait[step.stride], step.x, "afoot", faces),
@@ -261,29 +275,22 @@ function steps(to, x, beat) {
 // three quarters round, square on, and three quarters the other way,
 // its head where its tail was; with a letter in its jaws, through the
 // drawings that hold it. It's left on its feet TURNS nearer the way it
-// faced.
-function turns(to, beat) {
+// faced, and as much further on as the turn `goes` (TURNED).
+function turns(to, beat, goes) {
     const { x, faces } = to.now.puppy;
     const carrying = to.now.held !== null;
-    if (carrying) {
-        // Square on to him for the one drawing between, never held (Joel,
-        // 2026-12-15: "he just starees at me").
-        show(to, HELD.veers, beat, { puppy: posed(DRAWN.veers.letter, x + faces, "afoot", faces),
-            held: jaws(x + faces, CARRIED, faces) });
-        show(to, HELD.turns, beat, { puppy: posed(DRAWN.fronts, x + 2 * faces, "afoot", faces),
-            held: fronts(x + 2 * faces) });
-        show(to, HELD.veers, beat, {
-            puppy: posed(DRAWN.veers.letter, x + 3 * faces, "afoot", -faces),
-            held: jaws(x + 3 * faces, CARRIED, -faces)
-        });
-    } else {
-        show(to, HELD.veers, beat,
-            { puppy: posed(DRAWN.veers.none, x + faces, "afoot", faces) });
-        show(to, HELD.turns, beat, { puppy: posed(DRAWN.turned, x + 2 * faces) });
-        show(to, HELD.veers, beat,
-            { puppy: posed(DRAWN.veers.none, x + 3 * faces, "afoot", -faces) });
-    }
-    const stood = x + TURNS * faces;
+    const veer = carrying ? DRAWN.veers.letter : DRAWN.veers.none;
+    const [first, square, last] = goes.map((on, nth) => x + (nth + 1 + on) * faces);
+    show(to, HELD.veers, beat, { puppy: posed(veer, first, "afoot", faces),
+        held: carrying ? jaws(first, CARRIED, faces) : null });
+    // Square on to him for the one drawing between, never held (Joel,
+    // 2026-12-15: "he just starees at me").
+    show(to, HELD.turns, beat, carrying
+        ? { puppy: posed(DRAWN.fronts, square, "afoot", faces), held: fronts(square) }
+        : { puppy: posed(DRAWN.turned, square) });
+    show(to, HELD.veers, beat, { puppy: posed(veer, last, "afoot", -faces),
+        held: carrying ? jaws(last, CARRIED, -faces) : null });
+    const stood = x + (TURNS + goes[2]) * faces;
     to.now.puppy = posed(carrying ? DRAWN.carries[Trots.STOOD] : DRAWN.stands, stood, "afoot",
         -faces);
     to.now.held = carrying ? jaws(stood, CARRIED, -faces) : null;
@@ -292,31 +299,30 @@ function turns(to, beat) {
 // It goes to `x` beside the pile and stands there facing her, the letter
 // in its jaws going with it: forwards toward her, backwards a few steps
 // from her, and any further from her turned about, trotted forwards, and
-// turned to her again.
+// turned to her again, the two turns and the trot between one movement.
 function walks(to, x, beat) {
     if (x - to.now.puppy.x <= BACKS) {
         steps(to, x, beat);
         return;
     }
-    turns(to, beat);
-    steps(to, x - TURNS, beat);
-    turns(to, beat);
+    turns(to, beat, TURNED.away);
+    steps(to, x - TURNS - TURNED.round[2], beat, true);
+    turns(to, beat, TURNED.round);
 }
 
 // It gets to its feet from however it's set: up off its seat, the letter
 // it held out back in its jaws as it trots; up from its nose-push,
 // through its crouch backwards, its nose keeping its place; or up from
-// where it lay, through its crouch backwards to where it stands to sit.
+// where it lay as a dog gets up, back through its slide (Rests.lies),
+// its chest first and then its rump, a drawing each on to its feet.
 function rises(to, beat) {
     const { set, x } = to.now.puppy;
-    if (set === "lying") {
-        show(to, HELD.crouches, beat, { puppy: posed(DRAWN.downs, LIES) });
-        DRAWN.crouches.slice().reverse().forEach((pose, down) => {
-            show(to, HELD.crouches, beat, { puppy: posed(pose, STANDS + 2 - down) });
-        });
-        show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, STANDS) });
-    } else if (set === "sat") {
-        show(to, HELD.settles, beat, { puppy: posed(DRAWN.settles, SETTLES) });
+    if (set === "lying" || set === "sat") {
+        for (const nth of set === "lying" ? [1, 0] : []) {
+            show(to, HELD.sinks[0], beat, { puppy: posed(DRAWN.sinks[nth], SINKS[nth]) });
+        }
+        show(to, set === "sat" ? HELD.settles : HELD.stands, beat,
+            { puppy: posed(DRAWN.settles, SETTLES) });
         show(to, HELD.squats, beat, { puppy: posed(DRAWN.squats, STANDS) });
         show(to, HELD.stands, beat, { puppy: posed(DRAWN.stands, STANDS) });
     } else if (set === "offering") {
@@ -367,18 +373,22 @@ function shoved(total) {
 
 // Shoves of its nose along the ground, each as far as `spans` says, on the
 // letters from `from` on, which move only while its nose does: it gathers,
-// shoves two pixels a drawing with no hold between, and eases off it for
-// a breath after each, its nose drawn back and its tail down a row; the
-// script may stop at the last.
+// shoves two pixels a drawing with no hold between, a long shove slower
+// in its first drawing and over its last two pixels, a pixel each, so it
+// eases in and out, and eases off it for a breath after each, its nose
+// drawn back and its tail down a row; the script may stop at the last.
 function pushes(to, spans, from) {
     let { x } = to.now.puppy;
     spans.forEach((span, push) => {
         show(to, HELD.gathers[Math.min(push, 1)] - (push > 0 ? HELD.eases : 0), "nudges",
             { puppy: posed(DRAWN.noses[0], x, "nosing") });
+        const long = span >= 3 * PUSH;
         for (let done = 0; done < span;) {
-            const by = Math.min(PUSH, span - done);
+            const by = long && span - done <= PUSH ? 1 : Math.min(PUSH, span - done);
             done += by;
-            show(to, done < span ? HELD.shoves : HELD.pushes, "nudges", {
+            const frames = done === span ? HELD.pushes
+                : long && done > by ? HELD.slides : HELD.shoves;
+            show(to, frames, "nudges", {
                 puppy: posed(DRAWN.noses[1], x + PUSH - done, "nosing"),
                 lie: to.now.lie.map((out, under) => (under < from ? out : out - by))
             });
@@ -480,21 +490,4 @@ function lays(to) {
         lie: to.now.lie.concat([stop - JAWS]) });
     crouches(to, "crouches", BACKS);
     pushes(to, shoved(PUSH * nudges), under);
-}
-
-// Where it has stopped on its feet, one drawing of follow-through, its
-// tail the other way, so no stop is a dead halt: stood with nothing in
-// its jaws, or with its bag on, and a letter too. With a letter and no
-// bag it has none, since what it does next with the letter begins at once.
-function halts(to, beat, sets) {
-    const { x, faces, set } = to.now.puppy;
-    const laden = set === "laden";
-    if (to.now.held !== null && !laden) {
-        return;
-    }
-    const pose = laden ? (to.now.held === null ? DRAWN.halts.bag : DRAWN.halts.both)
-        : DRAWN.halts.none;
-    const still = to.now.puppy.pose;
-    show(to, HELD.halts, beat, { puppy: posed(pose, x, set, faces) });
-    show(to, HELD.halts, beat, Object.assign({ puppy: posed(still, x, set, faces) }, sets));
 }

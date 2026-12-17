@@ -1,0 +1,7 @@
+{
+	"name": "MOST_WAKES_A_DAY",
+	"where": "lib/mesh/still.ts",
+	"number": 6,
+	"unit": "turns a day",
+	"why": "The most turns a cell resting on its own Waiting line is given in a day, counted from the record of strains: a log cut short by a rollover counts none given in a row, and each turn costs a turn of a long conversation."
+}

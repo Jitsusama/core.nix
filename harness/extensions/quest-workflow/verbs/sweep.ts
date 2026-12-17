@@ -21,7 +21,7 @@ import { recordBreakage } from "../record-watch.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { scratchLeftElsewhere, scratchRemoved } from "./scratch-removal.ts";
-import { openChangesLeft } from "./seal.ts";
+import { openChangesLeft, ownDraftsEnded } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 import { bulkConcludeOrRetire } from "./structural.ts";
 
@@ -71,7 +71,8 @@ function describeHeld(held: HeldQuest[]): string {
  * A conclude holds each record to the audit a single conclude does,
  * concluding the whole ones and naming the rest with what to put right,
  * so one untidy quest neither slips through nor stalls the batch. A
- * retire is abandoned as it stands, as it is one quest at a time.
+ * retire is abandoned as it stands, as it is one quest at a time, and
+ * closes the drafts each quest proposed, as one quest's retire does.
  */
 export async function sweepQuests(
 	state: QuestState,
@@ -88,7 +89,7 @@ export async function sweepQuests(
 	const sweeping = targets.filter((id) => !heldIds.has(id));
 	if (held.length > 0 && sweeping.length === 0) {
 		return refuse(
-			`No record in the batch is whole yet, so nothing was concluded. Put these right first:\n${describeHeld(held)}`,
+			`No record in the batch is whole yet, so nothing was autolysed. Put these right first:\n${describeHeld(held)}`,
 		);
 	}
 	const swept = bulkConcludeOrRetire(state, action, {
@@ -154,7 +155,10 @@ export async function sweepQuests(
 			appendHarnessLog(entry.dir, woke);
 			woken.push(`${id}: ${woke}`);
 		}
-		const stillOpen = openChangesLeft(id);
+		const stillOpen =
+			action === "retire"
+				? await ownDraftsEnded(id, state.questsRoot)
+				: openChangesLeft(id);
 		if (stillOpen) {
 			appendHarnessLog(entry.dir, stillOpen);
 			open.push(`${id}: ${stillOpen}`);
@@ -169,7 +173,7 @@ export async function sweepQuests(
 			: `\nTheir parked sessions:\n${woken.map((l) => `- ${l}`).join("\n")}`) +
 		(open.length === 0
 			? ""
-			: `\nChanges they proposed, left open:\n${open.map((l) => `- ${l}`).join("\n")}`);
+			: `\n${action === "retire" ? "The changes they proposed" : "Changes they proposed, left open"}:\n${open.map((l) => `- ${l}`).join("\n")}`);
 	return {
 		...result,
 		message:

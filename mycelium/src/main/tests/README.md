@@ -8,25 +8,6 @@ stands above the `cfg(test)` line, which stays straight over
 `mod tests`: the red-first script finds the command's cases by that
 pair of lines.
 
-`held_own.rs` holds the case of the hold a session runs in, asked
-of a node that takes the ask and never answers: the command gives
-up for its own bound and says so, where it read on for ever.
-
-`its_own_node/` holds cases of what the command asks of its own
-node.
-
-`share_flags.rs` holds the cases of the flag by which a share gives
-a machine its quest for a session there: its new word and its old
-ask the same share, are taken only where a machine is named, are
-refused beside the same flags, and help shows the new alone and
-says what the flag gives by no word that begins as its older one.
-
-`run_taken.rs` holds the cases of a run asked until a machine takes
-it: one a machine's queue turned away asked of another, the runs
-asked once, what a first refusal for cores or memory busy now ends
-with, and the flag that tolerates a taint read each time it is said.
-
-`send_flags.rs` holds the cases of the flag by which a send is said
-for a program that is no session: taken in place of a session's
-name, refused beside one and beside another realm, and a label no
-node takes refused as it is typed.
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

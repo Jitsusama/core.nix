@@ -7,12 +7,12 @@
 //! session it relays; and read by an end apart from its node from a
 //! watch of that node's records.
 //!
-//! WFWFK9's measure, 16 December 2026: a session held in a program in
-//! which nothing presented was said `stuck` in its own node's record
-//! inside a minute and for three, and the laptop's node, reading the
-//! same session each half second, read none: no link said the word or
-//! kept one. The store kept such a word and a frame had the key
-//! (#11657), and nothing between them did.
+//! A session held in a program in which nothing presents is said
+//! `stuck` in its own node's record inside a minute, and a node that
+//! reads that session over a link reads the word only where the link
+//! says it and the end that hears it keeps it. The store keeps such a
+//! word and a frame has the key, so these hold what lies between the
+//! two: with neither, a machine away reads a stuck session as well.
 
 use super::node_away::goes;
 use super::*;
@@ -186,9 +186,13 @@ async fn a_word_alone_after_a_moved_lease_waits_its_pace_and_one_beside_a_read_c
     let both = heard_until(&mut lines, of_it).await;
     let last = both.last().expect("a presence of it");
     assert!(
-        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing")
-            && stuck_said(last) == Some(&later),
-        "the step and the word went together: {both:?}"
+        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing"),
+        "the step went: {both:?}"
+    );
+    assert_eq!(
+        stuck_said(last),
+        Some(&later),
+        "and the word went with it, in the one presence: {both:?}"
     );
     assert!(
         tokio::time::Instant::now() < alone_at + paced::PACE,
@@ -657,5 +661,35 @@ async fn a_key_named_stuck_in_a_sessions_own_body_is_never_read_as_its_nodes_wor
         (stuck_read(&kestrel, "kest01"), stuck_read(&skiff, "kest01")),
         (None, None),
         "what each machine reads it stuck on, its node having said nothing"
+    );
+}
+
+// A node may say a word as the session's own, for a cause no node
+// finds. An end keeps what it hears whole and unread, so one that
+// knows neither whose word `session` is nor that cause loses
+// nothing: the presence, its body's own key and the word all cross.
+#[tokio::test(start_paused = true)]
+async fn a_word_said_as_the_sessions_own_crosses_a_link_whole_beside_its_presence() {
+    let (skiff, kestrel) = (Memory::default(), Memory::default());
+    let said = json!({"why": "peer-silent", "since": 1_797_000_000_000_i64, "by": "session",
+                      "of": "[a1b2c3d4] to KESTREL"});
+    let mut body = lane("kest01", "waits");
+    body["stuck"] = said.clone();
+    kestrel.start_here("kest01", body, true);
+    kestrel.say_stuck("kest01", Some(&said));
+    let _link = linked(&skiff, &kestrel, 1 << 16);
+    until(&skiff, |store| stuck_read(store, "kest01").is_some()).await;
+
+    assert_eq!(
+        stuck_read(&skiff, "kest01"),
+        Some(said.clone()),
+        "the word skiff reads beside kestrel's session, as kestrel's node said it"
+    );
+    let kept = skiff.presences();
+    let one = (kept.iter().find(|one| one.session == "kest01")).expect("the session stands");
+    assert_eq!(
+        (&one.body["stuck"], &one.body["doing"]),
+        (&said, &json!("waits")),
+        "and the body kept of it, its own key and the rest as the session said them"
     );
 }

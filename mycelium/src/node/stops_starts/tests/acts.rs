@@ -42,6 +42,7 @@ pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
             since: "2026-12-16T08:40:00Z".to_owned(),
             abreast: Vec::new(),
         }),
+        turned: false,
     }
 }
 

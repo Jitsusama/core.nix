@@ -1,7 +1,10 @@
 //! What a steer says only of an answer: the ask or the look it answers,
-//! what it gives, and which showing of that it names.
+//! what it gives, and which showing of that it names; and what a laid
+//! says of the ask it names.
 
 use serde_json::{Map, Value};
+
+use super::acts::{ANSWERING, LAID};
 
 /// The field of an answer saying which showing of its ask or its look
 /// it answers: the count the session's presence says of it, which the
@@ -15,9 +18,45 @@ const RAISED: &str = "raised";
 /// as no count.
 const MOST: u64 = (1 << 53) - 1;
 
+/// Whether `body`, whose act is `act`, names an ask, a look or a
+/// choice only as its act may, or what is wrong with it: an answer as
+/// [`answers`] holds it, a laid as [`laid`] does, and any other names
+/// none.
+pub(super) fn held_to(body: &Map<String, Value>, act: Option<&str>) -> Result<(), String> {
+    match act {
+        Some("answer") => answers(body),
+        Some(LAID) => laid(body),
+        _ if ANSWERING.iter().any(|field| body.contains_key(*field)) => {
+            Err("only an answer names an ask, a look or a choice".to_owned())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether `body`, a laid's, names the ask that was laid, as `want`,
+/// which showing of it, as `raised`, and nothing an answer answers
+/// by, or what is wrong with it. A showing that is no count is kept
+/// out of `body` ([`keep_showing`]), so one said so reads here as
+/// none said: a session drops a laid naming no showing without a
+/// word, and whatever laid the ask would hear it as told.
+fn laid(body: &Map<String, Value>) -> Result<(), String> {
+    let named = body.get("want").and_then(Value::as_str);
+    if named.is_none_or(|want| want.trim().is_empty()) {
+        return Err("a laid names the want that was laid, as `want`".to_owned());
+    }
+    let others = ANSWERING.iter().filter(|field| **field != "want");
+    match others.into_iter().find(|field| body.contains_key(**field)) {
+        Some(field) => Err(format!("a laid names only its want, not {field}")),
+        None if !body.contains_key(RAISED) => {
+            Err("a laid names the showing that was laid, as `raised`".to_owned())
+        }
+        None => Ok(()),
+    }
+}
+
 /// Whether `body`, an answer's, names the one thing it answers and
 /// gives the one thing that takes, or what is wrong with it.
-pub(super) fn answers(body: &Map<String, Value>) -> Result<(), String> {
+fn answers(body: &Map<String, Value>) -> Result<(), String> {
     let named = |field: &str| {
         body.get(field)
             .and_then(Value::as_str)
@@ -37,15 +76,19 @@ pub(super) fn answers(body: &Map<String, Value>) -> Result<(), String> {
 }
 
 /// Keeps in `body`, what is written of a steer, the showing `said`
-/// names, where the steer is an answer and the showing a whole number
-/// from one to [`MOST`], written as it was said. One of any other
-/// shape, or beside any other act, is passed over as a field of no
-/// name is and refuses nothing: the session's own refusal then says
-/// why, and a steer that was written before it is written still.
+/// names, where the steer is an answer or a laid and the showing a
+/// whole number from one to [`MOST`], written as it was said. One of
+/// any other shape, or beside any other act, is passed over as a
+/// field of no name is and refuses no answer: the session's own
+/// refusal then says why, and a steer that was written before it is
+/// written still. A laid left with none is refused ([`laid`]).
 pub(super) fn keep_showing(said: &Map<String, Value>, body: &mut Map<String, Value>) {
-    let answer = body.get("act").and_then(Value::as_str) == Some("answer");
+    let shown = matches!(
+        body.get("act").and_then(Value::as_str),
+        Some("answer" | LAID)
+    );
     let counts = |raised: &&Value| raised.as_u64().is_some_and(|it| (1..=MOST).contains(&it));
-    if let Some(raised) = said.get(RAISED).filter(counts).filter(|_| answer) {
+    if let Some(raised) = said.get(RAISED).filter(counts).filter(|_| shown) {
         body.insert(RAISED.to_owned(), raised.clone());
     }
 }

@@ -132,3 +132,73 @@ A run a steer ends, by a Stop or by a Pause landing mid-run,
 leaves away mode on: the session marks the stop as from outside its
 window (`stoppingFromOutside` in `lib/internal/away/state.ts`), so
 it is not taken for the person pressing Escape.
+
+## Whose a Steer Is
+
+A steer's file says whom it claims, never who wrote it: anything
+running as the person's account can lay one signed as him. Mycelium's
+node proves which of his surfaces asked a steer, and lays that on the
+line, but the line lies in the same file. So a talk, a resume with
+words, an answer, a close and a carry that claim the person are his
+only where this machine's node says so at a socket
+([`lib/mesh/steer-vouch.ts`](../../../lib/mesh/steer-vouch.ts)).
+
+As a session takes such a file, after it has claimed it, it asks its
+node `WasSteered {address, name, sha}`: the inbox's address, the
+file's name and the sha256 of its bytes, and none of its words. The
+node answers what it laid (`surface`, `at`, `typed`), once for a
+steer, or nothing. What the answer is read as:
+
+- **A vouch**: the steer is his, and carries what the node laid as
+  `asked`, which is never read from the file.
+- **Nothing**, from a node that knows the word: its words reach the
+  session under the harness's header, as a writer's nobody vouches
+  for, and its act is not taken; the session is told which act lay
+  there. The log says so once a file, as `mesh-steer-unvouched`.
+- **The word refused as unknown**, by a node from before it, or a
+  machine that names no node: the steer is read by the name its file
+  claims, as before the word. The log says so once a session.
+- **No node answering** within `NODE_PATIENCE_MS`: read by its name
+  too, said once a file. A node that says nothing can't be told
+  older from newer, and one restarts at each update, so a no there
+  would turn his words away where no node holds the word yet.
+
+Reading by name ends in a later change, once every node of his
+holds the word: from then silence and a refusal of the word are a
+no as well.
+
+A stop, a park, a pause, a bare resume, a fill and a move ask
+nothing and are taken from anything of his account: a line or a
+window undoes a stop and a park, and a cell may hold and wake a
+session anyway.
+
+A worker's node is asked nothing yet, so there a steer is read by
+its name too. A steer he typed at the machine that made the worker
+crosses a link whose end writes the inbox itself, and the worker's
+node holds no mark for it until that end lays one; a nothing there
+would say «not marked», not «not his».
+
+## A Line a Page Said
+
+A page is the one surface that proves no key of the person's: the
+node is told only that the program that takes a page's words asked.
+So a steer whose surface is `page` is still his words to the
+session. It starts the turn, ends what the session asked of him and
+comes under his frame, which says a page said it; so does a page's
+answer to a look. It is no line of his for who is behind the session
+([`lib/internal/session/person-behind.ts`](../../../lib/internal/session/person-behind.ts)):
+nothing is posted, approved or merged in his name on it alone. A
+line he types in the session's window, or at a terminal program of
+his, counts as it did, beside a page's line or without one.
+
+Where his writing holds something back for his word, a page's line
+still counts, since it may be his: a hypha's seal is held as his,
+a hypha made in the session names him as its asker, and a hypha a
+start made is kept at a quit (`personWroteIn`).
+
+A steer is a page's where its node vouches that surface. Where no
+node vouches and the steer is read by its name, the `asked` its own
+file bears is believed for this one word, since saying it only takes
+away. Known and kept: a steer read by its name whose file names no
+surface reads as his own line, a page's among them where the words
+reached the inbox unmarked.

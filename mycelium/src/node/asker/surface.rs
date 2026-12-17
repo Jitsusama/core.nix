@@ -8,6 +8,16 @@
 //! proves it alone. A word the node can't prove is dropped, its log
 //! saying why, and the ask goes on as one that named no surface.
 //!
+//! One word of a sprout's is proved by less: `command`, which the
+//! `mycelium sprout` command says where the person asks and no
+//! session does. Whatever program of the person's says it to the
+//! node's own socket is a command of theirs, so the node keeps it of
+//! any asker that is the person's by every mark and is still the
+//! process that connected, on every machine alike
+//! ([`of_a_sprout`]). One such asker is a session's all the same, a
+//! process in a service a command started
+//! ([`persons::commanded`]), and the word is dropped of it.
+//!
 //! As the rest of who asks, this is a fence against habit and
 //! mistakes, not a boundary: a process of the account that no fence
 //! holds can set itself in that unit and run that program.
@@ -15,7 +25,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::{Processes, unit};
+use super::{Processes, persons, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
 use crate::wire::{By, Sprout};
 
@@ -96,6 +106,93 @@ pub(in crate::node) fn read(
     })
 }
 
+/// The word the `mycelium sprout` command says of itself.
+const COMMAND: &str = Sprout::COMMAND;
+
+/// What the node reads of the surface a sprout says asks it.
+#[derive(Debug, PartialEq, Eq)]
+pub(in crate::node) enum OfASprout {
+    /// The command asks it: its asker is a process of the person's
+    /// own, and still the one that connected.
+    Commanded,
+    /// Any other word, read as every ask's is.
+    Read(Read),
+}
+
+impl OfASprout {
+    /// The one line the node's log says of it.
+    pub(in crate::node) fn line(&self) -> String {
+        match self {
+            Self::Commanded => format!(
+                "a sprout is asked by the surface {COMMAND}: its asker is a process of the \
+                 person's own, which is all the word says of it"
+            ),
+            Self::Read(read) => read.line("sprout"),
+        }
+    }
+
+    /// The surface it proved asks, where it proved one.
+    pub(in crate::node) fn proved(self) -> Option<String> {
+        match self {
+            Self::Commanded => Some(COMMAND.to_owned()),
+            Self::Read(read) => read.proved(),
+        }
+    }
+}
+
+/// What the node reads of the surface a sprout `said` asks it, none
+/// where it said none. The command's own word is proved of an asker
+/// judged the person's `by` every mark that is still the process
+/// `client` at its connection, whatever program it runs, whatever
+/// this machine declares and whatever unit it runs in but a service
+/// a command started; any other word is read as [`read`] reads it.
+pub(in crate::node) fn of_a_sprout(
+    said: Option<String>,
+    by: By,
+    client: (Option<i32>, Option<u64>),
+    processes: &Processes,
+    known: &Result<Option<Declared>, NotKnown>,
+) -> Option<OfASprout> {
+    if said.as_deref() != Some(COMMAND) {
+        return read(said, by, client, processes, known).map(OfASprout::Read);
+    }
+    Some(match commanded(by, client, processes) {
+        Ok(()) => OfASprout::Commanded,
+        Err(why) => OfASprout::Read(Read::Dropped {
+            surface: COMMAND.to_owned(),
+            why,
+        }),
+    })
+}
+
+/// That the asker is a command of the person's own; else why it
+/// isn't.
+fn commanded(
+    by: By,
+    (client, started): (Option<i32>, Option<u64>),
+    processes: &Processes,
+) -> Result<(), String> {
+    if by != By::Person {
+        return Err(AN_AGENTS.to_owned());
+    }
+    let pid = client.ok_or(UNNAMED)?;
+    crate::node::worker::still_the_asker((pid, started), processes)?;
+    // A session starts such a service for a run that must outlive
+    // it, and the person's manager starts it, so no mark of a
+    // session is left on what runs there.
+    match persons::commanded(pid, processes) {
+        Some(unit) => Err(format!("its asker runs in {}", persons::told(&unit))),
+        None => Ok(()),
+    }
+}
+
+/// Why a word is dropped of an asker that isn't the person's.
+const AN_AGENTS: &str = "its asker is an agent's process";
+
+/// Why a word is dropped of a connection the kernel names no process
+/// at.
+const UNNAMED: &str = "nothing names the process that asks it";
+
 /// The unit the asker runs in, where it is proved the program this
 /// machine declares as proving its surfaces; else why it isn't.
 fn proved(
@@ -105,7 +202,7 @@ fn proved(
     known: &Result<Option<Declared>, NotKnown>,
 ) -> Result<String, String> {
     if by != By::Person {
-        return Err("its asker is an agent's process".to_owned());
+        return Err(AN_AGENTS.to_owned());
     }
     let declared = known
         .as_ref()
@@ -117,7 +214,7 @@ fn proved(
     let Processes::Folder(procs) = processes.kernel() else {
         return Err("this machine's kernel names no unit of a process".to_owned());
     };
-    let pid = client.ok_or("nothing names the process that asks it")?;
+    let pid = client.ok_or(UNNAMED)?;
     let process = procs.join(pid.to_string());
     in_its_unit(&process, proves)?;
     runs_its_program(&process, proves)?;

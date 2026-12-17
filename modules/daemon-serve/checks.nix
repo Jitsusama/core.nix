@@ -11,6 +11,9 @@ onLinux {
   # only the records that moved and the keys that went; a watch of one
   # place hears only that place's rows; a paced watch hears all that moved
   # in one line a pace, and asked again at once hears what it held back;
+  # a daemon reads the shortest pace its watches of a record are told at,
+  # and how long it is until they are next told, a paced watch holding
+  # from when the daemon owed a making and told of it as it lands;
   # a connection that stops reading is hung up on once its queue fills,
   # while the rest are still told; one that asks without reading, slowly
   # or not, or whose pace finds its queue full, is shut and its writer ended,

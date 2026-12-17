@@ -18,6 +18,12 @@ import {
  */
 const MOST_DECLARED = 6_300;
 
+/** What the declaration says of the argument `name`. */
+function said(name: keyof typeof QUEST_PARAMETERS.properties): string {
+	const property: object = QUEST_PARAMETERS.properties[name];
+	return "description" in property ? String(property.description) : "";
+}
+
 describe("the quest tool's declaration", () => {
 	it(`declares its parameters in at most ${MOST_DECLARED} characters`, () => {
 		const declared = JSON.stringify(QUEST_PARAMETERS).length;
@@ -28,12 +34,31 @@ describe("the quest tool's declaration", () => {
 		).toBeLessThanOrEqual(MOST_DECLARED);
 	});
 
-	it("says what a spawn, a forced release and a conclude risk", () => {
-		const said = (name: keyof typeof QUEST_PARAMETERS.properties) => {
-			const property: object = QUEST_PARAMETERS.properties[name];
-			return "description" in property ? String(property.description) : "";
-		};
+	// A cell that reads the declaration to state its mission gave the end
+	// in `reason`, which said only «mission: the word» while `until` said
+	// only find's date, and was refused: 5 times in 5 sessions on one
+	// machine in the day to 17 December 2026.
+	it("says what a mission reads of its end and of the word that changes it", () => {
+		expect(said("until")).toContain("mission: what ends it.");
+		expect(said("role")).toContain(
+			"mission: keeper, owner or lead, for no end.",
+		);
+		expect(said("reason")).toContain(
+			"mission: the word that changes one stated.",
+		);
+	});
 
+	// A cell that read the declaration to add a section to a README read
+	// only «the heading to replace or add», gave a heading of its own and
+	// learned the four a README gains by being refused, on 17 December
+	// 2026.
+	it("says which headings a README gains", () => {
+		expect(said("title")).toContain(
+			"a README adds only Milestones, Spirit, Outcomes, Context.",
+		);
+	});
+
+	it("says what a spawn, a forced release and a conclude risk", () => {
 		expect(said("command")).toContain("past every guard");
 		expect(said("force")).toContain(
 			"tree-release: only after it refuses, by whose say the refusal names; it loses uncommitted work.",

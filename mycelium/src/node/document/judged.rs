@@ -32,6 +32,34 @@ pub(super) const FOLDER: &str = "leaves";
 /// The answer kept of a session whose words may leave.
 pub(super) const MAY_LEAVE: &str = "may-leave";
 
+/// Why a session's words may leave, as the node's log says it: the
+/// day's file says [`MAY_LEAVE`] of each alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// Its quest's README names the node's realm, and the quest is
+    /// one whose documents the node sends.
+    ByQuest,
+    /// Its presence says the person chose its realm as it started,
+    /// and no quest of it says otherwise.
+    Chosen,
+    /// Asked of a read: the node keeps it, and no quest of it says
+    /// another realm or keeps its documents home.
+    OfTheRealm,
+}
+
+impl Shown {
+    /// How the log says it.
+    pub(super) const fn why(self) -> &'static str {
+        match self {
+            Self::ByQuest => "its hypha names this node's realm and sends its documents",
+            Self::Chosen => "its presence says its realm was chosen at its start",
+            Self::OfTheRealm => {
+                "this node keeps it and no hypha of it says another realm or keeps home"
+            }
+        }
+    }
+}
+
 /// The answer kept of a session the judge refused that was carried
 /// all the same on the person's own word, each time it was.
 pub(super) const PERSONS_WORD: &str = "persons-word";

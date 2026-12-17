@@ -73,8 +73,10 @@ pub enum Frame {
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
         /// node said it, where it says so, and beside a stub what the
-        /// machine its session lives on said; never a word of the
-        /// session's own, which is why it is no part of `body`. The
+        /// machine its session lives on said. It is a node's word,
+        /// what that node found or what it read the session saying
+        /// of itself, which is why it is no part of `body`, whose
+        /// own key of that name no end reads. The
         /// end that hears it keeps it beside the presence, whole and
         /// unread, and lets it go at a presence that says none
         /// ([`stuck`]). A word of more than 1024 bytes as it is
@@ -161,7 +163,7 @@ pub enum Frame {
     /// presence that node's own process kept, which this end can
     /// say neither living nor ended until the node answers. It is
     /// owed only an end whose hello says `away` ([`Hello::away`]),
-    /// and no end says it yet.
+    /// and said by an end as `presence/told/going.rs` tells.
     Away {
         /// When this end first found its node gone, by its own
         /// clock, in milliseconds since 1970.
@@ -230,6 +232,19 @@ pub enum Frame {
         /// person's own; an end older than this never says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checked: bool,
+        /// Which of the person's surfaces asked it, as this end's
+        /// node proved: a word of 32 bytes at the most, of lowercase
+        /// letters. Said only of a steer that node checked and
+        /// proved a surface of, and believed only as `checked` is.
+        /// Anything else said in its place, a longer word among
+        /// them, reads as none said; an end built before the word
+        /// says none and drops it unread.
+        #[serde(
+            default,
+            deserialize_with = "text_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        surface: Option<String>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -342,6 +357,26 @@ pub enum Frame {
         /// asking node kept it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+    },
+    /// Ask the other end's node to regrow a session its machine
+    /// keeps the line of ([`crate::wire::RegrowFor`]), answered once
+    /// by [`Frame::Started`]: the session regrown, or why none was,
+    /// in that node's words. Sent only to an end whose hello says
+    /// `regrows` ([`Hello::regrows`]), over the link between the two
+    /// machines and by no third. An end hands it to its node only
+    /// where something proved which machine the other end is, and
+    /// never for a worker of its own machine.
+    Regrow {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session, by its id or the address it went by.
+        session: String,
+        /// Who asked this end's node, as that node judged them.
+        by: crate::wire::By,
+        /// The address of the cell that asked, where that node
+        /// proved one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
     },
     /// Ask the other end whether it would let the arrival of a
     /// carried session, as this end's machine would ask it
@@ -528,7 +563,8 @@ pub enum Frame {
     /// the quest by this machine's own marks ([`hyphae::reaches`]), or
     /// is a machine beside this one that the machine that made this
     /// one said was given the quest or reaches it
-    /// ([`hyphae::reaches_beside`]).
+    /// ([`hyphae::reaches_beside`]), or one beside it whose ask names
+    /// a hold this machine's book of starts reads as a worker's.
     ///
     /// [`hyphae`]: crate::link::hyphae
     /// [`hyphae::reaches`]: crate::link::hyphae::reaches
@@ -664,6 +700,28 @@ impl Frame {
         );
         alone
     }
+
+    /// A steer numbered `ask` for `address` saying `steer`, whose
+    /// asker's node `checked` who asked or didn't: what the cases
+    /// of a link say a steer by.
+    pub(crate) fn steer(ask: u64, address: &str, steer: Value, checked: bool) -> Self {
+        Self::Steer {
+            ask,
+            address: address.to_owned(),
+            steer,
+            checked,
+            surface: None,
+        }
+    }
+}
+
+/// The text `said` is, and none where it is anything else, so a
+/// word an end says in another shape costs its frame nothing.
+fn text_said<'de, D>(said: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of

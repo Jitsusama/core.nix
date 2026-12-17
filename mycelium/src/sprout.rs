@@ -26,14 +26,16 @@ mod guards;
 mod left_out;
 mod quest;
 mod runs;
+mod spelled;
 
 pub use asker::cells_first;
 pub use asks::start;
 use asks::{placed_by_needs, start_as};
 pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said, rules_not_known};
-pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, quest_refused, works_in};
-use quest::{SEED_QUESTED, left_to_first_words};
+pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, made_as, quest_refused, works_in};
+use quest::{SEED_QUESTED, left_to_first_words, left_with};
 pub use runs::{command, is_a_sprouts, less_its_model, reads_as_a_prompt, runs_on};
+pub use spelled::{MOST_CARRIED, carried, is_carried};
 
 /// What a sprout is given: a link, which the session seeds its quest
 /// from, or words, which name the work themselves.
@@ -671,43 +673,20 @@ fn fetched(repository: &Repository<'_>, all: &[Place]) -> Result<Option<PathBuf>
 }
 
 /// The repository `named` spells as a tree's record does,
-/// `<host>:<owner>/<repo>`, where it isn't a folder in `cwd`: none where
-/// it is no such spelling.
-///
-/// The part before the colon is a host where it holds a dot, held to
-/// the letters an origin's host is ([`host_and_path`]), and the one word
-/// `github` is `github.com`, as the harness spells its repositories'
-/// keys; any other word is refused naming it, since no forge is guessed.
+/// `<host>:<owner>/<repo>` ([`spelled::parts`]), where it isn't a
+/// folder in `cwd`: none where it is no such spelling. A word before
+/// the colon that is no host and no forge this node knows is refused
+/// naming it.
 fn spelled_repository<'a>(
     named: &'a Path,
     cwd: &Path,
     disk: &impl Disk,
 ) -> Option<Result<Repository<'a>, Refusal>> {
-    let said = named.to_str()?;
-    let (before, path) = said.split_once(':')?;
-    let (owner, name) = path.split_once('/')?;
-    let spelled = !before.is_empty()
-        && !before.contains('/')
-        && is_plain(owner)
-        && is_plain(name)
-        && !disk.is_folder(&cwd.join(named));
-    if !spelled {
+    let spelled = spelled::parts(named.to_str()?)?;
+    if disk.is_folder(&cwd.join(named)) {
         return None;
     }
-    let host = match before {
-        "github" => "github.com",
-        host if host.contains('.') && is_host(host) => host,
-        word => {
-            return Some(Err(Refusal::new(
-                Code::NoSuchPlace,
-                format!(
-                    "{word} in {said} is no host and no forge this node knows: name the \
-                     repository by its host, as `<host>:<owner>/<repo>`, or its folder"
-                ),
-            )));
-        }
-    };
-    Some(Ok(Repository {
+    Some(spelled.map(|(host, owner, name)| Repository {
         host,
         owner,
         name,
@@ -1264,7 +1243,7 @@ fn tell_too(command: &mut Vec<String>, more: &str) -> Option<String> {
             "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
              {SEED_MOST} a session reads, {}",
             told.encode_utf16().count(),
-            left_to_first_words(data.contains_key("quest"))
+            left_with(&data)
         ));
     }
     data.insert("told".to_owned(), told.into());
@@ -1302,9 +1281,9 @@ fn told_too(command: &mut Vec<String>, more: &str, left_out: &mut Vec<String>) {
 ///
 /// # Errors
 ///
-/// When it says no work, names a cell that isn't one or a quest that
-/// is no quest's id ([`a_quests_id`]), or finds no folder a sprout may
-/// begin in ([`folder`]).
+/// When it says no work, names a cell that isn't one, a quest that is
+/// no quest's id or an id it may not ([`quest::named`]), or finds no
+/// folder a sprout may begin in ([`folder`]).
 pub fn starting(
     asked: &Sprout,
     cwd: &Path,
@@ -1325,12 +1304,7 @@ pub fn starting(
         .map(origin_cell)
         .transpose()
         .map_err(|why| Refusal::new(Code::NotACell, why))?;
-    let quest = asked
-        .quest
-        .as_deref()
-        .map(|quest| a_quests_id(quest, QUEST_KEY, None))
-        .transpose()
-        .map_err(|why| Refusal::new(Code::NotACell, why))?;
+    let (quest, under) = quest::named(asked, here)?;
     // Naming this machine is asking here, so its folder is judged here;
     // one placed by its needs may go elsewhere, so it's judged as there.
     let on_here = asked.on.as_deref().is_none_or(|on| on == here) && asked.needs.is_empty();
@@ -1394,6 +1368,9 @@ pub fn starting(
             reasons: plain.left_out.reasons,
         }
     });
+    if let Some(under) = under {
+        sprouted.made_under(under);
+    }
     sprouted.kept_here = kept_here;
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);
@@ -5419,6 +5396,7 @@ pub(crate) mod tests {
     // what it tolerates and the cell it says asks it, in files of
     // their own for this one's length.
     mod asker;
+    mod made_as;
     mod named;
     mod quest;
     mod tolerated;

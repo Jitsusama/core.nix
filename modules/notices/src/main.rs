@@ -281,17 +281,19 @@ impl Served {
 /// The history kept, or the shell's taken where none is yet; or why what
 /// was kept can't be opened, so nothing writes over it. One that doesn't
 /// read was set aside, and none is kept, rather than the shell's taken
-/// again, which it was the first time.
+/// again, which it was the first time; its ids begin where the store
+/// says, past those the history set aside gave.
 fn holding(args: &Args, file: &Path) -> Result<Holding, String> {
     match store::read(file, now_ms())? {
         store::Kept::Saved(saved) => return Ok(Holding::new(saved.notices, saved.next)),
-        store::Kept::SetAside(aside, why) => {
+        store::Kept::SetAside(aside, why, next) => {
             eprintln!(
-                "notices: {} didn't read ({why}), so it's set aside as {} and none is kept",
+                "notices: {} didn't read ({why}), so it's set aside as {} and none is kept, \
+                 the next notice numbered {next}",
                 file.display(),
                 aside.display()
             );
-            return Ok(Holding::default());
+            return Ok(Holding::new(Vec::new(), next));
         }
         store::Kept::None => {}
     }
@@ -371,7 +373,8 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     })?;
     let most = judge.most.clone().filter(|most| most != "urgent");
     // Written at once, so the shell's history, where it was taken, is
-    // read only the once.
+    // read only the once, and so the id a history set aside begins the
+    // next at is kept: a start with no history counts from one.
     if let Err(why) = store::write(&kept, &holding) {
         eprintln!("notices: can't write {}: {why}", kept.display());
     }
@@ -490,7 +493,9 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 /// made of each whose conversation had knocked and lies unread
 /// (`ruled`, with how long since that knock, in milliseconds), so a
 /// day's shows how long letters lay unread while messages came in
-/// silence, and how many knocks the rule's lapse let through: by its
+/// silence, and how many knocks the rule's lapse let through; and each
+/// saying the machine is about to stop that a turn's one knock kept
+/// silent, so a week shows how many made no sound and why: by its
 /// notice's id, as the journal holds no word of a sender's.
 fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
     for id in from_bots {
@@ -508,6 +513,15 @@ fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
             Ruled::Lapsed(since) => eprintln!(
                 "notices: notice {id} knocks though its conversation lies unread, since that \
                  knocked {} minutes before",
+                since / MINUTE
+            ),
+            Ruled::Turn => eprintln!(
+                "notices: notice {id} made no sound, since its sender said the machine is about \
+                 to stop before and hasn't said otherwise since"
+            ),
+            Ruled::Wavered(since) => eprintln!(
+                "notices: notice {id} made no sound, since its sender knocked that the machine \
+                 is about to stop {} minutes before",
                 since / MINUTE
             ),
         }

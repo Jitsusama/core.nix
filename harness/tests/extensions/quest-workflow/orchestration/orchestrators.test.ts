@@ -1,97 +1,73 @@
 /**
- * The list of orchestrators the desktop reads, kept from the quests.
+ * The list of orchestrators the desktop once read: emptied where an
+ * earlier install left one, and never made or filled again.
  */
 
 import {
-	mkdirSync,
+	existsSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	statSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	orchestratorsIn,
-	writeOrchestrators,
-} from "../../../../extensions/quest-workflow/desktop/orchestrators.ts";
-import {
-	clearDiscoveryCache,
-	discoverQuests,
-} from "../../../../lib/internal/quest/discovery/discovery.ts";
-
-const MISSION = "QEST-20260101-MISSON";
-const NESTED = "QEST-20260101-NESTED";
-const PLAIN = "QEST-20260101-PLAINQ";
-const OLD = "QEST-20260101-OLDONE";
+import { emptyOrchestrators } from "../../../../extensions/quest-workflow/desktop/orchestrators.ts";
 
 let root: string;
-
-function quest(
-	id: string,
-	fields: Record<string, string | number | boolean>,
-	title = id,
-): void {
-	const all = { status: "active", rank: 1, ...fields };
-	const lines = Object.entries(all).map(([key, value]) => `${key}: ${value}`);
-	mkdirSync(join(root, id), { recursive: true });
-	writeFileSync(
-		join(root, id, "README.md"),
-		`---\nid: ${id}\nkind: quest\npriority: active\nstarted: 2026-01-01\nupdated: 2026-01-01\n${lines.join("\n")}\n---\n\n# ${title}\n`,
-	);
-}
+let path: string;
 
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "orchestrators-"));
-	clearDiscoveryCache();
+	path = join(root, "orchestrators.json");
 });
 
 afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
-	clearDiscoveryCache();
 });
 
-describe("the orchestrators the desktop lists", () => {
-	it("are the open marked quests, parents first, with what it shows of each", () => {
-		quest(MISSION, { orchestrator: true, short: "Osprey" }, "Bootstrap osprey");
-		quest(NESTED, { orchestrator: true, parent: MISSION, rank: 2 });
-		quest(PLAIN, { parent: MISSION, rank: 1 });
-		quest(OLD, { orchestrator: true, status: "concluded" });
+const said = () => JSON.parse(readFileSync(path, "utf8"));
 
-		expect(orchestratorsIn(discoverQuests(root).index)).toEqual([
-			{
-				quest: MISSION,
-				address: "MISSON",
-				short: "Osprey",
-				title: "Bootstrap osprey",
-			},
-			{
-				quest: NESTED,
-				address: "NESTED",
-				title: NESTED,
-				parent: MISSION,
-			},
-		]);
+describe("the list of orchestrators an earlier install left", () => {
+	it("is emptied where it lists a row, keeping its place for whoever watches it", () => {
+		writeFileSync(
+			path,
+			JSON.stringify({
+				orchestrators: [
+					{ quest: "QEST-20260101-MISSON", address: "MISSON", title: "Old" },
+					{ quest: "QEST-20260101-NESTED", address: "NESTED", title: "Older" },
+				],
+			}),
+		);
+
+		expect(emptyOrchestrators(path), "a list with rows is written").toBe(true);
+		expect(said()).toEqual({ orchestrators: [] });
 	});
 
-	it("are written whole, and only when the list changed", () => {
-		const path = join(root, "state", "orchestrators.json");
-		const list = [{ quest: MISSION, address: "MISSON", title: "Mission" }];
+	it("is left alone once empty, so a watcher is told nothing more", () => {
+		writeFileSync(path, JSON.stringify({ orchestrators: [{ address: "A" }] }));
+		emptyOrchestrators(path);
+		const long = new Date("2026-01-01T00:00:00Z");
+		utimesSync(path, long, long);
 
-		expect(
-			writeOrchestrators(list, path),
-			"a first write of the list writes it",
-		).toBe(true);
-		expect(
-			writeOrchestrators(list, path),
-			"the same list again writes nothing",
-		).toBe(false);
-		expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-			orchestrators: list,
-		});
-		expect(writeOrchestrators([], path), "a changed list is written").toBe(
-			true,
+		expect(emptyOrchestrators(path), "an empty list is not written").toBe(
+			false,
 		);
+		expect(statSync(path).mtimeMs, "nor touched").toBe(long.getTime());
+	});
+
+	it("is emptied where it can't be read as a list, as its readers took it", () => {
+		writeFileSync(path, '{"orchestrators": [{"address": "A"');
+
+		expect(emptyOrchestrators(path), "a torn list is written over").toBe(true);
+		expect(said()).toEqual({ orchestrators: [] });
+	});
+
+	it("is not made where there is none", () => {
+		expect(emptyOrchestrators(path), "nothing to empty").toBe(false);
+		expect(existsSync(path), "and no file appears").toBe(false);
 	});
 });

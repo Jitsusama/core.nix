@@ -36,14 +36,11 @@ says what crosses between machines and how clients speak to a node.
   session is a session. «Room» stays only where it is how much more
   a machine can take, where it takes no plural, no article that names
   a machine, and «capacity» could stand in its place. The names that
-  still hold either word leave by their owners' heads and meanwhile
-  only fall: `tests/sources/old.rs` counts them by file against
-  `tests/old-words.txt`, and its opening note says how. A file with
-  more than its line, or with no line, is refused, and the lines' sum
-  never rises, so a head that moves such a name to another file
-  lowers one line as it raises the other. A word that stays is a line
-  of `tests/old-words-kept.txt`, a file, the word and why. Prose is
-  each file's owner's to mend.
+  still hold either word only fall: `tests/sources/old.rs` counts
+  them by file against `tests/old-words.txt`, as its opening note
+  says, and refuses a file past its line and a sum that rises. A word
+  that stays is a line of `tests/old-words-kept.txt`, a file, the
+  word and why. Prose is each file's owner's to mend.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
@@ -51,8 +48,11 @@ says what crosses between machines and how clients speak to a node.
 - A head merges when its checks pass and is read where it landed; a
   finding is a row for its writer's next head and holds nothing.
   Asked of the lead before a push: a new name on the wire that the
-  node reads or says, a refusal taken away, and a new line of
-  `tests/old-words-kept.txt`.
+  node reads or says, a refusal taken away, a new line of
+  `tests/old-words-kept.txt`, and a new sentence a model or the
+  person reads. A line that says a push, a merge, a run's end or a
+  green names the lead never, and by address only a cell whose work
+  it changes.
 - No row is put off to a day the person did not pass in. A known
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
@@ -63,17 +63,19 @@ says what crosses between machines and how clients speak to a node.
 - A refusal is under 240 characters, names its machine first and
   ends on a way that works.
 - A row in a table many heads add to goes where its subject stands,
-  never at the end: in `RETRIES.md` directly under its keeper's last
-  row, or under the heading for a keeper with none.
+  never at the end. A `RETRIES.md` row is a file under `retries/`,
+  named as its section 1 says.
 - `RETRIES.md` holds what waits on, or asks again of, a machine, a
   node or a person. A bound that only ages a figure is said with the
-  figure, and a test that runs itself again gets no row.
+  figure, one bounded ask is a sentence of its page, and a test that
+  runs itself again gets no row.
 - A page or list that main and a head both moved keeps the head's
   gate where git joins them clean and the head's lines are unchanged.
 - A new command names its heading in `HEADINGS`
   (`src/main/helped.rs`).
 - The crate is built on a machine lent for builds, never in a
-  session's scratch beside sessions.
+  session's scratch beside sessions. A run builds with
+  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache.
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`
@@ -297,7 +299,8 @@ How this repository keeps Joel's repository standard:
   as a known wrong that red-first and the rest of the gate did not
   run on that tree: the checks left for main judge it there, and a
   red is the lander's to mend or take back ahead of its other work.
-  A file's id that moves, a conflict, or a red on that tree, and
+  A file's id that moves, but as below by lines beside its change
+  alone, a conflict, or a red on that tree, and
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches, or
@@ -309,12 +312,13 @@ How this repository keeps Joel's repository standard:
   whole, green, its build's log holding `Compiling mycelium v`, on
   a merge of the head as it stands; git merges the head with the
   newer main with no conflict and each file's id over that merge is
-  its id at the head; in each file both moved since the run that is
+  its id at the head, or its second id as below; in each file both
+  moved since the run that is
   no page, no line main changed lies ten lines or fewer from one the
   head changed; a page under this folder is set aside from that
   reading, and where both moved one a case reads (`PROTOCOL.md`,
-  `RETRIES.md`, a page under `protocol/` or `tests/calls.md`) its
-  writer runs the pages' programs ready names again on the merge's
+  `RETRIES.md`, one under `protocol/` or `retries/`, `tests/calls.md`)
+  its writer runs the pages' programs ready names again on the merge's
   tree, and nothing else for it; no name the head takes out of this
   folder's Rust, and no quoted string it takes out or rewords under
   this folder, is in a line main added under it since, a name being
@@ -332,9 +336,9 @@ How this repository keeps Joel's repository standard:
   their counts said with the landing, and a red there is the writer's
   revert inside ten minutes. Any one unmet, the run is asked again as
   above.
-  Where the only files of the head main moved are `PROTOCOL.md`, a
-  page under `protocol/` or `RETRIES.md`, that run is the three
-  programs that read the pages,
+  Where the only files of the head main moved are `PROTOCOL.md`,
+  `RETRIES.md`, a page under `protocol/` or `retries/`, that run is
+  the three programs that read the pages,
   `cargo test --test written --test mission_written --test idle_written`,
   the pages' own cases,
   `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .`
@@ -351,9 +355,7 @@ How this repository keeps Joel's repository standard:
   merge by `merge-net ready` itself. Where main moved such a note and
   another file of the head, the other file says the runs as above and
   those two go with them. Where such a note's id moves, `ready` reads
-  it once more with no lines around its change (`--unified=0`), which
-  it does only where main took no line out of the note: the same both
-  ways then, the head keeps its road, and otherwise it is remade. The
+  it once more by its own lines, as below. The
   landing line says the trees' ids, the mains and what `ready` said
   of the note.
   Where main moved `tests/old-words.txt` and the head moves it too,
@@ -377,18 +379,19 @@ How this repository keeps Joel's repository standard:
   one made since main last moved the list or one of those files, and
   nothing more where main moved no file of the head's. The landing line
   says that tree's id, its main and the program's counts.
-  Where a code file's id moves over the merge with no conflict and
-  its id made with `--unified=0` is the same both ways, lines around
-  the change moved and none of the change's own. The gate and step
-  two then stand where each owner of that file has read the merge's
-  hunk and says yes again by the merge's tree, the writer's own read
-  where the file is its own, and the run on that tree is as above
-  for a code file main moved. It is a remake where a moved line is
-  one the change's own lines read or are read by, as a condition, a
-  signature, a `match` head or a type the added lines name, and a
-  doubt is a remake. `merge-net ready` reads no hunk and hears no
-  yes: those are people's. The landing line says both ids both ways
-  and quotes the lines that moved.
+  Where a file's id moves over the merge with no conflict, `ready`
+  makes it once more with `--unified=0`, of the change's own lines
+  alone, for Rust under `src/` or `tests/`, the old-words list and
+  prose: a page, a folder's note no Rust takes in, this file and
+  other Markdown outside `scripts/`, `nix/`, `src/` and `tests/`.
+  The same both ways, lines beside the change moved and none of
+  its own: the gate and step two stand, no owner's read is asked,
+  and the run on that tree is as above for a file main moved, with
+  the pages' script where this file is one. No run reads prose for
+  its sense, so `ready` names each such file and the landing line
+  names it for mycelium's lead. Any other file's moved id, or a
+  second id that moves, is a remake. The landing line says both
+  ids both ways, and `docs/net.md` says why.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what

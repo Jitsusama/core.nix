@@ -1,0 +1,7 @@
+{
+	"name": "NEED_CELL_LAST_WORDS_SHARE",
+	"where": "lib/mesh/need-start.ts",
+	"number": 0.9,
+	"unit": "of the cell's spend bound",
+	"why": "The share of its spend bound past which a need's cell is left only the tools it says its last words with, so it ends by saying where it stands, not cut off mid-work."
+}

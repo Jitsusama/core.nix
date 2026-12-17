@@ -147,6 +147,21 @@ export function gitTreeRootOf(absPath: string): string | null {
 }
 
 /**
+ * The common git folder of the repository holding the target, which
+ * keeps an entry for each of its worktrees, or null when the target is
+ * inside no repository. A target that is gone is asked of its nearest
+ * folder that stands.
+ */
+export function gitCommonDirOf(absPath: string): string | null {
+	const common = git(fromInside(absPath), [
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
+	]);
+	return common && common.length > 0 ? common : null;
+}
+
+/**
  * The git working tree root containing the target, as `gitTreeRootOf`
  * answers it, asked off the loop: for the write gate, which asks it on
  * every write.

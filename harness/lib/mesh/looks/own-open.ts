@@ -5,10 +5,11 @@
  * A quest sealed with a change of its still open left that change, and
  * its branch, with nobody: nothing closed it, the quest that would
  * have taken it up was gone, and a draft nobody owned stood on its
- * host for as long as nobody looked. The seal closes none of them
+ * host for as long as nobody looked. A conclude closes none of them
  * itself, since an open change may be waiting on its reviewer and is
  * not the quest's alone to end; it says which they are, once, where
- * the one sealing reads it.
+ * the one sealing reads it. A retire closes the drafts that are the
+ * quest's alone to end and says what became of each (own-drafts.ts).
  *
  * A change is the quest's whichever machine its session proposed it
  * on, so one only another machine said the quest proposed
