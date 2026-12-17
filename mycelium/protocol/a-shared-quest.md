@@ -114,8 +114,9 @@ a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once a quarter of a second has
-passed, at the next look of any of its links, which each look a second
-after their last look ended; sooner with any other change, as a
+passed, at whichever look comes first: one the link that made the
+change takes then, or one of any of its links, which each look a
+second after their last look ended; sooner with any other change, as a
 link ends, and as it
 stops. A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
@@ -916,7 +917,8 @@ the worker stays given the quest only to read: no later `Holds` on
 that link says it again, and one on a link begun anew says it once
 more. So does one heard after the link found the worker given the
 quest to write, by a `Holds` of the quest heard then or at one of its
-looks, each a second after the last ended, or found it given the quest
+looks, each a second after the last ended at the most, or found it
+given the quest
 no longer, at a look, and the worker was then given it only to read
 again; a gift changed and changed back between two looks, with no
 `Holds` heard between, is not found. The sessions are told with the
@@ -1839,8 +1841,18 @@ looks before it kept back, the log says so once a link, since
 something moved that told nothing. KNOWN WRONG: a whole look
 walks every hypha its link serves and reads each gift's mark and
 the README of each hypha kept above one, and one comes each
-minute and at each mark that moves on the machine. A look that
-does not rest walks a quest's
+minute and at each mark that moves on the machine. A link does not
+wait out its second where what moved
+is a gift to the machine at its other end: its end looks at its
+shared quests at once, and at the quest of a ledger that a word it
+heard left held back unwritten once that ledger comes due. Where a
+folder of ledgers or of
+marks is made, one of the node's links looks at once and the rest
+at their pace. Two such looks come no closer than a quarter of a
+second, and anything else that moved, a ledger too, is found at
+the look a second on. A worker's link to a worker beside it is
+woken for none of these and looks at its pace alone. A look
+that does not rest walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.

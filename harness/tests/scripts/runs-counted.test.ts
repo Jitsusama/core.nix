@@ -188,6 +188,7 @@ describe("the day's runs as a count a run from another machine may read", () => 
 					],
 					counted: 3,
 					uncounted: 9,
+					left: 0,
 				},
 			}),
 			DAY,
@@ -220,6 +221,30 @@ describe("the day's runs as a count a run from another machine may read", () => 
 		).toBeUndefined();
 	});
 
+	it("says how many machines that left are in the count, only where any is", () => {
+		const counted = runsCounted(
+			report({
+				there: {
+					by: [refusal("a made machine", "names-no-machine", 2)],
+					counted: 4,
+					uncounted: 35,
+					left: 2,
+				},
+			}),
+			DAY,
+			MACHINES,
+		);
+		expect(counted.rows.at(-1)).toEqual({
+			kind: "machines",
+			counted: 4,
+			uncounted: 35,
+			left: 2,
+		});
+		expect(
+			notHeld(counted.rows, wordsOf("runs-by-pair") ?? [], MACHINES),
+		).toBeUndefined();
+	});
+
 	it("holds the shape its folder takes, whatever sentence a node wrote", () => {
 		const counted = runsCounted(
 			report({
@@ -230,6 +255,7 @@ describe("the day's runs as a count a run from another machine may read", () => 
 					by: [refusal("a title", "names-no-machine", 1)],
 					counted: 1,
 					uncounted: 0,
+					left: 0,
 				},
 			}),
 			DAY,

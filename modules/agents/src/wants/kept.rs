@@ -87,6 +87,7 @@ mod let_by;
 mod let_go;
 mod let_words;
 mod owed;
+mod seen;
 mod unborne;
 pub mod ungiven;
 mod unreached;
@@ -744,6 +745,11 @@ impl Stood {
                 bore.made(self, ungiven::BACK_ASKING_ELSE, now_ms);
                 return (false, Some(self.yes_asked_else(now_ms)));
             }
+            if self.seen_owed() {
+                // Its session is heard, by what it asks, and shows the
+                // look no more (kept/seen.rs).
+                return (false, Some(self.seen_let_go()));
+            }
             set_beside(&mut self.record);
             let taken = self.taken || answered;
             let how = if taken { left::TAKEN } else { left::ELSE };
@@ -793,7 +799,7 @@ impl Stood {
             .answer
             .as_ref()
             .and_then(|answer| answer["at"].as_i64());
-        self.record["wants"] == "approval" && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
+        self.gate() && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
     }
 }
 
@@ -1064,14 +1070,7 @@ impl Kept {
                     lines.extend(gone);
                     kept
                 }
-                (_, true) => {
-                    if stands == Heard::Without && one.wordable() {
-                        one.back_at.get_or_insert(now_ms);
-                    } else {
-                        one.back_at = None;
-                    }
-                    true
-                }
+                (_, true) => one.owed_on(stands, now_ms, &mut lines),
                 (false, false) => one.leaves(self.steered.how(one, left::NO_MORE), &mut lines),
                 (true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
