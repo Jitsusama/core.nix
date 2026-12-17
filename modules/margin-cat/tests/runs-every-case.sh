@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Runs every QML case in the folder it starts in, each for at most two
+# Runs every QML case in the folder it starts in, each for at most four
 # minutes of its own time on the processor, and names each that fails or runs past
 # it, as it ends and again at the close, since the build's log otherwise
 # says only the exit code of the first, not which case, nor any after it,
@@ -13,7 +13,10 @@
 # November, the games 51 s of their 60), with nothing wrong. A busy
 # builder's shared cores stretch a case's own time too, if less: the
 # journeys took from 24 s to past 60 s of it (26 November), so the limit
-# is twice the slowest seen whole, still ending a case that spins. A case
+# is twice the slowest seen whole, still ending a case that spins. Grown
+# with her corners and climbs, the journeys took 76 to 109 s of it on
+# quiet builders and were ended at 118 s of 120 on a loaded one (17
+# December), so it's 240 s. A case
 # waiting on nothing forever uses none of its own time, so the clock still
 # ends one after ten minutes, and the run stops there, since what hangs one
 # case most often hangs every case after it.
@@ -25,7 +28,7 @@ set -uo pipefail
 shopt -s nullglob
 
 qml=$1
-limit=${CASE_LIMIT:-120}
+limit=${CASE_LIMIT:-240}
 guard=${CASE_GUARD:-600}
 # A limit that isn't whole seconds is refused once, for the whole run,
 # rather than by ulimit as each case is run.

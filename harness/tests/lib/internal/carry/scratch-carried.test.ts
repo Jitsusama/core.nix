@@ -70,7 +70,7 @@ const NEVER_CAME = {
 	stayed: [
 		{
 			path: ARCHIVE,
-			why: "the archive isn't here, 2560 bytes by its done file, and nothing lays one that comes later",
+			why: "the archive isn't here, 2560 bytes by its done file, and where it lands later `pi-carry lays` lays it",
 			needed: true,
 		},
 	],
@@ -352,7 +352,7 @@ describe("a quest's scratch, going with a carried session", () => {
 				stayed: [
 					{
 						path: ARCHIVE,
-						why: "the archive isn't here, of a size its done file doesn't say, and nothing lays one that comes later",
+						why: "the archive isn't here, of a size its done file doesn't say, and where it lands later `pi-carry lays` lays it",
 					},
 				],
 			},

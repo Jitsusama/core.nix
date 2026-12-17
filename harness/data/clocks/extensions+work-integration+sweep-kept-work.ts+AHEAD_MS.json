@@ -1,0 +1,7 @@
+{
+	"name": "AHEAD_MS",
+	"where": "extensions/work-integration/sweep-kept-work.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How far ahead of the clock the mark of the last run that judged kept work may say and still stand. A mark further ahead is a clock that was set back, which reads as a gap, so that run lists what would go and takes none. A minute, so the small steps a clock is corrected by cost no run its taking."
+}

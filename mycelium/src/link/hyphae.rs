@@ -170,6 +170,8 @@ pub(super) struct Answering {
     views: bool,
     /// What it holds of the chemosenses asked over it.
     sensing: chemosense::Sensing,
+    /// Where a quest it refuses an end that doesn't reach it is counted.
+    unlike: Option<PathBuf>,
 }
 
 impl Answering {
@@ -182,6 +184,7 @@ impl Answering {
             within: NODE_WITHIN,
             views: true,
             sensing: chemosense::Sensing::default(),
+            unlike: None,
         }
     }
 
@@ -344,7 +347,7 @@ impl Answering {
                         Went::Late,
                     )
                 };
-            telling.tell(said(&between, &asked, &went), &went);
+            telling.tell_judged(said(&between, &asked, &went), &went);
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
         });

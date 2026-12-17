@@ -1,6 +1,6 @@
 //! Steers across a link. A steer the other end carries is written into
-//! this machine's inbox for its session, and a talk it opens is followed
-//! here: the whole lines its session appends are carried back, from where
+//! this machine's inbox for its session (`asks/steered.rs`), and a talk
+//! it opens is followed here: the whole lines its session appends are carried back, from where
 //! the other end's copy ends, until a stage ends the talk, at each look
 //! no more of a talk than [`steer::READ_MOST`]. The other end says which
 //! talks it still follows each time a link starts, so a talk carries on
@@ -14,14 +14,13 @@ use std::io;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
-use crate::carry::ordered;
-use crate::steer::{self, Crossed, Steer, Talk};
+use crate::steer::{self, Talk};
 
 /// The talks this end carries back, and how far each has been carried.
 pub(super) struct Following {
-    inboxes: PathBuf,
+    /// The inboxes a steer is written into and a talk's file is in.
+    pub(super) inboxes: PathBuf,
     /// Each talk's address and id, and how far it has been carried.
     talks: HashMap<(String, String), Carried>,
 }
@@ -144,48 +143,10 @@ impl Following {
         }
     }
 
-    /// Writes what the other end says to `address` into its inbox here,
-    /// following the talk it opens from the start. What claims to be from
-    /// the person goes only where the end it came `from` checked who asked,
-    /// as a node that can't tell, or an older one, never says it did; and
-    /// a line said typed, only from this machine's maker ([`Steer::crossed`]).
-    pub(super) fn deliver(
-        &mut self,
-        address: &str,
-        said: &Value,
-        from: Crossed,
-    ) -> Result<(), String> {
-        let steer = Steer::crossed(address, said, from)?;
-        // Only the node where both sessions run proves who ordered a carry,
-        // so none arrives from another machine.
-        if said.get("act").and_then(Value::as_str) == Some(ordered::ACT) {
-            return Err(
-                "a carry is ordered only on the machine its session runs on, where \
-                        its orchestrator is proved"
-                    .to_owned(),
-            );
-        }
-        if steer::claims_the_person(said) && !from.checked {
-            return Err(
-                "the machine it was asked on didn't say it saw who asked, so it \
-                        can't come from the person: that machine's mycelium may be too old \
-                        to say, or it couldn't tell"
-                    .to_owned(),
-            );
-        }
-        steer
-            .deliver(&self.inboxes)
-            .map_err(|error| format!("its inbox refused it: {error}"))?;
-        if let Some(talk) = steer.talk() {
-            self.carry_from((steer.address.clone(), talk.to_owned()), 0);
-        }
-        Ok(())
-    }
-
     /// Follows `talk`, its address and id, from `bytes` of its file. One
     /// followed already keeps how its reads have failed, so a talk
     /// named again says nothing a look of it wouldn't have.
-    fn carry_from(&mut self, talk: (String, String), bytes: u64) {
+    pub(super) fn carry_from(&mut self, talk: (String, String), bytes: u64) {
         let unread = self.talks.remove(&talk).and_then(|was| was.unread);
         let carried = Carried {
             unread,
@@ -304,83 +265,7 @@ pub(super) fn keep(inboxes: &std::path::Path, replies: &Replies) -> io::Result<(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
-
-    /// What lies in `address`'s inbox in `inboxes`, in no order.
-    fn held(inboxes: &std::path::Path, address: &str) -> Vec<String> {
-        let mut held: Vec<String> = std::fs::read_dir(inboxes.join(address))
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|entry| entry.path().extension().is_some_and(|it| it == "json"))
-            .map(|entry| {
-                let read: Value =
-                    serde_json::from_str(&std::fs::read_to_string(entry.path()).expect("it reads"))
-                        .expect("it is JSON");
-                read.to_string()
-            })
-            .collect();
-        held.sort();
-        held
-    }
-
-    #[test]
-    fn a_steer_as_the_person_crosses_only_where_the_other_end_saw_who_asked() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut following = Following::new(dir.path().to_owned());
-        let pause = json!({"act": "pause", "from": "joel"});
-
-        assert_eq!(
-            following.deliver("SAK9FZ", &pause, Crossed::seen(false)),
-            Err(
-                "the machine it was asked on didn't say it saw who asked, so it can't come \
-                 from the person: that machine's mycelium may be too old to say, or it \
-                 couldn't tell"
-                    .to_owned()
-            ),
-            "a pause as Joel nobody checked is refused, saying why"
-        );
-        assert!(
-            following
-                .deliver("SAK9FZ", &json!({"text": "hello"}), Crossed::seen(false))
-                .is_err(),
-            "so is a steer naming nobody, which the harness reads as the person"
-        );
-        assert_eq!(held(dir.path(), "SAK9FZ"), Vec::<String>::new());
-
-        let own = json!({"text": "the build is done", "from": "machine"});
-        following
-            .deliver("SAK9FZ", &own, Crossed::seen(false))
-            .expect("what an agent says as itself needs no check");
-        following
-            .deliver("SAK9FZ", &pause, Crossed::seen(true))
-            .expect("a pause the other end checked is delivered");
-        let mut wanted = vec![pause.to_string(), own.to_string()];
-        wanted.sort();
-        assert_eq!(held(dir.path(), "SAK9FZ"), wanted);
-    }
-
-    #[test]
-    fn an_ordered_carry_never_crosses_a_link() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut following = Following::new(dir.path().to_owned());
-        let ordered = json!({"act": "ordered-carry", "to": "tern", "why": "its camera",
-                             "by": "WCJQSG", "from": "WCJQSG"});
-        for checked in [false, true] {
-            assert_eq!(
-                following.deliver("SAK9FZ", &ordered, Crossed::seen(checked)),
-                Err(
-                    "a carry is ordered only on the machine its session runs on, where its \
-                     orchestrator is proved"
-                        .to_owned()
-                ),
-                "the far end can't prove who ordered it, checked or not"
-            );
-        }
-        assert_eq!(held(dir.path(), "SAK9FZ"), Vec::<String>::new());
-    }
 
     // Our council on the most a line of a link may be, second round
     // (F68): a look carried all a talk had been written since the last,

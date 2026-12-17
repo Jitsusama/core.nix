@@ -141,14 +141,18 @@ export interface TurnStore {
 	close(): Promise<void>;
 }
 
+/** A tool's name, as a carrier is kept under. */
+const CARRIER = /^[a-z][a-z0-9_]{0,63}$/u;
+
 /**
- * What carried an inner call, refusing one this store doesn't know, so
- * a carrier added later is never counted as a script without a word.
+ * What carried an inner call: a tool's own name, the script tool's or
+ * a relay's. A row that says anything else is refused, so nothing but
+ * a tool is ever counted as having carried a call.
  */
 function carrier(via: string): InnerCallVia {
-	if (via === "codemode" || via === "tool_gateway_run_tool") return via;
+	if (CARRIER.test(via)) return via;
 	throw new Error(
-		`An inner call says it went through "${via}", which the ledger doesn't know.`,
+		"An inner call says it went through something that isn't a tool's name: lower-case letters, digits and underscores, a letter first, 64 at most.",
 	);
 }
 

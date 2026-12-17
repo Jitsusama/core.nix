@@ -114,6 +114,12 @@ the same state, as a history is imported before it's read. Every failure is prin
 the check exits 1, then the waiting list that would hold what broke, for a
 repository meeting a point new to it, and the last line says how many agree.
 
+TREE may be less than the whole repository, so a change to what the check
+never reads leaves it as built: each Cargo.toml, each crate's src, the Nix
+files outside the tests and checks, and every file a wrapper's text reads
+by its path. A wrapper that reads a file TREE lacks ends the check at once,
+by the file's name, since the script would be judged by less than its text.
+
 Long because it is one script, handed whole to a repository built on core
 by `lib.commandsAgree`, which runs this file alone, so each point it holds
 is here.
@@ -378,8 +384,25 @@ def indented(text: str, start: int) -> str | None:
     return None
 
 
-def spelled(nix: Path, expression: str) -> tuple[str, list[Path]]:
-    """Give the text a wrapper's expression spells, from its strings and the files it reads."""
+class UnheldError(Exception):
+    """A wrapper reads a file by its path that the tree the check is given lacks."""
+
+    def __init__(self, nix: Path, read: str) -> None:
+        """Say the Nix file, from the tree's root, and the file it reads as it names it."""
+        super().__init__(
+            f"{nix} has a wrapper read {read}, which the tree the check is given lacks: "
+            "give it every file a wrapper's text reads."
+        )
+
+
+def spelled(tree: Path, nix: Path, expression: str) -> tuple[str, list[Path]]:
+    """Give the text a wrapper's expression spells, from its strings and the files it reads.
+
+    A file it names that would lie in TREE and isn't there is one the
+    check was given too little to read, unless Nix works out the rest of
+    its name, as in `./act-${name}.sh`. A Nix file is never a script's
+    text, so one is neither read nor missed.
+    """
     parts, read = [], []
     at = 0
     while (start := expression.find("''", at)) != -1:
@@ -388,11 +411,19 @@ def spelled(nix: Path, expression: str) -> tuple[str, list[Path]]:
             break
         parts.append(string)
         at = start + len(string) + 4
-    for relative in READS.findall(expression) + RUNS.findall(expression):
-        path = (nix.parent / relative).resolve()
-        if path.is_file() and path.suffix != ".nix":
+    for found in (*READS.finditer(expression), *RUNS.finditer(expression)):
+        path = (nix.parent / found[1]).resolve()
+        if path.suffix == ".nix":
+            continue
+        if path.is_file():
             parts.append(path.read_text())
             read.append(path)
+        elif (
+            not path.exists()
+            and path.is_relative_to(tree.resolve())
+            and not expression.startswith("${", found.end())
+        ):
+            raise UnheldError(nix.relative_to(tree), found[1])
     return "\n".join(parts), read
 
 
@@ -426,7 +457,7 @@ def called(text: str, at: int) -> bool:
     return "#" not in line and "inherit" not in STATEMENT.split(text[:at])[-1]
 
 
-def wrappers(nix: Path, text: str) -> list[tuple[int, str | None, str]]:
+def wrappers(tree: Path, nix: Path, text: str) -> list[tuple[int, str | None, str]]:
     """Give each wrapper a Nix file calls: where, its name as written if any, and its text."""
     out: list[tuple[int, str | None, str]] = []
     for match in SCRIPT_BIN.finditer(text):
@@ -434,12 +465,12 @@ def wrappers(nix: Path, text: str) -> list[tuple[int, str | None, str]]:
         rest = text[match.end() :]
         string = indented(rest, 0)
         argument = rest[: len(string) + 4] if string is not None else rest.split("\n", 1)[0]
-        body, _ = spelled(nix, argument)
+        body, _ = spelled(tree, nix, argument)
         out.append((match.start(), match.group(1), body))
     for match in APPLICATION.finditer(text):
         block = text[match.end() : closing(text, match.end())]
         said = TEXT.search(block)
-        body, read = spelled(nix, block[said.end() :] if said else "")
+        body, read = spelled(tree, nix, block[said.end() :] if said else "")
         plain, worked = NAME.search(block), WORKED_NAME.search(block)
         # The part of a name that's spelled says more of what's built than
         # the file read first, which names only a wrapper that spells none.
@@ -474,7 +505,7 @@ def scripts(tree: Path) -> list[Command]:
         text = nix.read_text()
         lines: list[int] = []
         bodies: list[str] = []
-        for at, written, body in wrappers(nix, text):
+        for at, written, body in wrappers(tree, nix, text):
             command = named(nix, written, body) if written else None
             if command is None:
                 lines.append(text.count("\n", 0, at) + 1)
@@ -1383,7 +1414,12 @@ def main() -> int:
         name: Run(program, views.get(name, ()), tuple(starts.get(name, ())))
         for name, program in programs.items()
     }
-    wrapped = {script.name: script for script in members(scripts(tree), {*programs, *waiting})}
+    try:
+        read = scripts(tree)
+    except UnheldError as unheld:
+        print(unheld)
+        return 1
+    wrapped = {script.name: script for script in members(read, {*programs, *waiting})}
     crates = [
         replace(crate, wrapper=wrapped.pop(crate.name).text) if crate.name in wrapped else crate
         for crate in commands(tree)

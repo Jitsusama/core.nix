@@ -781,7 +781,14 @@ or past 16 MiB, inside the 1 GiB a worker and a quest, never its
 deletion, and put beside this machine's copy where that was changed
 apart. The log says `took FILE of QUEST from WORKER, a worker given it
 only to read, its own journal`, and says whose it is so of one put
-beside or stood over. One asked for is waited on at the worker's
+beside or stood over. Of the files an end takes from one worker,
+a writer's as a reader's, it says that line once in 60 s at the
+most: the first as it is taken, and those taken before the 60 s
+have passed as one line once they have, at the next file taken or
+the next look, `took N files from WORKER since this end last said
+what it took, 60s ago or more, the first FILE of QUEST, WORKER being
+a worker given it to write`; one alone is said as the first is.
+One asked for is waited on at the worker's
 leaving as a writer's is; one refused at a bound is not, where a
 writer's is, and the finding of it says the worker is given the quest
 only to read. One the worker sends unasked is said once a link, as any
@@ -1590,8 +1597,8 @@ heard by one watch of the folders that hold them. Where that
 watch can't hear them all, no look rests and the log says so
 once. A look rests where its link's last whole
 look said nothing, nothing was heard on the link since, nothing it
-asked, owes or put off is left, no ledger is held back unwritten,
-both that watch and the watch of the quests' files hear, the
+asked, owes or put off is left, no ledger it minds is held back
+unwritten, both that watch and the watch of the quests' files hear, the
 machines the node's links reach are the same, and nothing moved
 since that the link minds: a link with a worker minds any mark
 and the ledgers of the quests it said to that worker or passed

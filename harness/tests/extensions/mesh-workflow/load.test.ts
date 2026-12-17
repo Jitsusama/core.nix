@@ -131,8 +131,13 @@ describe("a session's load", () => {
 			at: laid,
 			load: { now: { heard: 1 } },
 		});
-		// Laid for another reason, the record says the count as it stands.
+		// Laid for another reason, the record says the count as last told,
+		// so a step or a footer moves no load in it.
 		await fire("agent_start");
+		expect(ownPresence()?.at).not.toBe(laid);
+		expect(ownPresence()?.load?.now.heard).toBe(1);
+		// A run's end says it as it stands, in the record that end lays.
+		await fire("agent_end");
 		expect(ownPresence()?.load?.now.heard).toBe(5);
 	});
 

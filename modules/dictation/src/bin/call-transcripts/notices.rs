@@ -83,10 +83,10 @@ pub fn written_down(title: &str) -> Notice {
     }
 }
 
-/// The notice once a call is written down and its summary waits for
-/// memory the summarizer's model can load into: its transcript
-/// meanwhile, and that the summary comes by itself, so nothing is
-/// offered to try.
+/// The notice once a call is written down and its summary has waited
+/// a while (summarizer.rs says how long) for memory the summarizer's
+/// model can load into: its transcript meanwhile, and that the summary
+/// comes by itself, so nothing is offered to try.
 pub fn waits_for_memory(title: &str) -> Notice {
     Notice {
         heading: format!("Summary of {} Waits for Memory", named(title, false)),

@@ -123,9 +123,13 @@ and so is a put-off that can't be removed, and neither ends the look
 before the giving up is told. Nor does a record that can't be written
 by then: the look says so, tells, and only then ends as any look that
 can't write its record does, so such a giving up is in the log alone,
-its line never written later. A node silent after an ask that went
-through is told before its line of the record is written, for the same
-reason. And a log that can't be written ends no look. What is held so
+its line never written later. An ask that went through is kept before
+its line of the record, and a record that can't take that line, or the
+line of its read, ends the look only once the node is read and a
+silent one told: so the ask is made once, and the read's line is
+written before its telling, which may take a minute. And a log that
+can't be written ends no look, which then builds, asks and tells with
+nothing said of it but in the record's lines. What is held so
 is a record or a log that fails by itself, as where a folder lies at
 its name: on a volume with no room the giving up's own keeping fails
 first, the look ends there, and the commit is asked for again once
