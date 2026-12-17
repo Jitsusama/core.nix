@@ -125,15 +125,21 @@ conflict. So a file marked `merge=union` clashes where both sides wrote the
 same lines. What that gives up is the other side: a file marked `-merge` or
 `binary`, which git would refuse to merge by lines, merges here by lines, as
 it does on the host. No pin reaches two things, so a repository that holds
-either has no plain merge made in it, and `ready` says which: a program its
-git's config names to merge text by (`merge.text.driver`), which git would
-start for each file both sides moved, and a line in the repository's own
-`info/attributes`, which git reads whatever it is told
-(`tools/merge-net/src/earlier/unpinned.rs`). What is not pinned stays the
+either has no plain merge made in it, and `ready` says which: a key its
+git's config sets under `merge.text`, by which git would start a program for
+a file both sides moved, or for one both wrote where a head and main meet at
+more than one commit, or make no merge of it; and a line in the repository's
+own `info/attributes` that says how a file merges (`merge`, `binary` or
+`conflict-marker-size`, or a mark the list makes of its own), which git
+reads whatever it is told (`tools/merge-net/src/earlier/unpinned.rs`). A
+line there that says nothing of a merge, as one naming how a file is shown
+or filtered, refuses nothing. What is not pinned stays the
 asker's: how many renames git looks for and the repository's replace refs.
 No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
-made by its run's own words, which read no attributes either
+made by its run's own words, which leave the repository's own config and
+its `info/attributes` read: so it is made only where a plain merge is, and
+where that config names no driver for a file nothing marks (`merge.default`)
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
@@ -145,8 +151,9 @@ driver or by no line, among those the merge may make of what both wrote.
 Git reads the mark by the name the merge writes, so a file a side added is
 asked of too where that side took away one the other moved and kept, which
 is how a rename reads, and the name a file was renamed from is not. A head
-that meets main at more than one commit is left as well: the files both
-wrote aren't told there. The settings and the mark are read, and no merge
+that meets main at more than one commit is left as well, and told so: the
+files both wrote aren't told there, so a mark could go unasked. The settings
+and the mark are read, and no merge
 is made by the tree's own git. A tree no plain merge is made in has none
 weighed for it, whether or not it is `ready`'s to move, and its writer is
 told that what a merge by hand would write over went unread. A merge driver

@@ -215,6 +215,12 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
                  take origin's main in by a merge, after which no such merge is asked for"
             ));
         }
+        Err(Unlanded::Unmade(why)) => {
+            return Err(format!(
+                "{at} meets main at {met} commits, and what it lands isn't read, since no \
+                 plain merge is made here, so whether a round read it can't be told: {why}"
+            ));
+        }
     };
     Err(format!(
         "{at} meets main at {met} commits, and {lands}, which a round reads from one of them \
@@ -251,6 +257,10 @@ enum Unlanded {
     /// Git didn't say, and why: nothing of the head, so it is asked
     /// again.
     Unsaid(String),
+    /// No plain merge is made in the repository, and why
+    /// (`unpinned.rs`): asked again it is the same, until what the
+    /// reason names is taken out, so no asking again is told.
+    Unmade(String),
 }
 
 /// The tree merging `commit` into `main` makes, in the repo at `repo`,
@@ -266,7 +276,7 @@ enum Unlanded {
 fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
     let unsaid = |why: String| Unlanded::Unsaid(why);
     let merged = crate::gits::plain(repo)
-        .map_err(unsaid)?
+        .map_err(Unlanded::Unmade)?
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
         .map_err(|error| unsaid(format!("git didn't run: {error}")))?;

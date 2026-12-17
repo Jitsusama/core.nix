@@ -375,15 +375,28 @@ fn a_tree_that_marks_a_file_both_moved_to_merge_another_way_is_left_to_its_write
         taken(&rewritten("brought-marked-text", "f merge=text\n", APART)),
         taken(&rewritten("brought-mains-alone", "f -merge\n", mains)),
         taken(&rewritten("brought-heads-alone", "f -merge\n", heads)),
-        taken(&rewritten("brought-mains-added", "mains -merge\n", APART)),
-        taken(&landed_as("brought-alone", "g -merge\n", heads, ["g", "f"])),
-        taken(&landed_as("brought-old", "f -merge\n", APART, ["g", "f"])),
     ];
     assert_eq!(
-        moved, [true; 8],
+        moved, [true; 5],
         "a tree wasn't moved that marks no file, marks one to merge by lines, or marks \
-         one that main alone or the head alone moved, one main alone added, the name \
-         the head gave a file main left alone, or the name a file was renamed from"
+         one that main alone or the head alone moved"
+    );
+    // Council 000071, F6: a mark on a name the merge doesn't read it
+    // by. That the tree's own git merges each as the plain merge does
+    // is asked of that git, since a tree moved where it would refuse
+    // had a merge committed that its writer's git wouldn't make.
+    let unread = [
+        rewritten("brought-mains-added", "mains -merge\n", APART),
+        landed_as("brought-alone", "g -merge\n", heads, ["g", "f"]),
+        landed_as("brought-old", "f -merge\n", APART, ["g", "f"]),
+    ]
+    .map(|made| (own_merge(&made.0, &made.1, &made.2), taken(&made)));
+    assert_eq!(
+        unread,
+        [(Some(0), true); 3],
+        "the tree's own git refused a merge whose mark is on a file main alone added, \
+         on the name the head gave a file main left alone or on the name a file was \
+         renamed from, so the case shows nothing; or such a tree wasn't moved"
     );
     // By no line, under the file's name and under the one the head or
     // main renamed it to, where the tree's own git refuses the two;
@@ -518,6 +531,53 @@ fn a_tree_set_to_merge_another_way_than_the_plain_merge_is_left_and_told_the_set
             "a tree set as {sets:?}, which is how the plain merge merges, wasn't moved"
         );
     }
+}
+
+// Council 000071, F (F12, F21): how lines are laid beside each other
+// is the tree's own git's to heed in a merge of its own, and the
+// plain merge lays them as histogram whatever the tree is set to. So
+// a tree set another way is left, and the plain merge pins nothing
+// of it. These lines clash laid by myers and merge laid by histogram.
+#[test]
+fn a_merge_of_the_trees_own_heeds_how_lines_are_laid_and_the_plain_merge_doesnt() {
+    let lines = |letters: &str| letters.replace(' ', "\n") + "\n";
+    let laid = [
+        "a d c b d d d b b",
+        "a b d a c a b c d c",
+        "c a d a d a b d d c",
+    ]
+    .map(lines);
+    let words = [laid[0].as_str(), laid[1].as_str(), laid[2].as_str()];
+    let (repo, head, main) = rewritten("brought-laid", "", words);
+    let own = |algorithm: &str| {
+        let set = format!("diff.algorithm={algorithm}");
+        let by = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", &set];
+        let merge = ["merge", "-q", "--no-commit", "--no-ff", &main];
+        let mut git = crate::gits::git();
+        git.env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .arg("-C")
+            .arg(&repo);
+        let ended = git.args(by).args(merge).output().unwrap().status.code();
+        git_in(&repo, &["merge", "--abort"]);
+        ended
+    };
+    let plain = |algorithm: &str| {
+        git_in(&repo, &["config", "diff.algorithm", algorithm]);
+        weighed(&repo, &head, &main).map(|merge| merge.clash.is_none())
+    };
+    let made = (
+        [own("myers"), own("histogram")],
+        [plain("myers"), plain("histogram")],
+    );
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        made,
+        ([Some(1), Some(0)], [Ok(true), Ok(true)]),
+        "a merge of the tree's own didn't clash laid by myers and merge laid by \
+         histogram, so the case shows nothing; or the plain merge was laid as the \
+         tree is set and not as histogram"
+    );
 }
 
 // Council 000064, F7: the plain merge leaves line ends as they are
