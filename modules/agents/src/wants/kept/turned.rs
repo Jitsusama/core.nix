@@ -639,6 +639,148 @@ mod tests {
         );
     }
 
+    /// His answer kept for SKIFF unheard, handed at its return three
+    /// milliseconds past noon and taken by the node; and what it
+    /// asks.
+    fn handed_once() -> (Kept, [Value; 1]) {
+        let asked = [asks("SKIFF", AT, "aa")];
+        let mut kept = answered_unheard("aa");
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        (kept, asked)
+    }
+
+    /// The journal's line of a kept answer let go because its
+    /// session turned it back.
+    const LET_GO: &str = "agents: the person's answer kept for SKIFF is let go, turned back by \
+                          its session, and what it asks stands again saying so";
+
+    /// An answer kept and taken by the node hides its ask while its
+    /// session says that raising. Turned back by that session, it
+    /// reached nobody, and hidden the ask is a request of his
+    /// standing unanswered that he cannot know of (DM2UB0,
+    /// 2026-12-17). The keep ends as a let-go's does: the ask is
+    /// served at that very making saying when he answered, why in
+    /// the daemon's own sentence and its one word, and that it was
+    /// turned back; the journal says the let-go after the turning
+    /// back; and nothing is handed the node again, whose session
+    /// would turn it back again.
+    #[test]
+    fn a_kept_answer_turned_back_ends_its_keep_and_its_ask_stands_again_at_once() {
+        let (mut kept, asked) = handed_once();
+        assert_eq!(
+            making(&mut kept, &asked, &[], NOON + 4),
+            (Vec::new(), Vec::new()),
+            "an ask whose kept answer the node took was served, or said, before any word \
+             of its session"
+        );
+        let talks = [went(&receipts::minted(NOON + 3), "failed", WHY)];
+        let mut back = asked[0].clone();
+        back["answeredAt"] = json!(NOON + 2);
+        back["answerRefused"] = json!("its session turned the answer back");
+        back["answerRefusedBy"] = json!("turned");
+        back["turnedBack"] = json!({"at": NOON + 5, "why": WHY, "times": 1});
+        let turned = format!(
+            "agents: SKIFF's question at {AT} had the person's answer turned back: 18 \
+             letters of why"
+        );
+        assert_eq!(
+            making(&mut kept, &asked, &talks, NOON + 5),
+            (vec![back.clone()], vec![turned, LET_GO.to_owned()]),
+            "a kept answer its session turned back left its ask hidden, or it stands \
+             again saying otherwise"
+        );
+        let minute = 60_000;
+        let again = making(&mut kept, &asked, &talks, NOON + 5 + minute);
+        assert_eq!(
+            (again, kept.to_give(NOON + 5 + minute).len()),
+            ((vec![back], Vec::new()), 0),
+            "a minute on as (what is served and said, how many answers are handed the \
+             node): the ask left, was said again, or his answer was handed again"
+        );
+        let hour = 60 * minute;
+        let later = kept.heard(&asked, |_| Heard::Without, NOON + 5 + 2 * hour);
+        assert_eq!(
+            later,
+            Vec::<String>::new(),
+            "an answer given and turned back was counted among those never given"
+        );
+    }
+
+    /// What he typed is his to send again, not to type again: words
+    /// of his kept, handed and turned back come back on the ask that
+    /// stands again, as any let-go's do, and a daemon started since
+    /// says the same of it but the words, which no file holds.
+    #[test]
+    fn words_of_his_turned_back_come_back_on_the_ask_and_its_word_outlasts_a_start() {
+        let asked = [asks("SKIFF", AT, "aa")];
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": question(), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let talks = [went(&receipts::minted(NOON + 3), "failed", WHY)];
+        let _ = making(&mut kept, &asked, &talks, NOON + 5);
+        let says = |kept: &Kept| {
+            let shown = kept.standing(asked.to_vec());
+            let said = |field: &str| shown.first().map(|row| row[field].clone());
+            (
+                shown.len(),
+                said("answerWords"),
+                said("answerRefusedBy"),
+                said("turnedBack").map(|mark| mark["times"].clone()),
+            )
+        };
+        let word = Some(json!("turned"));
+        assert_eq!(
+            says(&kept),
+            (1, Some(json!("the blue key")), word.clone(), Some(json!(1))),
+            "words of his turned back as (rows served, his words, the why's word, how \
+             many were turned back)"
+        );
+        let (read, lines, entry) = started_again(&mut kept, "agents-turned-back-words");
+        assert_eq!(
+            (
+                says(&read),
+                lines,
+                entry.to_string().contains("the blue key")
+            ),
+            (
+                (1, Some(Value::Null), word, Some(json!(1))),
+                Vec::new(),
+                false
+            ),
+            "a daemon started since as (what the ask says, the start's lines, whether \
+             the file holds his words)"
+        );
+    }
+
+    /// A later handing refused because its session had the first is
+    /// no turning back, so it never ends the keep: his answer stays
+    /// kept, taken, and its ask shown no more (DM2UB0's term).
+    #[test]
+    fn a_later_handing_refused_once_an_earlier_was_taken_ends_no_keep() {
+        let (first, second) = (receipts::minted(NOON + 3), receipts::minted(NOON + 5));
+        let (mut kept, asked) = handed_twice();
+        let talks = [
+            went(&first, "delivered", ""),
+            went(&second, "failed", "answered already"),
+        ];
+        let made = making(&mut kept, &asked, &talks, NOON + 6);
+        let (.., entry) = started_again(&mut kept, "agents-turned-back-held");
+        assert_eq!(
+            (made, &entry["lostAt"], &entry["lostWhy"]),
+            ((Vec::new(), Vec::new()), &Value::Null, &Value::Null),
+            "a second handing refused for the first having been taken as (what is \
+             served and said, when the file says an answer was let go, and why)"
+        );
+    }
+
     /// A session that lowered its ask as it turned his answer back
     /// has no row to mark, and his answer still reached nobody: one
     /// line says so, by the session alone, and the ask leaves as one
