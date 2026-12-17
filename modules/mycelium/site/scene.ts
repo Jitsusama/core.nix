@@ -15,8 +15,9 @@ import { busiest, chosen, type Named, neighbours, placedAgain, placedCuts } from
 import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
+import { type Ring, ringsOf } from "./waits.ts";
 import { heardOf, type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
-import { STANDING_WORD, tiesOf, underOf } from "./words.ts";
+import { underOf } from "./words.ts";
 import { CLOSEST, clearedAt } from "./zoom.ts";
 
 /** What the map is asked to draw. */
@@ -138,6 +139,8 @@ function walkedOf(
 /** The lines of a scene, as painted, and the runs of them a name keeps off. */
 interface Lines {
   readonly strokes: readonly Stroke[];
+  /** A ring for each question waiting between two marks shown, at the end that owes it. */
+  readonly rings: readonly Ring[];
   /**
    * The lines plain to see and the makings, which a name at rest keeps off,
    * the same wherever the keys are, so no name that stands moves as they
@@ -235,7 +238,12 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
       weighed([...from, ...to], width * 0.9 * (own && open !== null ? 1 : receded), false);
     }
   }
-  return { strokes: [...under, ...over], heavy, heaviest, lit: mine };
+  // A ring steps back with the line it stands on, but for one at the lit cell's end.
+  const rings = ringsOf(web.waits, shown, {
+    phone: frame.phone,
+    recedes: (a, b) => back(a, b) && a !== lit && b !== lit,
+  });
+  return { strokes: [...under, ...over], rings, heavy, heaviest, lit: mine };
 }
 
 /** A name asked for: whose, its words, its note, and how it is drawn. */
@@ -546,16 +554,5 @@ function saidOf(
   };
 }
 
-/** What a mark is, in words a screen reader says as the keys land on it. */
-function described(mark: Mark): string {
-  const { cell } = mark;
-  if (cell === null) {
-    return "A cell that has ended";
-  }
-  const alone = mark.degree === 0 && mark.audience === undefined;
-  const talks = alone ? "talks with no one" : tiesOf(mark).join(", ");
-  return `${cell.short}, ${cell.receptor ? "a receptor" : STANDING_WORD[cell.standing]}, ${talks}`;
-}
-
 export type { Asked, Came, Lines, Saying, Scene, Shown, Standing };
-export { askedOf, cameTo, cursorAsked, described, linesOf, saidOf, shownOf, walkedOf };
+export { askedOf, cameTo, cursorAsked, linesOf, saidOf, shownOf, walkedOf };

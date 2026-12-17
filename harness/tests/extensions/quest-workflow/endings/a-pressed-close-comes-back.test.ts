@@ -420,7 +420,11 @@ describe("a close they left by Keep It Open whose row came back, where what it a
 		const held = refusal(await concludes());
 
 		expect(row(), "a row stood saying what it asks no more").toBeUndefined();
-		expect(held).toContain(KEPT_OPEN);
+		// Told what happened, not that they answered a row they never saw.
+		expect(held).toContain(
+			"What this autolyse asks changed since the person was last shown or told it",
+		);
+		expect(held).not.toContain(KEPT_OPEN);
 		expect(leftOnItsRow(ctx, key), "their answer was forgotten").toBe(true);
 		expect(keptRowOf(key)).toBe("left");
 	});

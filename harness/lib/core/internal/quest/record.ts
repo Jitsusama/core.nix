@@ -7,7 +7,9 @@
  * README that held it before), the harness's bookkeeping
  * (`harness.log`), the documents (an
  * ID-named markdown file directly in a kind folder), and one shared
- * `attachments/` folder that any document may cite. Everything else a
+ * `attachments/` folder that any document may cite, where the harness
+ * keeps a few files of its own too, a machine each, that none need
+ * cite (`isOwnAttachment`). Everything else a
  * quest makes (clones, raw data, labs, runs, builds) belongs in its
  * workspace outside the quests folder, so anything else found inside
  * one is a stray.
@@ -77,10 +79,37 @@ export const SHARED_CHANGES_ATTACHMENT =
  * cell on the same work, and what each said it holds of it. The
  * harness writes one for each machine a session of the quest says so
  * on, and no document need cite it: it is the quest's own account of
- * who holds what.
+ * who holds what. Its type is one raw data has too, and its name is
+ * what tells it from that (`isOwnAttachment`).
  */
-export const OVERLAPS_ATTACHMENT =
+const OVERLAPS_ATTACHMENT =
 	/^attachments\/overlaps-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.jsonl$/;
+
+/**
+ * The files a machine keeps of a quest beside its record, each under
+ * a name and a type the harness chose for it. A file the harness
+ * writes under the attachments belongs here, with a line for its path
+ * in `tests/extensions/quest-workflow/guards/harness-own-files.test.ts`:
+ * one left out is told to its session as raw data or as uncited, and a
+ * session that moves it away takes it from every machine that reads it.
+ */
+const OWN_ATTACHMENTS: readonly RegExp[] = [
+	SHARED_NOTES_ATTACHMENT,
+	SHARED_RUNS_ATTACHMENT,
+	SHARED_CHANGES_ATTACHMENT,
+	SEAT_SESSIONS_ATTACHMENT,
+	OVERLAPS_ATTACHMENT,
+];
+
+/**
+ * Whether a quest-relative path is a file the harness itself keeps
+ * beside the record. Such a name is never raw data by its type, since
+ * the harness chose that type, and it is still held to being a regular
+ * file of text within the limits.
+ */
+function isOwnAttachment(rel: string): boolean {
+	return OWN_ATTACHMENTS.some((own) => own.test(rel));
+}
 
 /**
  * The whole file of a look, by its quest-relative path
@@ -90,6 +119,16 @@ export const OVERLAPS_ATTACHMENT =
  */
 export const LOOK_COPY_ATTACHMENT =
 	/^attachments\/looks\/[0-9a-f]{12}-[A-Za-z0-9._-]{1,80}$/;
+
+/**
+ * Whether an attachment is one no document need cite: the harness's
+ * own beside the record, or a look's copy. A copy keeps the type of
+ * the file it copies, which the harness did not choose, so it is not
+ * among the harness's own and one of raw data is never kept.
+ */
+export function needsNoCitation(rel: string): boolean {
+	return isOwnAttachment(rel) || LOOK_COPY_ATTACHMENT.test(rel);
+}
 
 /** The file a quest's Journey lived in whole, beside its README. */
 export const JOURNEY_FILE_NAME = "JOURNEY.md";
@@ -255,7 +294,8 @@ const IMAGE_TYPES = new Set([
 /**
  * Types that hold raw data rather than something a document cites:
  * databases, archives, git objects, logs, traces, dumps and builds. Their
- * home is the workspace even when they happen to be small or text.
+ * home is the workspace even when they happen to be small or text, but
+ * for a file the harness itself keeps there (`isOwnAttachment`).
  */
 const RAW_DATA_TYPES = new Set([
 	"db",
@@ -318,8 +358,10 @@ export interface AttachmentProblem {
 
 /**
  * Why a path cannot be an attachment, as far as its name decides: a path
- * inside a git checkout, or a raw-data type. Undefined when the name
- * allows it, which does not yet mean the file does.
+ * inside a git checkout, or a raw-data type under a name that is not the
+ * harness's own. Undefined when the name allows it, which does not yet
+ * mean the file does. The audit, the telling after a call and the gate
+ * on a write all ask here, so a name let through is let through by each.
  */
 export function attachmentNameProblem(
 	rel: string,
@@ -327,6 +369,7 @@ export function attachmentNameProblem(
 	if (rel.split("/").includes(".git")) {
 		return { reason: "in-a-checkout", detail: "part of a git checkout" };
 	}
+	if (isOwnAttachment(rel)) return undefined;
 	const type = typeOf(rel);
 	if (type !== undefined && RAW_DATA_TYPES.has(type)) {
 		return { reason: "raw-data", detail: `a .${type} file, which is raw data` };

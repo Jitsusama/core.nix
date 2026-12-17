@@ -273,7 +273,7 @@ fn says(path: &Path) -> Result<Option<serde_json::Value>, Unopened> {
 /// `harness/lib/internal/files/errno.ts`), so the two judge one
 /// marker's boot alike. One more, as a marker gone since it was listed,
 /// held a session that had woken.
-fn passing(error: &Error) -> bool {
+pub(crate) fn passing(error: &Error) -> bool {
     const PASSING: [i32; 6] = [
         libc::EMFILE,
         libc::ENFILE,

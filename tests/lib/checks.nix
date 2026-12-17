@@ -157,10 +157,12 @@ in
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
         "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
           heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
-        "lib.carryBrings gives three texts: says, ends and folder" =
+        "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =
           builtins.attrNames brings == [
             "ends"
             "folder"
+            "leaves"
+            "presence"
             "says"
           ];
       }
@@ -186,6 +188,10 @@ in
         (believed "ends" "export const BRINGS_UNREAD = 66;")
         (believed "ends" "export const BRINGS_BY_FENCE = 2;")
         (believed "folder" "never added among them")
+        (believed "says" "go as a tree of that session's own")
+        (believed "says" "go whole by the work tool's record of it")
+        (believed "leaves" "CARRY_LEAVES: readonly string[] = [\"older-files\"]")
+        (believed "presence" "? { carryLeaves: leaves } : {}")
       ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
     in
@@ -389,4 +395,38 @@ in
     name = "a-mac-check-runs-macos-own-tools";
     script = ./macos-tools-test.sh;
   };
+}
+# Held where Nix lays a flake's tree in the store before it evaluates it, as
+# the cloud machines' does, whose roots the second copies filled. The Mac's
+# reads a tree lazily (its `lazy-trees` read true on 17 December 2026), and
+# a tree read so need not lie in the store at all, so the first line below
+# is promised of no head there.
+// onLinux {
+  # A check that reads the whole tree reads the copy its flake made
+  # (tests/rules/as-stored.nix), where a path put in a string writes a
+  # second. Each line is one way the helper could go wrong: handing over
+  # another copy, handing a build a path it was never told to read first,
+  # renaming a folder's copy, building what it was only to pass on, or
+  # changing a word. Without it a helper that stopped finding the tree's
+  # entry would cost each head its tree twice again with nothing to say so.
+  # Decided as it is evaluated, so a head it holds of builds nothing.
+  a-tree-read-whole-is-in-the-store-once =
+    let
+      asStored = import ../rules/as-stored.nix;
+      whole = "${asStored ../..}";
+      came = builtins.unsafeDiscardStringContext whole;
+      lies = toString ../..;
+      unbuilt = pkgs.writeText "handed-on-unbuilt" "";
+      said = {
+        "the whole tree comes to ${lies}, where it lies, not ${came}" = came == lies;
+        "a build handed the tree is told to read it first" = builtins.hasContext whole;
+        "a folder inside the tree is copied under its own name" = "${asStored ./.}" == "${./.}";
+        "a derivation is handed on as it came, unbuilt" = asStored unbuilt == unbuilt;
+        "a word that is no path is handed on as it came" = asStored "a word" == "a word";
+      };
+      untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
+    in
+    holds "a-tree-read-whole-is-in-the-store-once"
+      "Untrue of a tree read whole: ${builtins.concatStringsSep "; " untrue}."
+      (untrue == [ ]);
 }

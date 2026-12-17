@@ -46,13 +46,21 @@
 //! it, as is a light making that finds a row to come: the row is told
 //! as soon as it was, and the whole making stays owed ahead of the
 //! telling, as after a light one.
+//!
+//! And most of what the sessions say of how they do, no record told
+//! at once reads: a step, a footer, what was spent. A light making
+//! made for those moved nothing, 25 to 30 times a minute at rest
+//! (journal, 2026-12-17). So where that is all that moved
+//! ([`Moved::Paced`]) no making is let run for it: the move is owed
+//! the whole making alone, at the watch's pace as before.
 
 use std::time::{Duration, Instant};
 
 use daemon_serve::serve::Shared;
 
-use crate::served::{Tier, costly, doing};
-use crate::turns::Weighing;
+use crate::served::{Tier, costly};
+// What a weighing found moved, which the floor is told with it.
+pub use crate::weighed::Moved;
 
 /// The least time from one making to the next that only the fleet asks.
 pub const BETWEEN: Duration = Duration::from_secs(1);
@@ -72,50 +80,6 @@ pub const UNWATCHED: Duration = Duration::from_secs(10);
 /// and short of [`BETWEEN`], so the floor holds the next making until
 /// the telling is past and one telling is owed one whole making.
 pub const AHEAD: Duration = Duration::from_millis(500);
-
-/// What a weighing found moved, of what the rows read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Moved {
-    /// Nothing.
-    Nothing,
-    /// Only how sessions already held are doing (served.rs's `doing`),
-    /// which brings no record but a fold a light making looks for.
-    Doing,
-    /// The sessions alone, by more than how they do: one begun or
-    /// gone, or a field that may decide a row, which brings no record
-    /// but a row.
-    Rows,
-    /// More than that, which may bring any record.
-    More,
-}
-
-impl Moved {
-    /// What a weighing `found` moved, `moved` saying whether anything
-    /// did: only how sessions already held are doing where the sessions
-    /// alone moved, by fields that each say so (served.rs's `doing`)
-    /// and by nothing beside them; the rows where they alone moved by
-    /// any other field; else more, as wherever it can't be told, since
-    /// a record told late is worse than a making to spare.
-    #[must_use]
-    pub fn of(found: &Weighing, moved: bool) -> Self {
-        let others = |(source, moved): &(&str, bool)| *moved && *source != "sessions";
-        let more = found.beside || !found.came.is_empty() || found.heard.iter().any(others);
-        let doing = found.fields.iter().all(|one| doing(one));
-        match (moved, more || found.fields.is_empty(), doing) {
-            (false, ..) => Self::Nothing,
-            (true, true, _) => Self::More,
-            (true, false, true) => Self::Doing,
-            (true, false, false) => Self::Rows,
-        }
-    }
-}
-
-impl From<bool> for Moved {
-    /// Whether anything moved, where what did isn't told apart.
-    fn from(moved: bool) -> Self {
-        if moved { Self::More } else { Self::Nothing }
-    }
-}
 
 /// When a whole making owed may run.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -222,10 +186,12 @@ impl Floor {
     /// said ahead of the floor, which the count keeps for what a lift
     /// let run (turns.rs). A making not whole is of the rows where
     /// what is owed may bring one, and else light ([`Self::tier`]).
+    /// What no record told at once reads ([`Moved::Paced`]) is owed
+    /// the whole making and no other.
     pub fn makes(&mut self, moved: impl Into<Moved>, lift: Lift, now: Instant) -> Option<bool> {
         let moved = moved.into();
         if moved != Moved::Nothing {
-            self.owed = true;
+            self.owed |= moved != Moved::Paced;
             self.whole_owed.get_or_insert(now);
             self.more |= moved == Moved::More;
             self.rows |= moved == Moved::Rows;
@@ -549,58 +515,60 @@ mod tests {
         );
     }
 
-    // A record new to a watch is told at once whatever its pace, so a
-    // making is light only where what moved can bring none, and of the
-    // rows alone only where a row is all it can bring.
+    // A step, a footer and what was spent moved a light making 25 to
+    // 30 times a minute at rest, and none of them a record told at
+    // once (journal, 2026-12-17).
     #[test]
-    fn only_how_sessions_held_do_is_less_than_more() {
-        let found = |heard: &[(&'static str, bool)], fields: &[&str]| Weighing {
-            heard: heard.to_vec(),
-            fields: fields.iter().map(|one| (*one).to_owned()).collect(),
-            ..Weighing::default()
+    fn what_no_record_told_at_once_reads_waits_for_the_whole_making_alone() {
+        let start = Instant::now();
+        let mut floor = Floor::default();
+        let mut made = |told_in: Option<u64>, moved: Moved, lift: Lift, at: u64| {
+            let made = floor
+                .paced(told_in.map(ms))
+                .makes(moved, lift, start + ms(at));
+            (made.map(|_| floor.tier()), floor.wait(start + ms(at)))
         };
-        let sessions = [("sessions", true)];
-        let doing = found(&sessions, &["presence.step", "presence.load.now", "state"]);
-        let due = Weighing {
-            came: vec!["due"],
-            ..doing.clone()
-        };
-        let landed = Weighing {
-            beside: true,
-            ..doing.clone()
-        };
-        let of = |found: &Weighing| Moved::of(found, true);
+        let (whole, light) = (Some(Tier::Whole), Some(Tier::Light));
+        let paced = [
+            made(Some(10_000), Moved::Paced, Lift::None, 0),
+            made(Some(10_000), Moved::Paced, Lift::None, 1000),
+            made(Some(8000), Moved::Paced, Lift::None, 3000),
+            made(Some(7000), Moved::Doing, Lift::None, 4000),
+            made(Some(6000), Moved::Paced, Lift::None, 5000),
+            made(Some(500), Moved::Nothing, Lift::None, 10_500),
+            made(Some(9500), Moved::Nothing, Lift::None, 11_000),
+        ];
+        let sooner = [
+            made(Some(9000), Moved::Paced, Lift::His, 12_000),
+            made(Some(0), Moved::Paced, Lift::None, 16_000),
+            made(None, Moved::Paced, Lift::None, 17_000),
+            made(None, Moved::Nothing, Lift::None, 26_000),
+        ];
         assert_eq!(
-            [
-                of(&doing),
-                Moved::of(&doing, false),
-                of(&found(&sessions, &["presence.step", "new"])),
-                of(&found(&sessions, &["gone"])),
-                of(&found(&sessions, &["standing"])),
-                of(&found(&sessions, &["presence.stepped"])),
-                of(&found(&sessions, &[])),
-                of(&found(&[("sessions", true), ("windows", true)], &["step"])),
-                of(&found(&[("sessions", true), ("windows", false)], &["step"])),
-                of(&due),
-                of(&landed),
-            ],
-            [
-                Moved::Doing,
-                Moved::Nothing,
-                Moved::Rows,
-                Moved::Rows,
-                Moved::Rows,
-                Moved::Rows,
-                Moved::More,
-                Moved::More,
-                Moved::Doing,
-                Moved::More,
-                Moved::More,
-            ],
-            "a step, a load and a state are how sessions do, and nothing where nothing \
-             moved; a session begun or gone, how one stands and a field not known may \
-             bring a row; no field named, a window moved with it, a time come due and a \
-             landing seen are each more; a window heard that moved nothing is not"
+            (paced, sooner),
+            (
+                [
+                    (whole, None),
+                    (None, Some(ms(9500))),
+                    (None, Some(ms(7500))),
+                    (light, Some(ms(6500))),
+                    (None, Some(ms(5500))),
+                    (whole, None),
+                    (None, None)
+                ],
+                [
+                    (whole, None),
+                    (whole, None),
+                    (None, Some(ms(9000))),
+                    (whole, None)
+                ]
+            ),
+            "the first making whole; a step after it lets none run, the whole one \
+             owed woken for half a second ahead of the telling; how a session does \
+             is still made light, and a step after that none; the whole making made \
+             ahead of the telling, nothing owed after. His ask and a watch told at \
+             once make a step whole at once, and with no watch it is made ten \
+             seconds after the last, woken for"
         );
     }
 

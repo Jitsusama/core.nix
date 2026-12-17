@@ -12,7 +12,8 @@
 //!
 //! - the end that made a worker, over its own dial of a name a make
 //!   of its node's booked ([`End::keeps_made`]), says it the key it
-//!   swears by, as the link opens and again where the key changed;
+//!   swears by, one of its name and of the way that dial went over,
+//!   as the link opens and again where the key changed;
 //! - a worker's end says the worker beside it, one a pinned key
 //!   proved as a carry's arrival asks
 //!   ([`End::hears_a_proven_sibling`]), a sworn line of each carry
@@ -46,12 +47,28 @@ use crate::store::Store;
 /// of sworn carries.
 #[derive(Default)]
 pub(in crate::link) struct Said {
+    /// The way this end's dial reached the other end over, where a
+    /// make of its node's booked that end's name: what the key it
+    /// says that worker is of, beside the name.
+    way: Option<String>,
     /// The key it last said the worker it made.
     key: Option<SwornBy>,
     /// The sworn lines it last said, and none until it said any.
     lines: Option<Vec<Value>>,
     /// Whether its log said why a key or lines weren't kept or said.
     refused: bool,
+}
+
+impl Said {
+    /// What an end has said of sworn carries as its link opens:
+    /// nothing yet, over `way`, the way a make booked the other end
+    /// over, and none where no make did.
+    pub(in crate::link) fn over(way: Option<&str>) -> Self {
+        Self {
+            way: way.map(str::to_owned),
+            ..Self::default()
+        }
+    }
 }
 
 impl<S: Store> End<S> {
@@ -117,13 +134,25 @@ impl<S: Store> End<S> {
     /// Says the other end, a worker this machine made, the key it
     /// swears its carries by, where it differs from the one last
     /// said over this link: so once a link, and again where this
-    /// machine lost its secret and made another.
+    /// machine lost its secret and made another. The key is of the
+    /// way this very dial went over, never of another make of the
+    /// worker's name, so a machine that stands under a name a newer
+    /// make took is said its own key still.
     async fn say_its_key(
         &mut self,
         places: &Places,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let key = match places.swears_by(&self.other) {
+        let Some(way) = self.carrying_back.sworn.way.clone() else {
+            let why = format!(
+                "{} is said no key to swear its carries by, since {}'s dial of it names no way \
+                 its make booked it over",
+                self.other, self.here
+            );
+            self.say_unsworn(&why);
+            return Ok(());
+        };
+        let key = match places.swears_by(&self.other, &way) {
             Ok(key) => key,
             Err(error) => {
                 let why = format!(

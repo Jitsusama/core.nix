@@ -135,7 +135,6 @@ const STARVED: &str = "DISK_GUARD_TEST_PARKED_OUT_OF_OPEN_FILES";
 #[cfg(target_os = "linux")]
 #[test]
 fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
-    use std::os::fd::AsRawFd;
     if std::env::var_os(STARVED).is_none() {
         let case = "parked_boot::a_marker_no_file_could_be_opened_for_holds_and_is_counted";
         crate::said_in(case, STARVED, "1");
@@ -164,36 +163,7 @@ fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
         (found.sessions, found.untold)
     };
     let whole = tokens.each_ref().map(read);
-    let lowest = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
-    let mut kept = libc::rlimit {
-        rlim_cur: 0,
-        rlim_max: 0,
-    };
-    // SAFETY: each call reads or sets this process's own limit through
-    // a struct that lives across it.
-    let starved = unsafe {
-        assert_eq!(
-            libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept),
-            0,
-            "the limit"
-        );
-        let short = libc::rlimit {
-            rlim_cur: libc::rlim_t::try_from(lowest).unwrap() + 1,
-            ..kept
-        };
-        assert_eq!(
-            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const short),
-            0,
-            "lowered"
-        );
-        let starved = tokens.each_ref().map(read);
-        assert_eq!(
-            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const kept),
-            0,
-            "raised"
-        );
-        starved
-    };
+    let starved = crate::left_one_descriptor(|| tokens.each_ref().map(read));
     let (this, other) = (parked.join("s-this.json"), parked.join("s-other.json"));
     let both = (set(&["s-this", "s-other"]), vec![other, this]);
     assert_eq!(

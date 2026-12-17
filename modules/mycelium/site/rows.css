@@ -181,6 +181,11 @@
   stroke: var(--gold);
 }
 
+/* A question waiting: the ring the map draws on its line, in its ember. */
+.mk .w {
+  stroke: var(--wait);
+}
+
 .mk .ring.asks {
   stroke: var(--person);
 }
