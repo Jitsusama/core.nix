@@ -642,6 +642,34 @@ describe("hgate-run.sh as a net, told the package is a folder", SLOW, () => {
 		},
 	);
 
+	// What the folder holds was judged at the main the ref named, so the
+	// tree is recorded since it and the ref can step to this main.
+	it("ends 0, judging nothing and recording the tree since the judged main, where a net told SINCE_JUDGED finds the folder as that main left it", async () => {
+		const on = await holding();
+		const at = await mains(on);
+		const from = `file://${on.bare}`;
+
+		const { code, result, lines } = await ran(on, at.past, {
+			...NET,
+			SINCE_JUDGED: "1",
+			FAKE_JUDGED_NAMES: at.mover,
+		});
+
+		expect(code).toBe(0);
+		expect(result).toContain(
+			`net: main ${at.past} holds under ${PACKAGE} the tree ${at.tree}, as ${at.mover} does, the main the judged ref named as the run began, so nothing new was judged\n`,
+		);
+		expect(installed(on), "nothing was installed").toBe("");
+		expect(result).not.toContain("part check");
+		expect(told(on)).toEqual([
+			`read in work from ${from}`,
+			`move in work from ${from}`,
+			`record ${at.tree} ${at.mover} in work from ${from}`,
+			`move in work from ${from}`,
+		]);
+		expect(lines.at(-1)).toMatch(endedAs(0));
+	});
+
 	it("ends 96, telling nobody to rebase, where the main it is asked of holds no such folder", async () => {
 		const on = await kept();
 		const sha = await landed(on);

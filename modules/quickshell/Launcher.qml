@@ -7712,7 +7712,13 @@ Scope {
                 // nothing listening, as the one fixed name below needn't be.
                 if (spansHeard)
                     feltSpan(`${source.settings.name} changing`, started);
-                return { source, startedAt, shown, threw, tookMs: KeyTimes.now() - started };
+                // Kept of late whether or not anything listens, for a key
+                // that waits behind it: On's took 116 ms with a drawer's key
+                // behind it, named only because an opening still listened
+                // (2026-12-16).
+                const ended = KeyTimes.now();
+                Hearing.ranLately(() => `${source.settings.name} changing`, started, ended);
+                return { source, startedAt, shown, threw, tookMs: ended - started };
             });
             if (done.some(one => one.shown || one.threw)) {
                 const reshown = KeyTimes.now();
@@ -12223,7 +12229,8 @@ Scope {
         const from = Presented.drawerKeyed(drawerKeyAt, drawerShutAt, made);
         const presenting = from > 0 ? { key: said, from, followed: began,
             place: drawerRow?.from?.settings?.name ?? held[0]?.row?.category?.id ?? "home",
-            came } : null;
+            came, before: DrawerSaid.before(from, began, () => root.loopHeld(from, began),
+                Hearing.latelyRan) } : null;
         drawerKeyAt = 0;
         if (presenting !== null) {
             presentedAwait(presenting.from, (at, answered) => {
@@ -12263,6 +12270,11 @@ Scope {
             trials.drawerTimed(said, took,
                 Object.assign({ making, split, waiting, drawing, came }, slow));
         });
+    }
+    // The turns of the shell's loop that held its thread from `from` to
+    // `to`, as Thread.turned takes them.
+    function loopHeld(from, to) {
+        return { turns: KeyTimes.heldTurns(from, to), since: KeyTimes.turnsKeptSince() };
     }
     // The named work run while a drawer waits for its frame, `{ name, from,
     // to }` as an opening's (feltSpans), so a slow one says what ran after

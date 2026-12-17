@@ -27,12 +27,13 @@ const envGuard = createEnvGuard();
 const PURPOSE = "Keep the gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
 const HOW =
-	"Where this hypha's work is this session's own, state it now, before other work, with `hypha mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.";
+	"Where this hypha's work is this session's own, state it now, before other work, with `hypha mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, in a few words, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.";
 /** What a cell is told of weighing, `asker` being who its record says asked for it. */
 const weigh = (asker = "") =>
-	`Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then state it anew with \`hypha mission\`, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`;
+	`Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then state it anew with \`hypha mission\`, \`note\` the purpose and \`until\` what ends it, each one sentence of at most 240 bytes, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`;
 const WEIGH = weigh();
-const ANEW = "state it anew with `hypha mission`";
+const ANEW =
+	"state it anew with `hypha mission`, `note` the purpose and `until` what ends it, each one sentence of at most 240 bytes";
 
 beforeEach(() => {
 	envGuard.enter();
@@ -154,7 +155,7 @@ describe("what a session is told of its hypha's mission", () => {
 		);
 
 		expect(told()).toMatch(
-			/and where it is not state it anew with `hypha mission`\. As stated its purpose holds an id, which nobody outside this cell can read: /u,
+			/and where it is not state it anew with `hypha mission`, `note` the purpose and `until` what ends it, each one sentence of at most 240 bytes\. As stated its purpose holds an id, which nobody outside this cell can read: /u,
 		);
 	});
 

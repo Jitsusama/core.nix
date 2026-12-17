@@ -34,13 +34,16 @@ module:
 - `chemosense.rs`: a chemosense asked over a link. An end says in
   its hello that it answers one; a worker's ask that names a hold
   its node's book reads as here is handed to the node and answered
-  its node's own letters under this machine's name; one from a
-  machine that is no worker of this one, one naming no hold, one
+  its node's own letters under this machine's name, and so is a
+  worker beside this one whose link proved its name, but for a hold
+  the book started strict; one from a machine that is none of
+  those, one naming no hold, one
   whose word of a hold is taken for nothing and one past a bound are
-  refused before the node hears of them; a link that holds no places
-  of its quests answers one through its node; a link hands its node
-  thirty a minute; and an end that never said the word is answered
-  nothing.
+  refused before the node hears of them, the log saying why; one
+  asked while another is with the node waits for its turn; a link
+  that holds no places of its quests answers one through its node;
+  a link takes thirty a minute for its node; and an end that never
+  said the word is answered nothing.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that
@@ -213,6 +216,13 @@ module:
   of reach a shorter while though dropped longer ago, or the very
   machine the stub names. Each word so refused lands once the word
   in its way goes.
+- `let_go_told.rs`: a worker's line that waited here for its
+  sender's presence and was let go, as its time ran out, as the
+  oldest behind more than may wait, or by its machine's watch once
+  its link ended and none came. Whoever answers to the name it was
+  signed with is told which line, by which machine, why, and a way
+  that works, in a finding that goes to the worker once a session of
+  its says it is reached by that name.
 - `makers.rs`: what these tests make over and over, kept once: a
   start that says nothing, which a case writes over, in this file's
   tests and in those of the files beside `../mod.rs`, the record
@@ -277,12 +287,21 @@ module:
   arrival, by the judging the arrival itself meets, makes no mark,
   hands its node nothing and starts nothing, refuses any other start
   unweighed, and says a few refusals a link in its log.
+  `weighed/on_its_word.rs` holds a session's own arrival let on the
+  asking machine's own word, where the machine that made both said
+  nothing of it.
 - `worker_runs.rs`: a run a worker asks of the machine that dialled
   it. Its end hands the run to its own node as a strictly fenced
   agent's, asked by no person and declaring no fence, and says so in
   its log; an act it asks is held to no system, and the log names
   it; one fed its asker's input or naming a folder is refused
   in words that say what works, and the node is handed nothing.
+- `beside_one_node.rs`: a kind of line the links of one node say
+  together. Two links beside one node that each take a worker's
+  word of its lines' paths, or each set messages aside, in one
+  minute say one line of the kind, and the next line said ends
+  with how many were kept from the log since, what they counted
+  and the machine of the first.
 - `said_stuck.rs`: what a node says a session is stuck on, across a
   link. It crosses beside the presence of that session and of no
   other, as it comes, moves or is taken back, at once where the
@@ -318,6 +337,17 @@ module:
 - `starts_read.rs`: when a start's line was read off the link, kept
   until the link's loop hears it. One read past the most kept takes
   the place of the one read longest ago.
+- `steered.rs`: a steer the person asked on the machine that made
+  this one, as this end has its node mark it. The node is asked
+  before any of the steer is written, by the surface the frame says
+  where its maker's node checked the steer; a word that is no
+  surface is read as none; a node that lays no mark leaves the steer
+  delivered without one, said once a link; and one that answered
+  nothing is asked of no steer for a minute after. A steer a page
+  asked is refused unwritten where no mark is laid. The other
+  end's half is here too: the surface its node proved rides the
+  frame, and none of the steer's own words, and a page's steer
+  stays there where this end's hello reads no surface.
 - `successor.rs`: a link its node keeps, handed on to a newer one once
   it is ten hours old, with no drop marked at either machine. A newer
   one that can't be made, or says nothing, leaves the older standing
@@ -409,7 +439,8 @@ module:
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
   it is; of an id shaped as no quest's and of a machine beside it
-  says only that the quest isn't reached.
+  says only that the quest isn't reached. A quest refused an end
+  that doesn't reach it is counted in this machine's own folder.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
@@ -419,7 +450,9 @@ module:
   where a run says it is theirs, and the words this machine's node
   reads, which gain none. And an ask answered no because its asker
   is a worker, counted in this machine's own folder by what was
-  asked, its answer as it was. A sprout of a machine only declared
+  asked, its answer as it was, a start refused where gates are
+  answered by why it was, and a run refused a worker for its input
+  or its folder. A sprout of a machine only declared
   a worker is refused as each start of one no key proved.
   `refused_roads/` holds a run one of the person's machines asks
   another: handed to the node over a link a key proved or this

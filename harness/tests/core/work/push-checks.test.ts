@@ -162,11 +162,11 @@ describe("the push check a checkout is read with", () => {
 	});
 
 	it("reads none from a config that isn't there or can't be parsed", async () => {
-		expect(await configuredPushCheck("/repos/world/.git", config)).toBe(
+		expect(await configuredPushCheck("/repos/wharf/.git", config)).toBe(
 			undefined,
 		);
 		writeFileSync(config, "{ not json");
-		expect(await configuredPushCheck("/repos/world/.git", config)).toBe(
+		expect(await configuredPushCheck("/repos/wharf/.git", config)).toBe(
 			undefined,
 		);
 	});

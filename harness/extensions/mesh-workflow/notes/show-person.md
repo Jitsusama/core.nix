@@ -89,7 +89,7 @@ resolves itself, with `how` and `resolvedAt`, when a session
 merges or closes that change through `review_offer`; its session,
 or a later one on its quest, takes it back with `withdraw` once it
 no longer applies ("taken back"); and it goes when its quest
-concludes or retires ("its quest ended"), as that session ends it
+concludes or retires ("its hypha ended"), as that session ends it
 or, from any session, within a minute. A look that asks nothing
 back resolves as "seen" within a minute of the person opening it,
 and carries an `expiresAt` a day after it was pointed at: past it,
@@ -197,6 +197,16 @@ approval want with its choices, or one saying it was seen, and so
 crosses in presence to Needs You ([`look-want.ts`](../look-want.ts)). His pick comes
 back as a steer answering the want, which is lowered, and the
 session is told what he picked; taking the look back lowers it.
+Where a launcher does read the list, no want is raised, and a look
+that asks is kept beside the session's wants all the same
+([`raised.ts`](../../../lib/mesh/looks/raised.ts)), so a line its run
+ends on asking the same thing is not a second row; it leaves as a
+raised look does, and what is kept is held to the list at a start
+and at each tick after, so one whose record is gone, ended or
+pointed at again by another road is let go.
+A look with choices that asks a decision says in `matters` which
+the session would choose and why: the question's own row, which
+would have said it, is not listed beside the look.
 A look laid again over the one it replaces, opening the same thing,
 its file reading the same and offering the same choices, is said on
 that raising in place: his launcher rings for a new raising, so it

@@ -23,7 +23,7 @@ import {
 	OWN_FLOW_ASK,
 	type OwnFlowAsk,
 } from "../../../lib/internal/session/own-flow-ask.ts";
-import { PARKING } from "../../../lib/internal/session/park.ts";
+import { PARK_ASK, PARKING } from "../../../lib/internal/session/park.ts";
 import { FLOW_REASON, STRETCH_FIELD } from "../../../lib/mesh/own-flow.ts";
 import {
 	ITS_TIME,
@@ -276,6 +276,8 @@ describe("a session's watch over its will", () => {
 			start: () => handlers.get("session_start")?.({ reason: "startup" }, ctx),
 			parks: (session = SESSION) =>
 				heard.get(PARKING)?.({ session, addresses: [] }),
+			asked: (over: Record<string, unknown> = {}) =>
+				heard.get(PARK_ASK)?.({ session: SESSION, refusals: [], ...over }),
 		};
 	}
 
@@ -303,6 +305,58 @@ describe("a session's watch over its will", () => {
 			willOf(places.flow, SESSION),
 			"awake, it names no time",
 		).toBeUndefined();
+	});
+
+	// On a worker machine the node is asked to mark the hold before the
+	// park is said, and takes the time with that ask: a will kept only
+	// as the park is said would reach it one park late.
+	it("keeps the will as the session is asked whether it may park, before its node is", async () => {
+		const session = watched(nobody);
+		session.start();
+		await vi.advanceTimersByTimeAsync(0);
+
+		session.asked();
+
+		expect(willOf(places.flow, SESSION)?.wakes_at).toBe(hence(22));
+	});
+
+	it.each([
+		["a start made again", { restart: true }],
+		["a run that goes on", { goesOn: true }],
+		["a check that parks nothing", { check: true }],
+		["another session", { session: "another-session" }],
+	])("keeps none as %s is asked of", async (_what, over) => {
+		const session = watched(nobody);
+		session.start();
+		await vi.advanceTimersByTimeAsync(0);
+
+		session.asked(over);
+
+		expect(willOf(places.flow, SESSION)).toBeUndefined();
+	});
+
+	it("lets go a will kept at an earlier ask once it would name no time", async () => {
+		let flows = true;
+		const session = watched(nobody, {
+			sessionManager: {
+				getSessionId: () => SESSION,
+				getBranch: () => (flows ? [wrote(2)] : []),
+			},
+		});
+		session.start();
+		await vi.advanceTimersByTimeAsync(0);
+		session.asked();
+		expect(willOf(places.flow, SESSION), "kept at the first ask").toBeDefined();
+
+		flows = false;
+		session.asked();
+		expect(willOf(places.flow, SESSION), "none at the next").toBeUndefined();
+
+		flows = true;
+		session.asked();
+		flows = false;
+		session.parks();
+		expect(willOf(places.flow, SESSION), "nor as it parks").toBeUndefined();
 	});
 
 	it("keeps no will as another session parks, or for one nobody can read", async () => {

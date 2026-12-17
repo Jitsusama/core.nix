@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use super::super::moved::{Moved, What};
 use super::gifts_moved::Looks;
+use super::took_said::TookSaid;
 use super::{Above, Exchange, Say};
 
 /// How long a link goes between two whole looks at the most, so a
@@ -50,6 +51,10 @@ pub(super) struct Rest {
     /// so the marks are read on those [`Looks::next`] names: a look
     /// that rests is counted among them ([`Looks::rested`]).
     pub(super) looks: Looks,
+    /// What this end took from its worker and has yet to say,
+    /// which a look says once a line is due
+    /// ([`Exchange::says_took`]).
+    pub(super) took: TookSaid,
 }
 
 impl Rest {
@@ -63,6 +68,7 @@ impl Rest {
             linked: None,
             missed_said: false,
             looks: Looks::default(),
+            took: TookSaid::default(),
         }
     }
 }
@@ -91,13 +97,13 @@ pub(super) fn whole_here() -> usize {
 
 /// The time, as a look reads it.
 #[cfg(not(test))]
-fn now() -> Instant {
+pub(super) fn now() -> Instant {
     Instant::now()
 }
 
 /// The time, as a look reads it: ahead by what a test asked.
 #[cfg(test)]
-fn now() -> Instant {
+pub(super) fn now() -> Instant {
     Instant::now() + AHEAD.with(std::cell::Cell::get)
 }
 
@@ -121,6 +127,7 @@ impl Exchange {
     /// As [`Self::look_whole`] fails.
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
         let at = now();
+        self.says_took(at);
         let due = (self.rest.whole_at).is_none_or(|whole| at.duration_since(whole) >= WHOLE_EVERY);
         let rests = self.at_rest(at);
         if rests && !due {
@@ -159,7 +166,7 @@ impl Exchange {
 
     /// Whether a look made at the time `at` may rest: the last whole
     /// look stood and said nothing, nothing was heard since, nothing
-    /// waits ([`Self::awaits`]), no ledger of this process is held
+    /// waits ([`Self::awaits`]), no ledger this link minds is held
     /// back unwritten, the watch of the quests' files is quiet
     /// ([`super::super::watch::Watch::quiet`]), this node's links
     /// reach the machines they did, and the table tells of nothing
@@ -169,7 +176,8 @@ impl Exchange {
         let Some(stood) = self.rest.stood else {
             return false;
         };
-        if self.rest.stirred || self.awaits(at) || self.places.ledgers().any_unwritten() {
+        let minded = |id: &str| self.minds(&What::Ledger(id.to_owned()));
+        if self.rest.stirred || self.awaits(at) || self.places.ledgers().any_unwritten(minded) {
             return false;
         }
         let linked = self.linked.as_ref().map(|linked| linked());
@@ -203,6 +211,7 @@ impl Exchange {
             || self.untaken.above.contains(id)
             || self.places.given(&self.other, id)
             || self.places.began(&self.other, id)
+            || self.says_record_beside(id)
     }
 
     /// Whether anything this link asked, owes or put off waits on a
@@ -222,8 +231,8 @@ impl Exchange {
                 told_untrue, cut_said, beside_as, apart_beside, unseen_said, readme_ended,
                 stands_over, full, long, waited, settled, held_journeys, rehashed,
                 whole_refused, users, mover, take_up_wait, refused, stopped_holds,
-                stopped_said, ended, unnamed, refused_holds, living_there, named,
-                worker, undeclared, beside, held_back, ungiven_holds, whole, passed_over,
+                stopped_said, ended, unnamed, refused_holds, living_there, worker,
+                undeclared, beside, held_back, ungiven_holds, whole, passed_over,
                 unsaid_told, gates, outbox_said, outbox_hashes, outbox_failed, made, record,
                 given_said, judge, linked, cuts, reached, reaches_said, judged, rest,
             ],
@@ -231,10 +240,10 @@ impl Exchange {
                 unsaid, spent_owed, cloning, wanted, to_want, unanswered, unbegun, unplaced,
                 owed, above_again, look_failed, unlooked, passed_by, named_alone, took_in,
                 gate_wanted, outbox_passed, judged_to, deleted_whole, no_body, above,
-                untaken, take_up_again, sweep_again, unread, made_here,
+                untaken, take_up_again, sweep_again, unread, made_here, known,
             ]
         );
-        let said = !(unsaid.is_empty() && spent_owed.is_empty() && owed.is_empty());
+        let said = known.owed() || !(unsaid.is_empty() && spent_owed.is_empty() && owed.is_empty());
         let asked = !(wanted.is_empty()
             && to_want.is_empty()
             && unanswered.is_empty()

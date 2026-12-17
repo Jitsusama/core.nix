@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use super::feeding::DeskStart;
 use super::proved::Unproved;
 use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
 use crate::declared::{Declared, NotKnown, controls_escaped};
@@ -32,6 +33,61 @@ pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
     if by == By::Person && cloud && start.work.fence.is_none() {
         start.work.fence = Some(DeclaredFence {
             kind: FenceKind::Fence,
+            from: FenceFrom::Spawn,
+        });
+    }
+    start
+}
+
+/// The one fence a sprout may ask for.
+const STRICT: &str = "strict";
+
+/// What refuses a sprout that says `fence`, at either socket of the
+/// node on `machine`, where it is a fence other than the strict one
+/// ([`STRICT`]): a word that could loosen a lane is no word a sprout
+/// says, so it is told the one fence it may ask for.
+pub(in crate::node) fn looser_refused(fence: Option<&str>, machine: &str) -> Option<String> {
+    fence.is_some_and(|fence| fence != STRICT).then(|| {
+        format!(
+            "{machine} starts a sprout in the strict fence or in its asker's, never a \
+             looser one, so nothing was started: ask again with --fence strict or without \
+             the option"
+        )
+    })
+}
+
+/// Whether the sprout `by` asks at the own socket of the node on
+/// `machine`, saying `fence`, asks for the strict fence.
+///
+/// # Errors
+///
+/// In the words its asker hears: where it asks for another fence
+/// ([`looser_refused`]), and where the person asks for the strict
+/// one, whose own starts the node begins in no fence, so his sprout
+/// is begun nowhere rather than looser than it asked.
+fn strict_asked(fence: Option<&str>, by: By, machine: &str) -> Result<bool, String> {
+    if let Some(other) = looser_refused(fence, machine) {
+        return Err(other);
+    }
+    if fence.is_some() && by == By::Person {
+        return Err(format!(
+            "{machine} starts the person's own sprout in no fence, so one that asks for the \
+             strict fence was started nowhere: ask again without --fence, or ask from a \
+             cell's session, whose sprout it starts strictly"
+        ));
+    }
+    Ok(fence.is_some())
+}
+
+/// `start`, declaring the strict fence where its sprout asked for it
+/// (`strictly`): the node raises an agent's start to the fence it
+/// declares ([`super::asker::declaring`]), here and on a machine it
+/// relays the start to, so the lane is a strict agent's whatever
+/// fence its asker runs in.
+fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
+    if strictly {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Strict,
             from: FenceFrom::Spawn,
         });
     }
@@ -205,29 +261,47 @@ impl<S: Store> Shared<S> {
     /// of its start to be present.
     pub(in crate::node) async fn sprouted_within(
         &self,
-        mut asked: Sprout,
+        asked: Sprout,
         patience: Duration,
     ) -> Answer {
-        // One refused before who asks is read says its line here,
-        // since no line after says it: the quest's by a clause that
-        // says no letter of the word, the taints' whole.
-        let here = sprout::RefusedAt::Node;
-        if let Some((refused, said)) = sprout::quest_refused(&asked, &self.realm, &self.machine) {
-            self.logs(|log| here.tell(said, log));
-            return Answer::Refused(refused);
+        self.sprouted_fed(asked, patience, None).await
+    }
+
+    /// Who asks the sprout `asked`, whether it asks for the strict
+    /// fence, whose word is taken from it, and the node's home folder.
+    /// The fence is held to the strict one, and to an agent's sprout,
+    /// before anything more of it is judged.
+    ///
+    /// # Errors
+    ///
+    /// In the words its asker hears, where its asker can't be judged,
+    /// its fence is refused ([`strict_asked`]) or the node has no
+    /// home folder.
+    async fn sprouts_asker(&self, asked: &mut Sprout) -> Result<(By, bool, PathBuf), String> {
+        let (by, _) = self.judged().await?;
+        let strictly = strict_asked(asked.fence.take().as_deref(), by, &self.machine)?;
+        let home = std::env::home_dir().ok_or("the node has no home folder")?;
+        Ok((by, strictly, home))
+    }
+
+    /// Sprouts as [`Self::sprouted_within`] does. Where the node asks
+    /// it itself for a desk that had no cell, `fed` is what it was
+    /// fed: its session is told the feeding first, not that the
+    /// person sprouted it, and its start's line of the book keeps
+    /// what was fed. One whose first words can't be told so is
+    /// refused, and starts nothing.
+    pub(in crate::node) async fn sprouted_fed(
+        &self,
+        mut asked: Sprout,
+        patience: Duration,
+        fed: Option<DeskStart>,
+    ) -> Answer {
+        if let Some(refused) = self.refused_unread(&asked) {
+            return refused;
         }
-        // Held to what a sprout may name before who asks is read, so
-        // one that names too much costs no reading and logs no key.
-        if let Some(why) = sprout::keys_refused(&asked.tolerates, &self.realm) {
-            self.logs(|log| here.tell(&why, log));
-            return Answer::Err(why);
-        }
-        let by = match self.judged().await {
-            Ok((by, _)) => by,
+        let (by, strictly, home) = match self.sprouts_asker(&mut asked).await {
+            Ok(judged) => judged,
             Err(why) => return self.refused_said(Answer::Err(why)),
-        };
-        let Some(home) = std::env::home_dir() else {
-            return self.refused_said(Answer::Err("the node has no home folder".to_owned()));
         };
         let here = self.machine.clone();
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
@@ -277,7 +351,9 @@ impl<S: Store> Shared<S> {
         let (
             (
                 sprout::Sprouted {
-                    start, left_out, ..
+                    mut start,
+                    left_out,
+                    ..
                 },
                 moved,
             ),
@@ -291,6 +367,9 @@ impl<S: Store> Shared<S> {
                 return self.refused_said(Answer::Err(why));
             }
         };
+        if let Some(why) = DeskStart::untold(fed.as_ref(), &mut start.command, &self.machine) {
+            return self.refused_said(Answer::Err(why));
+        }
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
         if let Some(dropped) = dropped {
@@ -319,11 +398,13 @@ impl<S: Store> Shared<S> {
             surface,
             session,
             no_machine: false.into(),
+            fed: fed.map(|fed| fed.fed),
         });
         asking.sprout_asking = Some(Arc::clone(&read));
         let named = once.is_some();
         let start = Start { once, ..start };
-        let reply = asking.start(fenced_for_the_cloud(by, start)).await;
+        let start = fenced_as_asked(strictly, fenced_for_the_cloud(by, start));
+        let reply = asking.start(start).await;
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
             Ok(Response::Started(started)) => {
@@ -339,6 +420,24 @@ impl<S: Store> Shared<S> {
             }
             other => unbegun(other, &read),
         }
+    }
+
+    /// What refuses `asked` before who asks is read, where anything
+    /// does.
+    fn refused_unread(&self, asked: &Sprout) -> Option<Answer> {
+        // One refused before who asks is read says its line here,
+        // since no line after says it: the quest's by a clause that
+        // says no letter of the word, the taints' whole.
+        let here = sprout::RefusedAt::Node;
+        if let Some((refused, said)) = sprout::quest_refused(asked, &self.realm, &self.machine) {
+            self.logs(|log| here.tell(said, log));
+            return Some(Answer::Refused(refused));
+        }
+        // Held to what a sprout may name before who asks is read, so
+        // one that names too much costs no reading and logs no key.
+        let why = sprout::keys_refused(&asked.tolerates, &self.realm)?;
+        self.logs(|log| here.tell(&why, log));
+        Some(Answer::Err(why))
     }
 
     /// `refused`, what a sprout refused here once who asks is read is

@@ -52,8 +52,13 @@ const AT_ONCE_BESIDE_ANY: usize = 8;
 const AT_ONCE_MOST: usize = 24;
 
 /// The cores one evaluation is given room for. Each keeps about one busy,
-/// and the rest are left to the builds beside it.
-const CORES_EACH: usize = 4;
+/// and the other is left to the builds beside it. It was four until 17
+/// December: a run told 32 cores then evaluated eight at once while its
+/// room's load read 10 to 35 of 88 to 96 cores, and over the tree's side
+/// road runs told 64 took 204 to 390 s where those told 32 took 371 to
+/// 591 s. A run placed by a door sits in a scope held to the cores it
+/// asked, so evaluating denser takes none of another run's.
+const CORES_EACH: usize = 2;
 
 /// The memory one evaluation is given room for: the heaviest chunk, ten VM
 /// tests, peaked at 5.6 GiB.
@@ -63,7 +68,7 @@ const MEMORY_EACH: u64 = 6 << 30;
 /// `busy` of them kept busy by other work, and this much memory
 /// available. On a builder made for the run, as many as both have room
 /// for, between `AT_ONCE` and `AT_ONCE_MOST`: an idle one of 32 cores
-/// takes eight, one of 96 twenty-four. On the person's own machine,
+/// takes sixteen, one of 48 or more twenty-four. On the person's own machine,
 /// `AT_ONCE` however much is free, since its cores are shared with
 /// everything else there: on 7 November a run given room for four on a
 /// 16-core machine with 35 GB free had three evaluating as its CPU
@@ -103,9 +108,8 @@ pub fn at_once_here(builder: bool) -> usize {
 /// How many chunks each of two evaluations side by side on a builder made
 /// for the run takes at once: as many as half its cores, half of those
 /// busy and half its memory available have room for, so together they
-/// hold no more than the builder has room for. The lent builder, with 64
-/// cores and 406 GB free beside the day's gates on 12 November, takes
-/// eight each.
+/// hold no more than the builder has room for. A run told 32 cores takes
+/// eight each, and one told 64 sixteen each.
 pub fn at_once_each_of_two_here() -> usize {
     let (cores, available) = room_here();
     at_once(cores / 2, busy_here() / 2, available / 2, true)

@@ -5,6 +5,8 @@
 //! - `ordered.rs`: a carry an orchestrator orders, or a session asks
 //!   of itself, judged once and put into the session's inbox.
 //! - `on.rs`: a carry carried on in the background, and how it ended.
+//! - `moved.rs`: what such a carry's line says of each session it
+//!   carried, and the copy of the line laid for this machine's maker.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -40,6 +42,7 @@ mod dated_before;
 mod failed;
 mod kept;
 mod looked_at;
+mod moved;
 mod on;
 mod ordered;
 mod own_failed;

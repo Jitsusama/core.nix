@@ -9,46 +9,121 @@
   ...
 }:
 let
-  # The module beside nixpkgs' own Compute Engine image, which a made
-  # machine is built as and which turns on what the module turns off:
-  # alone, a machine has no OS Login or guest agent for it to force off.
-  node = bareNixos [
-    self.nixosModules.gcp-node
-    ../gcp-image/as-compute-image.nix
-    { jitsusama.gcp-node.declared = declared; }
-  ];
+  # The machines these checks and the folders' beside them read
+  # (checks-machines.nix).
+  inherit
+    (import ./checks-machines.nix {
+      inherit bareNixos self;
+    })
+    node
+    least
+    declared
+    ;
   inherit (node) config pkgs;
+  started = config.systemd.user.services.mycelium-node;
+  lent = config.systemd.user.services.mycelium-lend;
   unit = config.systemd.services.node-keys;
-  # What the checks' machine declares: no agents, and the three fences
-  # a made machine declares, so a word node-said wrote under one shows.
-  declared = {
-    agents = [ ];
-    fence = {
-      strict = { };
-      fence = { };
-      none = { };
-    };
-  };
   # node-said as the machine builds it, which its unit must run.
   nodeSaid = import ./node-said.nix { inherit pkgs; };
-  # The same program over a stand-in metadata server and that
-  # declaration as a file, for the test to run all node-said.nix makes
-  # of it, the server it asks included; given `also`, over a system that
-  # declares that too. The file is written out, its fences in the order
-  # the test reads them back in, which builtins.toJSON would sort.
-  nodeSaidOver =
+  # The same program over a stand-in metadata server, a stand-in for
+  # the drop to worker that answers for the machine's pi-carry
+  # (setpriv-stands-in.sh), since no builder becomes worker, and so a
+  # pi-carry never run, there for its name alone, for the tests to run
+  # all node-said.nix makes of it, the server it asks included; given
+  # `also` beside those.
+  nodeSaidWith =
     also:
-    import ./node-said.nix {
-      inherit pkgs;
-      curl = pkgs.writeShellScriptBin "curl" (builtins.readFile ./metadata-stands-in.sh);
-      # Each start of the node again is a line in the file the test
-      # names, so the test counts them, and no manager of the builder's
-      # is asked.
-      restartsNode = ''printf 'again\n' >>"''${restarted:?}"'';
-      declared = pkgs.writeText "declared.json" ''
-        {"agents":[],"fence":{"strict":{},"fence":{},"none":{}}${also}}
-      '';
+    import ./node-said.nix (
+      {
+        inherit pkgs;
+        curl = pkgs.writeShellScriptBin "curl" (builtins.readFile ./metadata-stands-in.sh);
+        setpriv = pkgs.writeShellScriptBin "setpriv" (builtins.readFile ./setpriv-stands-in.sh);
+        piCarry = pkgs.writeShellScriptBin "pi-carry" "exit 70";
+      }
+      // also
+    );
+  # That over the checks' declaration as a file, given `also`, over a
+  # system that declares that too, and `beside` with it. The file is
+  # written out, its fences in the order the test reads them back in,
+  # which builtins.toJSON would sort.
+  nodeSaidOver =
+    also: beside:
+    nodeSaidWith (
+      {
+        # Each start of the node again is a line in the file the test
+        # names, so the test counts them, and no manager of the builder's
+        # is asked.
+        restartsNode = ''printf 'again\n' >>"''${restarted:?}"'';
+        declared = pkgs.writeText "declared.json" ''
+          {"agents":[],"fence":{"strict":{},"fence":{},"none":{}}${also}}
+        '';
+      }
+      // beside
+    );
+  # node-said given `named` as its lists of machines kept and set aside,
+  # over a system that declares `taints`, and saying in a file beside
+  # what it keeps each time it starts the node again, for the named
+  # machines' test to see whose declaration a list reaches and whose
+  # node it starts again.
+  nodeSaidNaming =
+    taints: named:
+    nodeSaidWith {
+      inherit named;
+      declared = pkgs.writeText "declared.json" (builtins.toJSON (declared // { inherit taints; }));
+      restartsNode = ''printf 'again\n' >>"''${said:?}.started-again"'';
     };
+  # A system's own taints for that test, a `cordoned` that only prefers
+  # not among them, so the one the list lays is seen laid over it and
+  # beside the other.
+  taintsOfItsOwn = [
+    {
+      key = "person-works";
+      effect = "prefer_not";
+      why = "the person works here";
+    }
+    {
+      key = "cordoned";
+      effect = "prefer_not";
+      why = "the system's own";
+    }
+  ];
+  # Two names no machine has, for that test's lists, each beside another
+  # that names nothing either, so a list of more than one is read.
+  standInKept = "made-gcp-machine-stand-1700000001";
+  standInAside = "made-gcp-machine-stand-1700000002";
+  standInNamed = {
+    kept = [
+      "made-gcp-machine-stand-1700000000"
+      standInKept
+    ];
+    setAside = [
+      standInAside
+      "made-gcp-machine-stand-1700000003"
+    ];
+  };
+  # Whether node-said, as the machine builds it, starts the node again
+  # by these words, written here again, in mycelium's own manager and
+  # only if it runs: its test counts the starts through a stand-in, so
+  # nothing else reads the words a machine runs. A plain replace, since
+  # the program is long for the evaluator's own matching.
+  restartsItsNode =
+    let
+      words = "\nrestarts_node() { ${pkgs.systemd}/bin/systemctl --user --machine=mycelium@ try-restart mycelium-node.service; }\n";
+      text = builtins.unsafeDiscardStringContext nodeSaid.text;
+    in
+    builtins.replaceStrings [ (builtins.unsafeDiscardStringContext words) ] [ "" ] text != text;
+  noneNamed = {
+    kept = [ ];
+    setAside = [ ];
+  };
+  # Whether node-said.nix refuses the lists `named`, as it's evaluated.
+  refusesNamed =
+    named: !(builtins.tryEval (import ./node-said.nix { inherit pkgs named; }).drvPath).success;
+  # Whether node-starts.nix refuses `settings`, as it's evaluated.
+  refusesStart =
+    settings:
+    !(builtins.tryEval (import ./node-starts.nix ({ inherit pkgs mycelium; } // settings)).drvPath)
+    .success;
   # How the machine asks its guest attributes, with no .curlrc and no
   # proxy, as plain words to look for in a unit's script.
   asksAttribute = builtins.unsafeDiscardStringContext "${lib.getExe pkgs.curl} -q --noproxy '*' -fsS --max-time 30";
@@ -58,18 +133,22 @@ let
   # The mycelium this core builds, which a made machine's node is.
   mycelium = self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
   # A stand-in mycelium that says the words it was given, a line each,
-  # for the test running all node-starts.nix makes of the node's start.
+  # for the test running all node-starts.nix makes of the node's start;
+  # asked for help, it knows --guards, so a start built to name a
+  # network names it.
   saying = pkgs.writeShellApplication {
     name = "mycelium";
-    text = ''printf '%s\n' "$@"'';
+    text = ''
+      for word in "$@"; do
+        [[ $word != --help ]] || { echo '      --guards <GUARDS>'; exit 0; }
+      done
+      printf '%s\n' "$@"
+    '';
   };
-  # The node's start over that stand-in, built to write `feeds`.
-  nodeStartsSaying =
-    feeds:
-    import ./node-starts.nix {
-      inherit pkgs feeds;
-      mycelium = saying;
-    };
+  # The node's start over that stand-in, built with `settings` through
+  # the output a repository built on core calls, so that output is
+  # evaluated here.
+  nodeStartsSaying = settings: self.lib.nodeStarts pkgs (settings // { mycelium = saying; });
   # Stand-in builds of mycelium in the store for the node's start's
   # tests: the machine's own, a trial and the build it replaced, each
   # saying which it is, whether its start was counted and which build
@@ -138,32 +217,233 @@ onLinux {
       ''
         LOCALE_ARCHIVE=${config.i18n.glibcLocales}/lib/locale/locale-archive \
           ${lib.getExe pkgs.bash} ${./a-made-machine-keeps-what-its-metadata-says.sh} \
-          ${lib.getExe (nodeSaidOver "")} ${config.i18n.defaultLocale} \
-          ${lib.getExe (nodeSaidOver '',"system":"later"'')}
+          ${lib.getExe (nodeSaidOver "" { })} ${config.i18n.defaultLocale} \
+          ${lib.getExe (nodeSaidOver '',"system":"later"'' { })} \
+          ${lib.getExe (nodeSaidOver "" { takesWithin = 3; })}
+        touch $out
+      '';
+
+  # The machines a system's lists name kept or set aside say so, each
+  # alone: node-said, as node-said.nix builds it over lists made here,
+  # declares `kept` on the machine whose name is on the one and the
+  # `cordoned` taint, refusing never, on the machine whose name is on
+  # the other, at its first boot and at the switch that brings the
+  # list, starting the node again once; takes the word away at the
+  # switch that names the machine no more, unless root's mark keeps it;
+  # says of any other name what it says with empty lists; and never
+  # says a machine root's mark keeps is set aside
+  # (modules/gcp-node/a-named-machine-alone-says-it-is-kept-or-set-aside.sh).
+  # And lists that name a machine twice, on one or between them, or by
+  # no machine's name, are refused as node-said.nix is evaluated.
+  a-named-machine-alone-says-it-is-kept-or-set-aside =
+    assert lib.assertMsg (
+      lib.all refusesNamed [
+        (
+          noneNamed
+          // {
+            kept = [
+              standInKept
+              standInKept
+            ];
+          }
+        )
+        {
+          kept = [ standInKept ];
+          setAside = [ standInKept ];
+        }
+        (noneNamed // { setAside = [ "1700000001 else" ]; })
+        (noneNamed // { kept = [ 7 ]; })
+      ]
+      && !refusesNamed standInNamed
+    ) "node-said.nix takes lists naming a machine twice or by no machine's name, or refuses sound ones";
+    pkgs.runCommandLocal "a-named-machine-alone-says-it-is-kept-or-set-aside"
+      { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./a-named-machine-alone-says-it-is-kept-or-set-aside.sh} \
+          ${lib.getExe (nodeSaidNaming taintsOfItsOwn standInNamed)} \
+          ${lib.getExe (nodeSaidNaming taintsOfItsOwn noneNamed)} \
+          ${standInKept} ${standInAside} \
+          ${lib.getExe (nodeSaidNaming [ ] standInNamed)}
         touch $out
       '';
 
   # The node of a made machine starts on what root kept and on nothing
-  # else: in the kept realm, under the kept name, lending from the kept
-  # maker alone, writing the feeds it was built with in their order and
-  # none where built with none, and not at all before anything is kept
-  # or where the realm or the maker is no plain name
+  # else, the very folder node-said keeps: in the kept realm, under the
+  # kept name, lending from the kept maker alone, guarding the network
+  # and writing the feeds it was built with in their order, and none
+  # where built with none, and not at all before anything is kept or
+  # where the realm or the maker is no plain name, in the machine's
+  # locale
   # (modules/gcp-node/a-made-machines-node-starts-on-what-root-kept.sh).
+  # And a network or feeds of a shape mycelium would refuse as the node
+  # starts are refused as node-starts.nix is evaluated.
   a-made-machines-node-starts-on-what-root-kept =
-    pkgs.runCommandLocal "a-made-machines-node-starts-on-what-root-kept" { }
+    assert lib.assertMsg (
+      lib.all refusesStart [
+        { guards = "my net"; }
+        { guards = "-x"; }
+        { guards = ""; }
+        {
+          feeds = [
+            "a=/x"
+            "a=/y"
+          ];
+        }
+        {
+          feeds = [
+            "a=/x"
+            "b=/x"
+          ];
+        }
+        { feeds = [ "a=" ]; }
+        { feeds = [ "/x" ]; }
+        { feeds = [ "a=/var/lib/my feed" ]; }
+        { feeds = [ "a=/x\nb=/y" ]; }
+        { feeds = [ "--a=/x" ]; }
+        { feeds = [ "a=x" ]; }
+        { feeds = "a=/x"; }
+      ]
+      && !refusesStart {
+        guards = "made-up.net_1";
+        feeds = [
+          "a=/x"
+          "b-2=/var/lib/y.z"
+        ];
+      }
+    ) "node-starts.nix takes a network or feeds mycelium starts no node with, or refuses sound ones";
+    pkgs.runCommandLocal "a-made-machines-node-starts-on-what-root-kept"
+      { nativeBuildInputs = [ pkgs.jq ]; }
       ''
         LOCALE_ARCHIVE=${config.i18n.glibcLocales}/lib/locale/locale-archive \
         LANG=${config.i18n.defaultLocale} \
           ${lib.getExe pkgs.bash} ${./a-made-machines-node-starts-on-what-root-kept.sh} \
           ${
-            lib.getExe (nodeStartsSaying [
-              "first=/run/first-feed"
-              "second=/var/lib/second-feed"
-            ])
+            lib.getExe (nodeStartsSaying {
+              guards = "made-up-network";
+              feeds = [
+                "first=/run/first-feed"
+                "second=/var/lib/second-feed"
+              ];
+            })
           } \
-          ${lib.getExe (nodeStartsSaying [ ])}
+          ${lib.getExe (nodeStartsSaying { })} \
+          ${lib.getExe (nodeSaidOver "" { })} \
+          ${lib.getExe (
+            import ./lend-serves.nix {
+              inherit pkgs;
+              mycelium = saying;
+            }
+          )}
         touch $out
       '';
+
+  # The machine starts its node and its lend in mycelium's own manager,
+  # which runs from boot with nobody logged in: each wanted there, for
+  # that account alone, by the program core builds for it over the
+  # machine's mycelium, again 5 s after each end, the node with no start
+  # limit, and neither stopped or started by a switch. The node's unit
+  # is the one node-said starts again and node-down-said asks of, given
+  # nix and ssh on its path and told only what the machine names; the
+  # lend is told where it listens and the budget it asks by. Root's
+  # watch starts a node marked alone again when the room bar's file
+  # changes. And the folders the start and the link's key name are
+  # laid, each to whom they say, with the machine's mycelium on the
+  # system's path, where that key runs it from.
+  a-made-machine-starts-its-node-and-its-lend =
+    let
+      bar = config.systemd.services.mycelium-node-bar;
+      # What a unit is told beyond what NixOS tells every unit.
+      told =
+        unit:
+        removeAttrs unit.environment [
+          "LOCALE_ARCHIVE"
+          "PATH"
+          "TZDIR"
+        ];
+      inManager =
+        unit: program:
+        unit.wantedBy == [ "default.target" ]
+        && unit.unitConfig.ConditionUser == "mycelium"
+        && !unit.restartIfChanged
+        &&
+          removeAttrs unit.serviceConfig [ "ExecStopPost" ] == {
+            ExecStart = lib.getExe program;
+            Restart = "always";
+            RestartSec = 5;
+          };
+    in
+    holds "a-made-machine-starts-its-node-and-its-lend"
+      "A machine given gcp-node no longer starts its node or its lend as it must, names its node what it wasn't told to, or lays no folder its start names, so a made machine would boot with no node, or one that reaches no lender."
+      (
+        inManager started (
+          self.lib.nodeStarts pkgs {
+            inherit mycelium;
+            guards = "made-up-network";
+            feeds = [ "first=/run/first-feed" ];
+          }
+        )
+        &&
+          (started.serviceConfig.ExecStopPost or null) == import ./runs/end-run-scopes.nix { inherit pkgs; }
+        && started.unitConfig.StartLimitIntervalSec == 0
+        &&
+          lib.take 2 started.path == [
+            config.nix.package
+            pkgs.openssh
+          ]
+        &&
+          told started == {
+            said = "/var/lib/mycelium-said";
+            kit = "/etc/mycelium/kits/made";
+            senses = "${./checks-machines.nix}";
+            workerUid = "1001";
+            taints = "/var/lib/mycelium-taints/vias-taints";
+            MYCELIUM_TAKE_KEY = "made-up-key";
+          }
+        &&
+          lib.attrNames (told least.config.systemd.user.services.mycelium-node) == [
+            "kit"
+            "said"
+            "senses"
+            "workerUid"
+          ]
+        && inManager lent (
+          import ./lend-serves.nix {
+            inherit pkgs mycelium;
+          }
+        )
+        && lent.wants == [ "mycelium-node.service" ]
+        && lent.after == [ "mycelium-node.service" ]
+        &&
+          told lent == {
+            said = "/var/lib/mycelium-said";
+            listen = "/run/user/1000/lend/agents.sock";
+            budget = "made";
+          }
+        && config.systemd.paths.mycelium-node-bar.wantedBy == [ "multi-user.target" ]
+        &&
+          config.systemd.paths.mycelium-node-bar.pathConfig == {
+            PathChanged = "/var/lib/room-bar/link/args";
+            TriggerLimitIntervalSec = 0;
+          }
+        && bar.unitConfig.StartLimitIntervalSec == 0
+        &&
+          bar.serviceConfig == {
+            Type = "oneshot";
+            ExecCondition = "${pkgs.coreutils}/bin/test -f /run/user/1000/mycelium-node.alone";
+            ExecStart = "${config.systemd.package}/bin/systemctl --user --machine=mycelium@.host try-restart --no-block mycelium-node.service";
+          }
+        && lib.elem mycelium config.environment.systemPackages
+        && lib.all (rule: lib.elem rule config.systemd.tmpfiles.rules) [
+          "d /var/lib/mycelium-steer 2770 root mesh -"
+          "A+ /var/lib/mycelium-steer - - - - group:mesh:rwx,mask::rwx,default:group:mesh:rwx,default:mask::rwx"
+          "d /var/lib/mycelium-ease 2750 mycelium mesh -"
+          "d /run/mycelium 0755 mycelium root -"
+          "d /run/mycelium-way 0755 root root -"
+          "d /var/lib/mycelium-ways 0755 mycelium users -"
+          "d /home/mycelium/.local/state/mycelium 0700 mycelium users -"
+          "d /home/mycelium/.local/state/mycelium/links 0700 mycelium users -"
+        ]
+      );
 
   # A made machine's node keeps the maker its metadata names as its
   # record of who made it: written where none stands, laid anew with the
@@ -175,7 +455,7 @@ onLinux {
     pkgs.runCommandLocal "a-node-keeps-its-maker-from-its-metadata" { }
       ''
         ${lib.getExe pkgs.bash} ${./a-node-keeps-its-maker-from-its-metadata.sh} \
-          ${lib.getExe (import ./node-maker.nix { inherit pkgs; })}
+          ${lib.getExe (import ./node-maker.nix { inherit pkgs; })} ${./node-starts.sh}
         touch $out
       '';
 
@@ -293,6 +573,7 @@ onLinux {
       (
         config.jitsusama.gcp-node.said == "/var/lib/mycelium-said"
         && said.environment.said == "/var/lib/mycelium-said"
+        && restartsItsNode
         && said.wantedBy == [ "multi-user.target" ]
         && said.after == [ "network-online.target" ]
         && said.wants == [ "network-online.target" ]
@@ -419,5 +700,52 @@ onLinux {
             TimeoutStartSec = 150;
             StandardError = "journal+console";
           }
+      );
+
+  # What dates a made machine's kit (kit-made.nix), evaluated as
+  # `core.lib.kitMade` gives it over stand-ins for a kit's sources:
+  # it says the newest whichever it is, a source with no date counting
+  # as older than any, and is refused where the newest is before 2020
+  # began or none says a date, so no evaluation lays a date nobody
+  # meant.
+  a-made-machines-kit-is-dated-by-its-newest-source =
+    let
+      dated = lastModified: { inherit lastModified; };
+      # What it says of the sources given: its count, or null where
+      # evaluating it throws.
+      says =
+        sources:
+        let
+          said = builtins.tryEval (self.lib.kitMade sources);
+        in
+        if said.success then said.value else null;
+      early = dated 1796774401;
+      late = dated 1796774403;
+    in
+    holds "a-made-machines-kit-is-dated-by-its-newest-source"
+      "What dates a made machine's kit no longer says the newest date among its sources, or takes a date from before 2020 began, so a kit would be ranked by a build's clock or by a date nobody meant."
+      (
+        says [
+          late
+          early
+        ] == 1796774403
+        &&
+          says [
+            early
+            { }
+            late
+          ] == 1796774403
+        &&
+          says [
+            (dated 1577836800)
+            (dated 1)
+          ] == 1577836800
+        &&
+          says [
+            (dated 1577836799)
+            (dated 315532800)
+          ] == null
+        && says [ { } ] == null
+        && says [ ] == null
       );
 }

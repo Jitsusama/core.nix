@@ -1,0 +1,253 @@
+// The puppy coming in behind the margin's cat as she moves between
+// workspaces (Joel, 2026-12-15: "i also think he should have like a
+// mailbag and follow after the kitty when I move windows and shit like
+// that"): gone with the pile as her workspace slid off, it's in over
+// the end of her new top she came by while she walks her last stretch,
+// and trails her to her seat, as MarginCatComes.js has it, in Qt's own
+// engine. margin-cat-ledge-view.qml holds that the view asks for it.
+// And its coming along the tops where her own top's end is out in the
+// screen (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the
+// screen, he jumps up and down from the top").
+import QtQuick
+import "Cases.js" as Cases
+import "Ledge.js" as Ledge
+import "MarginCatComes.js" as Comes
+import "MarginCatFollows.js" as Follows
+import "MarginCatLetters.js" as Letters
+import "MarginCatMail.js" as Mail
+import "MarginCatPosts.js" as Posts
+import "MarginCatTrots.js" as Trots
+
+QtObject {
+    Component.onCompleted: {
+        const failures = Cases.failed(expect => {
+            heads(expect);
+            trails(expect);
+            closes(expect);
+            enters(expect);
+            arrives(expect);
+        });
+        for (const failure of failures)
+            console.warn(failure);
+        Qt.exit(failures.length === 0 ? 0 : 1);
+    }
+
+    // His laptop's screen, 1,440 by 900, a pixel of the puppy's one of
+    // its own and her square 32 as his is: two columns a gap of 32
+    // apart, as far from the screen's edges and under its top.
+    readonly property var tiles: ({
+        west: { left: 32, top: 32, width: 672 },
+        east: { left: 736, top: 32, width: 672 },
+        under: { left: 32, top: 466, width: 672 }
+    })
+    function laidOn(tile: string, x: real): var {
+        return { seat: { x, y: 0 }, wide: 32, pixel: 1, across: 1440, corner: null, count: 3,
+            column: tiles[tile] };
+    }
+    // His coming behind her to her seat at `seat` on a `tile`'s top as
+    // she walks to it from `from`, a letter `waited` on or not: the
+    // ledge as it lies there, his showing, every frame of it and the
+    // frame she sits in.
+    function coming(tile: string, seat: real, from: real, waited: bool): var {
+        const head = Comes.heads(laidOn(tile, seat), { x: from, y: 0 }, 0);
+        const lies = Letters.laid(Object.assign(laidOn(tile, seat), { side: head.side }));
+        const at = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
+            screen: lies.screen };
+        const sits = head.her / 2;
+        const showing = Posts.shows(Object.assign(Mail.bare(), { seen: 3 }),
+            Ledge.want(0, false, { laid: false, after: true, along: "trails" }),
+            Object.assign({ chase: { her: head.her, pace: 2, left: sits * Trots.TICK,
+                trails: true, side: head.side, waited, gaps: [] } }, at));
+        const all = [];
+        for (const on of Ledge.drawn(showing)) {
+            for (let more = Math.round(on.ms / Trots.TICK); more > 0; more -= 1)
+                all.push(on.stands);
+        }
+        // How far behind her middle his drawing begins, at the nearest, as she walks.
+        const behind = all.map((stands, frame) => stands.puppy === null || frame >= sits ? 1e9
+            : stands.puppy.x - head.her * (1 - (frame + 1) / sits));
+        return { head, lies, at, showing, all, sits, least: Math.min.apply(null, behind) };
+    }
+    function told(all: var): var {
+        return all.map(stands => (stands.puppy?.pose ?? "").replace(/^puppy(Posting|Bearing)?/, ""))
+            .filter((pose, at, poses) => at === 0 || pose !== poses[at - 1]);
+    }
+
+    // Where he can come in behind her: she's whole on her seat's top
+    // and walking to it, the end behind her is within a bound of the
+    // screen's edge, and that side of her seat has room for him.
+    function heads(expect) {
+        const there = (tile, seat, place, kept) => Comes.heads(laidOn(tile, seat), place, kept);
+        expect("she's whole on her new top and walks to her seat: he comes by the end behind "
+            + "her, the pile to lie on the side she came from",
+            [there("east", 1000, { x: 1340, y: 0 }, 0), there("west", 300, { x: 60, y: 0 }, 0)],
+            [{ side: 1, her: 340 }, { side: -1, her: 240 }]);
+        expect("not while she's off that top, climbing to it or hanging over its end, nor "
+            + "once she's at her seat",
+            [there("east", 1000, { x: 1340, y: 40 }, 0), there("east", 1000, { x: 1390, y: 0 }, 0),
+                there("east", 1000, { x: 1000, y: 0 }, 0)], [null, null, null]);
+        expect("nor where the end she came by is out in the screen and not at its edge, or "
+            + "her seat is too near that end for the pile, his bag and him",
+            [there("west", 300, { x: 600, y: 0 }, 0), there("east", 800, { x: 760, y: 0 }, 0),
+                there("east", 1300, { x: 1370, y: 0 }, 0)], [null, null, null]);
+        expect("coming already, he comes on by that side however she walks",
+            [there("east", 1000, { x: 990, y: 0 }, 1)], [{ side: 1, her: -10 }]);
+    }
+
+    // In over the end of her top she came by, and after her at her pace.
+    function trails(expect) {
+        const came = coming("east", 1000, 1340, false);
+        const drawn = came.all.filter(stands => stands.puppy !== null);
+        const air = drawn.filter(stands => stands.puppy.lifted > 0);
+        const ground = drawn.slice(drawn.indexOf(air[air.length - 1]) + 1);
+        expect("gone with the pile, he's in behind her on her last stretch: unseen until "
+            + "she's far enough along, then in a jump over the gap from the screen's edge",
+            [came.showing.steps.map(step => step.beat).filter((beat, at, beats) =>
+                at === 0 || beat !== beats[at - 1]), came.all.length - drawn.length,
+                told(drawn).slice(0, 4), air.length, air[0].puppy.x, air[air.length - 1].puppy.x,
+                Math.max.apply(null, air.map(stands => stands.puppy.lifted)),
+                came.showing.steps.find(step => step.way).past],
+            [["trails", "follows", "hails"], 4, ["Leaping", "Tucked", "Reaching", "Landing"], 19,
+                421, 360, Follows.LEAPS.rises, 1]);
+        expect("he trails her at her pace, never within 62 pixels of her as she walks, and "
+            + "halts at the bag's place with his bag on under a second after she sits",
+            [ground.every((stands, at) => at === 0
+                || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
+                came.least, came.all.length - came.sits, came.showing.done.puppy,
+                came.showing.steps[came.showing.steps.length - 1].rest],
+            [true, true, 66, 45, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+                set: "laden" }, true]);
+        const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
+        expect("she sits and he lays the pile out beside her, on the side she came from",
+            [Ledge.beats(sat).slice(0, 2), sat.done.lie, sat.done.side, sat.done.puppy.set],
+            [["unloads", "unpacks"], [14, 19, 24], 1, "sat"]);
+        const bore = coming("east", 1000, 1340, true);
+        const held = Posts.shows(bore.showing.done, Ledge.want(3, true, { side: 1 }), bore.at);
+        expect("somebody waiting, that letter is in his jaws from the screen's edge to her "
+            + "seat, and held out as he sits",
+            [told(bore.all.filter(stands => stands.puppy !== null)).slice(0, 4),
+                bore.all.every(stands => (stands.puppy === null) === (stands.held === null)),
+                bore.showing.done.held, Ledge.beats(held), held.done.offers, held.done.lie],
+            [["Leaping", "Tucked", "Reaching", "Landing"], true,
+                Mail.jaws(Mail.OVER, Mail.CARRIED), ["unloads", "sweeps", "sits", "offers"], true,
+                [14, 19]]);
+    }
+
+    // She's far along her top already as he comes: he gallops to close,
+    // and is down to her pace before he's within 240 pixels of her.
+    function closes(expect) {
+        const came = coming("east", 800, 1100, false);
+        const poses = told(came.all.filter(stands => stands.puppy !== null));
+        expect("far behind her he gallops out of his landing to close, and trots at her "
+            + "pace from 240 pixels behind her",
+            [poses.slice(0, 5), came.least >= Trots.FAR, came.showing.done.puppy.x],
+            [["Leaping", "Tucked", "Reaching", "Landing", "BoltingD"], true, Mail.OVER]);
+    }
+
+    // Her seat on a `tile`'s top with those of `glass` in sight, the
+    // ledge as it lies there and his way in along the tops.
+    function sought(tile: string, seat: real, glass: var): var {
+        const at = Object.assign(laidOn(tile, seat),
+            { seat: { x: seat, y: tiles[tile].top - 32 } });
+        const lies = Letters.laid(at);
+        return { lies, way: Comes.enters(lies, at, glass?.map(name => tiles[name]) ?? null) };
+    }
+    // His coming with three letters to a seat at 500, or as `how` says
+    // (`seat`, `count`), told his way in or not, a letter `waited` on or
+    // not: every frame of it to his halt.
+    function brought(tile: string, glass: var, how: var): var {
+        const { lies, way } = sought(tile, how.seat ?? 500, glass);
+        const at = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
+            screen: lies.screen, chase: way === null ? null : { enters: way } };
+        const showing = Posts.shows(Mail.bare(),
+            Ledge.want(how.count ?? 3, how.waited ?? false, { side: lies.side }), at);
+        const all = [];
+        for (const on of Ledge.drawn(showing)) {
+            for (let more = Math.round(on.ms / Trots.TICK); more > 0; more -= 1)
+                all.push(on);
+        }
+        return { way, showing, to: all.slice(0, all.findIndex(on => on.beat === "hails")) };
+    }
+
+    // Where he comes in along the tops: her own top's end out in the
+    // screen, by the top that ends beside the screen's edge on the
+    // pile's side.
+    function enters(expect) {
+        const far = sought("west", 500, ["west", "east"]).way;
+        expect("her top's end on the pile's side is out in the screen: he's in from past the "
+            + "screen's edge by the next window's top, a jump onto it and one over the gap "
+            + "between the two",
+            [far.puppy, far.legs, far.pace],
+            [{ x: 924, faces: -1, lifted: 0, past: 1 }, [{ runs: Mail.OVER, up: 0,
+                gaps: [{ from: 892, to: 924 }, { from: 188, to: 220 }] }], 2]);
+        const down = sought("under", 500, ["west", "east", "under"]).way;
+        expect("onto a window lower than the one beside the edge he's along that top and down "
+            + "beside her window's side",
+            [down.puppy.lifted, down.legs.map(leg => leg.hops ?? leg.runs)],
+            [434, [220, "drops", Mail.OVER]]);
+        expect("not where her own top ends beside the screen's edge, where no top does, or "
+            + "with no windows told: he comes as he did",
+            [sought("west", 200, ["west", "east"]).way, sought("west", 500, ["west"]).way,
+                sought("west", 500, null).way], [null, null, null]);
+    }
+
+    // Along the tops to her, galloping, and under five seconds or by
+    // the drop as before.
+    function arrives(expect) {
+        const came = brought("west", ["west", "east"], {});
+        const poses = came.to.map(on => on.stands.puppy.pose.replace(/^puppyPosting/, ""))
+            .filter((pose, at, all) => at === 0 || pose !== all[at - 1]);
+        const air = came.to.filter(on => on.stands.puppy.lifted > 0);
+        expect("new mail and her top's end out in the screen: he jumps in over the screen's "
+            + "edge and gallops to her along the tops, in sight all the way and never from "
+            + "over the screen's top",
+            [Ledge.beats(came.showing).slice(0, 4), poses.slice(0, 4), came.to[0].stands.puppy.x,
+                poses.some(pose => pose.indexOf("Bolting") >= 0), air.length,
+                Math.max.apply(null, air.map(on => on.stands.puppy.lifted)),
+                came.to.every(on => on.stands.puppy.past === 1)],
+            [["follows", "hails", "unloads", "unpacks"],
+                ["Leaping", "Tucked", "Reaching", "Landing"], 921, true, 36, Follows.LEAPS.rises,
+                true]);
+        expect("he's at the bag's place inside four seconds, and lays the pile out there",
+            [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
+                came.showing.done.puppy.set], [195, true, [14, 19, 24], "sat"]);
+        const bore = brought("west", ["west", "east"], { waited: true });
+        expect("somebody waiting, that letter is in his jaws all the way in",
+            [bore.to.length, bore.to.every(on => on.stands.held !== null),
+                Ledge.beats(bore.showing), bore.showing.done.offers],
+            [195, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+        const long = brought("under", ["west", "east", "under"], {});
+        const plain = brought("under", null, {});
+        expect("a way along the tops of over five seconds isn't taken: he drops in beside "
+            + "her as he did",
+            [long.way !== null, Ledge.beats(long.showing)[0], long.to.length],
+            [true, "comes", plain.to.length]);
+        // His news is the last letter lying still at its place, or the
+        // one somebody waits on held out: how long after his halt
+        // begins that is, in ms, from the far end of her window.
+        const lays = (count, waited) => {
+            const { showing, to } = brought("west", ["west", "east"], { seat: 100, count, waited });
+            const lie = JSON.stringify(showing.done.lie);
+            const told = step => JSON.stringify(step.stands.lie) === lie
+                && step.stands.offers === showing.done.offers;
+            return showing.steps.slice(0, showing.steps.map(told).lastIndexOf(false) + 1)
+                .reduce((ms, step) => ms + step.ms, 0) - to.length * Trots.TICK;
+        };
+        expect("his laying out is under two and a half seconds however many the letters, so "
+            + "after a way in of five at the most no coming's news takes over eight and a half",
+            [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
+                [1, 4].map(count => Math.round(lays(count, true)))],
+            [[1983, 1967, 1667, 1350], [1967, 2133]]);
+        // Not there with a pile he has seen, her top ending beside the
+        // screen's edge: where he's first drawn, told it's a first
+        // coming or not.
+        const edged = sought("west", 200, ["west", "east"]).lies;
+        const first = fresh => Ledge.drawn(Posts.shows(Object.assign(Mail.bare(), { seen: 3 }),
+            Ledge.want(3, false, { side: edged.side }), { slowdown: 1, ends: edged.ends,
+                back: edged.back, closed: edged.closed, screen: edged.screen,
+                chase: fresh ? { enters: null, fresh } : null }))[0].stands.puppy.x;
+        expect("gone with a workspace that slid off he comes as a first time, over her top's "
+            + "end; gone after her by the air, down beside her from over the screen's top",
+            [first(true) > edged.ends, first(false)], [true, Mail.OVER]);
+    }
+}

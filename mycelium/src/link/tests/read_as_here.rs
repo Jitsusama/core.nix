@@ -23,8 +23,8 @@ pub(super) const BY: &str = "the worker's session in 5e551011";
 pub(super) const OURS: &str = "QEST-20261124-SKIFF7";
 
 /// What an end is told of a quest it doesn't reach, held here or not.
-const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
-                         for one under such a quest, and this is neither. Nothing above a quest \
+const UNREACHED: &str = "skiff answers tern for a hypha it was given that is shared still, and \
+                         for one under such a hypha, and this is neither. Nothing above a hypha \
                          is answered yet. Ask for a share of it";
 
 /// The node's yes: its book holds no strict start of the hold.
@@ -187,9 +187,9 @@ fn of_the_book(held: &str) -> Value {
 /// of its own, for `reason`.
 fn not_as_here(reason: &str) -> String {
     format!(
-        "skiff reads a quest to a session of tern's as it would to the same session here, by \
+        "skiff reads a hypha to a session of tern's as it would to the same session here, by \
          the fence skiff's own book of starts wrote for its hold, and no hold of tern's in \
-         that book reads so: {reason}. A quest's open view is answered to any cell: `mycelium \
+         that book reads so: {reason}. A hypha's open view is answered to any cell: `mycelium \
          hyphae show {OURS} --open`"
     )
 }
@@ -258,7 +258,7 @@ async fn a_hold_grown_below_another_is_judged_by_the_hold_above_it() {
 async fn a_session_read_as_here_is_read_no_quest_that_keeps_its_documents_home() {
     let marked = "---\ndocuments: home\n---\n# Ours\n";
     for (readme, why) in [
-        (Some(marked), "a quest marked to keep its documents home"),
+        (Some(marked), "a hypha marked to keep its documents home"),
         (None, "a quest skiff doesn't hold, told the same"),
     ] {
         let mut home = Home::linked(YES, readme).await;
@@ -358,7 +358,7 @@ async fn a_node_that_gives_no_yes_reads_no_session_as_here() {
 #[tokio::test]
 async fn a_node_that_gives_no_answer_of_its_book_is_one_to_ask_again() {
     let runs = json!({"held": HELD, "session": SESSION});
-    let gone = Err("skiff's node gave no answer for the quest; ask again".to_owned());
+    let gone = Err("skiff's node gave no answer for the hypha; ask again".to_owned());
     for (hangs_up, why) in [
         (true, "a node that hangs up on the ask"),
         (false, "a node that isn't there"),
@@ -653,7 +653,7 @@ async fn an_id_shaped_as_no_quests_is_said_in_the_log_as_plainly_unreached() {
         "an id that is no quest's is refused as unreached, skiff's node asked nothing"
     );
     let line = format!(
-        "mycelium: tern asked skiff for a quest named as none is's record, for {BY:?}, which \
+        "mycelium: tern asked skiff for a hypha named as none is's record, for {BY:?}, which \
          it doesn't reach, and was refused"
     );
     assert_eq!(
@@ -699,7 +699,7 @@ async fn an_ask_that_names_no_hold_is_said_in_the_log_as_one_that_named_none() {
 async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
     let marked = "---\ndocuments: home\n---\n# Ours\n";
     for (readme, why) in [
-        (Some(marked), "a quest marked to keep its documents home"),
+        (Some(marked), "a hypha marked to keep its documents home"),
         (None, "a quest skiff holds no README of"),
     ] {
         let mut home = Home::linked(YES, readme).await;
@@ -712,7 +712,7 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
         );
         let line = format!(
             "mycelium: tern asked skiff for {OURS}'s record, for {BY:?}, which it doesn't \
-             reach, and its session reads as here but the quest keeps its documents home, or \
+             reach, and its session reads as here but the hypha keeps its documents home, or \
              skiff holds no README of it that it can read, and was refused"
         );
         assert_eq!(
@@ -721,4 +721,54 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
             "{why}: wanted the log to say the session read as here and the quest is kept home"
         );
     }
+}
+
+// A session at home reads any quest home holds; a worker's is
+// refused each its machine wasn't given, unless home's book reads
+// its session as one here. The end is told the same of every such
+// quest and the log's lines are paced, so how often it happens is
+// known only where each is counted as it is refused. One home
+// answers is counted as nothing: asked of a second end whose book
+// reads the session as here, so the case waits on nothing a link
+// does of a quest given while it is up.
+#[tokio::test]
+async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine() {
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&home.here.state).expect("skiff's own folder");
+    let began = jiff::Timestamp::now().as_second();
+    let runs = json!({"held": HELD, "session": SESSION});
+    assert_eq!(
+        home.answers(1, &json!({})).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an ask that names no hold is refused a quest tern wasn't given"
+    );
+    assert_eq!(
+        home.answers(2, &runs).await,
+        (
+            Err(not_as_here("that hold was started strict")),
+            vec![of_the_book(HELD)]
+        ),
+        "as is one of a hold skiff's book started strict"
+    );
+    let counted = |home: &Home| -> Vec<(String, u64)> {
+        let kept = crate::unlike::kept_in(&home.here.state, "work");
+        (crate::unlike::read(&kept, began).kinds.into_iter())
+            .map(|(name, one)| (name, one.count))
+            .collect()
+    };
+    let none: Vec<(String, u64)> = Vec::new();
+    assert_eq!(
+        counted(&home),
+        [("link:quest-read".to_owned(), 2)],
+        "each refusal is counted in skiff's own folder"
+    );
+
+    let mut read = Home::linked(YES, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&read.here.state).expect("skiff's own folder");
+    let (answer, _) = read.answers(1, &runs).await;
+    assert!(
+        matches!(answer, Ok(Response::Hypha(_))),
+        "the quest is answered a session skiff's book reads as here: {answer:?}"
+    );
+    assert_eq!(counted(&read), none, "and an answer is counted as none");
 }

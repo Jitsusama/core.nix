@@ -19,14 +19,18 @@
  * unrelated cwd does not pay the token cost.
  *
  * It also opens each run of the sessions a switch names with the
- * standing note on writing to their person (`reply-note.ts`).
+ * standing note on writing to their person (`reply-note.ts`), and
+ * has the sessions another switch names read each finished reply
+ * again before their person sees it (`reread.ts`).
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerPromptContributor } from "../../lib/prompt/index.ts";
 import { registerReplyNote } from "./reply-note.ts";
+import { registerReread } from "./reread.ts";
 import { buildBindingRules } from "./rules.ts";
 import { isInsideWorkTree } from "./scope.ts";
+import { trackSessionIds } from "./switched.ts";
 
 /** Conventions sit at the very top of the resident block. */
 const CONVENTIONS_ORDER = 0;
@@ -48,5 +52,7 @@ export default function conventionContext(pi: ExtensionAPI) {
 		},
 	});
 
-	registerReplyNote(pi);
+	const ids = trackSessionIds(pi);
+	registerReplyNote(pi, ids);
+	registerReread(pi, ids);
 }

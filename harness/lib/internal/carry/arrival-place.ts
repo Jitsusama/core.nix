@@ -21,8 +21,9 @@
  *
  * - a tree of its own directly within that folder, or the `src` of a
  *   folder there, under a name no dot hides; and a `src` only where its
- *   folder is no checkout and holds nothing else, so the tree is never
- *   laid inside another session's work.
+ *   folder is no checkout and holds nothing else but the mark of the
+ *   hypha the carry is of (tree-mark.ts), so the tree is never laid
+ *   inside another session's work or under another hypha's mark.
  *
  * A machine asking what a room would take, before a carry there ends a
  * session (room-takes.ts), names neither the folders checkouts go in
@@ -37,6 +38,7 @@
 
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { MARK, markedFor, markRefused } from "./tree-mark.ts";
 
 /** The folders under home that checkouts lie in, where a person works. */
 const CHECKOUT_ROOTS: readonly string[] = ["src", "world"];
@@ -45,7 +47,7 @@ const CHECKOUT_ROOTS: readonly string[] = ["src", "world"];
 export const ROOM_CHECKOUT_ROOTS: readonly string[] = [];
 
 /** The name a tree takes inside its folder in a room's shared trees. */
-const ROOM_TREE = "src";
+export const ROOM_TREE = "src";
 
 /** The link under a room's home that leads into the trees its sessions share. */
 export const ROOM_TREES_LINK: readonly string[] = ["world", "trees"];
@@ -98,13 +100,34 @@ export function placeRefused(
 	return "refused" in judged ? judged.refused : undefined;
 }
 
-/** The place `path` judged as {@link placeRefused} does, saying where it lies. */
+/**
+ * The place `path` judged for the carry whose handover lies at `from`,
+ * on a room whose sessions share the trees at `room` or on no room:
+ * as {@link placeJudged} does where checkouts go by default, a marked
+ * folder taken only for the hypha that carry is of.
+ */
+export function placedFor(
+	path: string,
+	home: string,
+	trees: string,
+	room: string | undefined,
+	from?: string,
+): Judged {
+	const hypha = from === undefined ? undefined : markedFor(from);
+	return placeJudged(path, home, trees, undefined, room, hypha);
+}
+
+/**
+ * The place `path` judged as {@link placeRefused} does, saying where
+ * it lies; `hypha` is the one a room's marked folder is taken for.
+ */
 export function placeJudged(
 	path: string,
 	home: string,
 	trees: string,
 	roots: readonly string[] = CHECKOUT_ROOTS,
 	room?: string,
+	hypha?: string,
 ): Judged {
 	const at = `Its done file places it at ${path}`;
 	const no = (why: string): Judged => ({
@@ -132,7 +155,7 @@ export function placeJudged(
 	const shared = room === undefined ? undefined : (asItLeads(room) ?? room);
 	// A place within home is home's to judge, wherever home itself lies.
 	if (shared !== undefined && !inHome && liesIn(really, shared)) {
-		const why = roomRefused(relative(shared, really).split(sep), shared);
+		const why = roomRefused(relative(shared, really).split(sep), shared, hypha);
 		return why === undefined ? { lies: "room", at: really } : no(why);
 	}
 	const parts = inHome ? relative(own, really).split(sep) : [];
@@ -179,14 +202,17 @@ function inCheckout(holder: string): string {
 /**
  * Why a room's shared trees at `shared` take no tree at `parts` within
  * them; nothing where they do. A `src` is taken only in a folder that
- * is no checkout and holds nothing but it: anything else there may be
- * another session's, which a tree beside it would be laid inside. An
+ * is no checkout and holds nothing but it and the mark of `hypha`,
+ * the one the carry is of: anything else there may be another
+ * session's, which a tree beside it would be laid inside, and a
+ * folder marked as another hypha's is that hypha's to cut in. An
  * arrival makes its clone in a folder of the room's own, so one lying
  * here is no arrival's.
  */
 function roomRefused(
 	parts: readonly string[],
 	shared: string,
+	hypha: string | undefined,
 ): string | undefined {
 	const [name, part] = parts;
 	if (name === undefined || hidden(name)) {
@@ -202,10 +228,11 @@ function roomRefused(
 	if (holds === undefined) {
 		return "in what can't be read as a folder, so what it holds can't be told";
 	}
-	const other = holds.find((entry) => entry !== ROOM_TREE);
-	return other === undefined
-		? undefined
-		: `in a folder that already holds ${other}, which may be another session's`;
+	const other = holds.find((entry) => entry !== ROOM_TREE && entry !== MARK);
+	if (other !== undefined) {
+		return `in a folder that already holds ${other}, which may be another session's`;
+	}
+	return holds.includes(MARK) ? markRefused(folder, hypha) : undefined;
 }
 
 /**

@@ -17,6 +17,7 @@ import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
 import "MarginCatTrots.js" as Trots
+import "MarginCatWaits.js" as Waits
 
 QtObject {
     // The way it finds, its wait and its going, in turn: Cases.js keeps
@@ -72,11 +73,12 @@ QtObject {
     // What he's shown doing from there, the ledge laid at that seat and
     // he counted from it, by a `chase` over his legs: told to wait, or
     // that she has sat.
-    function shown(from: var, tile: string, x: real, chase: var): var {
+    function shown(from: var, tile: string, x: real, chase: var, stands: var): var {
         const head = headed(from, tile, x);
         const lies = Letters.laid(laidOn(tile, x, { side: head.side }));
-        return Posts.shows(Leaps.raised(Mail.relaid(from.packs.done, head.side, head.puppy),
-            head.puppy.lifted), Object.assign({ along: "there" }, off, { side: head.side }),
+        const begun = stands ?? Waits.raised(Mail.relaid(from.packs.done, head.side,
+            head.puppy), head.puppy.lifted);
+        return Posts.shows(begun, Object.assign({ along: "there" }, off, { side: head.side }),
             paced(lies, { chase: Object.assign({ legs: head.legs, her: 0, left: 0, pace: 2 },
                 chase) }));
     }
@@ -100,6 +102,12 @@ QtObject {
     // A run of frames as its drawings in turn, each named once.
     function told(all: var): var {
         return all.map(on => on.pose).filter((pose, at, poses) => pose !== poses[at - 1]);
+    }
+    // A run of frames as what he does in turn: his strides as his trot or
+    // his gallop, any other drawing by its name, each once.
+    function acts(all: var): var {
+        return told(all.map(on => ({ pose: on.pose.replace(/^[A-D](On)?$/, "trots")
+            .replace(/^Rushing[A-D]$/, "gallops") })));
     }
     function legs(head: var): var {
         return head.legs.map(leg => leg.hops ?? (leg.turns ? "turns" : "runs"));
@@ -150,42 +158,98 @@ QtObject {
             [null, null, null]);
     }
 
-    // Packed, he waits on his own top until she's whole on hers.
+    // Packed, he goes to the end of his top his way leaves by and waits
+    // there, and nothing he does there is by the clock.
     function waits(expect) {
         const from = packed("over", 300, { side: 1 });
-        const all = frames(shown(from, "under", 240, { waits: true, faces: 1 }));
-        const wags = all.map((on, at) => (on.pose === "SatWag" && all[at - 1].pose !== "SatWag"
-            ? at : -1)).filter(at => at >= 0);
-        expect("he waits turned the way she went: one wag, stood a second and a half, then sat",
-            [told(all).slice(0, 8), all.findIndex(on => on.pose === "SittingDown"),
-                all.every(on => on.up === 434 && on.x === all[0].x)],
-            [["Wag", "B", "SittingDown", "Sat", "SatWag", "Sat", "SatWag", "Sat"], 90, true]);
-        expect("sat, he's still but for a wag about every three seconds, for half a minute",
-            [wags.slice(0, 3), wags.length, all.length], [[282, 474, 666], 9, 1830]);
-        const bears = shown(packed("over", 300, { side: 1, waited: true }), "under", 240,
-            { waits: true, faces: -1 });
-        const turned = frames(bears);
-        const calm = turned.findIndex(on => on.rest);
-        expect("every hold after his turn is one he may leave within a tenth of a second",
-            [turned.slice(calm).every(on => on.rest), told(turned.slice(0, calm)),
-                Math.max(...bears.steps.filter(step => step.rest)
-                    .map(step => Math.round(step.ms / Trots.TICK)))],
-            [true, ["Veering", "About", "Veering"], 6]);
+        const waiting = (start, more) => shown(start, "under", 240,
+            Object.assign({ waits: true, left: 6000 }, more));
+        const other = waiting(from, { faces: -1 });
+        const far = frames(other);
+        expect("she gone by the other end, he trots to the end his way leaves by, turns to face "
+            + "the window there and sits, all on his own top",
+            [acts(far), far[far.length - 1].x, far[far.length - 1].faces,
+                far.every(on => on.up === 434), other.done.puppy.waits],
+            [["trots", "Veering", "About", "Veering", "SittingDown", "Sat"], 192, -1, true, true]);
+        const ended = waiting(from, { faces: 1, her: 120 });
+        const near = frames(ended);
+        const paces = near.map((on, at) => (at > 0 ? on.x - near[at - 1].x : 0));
+        expect("she gone by his end and long over its corner by his coming, he goes after her "
+            + "at her pace to the very end in one, and sits there turned out after her",
+            [acts(near), near[near.length - 1].x, near[near.length - 1].faces,
+                Math.max(...paces), Math.min(...paces)],
+            [["trots", "SittingDown", "Sat"], 192 - Mail.TURNS, 1, 2, 0]);
+        // Close before him, 47 px ahead of his square: by her plan her
+        // middle is 2 px a frame on from 58 back, her square wholly off
+        // his top, whose edge is 224 out, with her middle at 240, and a
+        // square clear of it 16 frames after.
+        const close = frames(waiting(from, { faces: 1, her: -58 }));
+        const off = (240 + 58) / 2;
+        expect("she close before him, he's never nearer than the bag's place behind her while "
+            + "any of her square is on his top, stops short of its end until she's a square "
+            + "clear of the corner, and then walks on to the very end and sits",
+            [close.slice(0, off).every((on, at) => on.x + 32 <= 2 * at - 58 - Mail.OVER),
+                Math.max(...close.slice(0, off + 16).map(on => on.x)) <= 192 - Mail.OVER + 16,
+                close.some(on => on.x === 192 - Mail.OVER + 16), close[close.length - 1].x,
+                close[close.length - 1].pose],
+            [true, true, true, 192 - Mail.TURNS, "Sat"]);
+        const passed = frames(waiting(from, { faces: 1, her: -200 }));
+        expect("she yet to pass him, he stands until she's the bag's place ahead of him",
+            [passed.findIndex(on => on.x !== passed[0].x),
+                passed.slice(0, 70).every(on => on.rest && on.pose === "B")], [70, true]);
+        const soon = waiting(from, { faces: -1, left: 4500 });
+        expect("with under a second and a half of her way left as he comes to his end he "
+            + "stands; sat where he should be already, he does nothing",
+            [acts(frames(soon)).slice(-2), shown(from, "under", 240,
+                { waits: true, left: 6000, faces: -1 }, other.done).steps.length],
+            [["Veering", "trots"], 0]);
+        expect("every hold of his wait is one he may leave within a tenth of a second",
+            [far[far.length - 1].rest, frames(soon).slice(-6).every(on => on.rest),
+                Math.max(...other.steps.concat(soon.steps).filter(step => step.rest)
+                    .map(step => Math.round(step.ms / Trots.TICK)))], [true, true, 6]);
+        const goes = frames(shown(from, "under", 240, { faces: -1 }, other.done));
+        expect("as she's whole on her new top he wags once, is up and hops: beside her inside "
+            + "four seconds of her landing by either end, where it was six and a half; sat at "
+            + "her end he's up, round and down into his squat with no stand between",
+            [acts(goes).slice(0, 4), goes.filter(on => /Wag$/.test(on.pose)
+                && on.up === 434).length, goes.length,
+                acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
+                frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
+            [["SatWag", "SittingDown", "trots", "Squatting"], 6, 226,
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 233]);
+        // His head goes after her as she rises over his top, and he blinks.
+        const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
+        const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
+        expect("sat so, he looks up as she rises 20 pixels over his top and level again under 8",
+            [frames(up).map(on => on.pose), Waits.looks(other.done, 434 + 19, Ledge.pace),
+                Waits.looks(up.done, 434 + 8, Ledge.pace), level.done.puppy.pose,
+                level.done.puppy.waits],
+            [Array(6).fill("SatLooking"), null, null, "puppyPostingSat", true]);
+        const blink = Posts.idles(other.done, 0.3, Ledge.pace);
+        expect("and at most of his rests he blinks, 150 ms, where he sat with a dead stare",
+            [frames(blink).map(on => on.pose), Posts.idles(other.done, 0.6, Ledge.pace),
+                blink.done.puppy.lifted],
+            [["SatLidded", "SatLidded", "SatLidded", "SatShut", "SatShut", "SatShut", "SatLidded",
+                "SatLidded", "SatLidded", "Sat"], null, 434]);
         // Where the letter is in his square: its top edge's row and the
         // column it ends at, as glyphs.nix says of each drawing's jaws.
         const jaws = (all, pose) => {
             const on = all.find(one => one.pose === pose);
             return [21 + on.held.y + on.up, 23 - on.faces * (on.held.x - on.x)];
         };
-        const away = frames(shown(packed("over", 300, { side: 1, waited: true }), "under", 240,
-            { waits: true, faces: 1 }));
-        const drawn = ["B", "SittingDown", "Sat", "SatWag"];
+        const bears = packed("over", 300, { side: 1, waited: true });
+        const drawn = ["B", "SittingDown", "Sat"];
+        const held = more => {
+            const sat = waiting(bears, more);
+            const all = frames(sat).concat(frames(shown(bears, "under", 240, more, sat.done)),
+                frames(Waits.looks(sat.done, 434 + 20, Ledge.pace)));
+            return drawn.concat(["SatWag", "SatLooking"]).map(pose => jaws(all, pose));
+        };
         expect("with a letter in his jaws he sits holding it, the letter in his jaws in each "
             + "drawing: a row lower and two pixels on, sat, whichever way he's turned",
-            [told(turned.slice(calm)).slice(0, 4), drawn.map(pose => jaws(turned, pose)),
-                drawn.map(pose => jaws(away, pose))],
-            [["Wag", "B", "SittingDown", "Sat"], [[18, 10], [20, 9], [19, 8], [19, 8]],
-                [[18, 10], [20, 9], [19, 8], [19, 8]]]);
+            [held({ faces: -1 }), held({ faces: 1, her: 120 })],
+            [[[18, 10], [20, 9], [19, 8], [19, 8], [18, 7]],
+                [[18, 10], [20, 9], [19, 8], [19, 8], [18, 7]]]);
     }
 
     // Down and up a stack: the hop back off the end.
@@ -195,9 +259,10 @@ QtObject {
         const first = all.findIndex(on => on.up !== 434);
         const lands = all.findIndex(on => on.pose === "Landing");
         const air = all.slice(first, lands);
-        expect("to the end, turned to face the window, stood, squat, back off it and down",
+        expect("to the end, turned to face the window and straight down into his "
+            + "squat, back off it and down",
             [told(all.slice(0, lands + 12)).filter(pose => !/^[A-D](On)?$/.test(pose)),
-                all.slice(first - 12, first - 6).every(on => on.pose === "B"),
+                all.slice(first - 10, first - 6).every(on => on.pose === "Veering"),
                 all.slice(0, first).filter(on => on.pose === "Squatting").length],
             [["Veering", "About", "Veering", "Squatting", "DroppingA", "DroppingB", "Landing",
                 "Wag"], true, 6]);
@@ -262,7 +327,7 @@ QtObject {
         const from = packed("over", 300, { side: 1 });
         const head = headed(from, "under", 240);
         const lies = Letters.laid(laidOn("under", 240, { side: head.side }));
-        const stood = Leaps.raised(Mail.relaid(from.packs.done, head.side, head.puppy),
+        const stood = Waits.raised(Mail.relaid(from.packs.done, head.side, head.puppy),
             head.puppy.lifted);
         const gone = Posts.shows(stood, Object.assign({}, off, { side: head.side }),
             paced(lies, {}));
@@ -280,7 +345,7 @@ QtObject {
         const head = Hops.heads(from.lies, laidOn("floating", 956, {}), from.packs.done.puppy,
             { tiles: glass, perch: tiles.tall });
         const lies = Letters.laid(laidOn("floating", 956, { side: head.side }));
-        const all = frames(Posts.shows(Leaps.raised(Mail.relaid(from.packs.done, head.side,
+        const all = frames(Posts.shows(Waits.raised(Mail.relaid(from.packs.done, head.side,
             head.puppy), head.puppy.lifted), Object.assign({ along: "there" }, off,
             { side: head.side }), paced(lies, { chase: { legs: head.legs, her: 0, left: 0,
                 pace: 2 } })));

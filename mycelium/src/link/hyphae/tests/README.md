@@ -21,6 +21,10 @@ view beside no record refused at the link.
 refused: why, in the node's own words on one line, while the asker
 is told them as the node said them.
 
+`turn.rs` holds that a chemosense asked while another holds the one
+turn they are answered in waits no longer than its wait for that
+turn, and is then told to ask again, its node hanging or not.
+
 `unread.rs` holds what the log says of a quest this machine can't
 say an end reaches, since a ledger or a README of its own on the way
 couldn't be read, or a worker's mark of a quest it began couldn't be

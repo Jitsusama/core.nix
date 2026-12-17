@@ -11,9 +11,9 @@ import {
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
-import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import { runStarted } from "../../../lib/internal/session/first-prompt.ts";
 import { isParked } from "../../../lib/internal/session/park.ts";
+import { personSpeaksNow } from "../../../lib/internal/session/person-behind.ts";
 import {
 	leaveInParentLog,
 	ROLLOVER_CARRY,
@@ -172,10 +172,11 @@ export function onRuns(
 	// what they typed is the run, never ended as it starts.
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
-		// prompt is a person's too. Only a line they said is dated: the
-		// two the harness writes under no header (said-line.ts) come as an
-		// extension's too, and are no writing of theirs.
-		if (isPersonText(event.text)) {
+		// prompt is a person's too, and a line pi's command line handed
+		// this start is whoever started pi's. Only a line they said is
+		// dated: the two the harness writes under no header (said-line.ts)
+		// come as an extension's too, and are no writing of theirs.
+		if (personSpeaksNow(event.text)) {
 			m.peer?.setDriven(isSaidLine(event.text) ? Date.now() : undefined);
 		}
 		// His first line may make the window his own (own-window.ts).
@@ -203,6 +204,7 @@ export function onRuns(
 		if (m.peer) turnedAway(m.peer.session);
 		// Whatever woke a paused session, it sleeps on.
 		m.pausing.started();
+		m.stuck.runBegan();
 		m.moving.started();
 		m.ordering.started();
 	});
@@ -212,18 +214,25 @@ export function onRuns(
 	m.pi.on("tool_execution_start", async (event) => {
 		m.peer?.setStep(event.toolName, toolDetail(event.args));
 		m.talks.step(event.toolName);
+		m.stuck.stepped(event.toolName, toolDetail(event.args));
+	});
+	// A tool that says how it goes is no silent step (stuck.ts).
+	m.pi.on("tool_execution_update", async () => {
+		m.stuck.sign();
 	});
 	// Each model call: thinking until it answers, and timed for usage.
 	m.pi.on("turn_start", async () => {
 		m.call = { startedAt: Date.now() };
 		countLoad(m, { kind: "called", at: Date.now(), by: m.runBy });
 		m.peer?.setThinking();
+		m.stuck.thinking();
 	});
 	m.pi.on("message_update", async (event) => {
 		if (event.message.role === "assistant" && m.call && !m.call.firstTokenAt) {
 			m.call = { ...m.call, firstTokenAt: Date.now() };
 		}
 		m.talks.writing(assistantText(event.message));
+		m.stuck.sign();
 	});
 	m.pi.on("message_end", async (event, ctx) => {
 		if (m.peer && event.message.role === "assistant") {
@@ -248,9 +257,11 @@ export function onRuns(
 		// takes its talk into the run that answers it.
 		m.talks.heard(userText(event.message));
 		m.talks.wrote(assistantText(event.message));
+		m.stuck.answered(event.message);
 	});
 	m.pi.on("agent_settled", async (event) => {
 		m.talks.settled(event.aborted);
+		m.stuck.settled(event.aborted);
 		// pi reads idle from here; a Park asked for mid-run parks it once
 		// this settle has been said, never from within it.
 		setImmediate(() => {
@@ -268,6 +279,7 @@ export function onRuns(
 		f.lookAgain();
 		void m.tidy();
 		m.peer?.setBusy(false);
+		m.stuck.runEnded();
 		// What the desktop's daemon found done or ready since (wait.ts).
 		if (m.waiting) settleFromVerdicts(m.waiting);
 		// What a run claimed is claimed only while it runs.
@@ -320,6 +332,7 @@ export function onRuns(
 		m.acts?.stop();
 		clearInterval(m.lookClock);
 		m.lookClock = undefined;
+		m.stuck.stopped();
 		m.tones?.trier.stop();
 		m.tones?.laid.stop();
 		m.tones = undefined;
@@ -381,6 +394,9 @@ export function onRuns(
 		// The node removes its presence file then too, and nothing else on
 		// a room says the groups it had joined: its log keeps what its file
 		// would have said of this end (lib/mesh/worker-presences.ts).
+		// Its words held for their time are told first, so what is kept
+		// holds them (lib/mesh/presence-pace.ts).
+		m.peer?.tellHeld();
 		const said =
 			m.peer && m.nodeKeepsPresence()
 				? m.presences.of(m.peer.session)

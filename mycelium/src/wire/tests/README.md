@@ -1,6 +1,6 @@
 # The Socket's Words, Their Cases in Parts
 
-What `../../wire.rs`'s cases keep apart from themselves for its length:
+The cases of `../../wire.rs`, each file by what it holds:
 
 - `as_said.rs`: a word under the one name `serde_json` keeps for a
   word's text, and one nested past what a record says again, refused
@@ -32,13 +32,28 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   field left out, with its person or its instant named, or in a mode
   or a state this node doesn't know. And the arrangement the node
   answers: what the ask said by the same names, its person and its
-  instant with it, written as read.
+  instant with it, written as read. In its `arrange/bearing.rs`,
+  the realm's bearing laid: read as asked and written back the
+  same, and no ask with its text left out or with its sum, its
+  instant, a machine or who lays it named. And the bearing a node
+  answers: written as read, with the machine a link brought it from
+  where it names one, and no answer with a field left out or one
+  more said.
+- `document.rs`: a hypha's document of a kind this build doesn't
+  know, read as a kind of its own and written on as that, and one
+  in no document's shape, which is no answer.
 - `bid.rs`: what a surface asks as the person bids on a change:
   read as asked and written back the same; no ask with a field left
   out, with its person or its instant named, or in a mode this node
   doesn't know. And the bidding the node answers: what the bid said
   by the same names, its person and its instant with it, written as
   read.
+- `bulk.rs`: the two bulk asks as the socket reads them and writes
+  them back. Each is no request with a key more than its hypha, its
+  session and its machine, or with one of them left out; the answer
+  says each part with a sum or a refusal only where there is one,
+  reads past a key a later node says of a part, and no parts as
+  none.
 - `chemosense.rs`: a chemosense as the socket reads it and writes
   it back. The ask is one of its own, no request with a key not
   known here or with no `most`; the answer says each machine with
@@ -68,13 +83,22 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   can't read, or said as its name alone, is no event, as is a line
   that names no kind, two, or one beside a kind it doesn't know.
 - `folders.rs`: what a node says of the folders it keeps, as the
-  socket reads its answer and writes it back.
+  socket reads its answer and writes it back, the name it is told
+  for copies and the name of a machine that keeps copies and dials
+  it among them.
 - `made_said.rs`: a maker's word of a machine it made and the
   node's answer to it, as the socket reads each and writes it back,
   a word that is none of the three refused, and the call that says
   a word of a place as a shell and the command read it: every
   place after two dashes, and one that opens with an equals sign
   between quotes.
+- `offers.rs`: the needs a node places by, said with its offers,
+  and that an older node that says none is read as placing by none.
+- `proved.rs`: what says a link proved an ask its end passes to its
+  node: a steer, a carry's takes and a relay each say it only where
+  one did, so an older node reads them.
+- `recall.rs`: a recall a link's end asks its node for another
+  machine, which says its two words only where they hold.
 - `regrow.rs`: a session to regrow and the session regrown, as the
   socket reads each and writes it back: an ask that names more than
   its session is none, and the hold ended is said only where one
@@ -93,24 +117,49 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   read past; the answer, which leaves out what it says none of; and
   the telling of them, which is no ask without the machine they
   ended on.
+- `returns.rs`: a node's answer of what its sessions return, read
+  word by word: one this build can't read costs that word alone, an
+  entry that is no map of words its session alone, a word left out
+  or said as null is none said, and one it doesn't know is read
+  past.
 - `runs.rs`: a run as the socket reads it and writes it back. Who
   a node that recast it says asked it is written as read, and a run
   no node recast says nothing of it. Where the machine that passes
   it on says it was asked is written as it was read, and a run no
   node passed on says nothing of it. A run at a commit names its
   command beside the commit and none of its own, and one whose
-  commit says a word no commit holds is no run.
+  commit says a word no commit holds is no run. A run says its
+  quest as it was said and nothing where it names none; a relay and
+  a run say their maker asked only where it did; and an act is
+  asked by its name and its machine, a run saying the act it is
+  only where it is one.
+- `secret.rs`: a secret's value, said in no print of the request
+  that holds it, and quoted by no refusal of one that doesn't read.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
-  as the socket writes each ask and reads it back.
+  as the socket writes each ask and reads it back. And what a
+  worker machine's senses say beside them: how many asks they are,
+  when their link opened, and the fence of each unit's cell, none
+  written where none is said.
 - `spawned.rs`: a pi host's word for its spawner and a session's
   tender's word of the session it tends, each read as asked with
   its answer the bare word; and that a tender names a session in a
   plain word of 256 bytes at most.
+- `sprouts.rs`: a sprout as a node reads it: one saying more than
+  the node knows is refused, and the model it names is the one word
+  read as one.
+- `starts.rs`: what a start says beside its work: its title, who
+  asked for its cell, its zone and whether it is strict, each left
+  out where none so an older end or node reads it; and that a title
+  is one short line.
 - `steer.rs`: which surface asks a steer, as the socket reads the
   ask and its answer and writes each back: a key its reader doesn't
   know is passed over in both, a surface said is written back as it
   was read, one named as nothing is none, and one said as no text,
   or twice, is no request.
+- `takes.rs`: a take as the protocol writes it and as it is
+  answered: that it says it was passed on only where it was, that
+  it goes onward only where asked so, and that one naming its worker
+  machines is written with them and without the bare word.
 - `watch.rs`: what a watch asks, as the socket reads the ask and
   writes it back.

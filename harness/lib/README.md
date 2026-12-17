@@ -52,7 +52,8 @@ barrel, never from a file behind it.
   its tool returns and the host that says its result, and
   `jobs/hand-off.ts`, which moves a tool call still running after
   a minute to a job, or soon after the person types a line, as
-  `jobs/steer.ts` says on the bus, `jobs/report.ts`, how a message
+  `jobs/steer.ts` says on the bus, or at once when a call under it
+  asks, as `jobs/move-above.ts` does, `jobs/report.ts`, how a message
   reporting jobs' results reads, `jobs/take-up.ts`, which
   hands work a move carried to the extension that answers for its
   kind, and `jobs/waits.ts`, the jobs a session waits on as its
@@ -102,8 +103,9 @@ Two have no barrel yet, and are imported file by file.
 - **[`orchestration/`](orchestration/)**: what an orchestrator may
   put to its sessions, read before it goes. No barrel.
 - **[`prose/`](prose/)**: finding prose-standard violations,
-  wrapping, the prose gate's decision, and the standing note on
-  writing to a session's reader.
+  wrapping, the prose gate's decision, the standing note on
+  writing to a session's reader, and the ask to read a finished
+  reply again.
 - **[`roles/`](roles/)**: which of a provider's models are premium,
   primary, light or archaic.
 - **[`thinking/`](thinking/)**: the thinking levels pi accepts,

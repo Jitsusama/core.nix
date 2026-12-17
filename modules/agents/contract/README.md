@@ -653,6 +653,27 @@ The asks Cells answers, each on the daemon's socket:
   as one: only a plain file named for its day, a megabyte a look at the
   most, a line only where it names a cell's address and a moment not
   ahead of the clock.
+- `{"ask": "shown", "place": "cells", "drawer": "drawer:cell:TIDE01"}`
+  is the shell saying what the launcher shows, which only it knows,
+  since it watches places ahead of the one on screen: the place shown,
+  by the name its watch says, and the key of a drawer out on a row that
+  place doesn't list. Whole each time, in place of what it said before,
+  either left out where there is none and both while the launcher is
+  shut; said as the pair changes and once on each new connection, never
+  for a scroll. Answered `{"shown": {…}}`, the place and the drawer as
+  taken, null where none; a place that reads as a key, or a drawer that
+  reads as none, is `not-an-ask` and changes nothing. It
+  makes no row and wakes no loop. The daemon tells its node the sessions
+  it names (`shows`, in mycelium's daemon interface): those the shown
+  place's rows hold as `held.session`, the cell of a `cell/…` page and
+  the cell of a `drawer:cell:…` out, the place only while a watch still
+  holds it and the drawer only beside such a place or while a watch
+  holds its key, so a shell that hung up shows nothing. The
+  node tells a session on another machine that no viewer shows home
+  far more seldom. It takes 256 at once: past that, those on this
+  machine are left out first, then those that ended, then the rows
+  farthest from the one whose drawer is out, or from the top where the
+  place lists no such row, and the journal says so once.
 
 ## A Page
 
@@ -1095,8 +1116,9 @@ cells says everywhere; its strip is its cells by standing. Its acts are
 stepping in, Peek and Map. An orchestration's row keeps after them every
 act its lead cell's row has, but the lead's own Map and its steps; a
 lead that is no cell of the network lends it none. A shape the node
-says no network of has no heading, Orchestrations among them. Where it
-has one, the closed orchestrators rest under its fold: each a row of
+says no network of has no heading. The closed orchestrators rest under
+Orchestrations' fold, which is headed for them alone where none is
+open, theirs being the only row one is reopened from: each a row of
 kind `closed-orchestrator`,
 muted, saying that it is closed (`keep` 4) and what its quests spent
 today (`keep` 3), with no act of the daemon's and its record as

@@ -210,11 +210,21 @@ in
       "CHANGES_GITHUB_GH=${lib.getExe config.programs.gh.package}"
     ];
     # Where a machine names none, a word of either left in the user
-    # manager's own environment never reaches the reader.
-    unsetEnvironment = lib.optionals (changes.githubThroughGh == [ ]) [
-      "CHANGES_GITHUB_THROUGH_GH"
-      "CHANGES_GITHUB_GH"
-    ];
+    # manager's own environment never reaches the reader. Nor does a
+    # word of the tool gateway the program can read an owner's changes
+    # through, which no machine names here yet: left there, one would
+    # end every reading of GitHub as misconfigured, or send the one
+    # word of a file it names to an address it names.
+    unsetEnvironment =
+      lib.optionals (changes.githubThroughGh == [ ]) [
+        "CHANGES_GITHUB_THROUGH_GH"
+        "CHANGES_GITHUB_GH"
+      ]
+      ++ [
+        "CHANGES_GITHUB_THROUGH_GATEWAY"
+        "CHANGES_GITHUB_GATEWAY"
+        "CHANGES_GITHUB_GATEWAY_TOKEN"
+      ];
   };
 
   # Warned of rather than refused: a machine may open a host's changes

@@ -5,12 +5,19 @@
  * took.
  */
 
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { JOURNEY_POINTER } from "../../../lib/internal/quest/documents/journey.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import { socketFolder } from "../../setup/temp-root.ts";
 import { fixture, startSession } from "./support/mesh.ts";
 
 const REPACK = "QEST-20261206-5HJZ8Z";
@@ -21,6 +28,8 @@ const OWN = "QEST-20261021-7M6JKG";
 
 let servers: Server[] = [];
 let clients: Socket[] = [];
+/** The runtime folders a case's nodes serve in, removed after it. */
+let runtimes: string[] = [];
 
 afterEach(async () => {
 	for (const client of clients) client.destroy();
@@ -29,6 +38,9 @@ afterEach(async () => {
 		servers.map((server) => new Promise((done) => server.close(done))),
 	);
 	servers = [];
+	for (const runtime of runtimes)
+		rmSync(runtime, { recursive: true, force: true });
+	runtimes = [];
 });
 
 /** What a machine's node says of its own records. */
@@ -59,7 +71,9 @@ async function sensing(
 	line: string,
 	asked: unknown[] = [],
 ): Promise<NodeJS.ProcessEnv> {
-	const runtime = join(fixture.root, "run");
+	// Apart from the fixture's root, whose depth a socket's path can't take.
+	const runtime = socketFolder("mrf-");
+	runtimes.push(runtime);
 	mkdirSync(join(runtime, "mycelium"), { recursive: true });
 	const server = createServer((client) => {
 		client.setEncoding("utf8");

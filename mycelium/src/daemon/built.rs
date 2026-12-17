@@ -89,6 +89,19 @@ impl Built {
     /// change asked at. A daemon changes what it holds before it counts,
     /// so records built at a count hold at least that change.
     pub fn records(&self, holds: &impl Holds, kind: &str, told: u64) -> Option<Given> {
+        self.records_at(holds, kind, told, None)
+    }
+
+    /// [`Self::records`], for a watch that waited until `moment` to
+    /// ask, where it waited to one, which `holds` is asked as of
+    /// ([`Holds::records_at`]).
+    pub fn records_at(
+        &self,
+        holds: &impl Holds,
+        kind: &str,
+        told: u64,
+        moment: Option<Instant>,
+    ) -> Option<Given> {
         // Held while building, so watches woken by one change wait for the
         // first's build rather than each making their own.
         let mut builds = self.builds.lock().unwrap_or_else(PoisonError::into_inner);
@@ -108,7 +121,7 @@ impl Built {
                 });
             }
         }
-        let fresh = holds.records(kind)?;
+        let fresh = holds.records_at(kind, moment)?;
         let before = builds.get(kind).map(|last| last.build.shared_records());
         let records = shared(before.as_deref(), fresh);
         let build = Arc::new(Build::after(records, before));

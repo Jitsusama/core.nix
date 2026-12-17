@@ -66,6 +66,7 @@ import {
 	folderTransport,
 	type Transport,
 } from "../../../lib/mesh/transport.ts";
+import { announceTypedSayer } from "../../../lib/mesh/typed-mark.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import {
 	heldAwayIn,
@@ -115,6 +116,7 @@ import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { orderedHolds } from "./ordered-holds.ts";
 import { REFUSAL_ENTRY } from "./refusal-kept.ts";
+import { createStuckSaying } from "./stuck.ts";
 import { createWaits } from "./waits.ts";
 
 /** The state one peer starts with, on the mesh at these paths. */
@@ -207,6 +209,8 @@ export function createState(
 		? watchHands(handsDir, linked.leasesChanged, () => m.peer?.session)
 		: undefined;
 	const unwatchLines = linked ? handLines.watch() : undefined;
+	// Whatever asks over the bus says a line typed on the link (lib/mesh/typed-mark.ts).
+	const untyped = linked && announceTypedSayer(pi.events, () => linked.typed);
 	const workerLink: WorkerLink | undefined =
 		linked && unwatchHands
 			? {
@@ -214,6 +218,7 @@ export function createState(
 					close() {
 						unwatchHands();
 						unwatchLines?.();
+						untyped?.();
 						linked.close();
 					},
 				}
@@ -222,9 +227,8 @@ export function createState(
 	// mesh_read, which ask the node to vouch for it (lib/mesh/receptor.ts).
 	const { transport, asWrittenOff, asWrittenOffNow, asWrittenNow } =
 		heedingNoReceptor(workerLink ? sends.over(workerLink) : local);
-	// A host writes presence and leases off its thread; one that can't
-	// land is said once in the session's log and the host's journal, and
-	// written again.
+	// A host writes presence and leases off its thread; one that can't land is
+	// said once in the session's log and the host's journal, and written again.
 	const failed = sayWriteFailed((type, data) => pi.appendEntry(type, data));
 	const kept = createPresences(join(paths.mesh, "presence"), { failed });
 	// On a room the presence folder is the node's own store, where the
@@ -576,9 +580,8 @@ export function createState(
 		kept: (refusal) => pi.appendEntry(REFUSAL_ENTRY, refusal),
 		stands: (carry) => m.peer?.setCarry(carry),
 	});
-	// The hold this window's moves keep on a session's reload, which knows
-	// the session it holds, so a stop lets go of that one after its peer
-	// has gone.
+	// The hold this window's moves keep on a session's reload, which knows the
+	// session it holds, so a stop lets go of that one after its peer has gone.
 	const reloadHold = moveHolder();
 	// Move into a host or out of one, from outside the window (moving.ts).
 	const moving = createMoving({
@@ -685,6 +688,7 @@ export function createState(
 		handOver,
 		ordering,
 		moving,
+		stuck: createStuckSaying(pi, () => m),
 		own: undefined,
 		live: undefined,
 		untellAwaited: undefined,

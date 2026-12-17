@@ -10,6 +10,7 @@ use super::{
     until_its_join_ends,
 };
 
+mod closed;
 mod kept;
 
 /// What the line says while a join lost is made again.

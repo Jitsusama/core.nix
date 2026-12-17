@@ -11,8 +11,21 @@ use serde_json::Value;
 #[derive(Clone, Copy)]
 pub struct Quest<'a>(pub &'a Value);
 
+/// A quest no session works on, as the harness's `leftBehind` says of one a
+/// cloud machine made and nothing has written to for a day.
+#[derive(Clone, Copy)]
+pub struct Unworked<'a> {
+    /// The moment it last moved, as the harness writes a time.
+    pub moved: &'a str,
+    /// Whether that was a write to it, or only home's node taking it up.
+    pub written: bool,
+}
+
 /// The order of the priorities a quest open is placed by, the most
-/// pressing first; one with none, or another, after them all.
+/// pressing first; one with none, or another, after them all, and one
+/// no session works on after those: bench and someday are rows he chose
+/// to put there, and one nobody chose goes below every row somebody did
+/// (Y2YBTS).
 pub const PRIORITIES: [&str; 5] = ["driving", "active", "queued", "bench", "someday"];
 
 impl<'a> Quest<'a> {
@@ -70,8 +83,38 @@ impl<'a> Quest<'a> {
         !matches!(self.status(), "concluded" | "retired")
     }
 
-    /// Its priority's place among the priorities, or after them all.
+    /// That no session works on it and when it last moved, where the
+    /// harness says so: its last write, or its taking up where nothing
+    /// says when it was last written.
+    pub fn unworked(self) -> Option<Unworked<'a>> {
+        let left = self.0.get("leftBehind")?;
+        let said = |field: &str| {
+            let moment = left.get(field).and_then(Value::as_str);
+            moment.filter(|moment| !moment.is_empty())
+        };
+        let written = said("written").map(|moved| Unworked {
+            moved,
+            written: true,
+        });
+        written.or_else(|| {
+            said("takenUp").map(|moved| Unworked {
+                moved,
+                written: false,
+            })
+        })
+    }
+
+    /// When one no session works on last moved, or nothing for any other.
+    pub fn moved(self) -> &'a str {
+        self.unworked().map_or("", |unworked| unworked.moved)
+    }
+
+    /// Its priority's place among the priorities, or after them all; one
+    /// no session works on after every other, whatever its priority.
     pub fn bucket(self) -> usize {
+        if self.unworked().is_some() {
+            return PRIORITIES.len() + 1;
+        }
         PRIORITIES
             .iter()
             .position(|one| *one == self.priority())
@@ -189,6 +232,32 @@ mod tests {
         assert_eq!(quest.rank().total_cmp(&2.0), std::cmp::Ordering::Equal);
         assert_eq!(quest.folder("/home"), "/w");
         assert!(quest.open(), "blocked is still open");
+    }
+
+    #[test]
+    fn one_no_session_works_on_says_when_it_last_moved_and_comes_after_every_priority() {
+        let written = json!({"id": "Q", "status": "active", "priority": "driving",
+            "leftBehind": {"on": "kestrel", "written": "2026-12-02T09:00:00Z",
+                "takenUp": "2026-12-01T09:00:00Z"}});
+        let taken = json!({"id": "Q", "status": "active", "priority": "driving",
+            "leftBehind": {"on": "kestrel", "takenUp": "2026-12-01T09:00:00Z"}});
+        let worked = json!({"id": "Q", "status": "active", "priority": "driving"});
+        assert_eq!(Quest(&written).moved(), "2026-12-02T09:00:00Z");
+        assert!(
+            Quest(&written).unworked().is_some_and(|one| one.written),
+            "its last write, where the harness says one"
+        );
+        assert_eq!(Quest(&taken).moved(), "2026-12-01T09:00:00Z");
+        assert!(
+            Quest(&taken).unworked().is_some_and(|one| !one.written),
+            "its taking up, where nothing says when it was last written"
+        );
+        assert_eq!(Quest(&written).bucket(), PRIORITIES.len() + 1);
+        assert!(
+            Quest(&worked).unworked().is_none(),
+            "a record with no leftBehind is worked on"
+        );
+        assert_eq!(Quest(&worked).bucket(), 0);
     }
 
     #[test]

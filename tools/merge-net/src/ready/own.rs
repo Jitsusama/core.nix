@@ -1,22 +1,22 @@
 //! The steps of a head's own that stand before its merge, which no run
 //! of changed-checks ends: its pull request no draft that says it
 //! isn't to merge (any other the ask marks ready as it says its yes,
-//! `draft.rs`), `needs` asked of
-//! the change, each VM test it named passed at the head, and, of a
-//! head that moves a folder with a gate of its writers' own, that gate
-//! passed at it (`writers.rs`, `harness.rs`), and each of its commits under the
-//! address main's own bear (`address.rs`). `ready`
-//! asks them before it says a head may merge, and says them beside a
-//! run it starts again (`stale.rs`). They were a function in `main.rs`
-//! among calls to git and GitHub, whose last line decides whether
-//! `ready` exits 0, and no case drove it: rewritten on 7 December from
-//! early returns to one conjunction, several one-line faults in it
-//! passed every case.
+//! `draft.rs`), `needs` asked of the change, each VM test it named
+//! passed at the head, and, of a head that moves a folder with a gate
+//! of its writers' own, that gate passed at it (`writers.rs`,
+//! `harness.rs`), and each of its commits under the address main's own
+//! bear (`address.rs`). `ready` asks them before it says a head may
+//! merge, and says them beside a run it starts again (`stale.rs`). They
+//! were a function in `main.rs` among calls to git and GitHub, whose
+//! last line decides whether `ready` exits 0, and no case drove it:
+//! rewritten on 7 December from early returns to one conjunction,
+//! several one-line faults in it passed every case.
 //!
 //! Where no `needs` line names what the head runs, `ready` asks `needs`
 //! itself before it refuses (`asks.rs`).
 
 mod asks;
+mod left;
 
 use super::draft::{self, Draft, Lift};
 use super::passes::Tests;
@@ -86,10 +86,9 @@ pub fn standing(own: &dyn Own) -> Stands {
     // A draft left one is said whatever else stands: said only once
     // the VM tests had passed, it was found after them. One this ask
     // marks ready holds nothing, and is marked only as a yes is said
-    // (`draft.rs`).
-    // GitHub failing to say reads as no draft, since it merges none all
-    // the same, but is said: the ask goes to it up to three times, and
-    // a failure of any hid a draft with no word.
+    // (`draft.rs`). GitHub failing to say reads as no draft, since it
+    // merges none all the same, but is said: the ask goes to it up to
+    // three times, and a failure of any hid a draft with no word.
     let drafted = own.drafted().unwrap_or_else(|why| {
         own.tell(&draft::unasked(&why));
         Draft::No
@@ -139,7 +138,7 @@ pub fn standing(own: &dyn Own) -> Stands {
 }
 
 /// The steps of `commit`, a head on `main` whose checks passed at
-/// `passes` and whose change is `files`.
+/// `passes`, its changed checks' last, and whose change is `files`.
 pub struct At<'a> {
     pub commit: &'a str,
     pub main: &'a str,
@@ -203,9 +202,10 @@ impl Own for At<'_> {
         super::passes::each_passed(self.commit, self.main, heard)
     }
 
-    /// A pass that stands is told, with whose word the gate's copy
-    /// is, and each gate is asked whatever the other said.
+    /// What the head's runs left to the net is told (`own/left.rs`), then a pass
+    /// that stands, with whose word the gate's copy is; each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
+        left::tell(self.commit, self.passes, &|left| self.tell(left));
         each_gate(
             gates(
                 std::path::Path::new("."),

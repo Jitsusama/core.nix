@@ -29,6 +29,16 @@ use crate::store::{Changes, Store};
 const WITHIN: Duration = Duration::from_secs(30);
 
 /// A store whose changes are watched, with what keeps them coming.
+/// Each case that asks for one runs in a runtime: a Mac, where no
+/// process can be watched, judges the sessions from a task as a
+/// store's changes are read, and refuses the read where no runtime
+/// stands. Each takes `#[tokio::test]` as it stands, whose runtime
+/// has the one thread: with no case awaiting, that task is never
+/// run, so a Mac's case is told what a Linux's is, what the
+/// folder's watch tells. One given more threads would be told by
+/// that task as well. A case with no runtime is refused by the
+/// store's own read on every machine, since the gate that weighs a
+/// change is a Linux's, whose read would else let it by.
 fn watched() -> (tempfile::TempDir, Folders, Changes) {
     let (dir, store) = store();
     let changes = store.changes().expect("the store tells its changes");
@@ -81,10 +91,19 @@ fn holds(store: &Folders, session: &str) -> bool {
     sessions(store).iter().any(|one| one == session)
 }
 
+// Its own fault: a read of a store's changes that lets a case with
+// no runtime by on a Linux, which fails only once a Mac builds it.
+#[test]
+#[should_panic(expected = "runs in a runtime, which a Mac's read needs")]
+fn a_case_with_no_runtime_is_refused_a_stores_changes() {
+    let (_dir, store) = store();
+    let _refused = store.changes();
+}
+
 // Its own fault: a write of the store's that names no file, so the
 // reading after it lists the folder to find what was written.
-#[test]
-fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
+#[tokio::test]
+async fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
     let (_dir, store, _changes) = watched();
     for session in ["s-one", "s-two", "s-three"] {
         put(&store, session, "first");
@@ -119,8 +138,8 @@ fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
 // Its own fault: a file the watch names that isn't looked at, so
 // another process's write waits for the minute's listing; or a
 // removal that keeps what was kept of its file.
-#[test]
-fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
+#[tokio::test]
+async fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
     let (dir, store, _changes) = watched();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
@@ -149,8 +168,8 @@ fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
 
 // Its own fault: a staged name taken for an event that names no
 // file of the folder, so each staged write lists the folder whole.
-#[test]
-fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
+#[tokio::test]
+async fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
     let (dir, store, _changes) = watched();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
@@ -183,8 +202,8 @@ fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
 // Its own fault: a watch that failed, overflowed, told of the folder
 // itself or named nothing at all, read as having named every file
 // that moved, so what it missed waits for the minute's listing.
-#[test]
-fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
+#[tokio::test]
+async fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
     let (dir, store, _changes) = watched();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
@@ -230,8 +249,8 @@ fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
 // Its own fault: a folder listed whole at no time but its first
 // reading, so a change no watch told of is never found; or one
 // listed again before its minute has passed.
-#[test]
-fn the_folder_is_listed_whole_a_minute_after_its_last_listing_and_not_before() {
+#[tokio::test]
+async fn the_folder_is_listed_whole_a_minute_after_its_last_listing_and_not_before() {
     let (_dir, store, _changes) = watched();
     put(&store, "s-one", "first");
     put(&store, "s-two", "first");
@@ -442,5 +461,66 @@ fn what_an_older_scan_read_never_stands_over_what_a_newer_one_kept() {
         read().as_deref(),
         Some("newer"),
         "and a scan after both, told of another file alone, holds the newer word"
+    );
+}
+
+/// Holds the next look of `store` once it has read its files and
+/// before it keeps them, on a thread of its own, and answers once it
+/// is held: what lets it go on, and the sessions it then reads.
+fn held_look(store: &Folders) -> (mpsc::Sender<()>, std::thread::JoinHandle<Vec<String>>) {
+    let (begun, begins) = mpsc::channel();
+    let (open, opens) = mpsc::channel();
+    *store.scan_gate.lock().expect("the gate") = Some((begun, opens));
+    let held = std::thread::spawn({
+        let store = store.clone();
+        move || sessions(&store)
+    });
+    begins.recv_timeout(WITHIN).expect("the look is held");
+    (open, held)
+}
+
+// Its own fault: a look that takes the names told and leaves a look
+// beside it none, so a reading made while it is under way is the
+// folder as it stood before the store's own write: a presence the
+// store kept is left out of it, and one it let go stands in it.
+#[test]
+fn a_look_beside_one_under_way_looks_at_the_files_that_one_took() {
+    let (_dir, store) = store();
+    let _watch = store.reading.watch();
+    put(&store, "s-stands", "first");
+    assert_eq!(sessions(&store), ["s-stands"], "the first reading");
+    let listed = store.presence_listings();
+
+    put(&store, "s-kept", "first");
+    let (open, held) = held_look(&store);
+    assert_eq!(
+        sessions(&store),
+        ["s-kept", "s-stands"],
+        "a presence the store kept before either look began"
+    );
+    open.send(()).expect("the held look goes on");
+    assert_eq!(
+        held.join().expect("the held look ends"),
+        ["s-kept", "s-stands"],
+        "the held look reads it too"
+    );
+
+    store.remove_presence("s-kept", "tern").expect("let go");
+    let (open, held) = held_look(&store);
+    assert_eq!(
+        sessions(&store),
+        ["s-stands"],
+        "a presence the store let go before either look began"
+    );
+    open.send(()).expect("the held look goes on");
+    assert_eq!(
+        held.join().expect("the held look ends"),
+        ["s-stands"],
+        "the held look reads it gone too"
+    );
+    assert_eq!(
+        store.presence_listings() - listed,
+        0,
+        "each read by its name, the folder not listed"
     );
 }

@@ -65,7 +65,15 @@ pub(super) enum Asked {
     /// ([`own::named`]), naming none, as `EndOwn` names none.
     UnnameOwn {},
     /// The asker's own hold marked parked by the node ([`own::park`]).
-    ParkOwn {},
+    ParkOwn {
+        /// When its node wakes the parked hold, where nothing woke
+        /// it before (`own/timed.rs`): an RFC 3339 time, acted on
+        /// no sooner than an hour after the park. Left out, no time
+        /// wakes it. One that can't be read is passed over and said
+        /// in the node's log, and the park goes on.
+        #[serde(default, deserialize_with = "crate::heard::word")]
+        wakes_at: Value,
+    },
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
     /// Who its book says started the asker's hold ([`own::started`]),
@@ -274,7 +282,7 @@ pub(super) enum Said {
     /// The hold it runs in is marked as begun with no tree.
     Stood,
     /// Who started the hold it runs in, as this node's book says.
-    StartedOwn(own::Started),
+    StartedOwn(Box<own::Started>),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },

@@ -17,8 +17,9 @@
 //! day that ended is still read whole after it ([`read`]), and it
 //! outlives a node's restart.
 //!
-//! Nothing here judges. A kind past [`BAR`] in a day is a strain for
-//! whoever senses strain to put as a need; the bar rides with the
+//! Nothing here judges. A kind that reaches [`BAR`] in a day is said
+//! in the log, once that day and in fixed words ([`AT_ITS_BAR`]), for
+//! whatever follows the log to put as a need; the bar rides with the
 //! count so its reader and its writer can't hold two.
 
 use std::collections::BTreeMap;
@@ -40,6 +41,14 @@ pub use kinds::Kind;
 /// aim is none, and three is where one session's slip ends and a
 /// difference that keeps being met begins.
 pub const BAR: u64 = 3;
+
+/// What the log says of a kind as it reaches [`BAR`] in a day, after
+/// the kind's name. The words are fixed and say the bar as the figure
+/// it is, since what follows a node's log knows a line by its words.
+/// It says what was counted and promises nothing of who acts on it.
+const AT_ITS_BAR: &str = "was refused 3 times this UTC day on this machine, the bar at which a \
+                          refusal counts as a pain of the machine";
+const _: () = assert!(BAR == 3, "the words of a kind at its bar say the bar");
 
 /// How the file a realm's node keeps its count in ends, after the
 /// realm's name: every realm's node on a machine shares mycelium's
@@ -289,7 +298,10 @@ fn kept_by(by: Option<&str>) -> Option<String> {
 
 /// Adds one refusal of `kind`, made at `now` to the session `by`, to
 /// the count kept in the file `kept`, under the lock of the file
-/// beside it.
+/// beside it. The one that makes the kind's count of the day [`BAR`]
+/// is said in the log ([`AT_ITS_BAR`]) before the lock is let go, so
+/// the processes that count into one file say it between them once,
+/// and no refusal past it is said that day.
 fn add(kept: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
     let lock = fs::OpenOptions::new()
         .write(true)
@@ -311,12 +323,16 @@ fn add(kept: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
             by: None,
         });
     counted.count = counted.count.saturating_add(1);
+    let reached = counted.count == BAR;
     counted.last = now;
     counted.about = (kind.about().iter())
         .map(|word| (*word).to_owned())
         .collect();
     counted.by = kept_by(by);
     let written = write(file, &kept);
+    if reached && written.is_ok() {
+        said!("mycelium: {} {AT_ITS_BAR}", kind.name());
+    }
     // Let go through every copy of the open file at once, where
     // closing it would leave the lock held by a process started
     // meanwhile until that one closed its copy.
@@ -359,6 +375,23 @@ fn write(file: &Path, kept: &Unlike) -> io::Result<()> {
 /// Whether this process has said that a count couldn't be kept.
 static UNKEPT_SAID: AtomicBool = AtomicBool::new(false);
 
+#[cfg(test)]
+thread_local! {
+    /// The name of each kind counted on this thread, in order. A test
+    /// runs on a thread of its own, as does each task its runtime
+    /// spawns on the current thread, so no test reads another's.
+    static COUNTED: std::cell::RefCell<Vec<&'static str>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The name of each kind counted on this thread so far, in order,
+/// for a case whose end keeps its count in a folder the case never
+/// holds.
+#[cfg(test)]
+pub fn counted_here() -> Vec<&'static str> {
+    COUNTED.with_borrow(Clone::clone)
+}
+
 /// Counts one refusal of `kind`, made now to the session `by` where
 /// the refusal knows its name, in the file `kept`, a realm's own in
 /// mycelium's folder ([`kept_in`]). `by` is a session's name alone,
@@ -374,7 +407,12 @@ pub fn count_in(kept: &Path, kind: Kind, by: Option<&str>) {
         return;
     }
     let now = jiff::Timestamp::now().as_second();
-    if let Err(error) = add(kept, kind, by, now)
+    let added = add(kept, kind, by, now);
+    #[cfg(test)]
+    if added.is_ok() {
+        COUNTED.with_borrow_mut(|counted| counted.push(kind.name()));
+    }
+    if let Err(error) = added
         && !UNKEPT_SAID.swap(true, Ordering::Relaxed)
     {
         said!(
@@ -482,6 +520,40 @@ mod tests {
         );
         assert_eq!(start.by, None, "a refusal that knew no name says none");
         assert_eq!(kept.kinds.len(), 2, "and no kind that wasn't refused");
+    }
+
+    // A count nobody reads moves nobody: on the first day machines
+    // counted, two stood at their bar and past it and nothing came of
+    // either. Whatever follows the log reads fixed words, so the count
+    // says one line as a kind reaches its bar, and none before it or
+    // past it that day, however often a session is refused.
+    #[test]
+    fn a_kind_that_reaches_its_bar_is_said_in_the_log_once_that_day() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let state = dir.path();
+        let said = || crate::lines::said_holding(" was refused ");
+        add(state, Kind::SproutThere, None, NOW).expect("the first");
+        add(state, Kind::SproutThere, None, NOW + 1).expect("the second");
+        add(state, Kind::RunThere, None, NOW + 2).expect("one of another kind");
+        assert!(
+            said().is_empty(),
+            "nothing is said under the bar: {:?}",
+            said()
+        );
+        add(state, Kind::SproutThere, None, NOW + 3).expect("the third");
+        add(state, Kind::SproutThere, None, NOW + 4).expect("the fourth");
+        let line = "mycelium: socket:sprout-there was refused 3 times this UTC day on this \
+                    machine, the bar at which a refusal counts as a pain of the machine";
+        assert_eq!(
+            said(),
+            [line],
+            "once as it reaches the bar, and not past it"
+        );
+        for later in 0..4 {
+            let at = MIDNIGHT + 86_400 + later;
+            add(state, Kind::SproutThere, None, at).expect("the day after");
+        }
+        assert_eq!(said(), [line, line], "and once the day after, counted anew");
     }
 
     #[test]
