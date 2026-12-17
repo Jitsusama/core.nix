@@ -158,8 +158,8 @@ pub trait Watching {
     /// Whether the link withholds the quests above a shared one from
     /// `machine`, as it does from a worker, or from a machine that
     /// declares nothing of itself, so a wait counts none of their READMEs
-    /// but those kept as a worker by its way in was given the quest to
-    /// write or as a session ([`reach`]).
+    /// but those last kept for a worker by its way in, given the quest
+    /// to write or as a session ([`reach`]).
     /// Where this machine's own node couldn't be asked, what it last
     /// said, and before it has said anything, that it withholds none.
     fn withholds_above(&mut self, machine: &str) -> bool;
@@ -245,19 +245,18 @@ pub fn awaited(
 }
 
 /// The quests above `quest` whose READMEs a wait for `to` may count:
-/// those last kept for `to`, given the quest to write or as a session
-/// ([`Places::above_given`]), that this machine shares still, since
-/// the link serves no other, and where none is kept those the
-/// READMEs here name ([`Places::above`]). [`reach`] counts either
-/// only while the link serves them.
+/// those last kept for `to`, given the quest to write or as a session,
+/// that its link serves it now ([`Places::above_served`]) and this
+/// machine shares still, since the link serves no other, and where
+/// none is kept those the READMEs here name ([`Places::above`]).
+/// [`reach`] counts either only while the link serves them.
 fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
-    let kept = places.above_given(to, quest);
-    if kept.is_empty() {
+    if places.above_given(to, quest).is_empty() {
         return places.above(quest);
     }
     let ledgers = places.ledgers();
-    let shared = kept.into_iter().filter(|above| ledgers.shares(above));
-    shared.collect()
+    let served = places.above_served(to, quest).into_iter();
+    served.filter(|above| ledgers.shares(above)).collect()
 }
 
 /// A quest's README, by its key.
@@ -319,7 +318,7 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// the quests above it
 /// are waited for only while the link serves them to `to`: a worker
 /// given the quest to write or as a session is served those last kept
-/// for it ([`Places::above_given`]) and waited for them where
+/// for it ([`Places::above_served`]) and waited for them where
 /// this machine's node holds it as a worker by its way in
 /// ([`Watching::worker`]), and any other worker,
 /// served the quest alone, holds it once it holds the quest's own files,

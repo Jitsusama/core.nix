@@ -8,11 +8,12 @@
 //! READMEs here are walked up their `parent`, whoever wrote each,
 //! a worker among them, and the walk ends before a quest that says
 //! it is none of this realm's, or that a person stopped sharing
-//! here. So a worker names what is above a quest it writes, and is
-//! served the README of any quest this machine holds that says
-//! neither, by naming it there: a README alone, of which nothing
-//! it writes is taken. What a quest says is asked again at each
-//! look, so one that comes to say so is served no longer.
+//! here and nothing shares since. So a worker names what is above
+//! a quest it writes, and is served the README of any quest this
+//! machine holds that the walk doesn't end before, by naming it
+//! there: a README alone, of which nothing it writes is taken.
+//! What a quest says is asked again at each look, so one that
+//! comes to say so is served no longer.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -235,6 +236,21 @@ impl Places {
         }
         let above = kept.lines().filter(|above| is_quest(above));
         above.take(ABOVE_KEPT).map(str::to_owned).collect()
+    }
+
+    /// The quests above quest `id` whose README alone worker
+    /// `worker` is served now, nearest first: those last kept for
+    /// it ([`Self::above_given`]) as far as the first that says now
+    /// that it is none of this machine's realm ([`says_anothers`]),
+    /// as a look of its link reads that line
+    /// ([`Self::above_kept_for`]). For a wait, which counts the
+    /// README of no quest the link serves no longer.
+    #[must_use]
+    pub fn above_served(&self, worker: &str, id: &str) -> Vec<String> {
+        let realm = recorded_realm(&self.state);
+        let ours = |quest: &String| !says_anothers(&self.quests, quest, &realm);
+        let kept = self.above_given(worker, id).into_iter();
+        kept.take_while(ours).collect()
     }
 }
 
