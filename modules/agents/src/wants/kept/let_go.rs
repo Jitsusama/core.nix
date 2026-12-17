@@ -577,7 +577,12 @@ mod tests {
     /// Why an answer was let go is kept in the file beside when he
     /// gave it, so the ask says both past a start of the daemon, which
     /// says no loss of it; one line of it, since the file is one
-    /// another hand may write, and none without the time.
+    /// another hand may write, and none without the time. The why's
+    /// kind is said past a start only for a sentence that is this
+    /// daemon's own: the node's words are free text, so read from the
+    /// file nothing proves a sentence the node's, and one this daemon
+    /// does not name may be of an ask that changed, whose words must
+    /// never go by one key.
     #[test]
     fn why_an_answer_was_let_go_is_read_back_from_the_file_on_one_line() {
         let mut kept = answered_unheard("aa");
@@ -590,23 +595,46 @@ mod tests {
             "the file doesn't say when he answered and why it was let go: {entry}"
         );
         let [asked] = said();
+        let unkinded = |why: &str| {
+            let mut stands = back(asked.clone(), why);
+            let kind = stands
+                .as_object_mut()
+                .and_then(|all| all.remove("answerRefusedBy"));
+            assert!(kind.is_some(), "the ask as built bore no kind to take away");
+            stands
+        };
         assert_eq!(
             (lines, served(&mut read, &said(), Heard::Held, NOON + 9)),
-            (Vec::new(), vec![back(asked.clone(), NOBODY)]),
-            "started again, the ask doesn't say when and why, or a loss was said"
+            (Vec::new(), vec![unkinded(NOBODY)]),
+            "started again, the ask doesn't say when and why, a loss was said, or a \
+             sentence read from the file is said to be the node's"
         );
 
         let mut laid = entry.clone();
         laid["lostWhy"] = json!("a line\nagents: of its own");
         let mut blank = entry.clone();
         blank["lostWhy"] = json!(" ");
+        let mut other = entry.clone();
+        other["lostWhy"] = json!("what it asks was changed since your answer");
+        let mut own = entry.clone();
+        own["lostWhy"] = json!(REWORDED);
         let mut untimed = entry;
         untimed["lostAt"] = Value::Null;
         for (entry, stands, what) in [
             (
                 laid,
-                back(asked.clone(), "a line agents: of its own"),
-                "a why laid with a line's end wasn't served on one line",
+                unkinded("a line agents: of its own"),
+                "a why laid with a line's end wasn't served on one line, or says a kind",
+            ),
+            (
+                other,
+                unkinded("what it asks was changed since your answer"),
+                "a sentence this daemon doesn't name was given a kind",
+            ),
+            (
+                own,
+                back(asked.clone(), REWORDED),
+                "this daemon's own sentence read from the file lost its kind",
             ),
             (
                 blank,
