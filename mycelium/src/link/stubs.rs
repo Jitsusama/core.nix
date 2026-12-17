@@ -1208,6 +1208,7 @@ pub(super) fn read_by_the_mesh(body: &Value) -> bool {
 mod tests {
     use super::*;
 
+    mod names_read;
     mod words_moved;
 
     fn presence(session: &str, elsewhere: Option<&str>, body: Value) -> Presence {

@@ -8,3 +8,8 @@ of a session, beside a stub standing out of reach and for a link as
 far behind as makings are kept; that one which moves who lives where,
 or finds a link further behind than that, has them chosen anew; and
 that the link is told either way what a choosing anew tells it.
+
+`names_read.rs` holds the tests of what a making reads to know
+which names more than one session goes by: of a reading that differs
+in one presence, that presence alone, whether a session said
+something new, went, or came to go by a name a lane held alone.
