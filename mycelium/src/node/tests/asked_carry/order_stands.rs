@@ -44,7 +44,13 @@ async fn told_an_order(dir: &Path) -> (PlayedSession, Shared<Memory>) {
 /// Where skiff's session writes that it left or refused, under the
 /// name skiff's node goes by, all skiff keeps being in `dir`.
 fn its_handover(dir: &Path) -> PathBuf {
-    let handover = through::handover(&dir.join("places").join("scratch"), QUEST, "skiff");
+    handover_under(dir, "skiff")
+}
+
+/// The handover of [`QUEST`] that the machine `named` leaves, made,
+/// all it keeps being in `dir`.
+fn handover_under(dir: &Path, named: &str) -> PathBuf {
+    let handover = through::handover(&dir.join("places").join("scratch"), QUEST, named);
     fs::create_dir_all(&handover).expect("its handover");
     handover
 }
@@ -309,7 +315,9 @@ async fn a_session_that_went_on_an_order_it_refused_first_is_not_failed_as_refus
 fn a_refusal_of_an_order_taken_back_ends_no_carry_of_a_session_that_says_it_took_it_up() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let began = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60);
-    let handover = its_handover(dir.path());
+    // Hands no node made read under the name the system gives.
+    let system = rustix::system::uname();
+    let handover = handover_under(dir.path(), &system.nodename().to_string_lossy());
     refuses_as(&handover, "01b2");
     refuses_as(&handover, "01c3");
     let under = dir.path().join("places");
