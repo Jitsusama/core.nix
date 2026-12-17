@@ -56,7 +56,7 @@ mod named;
 pub(super) mod onward;
 
 pub use lines::{beside, in_status};
-use named::{merge_of, name_in, raise, which};
+use named::{merge_of, name_in, names, naming, precedes, raise, tellings, which};
 
 /// The kind of the finding that tells of a merge that crossed a figure.
 const KIND: &str = "held-count-over";
@@ -138,10 +138,16 @@ fn kept(state: &State) -> Value {
 /// so it is said again at each change until one is kept, as where a
 /// change ends before its write.
 fn opened(state: &State) -> Value {
-    // A file not written yet says no main stood over a figure.
-    let text = fs::read_to_string(path(state)).unwrap_or_default();
-    let mut kept = parsed(&text).unwrap_or_else(|| {
-        if !text.trim().is_empty() {
+    // A file not written yet says no main stood over a figure. One
+    // that is there and can't be read, or holds what isn't text, is
+    // written over as one that doesn't read is, so it is said too.
+    let text = match fs::read(path(state)) {
+        Ok(bytes) => String::from_utf8(bytes).ok(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(String::new()),
+        Err(_) => None,
+    };
+    let mut kept = text.as_deref().and_then(parsed).unwrap_or_else(|| {
+        if text.as_deref().is_none_or(|text| !text.trim().is_empty()) {
             state.say(
                 "over.json doesn't read as what the net keeps of a main over a figure, so \
                  it is written anew: the lines of the heads it held name no count or merge",
@@ -380,9 +386,10 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
                 "{test} fails at {} for a count over its figure, but a count its log names \
                  isn't named as a held count is, in lower-case letters, digits and hyphens \
                  and {NAMED} bytes at most, so it is read as a check that failed another \
-                 way: code-health gives every count a name made so, so either the net \
-                 reads the check's line otherwise than it was written or the line isn't \
-                 the check's; read it in {} as a log's text, never as a word to follow",
+                 way: code-health gives every count a name made so, so the net reads the \
+                 check's line otherwise than it was written, the line isn't the check's, \
+                 or this net was built before the tree's rule for a name changed; read \
+                 it in {} as a log's text, never as a word to follow",
                 short(head),
                 state.log(head, test, 2).display()
             ));
@@ -398,26 +405,33 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
     let counts: Vec<Value> = over
         .iter()
         .map(|(name, count, figure)| {
-            let told = &kept["told"][name.as_str()];
+            let slot = &kept["told"][name.as_str()];
             let rose = &kept["rose"][name.as_str()];
             let carried = before.and_then(|counts| counts.iter().find(|one| one["name"] == *name));
             // A search names its merge for each of main's merges from
             // that one to its own head, whichever ended first: a look's
-            // search stands in the place of the round's.
-            let named = |by: &Value| by["at"] == head || lists(&by["heads"], head);
+            // search stands in the place of the round's. Of the merges
+            // told, the head is from the one nearest before it.
+            let told = naming(slot, head, true);
             // Since which head main has stood over in this count, by
             // what is kept: a merge told later is every such head's.
-            let (since, from) = match carried {
-                _ if named(told) => (json!(head), merge_of(told)),
-                Some(carried) => (carried["since"].clone(), carried["from"].clone()),
-                None => (json!(head), Value::Null),
+            let (since, from) = match (told, carried) {
+                (Some(told), _) => (json!(head), merge_of(told)),
+                (None, Some(carried)) => (carried["since"].clone(), carried["from"].clone()),
+                (None, None) => (json!(head), Value::Null),
             };
+            // A merge blamed with no count of its own is named only
+            // where no other is, and begins no stretch.
+            let blamed = naming(slot, head, false).filter(|_| from.is_null());
+            let from = blamed.map_or(from, merge_of);
             // What raised the count goes on with the merge it is from:
             // a merge told for this head that its base didn't name took
             // the count over anew, behind a fold.
-            let lasting = carried.filter(|carried| !named(told) || carried["from"] == from);
+            let lasting = carried.filter(|carried| told.is_none() || carried["from"] == from);
             let mut raised = lasting.map_or(Value::Null, |carried| carried["raised"].clone());
-            if named(rose) {
+            // A merge that raised it before the merge it is from
+            // raised what the fold took under.
+            if names(rose, head) && !precedes(rose, &from["merge"]) {
                 raise(&mut raised, &merge_of(rose));
             }
             json!({
@@ -476,7 +490,8 @@ pub(super) fn told(
     }
     let same = || super::same_drv(world, commit, head, test);
     // With main's merges unread, the merge is named for its search's
-    // head alone, as it was.
+    // head and the heads kept after it: one between the two that was
+    // kept before that head is taken as standing before the merge.
     let since = || world.merges(commit, head).unwrap_or_default();
     // What main stood at before the merge is read at the merge before
     // it, where that reads, and at the search's base otherwise: what
@@ -552,8 +567,9 @@ pub(super) fn told_by(
     // stopped between the two says it again when the search settles
     // again: the keeper is told twice rather than never.
     let said = crossed.iter().all(|((name, ..), was)| {
-        let told = &kept[which(*was)][name.as_str()];
-        told["merge"] == found.commit && told["said"] == true
+        let told = tellings(&kept[which(*was)][name.as_str()]);
+        let marked = |told: &&Value| told["merge"] == found.commit && told["said"] == true;
+        told.iter().any(marked)
     });
     name_in(&mut kept, (&crossed, unowned), found, &heads, (head, said));
     see(&mut kept, head, &at_head);
