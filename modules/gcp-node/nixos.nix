@@ -55,7 +55,10 @@
 let
   cfg = config.jitsusama.gcp-node;
   nodeKeys = pkgs.callPackage ../node-keys/package.nix { };
-  nodeSaid = import ./node-said.nix { inherit pkgs; };
+  nodeSaid = import ./node-said.nix {
+    inherit pkgs;
+    inherit (cfg) named piCarry;
+  };
   curl = lib.getExe pkgs.curl;
 in
 {
@@ -119,6 +122,40 @@ in
         declaration: its agents and its fences. It's written to
         /etc/mycelium/declared.json, and the node is started with it
         and the end root kept beside it.
+      '';
+    };
+    named = {
+      kept = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "made-gcp-machine-1700000001" ];
+        description = ''
+          The made machines said kept, each by the full name its maker
+          gave it: never software's to empty or stop. Every made machine
+          runs the one system, so the list rides in node-said, which
+          declares `kept` only on the machine whose kept name is on it.
+        '';
+      };
+      setAside = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        example = [ "made-gcp-machine-1700000002" ];
+        description = ''
+          The made machines set aside from new work, each by its full
+          name: node-said declares the `cordoned` taint, refusing never,
+          only on the machine whose kept name is on it, and never on one
+          that is kept.
+        '';
+      };
+    };
+    piCarry = lib.mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = ''
+        The pi-carry the machine's sessions and its node run, which
+        node-said asks, as worker, what a carry's arrival takes here,
+        keeping its one line beside the declaration. With none, the
+        line said before any was asked is the one kept.
       '';
     };
     myceliumUid = lib.mkOption {

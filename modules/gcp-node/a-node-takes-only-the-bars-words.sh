@@ -27,10 +27,11 @@ echo '{}' >said/declared.json
 echo work >said/realm
 echo made-test >said/name
 echo home >said/from
-sed -e "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=${here}/links|" \
+sed -e "s|^home=/home/mycelium\$|home=${here}/no-home|" \
+  -e "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=${here}/links|" \
   -e "s|^peerArgs=/var/lib/room-bar/link/args\$|peerArgs=${here}/args|" "${source}" >start.sh
 moved=$(grep -cF -- "${here}" start.sh) || moved=0
-[[ "${moved}" == 2 ]] || fail "no longer reads the bar's words from the room bar's own file"
+[[ "${moved}" == 3 ]] || fail "no longer reads the bar's words from the room bar's own file"
 starts=(env -i PATH="${PATH}" XDG_RUNTIME_DIR="${here}" said="${here}/said" kit=/nix/store/kit workerUid=1001
   senses=/nix/store/senses mycelium="${saying}" "${BASH}" start.sh)
 # The last of the node's own words, which the image alone says: more

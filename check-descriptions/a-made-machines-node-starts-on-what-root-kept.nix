@@ -1,5 +1,6 @@
 ''
-  a made machine's node starts in the realm, under the name and lending from the maker root kept of
-  its metadata, writes the feeds it was built with in their order, and starts not at all before
-  anything is kept or where the realm or the maker is no plain name
+  a made machine's node starts over the very folder node-said keeps, in the realm, under the name
+  and lending from the maker root kept, guards the network and writes the feeds it was built with,
+  starts not at all where nothing or no plain name is kept, and a network or feeds mycelium refuses
+  fail at evaluation
 ''

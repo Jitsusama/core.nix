@@ -16,14 +16,18 @@ echo work >said/realm
 echo made-test >said/name
 echo home >said/from
 
-# Lays the start at $1 as start.sh, reading its links and the room bar's
-# words in the folder $2 rather than where a made machine keeps them.
-# It fails where the start no longer names both, as a test would then
+# Lays the start at $1 as start.sh, reading its account's home, its
+# links and the room bar's words in the folder $2 rather than where a
+# made machine keeps them: the home at $2/no-home, which no test makes,
+# so no start here keeps a maker or reads the builder's own home. It
+# fails where the start no longer names all three, as a test would then
 # read the machine's own.
 lays_start() {
-  sed -e "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=$2/links|" \
+  sed -e "s|^home=/home/mycelium\$|home=$2/no-home|" \
+    -e "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=$2/links|" \
     -e "s|^peerArgs=/var/lib/room-bar/link/args\$|peerArgs=$2/args|" "$1" >start.sh
   local moved
   moved=$(grep -cF -- "$2" start.sh) || moved=0
-  [[ "${moved}" == 2 ]] || fail "no longer reads its links and the bar's words where this test lays them"
+  [[ "${moved}" == 3 ]] ||
+    fail "no longer reads its home, its links and the bar's words where this test lays them"
 }

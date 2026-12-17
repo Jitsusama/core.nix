@@ -62,9 +62,13 @@ from=""
 # The maker is kept as the node's own record of who made it, and laid
 # anew where a link's hello kept it on its first word (node-maker.sh),
 # before the node runs. Only where this account's home is, so a start
-# outside a made machine writes nothing; the node starts either way.
-if [[ -d /home/mycelium ]]; then
-  "${maker:?}" /home/mycelium/.local/state/mycelium "${from}"
+# outside a made machine writes nothing; the node starts either way,
+# and where the maker's keeper itself fails, which it says it never
+# does, that is said and the node still starts.
+home=/home/mycelium
+if [[ -d "${home}" ]]; then
+  "${maker:?}" "${home}/.local/state/mycelium" "${from}" ||
+    printf 'mycelium-node: node-maker ended %s, so the maker may not be kept\n' "$?" >&2
 fi
 # A mycelium the node took since its image was made (mycelium's take,
 # KP0L6A e69201e8), at this account's own link, under folders of its
