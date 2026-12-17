@@ -602,6 +602,9 @@ areas sharing one would hide one from a reader:
   machine was given the quest is that word: the node keeps it where
   that word is kept, 32 machines a quest at the most, asks the
   machine first, and carries; a word it can't keep carries nothing.
+  The line its node keeps of how long the carry took names the node
+  as who ordered it, the session it carried and when it was asked,
+  and is laid in the quest's outbox for the machine that made it.
 - `asks_carry.rs`: a carry of a room's seat to a room beside that a
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
