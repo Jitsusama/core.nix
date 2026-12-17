@@ -110,8 +110,10 @@ pub enum Heard {
     /// so (its `sum`), at this moment in milliseconds, for an hour.
     PutOffWant(String, String, u128),
     /// Joel answered what the session at this address asks while it is
-    /// unheard, with this answer, at this moment in milliseconds: kept
-    /// until that session says the ask again (wants/kept.rs).
+    /// unheard, or while the node wouldn't hand its session the answer
+    /// (unreached.rs), with this answer, at this moment in
+    /// milliseconds: kept until that session says the ask again
+    /// (wants/kept.rs).
     KeptAnswer(String, Value, i64),
     /// How handing the node an answer kept for the session at this
     /// address went (wants/kept.rs's `Gave`).
@@ -643,9 +645,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                if self.kept_wants.answered(address, answer, *now)
-                    && let Some(line) = self.kept_wants.beside_stands(address)
-                {
+                let (kept, line) = self.kept_wants.laid(address, answer, *now);
+                if let Some(line) = line {
+                    eprintln!("{line}");
+                }
+                if kept && let Some(line) = self.kept_wants.beside_stands(address) {
                     eprintln!("{line}");
                 }
             }
