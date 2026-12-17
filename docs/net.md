@@ -59,10 +59,13 @@ the area and the files that named them, since none owns a file of the
 change and which subtests walk it is the writer's to pick. Those four
 crates are read by other programs too, so a change to one may be walked
 by no subtest of either test; `ready` holds it all the same until each
-has passed by a subtest or whole, so its writer runs one of each, which
-`needs` says. The list `merge-net needs --touched` gives before any
-evaluation names each such area and its files too, and `ready`'s refusal
-sends its reader to `merge-net needs` for them.
+has passed by a subtest or whole, but for one main quarantines whole, so
+its writer runs one subtest of each, which `needs` says. Each test is
+given one way to run: one an area runs whole, or that owns a file of the
+change and runs whole, is told whole alone. The list `merge-net needs
+--touched` gives before any evaluation names each such area and its
+files too, and `ready`'s refusal sends its reader to `merge-net needs`
+for why each test is named.
 
 Of the VM tests an area names, it names only the ones whose derivation moved from main, since the
 rest would give main's result.

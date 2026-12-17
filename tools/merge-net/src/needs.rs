@@ -113,8 +113,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     println!("yes:");
-    let from = (base, said.is_some());
-    let told = by_subtests::said(&owners, (&found, areas.as_slice()), from, &list);
+    let told = by_subtests::said(&owners, (&found, areas.as_slice()), base, &list);
     print!("{told}");
     if !found.whole {
         return Ok(ExitCode::SUCCESS);

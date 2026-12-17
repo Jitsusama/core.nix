@@ -107,6 +107,11 @@ function did(outcome: SweepOutcome, run: SweepRun): string {
 	const most = run.keptMostFor;
 	return [
 		`took ${count(outcome.taken.length, "tree")}`,
+		...(outcome.goneAside === undefined
+			? []
+			: [
+					`set ${outcome.goneAside.length} aside whole whose repository is gone, which frees no room yet`,
+				]),
 		`kept ${outcome.kept.length}${most === undefined ? "" : ` (${most[1]} because ${reason(most[0])})`}`,
 		...(outcome.refused.length === 0
 			? []

@@ -103,7 +103,12 @@ its path, since the crate's own modules sit beside `../main.rs`.
   and a table, in place of the line of JSON a pipe still gets, and the
   writing of that line; the table any other list draws for a
   person; and the person a list of several parts is set for, read
-  once, who draws each table and says each line beside them.
+  once, who draws each table and says each line beside them. And
+  what `mycelium business` and `mycelium taken-up` print, each the
+  answer of a node asked one thing, as one line whoever reads it:
+  what it has on each machine it links, or why none of it can be
+  told whole, and the hyphae it took up from the workers that began
+  them, the answer's own object.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.

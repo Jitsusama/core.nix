@@ -27,6 +27,7 @@ import { ROOM_TREES_LINK } from "../../../lib/internal/carry/arrival-place.ts";
 import { arrivalFolder } from "../../../lib/internal/carry/arrive.ts";
 import { underHome } from "../../../lib/internal/carry/handover.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
+import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -40,21 +41,31 @@ import { loaded, session } from "./support/carrying.ts";
 import { carriedStart, treesOf } from "./support/carrying-start.ts";
 
 const QUEST = "QEST-20261216-STARTF";
-const ID = "s-started";
+// An id as pi makes one, which holds when its session began: at the
+// epoch, so every file a case makes was made since.
+const ID = uuidv7(0);
+// And one begun an hour from now, which every file here is older than.
+const LATE = uuidv7(Date.now() + 3_600_000);
 
 /** The one session these cases carry, and the folders they make. */
 const leaving = carriedStart(ID, QUEST);
 const { made, handover } = leaving;
+/** The session begun after every file here was made. */
+const late = carriedStart(LATE, QUEST);
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	late.cleared();
 	leaving.cleared();
 });
 
-/** The session's file, as pi keeps one, saying where it ran. */
-function fileOf(cwd: string): string {
-	const file = join(folder(made, "sessions"), `2026-12-16_${ID}.jsonl`);
-	writeFileSync(file, `${JSON.stringify({ type: "session", id: ID, cwd })}\n`);
+/** The file of the session `id`, as pi keeps one, saying where it ran and, where given, the log it was rolled over from. */
+function fileOf(cwd: string, id = ID, parentSession?: string): string {
+	const file = join(folder(made, "sessions"), `2026-12-16_${id}.jsonl`);
+	writeFileSync(
+		file,
+		`${JSON.stringify({ type: "session", id, cwd, parentSession })}\n`,
+	);
 	return file;
 }
 
@@ -73,18 +84,18 @@ async function started(home: string, at = "src/app") {
 	return { tree, head, origin };
 }
 
-/** Carries the session started in `cwd` to skiff, keeping what it is told. */
-async function carriedFrom(home: string, cwd: string) {
-	loaded(ID, QUEST);
+/** Carries the session started in `cwd` to skiff, keeping what it is told; the session `id` whose done file `left` reads, where one is said. */
+async function carriedFrom(home: string, cwd: string, id = ID, left = leaving) {
+	loaded(id, QUEST);
 	const told: string[] = [];
-	await carryThisSession(session(ID, cwd, fileOf(cwd)), "skiff", {
+	await carryThisSession(session(id, cwd, fileOf(cwd, id)), "skiff", {
 		home,
 		trees: treesOf(home),
 		note: (text) => {
 			told.push(text);
 		},
 	});
-	return { told, done: leaving.done() };
+	return { told, done: left.done() };
 }
 
 /**
@@ -226,6 +237,51 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			".worktrees",
 		);
 		expect(existsSync(join(inside, ".git")), "which stands").toBe(true);
+	});
+
+	// The steward's term: what lay there before the session is the
+	// person's, and goes to no machine other sessions share.
+	it("leaves a file never added that lay there before the session began, and tells the session which stayed", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+
+		const { told, done } = await carriedFrom(home, tree, LATE, late);
+
+		const patch = readFileSync(
+			join(handover(), done?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "its change goes").toContain("+changed, never committed");
+		expect(patch, "and the older file doesn't").not.toContain("draft.txt");
+		expect(told.join("\n"), "the session is told").toContain(
+			'1 file lay there before this session began and is unchanged since, so it stayed in the checkout and went with no carry. Its name, as the checkout gives it and nothing checked: "draft.txt". Ask for one where it is needed.',
+		);
+		expect(
+			readFileSync(join(tree, "draft.txt"), "utf8"),
+			"and it stands where it lay",
+		).toBe("never added\n");
+	});
+
+	// A session rolled over into a fresh log has a fresh id: read by
+	// that alone, what it made before the roll would stay behind.
+	it("takes a file never added that the session made before it was rolled over into a fresh log", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		const rolled = session(LATE, tree, fileOf(tree, LATE, fileOf(tree, ID)));
+		loaded(LATE, QUEST);
+
+		await carryThisSession(rolled, "skiff", {
+			home,
+			trees: treesOf(home),
+		});
+
+		const patch = readFileSync(
+			join(handover(), late.done()?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "made by the log it was rolled over from").toContain(
+			"draft.txt",
+		);
 	});
 
 	it("leaves the checkout as it stood, on no record of the work tool's", async () => {

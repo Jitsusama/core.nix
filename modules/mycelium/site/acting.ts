@@ -21,15 +21,18 @@
 // told them.
 //
 // What ends a session's turn, or the session, is asked at a second press
-// of its key, as the launcher asks it; the first says so. What refuses an
-// act is said in the refuser's own words, whole.
+// of its key, as the launcher asks it; the first says so. A press on Talk
+// asks nothing yet: it opens the line his words are typed on (talking.ts),
+// whose Return says them here. What refuses an act is said in the
+// refuser's own words, whole.
 //
 // A cell that asks him is answered here too, by a pick of a choice it
 // offers, pressed twice: the first press says which choice it is, and
 // where the question says more than the line the map shows, that the
-// launcher has it whole. The server hands a pick to the launcher's daemon
-// (modules/agents), which finds the want and refuses a pick that bids on a
-// change. His own words are no pick: no page says them yet.
+// launcher has it whole. The server hands a talk and a pick to the
+// launcher's daemon (modules/agents), which says a talk as a page's,
+// finds an answer's want and refuses a pick that bids on a change. His
+// own words are no pick: an answer in them is given in the launcher.
 
 import {
   act,
@@ -66,6 +69,7 @@ const UNPROVEN =
 
 /** What the page says of each act done. */
 const DONE: Readonly<Record<ActName, string>> = {
+  talk: "Said",
   pause: "Paused",
   resume: "Resumed",
   park: "Parked",
@@ -229,6 +233,8 @@ interface Parts {
   readonly go: (to: string) => void;
   /** Follows `link` as a press on it would, the page staying where it is. */
   readonly follow: (link: string) => void;
+  /** Opens the line his words to the session at `address` are typed on. */
+  readonly talk: (address: string) => void;
   /** The time now, in milliseconds. */
   readonly now: () => number;
 }
@@ -288,6 +294,10 @@ function hearActs(parts: Parts, reaching: Reaching = {}): void {
     if (press === null || !may.has(press.act)) {
       return;
     }
+    if (press.act === "talk") {
+      parts.talk(press.address);
+      return;
+    }
     if (!armed.asks(press, parts.now())) {
       parts.say(armedWords(press));
       return;
@@ -300,6 +310,22 @@ function hearActs(parts: Parts, reaching: Reaching = {}): void {
       reaching,
     );
   });
+}
+
+/** Says `words` to the session at `address`, and at the foot what became of them. */
+function sayTo(
+  address: string,
+  words: string,
+  say: (words: string) => void,
+  reaching: Reaching = {},
+): void {
+  say("");
+  act(
+    FEED,
+    { act: "talk", address, text: words },
+    (outcome) => say(saidOf("talk", outcome)),
+    reaching,
+  );
 }
 
 export type { Parts, Press };
@@ -316,5 +342,6 @@ export {
   PROVING,
   PROVING_MS,
   saidOf,
+  sayTo,
   UNPROVEN,
 };
