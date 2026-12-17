@@ -10,26 +10,15 @@
 
 use serde_json::{Value, json};
 
-use super::cut::{stop, tags};
-use super::{FAILS, THREAD, Until, each, hearing, poisoned, said};
+use super::cut::a_stop_and_two_older;
+use super::{FAILS, THREAD, Until, each, hearing};
 
 /// What the fake gateway says of anything but a thread: a search for
-/// Joel tagged finds the stop, said in a thread, and two older words; the
-/// phrase's can't be read, so a row is told and the case ends.
+/// Joel tagged finds the stop, said in a thread, and two older words,
+/// all three given; the phrase's can't be read, so a row is told and the
+/// case ends.
 fn beside(tool: &str, asked: &Value, now: u64) -> String {
-    if tool != "slack_search_public_and_private" {
-        return said(tool, now);
-    }
-    if asked["query"] == "pineapple" {
-        return poisoned();
-    }
-    let stop = stop();
-    let found = [
-        (now - 60, stop.as_str()),
-        (now - 7200, "an older word"),
-        (now - 7300, "the oldest word"),
-    ];
-    tags(asked, &found, 3)
+    a_stop_and_two_older(tool, asked, now, 3)
 }
 
 /// The one stop a reader came to judge reaches everything, and its
