@@ -571,14 +571,11 @@ while :; do
 			say "asks $those $after: ${late_why[$late]}"
 			told_late[$address]=1
 		fi
-		# Those asked after the others are asked once no carry of the
-		# others is out, and no more sessions are out at once than may
-		# be: a quest of more than that goes with none other out.
-		counts_early
-		while ((stopped == 0 && ${#out[@]} > 0)) &&
-			((${#out[@]} + many > at_once || (late != 0 && early > 0))); do
+		# No more sessions are out at once than may be: a quest of more
+		# than that goes with none other out. Those asked after the
+		# others wait for no carry of the others to come in.
+		while ((stopped == 0 && ${#out[@]} > 0 && ${#out[@]} + many > at_once)); do
 			looks
-			counts_early
 		done
 		# The landing machine is read first, since that may wait for a
 		# carry of this run to come in.
@@ -695,7 +692,7 @@ while :; do
 			refused=$(refusal_of "$answer")
 			in_part "$refused"
 			if [[ -n "$went_on" ]]; then
-				go_out "$quest" "$began" "$late" "$went_on"
+				go_out "$quest" "$began" "$went_on"
 			elif [[ "$said" == *" holds the turn of "* ]]; then
 				each later "$quest" "its carry was refused, and nothing moved: $said"
 				short="a turn the node keeps: ask again once the node lets it go,"
@@ -716,7 +713,7 @@ while :; do
 		# The node says whom it carried: one this run asked no carry of
 		# is read back by nothing here, so the asking stops on it.
 		unasked=$(handed_beside "$answer")
-		go_out "$quest" "$began" "$late"
+		go_out "$quest" "$began"
 		if [[ -n "$unasked" ]]; then
 			say "STOPS: the node carried $unasked with $those, and this run asked" \
 				"no carry of that address, so it reads none of it back"
