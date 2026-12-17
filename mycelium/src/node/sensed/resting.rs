@@ -142,28 +142,26 @@ impl Tray {
             (rests, rest)
         };
         let appends = matches!(rest, Rest::Moves(_));
-        let written = match rest {
-            Rest::Moves(line) => moves::append(file, &line).map(|()| {
+        let written = if let Rest::Moves(line) = rest {
+            moves::append(file, &line).map(|()| {
                 if let Some((_, written)) = rested.written.as_mut() {
                     written.appended(&rests, &line);
                 }
-            }),
-            _ => {
-                let on = jiff::Timestamp::now().as_nanosecond().to_string();
-                let text = rests.whole(&on);
-                rest::written(file, text.as_bytes()).map(|()| {
-                    let written = moves::Written::whole(&rests, on, text.len());
-                    rested.written = Some((Instant::now(), written));
-                })
-            }
+            })
+        } else {
+            let on = jiff::Timestamp::now().as_nanosecond().to_string();
+            let text = rests.whole(&on);
+            rest::written(file, text.as_bytes()).map(|()| {
+                let written = moves::Written::whole(&rests, on, text.len());
+                rested.written = Some((Instant::now(), written));
+            })
         };
-        match written {
-            Ok(()) => rested.last = Some(Instant::now()),
-            Err(_) => {
-                // Whatever was appended of it, the next is written whole.
-                rested.written = None;
-                self.lock().unrested = true;
-            }
+        if written.is_ok() {
+            rested.last = Some(Instant::now());
+        } else {
+            // Whatever was appended of it, the next is written whole.
+            rested.written = None;
+            self.lock().unrested = true;
         }
         written?;
         // Moves appended beside an older whole file are passed over by
