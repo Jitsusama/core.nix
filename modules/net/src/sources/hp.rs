@@ -132,7 +132,7 @@ fn heard(mac: String, answers: &Answers) -> Found {
     let state = listed_in(detail.get("ProductStatusDyn"), "Status")
         .into_iter()
         .filter_map(|status| status.get("StatusCategory").and_then(text))
-        .map(doing)
+        .filter_map(doing)
         .collect();
     let ink = listed_in(detail.get("ConsumableConfigDyn"), "ConsumableInfo")
         .into_iter()
@@ -191,15 +191,18 @@ fn text(value: &Value) -> Option<&str> {
 }
 
 /// What a printer is doing, in plain words, from its status category; a
-/// category not named here is its own word, split and lowered.
-fn doing(category: &str) -> String {
-    match category {
+/// category not named here is its own word, split and lowered. HP's
+/// `genuineHP` only says the cartridges in it are HP's own, which is
+/// nothing it's doing, so it says nothing.
+fn doing(category: &str) -> Option<String> {
+    Some(match category {
+        "genuineHP" => return None,
         "ready" => "ready".into(),
         "processing" => "printing".into(),
         "inPowerSave" => "saving power".into(),
         "trayEmpty" => "out of paper".into(),
         other => words(other),
-    }
+    })
 }
 
 /// A cartridge's colour from its label's code: K for black, the letters
@@ -215,13 +218,17 @@ fn colour(code: &str) -> String {
     }
 }
 
-/// An HP word, such as `veryLow`, as words: very low.
+/// An HP word, such as `veryLow`, as words: very low. A run of capitals,
+/// such as the HP of `usedHP`, is one word.
 fn words(word: &str) -> String {
     let mut said = String::new();
+    let mut after_capital = false;
     for character in word.chars() {
-        if character.is_uppercase() && !said.is_empty() {
+        let capital = character.is_uppercase();
+        if capital && !after_capital && !said.is_empty() {
             said.push(' ');
         }
+        after_capital = capital;
         said.extend(character.to_lowercase());
     }
     said
@@ -358,9 +365,23 @@ pub mod tests {
             ("inPowerSave", "saving power"),
             ("trayEmpty", "out of paper"),
             ("jamInPrinter", "jam in printer"),
+            ("cartridgeUsedHP", "cartridge used hp"),
         ] {
-            assert_eq!(doing(category), words, "{category} reads wrong");
+            assert_eq!(
+                doing(category).as_deref(),
+                Some(words),
+                "{category} reads wrong"
+            );
         }
+    }
+
+    #[test]
+    fn genuine_cartridges_are_nothing_a_printer_is_doing() {
+        assert_eq!(
+            doing("genuineHP"),
+            None,
+            "a note that its cartridges are HP's own read as what it's doing"
+        );
     }
 
     #[test]
