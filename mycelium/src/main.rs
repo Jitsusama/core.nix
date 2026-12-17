@@ -8665,7 +8665,7 @@ fn run_where_taken(
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
     if let Some(at) = asked.commit.clone() {
-        return running::run_at_commit(socket, below.is_some(), asked, &at);
+        return running::run_at_commit(socket, below, asked, &at);
     }
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
