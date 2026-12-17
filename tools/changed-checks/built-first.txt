@@ -31,3 +31,26 @@ the-launcher-answers-whats-typed-on-niri
 the-launcher-opens-on-what-it-kept-on-niri
 the-margin-cat-follows-the-keys-on-niri
 the-margin-cat-plays-more-the-less-he-types-on-niri
+#
+# The checks below read the whole tree, so every change moves them
+# and every gate builds them, and each began only once every
+# ordinary check was evaluated. On 17 December 2026 the pool's gates
+# with a kept base ended in a median 585 to 732 s an hour. On one
+# machine that day, 21 such gates that moved nothing listed here
+# began their build a median 219 s in, and 16 that did 55 s in. In 94
+# runs on the run road, 90 built the formatting check (134 s at the
+# median in that machine's build logs), the shellcheck rule (133 s),
+# every-failed-read-says-why (83 s) and
+# every-assert-says-what-was-wrong (52 s); so no gate could end
+# sooner than about 135 s after its ordinary checks were evaluated.
+# 66 built commands-agree, which takes 20 s itself and waits on every
+# command's package as the tree builds it: where a machine held none
+# of them, nix-offload (316 s) and then merge-net (106 s) before it.
+# A run of the change that listed them, which moved the first four,
+# began them 50 s in and ended at 153 s, when the formatting check
+# did.
+formatting
+every-script-meets-shellcheck-at-its-strictest
+every-failed-read-says-why
+every-assert-says-what-was-wrong
+commands-agree

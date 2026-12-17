@@ -45,6 +45,7 @@ import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
 import { openNeedRoad } from "./need-road.ts";
+import { nodeWordServed } from "./vouched.ts";
 import type { Waits } from "./waits.ts";
 
 /** How long a send waits before it reads the folder again for an address no presence names. */
@@ -118,6 +119,8 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							}
 						: {}),
 					served: (ids) => servedAt(nodeSocket(m.env), ids),
+					nodeWord: m.nodeWord,
+					nodeWordServed: nodeWordServed(m),
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;
 						return claims ? goneElsewhere(address, claims) : undefined;

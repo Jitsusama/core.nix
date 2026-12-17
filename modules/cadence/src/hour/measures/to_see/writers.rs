@@ -1,5 +1,5 @@
 //! Who wrote each change landed, by what the mesh's notes say between
-//! them, for asking a change's writer of it (`written`): the writer a
+//! them, for saying a change's writer beside it (`written`): the writer a
 //! lander names, else the merger, unless that one merges for others.
 
 use std::collections::BTreeMap;
@@ -28,8 +28,7 @@ impl Written {
         (!self.gates.is_empty()).then(|| {
             format!(
                 "cadence: taken to merge for others, by their own word of a change they \
-                 merged: {}; changes they merged that nothing says the writer of, left to \
-                 their folders' owners: {}",
+                 merged: {}; changes they merged that the notes say no writer of: {}",
                 self.gates.join(", "),
                 self.unsaid
             )

@@ -9,14 +9,18 @@
  * need is built from the record, never written by a model, put through
  * the need's road, and the session is told where it went (`told.ts`).
  * Which sessions' lines may leave their machine is the machine's to
- * say (`settings.ts`), read afresh at each line. A line that stays
+ * say (`settings.ts`), read afresh at each line, and on a machine a
+ * person sits at only a session shown to be of its realm has its
+ * lines read at all (`shown.ts`). A line that stays
  * with its session's quest, and a carried line that reaches a session
  * as a message or as the words it was started with, is kept whole in
  * that quest's own record (`held.ts`), as the mesh hands it and
  * whether or not a run reads it then. The machine's node is told of
  * each line pi's own terminal's input gave the session, and asked
  * whether it holds a line's mark before the line is judged or a
- * carried one kept (`marks.ts`). What holds no word of a line, the
+ * carried one kept (`marks.ts`), and a carried line typed on the
+ * session's own machine is kept only where that node says its message
+ * may leave (`let-by-node.ts`). What holds no word of a line, the
  * machine's count and the session's log, names it by its sum under a
  * key the machine keeps (`lib/internal/firings/line-ref.ts`). Nothing
  * here waits on a line's road: the session reads the line as it
@@ -34,6 +38,7 @@ import { hosted } from "../../lib/core/session/host.ts";
 import { onRoom } from "../../lib/internal/away/room.ts";
 import { firingsFolder, heldSince } from "../../lib/internal/firings/kept.ts";
 import {
+	LINE_LEAVES,
 	LINE_NEED,
 	sayLineCounted,
 } from "../../lib/internal/firings/line-need.ts";
@@ -51,13 +56,18 @@ import { sessionAddress } from "../../lib/mesh/address.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
 import { onHanded } from "../../lib/mesh/handed.ts";
 import { lineSha } from "../../lib/mesh/line-need.ts";
+import { askMayLeaveAt } from "../../lib/mesh/may-leave.ts";
 import { findNeedRoad } from "../../lib/mesh/need-road.ts";
+import { nodeSocket } from "../../lib/mesh/node.ts";
 import { NODE_FROM_BEFORE, type Vouch } from "../../lib/mesh/typed-mark.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { carryLine, LINE_JUDGED, type Typed } from "./carry.ts";
 import { type Carried, carriedIn, holdCarried, holdTyped } from "./held.ts";
+import { keptUnasked, letByNode } from "./let-by-node.ts";
 import { carriedVouch, nodeDoor, typedElsewhere, typedVouch } from "./marks.ts";
 import { missionOf, questOf } from "./mission.ts";
 import { carriesIn, settledLineNeeds } from "./settings.ts";
+import { ownHere, type Shown, shownOf } from "./shown.ts";
 import { LINE_TOLD, NODE_OLDER_TOLD, TOLD_NODE_OLDER } from "./told.ts";
 
 /**
@@ -117,6 +127,24 @@ function typedTo(
 		branch: () => ctx.sessionManager.getBranch(),
 		log: () => ctx.sessionManager.getEntries(),
 	};
+}
+
+/**
+ * Whether the session `typed` is shown to be of the realm named
+ * `realm`, read from this machine as its line arrives: nothing on a
+ * room, where no list asks it, and of a session that names no realm.
+ */
+async function shownHere(
+	typed: Typed,
+	realm: string | undefined,
+	room: boolean,
+): Promise<Shown | undefined> {
+	if (room || realm === undefined) return undefined;
+	const own = await ownHere(typed.session, typed.quest, {
+		presences: join(stateDir("mesh-workflow"), "presence"),
+		quests: questsDir(),
+	});
+	return shownOf(realm, own);
 }
 
 /** Wire the workflow; see the module comment. */
@@ -200,6 +228,33 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		waiting = [];
 	};
 
+	/**
+	 * Whether this machine's node lets the session keep `carried`, a line
+	 * typed on this machine, counted by the line's keyed name where the
+	 * node was asked.
+	 */
+	const nodeLets = async (carried: Carried, ctx: ExtensionContext) => {
+		const session = ctx.sessionManager.getSessionId();
+		if (keptUnasked(await settledLineNeeds(), onRoom(env))) {
+			return { kept: true as const };
+		}
+		const socket = workerSocket(env) ?? nodeSocket(env);
+		const lets = await letByNode(carried.message, {
+			ask: (message) => askMayLeaveAt(socket, message),
+			wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+		});
+		const key = await lineRefKey(stateDir("line-needs-workflow"), spare);
+		await sayLineCounted(bus, {
+			at: new Date().toISOString(),
+			mechanism: LINE_LEAVES,
+			fired: lets.kept ? 1 : 0,
+			session,
+			ref: lineRef(key, carried.line.words),
+			...(!lets.kept && { why: lets.why }),
+		});
+		return lets;
+	};
+
 	/** The sums of the carried lines this load took, the newest last. */
 	const taken: string[] = [];
 	/**
@@ -227,16 +282,29 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 			return;
 		}
 		// A node asks no other machine, so a line typed on another is
-		// kept at once; one typed here is kept once this machine's node
-		// has said whether it holds the line's mark, off pi's own loop.
+		// kept at once: it crossed a link, which sends only what its node
+		// marked to leave. One typed here crossed nothing, so it is kept
+		// only once this machine's node has said its message may leave,
+		// and then whether it holds the line's mark, off pi's own loop.
 		const door = nodeDoor(env, bus, () => undefined);
 		const elsewhere = typedElsewhere(line, door.machine);
-		if (elsewhere !== undefined) kept(elsewhere);
-		else {
-			under(
-				carriedVouch(line, door).then((node) => kept(olderSaid(node, ctx))),
-			);
+		if (elsewhere !== undefined) {
+			kept(elsewhere);
+			return;
 		}
+		under(
+			(async () => {
+				const lets = await nodeLets(carried, ctx);
+				if (lets.kept) {
+					kept(olderSaid(await carriedVouch(line, door), ctx));
+					return;
+				}
+				// A node that said nothing may yet judge the message: the
+				// line is forgotten here, so its next reading asks again.
+				const at = lets.again ? taken.indexOf(line.sha) : -1;
+				if (at >= 0) taken.splice(at, 1);
+			})(),
+		);
 	};
 
 	/** The session's context, as the last event that gave one had it. */
@@ -321,8 +389,13 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 				counts.push(sayLineCounted(bus, row));
 			});
 			const read = { words, at: event.message.timestamp, terminal };
+			const realm = sessionRealmName(env);
+			const room = onRoom(env);
+			// Read at each line too: a hypha comes to name its realm, and a
+			// presence says its starter's word, while the session lives.
+			const shown = await shownHere(typed, realm, room);
 			await carryLine(read, typed, {
-				carries: carriesIn(settings, sessionRealmName(env), onRoom(env)),
+				carries: carriesIn(settings, realm, room, shown),
 				...("settings" in settings && { settings: settings.settings }),
 				mission: () =>
 					missionOf(

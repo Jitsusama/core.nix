@@ -32,6 +32,12 @@ What `../stops_starts.rs` keeps in files of their own:
   machine another stopped it starts where it has none of its
   own to ask, and the asking itself, by the book's make or the
   arming file's line.
+- `left.rs`: which machines another stopped an armed node keeps
+  to start once none of its records holds them any more: what
+  it holds of each machine's last record, the file of those it
+  keeps, when one is kept no longer, how long it waits before
+  one may be asked, and that each is asked after the machines
+  it stopped itself or a record proves stopped.
 - `timed.rs`: how long a start or a stop the node asked took,
   step by step, as a line of the node's timings: a stop's is its
   provider's call, and a start's goes on, by a watch of the
@@ -60,6 +66,12 @@ What `../stops_starts.rs` keeps in files of their own:
   need, its file of the machines it stopped and the records it
   keeps of the others, and said in the look's line beside why
   the machine isn't stopped.
+- `left_unstarted.rs`: why an armed node starts no machine it
+  keeps as one another stopped at a look: that the machine left
+  the node's records, and the one thing that holds its start
+  then, by the list a start asks by with those that left after
+  the rest, said in the look's line as a machine that reads
+  stopped says it.
 - `passes.rs`: which machines an armed node's look reads the
   balance past, so that one it may never stop holds back no
   stop of another: its own and each root's file doesn't name;

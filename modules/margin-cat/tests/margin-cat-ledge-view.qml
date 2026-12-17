@@ -908,7 +908,41 @@ ShellRoot {
             expect("a lone window by the screen's left edge: the pile is on her left, and he "
                 + "came over that edge, never from over the screen's top",
                 [ledge.side, seen[0].beat, seen.every(on => on.up < 50)], [-1, "comes", true]);
-            empties();
+            bounds();
+        });
+    }
+
+    // A window alone on its workspace sits mid-glass on his niri, no top
+    // between it and either edge, and he dropped in and sprang out: he's
+    // in by one bound from the screen's edge, in the air from his first
+    // drawing, and out by one off her top's end.
+    function bounds(): void {
+        const mid = { left: 160, top: 400, width: 440 };
+        MarginSays.letters = 0;
+        until("gone from the window by the edge", () => ledge.showing === null && !ledge.up, () => {
+            column = mid;
+            home = { x: 364, y: 336 };
+            doing = does({ tiles: [mid] });
+            seen = [];
+            MarginSays.letters = 1;
+            until("laid out on the lone window", () => rests(1), () => {
+                const air = seen.filter(on => on.up > 0);
+                expect("a window alone mid-glass: he's in over the screen's edge in one bound, "
+                    + "in the air from the first and never from over the screen's top",
+                    [seen[0].beat, seen[0].up > 0, seen[0].x > 150, air.length >= 10,
+                        seen.every(on => on.up < 50)], ["follows", true, true, true, true]);
+                seen = [];
+                MarginSays.letters = 0;
+                until("gone from the lone window", () => ledge.showing === null && !ledge.up,
+                    () => {
+                        const out = seen.filter(on => on.beat === "goes");
+                        expect("and with no letter left he's out by one bound off her top's "
+                            + "end, never up over the screen's top",
+                            [out.some(on => on.up > 0 && on.x > 150), seen.every(on => on.up < 50)],
+                            [true, true]);
+                        empties();
+                    });
+            });
         });
     }
 

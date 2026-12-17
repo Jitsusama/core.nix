@@ -67,7 +67,10 @@ const AT_MOST: usize = 200;
 /// changes no file merged in and kept none of, or made and undid. A
 /// merge that took an earlier main in holds nothing main lacks, nor
 /// does a commit main landed another way. `Err` where git can't list
-/// them, or there are more than `at_most`.
+/// them, there are more than `at_most`, or no plain merge is made
+/// here (`earlier/unpinned.rs`): each would else read as a commit
+/// main lacks, and its writer be sent to cut away what has nothing
+/// wrong with it.
 fn others(folder: &Path, main: &str, commit: &str, at_most: usize) -> Result<Vec<String>, String> {
     let brought = git_at(folder, &["rev-list", &format!("{main}..{commit}")])?;
     let brought: Vec<&str> = brought.lines().filter(|other| *other != commit).collect();
@@ -77,6 +80,7 @@ fn others(folder: &Path, main: &str, commit: &str, at_most: usize) -> Result<Vec
             brought.len()
         ));
     }
+    crate::earlier::unpinned::refused(folder)?;
     Ok(brought
         .into_iter()
         .filter(|other| !lands_as_mains(folder, main, other))
@@ -278,6 +282,17 @@ mod tests {
             (Vec::new(), true, true, true, true),
             "more commits than are weighed, or commits git couldn't list, were read as \
              none, or as many as are weighed weren't"
+        );
+        // Council 000071, E (F4): where no plain merge is made, each
+        // commit a head brings read as one main lacks.
+        git_in(&repo, &["config", "merge.text.name", "x"]);
+        let unmade = others(&repo, &last, &twice, AT_MOST);
+        assert!(
+            unmade
+                .as_ref()
+                .is_err_and(|why| why.contains("sets merge.text.name,")),
+            "the commits a head brings were weighed where no plain merge is made, so \
+             each read as one main lacks: {unmade:?}"
         );
     }
 

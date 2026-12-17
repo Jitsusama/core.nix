@@ -83,6 +83,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { countUnlike } from "../../mesh/worker-unlike.ts";
 import { isRoom } from "../away/room.ts";
+import { roomLayout } from "../room/layout.ts";
 import {
 	gitlinksOf,
 	KEPT_CLOSED,
@@ -387,7 +388,9 @@ export function ownSettingsAsideOnRoom(
 	room: RoomTrees | undefined,
 ): Exec {
 	if (room === undefined) return exec;
-	const root = dirname(room.trees);
+	// The room handed in, whose root its trees folder lies in, with the
+	// further folders this machine's layout tells.
+	const layout = { ...roomLayout(), root: dirname(room.trees) };
 	return async (command, args) => {
 		const at = gitWordsAt(command, args);
 		if (at === undefined) return exec(command, args);
@@ -426,7 +429,7 @@ export function ownSettingsAsideOnRoom(
 					return undefined;
 				}
 			},
-			written: (named) => roomWrites(named, root),
+			written: (named) => roomWrites(named, layout),
 		});
 		if (gaveUp !== undefined) return notRun(GIT_GAVE_UP, gaveUp);
 		const unset = "refused" in aside;

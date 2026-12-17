@@ -1030,6 +1030,19 @@ is older first, and with the hour's record whenever that is written
 whole and it moved, so a node killed between the two leaves a message
 named in both and never one named in neither.
 
+The file is written whole each time, so it costs what it holds. The
+node holds it to 192 KiB: once what it would say passes that, the
+node writes whole the records the file says most of, most first,
+until the file is within it, and says nothing of them after. What is
+held back is written so with what is older beside it. A machine's
+record is written so with only the keys that moved in one of its
+last five keeps written last, and is left as it lies where each key
+written last moved in one of them. A record the file says less than
+2 KiB of is left said, and so are a mark and a tally, which a whole
+makes no smaller, and the records of a machine whose claim the node
+doesn't hold. Known wrong: a file those take past 192 KiB stays past
+it.
+
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
 second link to the same machine asks the first to let it go, by writing

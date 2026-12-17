@@ -2911,11 +2911,11 @@ impl Store for Folders {
     }
 
     fn machines(&self) -> Vec<Machine> {
-        self.marked(|_, _| true)
+        self.marked(None, |_, _| true)
     }
 
-    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
-        self.marked(|row, left| row.name != but && !super::left_by(row, left, now))
+    fn machines_staying(&self, asked: &super::Staying<'_>) -> Vec<Machine> {
+        self.marked(asked.named, |row, left| asked.keeps(row, left))
     }
 
     fn machine_said(&self, machine: &str) -> io::Result<bool> {

@@ -101,6 +101,9 @@ pub enum Told {
     Holds(Reading),
     /// What a node said its sessions use.
     Uses(uses::Answer),
+    /// Which sessions each other machine's node is asked of from this
+    /// moment on, and how often (`uses_far.rs`).
+    UsesAsked(crate::uses_far::Shown, Instant, Duration),
     /// What the readers of both wait on, said once as they start, so
     /// a maker that shows a hold keeps them reading.
     Reads(Arc<Wanted>),
@@ -278,6 +281,7 @@ impl Measured {
             Told::ReceptorsStand(Stood::Away(_)) => self.receptors = None,
             Told::Holds(reading) => self.read(reading),
             Told::Uses(answer) => self.uses.hear(answer),
+            Told::UsesAsked(shown, at, pace) => self.uses.asked(&shown, at, pace),
             Told::Reads(wanted) => self.wanted = wanted,
             Told::Shows(shown, there) => {
                 self.shown = shown;

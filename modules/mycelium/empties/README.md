@@ -48,8 +48,9 @@ moves the sessions of one quest together,
 failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
 it makes of a scratch laid late,
 `../tests/empties-a-machine-cordons.sh` to how it cordons the machine
-left and `../tests/empties-a-machine-stands.sh` to what it makes of an
-order that stands, each on
+left, `../tests/empties-a-machine-stands.sh` to what it makes of an
+order that stands and `../tests/empties-a-machine-ended.sh` to what it
+makes of a session whose quest ended, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -112,6 +113,15 @@ standing on the landing machine by then. A carry whose answer names an
 address the run asked no carry of stops the asking, since nothing here
 reads that one back.
 
+A quest that ended is shared no longer by the machine that asks, so its
+giving ends saying so, in its answer's own word (`reason`, `ended`), and
+it is given to no machine. Its session isn't passed over: the carry is
+asked with no gift, which the machine left makes on its own word, and the
+session is read back by the list alone and counted so, since no arrival's
+file comes of a quest shared no longer. One not read on the landing
+machine stops the run at 1 as any carry not read back does. A giving that
+fails for any other reason passes its session over.
+
 ## What Bars a Release
 
 Whether the machine left may be let go is said by what stayed on it, never
@@ -140,6 +150,12 @@ between. A release is decided from that file, runs later.
   scratch is what an older harness writes, and what a session with no
   scratch to bring leaves too, so it is read as neither. A whole scratch
   is no path, and is counted apart from the paths.
+- **A quest that ended keeps no row once its session landed.** Its end
+  takes its scratch away where it ended, so none was there to stay, and a
+  row a person must end would keep the machine from a release for nothing.
+  Until the list has the session on the landing machine its own file on
+  the machine left is the only copy: one not read there is kept whole, as
+  any session not read back.
 - **A why it writes opens with a word of its own.** `stayed:` before what
   an arrival's file or this program says of a path, `not told:` where
   nothing says what stayed. A path's why is a session's words, and so can
@@ -326,7 +342,13 @@ between. A release is decided from that file, runs later.
   session leaves for a run that ended; what the node answered is said, and
   a taking back it refuses ends nothing, since the order lapses at its
   time. A node whose answer says no time spends its order by a refusal:
-  its session is asked each time round, and nothing is taken back.
+  its session is asked each time round, and nothing is taken back. The
+  program asks the `mycelium` of the machine it runs on, which may be
+  from before these words. One that ends on its own usage at `--stands`
+  is said once to take no such word, and that carry and each after it
+  are asked without it, so a refusal spends the order as the sentence
+  before says. One that takes no `--withdrawn` takes nothing back,
+  which is said.
 - **It has no more carries out than the node keeps turns for.** The node
   keeps a turn of two machines for each carry until it sees that carry's
   session, an hour at the most, as many turns as it says and an older node

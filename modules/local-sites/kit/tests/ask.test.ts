@@ -164,7 +164,7 @@ it("an act hiding what draws as nothing, turning its letters or named as the lau
     "Read\u202e It",
     "Clear It",
     "clear  it.",
-    "Read  It  Now",
+    "Clear  It  Now",
     "Answer",
     "Talk",
     "Go\u3164To",

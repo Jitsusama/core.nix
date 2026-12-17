@@ -52,6 +52,15 @@
  * rang for it, put it off or holds an answer to it; any other raising
  * counts anew. What keeps one reads its name as it stands
  * ({@link Wants.namedAs}): its want's start and its count.
+ * Such an ask brings the start its want was kept under too
+ * (`WantMore.through`), since another ask of its kind may stand
+ * before it, raised by whichever extension started first, and the
+ * want began then: until 17 December the kept ask stood under that
+ * start, and the answer that woke its session named a want nothing
+ * had. So the want takes the kept start, and each ask that stood
+ * keeps the start it was said under, the want saying it again under
+ * that start once it is the one said: an ask has one name for as
+ * long as it stands.
  * An ask its person answered that is put before them again is said a
  * start's count past the one they answered (`WantMore.past`), as a
  * later start of its session would say it: the answer they gave is
@@ -179,6 +188,14 @@ export interface WantMore {
 	 * {@link START_APART} past that count, and under no count kept.
 	 */
 	readonly past?: number;
+	/**
+	 * That it is kept and raised again through a start, `now` being
+	 * the start its want was kept under: a want of its kind that
+	 * stands, begun at another time by an ask of this process, takes
+	 * that start, and each ask that stood keeps the one it was said
+	 * under. Nothing to a want that such a raising began or moved.
+	 */
+	readonly through?: true;
 }
 
 /**
@@ -701,6 +718,11 @@ interface Raising {
 	readonly shows: boolean;
 	/** Which raising it is, among all its session's wants raised. */
 	readonly raised: number;
+	/**
+	 * The start it is said under where that is not its want's: the one
+	 * its want had before an ask kept through a start moved it.
+	 */
+	under?: string;
 }
 
 /**
@@ -716,7 +738,10 @@ interface Raising {
  * raised over a gate's approval hid the gate from him (8 December).
  */
 interface Standing {
-	readonly since: string;
+	/** When it began, or the start an ask kept through a start brought. */
+	since: string;
+	/** Whether an ask kept through a start began it or moved its start. */
+	through?: true;
 	/**
 	 * When an ask was raised over answers nobody had read: the want is
 	 * begun anew then, since a launcher knows a want by its kind and its
@@ -725,13 +750,37 @@ interface Standing {
 	 */
 	anew?: string;
 	/** When its ask first stood, where that was before this want began. */
-	readonly first?: string;
+	first?: string;
 	readonly raisings: Raising[];
 }
 
-/** When `want` began, as it is said: anew, where an ask stands over answers. */
+/**
+ * When `want` began, as it is said while `raising` is the one it
+ * says: anew, where an ask stands over answers, or under the start
+ * that raising kept.
+ */
+function beganAs(want: Standing, raising: Raising | undefined): string {
+	return want.anew ?? raising?.under ?? want.since;
+}
+
+/** When `want` began, as it is said now. */
 function beganOf(want: Standing): string {
-	return want.anew ?? want.since;
+	return beganAs(want, want.raisings.at(-1));
+}
+
+/**
+ * Have `want` begin at `since`, the start an ask kept through a start
+ * brings, each raising of it that stands keeping the start it was
+ * said under. Once for a want, and nothing to one that began then.
+ */
+function beginThrough(want: Standing, since: string): void {
+	if (want.through) return;
+	want.through = true;
+	if (want.since === since) return;
+	for (const one of want.raisings) one.under ??= want.since;
+	want.since = since;
+	// Said as earlier than the start, which it may no longer be.
+	if (firstSinceOf(want.first, since) === undefined) delete want.first;
 }
 
 /** What a standing want says now, or said before a change: a raising's. */
@@ -929,6 +978,7 @@ export function createWants(from = Date.now()): Wants {
 			raisings: [],
 		};
 		const before = saidBy(want);
+		if (more?.through) beginThrough(want, since);
 		// The topmost ask is the one an answer from away goes to.
 		const raising: Raising = {
 			said: line,
@@ -1036,7 +1086,10 @@ export function createWants(from = Date.now()): Wants {
 			if (place === undefined || standing.get(place.kind) !== place.want) {
 				return undefined;
 			}
-			return { since: beganOf(place.want), raised: place.raising.raised };
+			return {
+				since: beganAs(place.want, place.raising),
+				raised: place.raising.raised,
+			};
 		},
 		end,
 		stands: (kind) => standing.has(kind),

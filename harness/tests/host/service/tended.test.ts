@@ -73,8 +73,11 @@ function connection() {
 let stopping: boolean;
 let closed: string[];
 let journal: string[];
+/** The conversations that left for plain pi, as a move's note says. */
+let moved: Map<string, { sessionFile: string; cwd: string }>;
 function kept(...held: string[]) {
 	const tended = tenders({
+		leftForPlain: (sessionId) => moved.get(sessionId),
 		close: async (sessionId) => {
 			closed.push(sessionId);
 		},
@@ -90,6 +93,7 @@ beforeEach(() => {
 	stopping = false;
 	closed = [];
 	journal = [];
+	moved = new Map();
 });
 
 describe("a host's tenders", () => {
@@ -113,6 +117,33 @@ describe("a host's tenders", () => {
 		expect(tender.told).toEqual([{ type: "ended" }]);
 		expect(tender.ended(), "its connection is ended").toBe(true);
 		expect(closed, "nothing is left to close").toEqual([]);
+	});
+
+	it("tells the tender of a conversation that left for plain pi its log and folder, and ends its connection", async () => {
+		const { tended, roster } = kept(a, b);
+		const tender = connection();
+		const other = connection();
+		const tending = tended.bridge.tend(a, tender);
+		tended.bridge.tend(b, other);
+		moved.set(a, { sessionFile: "/logs/moved.jsonl", cwd: "/moved" });
+
+		await roster.drop(a);
+		await roster.drop(b);
+		tending.left();
+
+		expect(tender.told).toEqual([
+			{ type: "released", file: "/logs/moved.jsonl", cwd: "/moved" },
+		]);
+		expect(tender.ended(), "its connection is ended").toBe(true);
+		expect(other.told, "one that left for nothing only ended").toEqual([
+			{ type: "ended" },
+		]);
+		expect(closed, "nothing is left to close").toEqual([]);
+		expect(journal).toContainEqual(
+			expect.stringContaining(
+				`(${a}): left for plain pi, so its tender is told to become it`,
+			),
+		);
 	});
 
 	it("tells the tender its conversation became another, and tends that one", async () => {

@@ -1733,8 +1733,9 @@ among those of a looser fence. A command below a pi-spawner is told
 its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
-receptors' folder, written whole beside it and moved over it, for the
-node's account alone, one rest at a time. It is written at most once
+receptors' folder, for the node's account alone, one rest at a time:
+written whole beside it and moved over it, or what moved appended
+beside it, as below. It rests at most once
 a minute while the node runs: a saying or a gathering within a
 minute of the last rest leaves what moved yet to rest, and the first
 past the minute rests it, which the node's own saying of its cells
@@ -1742,9 +1743,18 @@ and machines brings inside a second minute where nothing else does.
 A saying that moves nothing moves only when each unit it names was
 last said, and a file that holds the same but for those times is left
 unwritten until something else moves or an hour has passed since it
-was written, so a node at rest writes it once an hour and one that
-starts again reads those times under an hour behind, against the day
-a unit is kept.
+was written whole, so a node at rest writes it whole once an hour and
+one that starts again reads those times under an hour behind, against
+the day a unit is kept.
+Past its first whole write in a run, a rest appends to `sensed.moves`
+beside it only what moved: one line holding each unit and record
+whose text moved, by its unit or its session and want, and each gone
+since the rest before. The file is written whole again at the first
+of three: once those lines pass it in size, an hour after it was last
+written whole, or as the node stops. The lines go then. A node that
+starts again reads the file and lays each line over it in turn,
+passing over a line that is torn or that was appended beside an older
+file.
 A node that stops rests it whole, whenever it last rested. So a node
 that falls over starts again from a file under two minutes behind
 what its cells were told, as where a rest failed, and one that stops

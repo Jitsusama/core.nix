@@ -317,31 +317,6 @@ fn holding<'a>(session: Known, quests: &'a [Value]) -> Result<&'a Value, String>
     }
 }
 
-/// The sessions, by id, of every quest that `quests`, the quests'
-/// records, name as another's orchestrator.
-#[must_use]
-pub fn orchestrating(quests: &[Value]) -> BTreeSet<String> {
-    let named: Vec<&str> = quests
-        .iter()
-        .filter_map(|quest| {
-            let above = quest.get("orchestrator").and_then(Value::as_str)?;
-            // A quest naming itself orchestrates no other.
-            (!address_of(quest).is_some_and(|it| it.eq_ignore_ascii_case(above))).then_some(above)
-        })
-        .collect();
-    quests
-        .iter()
-        .filter(|quest| {
-            address_of(quest)
-                .is_some_and(|it| named.iter().any(|above| above.eq_ignore_ascii_case(it)))
-        })
-        .filter_map(|quest| quest.get("sessions").and_then(Value::as_array))
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
-}
-
 /// Whether `quest`'s record attaches the session `session`.
 fn attaches(quest: &Value, session: &str) -> bool {
     quest
@@ -369,9 +344,7 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::{
-        Known, Link, Order, agreed, ended_holding, going_by, keep, orchestrating, ordered_by,
-    };
+    use super::{Known, Link, Order, agreed, ended_holding, going_by, keep, ordered_by};
 
     fn link(quest: &str, orchestrator: &str) -> Link {
         Link {
@@ -524,27 +497,6 @@ mod tests {
             json!({"id": "QEST-20261109-THREAD", "address": "THREAD", "orchestrator": "WM4KSZ",
                    "parent": "QEST-20261109-WM4KSZ", "sessions": ["s-threads"]}),
         ]
-    }
-
-    #[test]
-    fn the_sessions_of_a_quest_named_over_another_orchestrate() {
-        assert_eq!(
-            orchestrating(&quests()),
-            ["s-basin", "s-steward"].map(str::to_owned).into(),
-            "WCJQSG's and WM4KSZ's sessions, whom other quests name"
-        );
-        let mut quests = quests();
-        quests[1]["orchestrator"] = json!(null);
-        quests[2]["orchestrator"] = json!(null);
-        quests[3]["orchestrator"] = json!("wcjqsg");
-        quests[4]["orchestrator"] = json!("wm4ksz");
-        quests[5]["orchestrator"] = json!(null);
-        quests[0]["sessions"] = json!(["s-steward", 7]);
-        assert_eq!(
-            orchestrating(&quests),
-            ["s-steward"].map(str::to_owned).into(),
-            "named in any case, and never by itself alone"
-        );
     }
 
     fn known<'a>(session: &'a str, address: &'a str) -> Known<'a> {

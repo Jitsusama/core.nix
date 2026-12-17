@@ -114,8 +114,9 @@ a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once a quarter of a second has
-passed, at the next look of any of its links, which each look a second
-after their last look ended; sooner with any other change, as a
+passed, at whichever look comes first: one the link that made the
+change takes then, or one of any of its links, which each look a
+second after their last look ended; sooner with any other change, as a
 link ends, and as it
 stops. A look waits for no ledger another holds, and leaves that
 one to the next look. A node that
@@ -916,7 +917,8 @@ the worker stays given the quest only to read: no later `Holds` on
 that link says it again, and one on a link begun anew says it once
 more. So does one heard after the link found the worker given the
 quest to write, by a `Holds` of the quest heard then or at one of its
-looks, each a second after the last ended, or found it given the quest
+looks, each a second after the last ended at the most, or found it
+given the quest
 no longer, at a look, and the worker was then given it only to read
 again; a gift changed and changed back between two looks, with no
 `Holds` heard between, is not found. The sessions are told with the
@@ -1062,7 +1064,9 @@ is written or moved, and the line of a share once stopped is kept, so
 no walk comes to it again. Its log says once a link `ID is kept here
 and MAKER holds it as its own, so it is not shared from here`. A
 quest the same `Shares` names as shared with the worker is left, as
-one its maker gave it since; no other end's `known` is heeded, and an
+one its maker gave it since, and so is one carried on a machine's
+own word within six hours (below); no other end's `known` is
+heeded, and an
 end older than `known` reads a `Shares` that carries it as it reads
 any. The walk that first comes to such a quest still shares it once,
 and says so, until the maker's word is heard.
@@ -1367,7 +1371,10 @@ says which machines it gave. The mark is held to what a `Shares` is:
 a machine's mesh name, never the hearer's own nor its maker's, a
 quest's id, 32 machines a quest, in a record last kept with no fault.
 The maker's next `Shares` is kept whole over it, so a machine it
-leaves out then is taken out.
+leaves out then is taken out. A quest that ended on the machine
+made is given to no machine by its maker, so its asking keeps no
+mark: that session is carried on the machine's own word (The
+Socket, `CarryAsked`).
 
 A mark that is no word of the maker's stands in the same folder:
 `siblings/<machine>/<quest>/on-its-word`, this machine's own record
@@ -1839,8 +1846,18 @@ looks before it kept back, the log says so once a link, since
 something moved that told nothing. KNOWN WRONG: a whole look
 walks every hypha its link serves and reads each gift's mark and
 the README of each hypha kept above one, and one comes each
-minute and at each mark that moves on the machine. A look that
-does not rest walks a quest's
+minute and at each mark that moves on the machine. A link does not
+wait out its second where what moved
+is a gift to the machine at its other end: its end looks at its
+shared quests at once, and at the quest of a ledger that a word it
+heard left held back unwritten once that ledger comes due. Where a
+folder of ledgers or of
+marks is made, one of the node's links looks at once and the rest
+at their pace. Two such looks come no closer than a quarter of a
+second, and anything else that moved, a ledger too, is found at
+the look a second on. A worker's link to a worker beside it is
+woken for none of these and looks at its pace alone. A look
+that does not rest walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.
@@ -2066,7 +2083,29 @@ A change found while hearing the other end is said at the next look:
   removal is unfinished, a minute on; and after five asks the log
   says that it stays and why, and it is asked of no more. The asks
   are kept in memory alone, so a node started afresh asks of no
-  quest it stopped sharing before. Where the README that ended
+  quest it stopped sharing before.
+  A session that rests on a machine as its quest ends there is
+  still carried off it, to a worker beside it on that machine's own
+  word (A Link), and writes its handover after the end. So an ended
+  quest's `handover`, and nothing else of its scratch, crosses on
+  the link between the two machines of such a carry and on no
+  other: from the end that gave the other the quest to write, as a
+  carry's share step does, to the end that marked the handover as
+  taken from it for a carry. And for six hours from that carry's
+  mark neither machine of it stops the quest as ended, so its
+  scratch there stays and its share stands, nor ends its share of
+  the quest on the word of the machine that made it that it knows
+  the quest (`known`, above), a live quest's among them. The worker
+  landed on reads the time its mark of the other's own word says
+  (`siblings/<machine>/<quest>/on-its-word`), and the worker left
+  when its gift of the quest to write was written, where the
+  machine that made it said nothing of the machine given. Six hours
+  are past the longest a carry runs; from then the first look stops
+  an ended quest as above, and that machine's next `known` ends the
+  share. A mark that stood already as a later carry came is as old
+  as it was, so that carry is held for what is left of the six
+  hours and no longer.
+  Where the README that ended
   it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say

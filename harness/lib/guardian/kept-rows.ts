@@ -28,7 +28,7 @@
  * written by a pi and by no command a session ran.
  */
 
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
@@ -190,6 +190,25 @@ export function writeKeptRows(
 }
 
 /**
+ * Say that `session` started at `now` and found its rows as they
+ * are kept, so nothing was written: its file is dated from then, as
+ * a write would date it, since a sweep takes a file by when it was
+ * last written ({@link sweepKeptRows}) and a session that parks and
+ * wakes for a month writes none. Nothing where it keeps no file.
+ */
+export function touchKeptRows(
+	session: string,
+	now: number,
+	dir = keptRowsDir(),
+): void {
+	try {
+		utimesSync(fileOf(dir, session), now / 1000, now / 1000);
+	} catch {
+		// No file, or one that takes no date: it is swept by its last write.
+	}
+}
+
+/**
  * Give the session `to` the rows the session `from` kept, as a
  * session does whose log rolled onto a fresh one: it carries on
  * under another id, and the one it was is started no more. A row
@@ -267,11 +286,38 @@ export function keptRowOf(
 }
 
 /**
+ * A row a session other than `but` keeps of one of the acts `keys`,
+ * one the person left before one that waits on them, or nothing
+ * where no other session keeps one. An act is held by the session
+ * that raised its row, so what would do the act from another session
+ * asks here first: their answer on that row is the word for it, and
+ * a second row would ask them the same thing twice.
+ */
+export function keptElsewhere(
+	keys: readonly string[],
+	but: string | undefined,
+	dir = keptRowsDir(),
+): KeptRow | undefined {
+	const own = but === undefined ? undefined : fileOf(dir, but);
+	let waits: KeptRow | undefined;
+	for (const session of sessionsKept(dir)) {
+		if (fileOf(dir, session) === own) continue;
+		for (const row of readKeptRows(session, dir)) {
+			if (!keys.includes(row.key)) continue;
+			if (row.left) return row;
+			waits ??= row;
+		}
+	}
+	return waits;
+}
+
+/**
  * Take away each file nothing wrote to in `forMs`, but the one of
  * the session `but` names, and what a writer that died left staged:
- * a session whose rows nothing touched for that long is taken for
- * one that is gone, whose rows no start will raise. Once a day for
- * the machine, since each start of a session asks.
+ * a session whose rows nothing wrote for that long, and which has
+ * not started in it ({@link touchKeptRows}), is taken for one that
+ * is gone, whose rows no start will raise. Once a day for the
+ * machine, since each start of a session asks.
  */
 export function sweepKeptRows(
 	now: number,

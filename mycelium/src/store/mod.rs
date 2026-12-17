@@ -38,7 +38,7 @@ mod waited;
 pub use dropped::{ended_unmarked, last_linked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
-pub(crate) use marked_left::{held_left, left_by};
+pub(crate) use marked_left::{Staying, held_left};
 pub use presences::{LetGo, Presence, Reading};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
@@ -1014,13 +1014,13 @@ pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     /// node, and a session may write them.
     fn machines(&self) -> Vec<Machine>;
 
-    /// The machines [`Store::machines`] answers but the one named `but`
-    /// and each that has left by `now`, as it reads there. A node asks
-    /// this many times a second of records that outlive their machines,
-    /// so a store that keeps many judges each before it copies it out.
-    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
+    /// The machines [`Store::machines`] answers that `asked` keeps, as
+    /// each reads there. A node asks this many times a second of records
+    /// that outlive their machines, so a store that keeps many judges
+    /// each before it copies it out, and reads only those it names.
+    fn machines_staying(&self, asked: &Staying<'_>) -> Vec<Machine> {
         let mut machines = self.machines();
-        machines.retain(|one| one.name != but && !left_by(one, None, now));
+        machines.retain(|one| asked.keeps(one, None));
         machines
     }
 
