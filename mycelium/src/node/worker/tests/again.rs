@@ -267,6 +267,37 @@ fn words_that_name_no_model(id: &str) -> Vec<Value> {
     rows
 }
 
+/// A harness folder a seat names last, as a cloud machine's work
+/// tool cuts a tree of the harness (60I7EB 1db628f5).
+const HARNESS: &str = "/home/worker/.local/state/pi/agentic-harness.pi/work/trees/\
+                       worktree-github-Jitsusama-core.nix-reload/harness";
+
+/// What [`HARNESS`]'s flag may not be given after the session `id`
+/// (KP0L6A 5797b36e): said twice, with no word, with a word that is
+/// no whole path, or before pi's own words or the model's.
+fn words_that_name_no_harness_tree(id: &str) -> Vec<Value> {
+    let mut rows = vec![
+        json!(["pi", "--session", id, "--harness-tree", HARNESS, "--harness-tree", HARNESS]),
+        json!(["pi", "--session", id, "--harness-tree"]),
+        json!(["pi", "--session", id, "--harness-tree", HARNESS, "--model", "m"]),
+        json!(["pi", "--harness-tree", HARNESS, "--session", id]),
+        json!(["--harness-tree", HARNESS, "pi", "--session", id]),
+        json!(["pi", "--session", id, "--model", "--harness-tree", HARNESS]),
+    ];
+    let no_path = [
+        "harness",
+        "./harness",
+        "/a/../harness",
+        "/a//harness",
+        "/a harness",
+        "/a@b",
+        "-e",
+        "",
+    ];
+    rows.extend(no_path.map(|word| json!(["pi", "--session", id, "--harness-tree", word])));
+    rows
+}
+
 // KP0L6A (8c1a365e), #919's owed screen: any process below the hold's
 // program may ask, and the node can't hold it to the hold's own pi, so
 // on a room a fenced process named `sh -c`, or pi with an extension
@@ -287,8 +318,9 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         fs::write(&record, kept.to_string()).expect("its record is written");
         let why = "a command named for a hold is pi, --session and a session's bare id or its \
                    record's whole path, then at most the model it runs (--model, --models, \
-                   --provider, --thinking, each with one word): what the hold starts within \
-                   was chosen for that program and no other";
+                   --provider, --thinking, each with one word) and, last, --harness-tree and \
+                   a harness folder's whole path: what the hold starts within was chosen for \
+                   that program and no other";
         let id = "01a24583-8364-767f-b626-0b2e14c90f66";
         let mut rows = vec![
             json!(["sh", "-c", "id"]),
@@ -314,6 +346,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             json!(["pi", "--session", id, "--extension", "x.ts"]),
         ];
         rows.extend(words_that_name_no_model(id));
+        rows.extend(words_that_name_no_harness_tree(id));
         rows.extend(PATHS_OF_NO_RECORD.map(|word| json!(["pi", "--session", word])));
         for rest in rows {
             let mut other = client_of(&machine);
@@ -356,6 +389,29 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         let mut listing = client_of(&machine);
         let named = listing.ask(&json!({"AgainOwn": {"command": patterns}}));
         assert!(named.get("Ok").is_some(), "patterns in a list: {named}");
+        // A seat that reloads onto a tree of its harness names it last,
+        // after its model (60I7EB 6856e251), and it is written word for
+        // word, for the launcher to take.
+        let reloaded = json!([
+            "pi",
+            "--session",
+            id,
+            "--model",
+            "anthropic/claude_fable-5.2",
+            "--harness-tree",
+            HARNESS,
+        ]);
+        let mut onto = client_of(&machine);
+        let named = onto.ask(&json!({"AgainOwn": {"command": reloaded, "at_once": true}}));
+        assert_eq!(named, json!({"Ok": {"Named": {"held": "5e551011"}}}));
+        let written: Option<Value> = fs::read(held.join("5e551011.again"))
+            .ok()
+            .and_then(|body| serde_json::from_slice(&body).ok());
+        assert_eq!(written, Some(reloaded), "its harness tree as it named it, last");
+        let bare = json!(["pi", "--session", id, "--harness-tree", "/world/trees/t/harness"]);
+        let mut alone = client_of(&machine);
+        let named = alone.ask(&json!({"AgainOwn": {"command": bare}}));
+        assert!(named.get("Ok").is_some(), "a harness tree with no model: {named}");
     })
     .await
     .expect("the worker's run");
