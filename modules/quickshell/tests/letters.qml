@@ -13,6 +13,7 @@
 // the head an opened letter says above its rows: what led to it, how it
 // stands and since when, and nothing a letter doesn't have.
 import QtQuick
+import "AskChanged.js" as AskChanged
 import "Letters.js" as Letters
 
 QtObject {
@@ -168,6 +169,16 @@ QtObject {
             + "and is the one line the head keeps where it cuts",
             [under.led.split("\n").length, under.apart, under.hung, under.keeps],
             [2, [false, true], [false, false], 1]);
+        const changedTells = {
+            changedAfter: "It asks something else since your word there, {clock}." };
+        const changed = want => AskChanged.line(want, changedTells, at => `11:5${at % 10}`);
+        check(failures, "a letter whose ask was raised changed after his word says so and "
+            + "when, last and apart as an answer asked again past is; and nothing where its "
+            + "want says no such time",
+            [changed({ changedAfterHis: "1970-01-01T00:00:00.007Z" }),
+                changed({ changedAfterHis: "after his line" }), changed({}), changed(null)],
+            [[{ said: "It asks something else since your word there, 11:57.", hung: false,
+                apart: true, kept: true }], [], [], []]);
         check(failures, "an ask he has answered is none of the pile, though it's asked still",
             names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
                 { is: "c", asks: true, answered: false }])), "b c");

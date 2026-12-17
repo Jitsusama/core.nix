@@ -1014,13 +1014,28 @@ pub(crate) fn written_to(wants: &Value) -> Option<&str> {
     (wants["kind"] == "question").then_some(came)
 }
 
+/// When a word of Joel's own reached a question's session, where the
+/// session says this ask is one it raised in place of another, saying
+/// something else after that word: a line he typed there, a pick or
+/// his key (its `changedAfterHis`): a time, as text. He has reason to
+/// think the ask done, so his row says it changed (VV0WMB's ruling,
+/// 2026-12-17). Anything else under that name says nothing, and none
+/// is read on another kind, for the reason `first_since` gives: what
+/// is served here words his row.
+pub(crate) fn changed_after_his(wants: &Value) -> Option<&str> {
+    let came = wants["changedAfterHis"].as_str()?;
+    clock::ms_of(&json!(came))?;
+    (wants["kind"] == "question").then_some(came)
+}
+
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
 /// when, and since when it was first asked where that is earlier
 /// (`firstSince`, there only then); when a line of his own reached its
 /// session, until the reply settles it (`writtenTo`, there only
-/// then); the answers it offers; the parts
+/// then); when a word of his came that it was raised changed after
+/// (`changedAfterHis`, there only then); the answers it offers; the parts
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
@@ -1056,6 +1071,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     }
     if let Some(came) = written_to(wants) {
         record["writtenTo"] = json!(came);
+    }
+    if let Some(came) = changed_after_his(wants) {
+        record["changedAfterHis"] = json!(came);
     }
     if let Some(was) = was {
         record["sumWas"] = json!(was);
@@ -2113,6 +2131,72 @@ mod tests {
         assert_eq!(
             beside[0]["also"][0]["writtenTo"], came,
             "an ask beside its session's first doesn't say when his line came"
+        );
+    }
+
+    /// A question its session raises in place of one that stood, saying
+    /// something else after a line, a pick or a key of Joel's reached
+    /// it, says when that came (`changedAfterHis`, on a question
+    /// alone): he has reason to think the ask done, so his row says it
+    /// changed (VV0WMB's ruling, 2026-12-17). The record carries that
+    /// time and nothing else moves by it: who the ask is, its answers
+    /// and its ring are the raising's own.
+    #[test]
+    fn a_question_changed_after_his_word_says_when_that_came() {
+        let came = json!("2026-12-17T21:20:00.000Z");
+        let changed = json!({"kind": "question", "said": "which tide now?",
+            "since": "2026-12-17T21:23:28.000Z", "changedAfterHis": came});
+        let mut plain = changed.clone();
+        let _ = plain
+            .as_object_mut()
+            .expect("a want")
+            .remove("changedAfterHis");
+        let wants = served(&[asking("SKIFF", "running", &changed)]);
+        let as_plain = served(&[asking("SKIFF", "running", &plain)]);
+        assert_eq!(
+            (
+                wants[0].get("changedAfterHis"),
+                as_plain[0].get("changedAfterHis")
+            ),
+            (Some(&came), None),
+            "an ask changed after his word doesn't say when that came, or a plain one says one"
+        );
+        for part in ["known", "answers", "rings", "since", "said"] {
+            assert_eq!(
+                wants[0][part], as_plain[0][part],
+                "saying it changed after his word moved an ask's `{part}`"
+            );
+        }
+        let said = |at: Value, kind: &str| {
+            let mut want = changed.clone();
+            want["changedAfterHis"] = at;
+            want["kind"] = json!(kind);
+            served(&[asking("SKIFF", "running", &want)])[0]
+                .get("changedAfterHis")
+                .cloned()
+        };
+        for (at, kind, why) in [
+            (json!("after his line"), "question", "no time"),
+            (json!(true), "question", "a yes"),
+            (json!(""), "question", "nothing"),
+            (came.clone(), "approval", "on an approval"),
+        ] {
+            assert_eq!(
+                said(at, kind),
+                None,
+                "a time his word came that is {why} isn't dropped"
+            );
+        }
+        let lead = json!({"kind": "approval", "said": "Run it",
+            "since": "2026-12-17T20:50:00.000Z"});
+        let beside = served(&[asking_all(
+            "SKIFF",
+            &lead,
+            &[standing(&lead, true), standing(&changed, true)],
+        )]);
+        assert_eq!(
+            beside[0]["also"][0]["changedAfterHis"], came,
+            "an ask beside its session's first doesn't say it changed after his word"
         );
     }
 
