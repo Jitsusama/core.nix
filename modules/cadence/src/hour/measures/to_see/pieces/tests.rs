@@ -109,6 +109,7 @@ fn a_file_unlike_changes_share_makes_no_piece() {
         "home-modules.nix",
         "nixos-modules.nix",
         "darwin-modules.nix",
+        "lib-outputs.nix",
         "flake.lock",
         "modules/a/Cargo.lock",
         "docs/glossary.md",

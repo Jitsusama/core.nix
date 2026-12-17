@@ -54,13 +54,14 @@ fn a_head_may_stand_by_its_names_where_main_moved_none_of_them_nor_what_it_is_bu
             stands(&["a"], &["c", "darwin-modules.nix"]),
             stands(&["a"], &["c", "home-modules.nix"]),
             stands(&["a"], &["c", "nixos-modules.nix"]),
+            stands(&["a"], &["c", "lib-outputs.nix"]),
             stands(&["a"], &["c", "tools/merge-net/src/main.rs"]),
             stands(&[], &["b"]),
         ],
-        [false; 11],
+        [false; 12],
         "a head main moved a path of, a crate's head main moved a lock of its crate \
          under, a head under a main that moved the flake's file, its lock, a list of \
-         modules the flake reads or this \
+         modules or the `lib` outputs the flake reads or this \
          program, or a head of no file, is read as one that may stand by its names"
     );
 }
@@ -349,8 +350,9 @@ fn a_yes_that_stands_past_a_page_both_moved_names_the_page_and_what_reads_it_joi
         &|repo| below(repo, "docs/b.md"),
     );
     let built = "a Cargo.toml or Cargo.lock in a folder above";
-    let unmoved = "flake.nix, a list of modules the flake reads, flake.lock, a file of \
-                   merge-net's own. No file either moved names a path the other took away, \
+    let unmoved = "flake.nix, a list of modules or the `lib` outputs the flake reads, \
+                   flake.lock, a file of merge-net's own. No file either moved names a \
+                   path the other took away, \
                    and git merges the two with no conflict";
     let stands = "so the yes stands, said for AT, the main that was weighed; what the two \
                   make together";

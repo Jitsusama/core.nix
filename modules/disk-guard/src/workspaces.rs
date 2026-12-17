@@ -365,19 +365,17 @@ struct Session {
 
 impl Session {
     /// The record `entry` holds, with the name its file goes by, or
-    /// why it says nothing where a fault of the moment kept it from
-    /// being read, as `parks::passing` tells one. On 17 December a
-    /// guard out of open files read a parked session's marker as
-    /// none; a record it can't open so said its session, running or
-    /// parked, was nobody's, and its hypha's scratch and its trees'
-    /// builds went by age.
-    fn recorded(entry: &fs::DirEntry) -> Result<Option<Self>, String> {
+    /// the fault of the moment that kept it from being read, as
+    /// `parks::passing` tells one, where it says nothing. On 17
+    /// December a guard out of open files read a parked session's
+    /// marker as none; a record it can't open so said its session,
+    /// running or parked, was nobody's, and its hypha's scratch and
+    /// its trees' builds went by age.
+    fn recorded(entry: &fs::DirEntry) -> std::io::Result<Option<Self>> {
         let path = entry.path();
         let read = match fs::read(&path) {
             Ok(read) => read,
-            Err(error) if crate::parks::passing(&error) => {
-                return Err(format!("{}: {error}", crate::quoted(&path)));
-            }
+            Err(error) if crate::parks::passing(&error) => return Err(error),
             // One that can't be read otherwise, or holds no record, is
             // no session's: the harness writes each whole, and a
             // session that runs has one.
@@ -393,14 +391,19 @@ impl Session {
         Ok(Some(session))
     }
 
-    /// Each record among `entries`, or why the first a fault of the
-    /// moment kept from being read says nothing: whose it is nobody
-    /// can say, so a caller rules no hypha out by the rest.
-    fn all(entries: impl IntoIterator<Item = fs::DirEntry>) -> Result<Vec<Self>, String> {
+    /// Each record in the folder `sessions`, as `entries` lists it,
+    /// or why they don't read whole: an entry won't list, or a fault
+    /// of the moment keeps a record from being read. Whose that one
+    /// is nobody can say, so a caller rules no hypha out by the rest.
+    /// The why names the folder and never the record: with
+    /// descriptors short that is another at each try, and what says
+    /// it only as it changes (`survey_says::Unlisted`) said one fault
+    /// anew at each survey.
+    fn all(sessions: &Path, entries: fs::ReadDir) -> Result<Vec<Self>, String> {
         entries
-            .into_iter()
-            .filter_map(|entry| Self::recorded(&entry).transpose())
-            .collect()
+            .filter_map(|entry| entry.and_then(|entry| Self::recorded(&entry)).transpose())
+            .collect::<std::io::Result<Vec<Self>>>()
+            .map_err(|error| format!("{}: {error}", crate::quoted(sessions)))
     }
 
     /// Whether `parks` says the session is parked, by the name its
@@ -481,11 +484,13 @@ pub(crate) fn hosted(rosters: &Path) -> HashSet<String> {
 /// names a quest. From its first listing on, the guard's own note
 /// of the folder holds. A folder of sessions that is there and
 /// won't list may hold such a record, and says one was made, as does
-/// a record a fault of the moment keeps from being read.
+/// a record a fault of the moment keeps from being read: on an
+/// account that never made a hypha the guard then says, for that
+/// survey, that its folder was lost, which keeps and loses nothing.
 #[must_use]
 pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
     let recorded = |sessions: &Path| match fs::read_dir(sessions) {
-        Ok(entries) => Session::all(entries.filter_map(Result::ok)).map_or(true, |sessions| {
+        Ok(entries) => Session::all(sessions, entries).map_or(true, |sessions| {
             sessions.iter().any(|session| session.quest.is_some())
         }),
         Err(error) => error.kind() != std::io::ErrorKind::NotFound,
@@ -526,7 +531,7 @@ pub fn worked_on(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(live),
         Err(_) => return None,
     };
-    let working = Session::all(entries.filter_map(Result::ok))
+    let working = Session::all(sessions, entries)
         .ok()?
         .into_iter()
         .filter(|session| {
@@ -573,14 +578,10 @@ pub fn idle_trees(
         return Vec::new();
     }
     // A record that says nothing may be a session's on any of them.
-    let Ok(live) = lived_on(
-        entries.filter_map(Result::ok),
-        (rosters, parks),
-        boot,
-        alive,
-    ) else {
+    let Ok(recorded) = Session::all(sessions, entries) else {
         return Vec::new();
     };
+    let live = lived_on(recorded, (rosters, parks), boot, alive);
     let going: Vec<(bool, &Vec<PathBuf>)> = quests
         .read
         .iter()
@@ -604,17 +605,16 @@ pub fn idle_trees(
     found
 }
 
-/// The quests a session lives on, by the session records in `entries`,
+/// The quests a session lives on, by the session records `recorded`,
 /// the hosts' rosters and the markers of the parked, as `idle_trees`
-/// says a session lives, or why a record among them says nothing
-/// (`Session::all`).
+/// says a session lives.
 fn lived_on(
-    entries: impl IntoIterator<Item = fs::DirEntry>,
+    recorded: Vec<Session>,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
     alive: impl Fn(u32, Began) -> bool,
-) -> Result<HashSet<String>, String> {
-    let mut live: HashSet<String> = Session::all(entries)?
+) -> HashSet<String> {
+    let mut live: HashSet<String> = recorded
         .into_iter()
         .filter(|session| {
             session.rests(parks)
@@ -627,7 +627,7 @@ fn lived_on(
         .collect();
     live.extend(rosters.map_or_default(hosted));
     live.extend(parks.quests.iter().cloned());
-    Ok(live)
+    live
 }
 
 /// The trees quests still going list while a session of theirs lives,
@@ -649,17 +649,13 @@ pub fn session_trees(
     boot: &str,
     alive: impl Fn(u32, Began) -> bool,
 ) -> Worked {
-    let why =
-        |sessions: &Path, error: &std::io::Error| format!("{}: {error}", crate::quoted(sessions));
     let listed = |sessions: &Path| match fs::read_dir(sessions) {
-        Ok(entries) => entries
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| why(sessions, &error)),
+        Ok(entries) => Session::all(sessions, entries),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(why(sessions, &error)),
+        Err(error) => Err(format!("{}: {error}", crate::quoted(sessions))),
     };
-    let entries = sessions.map_or_else(|| Ok(Vec::new()), listed);
-    let (live, unlisted) = match entries.and_then(|all| lived_on(all, resting, boot, alive)) {
+    let recorded = sessions.map_or_else(|| Ok(Vec::new()), listed);
+    let (live, unlisted) = match recorded.map(|all| lived_on(all, resting, boot, alive)) {
         Ok(live) => (Some(live), None),
         Err(why) => (None, Some(why)),
     };
@@ -685,8 +681,9 @@ pub fn session_trees(
 pub struct Worked {
     /// Each once, in order.
     pub trees: Vec<PathBuf>,
-    /// Why the sessions' records wouldn't list, where they are there
-    /// and wouldn't: every quest going is then among the lived on.
+    /// Why the sessions' records wouldn't read whole, where they are
+    /// there and wouldn't: every quest going is then among the lived
+    /// on.
     pub unlisted: Option<String>,
     /// Whether a session lives on a quest that says nothing, or may:
     /// it works in trees nobody can name, a finished quest's perhaps

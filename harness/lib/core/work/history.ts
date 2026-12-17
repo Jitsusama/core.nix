@@ -121,7 +121,7 @@ interface WorktreeAsk {
 	readonly kept?: (path: string, listed: readonly string[]) => boolean;
 	/**
 	 * What each tree's status runs through, so a caller can give it a
-	 * clock of its own: one World tree took 733 s, and every other tree
+	 * clock of its own: one heavy tree took 733 s, and every other tree
 	 * waited on it. A tree whose status fails or runs out is reported
 	 * unread, never as clean. The history's own exec when absent.
 	 */

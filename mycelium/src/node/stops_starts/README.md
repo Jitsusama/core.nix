@@ -15,10 +15,12 @@ What `../stops_starts.rs` keeps in files of their own:
   say nothing is there.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
-  that it moves nothing then, that one machine is cordoned at a
-  time, which later look begins the emptying, once the machine
-  says no heavy run in hand, what the node's record says of it,
-  and when the cordon comes off.
+  that it moves nothing then, that one machine is cordoned to be
+  emptied at a time, which later look begins the emptying, once
+  the machine says no heavy run in hand, what the node's record
+  says of it, and when the cordon comes off; and that a machine
+  its watch would stop where it stands is cordoned three minutes
+  before its stop is asked.
 - `empties.rs`: how an armed node empties a machine it cordons:
   the second file of root's that says which program moves a
   machine's sessions, where they land, and how a machine emptied

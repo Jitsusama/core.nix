@@ -285,7 +285,7 @@ name.
   clocks; sessions' records that won't list, or hold one a fault of
   the moment keeps from being read, rule no quest out, so
   every quest going keeps its trees so, and the log says why they
-  won't, asking for a hand, until they list (`survey_says::Unlisted`).
+  won't read, asking for a hand, until they do (`survey_says::Unlisted`).
   A pass over a whole survey that ran out short of its room says in
   the log how many builds, with their bytes, and how many links it
   left only for a session, each time the count or the band on a disk
@@ -513,11 +513,18 @@ name.
   told less, as the harness's reading of a marker's boot leaves one
   untold. It holds the trees cut for its session; its quest is held
   only where the session's own record reads. That record, kept from
-  being read by the same fault, says nothing either: no hypha is
-  ruled out by the records that did read, so every scratch folder
-  keeps what a worked-on one keeps and no tree is idle, for that
-  survey, and the log says which record and why with the records
-  that won't list (`workspaces::Session::all`). Known and left: the
+  being read by the same fault, says nothing either, as an entry
+  the folder won't list says nothing: no hypha is ruled out by the
+  records that did read, so every scratch folder keeps what a
+  worked-on one keeps and no tree is idle, for that survey
+  (`workspaces::Session::all`). Each reader lists the folder at its
+  own moment, and only the one that names the trees lived on has
+  the log say so, by the folder and why, as of records that won't
+  list; the others keep with no line. A guard that finds no folder
+  of hyphae beside a record unread so says, for that survey, that
+  the folder was lost, on an account that never made one too. Known
+  and left: a host's roster and a broker's record the same fault
+  keeps from being read still read as holding nothing. Known and left: the
   same fault at the folder's listing reads no marker at all, so the
   guard keeps what one that read none kept. What
   a marker holds
@@ -2849,7 +2856,12 @@ name.
   that fails after a pass of any length keeps the fill, as a row
   that never failed does, and steps that fail for two hours drop
   it. Where a beat read between two of a step's failures the row
-  is dated from the later, and what the step set aside with it.
+  is dated from the later, and what the step set aside with it
+  where that beat still said the fill: one it dropped as too old
+  stays dropped. So a disk the beats go on reading through steps
+  that fail says its fill for as long as they do, as it does
+  through a pass, though the fill is as old as the last step to
+  read.
   A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
@@ -2999,7 +3011,11 @@ name.
   write from then: the step holds the status through its own
   write of it and may take it again first, and found the
   thread listed still, it warned of a write that had
-  returned. The step is looked for once, as the keepers
+  returned. Its measure of a disk says itself answered the
+  same way, before the thread waits for the status to take
+  the answer in: found out until then, a disk that had
+  answered was warned of as silent and left unmeasured by a
+  pacer's beat. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
@@ -3217,7 +3233,20 @@ name.
   open, and unmeasured still only
   where its last measure failed, a step's or a beat's, whichever
   came last: a beat's read is known by the row the beats keep,
-  where none failed since the last write. A pass is
+  where none failed since the last write. That row is the word of
+  a place, as the beats' record of what they missed is, so a
+  read either says is heeded only while the disk still answers
+  there: a disk that failed and was unmounted goes as unmeasured
+  still, whatever a beat read of the folder left behind. The
+  place is asked as the disk goes, through the one door and only
+  where a failure is open, and one that won't answer isn't known
+  to hold the disk. Known and left: a disk the beats truly read
+  after its step failed, unmounted before the watch that finds
+  it gone, goes as unmeasured still too, since the row can't
+  tell a read of the disk from one of the folder left. After a
+  step's own failure only a read that row says is newer, since a
+  step that fails short of its write leaves the beats' record
+  holding a read from before it. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
