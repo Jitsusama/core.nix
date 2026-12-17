@@ -106,6 +106,7 @@ import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
+import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
@@ -154,7 +155,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn, Run {
+export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -1365,6 +1366,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { boot: one.boot }
 			: {}),
 		...runSaid(one),
+		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }

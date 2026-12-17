@@ -74,7 +74,7 @@ export interface Carried {
  * `keeping` says how.
  */
 export function carriedBy(
-	look: Look,
+	look: Pick<Look, "kind" | "target">,
 	mayRead: (path: string) => boolean,
 	keeping: Keeping | undefined,
 ): Carried | undefined {

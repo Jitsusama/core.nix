@@ -510,7 +510,7 @@ switched() {
 ask() {
   local at bad=0 began=false begun counted=0 ending="" gap heard how last="" most put=0 rc=0 row
   local said
-  local since takes="" target=$1 twice unsent why words
+  local said_again since takes="" target=$1 twice unsent why words
   local until=$((EPOCHSECONDS + waits_for))
   subject=${target}
   [ "${refused:-}" != "${target}" ] || bad=${asks}
@@ -642,8 +642,11 @@ ask() {
   say "${said}"
   # A commit given up before, and asked for again once a person
   # removed what was kept of that, may have left a second telling's
-  # answer, which would read as this giving up's.
-  rm -f "${state}/logs/${target}.again.tell.log"
+  # answer, which would read as this giving up's. One that can't be
+  # removed is said and stays: no later look tells this giving up, so
+  # nothing may end the look between its keeping and its telling.
+  rm -f "${state}/logs/${target}.again.tell.log" ||
+    say "an earlier second answer, ${state}/logs/${target}.again.tell.log, couldn't be removed"
   tell "${target}" "${said}"
   unsent=${tell_ended}
   # Read last, with the giving up kept and told: the read may take
@@ -655,9 +658,10 @@ ask() {
   # since waited for it: so one that didn't end well is made once
   # more after that read, which is made only where a switch began and
   # a command reads the node. Not through a node the read found
-  # silent, where it would only fail again, a minute on, unless what
-  # was told of that read went through, which a silent node wouldn't
-  # have taken; and a read that couldn't be run found no node silent.
+  # silent, where it would only fail again, a minute on, unless the
+  # telling of that read ended well, which is the most a look knows
+  # of a node having taken one; and a read that couldn't be run found
+  # no node silent.
   # One stopped at its limit may have been sent, so it may be told
   # twice, which is better than not at all: the second says that it
   # is one, since whoever is told can't else tell it from another
@@ -666,8 +670,8 @@ ask() {
   # it.
   case "${answered}" in
   true) takes="the node answers" ;;
-  unread) takes="the node couldn't be read, so wasn't found silent," ;;
-  false) [ "${tell_ended}" -ne 0 ] || takes="the node took what was told of its read" ;;
+  unread) takes="the node couldn't be read, so wasn't found silent" ;;
+  false) [ "${tell_ended}" -ne 0 ] || takes="the telling of the node's read ended well" ;;
   *) ;;
   esac
   if [ "${unsent}" -ne 0 ] && [ -n "${takes}" ]; then
@@ -675,7 +679,8 @@ ask() {
     124 | 137) twice=", and may so be told twice" ;;
     *) twice="" ;;
     esac
-    say "${takes} since that telling ended ${unsent}, so it is told once more${twice}"
+    said_again="${takes}, and the giving up's first telling ended ${unsent}"
+    say "${said_again}, so it is told once more${twice}"
     tell "${target}" "told a second time, the first telling having ended ${unsent}: ${said}" again
     [ "${tell_ended}" -ne 0 ] || say "that second telling ended well; its answer is in ${tell_kept}"
   fi

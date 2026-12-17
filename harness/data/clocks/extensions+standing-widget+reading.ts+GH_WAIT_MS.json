@@ -1,0 +1,7 @@
+{
+	"name": "GH_WAIT_MS",
+	"where": "extensions/standing-widget/reading.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How long one ask of a change's host may take to say which point of a trunk a machine's build holds. It is asked after a session's own reading is said and nothing waits on it, so a host that hasn't answered by then is asked again at a later reading, and the landings it would have placed read as not known until one answers."
+}

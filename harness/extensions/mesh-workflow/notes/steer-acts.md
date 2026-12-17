@@ -141,7 +141,12 @@ In place of words ([Steer](steer.md)), a steer may carry an
   `recommended` and `allowOther`); a tabbed one says only its
   words. An answer for a want that has ended, with a value it
   doesn't offer, or with words where it takes none answers
-  nothing, and the window says so in a line. A want keeps its id
+  nothing, and the window says so in a line. The inbox reads no
+  answer a cell or the machine signed, and the session gives one
+  to no ask should it ever be handed one, since an ask takes an
+  answer as the person's: the window says it as one for a
+  question no longer asked, and its talk is said failed. A want
+  keeps its id
   as asks are raised over one another, so each ask says which
   raising it is (`raised`, a count, in `ask`), and an answer
   may name the one it read as `raised`: it is then taken only
@@ -230,7 +235,13 @@ also ask another to begin again, an `again` signed the same way
 (`echo '{"act":"again","at":"<ISO time>","from":"<its
 address>"}' | mycelium steer <address>`): the session's own
 checks decide it, and the answer goes by mesh message to the
-address that signed.
+address that signed. Two things are no asker's to choose. The
+answer says the ask's time as the harness writes one, and an
+`at` that reads as no time is taken as the moment the ask was
+read, so no answer carries words its asker wrote. And a session
+leaves for cells' asks three times an hour at most: one more is
+answered that it stays, with the time after which it would leave
+again. The person's own ask is held to no count.
 
 A run a steer ends leaves away mode on.
 A steer naming nobody is read as the person's, and the node refuses

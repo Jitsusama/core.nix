@@ -23,6 +23,7 @@ use crate::bounds::{self, Measure};
 use crate::cells::{self, Realm};
 use crate::hearing::Hearing;
 use crate::home::to_f64;
+use crate::parts::Begin;
 
 /// How often each session's presence changed on a recorded day, a
 /// minute: 103 sessions made 56 changes a minute
@@ -128,6 +129,15 @@ impl Day {
         })
     }
 
+    /// This day in one number, the same wherever the same day is
+    /// read (FNV-1a over what the result file holds of it).
+    pub fn digest(&self) -> u64 {
+        let written = self.written().to_string();
+        let mixed =
+            |digest: u64, byte: u8| (digest ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+        written.bytes().fold(0xcbf2_9ce4_8422_2325, mixed)
+    }
+
     /// How many messages `cells` cells would have at the top of the
     /// mesh's folder, at the whole day's rate.
     pub fn at_the_top(&self, cells: usize) -> usize {
@@ -199,6 +209,12 @@ impl Day {
     }
 }
 
+/// A count of milliseconds as the clock's, the most it holds where it
+/// is more.
+fn long(count: u128) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
 /// A count of the day's as a number to draw below.
 fn below(count: u32) -> usize {
     usize::try_from(count).unwrap_or(usize::MAX)
@@ -210,8 +226,9 @@ pub struct Post {
     pub hearers: u32,
     /// How far into the run it was written.
     pub at: Duration,
-    /// How long writing its file took.
-    wrote: Duration,
+    /// How long writing its file took: none where a cell held on
+    /// another part's machine wrote it.
+    wrote: Option<Duration>,
 }
 
 /// What was played to a realm.
@@ -228,16 +245,17 @@ impl Played {
         let mut wrote: Vec<f64> = self
             .posts
             .iter()
-            .map(|post| post.wrote.as_secs_f64() * 1000.0)
+            .filter_map(|post| post.wrote)
+            .map(|wrote| wrote.as_secs_f64() * 1000.0)
             .collect();
         wrote.sort_by(f64::total_cmp);
         let seconds = Duration::from_secs(hold).as_secs_f64();
         vec![
-            Measure::said("rig", "messages written", to_f64(self.posts.len()), ""),
+            Measure::said("rig", "messages written", to_f64(wrote.len()), ""),
             Measure::said(
                 "rig",
                 "messages written a second",
-                to_f64(self.posts.len()) / seconds,
+                to_f64(wrote.len()) / seconds,
                 "/s",
             ),
             Measure::said(
@@ -262,18 +280,25 @@ impl Played {
 /// presences written anew as live ones change. Each message's text
 /// opens with which it is and when it was written, counted from
 /// `start`, so the watch hearing it says how long it took.
+///
+/// Of a realm run as parts the day begins at `shared`, on every part
+/// alike: each draws the whole day from the same seed and does only
+/// what the cells it holds do, so each knows every message another
+/// part's cell writes, by the number its text opens with and by an id
+/// made from when the day set it.
 pub fn played(
     realm: &mut Realm,
     day: &Day,
     hold: Duration,
     start: Instant,
     hearing: &Hearing,
+    shared: Option<Begin>,
 ) -> io::Result<Played> {
     let mut random =
         Random::seeded(0x2545_f491_4f6c_dd1d ^ u64::try_from(realm.len()).unwrap_or(u64::MAX));
     let (hour, minute) = day.rates(realm.len());
     let changes = PRESENCE_CHANGES_A_MINUTE / 60.0 * to_f64(realm.len());
-    let begun = Instant::now();
+    let begun = shared.map_or_else(Instant::now, |shared| shared.at);
     let mut played = Played {
         posts: Vec::new(),
         presences: 0,
@@ -295,23 +320,45 @@ pub fn played(
             let busy = !realm.busy(n);
             hearing.changing(&realm.cell(n).session, busy);
             realm.changed(n, busy)?;
-            played.presences += 1;
+            played.presences += usize::from(realm.here(n));
             change_due += random.wait(changes);
             continue;
         }
         let peak = post_due.as_secs_f64() < hold.as_secs_f64() * AT_THE_PEAK;
         post_due += random.wait(if peak { minute } else { hour });
         let index = played.posts.len();
-        let (draft, from, hearers, answered) =
-            drafted(realm, day, &mut random, last.take(), index, start);
-        let (id, mut body) = mesh::written(&draft, std::process::id());
+        let (draft, from, hearers, answered) = drafted(
+            realm,
+            day,
+            &mut random,
+            last.take(),
+            index,
+            (start, shared.is_some()),
+        );
+        let (mut id, mut body) = mesh::written(&draft, std::process::id());
+        if let Some(shared) = shared {
+            // The mesh's own shape, of what every part knows alike,
+            // and the time a node holds an id to.
+            let set = shared.clock.saturating_add(long(next.as_millis()));
+            id = format!("{set}-{}-1-{index:08x}", draft.from);
+            body["id"] = json!(id);
+            let at = jiff::Timestamp::from_millisecond(i64::try_from(set).unwrap_or(i64::MAX));
+            if let Ok(at) = at {
+                body["at"] = json!(format!("{at:.3}"));
+            }
+        }
         body["hosted"] = json!(true);
         let writing = Instant::now();
-        realm.post(from, &id, &body)?;
+        let wrote = if realm.here(from) {
+            realm.post(from, &id, &body)?;
+            Some(writing.elapsed())
+        } else {
+            None
+        };
         played.posts.push(Post {
             hearers,
-            at: writing.duration_since(start),
-            wrote: writing.elapsed(),
+            at: writing.saturating_duration_since(start),
+            wrote,
         });
         last = answered.map(|(from, to)| (from, to, id));
     }
@@ -319,16 +366,19 @@ pub fn played(
 }
 
 /// The next message: who sends it, to whom, asking what, how long,
-/// which cell sends it and how many cells are to hear it as theirs. A message to one
-/// address says who sent it and who it reached, for the next to
-/// answer, as a quarter of the day's did.
+/// which cell sends it and how many cells held here are to hear it as
+/// theirs. A message to one address says who sent it and who it
+/// reached, for the next to answer, as a quarter of the day's did.
+/// Its text opens with which it is and how long after `start` it was
+/// written, `padded` to one length where every part must draw the
+/// same words after it.
 fn drafted(
     realm: &Realm,
     day: &Day,
     random: &mut Random,
     last: Option<(usize, usize, String)>,
     index: usize,
-    start: Instant,
+    (start, padded): (Instant, bool),
 ) -> (Draft, usize, u32, Option<(usize, usize)>) {
     let cells = realm.len();
     let replies = random.below(below(day.messages)) < below(day.answers);
@@ -359,9 +409,15 @@ fn drafted(
             .iter()
             .map(|&to| realm.cell(to).groups[0].clone())
             .collect();
-        (groups, u32::try_from(targets.len()).unwrap_or(u32::MAX))
+        let here = targets.iter().filter(|&&to| realm.here(to)).count();
+        (groups, u32::try_from(here).unwrap_or(u32::MAX))
     };
-    let opening = format!("{index} {} ", start.elapsed().as_nanos());
+    let written = start.elapsed().as_nanos();
+    let opening = if padded {
+        format!("{index:08} {written:018} ")
+    } else {
+        format!("{index} {written} ")
+    };
     let chars = day.text_chars(random).max(opening.len());
     let text = format!("{opening}{}", cells::words(random, chars - opening.len()));
     let answered = (!to_group && targets.len() == 1).then(|| (from, targets[0]));

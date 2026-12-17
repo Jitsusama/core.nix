@@ -915,8 +915,9 @@ areas sharing one would hide one from a reader:
   person's own machines, as the node itself holds it, is asked
   nothing; and only a machine that keeps its maker and declares
   itself a worker carries one its judge wasn't asked of.
-  `shown/README.md` says what its parts hold, a typed line and a
-  run sent on to another machine. With the
+  `shown/README.md` says what its parts hold, a typed line, a
+  run sent on to another machine and a session whose presence
+  says the person chose its realm. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
@@ -1171,7 +1172,9 @@ areas sharing one would hide one from a reader:
   and a key of 64 characters said whole, whatever bytes it takes, one
   of 65 refused, the one line of a sprout refused so saying the
   socket and why and no key; one refused for a quest that is no
-  id said in one line, a clause in place of the word it named; and
+  id said in one line, a clause in place of the word it named, as
+  is one refused for the id its quest is made under, which is none
+  or is said beside a quest that stands; and
   one refused once who asks is read said in one line too: by its
   code's clause where it says no work, comes from what is no cell,
   or names a folder that isn't here, a home folder or a forge
@@ -1910,6 +1913,11 @@ areas sharing one would hide one from a reader:
   judgement, where one of this machine's saying the same in its
   presence says neither. A node asked of a session come back says
   the holds it stood in before, as its row does.
+  `held_before/ended_by.rs` holds a starter's end asked by the hold
+  its lane began in, once the lane's session stands in another: the
+  hold it stands in now is ended for the machine that relayed the
+  lane's first start, where the node itself brought the session
+  back, and each hold that is no such one is refused in its words.
 - `boot_ended.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
@@ -1960,7 +1968,9 @@ areas sharing one would hide one from a reader:
   and a count on its line, is asked again when its doubling wait is
   over, and at once when what the machine declares changes; and a
   reason longer than a line keeps is said by its opening and a count
-  of the rest.
+  of the rest. A return tolerates the key its machine's work disk
+  lays to take no new work, where that disk alone lays it, and no
+  full disk its guard says.
 - `left_asleep.rs`: a park dated before now steered to a session
   parked this boot, its holder running and that holder's record
   saying its program runs. It is answered as put and left in the
@@ -2018,6 +2028,14 @@ areas sharing one would hide one from a reader:
   that runs a session of its own are refused, the machine first
   and what to do last, and hold nothing. `tends/worker_socket.rs`
   holds the same word said at the worker socket.
+- `persons_marks.rs`: the marks a node keeps of what the person
+  typed and steered, as its own socket and a worker socket say
+  them, each case in a part of `persons_marks/`: a line marked
+  typed only for the pi proved to own its session and told to
+  whoever asks, a steer marked where the node saw the person's
+  login ask it and told once to the session it was sent to, one
+  that crossed marked for the end of the maker's link alone, and
+  each refusal as the protocol's page says it.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
@@ -2057,6 +2075,10 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+  `held_shared/uses_said.rs` holds what a list of the sessions says
+  each held session's hold uses, as the kernel counts its scope:
+  laid on the list as it is answered, of this machine's sessions in
+  holds of their own alone, and on no session the node holds.
 - `forages_made.rs`: the cells a node makes for its forages, asked
   for again and again. They are the very cells made before while
   nothing they are made of moved. Each thing they are made of,

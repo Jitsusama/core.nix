@@ -9,7 +9,9 @@
  * some of it, found from this peer's own ties, or to a cell started
  * beside it where no other cell does and this peer may start one. The
  * cell it reached may turn it away, and it then goes on as any need
- * of this peer's does (need-sent-on.ts).
+ * of this peer's does (need-sent-on.ts), while this peer is still put
+ * as much: once its overload has passed the need goes no further
+ * ({@link overloadPassed}).
  *
  * Putting it takes no turn of the model and tells the session
  * nothing: the need is its harness's, in its name, in fixed words.
@@ -253,6 +255,44 @@ async function judge(
 	if (!owed) return { stands: true, read: true, owed };
 	const put = await putNeed(at, where, strain, now, kept, line);
 	return { stands: true, read: true, owed: !put };
+}
+
+/**
+ * What this peer was put by address in the hour before `now`, where
+ * `need` is one its own overload put and that overload has passed, as
+ * an easing reads it; nothing where the need is no strain's or the
+ * peer is still put as much. Asked as the cell a need reached turns
+ * it away: on 16 December 2026 a need two cells had turned away
+ * started a cell two hours and twenty-three minutes after it was put,
+ * forty minutes after the last of what it named, and that cell found
+ * nothing to take up. The line that says it went no further is kept
+ * as held, since no cell was asked and it is no try.
+ */
+export async function overloadPassed(
+	at: Local,
+	dir: string,
+	need: string,
+	now: number,
+): Promise<number | undefined> {
+	const keys = at.peer.addresses.map(overloadedKey);
+	const own = (await strainsKept(dir, now)).some(
+		(line) =>
+			line.moved === "putting" &&
+			line.need === need &&
+			keys.includes(line.strain),
+	);
+	if (!own) return undefined;
+	const { heard, spread } = (await heardInTheHour(at, now)).weight;
+	if (!easedFrom(spread)) return undefined;
+	await keepStrain(dir, now, {
+		at: strainTime(now),
+		strain: overloadedKey(at.peer.signature),
+		moved: "unneeded",
+		need,
+		held: true,
+		why: `the cell it reached turned it away after this cell's overload had passed (the last hour's count by address: ${heard}), so it went no further`,
+	});
+	return heard;
 }
 
 /** Why asking a cell for a need started none, in a few words. */
