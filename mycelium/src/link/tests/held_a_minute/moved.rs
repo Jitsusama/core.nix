@@ -254,3 +254,103 @@ async fn a_session_whose_carry_failed_stands_through_the_worker_it_never_left_ag
          which once that one's end of it was carried out"
     );
 }
+
+/// Lane01 stands through tern, whose node told `terns` and wren's
+/// `wrens`, and wren has spoken for it: which worker it stands
+/// through then, and the lines since the case opened that say
+/// wren's word waits on tern's end.
+async fn spoken_for_by_wren(terns: &[Value], wrens: &[Value]) -> (Option<String>, Vec<String>) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let before = crate::lines::said().len();
+    let (_tern, mut wren) = lane_through(&skiff, dir.path(), "tern").await;
+    skiff
+        .put_told_carries("tern", terns)
+        .expect("tern's carries told");
+    skiff
+        .put_told_carries("wren", wrens)
+        .expect("wren's carries told");
+    says_and_is_heard(&skiff, &mut wren.1, &[lane()], "spoken").await;
+    let waits = said_past(
+        before,
+        "wren spoke for lane01, which stands through tern, so it is held back",
+    );
+    (lane_stands_through(&skiff), waits)
+}
+
+// Only the first worker's own word of the session's carry to the
+// worker that speaks lets that one in ahead of the first's end. A
+// carry it told to another machine, one of another session, and one
+// that says no time it was ordered at, which can't be read against a
+// carry back, each leave the second worker's word waiting on the
+// first's end, as a word does where no carry was told at all.
+#[tokio::test(start_paused = true)]
+async fn a_word_waits_on_the_first_workers_end_where_it_told_no_carry_of_the_session_to_it() {
+    let mut another = went("tern", "wren", EARLIER);
+    another["session"] = json!("lane02");
+    let mut untimed = went("tern", "wren", EARLIER);
+    untimed
+        .as_object_mut()
+        .expect("a carry's line is an object")
+        .remove("at");
+    let told = [
+        ("no carry", Vec::new()),
+        ("a carry to another", vec![went("tern", "gull", EARLIER)]),
+        ("another session's carry", vec![another]),
+        ("a carry of no time", vec![untimed]),
+    ];
+    for (which, terns) in told {
+        let (through, waits) = spoken_for_by_wren(&terns, &[]).await;
+        assert_eq!(
+            (through.as_deref(), waits.len()),
+            (Some("tern"), 1),
+            "which worker the session stands through, and how often the log says the \
+             second's word waits, where the first told {which}: {waits:?}"
+        );
+    }
+}
+
+// A worker that carried the session back to the one it came from
+// told a carry newer than the one that brought it. Its word of the
+// session, said again after, is of a session that left it: the
+// older carry to it lets it in for nothing, and its word waits.
+#[tokio::test(start_paused = true)]
+async fn a_word_waits_where_the_worker_that_speaks_told_a_newer_carry_of_the_session_back() {
+    let terns = [went("tern", "wren", EARLIER)];
+    let wrens = [went("wren", "tern", LATER)];
+    let (through, waits) = spoken_for_by_wren(&terns, &wrens).await;
+    assert_eq!(
+        (through.as_deref(), waits.len()),
+        (Some("tern"), 1),
+        "which worker the session stands through, and how often the log says the word \
+         of the worker it left waits: {waits:?}"
+    );
+}
+
+// A worker's node reads its own session as ended for a moment
+// inside a carry, says so, and says the session again, before the
+// session has come up where it goes. The carry it told moves
+// nothing by itself: the end is held and taken back as any is, and
+// the session stands through the worker it is still on.
+#[tokio::test(start_paused = true)]
+async fn a_flap_before_the_second_worker_speaks_leaves_the_session_through_the_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let (mut tern, _wren) = lane_through(&skiff, dir.path(), "tern").await;
+    skiff
+        .put_told_carries("tern", &[went("tern", "wren", EARLIER)])
+        .expect("tern's carries told");
+
+    says(&mut tern.1, &[ends("lane01")]).await;
+    passes(&skiff, &mut tern.1, ENDS_AFTER / 2, "flapped").await;
+    let held = lane_stands_through(&skiff);
+    says(&mut tern.1, &[lane()]).await;
+    passes(&skiff, &mut tern.1, ENDS_AFTER + LOOK_EVERY * 3, "later").await;
+    assert_eq!(
+        (held.as_deref(), lane_stands_through(&skiff).as_deref()),
+        (Some("tern"), Some("tern")),
+        "which worker the session stood through while its end was held, and which once \
+         the time that end was held for had passed: {:?}",
+        skiff.gone()
+    );
+}
