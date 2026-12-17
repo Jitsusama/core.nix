@@ -30,12 +30,29 @@ export const MACHINE = "#machine";
 /**
  * How the groups of a hypha's work open, without their #: as they are
  * kept in what is written, which every harness and node reads, and as
- * a session may type them. Only the typed word is read as the kept
- * one, never the other way, so nothing a peer on an older harness
- * reads changes.
+ * a session types and reads them. The kept word is what crosses the
+ * wire and stands in a presence, so every harness and node routes by
+ * one word; the said word is read back as the kept one at the door.
  */
 const KEPT_HYPHA = "quest/";
 const SAID_HYPHA = "hypha/";
+
+/**
+ * A group as a session or the person reads it: a hypha's group, kept
+ * as `#quest/x`, is said `#hypha/x`, which `groupNamed` reads back as
+ * the kept one. Every other group is said as it is kept.
+ */
+export function saidGroup(group: string): string {
+	const kept = `#${KEPT_HYPHA}`;
+	return group.startsWith(kept)
+		? `#${SAID_HYPHA}${group.slice(kept.length)}`
+		: group;
+}
+
+/** Several groups as they are read, in the order given, as one list. */
+export function saidGroups(groups: readonly string[]): string {
+	return groups.map(saidGroup).join(", ");
+}
 
 /**
  * Whether the machine's group takes a message: a hold, or an answer to

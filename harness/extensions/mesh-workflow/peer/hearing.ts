@@ -51,6 +51,7 @@ import {
 	hears,
 	homeOf,
 	isJoinable,
+	saidGroup,
 } from "../../../lib/mesh/group.ts";
 import { awaitedSessions, changesOf } from "../../../lib/mesh/lease.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
@@ -959,13 +960,13 @@ export function createHearing(m: MeshState, f: Handing) {
 			if (m.peer.setAside.includes(message.invite)) {
 				return {
 					...message,
-					text: `${message.text} It joined ${message.invite} before, but set it aside: its work's groups leave no room among the ${MOST_GROUPS} a peer may be in, so it hears nothing there yet. To hear it, ${roomToBringBack(m.peer.setAside, message.invite)}.`,
+					text: `${message.text} It joined ${saidGroup(message.invite)} before, but set it aside: its work's groups leave no room among the ${MOST_GROUPS} a peer may be in, so it hears nothing there yet. To hear it, ${roomToBringBack(m.peer.setAside, message.invite)}.`,
 				};
 			}
 			if (joinRefused(m.peer.groups, message.invite) === "full") {
 				return {
 					...message,
-					text: `${message.text} It couldn't join ${message.invite}, though: it is in ${MOST_GROUPS} groups, the most a peer may be in, so ${roomToJoin(m.peer.setAside)}, then join with mesh_join.`,
+					text: `${message.text} It couldn't join ${saidGroup(message.invite)}, though: it is in ${MOST_GROUPS} groups, the most a peer may be in, so ${roomToJoin(m.peer.setAside.map(saidGroup))}, then join with mesh_join.`,
 				};
 			}
 			m.peer.join(message.invite);

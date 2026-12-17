@@ -12,7 +12,7 @@
 
 import { hosted } from "../core/session/host.ts";
 import { inOwnPidNamespace } from "../internal/process/pid-namespace.ts";
-import { ALL, hears, homeOf } from "./group.ts";
+import { ALL, hears, homeOf, saidGroups } from "./group.ts";
 import { type Omni, omniFrom } from "./omni.ts";
 
 /**
@@ -401,7 +401,7 @@ export function line(message: Message): string {
  * a sender is told of what it sent, since the text is already before it.
  */
 export function heading(message: Message): string {
-	return `${clock(message)} [${shortId(message)}] ${message.intent} from ${sender(message)} to ${message.to.join(", ")}`;
+	return `${clock(message)} [${shortId(message)}] ${message.intent} from ${sender(message)} to ${saidGroups(message.to)}`;
 }
 
 /** Who sent a message, with the realm it crossed from when it did. */
