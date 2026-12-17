@@ -45,6 +45,7 @@ import {
 	readmeFor,
 } from "../../../lib/internal/quest/workspace/above.ts";
 import { roomBefore } from "../../../lib/internal/room/layout.ts";
+import { roomWorkFolder } from "../../../lib/internal/room/place.ts";
 import { HOST_TOKEN_BEFORE } from "../../../lib/internal/sandbox/host-token-told-before.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
@@ -675,11 +676,14 @@ function launcherFactsSaid(own: ConfigLoadResult): string[] {
 
 /**
  * Where a cloud machine keeps what its sessions share, on its line:
- * its root, the bare repository that marks it and how many further
- * folders of repositories it tells. Untold, or unread for `why`, it
- * says the layout held before a config could tell one
+ * its root, the bare repository that marks it, how many further
+ * folders of repositories it tells and the opening its machines'
+ * names have. Untold, or unread for `why`, it says the layout held
+ * before a config could tell one
  * (`lib/internal/room/layout-told-before.ts`), since that is what the
- * machine then goes by.
+ * machine then goes by. Told another root on a machine the layout
+ * held before marks, it says so: no fence keeps the work folder under
+ * a root the config no longer tells.
  */
 function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
 	const label = "Where a cloud machine keeps what its sessions share";
@@ -687,10 +691,21 @@ function roomSaid(told: RoomTold | undefined, why: string | undefined): string {
 		if (count === 0) return "no further folder";
 		return count === 1 ? "1 further folder" : `${count} further folders`;
 	};
-	const where = ({ root, store, repositories }: RoomTold) =>
-		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories`;
-	if (told !== undefined) return `${label}: ${where(told)}`;
-	const before = `so as it was before a config could say, ${where(roomBefore())}`;
+	const named = (machines: string | undefined) =>
+		machines === undefined
+			? "no cloud machine known by its name"
+			: `a cloud machine known by a name that opens ${machines}`;
+	const where = ({ root, store, repositories, machines }: RoomTold) =>
+		`under ${root}, marked by ${store} there, with ${further(repositories.length)} of repositories, and ${named(machines)}`;
+	const held = roomBefore();
+	if (told !== undefined) {
+		const left =
+			told.root !== held.root && roomWorkFolder(undefined, held) !== undefined
+				? `. This machine is laid out as it was before a config could say, under ${held.root}, and no fence keeps the work folder there while the config tells another root: tell ${held.root} as the root, or move what the machine's sessions share`
+				: "";
+		return `${label}: ${where(told)}${left}`;
+	}
+	const before = `so as it was before a config could say, ${where(held)}`;
 	return why === undefined
 		? `${label}: none told, ${before}`
 		: `${label}: none read, since ${why}, ${before}`;

@@ -1,1 +1,1 @@
-{ "harness/tests/lib/internal/carry/room-takes.test.ts" = 18; }
+{ "harness/tests/lib/internal/carry/room-takes.test.ts" = 17; }

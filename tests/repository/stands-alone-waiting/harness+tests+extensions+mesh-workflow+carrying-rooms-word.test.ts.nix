@@ -1,1 +1,1 @@
-{ "harness/tests/extensions/mesh-workflow/carrying-rooms-word.test.ts" = 6; }
+{ "harness/tests/extensions/mesh-workflow/carrying-rooms-word.test.ts" = 5; }

@@ -1,1 +1,1 @@
-{ "harness/tests/scripts/gate-here.test.ts" = 3; }
+{ "harness/tests/scripts/gate-here.test.ts" = 2; }

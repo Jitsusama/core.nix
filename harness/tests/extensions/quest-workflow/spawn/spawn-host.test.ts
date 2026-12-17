@@ -37,6 +37,7 @@ import {
 import { machineRecordOf } from "../../../../lib/internal/machine/machine.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { openRecord } from "../../../../lib/internal/quest/sessions/session-registry.ts";
+import { MACHINE_DISK } from "../../../../lib/internal/room/place.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -45,6 +46,7 @@ import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import { HostClientUnloaded } from "../../../../lib/mesh/host-control.ts";
 import { fakePi, typedTo } from "../../../support/fake-pi.ts";
+import { onARoom as onARoomsDisk } from "../../../support/room-disk.ts";
 import { installTestHost } from "../../../support/session-host.ts";
 import { createEnvGuard } from "../_helpers.ts";
 
@@ -1791,7 +1793,7 @@ describe("spawn into a host", () => {
 			);
 		const label = "Where a cloud machine keeps what its sessions share";
 		const before =
-			"so as it was before a config could say, under /wharf, marked by wharf.git there, with 2 further folders of repositories";
+			"so as it was before a config could say, under /wharf, marked by wharf.git there, with 2 further folders of repositories, and a cloud machine known by a name that opens skiff-cloud-room-";
 
 		expect(await report()).toContain(`${label}: none told, ${before}\n`);
 		setSections({
@@ -1800,12 +1802,26 @@ describe("spawn into a host", () => {
 			},
 		});
 		expect(await report()).toContain(
-			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories\n`,
+			`${label}: under /atoll, marked by reef.git there, with 1 further folder of repositories, and no cloud machine known by its name\n`,
 		);
-		setSections({ workplace: { room: { root: "/atoll", store: "reef.git" } } });
+		setSections({
+			workplace: {
+				room: { root: "/atoll", store: "reef.git", machines: "tern-room-" },
+			},
+		});
 		expect(await report()).toContain(
-			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories\n`,
+			`${label}: under /atoll, marked by reef.git there, with no further folder of repositories, and a cloud machine known by a name that opens tern-room-\n`,
 		);
+		// On a machine the layout held before marks, a config that tells
+		// another root takes the fences' hold off its work folder.
+		onARoomsDisk();
+		try {
+			expect(await report()).toContain(
+				"a name that opens tern-room-. This machine is laid out as it was before a config could say, under /wharf, and no fence keeps the work folder there while the config tells another root: tell /wharf as the root, or move what the machine's sessions share\n",
+			);
+		} finally {
+			vi.mocked(MACHINE_DISK.isFolder).mockRestore();
+		}
 		setSections({ workplace: { room: { root: "atoll", store: "reef.git" } } });
 		const unread = await report();
 		expect(unread).toContain(

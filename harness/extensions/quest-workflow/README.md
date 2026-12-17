@@ -1347,12 +1347,14 @@ environment holds no key. The report says that command by its
 program and how many words follow it, never the words. `room` is
 how the place's cloud machines are laid out
 (`lib/internal/workplace/room.ts`): the root each keeps what its
-sessions share under, the bare repository there that marks one, and
-any further folders under the root whose repositories pi's git
-accepts, each of plain parts. Untold or unread, a machine goes by
+sessions share under, the bare repository there that marks one, any
+further folders under the root whose repositories pi's git accepts,
+each of plain parts, and the opening each cloud machine's name has,
+by which one is known from afar. Untold or unread, a machine goes by
 the layout the package held before a config could say
 (`lib/internal/room/layout-told-before.ts`), and the report says
-which.
+which. Told another root on a machine that layout marks, the report
+says no fence keeps the work folder there.
 
 All four are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only
