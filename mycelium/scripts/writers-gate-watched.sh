@@ -1,7 +1,9 @@
 # shellcheck shell=bash
 # The writers' gate's watch of a step of tests: how one is run in a
 # group of its own, with the folder for temporary files a link to a
-# folder, and ended where it falls silent. The gate reads it
+# folder and each test program standing as a build of the tests
+# under nix has one stand, and ended where it falls silent. The gate
+# reads it
 # from origin's main, as the gate itself is read, once it holds the
 # head, its log, the folder its steps say their words in, the bound
 # a silent step is ended at and this machine's name, and
@@ -53,6 +55,47 @@ watch() {
     return 0
   done
 }
+# The program cargo runs each test program of a step through, written
+# into the folder named, which the step's path opens with: cargo's
+# word for a runner is cut at each space, so it carries this
+# program's name and no path. A build of the crate's tests under nix
+# hands a test program the home named, which nothing can open, and
+# on Linux bars it from gaining privileges, so a case that reads its
+# home or starts a program that would gain some is red in such a
+# build and was green here. So on Linux this runs itself again under
+# `setpriv --no-new-privs`, then keeps in a line of the file
+# WRITERS_GATE_STOOD names what the kernel says bars it, takes that
+# name from what the test program is handed, and becomes the test
+# program with the home changed. With no setpriv it keeps that and
+# runs nothing. A Mac has no such bar, and the home alone changes.
+runner() {
+  mkdir -p "$1" || return 1
+  {
+    printf '#!%s\nhome=%q\n' "${BASH}" "$2"
+    cat << 'RUNNER'
+stood=${WRITERS_GATE_STOOD:?the watch of a step of tests names where this is kept}
+bar=none
+if [[ ${1-} == --barred ]]; then
+  shift
+  bar=unread
+  while read -r key value _; do
+    [[ ${key} != NoNewPrivs: ]] || bar=${value}
+  done < /proc/self/status
+elif [[ ${OSTYPE} == linux* ]]; then
+  if ! command -v setpriv > /dev/null; then
+    echo "lacks setpriv" >> "${stood}"
+    echo "writers-gate-as-built: no setpriv is on the path, so ${1##*/} is not run" >&2
+    exit 127
+  fi
+  exec setpriv --no-new-privs "$0" --barred "$@"
+fi
+unset WRITERS_GATE_STOOD
+echo "ran barred ${bar} ${1##*/}" >> "${stood}"
+export HOME=${home}
+exec "$@"
+RUNNER
+  } > "$1/writers-gate-as-built" && chmod +x "$1/writers-gate-as-built"
+}
 # One step of tests, watched, in a group of its own. A test asleep
 # for good says nothing and would hold the machine until its log was
 # read, so a step whose words stop for the bound is ended with its
@@ -65,10 +108,33 @@ watch() {
 # machine that hands its sessions a linked one. The link's name is
 # short, since a case's socket lies under it. The log says the link
 # and where it leads, so a step that ran under none is seen.
+# Each test program of the step runs through `runner` above, named to
+# cargo for each machine the crate's flake builds on: cargo and the
+# dev shell keep this machine's home, which their caches lie under.
+# The step's line in the log says how many programs ran so, and the
+# step is red by a line that opens `BUILT IS RED` where the home
+# stands on this machine, where no setpriv was found, where a
+# program ran unbarred, or where fewer ran so than said a result:
+# a cargo that took its runner by another name ran them as they were.
+# A result said after `running 0 tests` is counted as no program's:
+# rustdoc says one where the doc tests hold no test, and runs none.
 tests() {
   local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow led tmp=${TMPDIR:-/tmp}
+  local home=/homeless-shelter by=${out}/${name}.by stood=${out}/${name}.stood runs ran said
   shift 2
-  rm -f "${out}/${name}.silent" "${out}/${name}.threads"
+  rm -rf "${out}/${name}.silent" "${out}/${name}.threads" "${stood}" "${by}"
+  if [[ -e ${home} ]]; then
+    : > "${out}/${name}.out"
+    echo "BUILT IS RED: ${here} holds ${home}, the home a build of the tests under nix hands" \
+      "each test program because nothing can open it, so no test program here would stand as" \
+      "one does in such a build, and the step ${name} was not run. Take ${home} off ${here}," \
+      "or lend the run another machine, and ask this run again." >> "${L}"
+    ended=$(date -u +%T)
+    echo "${name}-rc=1 seconds=0 ended ${ended}" >> "${L}"
+    return 1
+  fi
+  runs=writers-gate-as-built
+  runner "${by}" "${home}" 2>> "${out}/said.tmp" || runs="no-runner-could-be-written-under-${name}"
   if led=$(mktemp -d "${tmp}/wgXXXX" 2>> "${out}/said.tmp") &&
     ln -s "${led}" "${led}l" 2>> "${out}/said.tmp"; then
     tmp=${led}l
@@ -79,7 +145,11 @@ tests() {
       "no link to a folder could be made under it" >> "${L}"
   fi
   set -m
-  CARGO_TARGET_DIR=${target} TMPDIR=${tmp} "$@" > "${out}/${name}.out" 2>&1 < /dev/null &
+  CARGO_TARGET_DIR=${target} TMPDIR=${tmp} PATH=${by}:${PATH} WRITERS_GATE_STOOD=${stood} \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=${runs} \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER=${runs} \
+    CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER=${runs} \
+    "$@" > "${out}/${name}.out" 2>&1 < /dev/null &
   run=$!
   watch "${name}" "${run}" > /dev/null 2>&1 &
   eye=$!
@@ -103,7 +173,44 @@ tests() {
   else
     kill -- "-${eye}" 2> /dev/null
     wait "${eye}" 2> /dev/null
+    ran=$(grep -c '^ran ' "${stood}" 2> /dev/null) || ran=${ran:-0}
+    said=$(awk '/^running / { none = ($2 == 0) }
+      /^test result:/ { if (!none) n++; none = 0 }
+      END { print n + 0 }' "${out}/${name}.out") || said=0
+    if grep -q '^lacks setpriv$' "${stood}" 2> /dev/null; then
+      echo "BUILT IS RED: the step ${name} found no setpriv on the path its test programs are" \
+        "run with, so none could be barred from gaining privileges, as a build of the tests" \
+        "under nix bars each, and those were not run. The crate's dev shell on main holds" \
+        "util-linux, which has it: make the head again on main, or lay util-linux on ${here}," \
+        "and ask this run again." >> "${L}"
+      code=1
+    elif [[ ${OSTYPE} == linux* ]] && grep -v '^ran barred 1 ' "${stood}" > /dev/null 2>&1; then
+      echo "BUILT IS RED: a test program of the step ${name} ran under setpriv --no-new-privs" \
+        "and the kernel said it was not barred from gaining privileges, as a build of the" \
+        "tests under nix bars each, so a case green here judges nothing of such a build. What" \
+        "each program stood as is kept in ${stood}: say it, with that file, to whoever keeps" \
+        "main's merge rules." >> "${L}"
+      code=1
+    elif ((ran < said)); then
+      echo "BUILT IS RED: ${said} test programs of the step ${name} said a result and ${ran}" \
+        "of them ran through the runner the step named to cargo, so the rest ran with this" \
+        "machine's home and unbarred, where a build of the tests under nix hands each a home" \
+        "nothing can open: cargo here builds for a machine the watch names no runner for, or" \
+        "takes its runner from elsewhere. \`cargo -vV\` in the crate's dev shell says the" \
+        "machine as \`host\`: say it, with ${stood}, to whoever keeps main's merge" \
+        "rules." >> "${L}"
+      code=1
+    elif [[ ${OSTYPE} == linux* ]]; then
+      echo "test programs the step ${name} ran as a build of the tests under nix runs one," \
+        "with the home ${home}, which nothing can open, and barred from gaining privileges:" \
+        "${ran}" >> "${L}"
+    else
+      echo "test programs the step ${name} ran with the home ${home}, which nothing can open," \
+        "as a build of the tests under nix hands one, and barred from nothing, as a machine" \
+        "that is no Linux bars none: ${ran}" >> "${L}"
+    fi
   fi
+  rm -rf "${by}"
   [[ -z ${led} ]] || rm -rf "${led}" "${led}l"
   ended=$(date -u +%T)
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
