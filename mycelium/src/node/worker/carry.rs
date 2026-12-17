@@ -187,7 +187,7 @@ impl Holdings {
     /// or as it took up again, by its own mark, a presence it kept
     /// for a hold while that was parked (`stands.rs`). None where no
     /// connection holds it, or that process ran in no hold.
-    fn presented_in(&self, session: &str) -> Option<String> {
+    pub(super) fn presented_in(&self, session: &str) -> Option<String> {
         let held = self.lock();
         let mut holds = held
             .connections

@@ -9,9 +9,11 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { claimLease } from "../../extensions/spend-workflow/keeper.ts";
 import { SHED_NAME, shedHere } from "../../extensions/spend-workflow/shed.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
 import {
+	nightEndsWith,
 	shedAgreeing,
 	shedArguments,
 	sumsApart,
@@ -80,6 +82,51 @@ describe("shedding the ledger with no session", () => {
 			agree: true,
 		});
 		expect(shedArguments(["--dir"])).toEqual({ stray: "--dir" });
+	});
+
+	it("takes a night's run with no cap and no sums, its minutes only where told", () => {
+		expect(shedArguments(["--night"])).toEqual({ night: true });
+		expect(
+			shedArguments(["--night", "--minutes", "30", "--dir", "/copy"]),
+		).toEqual({ night: true, minutes: 30, dir: "/copy" });
+		expect(shedArguments(["--night", "--cap", "5000"])).toEqual({
+			stray: "--cap",
+		});
+		expect(shedArguments(["--night", "--agree"])).toEqual({
+			stray: "--agree",
+		});
+		expect(shedArguments(["--night", "--shrink"])).toEqual({
+			stray: "--shrink",
+		});
+	});
+
+	it("ends a night's run 3 only where it began and the ledger is as it was", () => {
+		const gives = {
+			bytes: 0,
+			free: 0,
+			rows: { tool_calls: 0, inner_calls: 0, dropped_calls: 0, turns: 0 },
+		};
+		const ran = (settled: Parameters<typeof nightEndsWith>[0]) =>
+			nightEndsWith(settled);
+
+		expect(ran({ kind: "none" })).toBe(0);
+		expect(
+			ran({ kind: "tried", at: "2026-01-01T00:00:00.000Z", failed: 1 }),
+		).toBe(0);
+		expect(ran({ kind: "small", gives })).toBe(0);
+		expect(ran({ kind: "over", gives, capBytes: 1, needs: 2 })).toBe(0);
+		// A pass held the lease: nothing was written, and no try spent.
+		expect(
+			ran({ kind: "ran", gives, capBytes: 1, settled: { kind: "held" } }),
+		).toBe(0);
+		expect(
+			ran({
+				kind: "ran",
+				gives,
+				capBytes: 1,
+				settled: { kind: "refused", why: "No room." },
+			}),
+		).toBe(3);
 	});
 });
 
@@ -154,6 +201,19 @@ describe("a shedding whose sums are read before and after", () => {
 			["dropped_calls", 0],
 			["turns", 240],
 		]);
+	});
+
+	it("reads each side as the ledger stands where a pass held the lease, and says nothing came apart", async () => {
+		await unevenTurns();
+		const release = claimLease(dir, Date.now());
+
+		const shed = await shedAgreeing(UNDER_CAP, dir);
+		release?.();
+
+		expect(shed.settled).toEqual({ kind: "held" });
+		expect(shed.apart).toEqual([]);
+		expect(shed.old[0]).toEqual(shed.old[1]);
+		expect(shed.old[0]).toMatchObject({ tool_calls: 2, turns: 240 });
 	});
 
 	it("says each sum that came apart by a cent or a turn, and none closer", () => {

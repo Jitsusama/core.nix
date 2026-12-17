@@ -34,6 +34,20 @@ pub(super) fn seed_of(command: &[String]) -> Option<Value> {
     Some(serde_json::from_str(seed).expect("a seed is JSON"))
 }
 
+/// The words of `command` with the `id` its seed says taken out of
+/// that seed, since each sprout mints its own.
+pub(super) fn less_its_id(command: &[String]) -> Vec<String> {
+    let unminted = |word: &String| {
+        let Some(seed) = word.strip_prefix(SEED) else {
+            return word.clone();
+        };
+        let mut seed: Value = serde_json::from_str(seed).expect("a seed is JSON");
+        seed.as_object_mut().expect("an object").remove("id");
+        format!("{SEED}{seed}")
+    };
+    command.iter().map(unminted).collect()
+}
+
 /// The first words `command`, a sprout's own, tells its session.
 fn first_of(command: &[String]) -> &str {
     (command.iter())
@@ -66,13 +80,12 @@ fn left_out(why: &str) -> String {
     format!("4UHC5Q in 5e551011 sprouts a lane naming an id for its hypha: {why}")
 }
 
-// The harness takes the id from a seed alone, and a worker's lane
-// carried none: its session was told its first words and hashed them.
-// A lane that names the id carries the seed a sprout at the node's own
-// socket naming its asker does, of the first shape, with the cell that
-// asked as the one it came from where the sprout names no other, and
-// nothing else of its start moves: the same first words, fence, folder
-// and count, and no such key on the start.
+// The harness takes the id from a seed alone. A lane that names the
+// id carries the seed a sprout at the node's own socket naming its
+// asker does, of the first shape, with the cell that asked as the one
+// it came from where the sprout names no other, the id laid in it, and
+// nothing else of its start moves from the lane naming none: the same
+// first words, fence, folder and count, and no such key on the start.
 #[tokio::test]
 async fn a_lane_beside_that_names_the_id_for_its_quest_is_handed_it_in_a_seed_and_nowhere_else() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -96,10 +109,11 @@ async fn a_lane_beside_that_names_the_id_for_its_quest_is_handed_it_in_a_seed_an
         panic!("tern is asked four starts: {starts:?}");
     };
 
+    let unnamed = seed_of(&plain.command).expect("a lane naming no id is handed a seed");
     assert_eq!(
-        seed_of(&plain.command),
+        unnamed.get("quest_as"),
         None,
-        "a lane naming no id is handed no seed, as ever"
+        "a lane naming no id is handed a seed that names none: {unnamed}"
     );
     let seed = seed_of(&named.command).expect("a lane naming the id is handed a seed");
     let id = seed["id"].clone();
@@ -129,14 +143,14 @@ async fn a_lane_beside_that_names_the_id_for_its_quest_is_handed_it_in_a_seed_an
     );
     let hashed = |start: &Start| start.asked.as_ref().and_then(|asked| asked.words.clone());
     assert_eq!(
-        hashed(plain),
-        Some(crate::sprout::hash_of(first_of(&plain.command), "")),
-        "a lane handed no seed is counted by its first words, as ever"
-    );
-    assert_eq!(
         hashed(named),
         Some(crate::sprout::hash_of("tidy the rows", "")),
         "one handed a seed is counted by that seed's words and link, as its session hashes it"
+    );
+    assert_eq!(
+        hashed(plain),
+        hashed(named),
+        "which the id is no part of, so the lane naming none is counted alike"
     );
     let less_its_seed = |start: &Start| {
         let mut start = start.clone();
@@ -174,13 +188,12 @@ async fn a_lane_beside_that_names_the_id_for_its_quest_is_handed_it_in_a_seed_an
     assert!(!given.exists(), "nothing was started on skiff");
 }
 
-// Below its asker's hold a lane was a bare pi told its first words,
-// which hands its session nothing else. One that names the id runs a
-// sprout's own command there too, the seed in it, within the launcher
-// of the fence its hold sprouts in, as the lane naming none does; one
-// asked for with no repository is told so in its seed as in its first
-// words, since a harness handed a seed writes its session's first
-// words from the seed alone.
+// Below its asker's hold a lane that names the id runs a sprout's own
+// command, the id in its seed, within the launcher of the fence its
+// hold sprouts in, as the lane naming none does; one asked for with no
+// repository is told so in its seed as in its first words, since a
+// harness handed a seed writes its session's first words from the
+// seed alone.
 #[tokio::test]
 async fn a_lane_below_its_hold_that_names_the_id_runs_a_sprouts_own_command_with_its_seed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -189,13 +202,13 @@ async fn a_lane_below_its_hold_that_names_the_id_runs_a_sprouts_own_command_with
     sprouts(&skiff, json!({"words": words}))
         .await
         .expect("a lane naming no id begins below its hold");
-    let ran = fs::read_to_string(&given).expect("the holder was started");
-    let plain = (ran.lines().rfind(|word| word.starts_with("The cell ")))
-        .expect("its first words")
-        .to_owned();
-    assert!(
-        !ran.contains(SEED) && !ran.lines().any(|word| word == "sprout"),
-        "a lane naming no id is a bare pi handed no seed, as ever: {ran}"
+    let unnamed = sprouts_own(&given);
+    let plain = first_of(&unnamed).to_owned();
+    let seed = seed_of(&unnamed).expect("a lane naming no id is handed a seed");
+    assert_eq!(
+        seed.get("quest_as"),
+        None,
+        "a lane naming no id is handed a seed that names none: {seed}"
     );
     let fenced = fenced_by(&given);
 

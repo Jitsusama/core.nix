@@ -25,6 +25,7 @@ mod history;
 mod journal;
 mod managers;
 mod own;
+mod sealed;
 mod steered;
 mod walked;
 mod watch;
@@ -111,6 +112,14 @@ fn saying(bash: &Path) -> Vec<String> {
         "-c".to_owned(),
         "printf 'got %s\\n' \"$GIVEN\"".to_owned(),
     ]
+}
+
+/// The names of the facts a row's drawer says, with what each says.
+fn facts(row: &Value) -> std::collections::BTreeMap<&str, &Value> {
+    let said = row["drawer"]["facts"].as_array().unwrap();
+    said.iter()
+        .map(|fact| (fact["name"].as_str().unwrap(), &fact["said"]))
+        .collect()
 }
 
 /// The row of an ask, once a watch of rows is told of it.

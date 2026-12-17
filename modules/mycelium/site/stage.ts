@@ -3,51 +3,44 @@
 // are named, and an opened cell's outline hung beside it with a thread to
 // its name. A reading touches only the marks that changed, each keyed by
 // its cell, so nothing under the reader moves unless something of it did.
-// What is drawn where is scene.ts's; this writes it.
+// A web of more marks than the page can keep an element each for is
+// painted on the canvas instead, its marks with its lines (painted.ts),
+// and only the mark the keys hold is an element. What is drawn where is
+// scene.ts's; this writes it.
 
 import { SQUARE_SIDE, wornOf } from "./buds.ts";
+import { type DotInks, ringOf } from "./dots.ts";
+import { Labels } from "./labels.ts";
 import type { Box, Frame } from "./layout.ts";
 import type { Box as Plate } from "./lines.ts";
+import { made } from "./made.ts";
 import { openedOf } from "./opened.ts";
+import { markAt } from "./page.ts";
 import { type Inks, type Painting, paint, said } from "./paint.ts";
+import { Painted } from "./painted.ts";
+import { hitOf, pointedAt } from "./pointed.ts";
 import { hung } from "./rows.ts";
-import type { Named } from "./said.ts";
-import {
-  type Asked,
-  type Came,
-  type Lines,
-  linesOf,
-  type Scene,
-  type Shown,
-  saidOf,
-  shownOf,
-  walkedOf,
-} from "./scene.ts";
-import { clearings, type Hung, hangOf, leaderOf, roomOf, stacked } from "./view.ts";
+import { linesOf, type Scene, type Shown, shownOf, walkedOf } from "./scene.ts";
+import { clearings, type Hung, hangOf, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
 import { RING_LENGTH } from "./web.ts";
 import { described } from "./words.ts";
 import { clearedAt } from "./zoom.ts";
 
-const SVG = "http://www.w3.org/2000/svg";
-
-/** The sprig that marks where the keys are, as the home draws it, 22 by 14. */
-const SPRIG =
-  '<path d="M1 7h12" stroke-width="1.6" stroke-linecap="round" fill="none"/>' +
-  '<path d="M13 7c2-4 5-6 8-6-1 4-4 6-8 6zM13 7c2 4 5 6 8 6-1-4-4-6-8-6z" stroke="none"/>';
-
 /** How far over the foot's line an opened cell's outline ends at the lowest, in px. */
 const FOOT_GAP = 12;
 
-/**
- * How wide the hair from a mark to a name stood off it is drawn, in px, and how wide the
- * ground's colour is drawn under it, so a hair is told from the web's lines it crosses.
- */
-const HAIR = 0.75;
-const HAIR_GROUND = 4.75;
-
 /** What the map is called, to a screen reader, once it holds a mark. */
 const MAP_NAME = "Your cells, each set where its talk puts it";
+
+/**
+ * How many marks the map keeps an element each for: past it they are
+ * painted (painted.ts). A day's 250 marks and a fleet's 131 are elements,
+ * as they were drawn when Joel said yes to the map; at a thousand, which
+ * he plans to keep, a key already took twice the 50 ms it may, most of it
+ * the browser's own work on the elements.
+ */
+const ELEMENTS = 400;
 
 /** The parts of the page the map is drawn in. */
 interface Parts {
@@ -60,18 +53,22 @@ interface Parts {
   readonly hung: HTMLElement;
   /** An element set in each of the lines' inks, which the canvas reads its colours off. */
   readonly inks: Readonly<Record<keyof Inks, HTMLElement>>;
+  /** And one in each of the marks', for a web whose marks are painted. */
+  readonly dotInks: Readonly<Record<keyof DotInks, HTMLElement>>;
 }
 
 /** A canvas that says where its lines run, as the web-design skill's map probe asks one to. */
 type SaysLines = HTMLCanvasElement & { lines?: () => { x: number; y: number }[][] };
 
-/** An element of the drawing, made with `attributes`. */
-function made(tag: string, attributes: Readonly<Record<string, string | number>>): SVGElement {
-  const element = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    element.setAttribute(name, String(value));
-  }
-  return element;
+/**
+ * The inks the stylesheet gives, each read as the colour an element set in
+ * it resolves to, so the canvas follows the look.
+ */
+function inksOf<Ink extends string>(set: Readonly<Record<Ink, HTMLElement>>): Record<Ink, string> {
+  const read = Object.entries<HTMLElement>(set).map(
+    ([ink, element]) => [ink, getComputedStyle(element).color] as const,
+  );
+  return Object.fromEntries(read) as Record<Ink, string>;
 }
 
 /** The id a mark's element goes by, which the map names as where the keys are. */
@@ -88,11 +85,7 @@ function ringsOf(phone: boolean): { readonly state: number; readonly here: numbe
 class Stage {
   readonly #parts: Parts;
   readonly #marks = new Map<string, SVGGElement>();
-  readonly #widths = new Map<string, number>();
-  /** The spot each standing name took, so it keeps it from one drawing to the next. */
-  #kept = new Map<string, number>();
-  /** The quiet names of a closer view as last drawn, which come closer with him. */
-  #came: Came | undefined;
+  readonly #labels: Labels;
   #order = "";
   #painting: Painting = {
     strokes: [],
@@ -104,12 +97,43 @@ class Stage {
   #walked: readonly Reached[] = [];
   /** The ground as last cleared under the marks, so its mask is written only as it changes. */
   #cleared = "";
+  /** The web as it is painted where its marks are too many to be elements, and whether they are. */
+  readonly #painted: Painted;
+  #paints: boolean;
+  /** Where the glide under way goes, once its first drawing was asked for. */
+  #toward: View | undefined;
+  /** What is told once a drawing left unfinished is whole. */
+  #whole: () => void = () => undefined;
+  /** What answers which mark a point is on, made the first time a drawing is asked. */
+  #pointed: ((x: number, y: number) => string | undefined) | undefined;
 
   /** Draws in `parts`, and has the canvas say its lines to whoever asks. */
   constructor(parts: Parts) {
     this.#parts = parts;
     const canvas: SaysLines = parts.canvas;
     canvas.lines = () => said(parts.canvas, this.#painting);
+    this.#painted = new Painted(parts.canvas, () => this.#whole());
+    this.#paints = false;
+    this.#labels = new Labels(parts.names, parts.measure);
+  }
+
+  /** Tells `whole` each time a drawing that `draw` answered was unfinished has been finished. */
+  whenWhole(whole: () => void): void {
+    this.#whole = whole;
+  }
+
+  /**
+   * The cell whose mark `event` is on: the element it landed on, and where
+   * the marks are painted the mark under the pointer, the topmost of them.
+   */
+  markAt(event: Event): string | undefined {
+    const on = markAt(event.target);
+    if (on !== undefined || !this.#paints || !(event instanceof MouseEvent)) {
+      return on;
+    }
+    const box = this.#parts.canvas.getBoundingClientRect();
+    this.#pointed ??= pointedAt(this.#shown.values());
+    return this.#pointed(event.clientX - box.left, event.clientY - box.top);
   }
 
   /** The marks as last drawn, by id: where each falls on screen. */
@@ -127,13 +151,32 @@ class Stage {
 
   /** Forgets how wide each name draws, as when the faces arrive and words change width. */
   forgetWidths(): void {
-    this.#widths.clear();
+    this.#labels.forgetWidths();
   }
 
-  /** Draws `scene` whole: its marks, its lines, its names and what is open. */
-  draw(scene: Scene): void {
+  /**
+   * Draws `scene`: its marks, its lines, its names and what is open.
+   * Answers whether it is drawn whole; a painted web may not be, and is
+   * then finished a slice a frame (painted.ts), which `whenWhole` is told of.
+   */
+  draw(scene: Scene): boolean {
+    const toward = scene.settled ? undefined : scene.glide?.to;
+    const begins = toward !== undefined && toward !== this.#toward;
+    this.#toward = toward;
+    // A glide draws its first frame as it is asked for, in the key's own turn, and its
+    // second before the screen is next painted. Only that one is seen, and of a painted
+    // web a drawing is a walk of every mark, so the first is left undrawn.
+    if (begins && this.#paints) {
+      return false;
+    }
     const shown = shownOf(scene);
     this.#shown = shown;
+    this.#pointed = undefined;
+    const paints = shown.size > ELEMENTS;
+    if (this.#paints && !paints) {
+      this.#painted.forget();
+    }
+    this.#paints = paints;
     // Where the outline hangs comes first, since a mark under it is one the keys pass by.
     const hang = this.#hang(scene);
     // The ground clears under an opened cell's outline and the head, and in a closer view
@@ -142,24 +185,42 @@ class Stage {
     const cleared = hang === null ? clearedAt(frame, scene.view) : clearings(frame, hang);
     this.#walked = walkedOf(scene, shown, cleared);
     this.#drawMarks(scene, shown);
-    const lines = linesOf(scene, shown);
-    const named = scene.settled ? this.#drawNames(scene, { shown, lines, hang }) : [];
+    // A painted web mid-glide asks for its lit lines alone, never for every line weighed.
+    const lines = scene.settled || !paints ? linesOf(scene, shown) : undefined;
+    const named =
+      scene.settled && lines !== undefined ? this.#labels.draw(scene, { shown, lines, hang }) : [];
     if (!scene.settled) {
-      this.#parts.names.replaceChildren();
+      this.#labels.clear();
     }
-    this.#painting = {
-      strokes: lines.strokes,
-      rings: lines.rings,
-      plates: named.map(({ box }): Plate => [box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0]),
-      clearings: cleared,
-      inks: this.#inks(),
-    };
-    const took = paint(this.#parts.canvas, this.#painting);
-    this.#parts.canvas.dataset["strokes"] = String(lines.strokes.length);
-    this.#parts.canvas.dataset["rings"] = String(lines.rings.length);
-    this.#parts.canvas.dataset["paintMs"] = took.toFixed(1);
-    this.#clear(frame, cleared);
-    this.#drawOpened(scene, shown, hang);
+    const plates = named.map(
+      ({ box }): Plate => [box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0],
+    );
+    const inks: Inks = inksOf(this.#parts.inks);
+    if (lines !== undefined) {
+      const { strokes, rings, barbs } = lines;
+      this.#painting = { strokes, rings, barbs, plates, clearings: cleared, inks };
+      this.#parts.canvas.dataset["strokes"] = String(strokes.length);
+      this.#parts.canvas.dataset["rings"] = String(rings.length);
+      this.#parts.canvas.dataset["barbs"] = String(barbs.length);
+    }
+    const began = performance.now();
+    let whole = true;
+    if (paints) {
+      const dotInks: DotInks = inksOf(this.#parts.dotInks);
+      const rings = ringsOf(frame.phone);
+      const [out, furthest] = [rings.state, Math.max(rings.state, rings.here)];
+      const marks = { dotInks, out, furthest };
+      whole = this.#painted.draw({ scene, shown, plates, clearings: cleared, inks, ...marks });
+    } else {
+      paint(this.#parts.canvas, this.#painting);
+    }
+    this.#parts.canvas.dataset["paintMs"] = (performance.now() - began).toFixed(1);
+    // Painted, the marks are cleared on the canvas with the lines: the one element left is
+    // the mark the keys hold, and a soft mask over it is a blur the browser makes again in
+    // each frame it moves.
+    this.#clear(frame, paints ? [] : cleared);
+    this.#labels.thread(scene, shown, hang);
+    return whole;
   }
 
   /**
@@ -169,8 +230,10 @@ class Stage {
    */
   #hang(scene: Scene): Hung | null {
     const { hung: panel } = this.#parts;
-    const opened = scene.open === null ? undefined : openedOf(scene.web, scene.open);
-    if (opened === undefined || !scene.settled || !this.#shown.has(scene.open ?? "")) {
+    // Read only at rest: a glide's frames hang nothing, and reading it is a walk of the web.
+    const shut = scene.open === null || !scene.settled || !this.#shown.has(scene.open);
+    const opened = shut || scene.open === null ? undefined : openedOf(scene.web, scene.open);
+    if (opened === undefined) {
       panel.hidden = true;
       return null;
     }
@@ -211,22 +274,16 @@ class Stage {
   }
 
   /**
-   * The inks the stylesheet gives the lines, each read as the colour an
-   * element set in it resolves to, so the canvas follows the look.
+   * Writes each mark where it falls, making those that came and dropping
+   * those that went. Of a painted web only the mark the keys hold is
+   * written, and only its rings: it is what a screen reader is told the
+   * keys are on, and its ring is the map's focus.
    */
-  #inks(): Inks {
-    const { talk, tint, gold, wait } = this.#parts.inks;
-    return {
-      talk: getComputedStyle(talk).color,
-      tint: getComputedStyle(tint).color,
-      gold: getComputedStyle(gold).color,
-      wait: getComputedStyle(wait).color,
-    };
-  }
-
-  /** Writes each mark where it falls, making those that came and dropping those that went. */
-  #drawMarks(scene: Scene, shown: ReadonlyMap<string, Shown>): void {
+  #drawMarks(scene: Scene, every: ReadonlyMap<string, Shown>): void {
     const { cells, map } = this.#parts;
+    const held = scene.cursor === null ? undefined : every.get(scene.cursor);
+    const kept = held === undefined ? [] : [[held.mark.id, held] as const];
+    const shown: ReadonlyMap<string, Shown> = this.#paints ? new Map(kept) : every;
     for (const [id, element] of this.#marks) {
       if (!shown.has(id)) {
         element.remove();
@@ -237,7 +294,9 @@ class Stage {
     // What holds a mark, to the web-design skill's walk: an opened cell holds those of its
     // own the arrows reach, the ones in sight.
     const reached = new Set(
-      this.#walked.filter((each) => each.unseen !== true).map((each) => each.id),
+      this.#walked
+        .filter((each) => each.unseen !== true && shown.has(each.id))
+        .map((each) => each.id),
     );
     for (const [id, each] of shown) {
       let element = this.#marks.get(id);
@@ -254,6 +313,7 @@ class Stage {
         here: id === scene.cursor,
         within: scene.open !== null && reached.has(id) ? `c:${scene.open}` : null,
         rings,
+        of: this.#paints ? every.size : null,
       });
     }
     // The smallest first, so a busy mark is never hidden under a small one.
@@ -264,9 +324,10 @@ class Stage {
       cells.replaceChildren(...sorted.flatMap((each) => this.#marks.get(each.mark.id) ?? []));
     }
     // A list with nothing in it is read out as a broken control, so the map is one,
-    // and takes the keys, only once it holds a mark.
-    if (shown.size > 0) {
-      map.setAttribute("role", "listbox");
+    // and takes the keys, only once it holds a mark; painted, with no mark held, it is
+    // a group that takes them.
+    if (every.size > 0) {
+      map.setAttribute("role", shown.size > 0 ? "listbox" : "group");
       map.setAttribute("aria-label", MAP_NAME);
       map.tabIndex = 0;
     } else {
@@ -295,21 +356,24 @@ class Stage {
       readonly here: boolean;
       readonly within: string | null;
       readonly rings: { state: number; here: number };
+      /** Of a painted web: how many marks it holds, of which this is the one written. */
+      readonly of: number | null;
     },
   ): void {
-    const standing = mark.cell?.standing;
-    const asks = standing === "asks" && mark.cell?.receptor === false;
-    const stuck = standing === "stuck";
+    const painted = at.of !== null;
+    const state = painted ? "" : ringOf(mark);
+    const [asks, stuck] = [state === "asks", state === "stuck"];
     // A receptor's square is made at its size, which no view changes: only a window that
     // becomes a phone's, or a desk's again, where it is made anew.
     const square = mark.drawn === "receptor" ? r : "";
     const capped = mark.landed !== undefined;
-    const key = [mark.drawn, square, asks, stuck, at.here, capped, mark.budded].join(" ");
-    // A cap and a bud stand clear of every ring a mark may wear.
-    const worn = wornOf(mark, r, Math.max(at.rings.state, at.rings.here));
+    const key = [mark.drawn, square, asks, stuck, at.here, capped, mark.budded, painted].join(" ");
+    // A cap and a bud stand clear of every ring a mark may wear; painted, they are on the
+    // canvas with the mark's shape.
+    const worn = painted ? [] : wornOf(mark, r, Math.max(at.rings.state, at.rings.here));
     // How far out each part of a mark stands, by the class it is drawn in.
     const out: Readonly<Record<string, number>> = {
-      hit: Math.max(r + 4, 9),
+      hit: hitOf(r),
       cell: r,
       "asks-ring": r + at.rings.state,
       "stuck-ring": r + at.rings.state,
@@ -327,6 +391,11 @@ class Stage {
       element.removeAttribute("data-within");
     } else {
       element.dataset["within"] = at.within;
+    }
+    if (at.of === null) {
+      element.removeAttribute("aria-setsize");
+    } else {
+      element.setAttribute("aria-setsize", String(at.of));
     }
     const size = r.toFixed(2);
     if (element.dataset["drawn"] === key) {
@@ -360,7 +429,8 @@ class Stage {
           })
         : made("circle", { class: `cell ${mark.drawn}`, r, ...cut });
     const ring = (name: string): SVGElement => made("circle", { class: name, r: out[name] ?? r });
-    const parts = [ring("hit"), shape];
+    // Painted, its shape is on the canvas with its ring for needing him or being stuck.
+    const parts = painted ? [ring("hit")] : [ring("hit"), shape];
     if (asks) {
       parts.push(ring("asks-ring"));
     }
@@ -372,90 +442,6 @@ class Stage {
     }
     parts.push(...worn.map(({ name, d }) => made("path", { class: name, d })));
     element.replaceChildren(...parts);
-  }
-
-  /** How wide `asked` draws, its note with it, measured once for each. */
-  #widthOf(asked: Asked, classes: string): number {
-    const key = `${classes}|${asked.words}|${asked.note}`;
-    let width = this.#widths.get(key);
-    if (width === undefined) {
-      const text = this.#text(asked, classes);
-      this.#parts.measure.replaceChildren(text);
-      // The box of its ink, which the room before a note is part of and its advance is not.
-      width = (text as SVGTextElement).getBBox().width;
-      this.#parts.measure.replaceChildren();
-      this.#widths.set(key, width);
-    }
-    return width;
-  }
-
-  /** The words of a name as the drawing sets them: its name, then its note in its own colour. */
-  #text(asked: Asked, classes: string): SVGElement {
-    const text = made("text", { class: classes });
-    text.textContent = asked.words;
-    if (asked.note !== "") {
-      const note = made("tspan", { class: asked.note === "stuck" ? "stuck" : "asks", dx: 8 });
-      note.textContent = asked.note;
-      text.append(note);
-    }
-    return text;
-  }
-
-  /**
-   * Places and writes the names of `scene` (scene.ts's saidOf), answering each with the box
-   * it takes: its words, the hair from its mark where it stands off it, and for the
-   * cursor's own the sprig before it and the line of facts under it.
-   */
-  #drawNames(
-    scene: Scene,
-    { shown, lines, hang }: { shown: ReadonlyMap<string, Shown>; lines: Lines; hang: Hung | null },
-  ): Named[] {
-    const {
-      said: names,
-      kept,
-      came,
-    } = saidOf(scene, {
-      shown,
-      lines,
-      room: hang === null ? null : roomOf(scene.frame, hang),
-      kept: this.#kept,
-      came: this.#came,
-      wide: (asked, classes) => this.#widthOf(asked, classes),
-    });
-    [this.#kept, this.#came] = [kept, came];
-    const hairs: SVGElement[] = [];
-    const drawn: SVGElement[] = [];
-    for (const { asked, named, classes, here, sub } of names) {
-      const [x, y] = [named.x.toFixed(1), named.y.toFixed(1)];
-      const text = this.#text(asked, classes);
-      text.setAttribute("x", x);
-      text.setAttribute("y", y);
-      text.dataset["name"] = named.id;
-      drawn.push(text);
-      if (named.lead !== undefined) {
-        const [[x1, y1], [x2, y2]] = named.lead;
-        hairs.push(
-          made("line", { class: "hair-ground", x1, y1, x2, y2, "stroke-width": HAIR_GROUND }),
-          made("line", { class: "hair", x1, y1, x2, y2, "stroke-width": HAIR }),
-        );
-      }
-      if (here) {
-        const sprig = made("g", {
-          class: "sprig",
-          transform: `translate(${named.x - 24} ${named.y - 11}) scale(0.9)`,
-        });
-        sprig.innerHTML = SPRIG;
-        drawn.push(sprig);
-      }
-      if (sub !== "") {
-        const under = made("text", { class: "sub", x, y: (named.y + 17).toFixed(1) });
-        under.textContent = sub;
-        drawn.push(under);
-      }
-    }
-    // A hair lies under every name, so the ground round a name's letters ends it cleanly.
-    this.#parts.names.replaceChildren(...hairs, ...drawn);
-    return names.map((each) => each.named);
   }
 
   /** Clears the ground of marks softly under each of `cleared`, as the lines' is cleared. */
@@ -489,24 +475,6 @@ class Stage {
       mask.setAttribute(name, String(value));
     }
     cells.setAttribute("mask", "url(#clear)");
-  }
-
-  /** Draws the thread from the opened cell to its outline's name, hung at `hang`. */
-  #drawOpened(scene: Scene, shown: ReadonlyMap<string, Shown>, hang: Hung | null): void {
-    const { names } = this.#parts;
-    const { frame, open } = scene;
-    const at = open === null ? undefined : shown.get(open);
-    if (at === undefined || hang === null) {
-      return;
-    }
-    const { path, end } = leaderOf(frame, hang, { x: at.x, y: at.y, off: at.r + 9 });
-    const thread = [made("path", { class: "leader", d: path })];
-    if (!stacked(frame)) {
-      const sprig = made("g", { class: "sprig", transform: `translate(${end.x} ${end.y - 7})` });
-      sprig.innerHTML = SPRIG;
-      thread.push(sprig);
-    }
-    names.append(...thread);
   }
 }
 

@@ -76,23 +76,29 @@ listed() {
 # the ask and it was asked nothing: a node that is no worker's is
 # told each session whole and judges by its own list, saying that
 # it does, and a worker's, which is told some cut short, judges
-# nothing (`judged_elsewhere`). Ended otherwise, that machine
-# refused or is out of reach, and its sessions stay where they are:
-# the run says the last line the ask said (`last_of`).
+# nothing (`judged_elsewhere`). Ended 64, this machine's mycelium is
+# itself from before the ask and takes no such word: a 64 of this
+# one ask alone, whose words are set here, is read as that, and the
+# run goes as for 69, saying which build is from before the ask.
+# Ended otherwise, that machine refused or is out of reach, and its
+# sessions stay where they are: the run says the last line the ask
+# said (`last_of`).
 asked_there() {
-	local why taken ended=0
+	local why taken ended=0 before="$from's node is from before it answers of its own sessions"
+	local here="this machine's mycelium is from before it asks a machine of its own sessions"
 	why=$("${asks[@]}" sessions --on "$from" -o json 2>&1 >/dev/null </dev/null) || ended=$?
 	case "$ended" in
 	0) whole=there ;;
-	69)
-		taken=$(judged_elsewhere <<<"$1")
+	64 | 69)
+		((ended == 69)) || before=$here
+		taken=$(judged_elsewhere "$before" <<<"$1")
 		if [[ -n "$taken" ]]; then
 			say "$taken"
 			exit 78
 		fi
 		whole=here
 		say "judges $from's sessions by the list of this node, which is told each whole:" \
-			"$from's node is from before it answers of its own sessions"
+			"$before"
 		;;
 	*)
 		why=$(last_of "$why")
@@ -106,9 +112,11 @@ asked_there() {
 # Why nothing is judged by the node asked, where the machine left was
 # asked nothing of its own sessions, or nothing, read from the node's
 # list of machines, which is handed in: the line the run says and
-# ends on. The node's own machine is the first that list names, and
-# its line says which machine made it (`made_by`) where its node
-# reads one for itself, so one that says a maker is a worker's. A
+# ends on, which opens on the words handed it ($1), of the build
+# that is from before the ask. The node's own machine is the first
+# that list names, and its line says which machine made it
+# (`made_by`) where its node reads one for itself, so one that says a
+# maker is a worker's. A
 # worker's node is told some sessions of other machines cut short:
 # without `wanting` or when the person spoke, and one on a quest kept
 # from it without `wants` too. A session judged from that would read
@@ -120,13 +128,12 @@ asked_there() {
 # on. A worker whose node reads no maker for itself says none, and is
 # judged.
 judged_elsewhere() {
-	jq -r --arg from "$from" '
+	jq -r --arg before "$1" '
 		(.Ok.Machines[0] | if type == "object" then . else {} end) as $own
 		| if $own.made_by == null then empty else
 			($own.made_by | if type == "string" and test("^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$")
 				then . else null end) as $maker
-			| "\($from)'"'"'s node is from before it answers of its own sessions and "
-				+ "\($own.name), a worker, is told them cut short, "
+			| "\($before) and \($own.name), a worker, is told them cut short, "
 				+ "so nothing is judged here; "
 				+ "run this on \($maker // "the machine that made it")"
 			end'

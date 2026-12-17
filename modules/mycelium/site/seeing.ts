@@ -78,6 +78,11 @@ class Seeing {
       (glided) => this.show(glided),
     );
     this.#scale = new Scale(parts.scale, stepped, () => parts.map.focus({ preventScroll: true }));
+    // A web that is painted may come to rest before its painting is whole (painted.ts):
+    // it says it has settled only once it is.
+    parts.stage.whenWhole(() => {
+      parts.map.dataset["state"] = "settled";
+    });
   }
 
   /** The mark `id`, else the one a key acts on, as last drawn, where a person can see it there. */
@@ -148,8 +153,16 @@ class Seeing {
       return;
     }
     const scene = { web, places, frame, view: this.#glide.view, open, found: found(), settled };
-    stage.draw({ ...scene, cursor: pointer.shown(cursor), bare: bare() });
-    map.dataset["state"] = settled ? "settled" : "gliding";
+    const going = settled ? undefined : this.#glide.going;
+    const whole = stage.draw({
+      ...scene,
+      cursor: pointer.shown(cursor),
+      bare: bare(),
+      ...(going === undefined ? {} : { glide: going }),
+    });
+    // At rest and not yet whole, it is settling: nothing moves, and the painting goes on.
+    const rested = whole ? "settled" : "settling";
+    map.dataset["state"] = settled ? rested : "gliding";
     map.dataset["marks"] = String(stage.shown.size);
     this.sayNear();
     if (asked(location.search) && now !== undefined) {

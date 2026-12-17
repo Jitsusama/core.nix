@@ -5,10 +5,14 @@
  * record beside the ledger.
  */
 
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { claimLease } from "../../../extensions/spend-workflow/keeper.ts";
+import { PUT_IN_NAME } from "../../../extensions/spend-workflow/anew.ts";
+import {
+	claimLease,
+	LEASE_NAME,
+} from "../../../extensions/spend-workflow/keeper.ts";
 import {
 	SHED_NAME,
 	settleShed,
@@ -422,6 +426,16 @@ describe("the ledger's shedding, settled", () => {
 		).toBe(false);
 	});
 
+	it("counts as room what a killed run left beside the ledger, which the run removes first", async () => {
+		await aged();
+		writeFileSync(join(dir, "ledger.db.shed"), Buffer.alloc(8192));
+
+		const settled = await run({ room: () => 0 });
+
+		if (settled.kind !== "refused") throw new Error(settled.kind);
+		expect(settled.why).toMatch(/free beside the ledger, and 8192 are\.$/);
+	});
+
 	it("says when the ledger keeps more than its bound once shed", async () => {
 		await aged();
 
@@ -436,5 +450,129 @@ describe("the ledger's shedding, settled", () => {
 		await run();
 
 		expect(record().overBound).toBeUndefined();
+	});
+});
+
+/** The bytes a run under a cap of 1000 said putting its file in would take the drives to. */
+const weighed = (): number =>
+	Number(String(record().paused).match(/drives to (\d+) bytes/)?.[1]);
+
+/**
+ * A machine's count of what its drives wrote: nothing as the run
+ * begins, `building` while the new file stands beside the ledger and
+ * `after` once it is in the ledger's place.
+ */
+function drivesBy(
+	building: number,
+	after: number | undefined,
+): () => number | undefined {
+	let began = false;
+	return () => {
+		if (!began) {
+			began = true;
+			return 0;
+		}
+		return existsSync(join(dir, "ledger.db.shed")) ? building : after;
+	};
+}
+
+describe("what putting the new file in is weighed at", () => {
+	it("says in its record what the drives wrote for the file it put in, and keeps it beside the ledger", async () => {
+		await aged();
+
+		// 300 bytes written by the last ask before the ledger changes,
+		// and 1000 by the time the run reads its drives again.
+		await run({ drivesWrote: drivesBy(300, 1000) });
+
+		const putIn = record().putIn as { file: number; drives: number };
+		expect(putIn.file).toBeGreaterThan(8192);
+		expect(putIn.drives).toBe(700);
+		expect(JSON.parse(readFileSync(join(dir, PUT_IN_NAME), "utf8"))).toEqual({
+			at: new Date(NOON).toISOString(),
+			...putIn,
+		});
+	});
+
+	it("keeps no figure where the drives could not be read once the file was in", async () => {
+		await aged();
+
+		await run({ drivesWrote: drivesBy(300, undefined) });
+
+		expect(record()).toMatchObject({ whole: true, drives: { wrote: 300 } });
+		expect(record()).not.toHaveProperty("putIn");
+		expect(
+			existsSync(join(dir, PUT_IN_NAME)),
+			"no figure is kept for the next run to weigh by",
+		).toBe(false);
+	});
+
+	it("weighs it at what this machine's last one took, where one was kept", async () => {
+		await aged();
+		await run({ capBytes: 1000 });
+		const cautious = weighed();
+
+		writeFileSync(
+			join(dir, PUT_IN_NAME),
+			JSON.stringify({
+				at: "2026-01-01T00:00:00.000Z",
+				file: 100,
+				drives: 1000,
+			}),
+		);
+		await run({ capBytes: 1000 });
+
+		// Five times the file where nothing was kept, ten where the last took ten.
+		expect(weighed()).toBe(2 * cautious);
+	});
+
+	it("weighs it at no less than the log and the file, whatever the last one took", async () => {
+		await aged();
+		await run({ capBytes: 1000 });
+		const cautious = weighed();
+
+		writeFileSync(
+			join(dir, PUT_IN_NAME),
+			JSON.stringify({ at: "2026-01-01T00:00:00.000Z", file: 100, drives: 10 }),
+		);
+		await run({ capBytes: 1000 });
+
+		expect(weighed()).toBe((2 * cautious) / 5);
+	});
+});
+
+describe("what a run is asked to read with the ledger its own", () => {
+	it("reads it with the lease held, before the ledger changes and after", async () => {
+		await aged();
+		const read: unknown[] = [];
+
+		await run({
+			held: async (when) => {
+				read.push([when, existsSync(join(dir, LEASE_NAME)), await held()]);
+			},
+		});
+
+		expect(read).toEqual([
+			["before", true, all(3)],
+			["after", true, ["young"]],
+		]);
+		expect(existsSync(join(dir, LEASE_NAME)), "the lease once it ended").toBe(
+			false,
+		);
+	});
+
+	it("reads nothing where a pass holds the lease", async () => {
+		await aged();
+		const release = claimLease(dir, Date.now());
+		let read = 0;
+
+		const settled = await run({
+			held: async () => {
+				read += 1;
+			},
+		});
+		release?.();
+
+		expect(settled).toEqual({ kind: "held" });
+		expect(read).toBe(0);
 	});
 });

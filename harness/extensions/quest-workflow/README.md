@@ -981,7 +981,13 @@ while it waits its turn leaves without running.
   `show` call that answers it (`quest-document-read`, in
   redirect: asked again, it goes through). A codemode
   script's read goes through at once, since only what the
-  script returns reaches the context.
+  script returns reaches the context. The tool's own answers
+  say the road where they name a document, so a session meets
+  it before the refusal: `colonise` answers every line of the
+  document it made with the verbs that write and read it, an
+  outline says how to search for either of two words, and a
+  hypha's list of its documents says each is read by `show`
+  with its id.
 - A hypha a room wasn't given (`verbs/far.ts`): a room's own
   files are the hyphae it was given, and any other is kept by
   the machine the room hangs from. Where the machine names a

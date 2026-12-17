@@ -38,8 +38,9 @@
  */
 
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
+import { givenAtWindow } from "../../internal/session/given-by.ts";
 import { panelSaid } from "../../internal/session/said-panel.ts";
-import { TAKEN, UNREAD } from "../../internal/session/took.ts";
+import { TAKEN, UNREAD, UNVOUCHED } from "../../internal/session/took.ts";
 import {
 	type GivenAnswer,
 	sessionWants,
@@ -92,6 +93,8 @@ export function promptSaid(
 		ask,
 		asked: config.want?.asked,
 		picked: (given) => pickedOf(config, given),
+		// A question's pick runs nothing, so it is taken by its name.
+		vouched: () => true,
 	});
 }
 
@@ -104,7 +107,10 @@ const APPROVE = "approve";
  * `whole` is what it asks in words, for a reader that draws no panel.
  * It answers what an answer to that want picks, as Enter or that
  * action's key would on its panel, or null once its turn stops, its
- * session ends or its caller closes it.
+ * session ends or its caller closes it. A pick runs or stops a
+ * guarded call, so this raising takes one only where it was given at
+ * a window of its person's own (`givenAtWindow`), and stands on any
+ * other.
  */
 export function approvalSaid(
 	ctx: ExtensionContext,
@@ -127,6 +133,7 @@ export function approvalSaid(
 			const key = given.value === APPROVE ? ENTER_ACTION : given.value;
 			return { type: "action", key };
 		},
+		vouched: givenAtWindow,
 	});
 }
 
@@ -138,6 +145,8 @@ interface Saying {
 	readonly asked: string | undefined;
 	/** What `given` answers the prompt's caller, if it answers anything. */
 	readonly picked: (given: GivenAnswer) => PromptResult | undefined;
+	/** Whether the answer being taken was given where this prompt takes one. */
+	readonly vouched: () => boolean;
 }
 
 /** Raise `config` as the want `saying` describes, with its panel whole. */
@@ -145,7 +154,7 @@ function said(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 	wants: Wants,
-	{ kind, ask, asked, picked }: Saying,
+	{ kind, ask, asked, picked, vouched }: Saying,
 ): Promise<PromptResult | null> {
 	const stop = AbortSignal.any(
 		[ctx.signal, config.closer?.signal].filter(
@@ -175,8 +184,10 @@ function said(
 				panel,
 				take: (given) => {
 					const result = picked(given);
-					if (result) settle(result);
-					return result ? TAKEN : UNREAD;
+					if (!result) return UNREAD;
+					if (!vouched()) return UNVOUCHED;
+					settle(result);
+					return TAKEN;
 				},
 			},
 			asked,

@@ -506,8 +506,8 @@ mod tests {
     fn a_refusal_is_counted_by_its_kind_with_when_and_whom() {
         let dir = tempfile::tempdir().expect("a folder");
         let state = dir.path();
-        add(state, Kind::EndHold, Some("7WRKR1"), NOW).expect("the first is counted");
-        add(state, Kind::EndHold, Some("P9R1KI"), NOW + 60).expect("the second is counted");
+        add(state, Kind::LinkStop, Some("7WRKR1"), NOW).expect("the first is counted");
+        add(state, Kind::LinkStop, Some("P9R1KI"), NOW + 60).expect("the second is counted");
         add(state, Kind::LinkStart, None, NOW + 90).expect("another kind is counted");
         let kept = read(state, NOW + 120);
         assert_eq!(kept.day, "2026-12-16");
@@ -519,12 +519,12 @@ mod tests {
         assert_eq!(kept.bar, BAR, "the bar rides with the count");
         assert_eq!(kept.before, None, "nothing was counted the day before");
         assert_eq!(
-            kept.kinds.get("socket:end-hold"),
+            kept.kinds.get("link:stop"),
             Some(&Counted {
                 count: 2,
                 first: NOW,
                 last: NOW + 60,
-                about: vec!["message".to_owned(), "hold".to_owned(), "end".to_owned()],
+                about: vec!["link".to_owned(), "stop".to_owned(), "record".to_owned()],
                 by: Some("P9R1KI".to_owned()),
             }),
             "both, from the first to the last, and the session last refused"

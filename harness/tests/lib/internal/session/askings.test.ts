@@ -356,6 +356,11 @@ describe("what a talk says of the asking its words were written to", () => {
 	it.each([
 		["names an asking nobody says", { asking: "same", kind: "question" }],
 		["names a kind that asks by no line", { asking: "none", kind: "approval" }],
+		["says words written to an approval that waits", { asking: "approval" }],
+		[
+			"says words written to an approval that was over",
+			{ asking: "approval-over" },
+		],
 		["says it in no shape this reads", "again"],
 		["says it as nothing", null],
 	])("reads another ask, unnamed, where it %s", (_where, earlier) => {

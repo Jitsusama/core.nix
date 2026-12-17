@@ -14,3 +14,17 @@
 function count(value) {
     return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
+
+// The count `answers` say for his own words to name, where they list no
+// choice and take his words (the agents daemon's wants/own_words.rs,
+// `ownRaised`); null for any other, and where it's no count. Under a name of
+// its own, read by what an answer names alone (TalkAnswers.js's naming): such
+// an ask's raising moves where the ask doesn't, as when its session starts
+// again, so read as `raised` is, by the bell and by what holds his Return,
+// the same ask rang anew and his words were held back for a count (VV0WMB's
+// ruling, 2026-12-17).
+function ofWords(answers) {
+    const alone = answers?.own === true && Array.isArray(answers?.choices)
+        && answers.choices.length === 0;
+    return alone ? count(answers.ownRaised) : null;
+}

@@ -24,6 +24,20 @@ fn this_mac_s_kernel_says_its_memory_s_room() {
     );
 }
 
+// The reading asks `pmset` through the runner that bounds it, in a
+// process group of its own, with no input, and takes only an answer
+// that exits clean: this Mac's own, asked so, says where power comes
+// from. Refused, a guard that never read its power takes the machine
+// as on the charger for good.
+#[test]
+fn this_mac_s_pmset_says_where_its_power_comes_from() {
+    let power = disk_guard::macos::power(Path::new("/sys/class/power_supply"));
+    assert!(
+        power.is_ok(),
+        "this Mac's pmset, asked as the guard asks it, didn't say where power comes from: {power:?}"
+    );
+}
+
 // A harness's shell carries a runtime folder of its own, while launchd
 // gives the account's guard the folder macOS keeps. The case runs again
 // with that variable set, so it holds whatever its runner carries: run

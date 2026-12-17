@@ -38,6 +38,7 @@ use crate::wire::{
 
 pub mod chemosense;
 mod run_asked;
+mod settle;
 mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
@@ -249,6 +250,12 @@ pub(super) enum Asked {
     Uses { sessions: Vec<String> },
     /// Say its own sessions, as its node says them to another's.
     Sessions,
+    /// Let go there the trees a carry left of `session`, which runs
+    /// here, or the one `tree` alone.
+    Settle {
+        session: String,
+        tree: Option<String>,
+    },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -1987,21 +1994,6 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
              and its `updated` fact says how it ended: {error}"
         )),
         Err(error) => Err(format!("its update stopped: {error}")),
-    }
-}
-
-/// Asks this machine's node at `node` how the take of the build
-/// `here` runs went, for the other end of a link, and answers as it
-/// does.
-pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        Client::connect(&node)?.ask(&Request::Stood { machine: here })
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
-        Err(error) => Err(format!("the ask of its node stopped: {error}")),
     }
 }
 

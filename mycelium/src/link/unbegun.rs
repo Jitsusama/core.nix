@@ -22,7 +22,7 @@ use crate::wire::{Reply, Request, Unbegun};
 
 /// Why an end refuses the other end's ask after an arrival, each a
 /// bit of those it has said in its log while its link stands
-/// (`End::refused_once`): nothing proved the other end.
+/// (`End::said_refused`): nothing proved the other end.
 const UNPROVED: u8 = 1;
 
 /// This end runs beside no node to hand the ask to.
@@ -88,8 +88,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.refused_once & reason == 0 {
-                    self.refused_once |= reason;
+                if self.said_refused.once & reason == 0 {
+                    self.said_refused.once |= reason;
                     said!(
                         "{} asked whether an arrival began no session here, refused: {why}; \
                          said once a reason while this link stands",

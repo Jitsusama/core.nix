@@ -1,0 +1,7 @@
+{
+	"name": "ACT_PATIENCE_MS",
+	"where": "lib/mesh/to-do-desk.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long the desktop's to-do daemon has to keep the person's word on a to-do, given from a pi window, before the person is told it answered nothing. The daemon writes the word to its file before it answers and hands a done to its session on a thread of its own, so a slower answer is a daemon that hangs; the word may still have been kept, which the person is told."
+}
