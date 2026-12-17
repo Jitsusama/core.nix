@@ -113,9 +113,25 @@ export function roomTreesSaid(said: string): RoomTreesSaid {
  * one unread and a line from before the key all say it doesn't.
  */
 export function scratchPartsSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchParts");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival starts its session ahead of a scratch's parts and lays
+ * them once they have landed, as a node sends them: read as
+ * {@link scratchPartsSaid} reads its word, and no more vouched for.
+ */
+export function scratchPartsAwaitedSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchPartsAwaited");
+}
+
+/** Whether `said` is a line this reader reads whose `key` is true. */
+function saysYes(said: string | undefined, key: string): boolean {
 	const line = said === undefined ? undefined : lineIn(said);
 	return (
-		line !== undefined && "scratchParts" in line && line.scratchParts === true
+		line !== undefined &&
+		(line as Readonly<Record<string, unknown>>)[key] === true
 	);
 }
 
