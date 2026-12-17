@@ -49,7 +49,7 @@ const actWords = new Set(`act add address afresh again ahead archive ask attachm
     device download drawing edit end expect favourite file find folder follow-room forget further
     gather go guests here install join keep landed lap layer let-in link look louder low machine
     mail map mark markdown marked maybe message move mute muted network next night-light no offer
-    on onward open orchestrate page password paste path pause picture play previous pull put-back
+    on onward open page password paste path pause picture play previous pull put-back
     quiet quieter quit read reopen replace reply repository reset run save search see seen set
     settle setup sharing show sign-in site slack sleep speedtest sqm-off sqm-on ssh start
     start-anywhere start-new-work starts stop switch take-back talk terminal timers title

@@ -1,0 +1,7 @@
+{
+	"name": "GONE_FOR_MS",
+	"where": "lib/guardian/wanted.ts",
+	"number": 30,
+	"unit": "d",
+	"why": "How long the rows of a session that never started again are kept before a sweep takes its file. A start of the session raises its rows whatever their age, so this bounds only what no session will read again; it matches the keep of a session's other asks, KEPT_FOR_MS, and nothing in code ties the two."
+}

@@ -2,7 +2,8 @@
  * What the mesh holds of a session itself, asked over pi's bus so the
  * asker imports none of the extension that knows: the address the
  * session signs with, who asked each question put to it that it has
- * not answered, and how many waits it names.
+ * not answered, how many waits it names, and what asked something of
+ * it in the last hour.
  *
  * A session's own reading (lib/mesh/own-reading.ts) counts these beside
  * its quest's record, and the extension that says the reading is not
@@ -24,6 +25,11 @@ export interface OwnOnMeshAsk {
 	unanswered?: string[];
 	/** How many waits it names that have not lapsed. */
 	waits?: number;
+	/**
+	 * The questions and findings put to it by address in the last hour,
+	 * and how many cells put them.
+	 */
+	sought?: { count: number; by: number };
 }
 
 /** Whether a payload is an {@link OwnOnMeshAsk}. */
@@ -41,6 +47,8 @@ export interface OwnOnMeshSaid {
 	readonly cell: string;
 	readonly unanswered: readonly string[];
 	readonly waits: number;
+	/** Nothing where whoever keeps the peer counted none. */
+	readonly sought: { readonly count: number; readonly by: number } | undefined;
 }
 
 /** The part of pi's bus asking needs. */
@@ -59,11 +67,22 @@ export function askOwnOnMesh(
 	const ask: OwnOnMeshAsk = { session };
 	bus.emit(OWN_ON_MESH_ASK, ask);
 	if (typeof ask.cell !== "string" || ask.cell === "") return undefined;
+	const sought: unknown = ask.sought;
+	const counted =
+		typeof sought === "object" &&
+		sought !== null &&
+		"count" in sought &&
+		"by" in sought &&
+		typeof sought.count === "number" &&
+		typeof sought.by === "number"
+			? { count: sought.count, by: sought.by }
+			: undefined;
 	return {
 		cell: ask.cell,
 		unanswered: Array.isArray(ask.unanswered)
 			? ask.unanswered.filter((from) => typeof from === "string")
 			: [],
 		waits: typeof ask.waits === "number" ? ask.waits : 0,
+		sought: counted,
 	};
 }

@@ -120,6 +120,13 @@ as a machine asleep does: it lets nothing go for an hour again, and a
 file written whole in that hour is written again once the hour has
 let its dead go.
 
+`still_ran.rs` holds the tests of the holds that still ran as a
+node started again: one whose holder runs is asked of nothing and
+says its end at the first look after that holder is gone; and each
+hold is asked of once however often the book looks, one asked of
+while nothing was kept saying no end by a later look. They ask
+through what `ended.rs` shares.
+
 `taken.rs` holds the tests of what the book takes while it holds
 starts past its bound: a book full of living holds takes a new
 start as ever, and an ask is judged by the bound and what is

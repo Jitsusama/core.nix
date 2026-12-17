@@ -49,6 +49,7 @@ import {
 	describeLoaded,
 	type Loaded,
 } from "../../lib/internal/reload/loaded.ts";
+import { noteReload, noteRun } from "../../lib/internal/reload/rest.ts";
 import { piPackageSettings } from "../../lib/internal/reload/settings.ts";
 import { reloadSlot } from "../../lib/internal/reload/slot.ts";
 import { spareStaleRejections } from "../../lib/internal/reload/stale-rejections.ts";
@@ -168,7 +169,13 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 	// reload's slot: a room's seat never quits under them (room.ts), and
 	// the runtime a reload starts has heard no key.
 	let unhearPresent: (() => void) | undefined;
-	pi.on("agent_start", started);
+	// A run made is noted with the session, for a session at rest: one
+	// that has made none since it last reloaded leaves a lay an hour
+	// (lib/internal/reload/rest.ts).
+	pi.on("agent_start", (_event, ctx) => {
+		started();
+		noteRun(ctx);
+	});
 	pi.on("turn_start", started);
 	pi.on("tool_execution_start", started);
 	// It never starts a turn: the agent reads it with its next.
@@ -239,6 +246,9 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 	});
 
 	pi.on("session_start", async (event, ctx) => {
+		// A reload in place is noted with the session, whoever asked: its
+		// rest counts runs from it (lib/internal/reload/rest.ts).
+		if (event.reason === "reload") noteReload(ctx);
 		tellPiPackages(settings);
 		void sayHeldOnce(held, ctx, {
 			fault: faultsInto(

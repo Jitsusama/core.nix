@@ -56,6 +56,8 @@ class Record:
     held: list[Json] = field(default_factory=list)
     worded: list[Json] = field(default_factory=list)
     unheld: list[Json] = field(default_factory=list)
+    # Those no live cell holds whose own cell, or one that helps carry them, is dormant.
+    dormant: list[Json] = field(default_factory=list)
     rests: list[Json] = field(default_factory=list)
     home: list[Json] = field(default_factory=list)
     left: list[Json] = field(default_factory=list)
@@ -222,6 +224,7 @@ def short_of(found: Record, kept: Listed, away: int) -> list[str]:
 def head(found: Record) -> list[str]:
     """Give the record's first lines, which its page and its command read, and what it is."""
     moving = [quest for quest in found.unheld if marked(quest) in MOVING]
+    asleep = [quest for quest in found.dormant if marked(quest) in MOVING]
     home = (
         f"Not counted, and not dropped: {tally(found.home)} of hyphae whose documents are kept "
         f"home, with no live cell: {', '.join(short(quest['id']) for quest in found.home)}."
@@ -236,9 +239,17 @@ def head(found: Record) -> list[str]:
             f"{found.listed_at} and what its nodes said of {counted(found.sessions, 'session')}."
         ),
         (
-            "An item has no live owner when no cell is on its hypha that is up to take a turn, "
-            "and no live cell is kept as saying it carries it. "
+            "An item has no live owner when no cell is on its hypha, up to take a turn or "
+            "dormant, and no such cell is kept as saying it carries it. "
             f"{tally(found.held)} are held by a live cell on their hypha and are not listed."
+        ),
+        (
+            "A dormant cell parked where its node can wake it, and takes no turn until a "
+            "question, a hold or an answer is put to it: what it leaves open is held by no "
+            "live cell and is not nobody's, so it is counted apart and listed after what has "
+            "no owner."
+            if found.dormant
+            else ""
         ),
         worded if found.worded else "",
         home if found.home else "",
@@ -256,6 +267,9 @@ def head(found: Record) -> list[str]:
         f"ENDED WITH LINES LEFT AND NO OWNER: {tally(found.left)}",
         "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: "
         + counted(len(found.quiet), "hypha"),
+        # After the four lines older readers take by their place.
+        f"OPEN WORK WHOSE CELL IS DORMANT: {tally(found.dormant)}",
+        f"APICAL OR VEGETATIVE AMONG THOSE: {tally(asleep)}",
         "",
         *(wrap(note, "", "") for note in notes if note),
     ]
@@ -377,6 +391,7 @@ def text(found: Record, kept: Listed, on: dict[str, list[Cell]], said: dict[str,
         section("APICAL OR VEGETATIVE", by_mark["moving"], on, said),
         section("PRIMORDIAL", by_mark["queued"], on, said),
         section("SCLEROTIAL, LATENT OR UNMARKED", by_mark["later"], on, said),
+        section("ITS CELL IS DORMANT", found.dormant, on, said),
         left_part(found, said),
         asks_part(found, titles),
         rests_part(found, said),

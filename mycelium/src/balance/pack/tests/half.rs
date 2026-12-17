@@ -69,7 +69,7 @@ fn runs_that_asked_much_and_use_little_fill_their_machine_by_what_they_use() {
     let asleep = pack(&asked_all(0));
     assert_eq!(
         asleep["emptiest"].clone(),
-        json!({"machine": "skiff", "sessions": 0, "cores": 96, "cores_taken": 1.0}),
+        json!({"machine": "skiff", "sessions": 0, "cores": 96, "cores_taken": 1.0, "in_hand": 1}),
         "a run in hand that uses nothing still takes a core, so its machine is at work \
          and the watch doesn't stop it"
     );

@@ -242,6 +242,12 @@ interface TrustAsked {
 const trustAsked: TrustAsked[] = [];
 const screensOpened = new Set<string>();
 const screensClosed: string[] = [];
+/** Each end a screen was told of, with why and whether it was for good. */
+const screensTold: {
+	sessionId: string;
+	why: string | undefined;
+	forGood: boolean | undefined;
+}[] = [];
 /** Each conversation a screen was told parks, where `closed` would be. */
 const screensParked: string[] = [];
 
@@ -619,6 +625,33 @@ const scenarios: Record<string, Scenario> = {
 				screensClosed: [...screensClosed],
 				screensParked: [...screensParked],
 			};
+		},
+	},
+	/**
+	 * Stop one conversation as a host stopping does, close another for
+	 * good, then let go two held but not running, one handed to another
+	 * holder and one closed: what the screens were told of each end.
+	 */
+	"ends-told": {
+		responses: () => [say("hello there"), say("hello there")],
+		screens: () => ({
+			opened: () => {},
+			rebound: () => {},
+			closed: (sessionId, why, forGood) => {
+				screensTold.push({ sessionId, why, forGood });
+			},
+		}),
+		run: async (engine, host) => {
+			const stopped = await open(engine, { first: "hi" });
+			await idle(engine, stopped);
+			const closed = await open(engine, { first: "hi" });
+			await idle(engine, closed);
+			await host.stop(stopped);
+			await host.close(closed, "closed, asked by a test");
+			engine.handsOn?.(stopped);
+			await engine.dropped?.(stopped, "handed to a hold of its own");
+			await engine.dropped?.(closed, "closed, asked by a test");
+			return { stopped, closed, screensTold: [...screensTold] };
 		},
 	},
 	/**

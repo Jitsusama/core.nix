@@ -663,11 +663,12 @@ when its timer was due and spends no turn on its move.
   the landing machine's clock against a start the first machine's
   clock wrote, so the two are trusted to agree: a machine whose
   clock runs a minute fast wakes its timer a minute early.
-- **Only an ordered carry leaves it.** The person's own Carry of a
-  session to another machine goes by another road, which writes no
-  such record yet: it still stops a timer, unsaid. And where an
-  ordered carry can leave nothing, as for a session nobody can name,
-  the timer is named in the carry's note as a wait it stopped.
+- **Either carry leaves it.** An ordered carry and the person's own
+  Carry of a session to another machine both ask for the record
+  before the log is copied. Where a carry can leave nothing, as for
+  a session nobody can name, an ordered carry names the timer in its
+  note as a wait it stopped; the person's own Carry writes no such
+  note, and names it only on their screen and in its journal.
 - **Within its machine** it moves as any kept command does, still
   sleeping in the shell it had, with the timer beside its shell's
   record so its next carry may be to another machine.

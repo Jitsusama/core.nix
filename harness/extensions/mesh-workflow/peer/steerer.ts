@@ -35,6 +35,10 @@ import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { looksIn } from "../../../lib/mesh/looks/looks.ts";
 import { raisedOn } from "../../../lib/mesh/looks/raised.ts";
 import {
+	offerRegrownWord,
+	saySteersFirstRead,
+} from "../../../lib/mesh/regrown-word.ts";
+import {
 	giveSteer,
 	inboxOf,
 	inWrittenOrder,
@@ -71,6 +75,7 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
+import { steerVouches } from "./steer-vouched.ts";
 
 /**
  * How long after a session starts it first takes its steer inboxes.
@@ -489,6 +494,14 @@ export function createSteerer(m: MeshState) {
 	 * hold it, and nothing it took there started a turn of its own.
 	 */
 	const steer = (root: string | undefined, held: () => void = () => {}) => {
+		// Says the first look at this start's inboxes is over, to whatever
+		// holds a word back for it (lib/mesh/regrown-word.ts).
+		const firstRead = (): void => {
+			const session = m.peer?.session;
+			if (session !== undefined && m.pi.events !== undefined) {
+				saySteersFirstRead(m.pi.events, session);
+			}
+		};
 		m.steering?.stop();
 		m.steering = undefined;
 		m.steerRoot = root;
@@ -499,11 +512,17 @@ export function createSteerer(m: MeshState) {
 		left = Promise.resolve();
 		putBack = undefined;
 		m.pausing.ahead(false);
-		if (root === undefined) return;
+		if (root === undefined) {
+			// No inbox holds a word for it, so whoever waits on its first
+			// read waits on nothing.
+			firstRead();
+			return;
+		}
 		m.steering = createSteering({
 			root,
 			addresses: () => m.peer?.addresses ?? [],
 			leaves: leavesForStart,
+			vouches: steerVouches(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
 				// carries it, an orchestrator or this machine's node, not proof
@@ -563,6 +582,20 @@ export function createSteerer(m: MeshState) {
 					if (one.act === "resume" && held && !(m.peer?.paused ?? false)) {
 						turned = true;
 					}
+					return;
+				}
+				// Its node's word that it regrew the session is said with the
+				// session's own word of what was cut off, by whoever holds that
+				// one: told «carry on, rerun» first, it acted before it read
+				// that what ran in the old hold was gone. Held by nobody, it
+				// is handed over as any machine's words are.
+				const session = m.peer?.session;
+				if (
+					one.regrown &&
+					session !== undefined &&
+					m.pi.events !== undefined &&
+					offerRegrownWord(m.pi.events, session, one.text)
+				) {
 					return;
 				}
 				// Its time, so a Pause written after it isn't taken as ended by it.
@@ -648,6 +681,9 @@ export function createSteerer(m: MeshState) {
 				.catch(takenAtNextLook)
 				.finally(() => {
 					if (mine !== starts) return;
+					// Whatever lay there before the start has been handed over, or
+					// couldn't be read: nothing waits on this look any longer.
+					firstRead();
 					// Taken or not, what waits now says for itself when it is.
 					m.pausing.ahead(false);
 					// Every inbox read and no pause landed: the turn held for

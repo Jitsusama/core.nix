@@ -64,7 +64,7 @@ describe("what a send naming `person` is told", () => {
 
 		expect(said).toContain(WITH_IT);
 		expect(said).toContain(
-			"From here on an ask of your own goes to them in your own name, on a last line starting `Needs you:`, or as a look with choices (show_person) where your run carries on or they are away",
+			"From here on an ask of your own goes to them in your own name, on a last line starting `Needs you:`, or as a look with choices (show_person, loaded with tool_search) where your run carries on or they are away",
 		);
 		expect(said).not.toContain("mesh_wait");
 	});
