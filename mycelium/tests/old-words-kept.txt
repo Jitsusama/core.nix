@@ -75,6 +75,7 @@ src/lib.rs room how much more a machine can take
 src/link/carried/readers.rs room how much more a list can take
 src/link/dial.rs room how much more a buffer can take
 src/link/filed.rs room how much more a list can take
+src/link/lacks_watch.rs room how much more a machine can take
 src/link/messages/sent/have.rs room how much more a list can take
 src/link/messages/sent/held_back.rs room how much more a list can take
 src/link/presence/heard/elsewhere.rs room how much more a list can take
@@ -82,6 +83,7 @@ src/link/presence/heard/kept.rs room how much more a list can take
 src/link/presence/heard/refusals.rs room how much more a list can take
 src/link/presence/heard/unkept.rs room how much more a list can take
 src/link/stubs.rs room how much more a list can take
+src/link/tests/lacks_moved.rs room how much more a machine can take
 src/machines.rs room how much more a machine can take, or the width a row has left
 src/main.rs Room the width a row has, as the terminal kit names it
 src/main.rs room how much more a buffer can take

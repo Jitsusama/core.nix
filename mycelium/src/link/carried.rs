@@ -1167,6 +1167,7 @@ async fn write(writing: &mut (impl AsyncWrite + Unpin), said: &impl Serialize) -
 #[cfg(test)]
 mod tests {
     mod fed;
+    mod machine_moved;
     mod out_of_shape;
     mod quests;
     mod regrows;

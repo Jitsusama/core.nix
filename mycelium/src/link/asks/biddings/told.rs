@@ -182,6 +182,13 @@ fn untold(told: &mut Option<Arc<Vec<Value>>>, standing: &Arc<Vec<Value>>) -> Vec
 }
 
 impl Asks {
+    /// Tells each link of the node that what a session started on
+    /// this machine would lack moved, summing to `sum`. A stand-in
+    /// that tells none, for the cases of it to build on.
+    pub fn lacks_moved(&self, sum: u64) {
+        let _ = (self, sum);
+    }
+
     /// Hands each link the node keeps in its own process every
     /// bidding its node keeps that stands, `standing`, so each tells
     /// the other end those it hasn't: the node says it as it starts

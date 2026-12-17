@@ -70,6 +70,7 @@ mod frames;
 pub mod hands;
 pub mod here_watch;
 pub(crate) mod hyphae;
+pub mod lacks_watch;
 mod last_words;
 mod late;
 mod leaving;
@@ -7910,6 +7911,7 @@ mod tests {
     mod holds_before;
     mod judged_alike;
     mod keeps_copies;
+    mod lacks_moved;
     mod leaves;
     mod left_behind;
     mod lent_machine_starter;
