@@ -3661,7 +3661,7 @@ Provider {
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
                 Sessions.notReached(session), before.whole, before.words,
-                before.wordsCut, before.sameAsk, put],
+                before.wordsCut, before.sameAsk, JSON.stringify(before.turned), put],
             () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
     }
     // Whether the node has put his answer to what the session at `address` asks in its
@@ -4041,7 +4041,7 @@ Provider {
                             value: one.description ? `${one.label} \u00b7 ${one.description}`
                                 : one.label
                         })), before.whole === "" ? []
-                            : [fact("answeredBefore", before.whole)],
+                            : [fact("answeredBefore", before.whole)], before.turned,
                         answers.own ? typedFact(before) : [],
                         [fact("session", madeFrom.title)])
                 };
@@ -4208,9 +4208,18 @@ Provider {
     // it is not known (`wordsCut`, null). Words beside no why, or that say nothing,
     // are none. Beside the why the daemon says its kind, one word of its own set
     // (`answerRefusedBy`), `reworded` where what it asks changed after he answered.
-    // Only a kind said, and not that one, says his words were typed to what it
-    // asks now (`sameAsk`): a daemon from before the mark says none, and an
-    // unknown is held as changed, since a yes is only ever to the same thing asked.
+    // Only a kind the daemon names as leaving what it asks as it was (keptToTheAsk)
+    // says his words were typed to what it asks now (`sameAsk`): a daemon from
+    // before the mark says none, and an unknown is held as changed, since a yes is
+    // only ever to the same thing asked, and a kind this shell doesn't know must
+    // never send for him (VV0WMB, 2026-12-17).
+    //
+    // One its session turned back (`turned`) bears a mark of it beside the why
+    // (`turnedBack`, wants/kept/turned.rs): when the first was, how many were and
+    // the session's own why of the newest. Its drawer says those after his answer
+    // (`turned`, turnedFacts), read from the mark alone, so a shell begun since the
+    // receipt says them as one that heard it does.
+    readonly property var keptToTheAsk: ["aged", "raised", "ended", "node", "turned"]
     function gaveBefore(record) {
         const said = Words.of("on:waiting").said ?? {};
         const clock = (record?.answeredAt ?? null) === null ? ""
@@ -4225,12 +4234,28 @@ Provider {
                 : filledIn(said.answerRefusedWhole ?? "", { clock, why }),
                 words: typed, wordsCut: typed === "" ? null
                     : typeof record.answerWordsCut === "boolean" ? record.answerWordsCut : null,
-                sameAsk: typeof record.answerRefusedBy === "string"
-                    && !["", "reworded"].includes(record.answerRefusedBy.trim()) };
+                sameAsk: keptToTheAsk.includes(record.answerRefusedBy),
+                turned: record.answerRefusedBy === "turned"
+                    ? turnedFacts(record.turnedBack, said) : [] };
         }
         const lost = words => clock === "" ? "" : filledIn(words ?? "", { clock });
         return { side: lost(said.answerLost), whole: lost(said.answerLostWhole),
-            words: "", wordsCut: null, sameAsk: false };
+            words: "", wordsCut: null, sameAsk: false, turned: [] };
+    }
+    // The lines of an ask's drawer that say its session turned his answer back, from
+    // the mark the daemon serves (gaveBefore): when, or how many times and when the
+    // first was, and what its session said of it, whole and on one line, where it
+    // said anything. A mark that says no time says no when, and none that is no
+    // mark says nothing.
+    function turnedFacts(mark, said) {
+        if (typeof mark !== "object" || mark === null)
+            return [];
+        const clock = Number.isFinite(mark.at) ? forYouSaid(Date.now()).clock(mark.at) : "";
+        const when = clock === "" ? "" : Number.isInteger(mark.times) && mark.times > 1
+            ? filledIn(said.turnedTimes ?? "", { times: mark.times, clock }) : clock;
+        const why = typeof mark.why === "string" ? mark.why.replace(/\s+/g, " ").trim() : "";
+        return (when === "" ? [] : [fact("turnedBack", when)]).concat(
+            why === "" ? [] : [fact("turnedWhy", why)]);
     }
     // His words of an answer let go (gaveBefore's), on one line, as a side and a
     // drawer's line say them.
@@ -4347,7 +4372,8 @@ Provider {
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
                     })), before.whole === "" ? [] : [fact("answeredBefore", before.whole)],
-                    answers?.own ? typedFact(before) : [], [fact("session", stands)])
+                    before.turned, answers?.own ? typedFact(before) : [],
+                    [fact("session", stands)])
             }),
             returns: null,
             verb: "more",

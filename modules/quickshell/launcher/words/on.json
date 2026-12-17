@@ -488,6 +488,7 @@
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
         "answerRefused": "your answer could not be given: {why}",
         "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
+        "turnedTimes": "{times} times, first at {clock}",
         "wordsLaid": "what you typed before is laid in",
         "wordsLaidMaybe": "what you typed before is laid in \u00b7 it may not be all of it",
         "wordsLaidCut": "what you typed before is laid in \u00b7 it was cut short",
@@ -609,6 +610,16 @@
       "id": "on:waiting:answeredBefore",
       "in": "on:waiting",
       "name": "Your Answer"
+    },
+    {
+      "id": "on:waiting:turnedBack",
+      "in": "on:waiting",
+      "name": "Turned Back"
+    },
+    {
+      "id": "on:waiting:turnedWhy",
+      "in": "on:waiting",
+      "name": "Its Session Said"
     },
     {
       "id": "on:waiting:answeredWords",
