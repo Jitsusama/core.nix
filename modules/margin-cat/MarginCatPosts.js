@@ -252,7 +252,6 @@ function shows(from, wanted, at) {
     const to = Object.assign(Mail.script(from, at), { chase: at.chase ?? null });
     const { now } = to;
     const here = now.puppy !== null;
-    let came = false;
     if (!here) {
         now.side = wanted.laid && wanted.count > 0 ? wanted.side || 1 : 0;
     } else if (now.puppy.pose === Rests.DRAWN.breathes) {
@@ -268,7 +267,7 @@ function shows(from, wanted, at) {
         const after = now.seen > 0;
         // Her own top's end out in the screen, it comes along the tops
         // where it's told a way in, and stands by her with its bag on.
-        came = !here && Boolean(to.chase?.enters)
+        const came = !here && Boolean(to.chase?.enters)
             && Comes.arrives(to, to.chase.enters, wanted.waited);
         // Gone after her by the air it's over the screen's top yet;
         // gone with a workspace that slid off, it comes as a first time.
@@ -303,15 +302,6 @@ function shows(from, wanted, at) {
     Rests.wakes(woken, to.steps[0]?.beat);
     const steps = to.steps.length > 0 ? woken.steps.concat(to.steps) : to.steps;
     const ends = steps.reduce((ms, step) => ms + step.ms, 0);
-    // No whole coming is over Comes.WHOLE, laid out and sat, short of
-    // the wag it settles with: where its way along the tops and its
-    // unpacking would be, it drops as ever.
-    const sat = steps.slice(0, steps.map(step => step.rest).lastIndexOf(true))
-        .reduce((ms, step) => ms + step.ms, 0);
-    if (came && sat > Comes.WHOLE * to.slow) {
-        return shows(from, wanted, Object.assign({}, at,
-            { chase: Object.assign({}, at.chase, { enters: null }) }));
-    }
     return { steps, ends, done: Mail.copied(now) };
 }
 

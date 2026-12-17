@@ -29,11 +29,11 @@
 // plans its coming anew.
 const EACH = 6;
 // The longest its coming along the tops may take, in ms: a cap and not
-// its pace, past which it drops in beside her as it did.
+// its pace, past which it drops in beside her as it did. With the
+// laying out after it, under two and a half seconds however many the
+// letters, the last of them lies still inside the eight and a half
+// seconds no coming's news may take.
 const LONGEST = 5000;
-// The longest a whole coming may take, laid out and sat, in ms: what
-// Rounds.ALONG keeps a coming over her own top's end to.
-const WHOLE = 8500;
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):

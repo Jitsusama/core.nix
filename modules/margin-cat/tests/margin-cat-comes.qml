@@ -222,16 +222,22 @@ QtObject {
             + "her as he did",
             [long.way !== null, Ledge.beats(long.showing)[0], long.to.length],
             [true, "comes", plain.to.length]);
-        // From the far end of her window his way in is four seconds:
-        // with three letters he's sat inside eight and a half, and with
-        // one, whose laying out is longer, he wouldn't be.
-        const sat = showing => Ledge.seated(showing) <= 8500;
-        const far = count => brought("west", ["west", "east"], { seat: 100, count });
-        expect("no whole coming is over eight and a half seconds, laid out and sat: where "
-            + "his way along the tops would make it so, he drops in as he did",
-            [[1, 3].map(count => Ledge.beats(far(count).showing)[0]), far(3).to.length,
-                [1, 3].map(count => sat(far(count).showing))],
-            [["comes", "follows"], 235, [true, true]]);
+        // His news is the last letter lying still at its place, or the
+        // one somebody waits on held out: how long after his halt
+        // begins that is, in ms, from the far end of her window.
+        const lays = (count, waited) => {
+            const { showing, to } = brought("west", ["west", "east"], { seat: 100, count, waited });
+            const lie = JSON.stringify(showing.done.lie);
+            const told = step => JSON.stringify(step.stands.lie) === lie
+                && step.stands.offers === showing.done.offers;
+            return showing.steps.slice(0, showing.steps.map(told).lastIndexOf(false) + 1)
+                .reduce((ms, step) => ms + step.ms, 0) - to.length * Trots.TICK;
+        };
+        expect("his laying out is under two and a half seconds however many the letters, so "
+            + "after a way in of five at the most no coming's news takes over eight and a half",
+            [[1, 2, 3, 4].map(count => Math.round(lays(count, false))),
+                [1, 4].map(count => Math.round(lays(count, true)))],
+            [[1983, 1967, 1667, 1350], [2233, 2400]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.
