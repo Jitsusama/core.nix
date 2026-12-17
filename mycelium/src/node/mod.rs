@@ -10158,7 +10158,7 @@ impl<S: Store> Shared<S> {
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             letting_go: Arc::default(),
             kept_failed: Arc::default(),
-            starts,
+            starts: book_said::relayed::read_by(starts, &asks, &hello.machine),
             carry_returns: Arc::default(),
             machines_stopped,
             rejudge: Arc::default(),

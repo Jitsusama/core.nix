@@ -16,6 +16,7 @@ pub(super) mod older;
 mod own_word;
 pub(super) mod quests;
 mod regrows;
+pub(super) mod relayed_ends;
 mod roads;
 pub(super) mod running;
 pub(super) mod senses;
