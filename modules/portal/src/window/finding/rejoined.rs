@@ -48,7 +48,7 @@
 //! often in a while: its next end turns the window as an end always
 //! did, and the line says why it wasn't waited for. A session its
 //! host says was closed for everyone is waited for with no join
-//! asked, which would wake it (`closed`).
+//! asked, which would wake it, while it is in that run (`closed`).
 //!
 //! A turn to another buffer is held where the node doesn't answer
 //! for it: no word is no refusal, and is as true of every buffer
@@ -167,8 +167,8 @@ struct Waited {
     asked: bool,
     /// What he typed to it since, kept to send (`kept`).
     typed: kept::Typed,
-    /// Whether its join ended closed for everyone, and then whether
-    /// the node has let its cell go since (`closed`).
+    /// Whether its join ended closed for everyone, and then the run
+    /// its session says, or that the node let its cell go (`closed`).
     closed: Option<closed::Closed>,
 }
 
@@ -329,7 +329,7 @@ impl<Out: Write> Window<Out> {
                 self.rejoins.lapses(address, fell);
                 self.asked_in_vain(now, &[]);
             } else if shut {
-                waited.closed = Some(closed::Closed::Held);
+                waited.closed = Some(closed::Closed::Held(None));
                 self.closed_in_its_wait(now);
             }
             return None;
@@ -376,7 +376,7 @@ impl<Out: Write> Window<Out> {
             lost,
             asked: false,
             typed: kept::Typed::default(),
-            closed: shut.then_some(closed::Closed::Held),
+            closed: shut.then_some(closed::Closed::Held(None)),
         });
         None
     }
@@ -595,7 +595,7 @@ impl<Out: Write> Window<Out> {
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
-        let unasked = self.rejoins.waits_unasked(held.is_some());
+        let unasked = self.waits_unasked(held.is_some());
         if let Some(cell) = held.filter(|_| !joined && !unasked) {
             // A thread that has gone answers nothing, and the while
             // then passes as with a node that is silent.
