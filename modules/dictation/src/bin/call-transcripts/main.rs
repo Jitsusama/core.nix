@@ -220,21 +220,7 @@ fn help() -> Help {
             )
             .exit(Exit::Failed, "a file can't be read, or it's below a floor"),
         )
-        .subcommand(
-            Help::new("known", "how well it names voices kept from earlier calls")
-                .argument("<speaker-model>", "the speaker model's ONNX file")
-                .argument("<set>", "the series' folder, as series.nix lays it out")
-                .argument("[right]", "the least percent named right that passes")
-                .argument("[named]", "the least percent of speech named that passes")
-                .example(
-                    "call-transcripts known ~/t.onnx ~/set 99 40",
-                    "fails below either",
-                )
-                .exit(
-                    Exit::Failed,
-                    "a file can't be read, it's below a floor, or a name is wrong",
-                ),
-        )
+        .subcommand(known_help())
         .subcommand(
             Help::new("summarize", "the summary a transcript makes")
                 .argument("<summarizer-dir>", "the language model's folder")
@@ -267,6 +253,23 @@ fn serve_help() -> Help {
     .exit(Exit::Failed, "the model or the socket failed")
 }
 
+/// What `known` is told of, apart for the same cause as `room`'s is.
+fn known_help() -> Help {
+    Help::new("known", "how well it names voices kept from earlier calls")
+        .argument("<speaker-model>", "the speaker model's ONNX file")
+        .argument("<set>", "the series' folder, as series.nix lays it out")
+        .argument("[right]", "the least percent named right that passes")
+        .argument("[named]", "the least percent of speech named that passes")
+        .example(
+            "call-transcripts known ~/t.onnx ~/set 99 40",
+            "fails below either",
+        )
+        .exit(
+            Exit::Failed,
+            "a file can't be read, it's below a floor, or a name is wrong",
+        )
+}
+
 /// What `room` is told of, apart since `help` is as long as it may be.
 fn room_help() -> Help {
     Help::new("room", "as root, makes the summarizer's room")
@@ -282,6 +285,20 @@ fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
         act(&context.args)
     })
+}
+
+/// The two floors a measure is held to, each a percentage as
+/// `score::ceiling` reads one; where either isn't, the words were wrong,
+/// and `example` shows how they go.
+fn floors(first: &str, second: &str, example: String) -> Result<(usize, usize), Failure> {
+    match (score::ceiling(first), score::ceiling(second)) {
+        (Some(first), Some(second)) => Ok((first, second)),
+        _ => Err(Failure::new(
+            Exit::Usage,
+            "each floor is a percentage below 100, to one place at most",
+        )
+        .try_this(example)),
+    }
 }
 
 fn act(args: &[String]) -> Result<(), Failure> {
@@ -344,48 +361,21 @@ fn act(args: &[String]) -> Result<(), Failure> {
         }
         ["voices", model, set] => apart::apart(Path::new(model), Path::new(set), None),
         ["voices", model, set, right, handled] => {
-            match (score::ceiling(right), score::ceiling(handled)) {
-                (Some(right), Some(handled)) => {
-                    apart::apart(Path::new(model), Path::new(set), Some((right, handled)))
-                }
-                _ => {
-                    return Err(Failure::new(
-                        Exit::Usage,
-                        "each floor is a percentage below 100, to one place at most",
-                    )
-                    .try_this(format!("call-transcripts voices {model} {set} 90 70")));
-                }
-            }
+            let example = format!("call-transcripts voices {model} {set} 90 70");
+            let floors = floors(right, handled, example)?;
+            apart::apart(Path::new(model), Path::new(set), Some(floors))
         }
         ["known", model, set] => knowing::known(Path::new(model), Path::new(set), None),
         ["known", model, set, right, named] => {
-            match (score::ceiling(right), score::ceiling(named)) {
-                (Some(right), Some(named)) => {
-                    knowing::known(Path::new(model), Path::new(set), Some((right, named)))
-                }
-                _ => {
-                    return Err(Failure::new(
-                        Exit::Usage,
-                        "each floor is a percentage below 100, to one place at most",
-                    )
-                    .try_this(format!("call-transcripts known {model} {set} 99 40")));
-                }
-            }
+            let example = format!("call-transcripts known {model} {set} 99 40");
+            let floors = floors(right, named, example)?;
+            knowing::known(Path::new(model), Path::new(set), Some(floors))
         }
         ["names", model, set] => naming::names(Path::new(model), Path::new(set), None),
         ["names", model, set, right, named] => {
-            match (score::ceiling(right), score::ceiling(named)) {
-                (Some(right), Some(named)) => {
-                    naming::names(Path::new(model), Path::new(set), Some((right, named)))
-                }
-                _ => {
-                    return Err(Failure::new(
-                        Exit::Usage,
-                        "each floor is a percentage below 100, to one place at most",
-                    )
-                    .try_this(format!("call-transcripts names {model} {set} 95 40")));
-                }
-            }
+            let example = format!("call-transcripts names {model} {set} 95 40");
+            let floors = floors(right, named, example)?;
+            naming::names(Path::new(model), Path::new(set), Some(floors))
         }
         // The kit has refused a word no subcommand answers to, so only a
         // subcommand given too few or too many words is left.

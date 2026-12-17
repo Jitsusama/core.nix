@@ -66,6 +66,32 @@ impl Names {
     pub fn named_tenths(&self) -> usize {
         tenths(self.named, self.speech)
     }
+
+    /// Says how much was named right and how much of the speech was given
+    /// a name, in tenths of a percent, beside the floors `right` and
+    /// `named` each must reach; an error where either falls short.
+    pub fn within(&self, (right, named): (usize, usize)) -> Result<(), String> {
+        let (got_right, got_named) = (self.right_tenths(), self.named_tenths());
+        let said = format!(
+            "of what it named, {} was named right, and {} of the speech was given a name",
+            percent(got_right),
+            percent(got_named)
+        );
+        if got_right < right || got_named < named {
+            Err(format!(
+                "{said}, short of the {} and {} it must",
+                percent(right),
+                percent(named)
+            ))
+        } else {
+            println!(
+                "{said}, within the {} and {} it must",
+                percent(right),
+                percent(named)
+            );
+            Ok(())
+        }
+    }
 }
 
 pub fn tenths(part: usize, whole: usize) -> usize {
@@ -97,7 +123,7 @@ pub fn names(
     if all.speech == 0 {
         return Err(format!("{} has no far-end speech to name", set.display()));
     }
-    let Some((right, named)) = floors else {
+    let Some(floors) = floors else {
         return Ok(());
     };
     if all.wrong > 0 {
@@ -106,26 +132,7 @@ pub fn names(
             all.wrong
         ));
     }
-    let (got_right, got_named) = (all.right_tenths(), all.named_tenths());
-    let said = format!(
-        "of what it named, {} was named right, and {} of the speech was given a name",
-        percent(got_right),
-        percent(got_named)
-    );
-    if got_right < right || got_named < named {
-        Err(format!(
-            "{said}, short of the {} and {} it must",
-            percent(right),
-            percent(named)
-        ))
-    } else {
-        println!(
-            "{said}, within the {} and {} it must",
-            percent(right),
-            percent(named)
-        );
-        Ok(())
-    }
+    all.within(floors)
 }
 
 /// A meeting's far end, `heard` and cut into `cuts`,

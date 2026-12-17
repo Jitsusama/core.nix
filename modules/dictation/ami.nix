@@ -171,18 +171,28 @@ rec {
       names = lib.attrNames headsets;
       first = lib.filter (lib.hasSuffix "a") names;
       order = first ++ lib.subtractLists first names;
-      wanted = lib.concatMap (
-        name: lib.imap0 (i: hash: { inherit name i hash; }) headsets.${name}
-      ) order;
+      each = name: lib.imap0 (i: hash: { inherit name i hash; }) headsets.${name};
+      wanted = lib.concatMap each order;
       after =
         fetched:
-        { name, i, hash }:
+        {
+          name,
+          i,
+          hash,
+        }:
         let
           one = headset name i hash;
         in
         fetched
         ++ [
-          (if fetched == [ ] then one else one.overrideAttrs (_: { after = lib.last fetched; }))
+          (
+            if fetched == [ ] then
+              one
+            else
+              one.overrideAttrs (_: {
+                after = lib.last fetched;
+              })
+          )
         ];
       inOrder = lib.foldl' after [ ] wanted;
       of = at: lib.sublist (at * lib.length speakers) (lib.length speakers) inOrder;

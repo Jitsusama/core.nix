@@ -121,29 +121,7 @@ pub fn known(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Result
         return Err(wrong);
     }
     println!("{wrong}");
-    let Some((right, named)) = floors else {
-        return Ok(());
-    };
-    let (got_right, got_named) = (all.right_tenths(), all.named_tenths());
-    let said = format!(
-        "of what it named, {} was named right, and {} of the speech was given a name",
-        percent(got_right),
-        percent(got_named)
-    );
-    if got_right < right || got_named < named {
-        Err(format!(
-            "{said}, short of the {} and {} it must",
-            percent(right),
-            percent(named)
-        ))
-    } else {
-        println!(
-            "{said}, within the {} and {} it must",
-            percent(right),
-            percent(named)
-        );
-        Ok(())
-    }
+    floors.map_or(Ok(()), |floors| all.within(floors))
 }
 
 /// The name a series' person's voice is kept under: the series beside
@@ -375,10 +353,7 @@ fn among_its_own(calls: &[Call], kept: &[Kept]) -> (Names, Names) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn sound(embedding: &[f32], pieces: usize) -> Sound {
-        Sound::of(std::iter::repeat_n(embedding, pieces))
-    }
+    use crate::known::tests::{kept, sound};
 
     const A: [f32; 3] = [1.0, 0.0, 0.0];
     const B: [f32; 3] = [0.0, 1.0, 0.0];
@@ -410,13 +385,6 @@ mod tests {
                 held("C", "A", 400),
             ],
             speech: 800,
-        }
-    }
-
-    fn kept(name: &str, embedding: &[f32]) -> Kept {
-        Kept {
-            name: name.to_owned(),
-            sound: sound(embedding, 40),
         }
     }
 

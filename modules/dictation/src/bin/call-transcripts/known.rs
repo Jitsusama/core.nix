@@ -214,13 +214,6 @@ impl Largest {
     }
 }
 
-/// The sound of a far end that is one person, to keep under their name
-/// (`Largest::alone`); none where it isn't one voice, or was heard too
-/// little.
-pub fn alone(heard: &[Heard]) -> Option<Sound> {
-    largest(heard)?.alone()
-}
-
 /// The largest of the voices a far end's pieces group into, by the worded
 /// speech each holds; none for a far end with no worded speech.
 pub fn largest(heard: &[Heard]) -> Option<Largest> {
@@ -262,12 +255,19 @@ fn as_f64(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
+/// The rule's cases, whose `sound` and `kept` knowing.rs's cases share.
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     const A: [f32; 3] = [1.0, 0.0, 0.0];
     const B: [f32; 3] = [0.0, 1.0, 0.0];
+
+    /// The sound of a far end to keep under its one person's name, as a
+    /// call's end asks for it.
+    fn alone(heard: &[Heard]) -> Option<Sound> {
+        largest(heard)?.alone()
+    }
 
     /// An embedding `apart` from A's and as far as can be from B's.
     fn from_a(apart: f32) -> [f32; 3] {
@@ -275,11 +275,14 @@ mod tests {
         [along, 0.0, (1.0 - along * along).sqrt()]
     }
 
-    fn sound(embedding: &[f32], pieces: usize) -> Sound {
+    /// A voice heard in `pieces` that each sound as `embedding` does, for
+    /// the cases here and knowing.rs's.
+    pub(crate) fn sound(embedding: &[f32], pieces: usize) -> Sound {
         Sound::of(std::iter::repeat_n(embedding, pieces))
     }
 
-    fn kept(name: &str, embedding: &[f32]) -> Kept {
+    /// Such a voice of forty pieces, kept under `name`.
+    pub(crate) fn kept(name: &str, embedding: &[f32]) -> Kept {
         Kept {
             name: name.to_owned(),
             sound: sound(embedding, 40),
