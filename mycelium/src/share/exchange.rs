@@ -64,6 +64,7 @@ mod rests;
 mod session_shared;
 mod spent;
 mod taken_up;
+mod took_said;
 
 use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
@@ -13794,11 +13795,11 @@ impl Exchange {
     /// new: as a machine sharing the quest, or for a worker as word kept
     /// apart ([`Ledger::read_by`]), so taking its writes never lets its
     /// runs into this machine's trees. Each file `taken` from a worker,
-    /// written over this end's or merged into it, is said, with the
-    /// worker and the file; one put beside is said as that where it is
-    /// put ([`Self::put_beside`]).
+    /// written over this end's or merged into it, is counted for the
+    /// line that says it ([`Self::took_file`]); one put beside is said
+    /// as that where it is put ([`Self::put_beside`]).
     fn heard_sent(
-        &self,
+        &mut self,
         ledger: &mut Ledger,
         (id, key): (&str, &str),
         theirs: &State,
@@ -13809,13 +13810,7 @@ impl Exchange {
             return ledger.heard(&self.other, files);
         }
         if taken && self.worker {
-            said!(
-                "took {} of {} from {}, {}",
-                crate::declared::controls_escaped(key),
-                crate::declared::controls_escaped(id),
-                self.other,
-                self.given_how(id),
-            );
+            self.took_file(id, key);
         }
         ledger.read_by(&self.other, files)
     }
