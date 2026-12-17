@@ -819,7 +819,10 @@ Provider {
     // this one emptied Agents before a daemon from before the record (24 of the
     // desktop's cases, 2026-12-17), as it would after a revert of the daemon's half:
     // apart, such a daemon refuses this watch and nothing else. Paced as the rows'
-    // watch is while the launcher is shut, since nothing shows a row then.
+    // watch is while the launcher is shut, since nothing shows a row then, and open
+    // by this source's own following of the launcher (`launcherOpen`), where the
+    // rows' watch still asks `opened`, which reads the launcher's own open and waits
+    // to be moved off it.
     readonly property var ungivenKind: ungivenLink.item
     LazyLoader {
         id: ungivenLink
@@ -828,7 +831,7 @@ Provider {
         Daemon {
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
             kind: [AnswersUngiven.KIND]
-            watching: provider.opened() ? ({ place: "agents" })
+            watching: provider.launcherOpen ? ({ place: "agents" })
                 : ({ place: "agents", every: provider.shutPace })
             paced: provider.launcher
             answersWhole: true

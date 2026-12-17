@@ -215,7 +215,8 @@ QtObject {
         const wired = [
             "readonly property var ungivenKind: ungivenLink.item",
             "Daemon { socket: `${Quickshell.env(\"XDG_RUNTIME_DIR\")}/daemons/agents.sock` "
-                + 'kind: [AnswersUngiven.KIND] watching: provider.opened() ? ({ place: "agents" }) '
+                + "kind: [AnswersUngiven.KIND] watching: provider.launcherOpen "
+                + '? ({ place: "agents" }) '
                 + ': ({ place: "agents", every: provider.shutPace }) paced: provider.launcher '
                 + "answersWhole: true onHeard: () => provider.ungivenMoves += 1 "
                 + "onTold: answer => provider.ungivenTold(answer) }",
