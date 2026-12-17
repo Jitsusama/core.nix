@@ -695,7 +695,7 @@
         "notCleared": "the agents daemon didn't clear it, so its row stays \u00b7 press Return to try again",
         "refused": "the agents daemon refused to clear it: {why} \u00b7 its row stays",
         "unasked": "the agents daemon isn't answering, so it wasn't cleared \u00b7 press Return once it is",
-        "outside": "the launcher clears an answer that reached nobody only at the person's own Return on its row, so nothing was cleared \u00b7 ask again what you asked, if it is still wanted"
+        "outside": "the launcher clears an answer that reached nobody only at the person's own Return on its row, so nothing was cleared \u00b7 nothing asked from outside clears one: ask again what you asked, if it is still wanted"
       }
     },
     {

@@ -777,8 +777,7 @@ Provider {
             id: agentsRows
 
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
-            kind: ["row", "landed", "landed-days", "try", "want", "talks", "start",
-                AnswersUngiven.KIND]
+            kind: ["row", "landed", "landed-days", "try", "want", "talks", "start"]
             watching: provider.opened() ? ({ place: "agents" })
                 : ({ place: "agents", every: provider.shutPace })
             paced: provider.launcher
@@ -813,6 +812,27 @@ Provider {
             watching: ({ place: provider.landedDayIn })
             answersWhole: true
             onHeard: () => provider.landedDayMoves += 1
+        }
+    }
+    // His answers that reached nobody, watched alone. A daemon refuses whole a watch
+    // naming a kind it doesn't know, its rows with it, so named among the rows' kinds
+    // this one emptied Agents before a daemon from before the record (24 of the
+    // desktop's cases, 2026-12-17), as it would after a revert of the daemon's half:
+    // apart, such a daemon refuses this watch and nothing else. Paced as the rows'
+    // watch is while the launcher is shut, since nothing shows a row then.
+    readonly property var ungivenKind: ungivenLink.item
+    LazyLoader {
+        id: ungivenLink
+        active: !!Quickshell.env("XDG_RUNTIME_DIR")
+
+        Daemon {
+            socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+            kind: [AnswersUngiven.KIND]
+            watching: provider.opened() ? ({ place: "agents" })
+                : ({ place: "agents", every: provider.shutPace })
+            paced: provider.launcher
+            answersWhole: true
+            onHeard: () => provider.ungivenMoves += 1
         }
     }
 
@@ -873,8 +893,6 @@ Provider {
         // again as it comes or goes.
         if (moved.some(key => String(key).startsWith("want:")))
             answersCome();
-        if (moved.some(key => String(key).startsWith(`${AnswersUngiven.KIND}:`)))
-            ungivenMoves += 1;
         if (!moved.some(rowKey))
             return;
         for (const key of moved) {
@@ -891,23 +909,23 @@ Provider {
     // so no row of Agents is made of one): what he was asked, by whom, what he
     // answered and why it reached nobody, the longest let go first
     // (AnswersUngiven.js). For You lists each to read (Now.qml's ungivenRow); it
-    // asks nothing of him, so the watch that holds it is this one, paced while the
-    // launcher is shut, and never the bell's (Sessions.qml).
+    // asks nothing of him, so the watch that holds it is its own (ungivenKind),
+    // and never the bell's (Sessions.qml).
     property int ungivenMoves: 0
     readonly property var answersUngiven: {
         void ungivenMoves;
-        return AnswersUngiven.listed(rowsKind?.held ?? {});
+        return AnswersUngiven.listed(ungivenKind?.held ?? {});
     }
     // Asks the daemon to clear those of `keys`, each a record's key whole, as he has
     // read them: `then` hears its answer, how many it read or why not, or null where
     // no daemon was there to ask. A key it cleared is served no more, so its row
     // goes as the watch tells it.
     function clearUngiven(keys, then) {
-        if (!rowsKind) {
+        if (!ungivenKind) {
             then(null);
             return;
         }
-        rowsKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
+        ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
     }
 
     // The session a row is of, by its address, running or parked.

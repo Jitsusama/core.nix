@@ -46,6 +46,8 @@ MUST = {
     "verb:on:look:pick": "outside",
     "verb:on:look:answer": "outside",
     "verb:on:away:back": "outside",
+    # An answer that reached nobody is cleared by his own Return alone (Now.qml's clearUngiven).
+    "on:waiting:ungiven": "outside",
     # Told by Agents.qml's withdrawReview, which a walk reaches only through a terminal's
     # sure do: the catalogue's walk offers Withdraw and never runs it, so it never tells this.
     "verb:agents:landed:withdraw": "outside",

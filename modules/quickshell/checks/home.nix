@@ -104,7 +104,7 @@ in
   # clearing it and the shell's count of those shown and cleared, as
   # modules/quickshell/tests/answers-ungiven.qml holds launcher/AnswersUngiven.js
   # to in Qt's own engine, and reads from Agents' own source, copied beside it,
-  # that its paced watch names the kind and clears by the ruled ask. Its row in
+  # that a paced watch of its own names the kind and clears by the ruled ask. Its row in
   # For You, uncounted and unrung, is held by the-launcher-shows-the-moment-in-now.
   an-answer-that-reached-nobody-is-a-row-to-read =
     let

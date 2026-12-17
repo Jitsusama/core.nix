@@ -83,6 +83,13 @@ QtObject {
             asked: "Sign the Commits" } }));
         Expect.same("an ask that says only its title is said once, as its name",
             [titled.name, titled.asked], ["Sign the Commits", ""]);
+        // An answer that found no ask at all carries only whose it was, what kind it
+        // answered and since when (the daemon's half, 2026-12-17).
+        const found = Ungiven.told(record({ ask: { address: "wanta", wants: "question",
+            since: "2026-12-15T12:00:00.000Z" }, answerLabel: "north" }));
+        Expect.same("an answer that found no ask is named by the address and says no asked words",
+            [found.name, found.asked, found.whole, found.label],
+            ["WANTA", "", "", "north"]);
     }
 
     function rows() {
@@ -171,24 +178,29 @@ QtObject {
 
     // Agents' view as the check copies it beside this file: no check makes it with
     // the agents daemon behind it short of the desktop's, which waits on the daemon
-    // serving the record, so until then its wiring is read from its source. The
-    // paced watch of Agents' own names the kind, a move of one tells whatever reads
-    // the list, the list is of what that watch holds, and a clear is the ruled ask
-    // with the keys as given, heard by whoever asked, null where no daemon is.
+    // serving the record, so until then its wiring is read from its source. The kind
+    // is named by a watch of its own and by no other, since a daemon that knows no
+    // such kind refuses whole the watch that names it; that watch is paced, a move
+    // of one tells whatever reads the list, the list is of what that watch holds,
+    // and a clear is the ruled ask with the keys as given, on that connection, heard
+    // by whoever asked, null where no daemon is.
     function watched() {
         const view = Beside.viewed(Qt.resolvedUrl("agents-view.txt"));
         const wired = [
-            'kind: ["row", "landed", "landed-days", "try", "want", "talks", "start", '
-                + "AnswersUngiven.KIND] watching: provider.opened() ? ({ place: \"agents\" })",
-            "if (moved.some(key => String(key).startsWith(`${AnswersUngiven.KIND}:`))) "
-                + "ungivenMoves += 1;",
+            "readonly property var ungivenKind: ungivenLink.item",
+            "Daemon { socket: `${Quickshell.env(\"XDG_RUNTIME_DIR\")}/daemons/agents.sock` "
+                + 'kind: [AnswersUngiven.KIND] watching: provider.opened() ? ({ place: "agents" }) '
+                + ': ({ place: "agents", every: provider.shutPace }) paced: provider.launcher '
+                + "answersWhole: true onHeard: () => provider.ungivenMoves += 1 }",
             "readonly property var answersUngiven: { void ungivenMoves; return "
-                + "AnswersUngiven.listed(rowsKind?.held ?? {}); }",
-            "function clearUngiven(keys, then) { if (!rowsKind) { then(null); return; } "
-                + 'rowsKind.ask({ ask: "answer-ungiven-read", keys: keys }, then); }'
+                + "AnswersUngiven.listed(ungivenKind?.held ?? {}); }",
+            "function clearUngiven(keys, then) { if (!ungivenKind) { then(null); return; } "
+                + 'ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then); }'
         ];
-        Expect.same("Agents' own paced watch names the kind, lists what it holds anew as one "
-            + "moves, and clears by the ruled ask with the keys as given",
+        Expect.same("Agents watches the kind in a paced watch of its own, lists what it holds "
+            + "anew as one moves, and clears by the ruled ask with the keys as given",
             wired.map(line => view.split(line).length - 1), [1, 1, 1, 1]);
+        Expect.same("and names the kind in that watch alone, never among the rows' kinds",
+            view.split("AnswersUngiven.KIND").length - 1, 1);
     }
 }

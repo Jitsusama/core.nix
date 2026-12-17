@@ -10,5 +10,6 @@
   on the foot, one it read fewer of, refused with its why, or wasn't there for leaves the
   row and says which, never reading more than were sent; and the shell counts each key it
   showed as a row once and each the daemon read cleared; and Agents' view, by its source,
-  names the kind in its own paced watch and clears by the ruled ask with the keys as given
+  names the kind in a paced watch of its own and in no other, which a daemon that knows no
+  such kind would refuse whole, and clears by the ruled ask with the keys as given
 ''
