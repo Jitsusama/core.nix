@@ -16,7 +16,8 @@
 //! no worker is served it by naming it above. What a quest says is
 //! asked again at each look, so one that says it no longer is
 //! served no longer from that look on, and again as the worker
-//! asks for its README, so none is sent between two looks either.
+//! asks for its README, which is sent to no ask heard once the
+//! quest says it no longer.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -247,7 +248,9 @@ impl Places {
     /// as the first that doesn't say now that it is this machine's
     /// realm's ([`says_it_is_of`]), where a look of its link ends
     /// that line too ([`Self::above_kept_for`]); whether each is
-    /// shared here still is its caller's to ask. For a wait, which
+    /// shared here still is its caller's to ask, and a look that
+    /// can't list what is kept for the worker serves none of them,
+    /// which this doesn't ask. For a wait, which
     /// counts as it begins the README of no quest the link serves
     /// no longer then.
     #[must_use]
