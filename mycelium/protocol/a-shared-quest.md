@@ -370,9 +370,9 @@ and ends the walk: it may be the person's own, and a worker names
 what stands above. What a quest says is asked again at each look, so
 one that says it no longer while its line stands is served no
 longer from the next look, nor is any above it. One that comes to
-say it is served from the next look where its line names it still;
-a line kept while it didn't ends before it until the line is next
-kept. The walk
+say it is served from the next look where its line names it still
+and this machine shares it still; a line kept while it didn't ends
+before it until the line is next kept. The walk
 ends too before a quest a person stopped sharing here that nothing
 shares since, so a worker's word shares none again. A quest kept so
 that isn't shared here yet is shared for its README alone, with

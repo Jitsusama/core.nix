@@ -247,7 +247,8 @@ impl Places {
     /// realm's ([`says_it_is_of`]), where a look of its link ends
     /// that line too ([`Self::above_kept_for`]); whether each is
     /// shared here still is its caller's to ask. For a wait, which
-    /// counts the README of no quest the link serves no longer.
+    /// counts as it begins the README of no quest the link serves
+    /// no longer then.
     #[must_use]
     pub fn above_served(&self, worker: &str, id: &str) -> Vec<String> {
         let realm = recorded_realm(&self.state);
