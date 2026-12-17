@@ -269,6 +269,8 @@ export function presenceAtStart(
 		owners: () => ownerLinesAt(ownersFile(m.env)),
 		// The areas its quest led in the machine's landings, kept beside them.
 		ledAreas: (quest) => ledAreasAt(m.paths.mesh, quest),
+		// Where it reads which to-dos of its own it still holds.
+		...(m.waiting ? { waiting: m.waiting.folder } : {}),
 		...(carried && takesSensesUp(carried)
 			? { carriedSenses: carried.senses }
 			: {}),

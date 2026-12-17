@@ -19,6 +19,7 @@ use serde_json::Value;
 
 use super::formed::Formed;
 pub(super) use super::session_read::{lean, reads_the_same, reads_the_same_but_own};
+use super::written::Written;
 use super::{json_of, millis_at};
 use crate::daemon;
 use crate::networks::woven::Woven;
@@ -79,12 +80,23 @@ pub fn records(
     of_networks(networks, &heard)
 }
 
-/// The records of the networks `made` holds, which it is left without:
-/// for one making that gives the cells' records too
-/// ([`super::cell::records_of`]), which are made first, so the cells
-/// are let go by the time these are made.
-pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
-    of_networks(std::mem::take(&mut made.mycelium.networks), &made.heard)
+/// The records of the networks `made` holds, which it is left
+/// without, with those networks kept for the making after: each
+/// written only where it isn't what `last` kept, heard when that
+/// was ([`Written::records`]). For one making that gives the cells'
+/// records too ([`super::cell::records_of`]), which are made first.
+pub(super) fn records_of(
+    made: &mut Made,
+    last: &Written<networks::Network>,
+) -> (BTreeMap<String, daemon::Record>, Written<networks::Network>) {
+    let networks = std::mem::take(&mut made.mycelium.networks).into_iter();
+    Written::records(
+        networks,
+        last,
+        |network| daemon::key(KIND, &network.name),
+        |network| heard_latest(network, &made.heard),
+        |network, heard| record(KIND, &network.name, heard, network),
+    )
 }
 
 /// The names each network `made` still holds is heard by, by its
@@ -141,20 +153,21 @@ fn of_networks(
     networks
         .into_iter()
         .map(|network| {
-            let latest = network
-                .cells
-                .iter()
-                .chain([&network.name])
-                .filter_map(|name| heard.get(name))
-                .max()
-                .copied()
-                .unwrap_or_default();
+            let latest = heard_latest(&network, heard);
             (
                 daemon::key(KIND, &network.name),
                 record(KIND, &network.name, latest, &network),
             )
         })
         .collect()
+}
+
+/// When `network` was heard by `heard`: when the latest of its cells
+/// was, or its team where its cells say nothing.
+fn heard_latest(network: &networks::Network, heard: &HashMap<String, i64>) -> i64 {
+    let names = network.cells.iter().chain([&network.name]);
+    let latest = names.filter_map(|name| heard.get(name)).max();
+    latest.copied().unwrap_or_default()
 }
 
 /// The realm's mycelium as the node's records make it, and when each

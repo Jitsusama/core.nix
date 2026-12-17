@@ -10,12 +10,16 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	ANSWER_OVER,
+	ANSWER_UNREAD,
 	ANSWER_UNTOLD,
 	answerSteered,
+	HELD_OVER,
+	HELD_UNREAD,
 	HELD_UNTOLD,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
-import { UNTOLD } from "../../../lib/internal/session/took.ts";
+import { GONE, UNREAD, UNTOLD } from "../../../lib/internal/session/took.ts";
 import {
 	forgetWants,
 	sessionWants,
@@ -56,4 +60,42 @@ describe("an answer its ask read and could tell nobody of", () => {
 		);
 		lower();
 	});
+
+	it.each([
+		[GONE, HELD_OVER, ANSWER_OVER, /did nothing/u],
+		[
+			UNREAD,
+			HELD_UNREAD,
+			ANSWER_UNREAD,
+			/nothing took the answer.*still waits/u,
+		],
+	])(
+		"is not taken where its ask says %s, and its why says what became of it",
+		(became, window, why, says) => {
+			const lower = withSession("s1", () =>
+				sessionWants().raise("approval", "Held for your word: a merge", AT, {
+					choices: [{ value: "yes", label: "Merge it" }],
+					take: () => became,
+				}),
+			);
+			const told: (string | undefined)[][] = [];
+
+			const took = answerSteered(
+				{
+					text: "",
+					act: "answer",
+					want: WANT,
+					given: { value: "yes" },
+					file: "f",
+				},
+				"s1",
+				(text, onTheirList) => told.push([text, onTheirList]),
+			);
+
+			expect(took, "taken").toBe(false);
+			expect(told).toEqual([[window, why]]);
+			expect(why).toMatch(says);
+			lower();
+		},
+	);
 });

@@ -661,7 +661,7 @@ export async function waitingOff(
 }
 
 /** The items a quest's file's text holds; it throws on a torn one. */
-function itemsOf(text: string): WaitingItem[] {
+export function itemsOf(text: string): WaitingItem[] {
 	const read: unknown = JSON.parse(text);
 	const items =
 		typeof read === "object" && read !== null && "items" in read

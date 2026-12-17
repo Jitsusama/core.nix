@@ -175,7 +175,7 @@ fn backs_up_and_restores_through_the_command_line() {
     assert_eq!(
         text(&restored.stdout),
         format!(
-            "restored 1 new quests; 1 rules (r1) and 1 facts; the stores as they were are in {}\n",
+            "restored 1 new hyphae; 1 rules (r1) and 1 facts; the stores as they were are in {}\n",
             root.join("snapshot").display()
         )
     );

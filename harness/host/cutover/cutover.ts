@@ -21,7 +21,7 @@
  * (windows.ts).
  */
 
-import type { MoveNote } from "../../lib/internal/session/move.ts";
+import type { MoveNote, NoteState } from "../../lib/internal/session/move.ts";
 import type { MoveOff } from "../../lib/mesh/moving.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
 import type { HostKind } from "../service/address.ts";
@@ -215,6 +215,11 @@ export interface MoveFacts {
 	/** Give a claimed note back, as the host wouldn't adopt its log. */
 	giveBack(session: string): void;
 	/**
+	 * Where a session's note stands: waiting, claimed by a cutover
+	 * adopting its log now, or none at all (move.ts noteState).
+	 */
+	noted(session: string): NoteState;
+	/**
 	 * Whether the host of `to` keeps a session on its roster, which it
 	 * writes before it starts a conversation and resumes from when it
 	 * starts again: a host that failed or died after that has the log.
@@ -297,6 +302,9 @@ export function carriedOutWhole(report: MoveReport): boolean {
 /** How often the cutover looks again while sessions are moving. */
 export const LOOK_EVERY_MS = 2_000;
 
+/** The hosts whose roster may keep a session. */
+const EACH_HOST: readonly HostKind[] = ["attended", "background"];
+
 /**
  * Carry out the moves: tell each session, wake the parked, then adopt
  * each as its pi goes, until all are held or the deadline passes. A
@@ -304,7 +312,11 @@ export const LOOK_EVERY_MS = 2_000;
  * why, rather than waited out. A note left by an earlier run whose
  * session isn't in this one is finished too: adopted when its pi has
  * gone, taken away when its session is already held. A release's notes
- * (to plain pi) are left to the release.
+ * (to plain pi) are left to the release. A session whose note this run
+ * saw and that has gone since, no host holding the session, was taken
+ * back by its own window between two looks: it is settled so at the
+ * look that shows it, since no note will come again, and a refusal a
+ * host gave it before stands in the report, with why.
  */
 export async function carryOut(
 	steps: readonly MoveStep[],
@@ -336,8 +348,11 @@ export async function carryOut(
 		facts.say(`told ${step.address} to move to ${step.to}`);
 	}
 	const addresses = new Map(steps.map((step) => [step.session, step.address]));
+	// The sessions whose note this run has seen waiting.
+	const seen = new Set<string>();
 	for (const note of facts.notes()) {
 		if (note.to === "pi" || goes.has(note.session)) continue;
+		seen.add(note.session);
 		goes.set(note.session, note.to);
 		addresses.set(note.session, note.addresses[0] ?? note.session);
 	}
@@ -361,6 +376,21 @@ export async function carryOut(
 			? undefined
 			: { why: off.why, ours: Date.parse(off.since) >= told };
 	};
+	// Whether nothing can adopt a session's log any more, its note seen
+	// and since gone: no cutover holds the note, and no host holds the
+	// session or keeps it on its roster. Read in that order, afresh,
+	// since a cutover takes a note away only once a host has the log.
+	const nothingToAdopt = async (session: string) => {
+		if (facts.noted(session) !== "none") return false;
+		// That reading looks for the note, then for a claim on it: a note
+		// another cutover gave back between the two is waiting again.
+		if (facts.notes().some((note) => note.session === session)) return false;
+		if ((await facts.held()).has(session)) return false;
+		// Either host: the note may have named another than this run knew.
+		for (const host of EACH_HOST)
+			if (await facts.kept(session, host)) return false;
+		return true;
+	};
 	for (;;) {
 		const held = await facts.held();
 		const notes = new Map(facts.notes().map((note) => [note.session, note]));
@@ -379,14 +409,23 @@ export async function carryOut(
 			}
 			if (note === undefined) {
 				const off = await offOf(session);
-				if (off?.ours !== true) continue;
-				const { why } = off;
-				goes.delete(session);
-				calledOff.push({ address: addressOf(session), why });
-				facts.say(`${addressOf(session)} called its move off: ${why}`);
+				if (off?.ours === true) {
+					const { why } = off;
+					goes.delete(session);
+					calledOff.push({ address: addressOf(session), why });
+					facts.say(`${addressOf(session)} called its move off: ${why}`);
+				} else if (seen.has(session) && (await nothingToAdopt(session))) {
+					// A refusal stands: the report says why no host took it.
+					goes.delete(session);
+					takenBack.push(addressOf(session));
+					facts.say(
+						`${addressOf(session)} left nothing to adopt, its note gone and no host holding it: taken back in its own window`,
+					);
+				}
 				continue;
 			}
 			if (note.to === "pi") continue;
+			seen.add(session);
 			if (await facts.running(note)) continue;
 			const claimed = facts.claim(session);
 			if (claimed?.to === "pi") {
