@@ -220,7 +220,7 @@ fn asked_with(
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         UNJUDGED.set(false);
-        super::weighed::apart::begun();
+        super::weighed::apart::begun(round == ROUNDS);
         let answer = weigh(&main);
         let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
