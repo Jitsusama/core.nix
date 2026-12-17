@@ -25717,6 +25717,8 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    // And the day's talk by ten-minute spans, folded when asked.
+    mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
     mod shown_as_made;
     // And a room saying how the take of the build it runs went.
