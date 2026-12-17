@@ -2417,9 +2417,13 @@ one word, and a word whose part before the colon is no host and
 not `github` is judged as the folder it then is. The lane is a
 sprout of its asker's hold as one begun in that hold's tree is,
 kept, listed and ended with it, and is answered once its session
-is present with `tree` as `{"name", "zone", "repository"}`: the
-name its cut was given, the empty string, and the word the program
-was handed. A word past 160 bytes as the node spells it is no
+is present as any lane is, with no word of its tree: the session
+begins in the folder the program printed and is told nothing more
+of it. The start's own answer, a node's to a node, says the tree
+as `{"name", "zone", "repository"}`: the name its cut was given,
+the empty string, and the word the program was handed, which the
+node keeps with its hold's lines so that it begins the session
+again in that tree. A word past 160 bytes as the node spells it is no
 repository, and is judged as the folder it then is. It begins in
 the agent fence alone, from a hold the node itself says it started
 looser than strict and by a sprout that asks for no strict fence,
