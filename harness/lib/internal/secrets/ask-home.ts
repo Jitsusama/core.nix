@@ -5,12 +5,15 @@
  * The ask is said as a want of the kind `secret-ask`, which crosses to
  * the person's own machine in the session's presence as any want does.
  * The want's whole ask is the body `pi-machine-ask file` reads there
- * (machine-ask.ts): the node on that machine hands it over, the ask is put
- * to Joel marked with this machine's name, and its command runs there,
- * in an empty folder with nothing of this machine's in reach. The one
- * line that program prints comes back the way an answer in the person's
- * own words does, as a steer to the want, and is read here as how the
- * ask ended. No value crosses either way.
+ * (machine-ask.ts): the node on that machine hands it over, and the ask
+ * is put to the person marked with this machine's name, as that node
+ * names it. The body says the folder on this machine the command runs
+ * in and a key made for the one ask, so on the person's yes nothing
+ * runs there: the one line that program prints comes back the way an
+ * answer in the person's own words does, as a steer to the want, and
+ * holds the value sealed to that key (sealed.ts), which the session
+ * that asked opens and gives to the command here (given-run.ts). The
+ * value crosses only sealed, and never the other way.
  *
  * The want's words pass through the scrub every want does, so a body
  * the scrub would change is refused here, before it is said: a command
@@ -52,6 +55,7 @@ export const HOME_ASK_SAID = "A secret ask sent to Joel's own machine";
  */
 const STATES: ReadonlySet<string> = new Set([
 	"ran",
+	"sealed",
 	"refused",
 	"expired",
 	"failed",
@@ -79,6 +83,8 @@ export function homeAskBody(
 		why: ask.why,
 		given: ask.given,
 		minutes: ask.minutes,
+		...(ask.tree === undefined ? {} : { tree: ask.tree }),
+		...(ask.sealedTo === undefined ? {} : { sealedTo: ask.sealedTo }),
 	}).replace(
 		/[^\x20-\x7e]/g,
 		(mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, "0")}`,
@@ -90,7 +96,14 @@ export function homeAskBody(
 	}
 	// Each word is read as it was written as well as in the body, where a
 	// line end's escape runs into what follows it and would hide a key.
-	const words = [ask.item, ask.why, ask.given, ...ask.argv, body];
+	const words = [
+		ask.item,
+		ask.why,
+		ask.given,
+		ask.tree ?? "",
+		...ask.argv,
+		body,
+	];
 	if (words.some((text) => scrubSecrets(text).text !== text)) {
 		return {
 			refused:
@@ -109,8 +122,8 @@ export function homeAskBody(
 /**
  * How an ask ended, read from the line that came back, or nothing when
  * the line isn't one: JSON holding a state the daemon or the filing
- * names and a why, with the exit, output and cut of their own types
- * where they are there. Anything else in it is left out.
+ * names and a why, with the exit, output, cut and sealed value of their
+ * own types where they are there. Anything else in it is left out.
  */
 export function homeAnswerOf(line: string): MachineAnswer | undefined {
 	let said: unknown;
@@ -121,7 +134,7 @@ export function homeAnswerOf(line: string): MachineAnswer | undefined {
 		return undefined;
 	}
 	if (!isRecord(said)) return undefined;
-	const { state, exit, output, cut, why } = said;
+	const { state, exit, output, cut, sealed, why } = said;
 	if (typeof state !== "string" || !STATES.has(state)) return undefined;
 	if (typeof why !== "string") return undefined;
 	return {
@@ -129,6 +142,7 @@ export function homeAnswerOf(line: string): MachineAnswer | undefined {
 		...(typeof exit === "number" || exit === null ? { exit } : {}),
 		...(typeof output === "string" ? { output } : {}),
 		...(typeof cut === "boolean" ? { cut } : {}),
+		...(typeof sealed === "string" ? { sealed } : {}),
 		why,
 	};
 }
