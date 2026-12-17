@@ -2,6 +2,8 @@
 //! what it says and ends with as the node runs the act, refuses it or
 //! is from before named acts; and what a session on a worker machine,
 //! which has no node's socket, asks of its worker socket in its place.
+//! `mycelium act NAME --on MACHINE -- WORD` asks either with the one
+//! word an act may take.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -33,10 +35,17 @@ fn node_saying(socket: &Path, lines: &'static [&'static str]) -> Arc<Mutex<Vec<S
 /// `mycelium act wake-watcher --on tern`, asked of the node at
 /// `socket` as the person asks it.
 fn act_asked(home: &Path, socket: &Path) -> Output {
+    act_asked_with(home, socket, &[])
+}
+
+/// `mycelium act wake-watcher --on tern` and then `more`, asked of
+/// the node at `socket` as the person asks it.
+fn act_asked_with(home: &Path, socket: &Path, more: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args(["--realm", "work", "--socket"])
         .arg(socket)
         .args(["act", "wake-watcher", "--on", "tern"])
+        .args(more)
         .current_dir(home)
         .env("HOME", home)
         .env("XDG_RUNTIME_DIR", home.join("r"))
@@ -254,4 +263,106 @@ fn an_act_a_worker_socket_refuses_is_said_once_and_an_older_nodes_as_what_it_mea
             "and it is asked once"
         );
     }
+}
+
+/// The word these cases ask an act with, and the words that say it.
+const WORD: &str = "https://pages.example/a?b=1&c=$HOME";
+const WITH_A_WORD: &[&str] = &["--", WORD];
+
+// The person: "cloud machines need the same level of access". A
+// session on one reads a signed-in page through the machine that
+// holds the sign-in, so the command hands an act the one word it may
+// take, after `--`, to its node or to its worker socket, as it was
+// typed and beside nothing else. One word and no more: a second is
+// no part of the first, and joined they would be a word nobody
+// typed, so nothing is asked and the command ends as one misused.
+#[test]
+fn an_act_is_asked_with_its_one_word_of_the_node_and_of_a_worker_socket() {
+    const RUNS: &[&str] = &[
+        r#"{"Ok":{"Running":{"machine":"tern"}}}"#,
+        r#"{"Exited":0}"#,
+    ];
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("node.sock");
+    let of_node = node_saying(&socket, RUNS);
+    let ran = act_asked_with(home.path(), &socket, WITH_A_WORD);
+    assert_eq!(ran.status.code(), Some(0), "it said: {}", said(&ran));
+    let ask = of_node.lock().expect("the asks kept").join("");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&ask).expect("one line of JSON"),
+        serde_json::json!({"Act": {"name": "wake-watcher", "on": "tern", "with": WORD}}),
+        "the node is asked once, for the act with its word as typed"
+    );
+    let worker = home.path().join("worker.sock");
+    let asked = node_saying(&worker, RUNS);
+    let words = ["act", "wake-watcher", "--on", "tern", "--", WORD];
+    let ran = worker::on_worker(home.path(), &worker, "work", &words, "");
+    assert_eq!(ran.status.code(), Some(0), "it said: {}", said(&ran));
+    let ask = asked.lock().expect("the asks kept").join("");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&ask).expect("one line of JSON"),
+        serde_json::json!({"Run": {"on": "tern", "act": "wake-watcher", "with": WORD}}),
+        "and the worker socket once, for a run that names the act and its word"
+    );
+    let ran = act_asked_with(home.path(), &socket, &["--", WORD, "another"]);
+    assert_eq!(
+        (
+            ran.status.code(),
+            of_node.lock().expect("the asks kept").len()
+        ),
+        (Some(64), 1),
+        "two words are refused as the command's misuse, with no node asked again: {}",
+        said(&ran)
+    );
+}
+
+// A node from before an act's word reads no request in an ask that
+// says one, and a worker's node no ask of its socket, each in its
+// parser's words. The command says what that means, what mends it
+// and who is told, and asks once.
+#[test]
+fn an_acts_word_asked_of_a_node_from_before_it_says_nothing_ran_and_why() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("node.sock");
+    let asked = node_saying(
+        &socket,
+        &[r#"{"Err":"not a request: unknown field `with`, expected `name` or `on`"}"#],
+    );
+    let ran = act_asked_with(home.path(), &socket, WITH_A_WORD);
+    assert_eq!(ran.status.code(), Some(255), "it said: {}", said(&ran));
+    assert!(
+        said(&ran).contains(
+            "mycelium act: this machine's node is from before an act's word, so nothing \
+             ran. What mends it is a build of mycelium here that reads one, this command's \
+             build or a later, which is for whoever keeps this machine to bring about. No \
+             ask from here hands an act a word until then: a session that meets this \
+             tells its orchestrator, as a finding"
+        ),
+        "an older node's answer is said as what it means: {}",
+        said(&ran)
+    );
+    assert!(
+        !said(&ran).contains("unknown field") && !said(&ran).contains("pages.example"),
+        "the wire's own words are left out, and the word is never said back: {}",
+        said(&ran)
+    );
+    assert_eq!(asked.lock().expect("the asks kept").len(), 1);
+    let worker = home.path().join("worker.sock");
+    let asked = node_saying(
+        &worker,
+        &[r#"{"Err":"not an ask of the worker socket: unknown field `with`, expected `on`"}"#],
+    );
+    let words = ["act", "wake-watcher", "--on", "tern", "--", WORD];
+    let ran = worker::on_worker(home.path(), &worker, "work", &words, "");
+    assert_eq!(ran.status.code(), Some(255), "it said: {}", said(&ran));
+    assert!(
+        said(&ran).contains(
+            "mycelium act: the node here was started before it took an act's word through \
+             its worker socket, and a session starts no node: tell your orchestrator, as a \
+             finding, that this machine's node runs a build from before it"
+        ),
+        "a worker's older node is said as what it means too: {}",
+        said(&ran)
+    );
+    assert_eq!(asked.lock().expect("the asks kept").len(), 1);
 }
