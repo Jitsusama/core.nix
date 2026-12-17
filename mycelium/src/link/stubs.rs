@@ -1196,6 +1196,7 @@ mod tests {
 
     mod names_read;
     mod of_presences;
+    mod rows_kept;
     mod words_moved;
 
     use of_presences::{beside, make};
