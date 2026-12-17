@@ -87,6 +87,7 @@ mod let_by;
 mod let_go;
 mod let_words;
 mod owed;
+mod seen;
 mod unborne;
 mod unreached;
 
@@ -367,6 +368,8 @@ pub struct Kept {
     gone: let_go::Gone,
     /// Since when each address reads as ended (ended.rs).
     ended: ended::Reading,
+    /// His answers the node took as they were steered (left.rs).
+    steered: left::Steered,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -725,7 +728,7 @@ impl Stood {
         &mut self,
         record: &Value,
         busy: &mut bool,
-        now_ms: i64,
+        (answered, now_ms): (bool, i64),
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
         let alike = |thing: &&Value| sums_alike(&self.record, thing);
@@ -738,8 +741,14 @@ impl Stood {
             if self.yes_for_reach() && !self.with_the_node(now_ms) {
                 return (false, Some(self.yes_asked_else(now_ms)));
             }
+            if self.seen_owed() {
+                // Its session is heard, by what it asks, and shows the
+                // look no more (kept/seen.rs).
+                return (false, Some(self.seen_let_go()));
+            }
             set_beside(&mut self.record);
-            let how = if self.taken { left::TAKEN } else { left::ELSE };
+            let taken = self.taken || answered;
+            let how = if taken { left::TAKEN } else { left::ELSE };
             return (self.owed(), (!self.owed()).then(|| self.left(how)));
         };
         let line = self.said_again(&beside_of(record, thing), busy, now_ms);
@@ -786,7 +795,7 @@ impl Stood {
             .answer
             .as_ref()
             .and_then(|answer| answer["at"].as_i64());
-        self.record["wants"] == "approval" && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
+        self.gate() && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
     }
 }
 
@@ -868,6 +877,7 @@ impl Kept {
             stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
             gone: let_go::Gone::default(),
             ended: ended::Reading::default(),
+            steered: left::Steered::default(),
         };
         lines.extend(unmatched);
         (kept, lines)
@@ -1043,18 +1053,12 @@ impl Kept {
                     lines.extend(gone);
                     kept
                 }
-                (_, true) => {
-                    if stands == Heard::Without && one.wordable() {
-                        one.back_at.get_or_insert(now_ms);
-                    } else {
-                        one.back_at = None;
-                    }
-                    true
-                }
-                (false, false) => one.leaves(left::NO_MORE, &mut lines),
+                (_, true) => one.owed_on(stands, now_ms, &mut lines),
+                (false, false) => one.leaves(self.steered.how(one, left::NO_MORE), &mut lines),
                 (true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
-                    now_ms - back < BACK_FOR_MS || one.leaves(left::BACK, &mut lines)
+                    let how = self.steered.how(one, left::BACK);
+                    now_ms - back < BACK_FOR_MS || one.leaves(how, &mut lines)
                 }
             }
         });
@@ -1154,10 +1158,12 @@ impl Kept {
             if one.address != address || at == first + 1 {
                 return true;
             }
-            let (stands, line) = one.said_beside(record, &mut busy, now_ms);
+            let answered = self.steered.holds(one);
+            let (stands, line) = one.said_beside(record, &mut busy, (answered, now_ms));
             lines.extend(line);
             stands
         });
+        self.steered.kept(&self.asks);
         lines
     }
 
@@ -1486,7 +1492,7 @@ impl Kept {
                 format!(
                     "agents: let go what {address} asked ({}) at {}: its session ended and \
                      took it back",
-                    thing["wants"].as_str().unwrap_or(""),
+                    left::kind(thing),
                     thing["since"].as_str().unwrap_or("")
                 )
             };

@@ -21,6 +21,11 @@
 //! own magic, makes the whole list unread, and the head is told which.
 //! A main that holds no list gives nothing, and a head is then told
 //! what it was before there was one.
+//!
+//! Main keeps a second list beside it, of the paths the tests that
+//! reach them speak for (`by_tests.rs`), and both are read here, by
+//! [`patterns`] and [`kept`], so no line means one thing in one list
+//! and another in the other.
 
 use std::path::Path;
 
@@ -36,33 +41,48 @@ fn outside(pattern: &str) -> bool {
     pattern.starts_with(['/', ':', '!', '^']) || pattern.split('/').any(|part| part == "..")
 }
 
-/// The pathspecs that leave out what `text`, such a list, names: why
-/// it is read by nothing, where a pattern of it is no path under the
-/// folder.
-pub(super) fn left_out(text: &str) -> Result<Vec<String>, String> {
+/// The patterns `text` names, the text of the list main keeps at
+/// `list`: why the list is read by nothing, where a pattern of it is
+/// no path under the folder.
+pub(super) fn patterns<'a>(list: &str, text: &'a str) -> Result<Vec<&'a str>, String> {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(|pattern| {
             if outside(pattern) {
                 return Err(format!(
-                    "origin's main's {LIST} holds the pattern {}, which is no path under \
+                    "origin's main's {list} holds the pattern {}, which is no path under \
                      {JUDGED}/, so the list is read by nothing",
                     super::super::plainly(pattern)
                 ));
             }
-            Ok(format!(":(top,exclude,glob){JUDGED}/{pattern}"))
+            Ok(pattern)
         })
         .collect()
+}
+
+/// The text of the list `main` keeps at `list`, in the repository at
+/// `repo`: none where main holds no such list, and why where it
+/// wasn't read.
+pub(super) fn kept(repo: &Path, main: &str, list: &str) -> Result<Option<String>, String> {
+    let unread = |why: String| format!("git didn't say what one would: {why}");
+    let Some(id) = super::merged::kept_at(repo, main, list).map_err(unread)? else {
+        return Ok(None);
+    };
+    crate::said_at(repo, &["cat-file", "blob", &id])
+        .map(Some)
+        .map_err(unread)
 }
 
 /// The pathspecs that leave out what `main`'s list gives to the rules
 /// alone, in the repository at `repo`: none where main holds no list,
 /// and why where it wasn't read.
 pub(super) fn given(repo: &Path, main: &str) -> Result<Vec<String>, String> {
-    let unread = |why: String| format!("git didn't say what one would: {why}");
-    let Some(id) = super::merged::kept_at(repo, main, LIST).map_err(unread)? else {
+    let Some(text) = kept(repo, main, LIST)? else {
         return Ok(Vec::new());
     };
-    left_out(&crate::said_at(repo, &["cat-file", "blob", &id]).map_err(unread)?)
+    Ok(patterns(LIST, &text)?
+        .into_iter()
+        .map(|pattern| format!(":(top,exclude,glob){JUDGED}/{pattern}"))
+        .collect())
 }

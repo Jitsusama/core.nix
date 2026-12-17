@@ -1,5 +1,4 @@
 use disk_guard::clock::{Awake, Tick, stamp};
-use std::process::Command;
 
 fn tick(wall: f64, monotonic: f64, suspended: f64, boot: &str) -> Tick {
     Tick {
@@ -13,12 +12,12 @@ fn tick(wall: f64, monotonic: f64, suspended: f64, boot: &str) -> Tick {
 #[test]
 fn a_stamp_reads_the_local_time_as_date_does() {
     let wall = 1_794_242_000.75;
-    let out = Command::new("date")
-        .args(["-d", "@1794242000", "+%Y-%m-%d %H:%M:%S"])
-        .output()
-        .expect("date runs");
-    let said = String::from_utf8(out.stdout).expect("date says text");
-    assert_eq!(stamp(wall), said.trim());
+    let said = crate::date_at(1_794_242_000, "%Y-%m-%d %H:%M:%S");
+    assert_eq!(
+        stamp(wall),
+        said,
+        "a stamp wasn't the local time the machine's own date says"
+    );
 }
 
 #[test]
