@@ -75,7 +75,9 @@ test output with tail or head, 13 waited with sleep, and 5 ran
   loop goes ahead, and so does a loop that waits on a file or a
   process, a retry of a fetch that failed (`until git fetch; do sleep
   5; done`, or a fetch followed by `&& break`), a fetch of each thing
-  a `for` list names, a fetch from a folder on disk, and a fetch the
+  a `for` list names, a fetch from a folder on disk, a read of
+  nothing but refs no sense watches (one outside `refs/heads` and
+  `refs/pull`, named whole, as `refs/judged/main` is), and a fetch the
   loop reaches only past a test of its own (after `||`, after a test
   in brackets and `&&`, or in the body of an `if`), as a loop that
   watches a file on its machine and fetches only a commit its checkout
