@@ -97,3 +97,76 @@ async fn a_sprout_that_says_who_asks_it_and_the_persons_own_are_told_as_they_say
         "a sprout that names its asker is told that cell sprouted it: {first}"
     );
 }
+
+/// What skiff says of an agent's sprout that says nothing of who
+/// asks it where no cell is proved to ask and it names none, whole.
+const NO_CELL: &str = "an agent's sprout that says nothing of the person is told as a cell's \
+                       ask, and this node proves no cell's session asks this one, so nothing \
+                       was started: say the cell that asks with `--asker ADDRESS`";
+
+/// The pi the stand-in kernel proves owns the session on skiff.
+const PI: i32 = P7003;
+
+// An agent's process is not the person, so the session of its sprout
+// that names no asker is never told the person sprouted it. Where
+// skiff proves no session asks, the cell the sprout says it comes
+// from is the one told, as the harness's own sprout names it.
+#[tokio::test]
+async fn an_agents_sprout_that_names_no_asker_is_told_the_cell_it_comes_from_sprouted_it() {
+    let first = told_asked_by(AGENT, json!({"from": "HARBOR"})).await;
+    assert!(
+        first.starts_with("The cell HARBOR sprouted this session from its words: \"make tea\"."),
+        "its session is told the cell it comes from sprouted it, a peer's ask: {first}"
+    );
+    assert!(
+        !first.contains("The person sprouted"),
+        "nothing tells its session the person sprouted it: {first}"
+    );
+}
+
+// Where skiff proves which session asks, by the pi that owns it, its
+// cell is the one told, whatever the sprout says it comes from: the
+// node's own proof is taken before its asker's word.
+#[tokio::test]
+async fn an_agents_sprout_that_names_no_asker_is_told_the_cell_skiff_proves_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = agents_skiff(&dir);
+    skiff.processes = Arc::new(Processes::Folder(dir.join("proc")));
+    let socket = dir.join("node.sock");
+    let mut presence = listening("s-here", &["HERE01"]);
+    presence["owner"] = json!({"pid": PI, "startTicks": started_at(PI)});
+    skiff.store.start_here("s-here", presence, true);
+    skiff.read_sessions();
+    pi_runs(&socket, PI, UNFENCED);
+    holds_log(&socket, PI, "s-here");
+    skiff.logs = socket.with_file_name("sessions");
+    skiff.hosts = socket.with_file_name("hosts");
+    (skiff.client, skiff.client_started) = (Some(PI), Some(started_at(PI)));
+    let (first, _held) = first_told(&skiff, &dir, &json!({"from": "QUAY01"})).await;
+    assert!(
+        first.starts_with("The cell HERE01 sprouted this session"),
+        "its session is told the cell skiff proves asks sprouted it: {first}"
+    );
+}
+
+// With no cell proved to ask and none named, nothing says which cell
+// the session would answer to, so the sprout starts nothing: one line
+// that ends on how to say the cell, and no holder is handed a start.
+#[tokio::test]
+async fn an_agents_sprout_that_names_no_asker_and_no_cell_starts_nothing_and_says_the_way() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = agents_skiff(dir.path());
+    let answered = answered(&skiff, asking(dir.path(), &json!({}))).await;
+    let Answer::Err(why) = answered else {
+        panic!("wanted it refused in the node's own words: {answered:?}");
+    };
+    assert_eq!(
+        why, NO_CELL,
+        "the refusal says what is missing and ends on how to say the cell"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder was handed a start"
+    );
+}
