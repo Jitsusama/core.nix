@@ -2678,11 +2678,14 @@ the leaving machine learns nothing of what it holds. The node's log
 says of a carry so asked `, on MACHINE's own word`. The quest's
 record crosses with a session so carried, over the same link and
 from the leaving machine alone: each file of it a made machine may
-write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
-what a session so carried writes of its quest on the machine it
-landed on reaches the machine that made the two by no road, since
-that machine gave the landing machine no such quest and takes nothing
-of one it never gave; the session can't carry itself back to the
+write, and its README as a first copy (A Shared Quest). What a
+session so carried writes of its quest on the machine it landed on
+is taken by the machine that made the two once that machine hears of
+the carry and gives the landing machine the quest (above), and not
+before, since it takes nothing of a quest it never gave. KNOWN WRONG:
+where the machine that made the two never hears of the carry, what
+the session writes stays on the machine it landed on; the session
+can't carry itself back to the
 machine it left, which holds the quest, nor on to a third before the
 quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the

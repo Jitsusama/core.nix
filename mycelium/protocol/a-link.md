@@ -6244,9 +6244,12 @@ Three seams shape a link:
   While the file stands this machine takes the quest's record from
   that machine too, its README as a first copy, and from no other
   (A Shared Quest).
-  KNOWN WRONG: what that session writes of the quest here reaches
-  the machine that made this one by no road, which takes nothing
-  of a quest it never gave this machine.
+  What that session writes of the quest here is taken by the
+  machine that made this one once it gives this machine the quest,
+  as it does on hearing of the carry from the machine the session
+  left (Carrying a Quest), and not before: it takes nothing of a
+  quest it never gave this machine. KNOWN WRONG: where it never
+  hears of the carry, what was written stays here.
   An arrival that names who ordered it or its reason wrongly is
   refused saying how, since those are its asker's words. One refused by
   what this machine keeps, its maker's word, its own share of
