@@ -45,6 +45,8 @@ export interface Reading {
 	stood?: Stood;
 	/** The ids of the senses the conversation said itself, where known. */
 	own?: ReadonlySet<string>;
+	/** Keeps what each want's units held where it outlasts the process (sense-stood-kept.ts). */
+	keep?: (stood: Stood) => void;
 }
 
 /** The most wants a carried wait's record of what was read may name. */
@@ -81,6 +83,7 @@ export function readNow(
 		whole && own !== undefined
 			? Object.fromEntries(Object.entries(stood).filter(([id]) => own.has(id)))
 			: stood;
+	reading.keep?.(reading.stood);
 	return word;
 }
 
@@ -88,6 +91,7 @@ export function readNow(
 export function forget(reading: Reading, id: string): void {
 	if (reading.seen) Reflect.deleteProperty(reading.seen, id);
 	if (reading.stood) Reflect.deleteProperty(reading.stood, id);
+	reading.keep?.(reading.stood ?? {});
 }
 
 /** What `reading` holds of what each want's units held, as a wait is written down. */
