@@ -40,10 +40,16 @@
 //!
 //! The files of another ending are kept the same way, by a keeping
 //! of their own: the sessions gone are kept so ([`super::gone`]).
+//!
+//! A keeping may read each row with something laid over it that no
+//! file of its own holds, as what a machine's record says since it
+//! was written whole is ([`super::together`]). Its asker gives each
+//! row's a number that moves where what is laid does, and such a row
+//! is read again where that number moved as where its stamp did.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Read as _;
+use std::io::{self, Read as _};
 use std::path::Path;
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -125,6 +131,18 @@ pub(super) struct Stamp {
     changed: i128,
 }
 
+/// What a stamp says of a file's writing, which a rename leaves as
+/// it was: its device, inode, length and when its bytes last
+/// changed. A file renamed over another, or written in place, says
+/// otherwise than the one it took the place of.
+pub(super) type Written = (i128, u64, i64, i128);
+
+/// What the file at `path` says of its writing.
+pub(super) fn written_at(path: &Path) -> io::Result<Written> {
+    let stamp = Stamp::of(&rustix::fs::stat(path)?);
+    Ok((stamp.device, stamp.inode, stamp.len, stamp.modified))
+}
+
 impl Stamp {
     /// The stamp a stat says.
     pub(super) fn of(stat: &Stat) -> Self {
@@ -157,6 +175,9 @@ impl Stamp {
 struct Row<T> {
     /// The file's stamp as it was opened.
     stamp: Stamp,
+    /// The number of what was laid over it as it was read, where its
+    /// asker said one.
+    laid: Option<u64>,
     /// Whether it was read while fresh, so it is read again.
     fresh: bool,
     /// What its bytes said, a machine in a row; none where they
@@ -220,8 +241,21 @@ impl<T> Rows<T> {
     /// listed.
     pub(super) fn each(
         &self,
-        (claims, ending): (&Path, &str),
+        at: (&Path, &str),
         parse: impl Fn(&[u8]) -> Option<T>,
+        each: impl FnMut(&str, &T),
+    ) {
+        self.each_laid(at, |_| None, |_, bytes| parse(bytes), each);
+    }
+
+    /// Hands `each` those files as [`Self::each`] does, each read as
+    /// `parse` reads its bytes under its name, and read again where
+    /// the number `over` gives its name moved since it was kept.
+    pub(super) fn each_laid(
+        &self,
+        (claims, ending): (&Path, &str),
+        over: impl Fn(&str) -> Option<u64>,
+        parse: impl Fn(&str, &[u8]) -> Option<T>,
         mut each: impl FnMut(&str, &T),
     ) {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
@@ -247,14 +281,17 @@ impl<T> Rows<T> {
         for name in &listed.names {
             let path = claims.join(name);
             // Read where its file's stamp moved since it was kept, or
-            // where it was read while fresh. One gone is kept no more.
+            // what is laid over it did, or where it was read while
+            // fresh. One gone is kept no more.
             let stamp = stamp_at(&path);
-            let anew = |row: &Row<T>| row.fresh || Some(row.stamp) != stamp;
+            let laid = over(name);
+            let anew = |row: &Row<T>| row.fresh || Some(row.stamp) != stamp || row.laid != laid;
             if rows.get(name).is_none_or(anew) {
                 let read = stamp.and_then(|_| {
                     #[cfg(test)]
                     self.opened.fetch_add(1, Ordering::Relaxed);
-                    open(&path, now, &parse)
+                    let row = open(&path, now, |bytes| parse(name, bytes))?;
+                    Some(Row { laid, ..row })
                 });
                 match read {
                     Some(row) => rows.insert(name.clone(), row),
@@ -316,6 +353,7 @@ fn open<T>(path: &Path, now: i128, parse: impl Fn(&[u8]) -> Option<T>) -> Option
     file.read_to_end(&mut bytes).ok()?;
     Some(Row {
         stamp,
+        laid: None,
         fresh: stamp.fresh(now),
         said: parse(&bytes),
     })

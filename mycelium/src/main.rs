@@ -6532,8 +6532,8 @@ fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
 fn open_node(here: Here, realm: String, copies: &Copies) -> io::Result<(Folders, Realm, Places)> {
     let opened = open_as(here, realm, place::settle_realm)?;
     let dials_in = copies_dialling_in(&opened.0, &opened.1.machine, copies.dials_in.as_deref());
-    let store = (opened.0.told_copies(copies.named.as_deref())).told_copies_dial_in(dials_in);
-    Ok((store, opened.1, opened.2))
+    let store = (opened.0.writing_together()).told_copies(copies.named.as_deref());
+    Ok((store.told_copies_dial_in(dials_in), opened.1, opened.2))
 }
 
 /// The name `told` by `--copies-link-in` as this node takes it, on
