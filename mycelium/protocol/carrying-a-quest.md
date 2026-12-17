@@ -2379,6 +2379,22 @@ asked of the node as the session was judged when it asked the carry,
 while it still ran: who asked, the session its start counts toward, and
 whether it was shown unfenced. Its start is judged as a client's would
 be on every other count. A node sharing no quest refuses the carry.
+So does a node that couldn't share the session's quest: one that
+keeps no folder of it, as `NAME keeps no folder of QUEST, so a carry
+would end ADDRESS and share nothing; none is made. Share the hypha
+with NAME from a machine that keeps it, then ask again`, and one
+whose record of it waits for another machine's copy, as `ADDRESS
+isn't carried to MACHINE: ` and then the words a share of it from
+there is refused in (A Shared Quest). The share step refuses both,
+and by then the session was told, carried into the handover and
+ended, so each is refused as the carry is judged, after every
+refusal of the machine it goes to and before the judge of what may
+leave (above), with nothing kept and nobody told. Every carry a node
+makes is judged so, on its own socket and its worker socket alike:
+an orchestrator's order, a program's ask of a made machine's
+session and the node's own look to ease its machine with a
+session's own. A node that shares no quests reads no folder, and
+leaves an order to the command that carries the rest.
 So does a node whose person stopped agents' starts, of a session
 that asks as an agent, a made machine's session among them, while that
 stop stands or whether it stands can't be told: the stop would refuse
