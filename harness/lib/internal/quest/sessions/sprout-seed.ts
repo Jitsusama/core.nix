@@ -13,6 +13,10 @@
 
 import { createHash } from "node:crypto";
 import { isRecord } from "../../record.ts";
+import {
+	type NamedModel,
+	namedModelsFrom,
+} from "../../session/asked-models.ts";
 import { isId } from "../creation/id.ts";
 import { needAsker } from "../fields/serves.ts";
 import { isCellAddress } from "../fields/split-from.ts";
@@ -60,6 +64,14 @@ export interface SproutSeed {
 	/** Why a told the seed held was left out, so the start can log it. */
 	readonly toldLeftOut?: string;
 	/**
+	 * The models the person named to the session that asked the start,
+	 * each with when they typed it, which the session's model gate takes
+	 * as their naming (../../session/asked-models.ts). The seed says it
+	 * under `persons_model`. Whoever starts pi can set it, as the rest
+	 * of a seed.
+	 */
+	readonly named?: readonly NamedModel[];
+	/**
 	 * The id whoever started it asks the quest to be made under, said on
 	 * the seed as `quest_as`, so they can say the cell's address at once.
 	 */
@@ -91,7 +103,8 @@ function webLink(text: string): string | undefined {
  * sprouted it matter more than its lineage, and a mesh that mints ids
  * another way would otherwise lose every sprout. What the start tells
  * that isn't a string of words, or runs past {@link MOST_WORDS}, is
- * left out alone too, since the work stands without it, and so is an
+ * left out alone too, since the work stands without it, and so is each
+ * model it says was named that is no name and a time, and so is an
  * id to make the quest under (`quest_as`) that no node would carry. Keys it
  * doesn't know are left alone.
  */
@@ -135,6 +148,7 @@ export function sproutSeedFrom(
 	if (l && (!href || href.length > MOST_LINK)) return undefined;
 	if (f && !isCellAddress(f)) return undefined;
 	if (i && !SPROUT_ID.test(i)) return undefined;
+	const named = namedModelsFrom(parsed.persons_model);
 	return {
 		...(w ? { words: w } : {}),
 		...(href ? { link: href } : {}),
@@ -143,6 +157,7 @@ export function sproutSeedFrom(
 		...(served ? { need: served } : {}),
 		...(said ? { told: said } : {}),
 		...(toldLeftOut ? { toldLeftOut } : {}),
+		...(named.length > 0 ? { named } : {}),
 		...(carried ? { under: carried } : {}),
 	};
 }

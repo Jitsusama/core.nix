@@ -283,6 +283,12 @@ module:
   its log; an act it asks is held to no system, and the log names
   it; one fed its asker's input or naming a folder is refused
   in words that say what works, and the node is handed nothing.
+- `beside_one_node.rs`: a kind of line the links of one node say
+  together. Two links beside one node that each take a worker's
+  word of its lines' paths, or each set messages aside, in one
+  minute say one line of the kind, and the next line said ends
+  with how many were kept from the log since, what they counted
+  and the machine of the first.
 - `said_stuck.rs`: what a node says a session is stuck on, across a
   link. It crosses beside the presence of that session and of no
   other, as it comes, moves or is taken back, at once where the
@@ -409,7 +415,8 @@ module:
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
   it is; of an id shaped as no quest's and of a machine beside it
-  says only that the quest isn't reached.
+  says only that the quest isn't reached. A quest refused an end
+  that doesn't reach it is counted in this machine's own folder.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
@@ -419,7 +426,9 @@ module:
   where a run says it is theirs, and the words this machine's node
   reads, which gain none. And an ask answered no because its asker
   is a worker, counted in this machine's own folder by what was
-  asked, its answer as it was. A sprout of a machine only declared
+  asked, its answer as it was, a start refused where gates are
+  answered by why it was, and a run refused a worker for its input
+  or its folder. A sprout of a machine only declared
   a worker is refused as each start of one no key proved.
   `refused_roads/` holds a run one of the person's machines asks
   another: handed to the node over a link a key proved or this

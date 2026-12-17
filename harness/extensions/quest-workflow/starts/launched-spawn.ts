@@ -32,7 +32,7 @@
  * it doesn't ask again. The launcher's side is core.nix's Sessions.qml
  * (KP0L6A [10b5128e]).
  *
- * The launcher's own Start a Session and Orchestrate ask the same way
+ * The launcher's own Start a Session asks the same way
  * (decideStart), under startHost rather than spawnHost, since Joel's own
  * sessions move only by his choice: with it on, the start opens in the
  * attended host idle on its quest, told nothing, and the launcher opens
@@ -346,23 +346,22 @@ function noteLine(line: string, log: string): void {
 }
 
 /**
- * The launcher's own Start a Session or Orchestrate, which it asks about
- * before opening a window when Joel starts a session on a quest: no
- * spawn's id and no first words, since he types them himself.
+ * The launcher's own Start a Session, which it asks about before
+ * opening a window when Joel starts a session on a quest: no spawn's id
+ * and no first words, since he types them himself. Its Orchestrate
+ * entry is such a start and nothing more.
  */
 export interface LaunchedStart {
 	readonly questId: string;
 	readonly cwd: string;
-	/** Whether it orchestrates its quest, as Orchestrate starts it. */
-	readonly orchestrate: boolean;
 	readonly model?: { readonly provider: string; readonly id: string };
 	readonly thinkingLevel?: string;
 }
 
 /**
- * The launcher's start the decider's `argv` names, with `--start` and,
- * for Orchestrate, `--orchestrate`, in the quest's folder with the quest
- * to load; undefined for anything else.
+ * The launcher's start the decider's `argv` names, with `--start`, in
+ * the quest's folder with the quest to load; undefined for anything
+ * else. An `--orchestrate` beside it is read by nothing.
  */
 export function launchedStart(
 	argv: readonly string[],
@@ -374,7 +373,6 @@ export function launchedStart(
 	return {
 		questId,
 		cwd,
-		orchestrate: argv.includes("--orchestrate"),
 		...modelOf(flagValue(argv, "--model")),
 	};
 }
@@ -403,7 +401,7 @@ export async function decideStart(
 	log: string = stateDir("quest-workflow"),
 ): Promise<number> {
 	const began = Date.now();
-	const what = `start for ${start.questId}${start.orchestrate ? ", orchestrating," : ""}`;
+	const what = `start for ${start.questId}`;
 	const stays = (note: string | undefined) => {
 		if (note) {
 			say(note.replace(/\s+/g, " "));
@@ -434,7 +432,6 @@ export async function decideStart(
 			cwd: start.cwd,
 			chosenBy: "the hypha's folder, as the launcher started it",
 			untold: true,
-			...(start.orchestrate ? { orchestrate: true } : {}),
 			...(start.model ? { model: start.model } : {}),
 			...(start.thinkingLevel ? { thinkingLevel: start.thinkingLevel } : {}),
 			...(carried ? { carried } : {}),
