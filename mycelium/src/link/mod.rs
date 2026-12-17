@@ -4121,9 +4121,9 @@ impl<S: Store> End<S> {
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
-            Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
             asked @ Frame::Regrow { .. } => self.regrow(asked),
-            ask @ (Frame::Weigh { .. } | Frame::Stands { .. }) => self.answered_as_judged(ask),
+            ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
+            Frame::Stands { ask, sessions } => self.stands(ask, sessions),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);

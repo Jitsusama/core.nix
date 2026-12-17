@@ -97,11 +97,9 @@ pub use stands::{Stands, StandsOn};
 mod start;
 pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
-pub use started::{CutTree, NOTHING_STARTED, Started, nothing_started};
+pub use started::{CutTree, NOTHING_STARTED, Started, StartsAct, nothing_started};
 mod stay;
 pub use stay::Stay;
-mod starts_act;
-pub use starts_act::StartsAct;
 mod taking;
 pub use taking::Taking;
 mod tell;
@@ -1660,34 +1658,4 @@ pub enum Response {
 }
 
 #[cfg(test)]
-mod tests {
-    mod arrange;
-    mod as_said;
-    mod asker;
-    mod behind;
-    mod bid;
-    mod bulk;
-    mod chemosense;
-    mod document;
-    mod entries_as;
-    mod event;
-    mod folders;
-    mod made_said;
-    mod marked;
-    mod offers;
-    mod proved;
-    mod recall;
-    mod regrow;
-    mod relayed_ended;
-    mod returns;
-    mod runs;
-    mod secret;
-    mod senses;
-    mod spawned;
-    mod sprouts;
-    mod starts;
-    mod steer;
-    mod taken_up;
-    mod takes;
-    mod watch;
-}
+mod tests;

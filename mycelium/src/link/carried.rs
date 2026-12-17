@@ -34,7 +34,6 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -64,11 +63,6 @@ use crossed::Crossed;
 use readers::Readers;
 pub use said::{Carries, Newer};
 use says::carries;
-
-/// How long a link waits for its node to answer that it carries the
-/// link's asks, before it hangs up and asks again: a node that took the
-/// call and never answers would otherwise hold the asks for good.
-const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
 
 /// What a link's asking of its node last knew of whether a node is
 /// there, which a start held for it goes by
@@ -1050,7 +1044,7 @@ async fn carry(
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
     write(&mut writing, &carries(machine, copies)).await?;
-    let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
+    let first = tokio::time::timeout(again::ANSWERED_WITHIN, lines.next_line())
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??
         .ok_or_else(|| io::Error::other("the node hung up"))?;
@@ -1175,6 +1169,7 @@ mod tests {
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};
     use std::task::{Context, Poll};
+    use std::time::Duration;
 
     use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
