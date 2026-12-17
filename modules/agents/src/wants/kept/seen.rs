@@ -12,8 +12,18 @@
 //! longer what was judged. A seen opens nothing, so it does not age
 //! and is to no raising alone: it is kept until its session takes
 //! it, says the thing otherwise, or ends (DM2UB0, 2026-12-17).
+//!
+//! Nor does it sit in the keep for a look its session took back,
+//! where it would hold one of the most kept until that session
+//! ended and could push out an answer, which is what the keep is
+//! for. Once its session is heard without the look for as long as a
+//! row waits to come back, or heard asking something else, the seen
+//! is let go with a line of its own, which says no yes, no answer
+//! and nothing never given, so no count of the person's answers
+//! reads it, and nothing at their side says they answered. A session
+//! unheard or out of reach ends nothing (DM2UB0, 2026-12-17).
 
-use super::Stood;
+use super::{BACK_FOR_MS, Heard, Stood};
 
 impl Stood {
     /// Whether what it asks is a gate, an approval that asks the
@@ -21,6 +31,44 @@ impl Stood {
     /// of. A look is none, though it is served as an approval.
     pub(super) fn gate(&self) -> bool {
         self.record["wants"] == "approval" && !super::super::shown_alone(&self.record)
+    }
+
+    /// Whether it holds the person's seen of a look, owed its
+    /// session still.
+    pub(super) fn seen_owed(&self) -> bool {
+        self.owed() && super::super::shown_alone(&self.record)
+    }
+
+    /// The journal's line as that seen is let go, its session heard
+    /// and showing the look no more.
+    pub(super) fn seen_let_go(&self) -> String {
+        format!(
+            "agents: {}'s look at {} that the person marked seen is shown no more by its \
+             session, so the seen is let go",
+            self.address,
+            self.record["since"].as_str().unwrap_or("")
+        )
+    }
+
+    /// Takes that its session, which asks nothing now, `stands` so
+    /// at `now_ms` with the person's answer owed it, and gives
+    /// whether it is kept on. A seen is let go, with its line, once
+    /// its session has been heard without the look for `BACK_FOR_MS`;
+    /// any other answer is kept, the time it has stood quiet counted
+    /// where words may go to it (`Kept::settled`). A session not to
+    /// be spoken to, as one out of reach, starts either time anew.
+    pub(super) fn owed_on(&mut self, stands: Heard, now_ms: i64, lines: &mut Vec<String>) -> bool {
+        let seen = self.seen_owed();
+        if stands != Heard::Without || !(seen || self.wordable()) {
+            self.back_at = None;
+            return true;
+        }
+        let back = *self.back_at.get_or_insert(now_ms);
+        if !seen || now_ms - back < BACK_FOR_MS {
+            return true;
+        }
+        lines.push(self.seen_let_go());
+        false
     }
 }
 
@@ -221,6 +269,10 @@ mod tests {
                 "a seen whose session shows its look no more wasn't let go with its one line"
             );
             assert!(
+                kept.asks.is_empty(),
+                "a seen let go still holds a place of the most kept"
+            );
+            assert!(
                 kept.heard(&[], |_| Heard::Without, back + 60_000)
                     .is_empty(),
                 "a seen let go was said twice"
@@ -252,9 +304,9 @@ mod tests {
                 "a seen whose session asks something else wasn't let go with its one line"
             );
             assert_eq!(
-                kept.standing(vec![else_now.clone()]),
-                vec![else_now],
-                "what its session asks now doesn't stand as it was made"
+                (kept.asks.len(), kept.standing(vec![else_now.clone()])),
+                (1, vec![else_now]),
+                "the seen holds a place still, or what its session asks now stands otherwise"
             );
         }
     }

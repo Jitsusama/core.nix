@@ -736,6 +736,11 @@ impl Stood {
                 let line = self.yes_let_go(unreached::ELSE, now_ms) + &self.unborne();
                 return (false, Some(line));
             }
+            if self.seen_owed() {
+                // Its session is heard, by what it asks, and shows the
+                // look no more (kept/seen.rs).
+                return (false, Some(self.seen_let_go()));
+            }
             set_beside(&mut self.record);
             let taken = self.taken || answered;
             let how = if taken { left::TAKEN } else { left::ELSE };
@@ -1035,14 +1040,7 @@ impl Kept {
                     lines.push(one.yes_let_go(unreached::NO_MORE, now_ms) + &one.unborne());
                     false
                 }
-                (_, true) => {
-                    if stands == Heard::Without && one.wordable() {
-                        one.back_at.get_or_insert(now_ms);
-                    } else {
-                        one.back_at = None;
-                    }
-                    true
-                }
+                (_, true) => one.owed_on(stands, now_ms, &mut lines),
                 (false, false) => one.leaves(self.steered.how(one, left::NO_MORE), &mut lines),
                 (true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
