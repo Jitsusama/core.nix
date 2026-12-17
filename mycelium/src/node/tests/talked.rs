@@ -303,7 +303,10 @@ async fn a_node_started_again_answers_the_same_of_the_same_messages() {
     let again = tempfile::tempdir().expect("a temporary folder");
     let store = of_two();
     a_morning(&store);
-    let asked = span_of(now() - 2 * HOUR) + MINUTE;
+    // Asked long enough ago that it waits in closed spans alone: one
+    // still waiting at the ask is said in the open span, which is
+    // heard at each ask's own moment and so differs between two.
+    let asked = span_of(now() - 4 * HOUR) + MINUTE;
     says(&store, asked, ("KELP01", &["@TERN01"]), "question");
     let first = skiff_over(dir.path(), &store);
     let spans = talked(&first);
