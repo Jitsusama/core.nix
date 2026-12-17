@@ -184,6 +184,7 @@ mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
+mod others;
 mod recall;
 /// A recall's bounds, as PROTOCOL.md says them in numbers laid by
 /// hand, for a test outside the crate to hold the document to.
@@ -13562,52 +13563,6 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(here.clone());
         self.said.machines_moved();
         here.power
-    }
-
-    /// Each other machine of the realm that hasn't left, as its links last
-    /// carried it, held for agents where this node names it a room
-    /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
-    /// marked it ([`demand::Demand::mark`]), and tainted as its taints
-    /// file and the cordons it hears say (`demand/heard.rs`). One stopped
-    /// reads so only where [`Shared::stop_stands`], else out of reach, so
-    /// placement and a start waiting for a redial judge a stop as health
-    /// does. One no way in names any more ([`given::Unnamed`]) is left
-    /// out, so it reads out of reach on no run after its way went,
-    /// unless the book holds a make of it, may have lost one, or names
-    /// it a room.
-    fn others(&self) -> Vec<facts::Machine> {
-        let now = jiff::Timestamp::now();
-        let shared = self.book.agent_machines();
-        let made::Ends { until, doubt } = self.book.ends();
-        let booked =
-            |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
-        let mut unnamed = self.run.unnamed(&self.store);
-        // Its own and those that left are the store's to leave out,
-        // which copies no row it doesn't answer.
-        let (staying, tainted) = self.tainted(self.store.machines_staying(&self.machine, now));
-        (staying.into_iter())
-            .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
-            .map(|mut one| {
-                // Held as the node names it, set both ways, so a carry
-                // takes a room as placement does and nothing a machine
-                // says of itself counts.
-                one.held_for = if shared.contains(&one.name) {
-                    facts::HeldFor::Agents
-                } else {
-                    facts::HeldFor::AsBooked
-                };
-                // How much its cells talked orders this node's hubs
-                // ([`Self::talk_said`]) and is served to nobody.
-                one.talked = None;
-                self.unless_stop_stands(&mut one);
-                self.demand.mark(&mut one, &doubt);
-                // After its marks, so a `world` taint the file gives never
-                // joins those the marks keep till the machine is let go:
-                // the file's taints last only while it names them.
-                demand::taint(&mut one, &tainted);
-                one
-            })
-            .collect()
     }
 
     /// What health says of `machine`, another machine of the realm, as a
