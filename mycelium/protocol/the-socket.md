@@ -7817,7 +7817,17 @@ can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
 where it has that, is a sprout's own still, once, there, with that
 value, by which its session's presence says a sprout chose its
-realm; a node takes that word and has no sprout's command say it.
+realm. A node has a sprout's command say it where the sprout is
+asked at its own socket by a session it proved, begins on that
+machine, and that session's own presence there says under
+`realmChosenBy` a starter's word in shape: a small letter, then
+small letters, digits and dashes, 32 in all at most. So a lane
+takes the realm of the session that sprouts it and says so, and one
+it sprouts in turn says it too. No other command says it: not a
+sprout that begins on another machine, not one asked below a
+worker's hold, and not one whose asker says no word, or one out of
+shape. A session begun again as its machine starts is told the word
+no second time.
 `quest_as` is the id its session's quest is made under, where its
 asker names one: an id the asker minted for a quest no session has
 made, so it can say the new cell's address, the id's last part,
