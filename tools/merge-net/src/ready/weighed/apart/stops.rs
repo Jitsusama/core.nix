@@ -101,6 +101,12 @@ fn a_main_that_moved_what_may_meet_the_head_has_it_weighed_again_and_told_which_
             &["docs/b.md"][..],
             "moved home-modules.nix, a list of modules the flake reads".to_owned(),
         ),
+        (
+            "apart-lib",
+            &["lib-outputs.nix"][..],
+            &["docs/b.md"][..],
+            "moved lib-outputs.nix, the `lib` outputs the flake reads".to_owned(),
+        ),
         // F4, F8, F16 and F23: the ask goes to main's program.
         (
             "apart-program",

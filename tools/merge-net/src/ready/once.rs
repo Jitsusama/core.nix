@@ -57,14 +57,16 @@ use std::process::ExitCode;
 use serde_json::json;
 
 use super::merged::among;
-use crate::apart::MODULE_LISTS;
+use crate::apart::BESIDE_THE_FLAKE;
 use crate::state::{State, now, short};
 
 /// The files that end this say where main's moves share one with the
 /// change: the flake's own file and its lock, and the lists of modules
-/// that file reads (`apart::MODULE_LISTS`).
+/// and the `lib` outputs that file reads (`apart::BESIDE_THE_FLAKE`).
 fn the_flakes() -> impl Iterator<Item = &'static str> {
-    ["flake.nix", "flake.lock"].into_iter().chain(MODULE_LISTS)
+    ["flake.nix", "flake.lock"]
+        .into_iter()
+        .chain(BESIDE_THE_FLAKE)
 }
 
 /// What `ready` says, by `passes`, of the head `commit`, whose change
@@ -236,6 +238,7 @@ mod tests {
             "flake.lock",
             "darwin-modules.nix",
             "home-modules.nix",
+            "lib-outputs.nix",
             "nixos-modules.nix",
             "check-descriptions/a-check.nix",
             "tests/rules/a-rule-waiting/an-entry.nix",
