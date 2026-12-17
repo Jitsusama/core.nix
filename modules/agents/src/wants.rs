@@ -163,20 +163,37 @@ impl Wants {
     /// For one the node wouldn't hand its session (unreached.rs),
     /// which `answer_by` had steered, so it is held to its ask as
     /// that steer was (`answer_of`); none where it answers nothing
-    /// held so. It bears the raising that steer went with (`raised`),
-    /// where its ask counts one: the keep takes it a turn of the loop
-    /// later, and holds it for that raising alone (kept/unreached.rs).
+    /// held so. It bears the raising it was pressed on (`raised`),
+    /// where its ask counts one: the count the press named, else the
+    /// one its ask stood at as that steer was made. The steer itself
+    /// went with only what the press named (`answer_of`); here the
+    /// daemon keeps, and what it keeps it answers for, as it does
+    /// where it hands one on (`handed_of`). The keep takes it a turn
+    /// of the loop later, and holds it for that raising alone
+    /// (kept/unreached.rs).
     #[must_use]
     pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let ask = answer_of(said, &held.records, now_ms)?.ok()?;
-        drop(held);
         let address = ask["address"].as_str()?.to_owned();
+        let stood = held
+            .records
+            .iter()
+            .find(|one| {
+                one["address"]
+                    .as_str()
+                    .is_some_and(|own| capitals(own) == address)
+            })
+            .and_then(|record| raising(&offered(record, &said["want"])["raised"]));
+        drop(held);
         let mut answer = json!({});
         for field in ["want", "value", "other", "raised"] {
             if !ask["steer"][field].is_null() {
                 answer[field] = ask["steer"][field].clone();
             }
+        }
+        if let (None, Some(stood)) = (answer.get("raised"), stood) {
+            answer["raised"] = json!(stood);
         }
         Some((address, answer))
     }
