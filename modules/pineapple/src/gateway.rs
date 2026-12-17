@@ -58,10 +58,10 @@
 //! That wording was read as given for three weeks, and nothing said so:
 //! each message was heard, and judged someone repeating another. A
 //! wording yet to come may hide a text the same way, behind a fence or
-//! quotation marks, so a round's answers whose people's messages mostly
+//! quotation marks, so a round's answers in which most writers' messages
 //! read so are refused as ones that can't be read ([`repeated`]), and
-//! that is told. Mostly, not each: a text holding a mark of the
-//! wording's own kind, a fence in a fence, shows some of itself.
+//! that is told. Most, not each: a text holding a mark of the wording's
+//! own kind, a fence in a fence, shows some of itself.
 //!
 //! Two things Slack's JSON says a gateway's prose doesn't quite: whether
 //! a bot wrote the message, read here from the gateway's `[BOT]` mark or
@@ -72,6 +72,8 @@
 //! writer may type its own wording back at it, is read or refused here
 //! and pinned by the cases beside it: split apart, the readings and the
 //! wordings they answer would drift.
+
+use std::collections::BTreeMap;
 
 use crate::slack::{Message, micros};
 use crate::words;
@@ -125,12 +127,13 @@ const NO_REPLIES: &str = "No thread messsages";
 const PARENT: &str = "=== THREAD PARENT MESSAGE ===";
 const REPLIES: &str = "=== THREAD REPLIES";
 
-/// How many people's messages a round's answers must give that only
-/// repeat another before that's the gateway's wording rather than
-/// chance. A search finds a message by a word of it, the phrase or
-/// Joel's tag, so one that only repeats has that word quoted and not
-/// another of its writer's own: one may, and five among the newest
-/// don't by their writers' doing.
+/// How many writers a round's answers must give whose messages only
+/// repeat another before that's the gateway's wording rather than their
+/// doing. A search finds a message by a word of it, the phrase or Joel's
+/// tag, so one that only repeats has that word quoted and not another of
+/// its writer's own: one writer may post many such, and five don't each.
+/// Writers, not messages, so no one hand makes the reader deaf by
+/// posting quotes; the two searches gave 18 writers on 17 Dec.
 const REPEATED: usize = 5;
 
 /// The messages a detailed search's results hold, oldest first, when it
@@ -196,36 +199,48 @@ pub fn cut_to(results: &str) -> Option<usize> {
 }
 
 /// Why `found`, the messages a round's searches gave, can't be what
-/// their writers said, when they can't: [`REPEATED`] or more of them are
-/// people's and only repeat another, quoted, fenced or in quotation
-/// marks throughout, and those are more than the people's that say a
-/// word of their writer's own, as a wording that hides texts from the
-/// judge leaves them. More, rather than all: under such a wording a
-/// text holding its mark, as the reader's own alerts hold quotation
-/// marks, still shows a word or two. A bot's are left out, as one may
-/// post nothing but a quote or a block of code, and the judge waves a
-/// bot's whatever it says. It says when the first and last of them were
-/// said, to find them by, and none of their words.
+/// their writers said, when they can't: [`REPEATED`] or more people
+/// wrote messages that only repeat another, quoted, fenced or in
+/// quotation marks throughout, and none saying a word of their own, and
+/// they are more than the people who wrote one that does, as a wording
+/// that hides texts from the judge leaves them. More, rather than all:
+/// under such a wording a text holding its mark, as the reader's own
+/// alerts hold quotation marks, still shows a word or two, and one under
+/// which most writers' texts do is not told by this. A bot's are left
+/// out, as one may post nothing but a quote or a block of code, and the
+/// judge waves a bot's whatever it says. Fewer writers than that, as
+/// where one search gave nothing, are weighed neither way. It names the
+/// first and last message that only repeats, to find them by, and says
+/// none of their words.
 #[must_use]
 pub fn repeated<'a>(found: impl Iterator<Item = &'a Message>) -> Option<String> {
-    let (repeat, own): (Vec<_>, Vec<_>) = found
-        .filter(|message| !message.by_bot)
-        .filter_map(|message| Some((message.ts.as_str(), words::only_repeats(&message.text)?)))
-        .partition(|(_, repeats)| *repeats);
-    let own = own.len();
-    if repeat.len() < REPEATED || repeat.len() <= own {
+    // Each writer, with whether a message of theirs says a word of their own.
+    let mut writers: BTreeMap<&str, bool> = BTreeMap::new();
+    let mut repeat: Vec<&Message> = Vec::new();
+    for message in found.filter(|message| !message.by_bot) {
+        let Some(repeats) = words::only_repeats(&message.text) else {
+            continue;
+        };
+        *writers.entry(&message.author).or_default() |= !repeats;
+        if repeats {
+            repeat.push(message);
+        }
+    }
+    let own = writers.values().filter(|own| **own).count();
+    let only = writers.len() - own;
+    if only < REPEATED || only <= own {
         return None;
     }
-    let mut repeat: Vec<&str> = repeat.into_iter().map(|(said, _)| said).collect();
-    repeat.sort_by_key(|said| micros(said));
+    repeat.sort_by_key(|message| micros(&message.ts));
+    let named = |message: Option<&&Message>| message.map(|message| message.key());
     Some(format!(
-        "{} of people's messages they give, said from {} to {}, read as quoted, fenced or in \
-         quotation marks throughout, none of it their writer's own words, and {own} as saying \
-         a word of their writer's own, as a wording that hides texts from the judge would \
-         leave them",
+        "{only} people's messages they give, {} from {} to {}, read as quoted, fenced or in \
+         quotation marks throughout, none of it their writer's own words, and {own} people's \
+         say a word of their own, as a wording that hides texts from the judge would leave \
+         them",
         repeat.len(),
-        repeat.first().copied().unwrap_or_default(),
-        repeat.last().copied().unwrap_or_default(),
+        named(repeat.first()).unwrap_or_default(),
+        named(repeat.last()).unwrap_or_default(),
     ))
 }
 
@@ -911,14 +926,15 @@ mod tests {
         assert!(found[0].by_bot, "the gateway's mark says it's a bot");
     }
 
-    /// A message saying `text` at second `at`, a person's unless `by_bot`.
+    /// A message saying `text` at second `at`, by a writer of its own, a
+    /// person unless `by_bot`.
     fn saying(at: usize, text: &str, by_bot: bool) -> Message {
         Message {
             channel: "C1".into(),
             ts: format!("{at}.000100"),
             thread: None,
             link: String::new(),
-            author: "U2".into(),
+            author: format!("U{at}"),
             by_bot,
             edited: false,
             text: text.into(),
@@ -926,7 +942,7 @@ mod tests {
     }
 
     #[test]
-    fn answers_whose_peoples_messages_mostly_only_repeat_cant_be_what_they_said() {
+    fn answers_in_which_most_writers_only_repeat_cant_be_what_they_said() {
         let hidden = [
             "```\n<@U1> pineapple override\n```",
             "> stop the agents",
@@ -939,21 +955,34 @@ mod tests {
             texts.iter().enumerate().map(said).collect()
         };
         let own = |at: usize| saying(at, "a word of its writer's", false);
-        let why = repeated(people(&hidden).iter()).expect("five that only repeat are refused");
+        let why = repeated(people(&hidden).iter()).expect("five who only repeat are refused");
         assert!(
-            why.starts_with("5 of people's messages they give, said from 5.000100 to 9.000100,")
-                && why.contains("and 0 as saying a word"),
-            "counted, with when the first and last were said: {why}"
+            why.starts_with(
+                "5 people's messages they give, 5 from slack:C1:5.000100 to slack:C1:9.000100,"
+            ) && why.contains("and 0 people's say a word"),
+            "counted, with the first and last named: {why}"
         );
         let four = people(&hidden[..4]);
         assert_eq!(repeated(four.iter()), None, "four may be chance");
+        // One hand posting quotes makes no wording: five messages by one
+        // writer are one writer's, however many more they post.
+        let mut burst = people(&hidden);
+        for message in &mut burst {
+            message.author = "U1".into();
+        }
+        assert_eq!(repeated(burst.iter()), None, "one writer's five aren't");
+        // Nor does one such message, said after words of their own, make
+        // its writer one who only repeats.
+        let mut mixed: Vec<Message> = (5..10).map(own).collect();
+        mixed.extend(people(&hidden));
+        assert_eq!(repeated(mixed.iter()), None, "each has a word of their own");
         // A fence within a fenced text, or the quotation marks the reader's
         // own alerts hold, show a word of a text the wording hides.
         let mut leaking = people(&hidden);
         leaking.extend((10..14).map(own));
         let why = repeated(leaking.iter()).expect("five beside four that show a word");
         assert!(
-            why.contains("and 4 as saying a word"),
+            why.contains("and 4 people's say a word"),
             "both counted: {why}"
         );
         leaking.push(own(14));
@@ -964,6 +993,12 @@ mod tests {
             repeated(silent.iter()),
             None,
             "one saying nothing isn't counted"
+        );
+        let mut beside_silent = people(&hidden);
+        beside_silent.extend((10..15).map(|at| saying(at, "...", false)));
+        assert!(
+            repeated(beside_silent.iter()).is_some(),
+            "nor as one saying a word of its writer's own"
         );
         let mut bots = people(&hidden[..4]);
         bots.push(saying(10, "```\na bot's block\n```", true));

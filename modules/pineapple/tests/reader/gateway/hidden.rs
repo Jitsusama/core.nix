@@ -1,40 +1,67 @@
 //! The reader over a gateway whose wording hides what messages say from
 //! the judge, as one quoting every line of a text did for three weeks: its
-//! searches answer and agree, yet people's messages mostly read as someone
+//! searches answer and agree, yet most writers' messages read as someone
 //! repeating another. Both searches are then deaf and told, weighed
 //! together, as one wording words both. Nothing they gave is written down
 //! as heard, so it's judged once the wording is read, and a stop that
 //! shows through is kept meanwhile.
 
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::cut::{nothing, opens, stop, tags};
-use super::{FAILS, READ_WHOLE, Until, each, hearing, said};
+use super::cut::{nothing, opens, result, stop};
+use super::{FAILS, READ_WHOLE, Until, each, hearing, hearing_in, said};
 
 /// `text` in a fence, as a gateway that came to fence every text gives it.
 fn fenced(text: &str) -> String {
     format!("```\n{text}\n```")
 }
 
+/// A search's answer to `asked` from `found`, the messages it finds,
+/// newest first, each said at a second and saying a text, by a writer of
+/// its own, named for that second: as many as were asked for, or as it
+/// finds.
+fn by_each(asked: &Value, found: &[(u64, &str)]) -> String {
+    let limit = asked["limit"]
+        .as_u64()
+        .and_then(|limit| usize::try_from(limit).ok())
+        .unwrap_or(20);
+    let counted = limit.min(found.len());
+    let results: String = (1..)
+        .zip(&found[..counted])
+        .map(|(at, (said, text))| {
+            let writer = format!("U0WRITER{:03}", said % 1000);
+            result(at, counted, *said, &writer, text)
+        })
+        .collect();
+    json!({ "results": format!(
+        "# Search Results for: \n\n## Messages ({counted} results)\n{results}"
+    ) })
+    .to_string()
+}
+
 #[test]
-fn answers_whose_texts_mostly_only_repeat_are_told_and_none_written_down_as_heard() {
+fn answers_most_writers_only_repeat_in_are_told_and_none_written_down_as_heard() {
     let came = hearing(
         |tool, asked, now| {
             if tool != "slack_search_public_and_private" {
                 return said(tool, now);
             }
             let (stop, word) = (fenced(&stop()), fenced("a word"));
-            // The phrase finds the stop alone, too few to say how texts are
-            // worded; the tag finds it among six people's messages.
+            // Three writers in the phrase's answer and four in the tag's,
+            // the stop's in both: too few in either to say how texts are
+            // worded, and six between them.
             if asked["query"] == "pineapple" {
-                return tags(asked, &[(now - 62, &stop)], 1);
+                let found = [(now - 62, &*stop), (now - 70, &*word), (now - 71, &*word)];
+                return by_each(asked, &found);
             }
-            let found: Vec<(u64, &str)> = (0..6)
-                .map(|at| (now - 60 - at, if at == 2 { stop.as_str() } else { &word }))
+            let found: Vec<(u64, &str)> = (0..4)
+                .map(|at| (now - 60 - at, if at == 2 { &*stop } else { &*word }))
                 .collect();
-            tags(asked, &found, found.len())
+            by_each(asked, &found)
         },
         // Only until the row is told.
         &Until {
@@ -51,14 +78,14 @@ fn answers_whose_texts_mostly_only_repeat_are_told_and_none_written_down_as_hear
     );
     assert!(
         came.journal
-            .contains("can't be read: 6 of people's messages they give, said from "),
-        "its journal says why, counting each message once though both searches gave one: {}",
+            .contains("can't be read: 6 people's messages they give, 6 from slack:C0ONE00001:"),
+        "its journal says why, each writer and message counted once across the two: {}",
         came.journal
     );
     assert_eq!(
         each(&came.said, "verdict"),
         [""; 0],
-        "the stop in a fence isn't written down as quoted by the search that gave it alone"
+        "the stop in a fence isn't written down as quoted by either search"
     );
     assert_eq!(
         (came.read_at, came.keys, came.stops.len()),
@@ -69,7 +96,7 @@ fn answers_whose_texts_mostly_only_repeat_are_told_and_none_written_down_as_hear
 }
 
 #[test]
-fn what_a_search_read_in_part_gave_is_weighed_and_refused_like_the_rest() {
+fn a_refusal_that_lasts_weighs_a_page_read_in_part_then_asks_for_the_newest_alone() {
     let came = hearing(
         |tool, asked, now| {
             if tool != "slack_search_public_and_private" {
@@ -84,13 +111,13 @@ fn what_a_search_read_in_part_gave_is_weighed_and_refused_like_the_rest() {
                 let word = fenced("a word");
                 let found: Vec<(u64, &str)> =
                     (0..30).map(|at| (now - 60 - at, word.as_str())).collect();
-                tags(asked, &found, 20)
+                by_each(asked, &found)
             }
         },
-        // Only until the row is told.
+        // Until the row is told, and a few rounds on.
         &Until {
             judging: 0,
-            asks: 0,
+            asks: 14,
             read_at: Some(READ_WHOLE),
         },
     );
@@ -99,7 +126,7 @@ fn what_a_search_read_in_part_gave_is_weighed_and_refused_like_the_rest() {
             .contains("Slack's answers to the safe word can't be read")
             && came
                 .journal
-                .contains("can't be read: 20 of people's messages they give, said from "),
+                .contains("can't be read: 20 people's messages they give, 20 from "),
         "the page a waiting search read is weighed, and told as answers it can't read: {} {}",
         came.why,
         came.journal
@@ -109,29 +136,83 @@ fn what_a_search_read_in_part_gave_is_weighed_and_refused_like_the_rest() {
         (Vec::new(), 0),
         "so none of that page is judged as quoted and written down as heard"
     );
-}
-
-/// The tag search's answer to `asked`: five words and the stop, said a
-/// minute before `now`, the words each in a fence for the first eight
-/// rounds, counted in `rounds`, and bare from then on.
-fn fenced_then_bare(rounds: &AtomicUsize, asked: &Value, now: u64) -> String {
-    if opens(asked) {
-        rounds.fetch_add(1, Ordering::SeqCst);
-    }
-    let word = if rounds.load(Ordering::SeqCst) <= 8 {
-        fenced("a word")
-    } else {
-        "a word".to_owned()
-    };
-    let stop = stop();
-    let found: Vec<(u64, &str)> = (0..6)
-        .map(|at| (now - 60 - at, if at == 2 { stop.as_str() } else { &word }))
-        .collect();
-    tags(asked, &found, found.len())
+    let pages = |asked: &&Value| asked.get("before").is_some();
+    assert_eq!(
+        came.searched.iter().filter(pages).count(),
+        1,
+        "once refused, a search asks for no page before its newest, though the last read \
+         stays put, so no round reads back to it or on past a gap: {:?}",
+        came.searched
+    );
 }
 
 #[test]
-fn a_stop_showing_through_answers_refused_is_kept_then_judged_whole_once_they_read() {
+fn once_its_answers_read_again_a_search_reads_back_to_the_last_read() {
+    static ROUNDS: AtomicUsize = AtomicUsize::new(0);
+    let came = hearing(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            if asked.get("before").is_some() {
+                return format!("{FAILS}Slack said: ratelimited");
+            }
+            if opens(asked) {
+                ROUNDS.fetch_add(1, Ordering::SeqCst);
+            }
+            // Thirty words since the last read, each in a fence for six
+            // rounds and bare from then on.
+            let word = if ROUNDS.load(Ordering::SeqCst) <= 6 {
+                fenced("a word")
+            } else {
+                "a word".to_owned()
+            };
+            let found: Vec<(u64, &str)> =
+                (0..30).map(|at| (now - 60 - at, word.as_str())).collect();
+            by_each(asked, &found)
+        },
+        // Until the row is told and, read again, its newest page is judged.
+        &Until {
+            judging: 20,
+            asks: 0,
+            read_at: Some(READ_WHOLE),
+        },
+    );
+    let pages = |asked: &&Value| asked.get("before").is_some();
+    let pages = came.searched.iter().filter(pages).count();
+    assert!(
+        came.journal.contains("reads as its writers' words again") && pages >= 2,
+        "the refusal over, the newest page alone is no answer: the search asks again for \
+         the page before it, back to the last read ({pages} asked for): {}",
+        came.journal
+    );
+}
+
+/// The tag search's answer to `asked`: the stop, said a minute before
+/// `now`, among five messages by other writers, each saying `hidden` in a
+/// fence for the first eight rounds, counted in `rounds`, and bare from
+/// then on.
+fn fenced_then_bare(rounds: &AtomicUsize, asked: &Value, now: u64, hidden: &str) -> String {
+    if opens(asked) {
+        rounds.fetch_add(1, Ordering::SeqCst);
+    }
+    let other = if rounds.load(Ordering::SeqCst) <= 8 {
+        fenced(hidden)
+    } else {
+        hidden.to_owned()
+    };
+    let stop = stop();
+    let found: Vec<(u64, &str)> = (0..6)
+        .map(|at| (now - 60 - at, if at == 2 { &*stop } else { &*other }))
+        .collect();
+    by_each(asked, &found)
+}
+
+#[test]
+fn a_stop_showing_through_answers_refused_is_kept_then_each_judged_once_they_read() {
     static ROUNDS: AtomicUsize = AtomicUsize::new(0);
     let came = hearing(
         |tool, asked, now| {
@@ -140,7 +221,9 @@ fn a_stop_showing_through_answers_refused_is_kept_then_judged_whole_once_they_re
             } else if asked["query"] == "pineapple" {
                 nothing()
             } else {
-                fenced_then_bare(&ROUNDS, asked, now)
+                // Each of the five hidden is a stop too: judged in its fence
+                // it would be written down as quoted, and never again.
+                fenced_then_bare(&ROUNDS, asked, now, &stop())
             }
         },
         // Until the row is told and, read at last, all six are judged.
@@ -152,32 +235,89 @@ fn a_stop_showing_through_answers_refused_is_kept_then_judged_whole_once_they_re
     );
     let refused = came
         .journal
-        .find("can't be read: 5 of people's messages they give, said from ");
+        .find("can't be read: 5 people's messages they give, 5 from ");
     let kept = came
         .journal
         .find("<5>a stop, in shadow, in an answer that couldn't be read: ");
     assert!(
-        refused.is_some() && refused < kept && came.journal.contains("and 1 as saying a word"),
+        refused.is_some() && refused < kept && came.journal.contains("and 1 people's say a word"),
         "five in a fence beside the stop are refused, and the stop that shows is kept: {}",
         came.journal
     );
-    let mut verdicts = each(&came.said, "verdict");
-    verdicts.sort_unstable();
     assert_eq!(
-        verdicts,
-        [
-            "nothing", "nothing", "nothing", "nothing", "nothing", "stop"
-        ],
-        "left unjudged while refused, each is judged once the answers read"
+        each(&came.said, "verdict"),
+        ["stop"; 6],
+        "left unjudged while refused, each is judged a stop once the answers read"
+    );
+    let whole = |stop: &Value| {
+        stop["said_by"]
+            .as_str()
+            .is_some_and(|by| by.starts_with("U0WRITER") && !by.ends_with("(unconfirmed)"))
+    };
+    assert!(
+        came.stops.len() == 6 && came.stops.iter().all(whole),
+        "read at last, each stop is kept whole and the unconfirmed copy taken away: {:?}",
+        came.stops
+    );
+}
+
+/// Where the reader of the case below keeps its stops.
+static STOPS: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Marks each stop kept in [`STOPS`] resumed by Joel, as his press does.
+fn joel_resumes_each() {
+    let stops = STOPS.lock().expect("where its stops are kept").clone();
+    let stops = stops.expect("the case said where its stops are kept");
+    for entry in std::fs::read_dir(&stops).expect("its stops are listed") {
+        let file = entry.expect("a stop's record").path();
+        let kept = std::fs::read_to_string(&file).expect("the record is read");
+        let mut kept: Value = serde_json::from_str(&kept).expect("a record");
+        kept["resumed"] = json!({ "at": 1, "by": "joel" });
+        std::fs::write(&file, kept.to_string()).expect("the record is kept resumed");
+    }
+}
+
+#[test]
+fn a_stop_resumed_while_its_answers_were_refused_stays_resumed_once_they_read() {
+    static ROUNDS: AtomicUsize = AtomicUsize::new(0);
+    let came = hearing_in(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            // Joel resumes the stop that showed through in the fifth round,
+            // while its answers are still refused.
+            if opens(asked) && ROUNDS.load(Ordering::SeqCst) == 4 {
+                joel_resumes_each();
+            }
+            fenced_then_bare(&ROUNDS, asked, now, "a word")
+        },
+        // Until the row is told and, read at last, all six are judged.
+        &Until {
+            judging: 6,
+            asks: 0,
+            read_at: None,
+        },
+        |own: &Path| *STOPS.lock().expect("where its stops are kept") = Some(own.join("stops")),
     );
     let [stop] = came.stops.as_slice() else {
         panic!("one record stands for the stop: {:?}", came.stops);
     };
     assert!(
-        stop["where"]
-            .as_str()
-            .is_some_and(|link| link.starts_with("https://"))
-            && stop["said_by"] == "U0OTHER001",
-        "read at last, the stop is kept whole and its unconfirmed copy taken away: {stop}"
+        stop["resumed"]["by"] == "joel"
+            && stop["said_by"]
+                .as_str()
+                .is_some_and(|by| !by.ends_with("(unconfirmed)")),
+        "the resume of its unconfirmed copy is carried to the stop kept whole, so it \
+         doesn't stand again once the answers read: {stop}"
+    );
+    assert!(
+        came.journal
+            .contains("<5>a stop, in shadow, said before Joel resumed it, kept as resumed: "),
+        "and its journal says so: {}",
+        came.journal
     );
 }

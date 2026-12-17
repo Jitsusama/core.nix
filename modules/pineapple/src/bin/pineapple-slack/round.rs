@@ -576,6 +576,16 @@ fn keep_stop(
     if agreed && !message.edited {
         *stop = resume::as_left(records, std::mem::take(stop));
     }
+    // Its unconfirmed copy, the same words kept while the answer couldn't
+    // be read, may have stood for days and been resumed: that resume was
+    // of this stop, which mustn't stand again once it's read.
+    if agreed
+        && !resume::ended(stop)
+        && let Ok(Some(copy)) = record::in_place(records, &unconfirmed(message))
+        && resume::ended(&copy)
+    {
+        stop["resumed"] = copy["resumed"].clone();
+    }
     let shadow = if shadow { ", in shadow" } else { "" };
     // One no second ask agreed with, or one whose wording hides texts.
     let unagreed = if agreed {
