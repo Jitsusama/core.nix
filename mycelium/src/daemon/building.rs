@@ -34,6 +34,22 @@ pub struct Taken {
     pub nanoseconds: u64,
 }
 
+impl Building {
+    /// The count of the builds this process makes for one watch
+    /// alone, apart from those it shares.
+    #[must_use]
+    pub fn unshared_of_process() -> Arc<Self> {
+        static UNSHARED: LazyLock<Arc<Building>> = LazyLock::new(Arc::default);
+        Arc::clone(&UNSHARED)
+    }
+}
+
+/// The one line that says what a minute's unshared builds took.
+#[must_use]
+pub fn said_unshared(_rose: &BTreeMap<String, Taken>) -> Option<String> {
+    todo!("a minute's unshared builds are said in a line of their own")
+}
+
 /// What building each kind's records has taken since it began to
 /// count, by kind.
 #[derive(Debug, Default)]
@@ -148,11 +164,12 @@ mod tests {
     }
 
     // The sharing is what the two figures are for: three watches asking
-    // at one change are three asks and one build.
+    // at one change are three asks and one build. A build is counted
+    // with the ask it was made for in one step, so no reading between
+    // the two finds a build with no ask.
     #[test]
-    fn an_ask_answered_from_a_build_already_made_counts_no_build() {
+    fn a_build_counts_its_ask_too_and_an_answer_from_one_already_made_an_ask_alone() {
         let building = Building::default();
-        building.asked("session");
         building.made("session", Duration::from_millis(5));
         building.asked("session");
         building.asked("session");
@@ -217,5 +234,20 @@ mod tests {
     fn a_minute_in_which_nothing_was_built_says_no_line() {
         assert_eq!(said(&by_kind([("session", took(3, 0, 0))])), None);
         assert_eq!(said(&BTreeMap::new()), None);
+    }
+
+    // A build made for one watch alone is an ask and a build both, so
+    // its line counts the builds and says no asks beside them.
+    #[test]
+    fn a_minute_s_unshared_builds_are_said_in_a_line_of_their_own() {
+        let rose = by_kind([("machine", took(2, 2, 3)), ("session", took(5, 5, 80))]);
+        assert_eq!(
+            said_unshared(&rose).as_deref(),
+            Some(
+                "watches' records built unshared in the last minute: session 5 in 80 ms, \
+                 machine 2 in 3 ms"
+            ),
+        );
+        assert_eq!(said_unshared(&BTreeMap::new()), None);
     }
 }

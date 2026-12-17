@@ -64,5 +64,6 @@ fn counts_itself(store: &Folders, realm: &Realm, state: &Path) -> itself::Given<
         state: state.to_owned(),
         procs: "/proc".into(),
         building: Building::of_process(),
+        unshared: Building::unshared_of_process(),
     }
 }

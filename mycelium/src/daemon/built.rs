@@ -155,6 +155,7 @@ impl Built {
 mod tests {
     use std::collections::BTreeMap;
     use std::sync::atomic::{AtomicU32, Ordering};
+    use std::time::Duration;
 
     use serde_json::{Map, Value, json};
     use tokio::sync::watch;
@@ -285,8 +286,9 @@ mod tests {
         );
     }
 
-    /// A daemon holding one record of the kind it is named for.
-    struct One(&'static str);
+    /// A daemon holding one record of the kind it is named for, which
+    /// it takes the time given to make.
+    struct One(&'static str, Duration);
 
     impl Holds for One {
         fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
@@ -295,6 +297,7 @@ mod tests {
 
         fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
             (kind == self.0).then(|| {
+                std::thread::sleep(self.1);
                 let one = Record::from(record(kind, "a", 1, json!({})));
                 BTreeMap::from([(format!("{kind}:a"), one)])
             })
@@ -316,10 +319,28 @@ mod tests {
         taken.get(kind).map(|taken| (taken.asks, taken.made))
     }
 
+    // A build's time is what the count is for, and it is read on the
+    // clock a node runs by, so this daemon takes a moment to make its
+    // record and the test is told no time stands still.
+    #[tokio::test]
+    async fn the_time_a_build_took_is_counted_with_it() {
+        let slow = Duration::from_millis(2);
+        let holds = One("counted-with-its-time", slow);
+        let built = Built::default();
+        built
+            .records(&holds, "counted-with-its-time", 1)
+            .expect("held");
+        let taken = Building::of_process().taken()["counted-with-its-time"];
+        assert!(
+            Duration::from_nanos(taken.nanoseconds) >= slow,
+            "the build took the daemon's 2 ms at the least, and {taken:?} is counted"
+        );
+    }
+
     // The process keeps one count, so these kinds are no other test's.
     #[tokio::test(start_paused = true)]
     async fn each_ask_for_a_kind_is_counted_and_a_build_only_where_one_is_made() {
-        let holds = One("counted-where-built");
+        let holds = One("counted-where-built", Duration::ZERO);
         let built = Built::default();
         for _ in 0..3 {
             built
@@ -343,8 +364,8 @@ mod tests {
         assert!(built.records(&holds, "counted-and-not-held", 1).is_none());
         assert_eq!(
             asks_and_builds("counted-and-not-held"),
-            Some((1, 0)),
-            "an ask for a kind it doesn't hold is an ask, and builds nothing"
+            None,
+            "an ask for a kind it doesn't hold counts nothing, and its name is not kept"
         );
     }
 }

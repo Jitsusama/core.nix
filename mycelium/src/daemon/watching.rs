@@ -733,7 +733,8 @@ mod tests {
     }
 
     /// A daemon holding one record of the kind it is named for, which
-    /// shares no builds among its watches.
+    /// shares no builds among its watches and takes a millisecond to
+    /// make one.
     struct Unshared(&'static str);
 
     impl Holds for Unshared {
@@ -743,6 +744,7 @@ mod tests {
 
         fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
             (kind == self.0).then(|| {
+                std::thread::sleep(Duration::from_millis(1));
                 let one = Record::from(record(kind, "a", 1, json!({})));
                 BTreeMap::from([(format!("{kind}:a"), one)])
             })
@@ -757,20 +759,45 @@ mod tests {
         }
     }
 
-    // The process keeps one count, so this kind is no other test's.
+    // A node's process holds a daemon that shares its builds and one
+    // that doesn't, the worker's socket, over the same kinds. So the
+    // builds made for one watch alone are counted apart, or the shared
+    // count would no longer say how well its sharing holds. The
+    // process keeps one count of each, so this kind is no other test's.
     #[tokio::test]
-    async fn a_daemon_that_shares_no_builds_counts_a_build_for_each_ask() {
+    async fn a_daemon_that_shares_no_builds_counts_each_ask_s_build_apart_with_its_time() {
         let holds = Arc::new(Unshared("counted-unshared"));
         for _ in 0..2 {
             held(&holds, "counted-unshared", 0).await.expect("built");
         }
-        let taken = Building::of_process().taken();
+        assert!(
+            held(&holds, "counted-unshared-and-not-held", 0)
+                .await
+                .is_some()
+        );
+        let unshared = Building::unshared_of_process().taken();
+        let taken = unshared
+            .get("counted-unshared")
+            .copied()
+            .unwrap_or_default();
         assert_eq!(
-            taken
-                .get("counted-unshared")
-                .map(|taken| (taken.asks, taken.made)),
-            Some((2, 2)),
+            (taken.asks, taken.made),
+            (2, 2),
             "each watch's ask builds the records for itself"
+        );
+        assert!(
+            Duration::from_nanos(taken.nanoseconds) >= Duration::from_millis(2),
+            "each build took the daemon's millisecond at the least, and {taken:?} is counted"
+        );
+        assert_eq!(
+            unshared.get("counted-unshared-and-not-held"),
+            None,
+            "an ask for a kind it doesn't hold counts nothing"
+        );
+        assert_eq!(
+            Building::of_process().taken().get("counted-unshared"),
+            None,
+            "and nothing of it is counted with the builds that are shared"
         );
     }
 }

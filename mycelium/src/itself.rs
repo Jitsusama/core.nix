@@ -105,6 +105,9 @@ pub struct Given<S> {
     /// What building each kind's records for its watches has taken,
     /// as its process counts it.
     pub building: Arc<Building>,
+    /// What the builds made for one watch alone have taken, which
+    /// its process counts apart.
+    pub unshared: Arc<Building>,
 }
 
 /// Counts what the node this runs in takes, now and each
@@ -122,6 +125,7 @@ pub async fn keep<S: Store + Send + 'static>(given: Given<S>) {
         },
         links: Links::since(began.as_millisecond()),
         built: BTreeMap::new(),
+        built_unshared: BTreeMap::new(),
         round: 0,
         unkept: false,
         past_sizing: false,
@@ -148,6 +152,8 @@ struct Keeper<S> {
     links: Links,
     /// What building each kind's records had taken at its last count.
     built: BTreeMap<String, building::Taken>,
+    /// What its unshared builds had taken at its last count.
+    built_unshared: BTreeMap<String, building::Taken>,
     round: u32,
     /// Whether its last count couldn't be kept, and was said so.
     unkept: bool,
@@ -524,12 +530,14 @@ mod tests {
             state: nowhere.join("state"),
             procs: nowhere,
             building: Arc::default(),
+            unshared: Arc::default(),
         };
         let keeper = Keeper {
             given,
             counted: Counted::default(),
             links: Links::since(ago(began)),
             built: BTreeMap::new(),
+            built_unshared: BTreeMap::new(),
             round: 0,
             unkept: false,
             past_sizing: false,
@@ -688,25 +696,38 @@ mod tests {
     }
 
     /// What `keeper` keeps of what building took in its last minute,
-    /// as its file beside the socket says it.
-    fn builds_kept(keeper: &Keeper<Memory>) -> Value {
-        serde_json::to_value(&keeper.counted).expect("its counts write")["builds"].take()
+    /// shared and unshared, as its file beside the socket says each,
+    /// which reads back as the counts it was written from.
+    fn builds_kept(keeper: &Keeper<Memory>) -> (Value, Value) {
+        let mut kept = serde_json::to_value(&keeper.counted).expect("its counts write");
+        let read = serde_json::from_value::<Counted>(kept.clone()).expect("and read back");
+        assert_eq!(read, keeper.counted, "what it keeps reads back whole");
+        (kept["builds"].take(), kept["builds_unshared"].take())
+    }
+
+    /// The lines `keeper`'s counts have said of its watches' builds.
+    fn builds_said() -> Vec<String> {
+        crate::lines::said_holding("watches' records built")
     }
 
     // What a node's watches cost it is read where the node counts
     // itself: each minute's count keeps what building each kind's
-    // records rose by in that minute, and the first, made as the node
-    // starts, only reads where the figures stand.
+    // records rose by in that minute and says it in a line, the
+    // builds made for one watch alone apart from those shared, and
+    // the first, made as the node starts, only reads where the
+    // figures stand. A kind's time is summed before it is said in
+    // milliseconds, so two builds of 0.6 ms are 1 ms and not none.
     #[test]
-    fn what_building_each_kind_s_records_took_in_a_minute_is_kept_by_kind() {
+    fn what_building_each_kind_s_records_took_in_a_minute_is_kept_and_said_by_kind() {
         let (mut keeper, _linked) = skiff(&Memory::default(), 0);
         let building = Arc::clone(&keeper.given.building);
-        building.asked("session");
+        let unshared = Arc::clone(&keeper.given.unshared);
         building.made("session", Duration::from_millis(3));
+        unshared.made("session", Duration::from_millis(9));
         keeper = keeper.counted();
         assert_eq!(
-            builds_kept(&keeper),
-            Value::Null,
+            (builds_kept(&keeper), builds_said()),
+            ((Value::Null, Value::Null), Vec::new()),
             "no minute has passed as it starts"
         );
         for _ in 0..3 {
@@ -714,20 +735,34 @@ mod tests {
         }
         building.made("session", Duration::from_millis(40));
         building.asked("machine");
+        for _ in 0..2 {
+            building.made("cell", Duration::from_micros(600));
+        }
+        unshared.made("session", Duration::from_millis(80));
         keeper = keeper.counted();
         assert_eq!(
             builds_kept(&keeper),
-            json!({
-                "machine": {"asks": 1, "made": 0, "milliseconds": 0},
-                "session": {"asks": 3, "made": 1, "milliseconds": 40},
-            }),
+            (
+                json!({
+                    "cell": {"asks": 2, "made": 2, "milliseconds": 1},
+                    "machine": {"asks": 1, "made": 0, "milliseconds": 0},
+                    "session": {"asks": 4, "made": 1, "milliseconds": 40},
+                }),
+                json!({"session": {"asks": 1, "made": 1, "milliseconds": 80}}),
+            ),
             "what each kind rose by in the minute, and nothing of before it"
         );
+        let said = [
+            "watches' records built in the last minute: session 1 of 4 asks in 40 ms, \
+             cell 2 of 2 in 1 ms",
+            "watches' records built unshared in the last minute: session 1 in 80 ms",
+        ];
+        assert_eq!(builds_said(), said, "a line for each, said the once");
         keeper = keeper.counted();
         assert_eq!(
-            builds_kept(&keeper),
-            Value::Null,
-            "a minute in which nothing was asked for keeps none"
+            (builds_kept(&keeper), builds_said().len()),
+            ((Value::Null, Value::Null), 2),
+            "a minute in which nothing was asked for keeps none and says no line"
         );
     }
 }

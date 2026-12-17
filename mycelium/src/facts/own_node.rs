@@ -172,6 +172,11 @@ pub struct Counted {
     /// and no measure says it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub builds: BTreeMap<String, Builds>,
+    /// The same of the builds made for one watch alone, which are
+    /// counted apart: they are the worker's socket's, where every ask
+    /// is a build, so each kind's asks here are its builds.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub builds_unshared: BTreeMap<String, Builds>,
 }
 
 /// What building one kind's records took in a minute.
