@@ -1477,10 +1477,7 @@ async fn run_paced<S: Store>(
         stood: stood::Turns::default(),
         unread: beside::Unread::default(),
         asks: HashMap::new(),
-        carrying_back: CarryingBack {
-            booked: name_booked,
-            ..CarryingBack::default()
-        },
+        carrying_back: CarryingBack::over(name_booked, way.as_deref()),
         runs,
         runless,
         next_ask: 0,
