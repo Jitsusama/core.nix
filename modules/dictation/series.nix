@@ -12,7 +12,7 @@
 # each later meeting laid out as a call, as meetings.nix lays its own, with
 # the same speaker's headset as Joel's side: a far end of two or three of
 # the people `voices` holds, all there from the start, so nothing but how
-# each sounds says who is who. `call-transcripts known` reads it.
+# each sounds says who is who. `call-transcripts kept` reads it.
 {
   callPackage,
   ffmpeg-headless,

@@ -366,28 +366,41 @@
   # voice is kept from them alone through their series' first meeting, as
   # a call with only them on it gives it, and each later meeting's first
   # ten minutes are a call with everyone there from its start, so who was
-  # in the Meet names nobody and only known.rs can. Of the speech given a
+  # in the Meet names nobody and only kept.rs can. Of the speech given a
   # name at least `right` is that person's, at least `named` of the
   # speech is given one, and no voice is given a name not its own: with
-  # every kept voice to choose from, with only those of the call's own
-  # people, and with any one of those not kept, as someone on a call for
-  # the first time. Each floor sits half a point under what was measured
-  # on 2026-12-17, 96.2% and 48.0%, with no voice named wrongly in any of
-  # the three: what is named and not right is another's words in a voice
-  # that is mostly the one named. Nine voices were named, the smallest
-  # heard in 28 pieces, each 0.04 to 0.26 from its own person's kept
-  # voice and 0.50 or more from anyone else's. What goes unnamed: three
-  # of the twelve people aren't kept, ES2004 C and TS3003 B for a second
-  # group of pieces holding a tenth or more of what they said alone and
-  # TS3003 C for being heard in eight pieces, and ES2004 C says most of
-  # that series' far ends; and IS1009b and IS1009c, where one talker
-  # holds all but a twentieth of the far end, so no voices are told
-  # apart to name. The people sit in one room at headsets, days apart at
-  # most, which is kinder than calls weeks apart over other microphones.
-  # The service doesn't name from kept voices yet; this holds the rule
-  # it will name by. It runs on the CPU, a little over two minutes on
-  # eight cores, and a store without the recordings fetches them first
-  # (ami.nix).
+  # every kept voice to choose from, and with each kept voice of the
+  # call's own people alone, the voices kept under which a wrong name is
+  # likeliest, as when everyone else on a call is new. Each floor sits
+  # half a point under what was measured on 2026-12-17, 96.2% and 48.0%,
+  # with no voice named wrongly: what is named and not right is
+  # another's words in a voice that is mostly the one named. Nine voices
+  # were named, the smallest heard in 28 pieces, each 0.04 to 0.26 from
+  # its own person's kept voice and 0.50 or more from anyone else's.
+  # What goes unnamed: three of the twelve people aren't kept, ES2004 C
+  # and TS3003 B for a second group of pieces holding a tenth or more of
+  # what they said alone and TS3003 C for being heard in eight pieces,
+  # and ES2004 C says most of that series' far ends; and IS1009b and
+  # IS1009c, where one talker holds all but a twentieth of the far end,
+  # so no voices are told apart to name.
+  #
+  # The floors' half point is not the check's margin. Who is kept turns
+  # on a threshold, and a person crossing it moves `named` by all they
+  # say: IS1009 B is kept with a second group at 9.7% of what they said,
+  # 0.3 points under the tenth, and IS1009 C with a largest group at
+  # 55.8% against the half, heard in 17 pieces against ten. A builder
+  # whose arithmetic rounds otherwise could leave either unkept and turn
+  # this red with nothing changed; its log says who is kept and by how
+  # much, which is where to look first.
+  #
+  # The people sit in one room at headsets, days apart at most, which is
+  # kinder than calls weeks apart over other microphones. The service
+  # doesn't name from kept voices yet; this holds the rule it will name
+  # by. It runs on the CPU, a little over two minutes on eight cores. A
+  # store without the recordings fetches them first (ami.nix), and
+  # nothing built here holds them in the store, so one collected since
+  # fetches them again the next time ffmpeg or sox moves and the series
+  # is laid out anew.
   call-transcripts-names-kept-voices-as-well-as-it-did =
     let
       dictation = pkgs.callPackage ./package.nix { };
@@ -397,7 +410,7 @@
       named = "47.5";
     in
     pkgs.runCommand "call-transcripts-names-kept-voices-as-well-as-it-did" { } ''
-      ${dictation}/bin/call-transcripts known ${voices} ${series} \
+      ${dictation}/bin/call-transcripts kept ${voices} ${series} \
         ${lib.escapeShellArg right} ${lib.escapeShellArg named}
       touch $out
     '';

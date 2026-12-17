@@ -64,11 +64,11 @@
 //!     how much of what was named was named right, and how much of the
 //!     speech was given a name (naming.rs); fail when the set's are below
 //!     RIGHT and NAMED, percentages
-//! call-transcripts known SPEAKER_MODEL SET [RIGHT NAMED]
+//! call-transcripts kept SPEAKER_MODEL SET [RIGHT NAMED]
 //!     name the voices of each later meeting of each series in SET from
 //!     the voices kept of its people alone, and print how much of what
 //!     was named was named right, and how much of the speech was given a
-//!     name (knowing.rs); fail when the set's are below RIGHT and NAMED,
+//!     name (keeping.rs); fail when the set's are below RIGHT and NAMED,
 //!     percentages, or a voice is given a name not its own
 //! call-transcripts summarize SUMMARIZER_DIR TITLE TRANSCRIPT.md [NAME]
 //!     print the summary of the call titled TITLE that a transcript
@@ -105,8 +105,8 @@ mod filed;
 mod follow;
 mod freed;
 mod hear;
-mod knowing;
-mod known;
+mod keeping;
+mod kept;
 mod left;
 mod mark;
 mod meet;
@@ -220,7 +220,7 @@ fn help() -> Help {
             )
             .exit(Exit::Failed, "a file can't be read, or it's below a floor"),
         )
-        .subcommand(known_help())
+        .subcommand(kept_help())
         .subcommand(
             Help::new("summarize", "the summary a transcript makes")
                 .argument("<summarizer-dir>", "the language model's folder")
@@ -253,15 +253,15 @@ fn serve_help() -> Help {
     .exit(Exit::Failed, "the model or the socket failed")
 }
 
-/// What `known` is told of, apart for the same cause as `room`'s is.
-fn known_help() -> Help {
-    Help::new("known", "how well it names voices kept from earlier calls")
+/// What `kept` is told of, apart for the same cause as `room`'s is.
+fn kept_help() -> Help {
+    Help::new("kept", "how well it names voices kept from earlier calls")
         .argument("<speaker-model>", "the speaker model's ONNX file")
         .argument("<set>", "the series' folder, as series.nix lays it out")
         .argument("[right]", "the least percent named right that passes")
         .argument("[named]", "the least percent of speech named that passes")
         .example(
-            "call-transcripts known ~/t.onnx ~/set 99 40",
+            "call-transcripts kept ~/t.onnx ~/set 99 40",
             "fails below either",
         )
         .exit(
@@ -365,11 +365,11 @@ fn act(args: &[String]) -> Result<(), Failure> {
             let floors = floors(right, handled, example)?;
             apart::apart(Path::new(model), Path::new(set), Some(floors))
         }
-        ["known", model, set] => knowing::known(Path::new(model), Path::new(set), None),
-        ["known", model, set, right, named] => {
-            let example = format!("call-transcripts known {model} {set} 99 40");
+        ["kept", model, set] => keeping::measure(Path::new(model), Path::new(set), None),
+        ["kept", model, set, right, named] => {
+            let example = format!("call-transcripts kept {model} {set} 99 40");
             let floors = floors(right, named, example)?;
-            knowing::known(Path::new(model), Path::new(set), Some(floors))
+            keeping::measure(Path::new(model), Path::new(set), Some(floors))
         }
         ["names", model, set] => naming::names(Path::new(model), Path::new(set), None),
         ["names", model, set, right, named] => {

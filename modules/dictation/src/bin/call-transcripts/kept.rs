@@ -16,6 +16,14 @@
 //! A voice of a person with none kept, or of two who sound alike, stays
 //! a numbered voice, since a wrong name is worse than none.
 //!
+//! What is kept under a name is taken on trust: a voice kept under the
+//! wrong one names for it, and nothing heard later tells it from a right
+//! one. A person kept from several calls sounds as all of them together,
+//! so one call's voice unlike the rest pulls their sound toward it by its
+//! share of the pieces, and names nobody by itself. No measure here
+//! keeps more than one call's voice of anyone, so how well several name
+//! is unmeasured.
+//!
 //! A voice is kept from a far end taken to be one person, and only where
 //! it is that far end's one voice (`Largest::alone`): kept from the one
 //! who spoke most of two at a seat, it would later give the other's
@@ -27,7 +35,7 @@
 //! tenths of a far end named for another is kept as them all the same,
 //! which nothing heard can tell.
 //!
-//! On three AMI series (knowing.rs) a voice was 0.04 to 0.26 from its own
+//! On three AMI series (keeping.rs) a voice was 0.04 to 0.26 from its own
 //! person's kept voice and 0.50 or more from anyone else's, and two
 //! people's kept voices 0.53 or more apart. Ten pieces drawn from a voice
 //! or from a kept one were never more than 0.36 from their own and never
@@ -80,6 +88,18 @@ impl Sound {
         self.pieces
     }
 
+    /// Takes in `other`'s pieces, as though heard with its own; one not
+    /// of as many numbers, as another model's is, is left out.
+    fn join(&mut self, other: &Self) {
+        if self.sum.len() != other.sum.len() {
+            return;
+        }
+        for (sum, x) in self.sum.iter_mut().zip(&other.sum) {
+            *sum += x;
+        }
+        self.pieces += other.pieces;
+    }
+
     /// How far apart it and `other` are, in cosine distance; none where
     /// either holds nothing, or they aren't of one model's embeddings.
     pub fn apart(&self, other: &Self) -> Option<f32> {
@@ -95,7 +115,8 @@ impl Sound {
 }
 
 /// A person's voice as one call heard it, kept under their name. A
-/// person heard on several calls has one from each.
+/// person heard on several calls has one from each, and sounds as all of
+/// them together.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kept {
     pub name: String,
@@ -103,64 +124,58 @@ pub struct Kept {
 }
 
 /// Whose kept voice each of `voices` is, by name, of those `present` on
-/// the call. A person is as near a voice as the nearest of their `kept`
-/// voices. A voice heard in `LEAST_PIECES` pieces or more, whose nearest
-/// person is within `NEAR` with the next nearest further by `CLEAR` or
-/// more, is that person where they're on the call, under a name nobody
-/// else on it goes by, and no other voice of the call is within `NEAR` of
-/// them too, or less than `CLEAR` further from them than it is.
+/// the call. A person sounds as all their `kept` voices together. A
+/// voice heard in `LEAST_PIECES` pieces or more, whose nearest person is
+/// within `NEAR` and kept from as many, with the next nearest further by
+/// `CLEAR` or more, is that person where they're on the call, under a
+/// name nobody else on it goes by, and no other voice of the call is
+/// within `NEAR` of them too, or less than `CLEAR` further from them than
+/// it is. A voice that can't be held against someone kept, as one of
+/// another model's embeddings, is nobody: whoever it can't be held
+/// against may be who it is.
 pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], present: &[&str]) -> Vec<Option<&'a str>> {
     let people = people(kept);
-    let apart: Vec<Vec<Option<f32>>> = voices
+    let apart: Vec<Option<Vec<f32>>> = voices
         .iter()
-        .map(|voice| {
-            people
-                .iter()
-                .map(|person| {
-                    kept.iter()
-                        .filter(|one| one.name == *person)
-                        .filter_map(|one| voice.apart(&one.sound))
-                        .min_by(f32::total_cmp)
-                })
-                .collect()
-        })
+        .map(|voice| people.iter().map(|(_, sound)| voice.apart(sound)).collect())
         .collect();
     let clear: Vec<Option<usize>> = voices
         .iter()
         .zip(&apart)
         .map(|(voice, apart)| {
-            let mut near: Vec<(usize, f32)> = apart
-                .iter()
-                .enumerate()
-                .filter_map(|(person, apart)| Some((person, (*apart)?)))
-                .collect();
+            let mut near: Vec<(usize, f32)> = apart.as_ref()?.iter().copied().enumerate().collect();
             near.sort_by(|a, b| a.1.total_cmp(&b.1));
             let &(person, nearest) = near.first()?;
             let next = near.get(1).map_or(f32::INFINITY, |&(_, apart)| apart);
-            (voice.pieces >= LEAST_PIECES && nearest <= NEAR && next - nearest >= CLEAR)
-                .then_some(person)
+            let heard = voice.pieces.min(people[person].1.pieces) >= LEAST_PIECES;
+            (heard && nearest <= NEAR && next - nearest >= CLEAR).then_some(person)
         })
         .collect();
     (0..voices.len())
         .map(|voice| {
             let person = clear[voice]?;
-            let there = present.iter().filter(|&&one| one == people[person]).count() == 1;
-            let own = apart[voice][person]?;
+            let name = people[person].0;
+            let there = present.iter().filter(|&&one| one == name).count() == 1;
+            let own = apart[voice].as_ref()?[person];
             let another = (0..voices.len()).any(|other| {
                 let rivals = |theirs: f32| theirs <= NEAR || theirs - own < CLEAR;
-                other != voice && apart[other][person].is_some_and(rivals)
+                other != voice && apart[other].as_ref().is_some_and(|all| rivals(all[person]))
             });
-            (there && !another).then_some(people[person])
+            (there && !another).then_some(name)
         })
         .collect()
 }
 
-/// Those `kept`, by name, each once, in the order they're kept.
-fn people(kept: &[Kept]) -> Vec<&str> {
-    let mut people: Vec<&str> = Vec::new();
-    for person in kept {
-        if !people.contains(&person.name.as_str()) {
-            people.push(&person.name);
+/// Those `kept`, by name, each once, in the order they're first kept,
+/// and how each sounds over all that's kept of them. A kept voice
+/// holding nothing is nobody's.
+fn people(kept: &[Kept]) -> Vec<(&str, Sound)> {
+    let mut people: Vec<(&str, Sound)> = Vec::new();
+    for one in kept.iter().filter(|one| one.sound.pieces > 0) {
+        if let Some(at) = people.iter().position(|(name, _)| *name == one.name) {
+            people[at].1.join(&one.sound);
+        } else {
+            people.push((&one.name, one.sound.clone()));
         }
     }
     people
@@ -232,7 +247,7 @@ pub fn largest(heard: &[Heard]) -> Option<Largest> {
     };
     let everything: Vec<usize> = (0..heard.len()).collect();
     let mut groups = voices::groups(heard);
-    groups.sort_by_key(|group| std::cmp::Reverse(said(group)));
+    groups.sort_by_cached_key(|group| std::cmp::Reverse(said(group)));
     let largest = groups.first()?;
     let all = said(&everything);
     if all == 0 {
@@ -255,7 +270,7 @@ fn as_f64(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// The rule's cases, whose `sound` and `kept` knowing.rs's cases share.
+/// The rule's cases, whose `sound` and `kept` keeping.rs's cases share.
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -276,7 +291,7 @@ pub(crate) mod tests {
     }
 
     /// A voice heard in `pieces` that each sound as `embedding` does, for
-    /// the cases here and knowing.rs's.
+    /// the cases here and keeping.rs's.
     pub(crate) fn sound(embedding: &[f32], pieces: usize) -> Sound {
         Sound::of(std::iter::repeat_n(embedding, pieces))
     }
@@ -383,12 +398,13 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn two_voices_near_one_person_are_neither_named() {
-        let voices = [sound(&A, 12), sound(&from_a(0.2), 12), sound(&B, 12)];
+    fn two_voices_near_one_person_are_neither_named_however_much_nearer_one_is() {
+        let voices = [sound(&A, 12), sound(&from_a(0.3), 12), sound(&B, 12)];
         assert_eq!(
             who(&voices, &book(), &["A", "B"]),
             [None, None, Some("B")],
-            "two voices near A's kept voice weren't both left numbered, or B's lost its name"
+            "of two voices within NEAR of A's kept voice, 0.3 apart, one was named, or B's \
+             lost its name"
         );
     }
 
@@ -418,12 +434,53 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_person_kept_from_several_calls_is_as_near_as_their_nearest() {
-        let twice = [kept("A", &A), kept("A", &from_a(0.2)), kept("B", &B)];
+    fn a_person_kept_too_little_names_no_voice() {
+        let thin = Kept {
+            name: "A".to_owned(),
+            sound: sound(&A, LEAST_PIECES - 1),
+        };
         assert_eq!(
-            who(&[sound(&from_a(0.1), 12)], &twice, &["A", "B"]),
+            who(&[sound(&A, 12)], &[thin, kept("B", &B)], &["A", "B"]),
+            [None],
+            "a voice was named for someone kept from fewer than LEAST_PIECES pieces"
+        );
+    }
+
+    #[test]
+    fn a_person_kept_from_several_calls_sounds_as_all_of_them_together() {
+        let odd = Kept {
+            name: "A".to_owned(),
+            sound: sound(&B, 10),
+        };
+        for book in [[odd.clone(), kept("A", &A)], [kept("A", &A), odd]] {
+            assert_eq!(
+                who(&[sound(&A, 12), sound(&B, 12)], &book, &["A"]),
+                [Some("A"), None],
+                "of someone kept in forty pieces of one voice and ten of another, the forty \
+                 didn't name their voice, or the ten named the other by themselves"
+            );
+        }
+    }
+
+    #[test]
+    fn a_voice_that_cant_be_held_against_someone_kept_is_nobody() {
+        let other = Kept {
+            name: "B".to_owned(),
+            sound: sound(&[1.0, 0.0], 40),
+        };
+        assert_eq!(
+            who(&[sound(&A, 12)], &[kept("A", &A), other], &["A", "B"]),
+            [None],
+            "a voice was named with someone kept it can't be held against, who may sound as near"
+        );
+        let nothing = Kept {
+            name: "B".to_owned(),
+            sound: Sound::default(),
+        };
+        assert_eq!(
+            who(&[sound(&A, 12)], &[kept("A", &A), nothing], &["A", "B"]),
             [Some("A")],
-            "a person's second kept voice was taken for another person as near"
+            "a kept voice holding nothing stood between a voice and its name"
         );
     }
 

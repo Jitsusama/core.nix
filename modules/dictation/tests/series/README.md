@@ -1,7 +1,7 @@
 # Series
 
 What the people of three AMI series said, the reference
-`call-transcripts known` names their voices against
+`call-transcripts kept` names their voices against
 (`call-transcripts-names-kept-voices-as-well-as-it-did`). A series is
 four meetings of the same four people, each under the same letter
 throughout. Its first meeting's file, `a`, is the whole meeting, since

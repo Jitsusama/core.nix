@@ -1,26 +1,34 @@
 //! How well call-transcripts names the far end's voices from voices kept
-//! on earlier calls (known.rs), measured on the series series.nix lays
+//! on earlier calls (kept.rs), measured on the series series.nix lays
 //! out: each a run of meetings of the same people. A series' first
 //! meeting gives each of its people alone, as a call with only them on it
-//! would, and what known.rs would keep of that far end is kept under
+//! would, and what kept.rs would keep of that far end is kept under
 //! their name. Each later meeting is then heard as a call with everyone
 //! there from its start, so who was in the Meet says nothing of who spoke
 //! (presence.rs), its far end's voices are told apart as hear.rs tells a
 //! call's whose Meet says how many were on it, and each voice is named as
-//! known.rs names it, held against every voice kept, of every series.
+//! kept.rs names it, held against every voice kept, of every series.
 //!
 //! Two numbers are kept, as naming.rs keeps them: of the far end's speech
 //! in voices given a name, how much is that person's, and of the far
 //! end's speech, how much is given a name. A voice given the name of
 //! anyone but whoever holds most of it fails the check outright.
 //!
-//! Each meeting is then named again from the kept voices of its own far
-//! end alone: with all of them, and once for each person with theirs not
-//! kept, as a call with someone on it for the first time is, whose voice
-//! has no name to take, so that any name it is given is another's. Every
-//! person kept can only stand between a voice and a name (known.rs), so
-//! these are the voices kept under which a wrong name is likeliest, and
-//! one voice wrongly named in any of them fails the check too.
+//! Each meeting is then named again once for each person kept of its
+//! far end, from their kept voice alone, as a call where everyone else
+//! is on one for the first time, whose voices have no name to take, so
+//! that any name they are given is another's. Every other person kept
+//! can only stand between a voice and a name (kept.rs): a voice given a
+//! name under any voices kept is given it under that person's alone. So
+//! these are the runs a wrong name is likeliest in, and one voice wrongly
+//! named in any of them fails the check too.
+//!
+//! Each later meeting's far end is three people's, and it says of each
+//! whether kept.rs would keep it as one person's all the same, as it
+//! would for a call that held it to be: where one of them says nearly all
+//! of it, nothing heard tells them from someone alone. That fails
+//! nothing; it counts how often the rule would be wrong were it trusted
+//! with a far end several share.
 //!
 //! It measures the rule where a voice is kept from one call, on headsets
 //! in one room, days apart at most. A person on another microphone, a
@@ -34,7 +42,7 @@ use std::path::Path;
 use dictation::voices::{self, Heard, Voices};
 
 use crate::apart::{self, Cut};
-use crate::known::{self, Kept, Largest, Sound};
+use crate::kept::{self, Kept, Largest, Sound};
 use crate::naming::{Names, report, tenths, wrong};
 use crate::score::{self, Meeting, meetings, percent};
 
@@ -57,6 +65,8 @@ struct Call {
     held: Vec<HashMap<String, usize>>,
     /// The far end's speech, in samples, in a voice or in none.
     speech: usize,
+    /// Whether kept.rs would keep its far end as one person's.
+    as_one: bool,
 }
 
 /// Names the voices of each later meeting of each series in `set`, told
@@ -65,9 +75,9 @@ struct Call {
 /// fails when the set names right less than `floors`' first, in tenths of
 /// a percent, of what it names, or names less than its second of the
 /// speech. It fails, whether or not `floors` are given, when any voice is
-/// given a name not its own: with everyone's voice kept, with only those
-/// of the call's own far end, or with any one of those not.
-pub fn known(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Result<(), String> {
+/// given a name not its own: with everyone's voice kept, or with any one
+/// voice kept of the call's own far end and no other.
+pub fn measure(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Result<(), String> {
     let mut speaker = Voices::load(model, None)?;
     let mut kept = Vec::new();
     let mut calls = Vec::new();
@@ -102,22 +112,40 @@ pub fn known(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Result
         let (named, voices) = name(call, &kept);
         println!("{}: {voices}", call.name);
         println!("{}", report(&call.name, &named));
+        if call.as_one {
+            let people = call.far.len();
+            println!(
+                "{}: its far end, {people} people's, would be kept as one person's",
+                call.name
+            );
+        }
         all.add(named);
     }
     println!("{}", report("all", &all));
     if all.speech == 0 {
         return Err(format!("{} has no far-end speech to name", set.display()));
     }
-    let (own, unkept) = among_its_own(&calls, &kept);
-    println!("{}", report("with only its own people's voices kept", &own));
-    println!("{}", report("and one of theirs not kept", &unkept));
+    println!(
+        "far ends of several people that would be kept as one person's: {} of {}",
+        calls.iter().filter(|call| call.as_one).count(),
+        calls.len()
+    );
+    let alone = each_alone(&calls, &kept);
+    println!("{}", report("with one kept voice at a time", &alone));
+    verdict(&all, &alone, floors)
+}
+
+/// What the measure comes to: an error where any voice was given a name
+/// not its own, with every voice kept, as `all` counts, or over the runs
+/// with one kept voice at a time, as `alone` does, whether or not
+/// `floors` are given; then `all` held to `floors`, where they are.
+fn verdict(all: &Names, alone: &Names, floors: Option<(usize, usize)>) -> Result<(), String> {
     let wrong = format!(
         "voices given the name of someone who isn't most of what they hold: {} with every \
-         voice kept, {} with only those of each call's own people, and {} over the runs with \
-         one of those not kept",
-        all.wrong, own.wrong, unkept.wrong
+         voice kept, and {} over the runs with one kept voice at a time",
+        all.wrong, alone.wrong
     );
-    if all.wrong + own.wrong + unkept.wrong > 0 {
+    if all.wrong + alone.wrong > 0 {
         return Err(wrong);
     }
     println!("{wrong}");
@@ -176,7 +204,7 @@ fn folders(set: &Path) -> Result<Vec<std::path::PathBuf>, String> {
 }
 
 /// The largest voice of `person` of the series in `folder`, heard alone
-/// as a call's far end, which known.rs keeps where it is the one voice
+/// as a call's far end, which kept.rs keeps where it is the one voice
 /// there; none where no words were heard.
 fn alone(folder: &Path, person: &str, speaker: &mut Voices) -> Result<Option<Largest>, String> {
     let voices = folder.join("voices");
@@ -193,7 +221,7 @@ fn alone(folder: &Path, person: &str, speaker: &mut Voices) -> Result<Option<Lar
         ],
     };
     let (heard, _) = apart::cut(&call, speaker)?;
-    Ok(known::largest(&heard))
+    Ok(kept::largest(&heard))
 }
 
 /// A later `meeting` of `series` heard as a call: its far end's voices,
@@ -215,10 +243,10 @@ fn call(series: &Series, meeting: &Meeting, speaker: &mut Voices) -> Result<Call
 /// worded pieces, and whose speech it holds, a piece grouped into no
 /// voice taking the nearest voice of its take's as a call's lines do, and
 /// the speech of one that takes none counted as the far end's all the
-/// same.
+/// same; and whether kept.rs would keep the far end as one person's.
 fn told_apart(name: &str, series: &str, far: Vec<String>, heard: &[Heard], cuts: &[Cut]) -> Call {
     let grouped = voices::group(heard, Some(far.len()));
-    let sounds = known::of_voices(heard, &grouped);
+    let sounds = kept::of_voices(heard, &grouped);
     let voices = sounds.len();
     let of: Vec<usize> = cuts.iter().map(|cut| cut.take).collect();
     let as_grouped: Vec<Option<usize>> = cuts
@@ -242,6 +270,7 @@ fn told_apart(name: &str, series: &str, far: Vec<String>, heard: &[Heard], cuts:
         sounds,
         held,
         speech,
+        as_one: kept::largest(heard).and_then(Largest::alone).is_some(),
     }
 }
 
@@ -250,7 +279,7 @@ fn told_apart(name: &str, series: &str, far: Vec<String>, heard: &[Heard], cuts:
 /// holds, so a meeting naming little can be seen to.
 fn name(call: &Call, kept: &[Kept]) -> (Names, String) {
     let present: Vec<&str> = call.far.iter().map(String::as_str).collect();
-    let who = known::who(&call.sounds, kept, &present);
+    let who = kept::who(&call.sounds, kept, &present);
     let held: Vec<HashMap<&str, usize>> = call
         .held
         .iter()
@@ -315,45 +344,29 @@ fn nearest(sound: &Sound, kept: &[Kept]) -> String {
     format!("in {} pieces, {}", sound.pieces(), said.join(" and "))
 }
 
-/// Every call named from only the voices `kept` of those on its far end:
-/// with all of them, summed first, and once for each of them with every
-/// one but theirs, summed second.
-fn among_its_own(calls: &[Call], kept: &[Kept]) -> (Names, Names) {
-    let (mut whole, mut unkept) = (Names::default(), Names::default());
+/// Every call named once for each voice `kept` of someone on its far
+/// end, from that voice alone, summed over the runs.
+fn each_alone(calls: &[Call], kept: &[Kept]) -> Names {
+    let mut all = Names::default();
     for call in calls {
-        let own: Vec<Kept> = kept
-            .iter()
-            .filter(|one| call.far.contains(&one.name))
-            .cloned()
-            .collect();
-        let (named, voices) = name(call, &own);
-        if named.wrong > 0 {
-            println!(
-                "{} with only its own people's voices kept: {voices}",
-                call.name
-            );
-        }
-        whole.add(named);
-        for person in &call.far {
-            let rest: Vec<Kept> = own
-                .iter()
-                .filter(|one| one.name != *person)
-                .cloned()
-                .collect();
-            let (named, voices) = name(call, &rest);
+        for one in kept.iter().filter(|one| call.far.contains(&one.name)) {
+            let (named, voices) = name(call, std::slice::from_ref(one));
             if named.wrong > 0 {
-                println!("{} with {person}'s voice not kept: {voices}", call.name);
+                println!(
+                    "{} with only {}'s voice kept: {voices}",
+                    call.name, one.name
+                );
             }
-            unkept.add(named);
+            all.add(named);
         }
     }
-    (whole, unkept)
+    all
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::known::tests::{kept, sound};
+    use crate::kept::tests::{kept, sound};
 
     const A: [f32; 3] = [1.0, 0.0, 0.0];
     const B: [f32; 3] = [0.0, 1.0, 0.0];
@@ -385,6 +398,7 @@ mod tests {
                 held("C", "A", 400),
             ],
             speech: 800,
+            as_one: false,
         }
     }
 
@@ -414,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn a_call_is_named_again_from_its_own_peoples_voices_and_with_each_left_out() {
+    fn a_call_is_named_again_from_each_of_its_own_peoples_voices_alone() {
         let mut book = book().to_vec();
         book.push(kept("D", &from_a(0.15)));
         let (all, _) = name(&call(), &book);
@@ -422,22 +436,17 @@ mod tests {
             all.named, 600,
             "A's voice was named though D's kept voice, D not on the call, is 0.15 from it"
         );
-        let (own, unkept) = among_its_own(&[call()], &book);
+        let alone = each_alone(&[call()], &book);
         assert_eq!(
-            (own.right, own.named, own.speech, own.wrong),
-            (630, 700, 800, 0),
-            "with only its own people's voices kept, the call's three voices weren't each named"
-        );
-        assert_eq!(
-            (unkept.right, unkept.named, unkept.speech, unkept.wrong),
-            (1260, 1400, 2400, 0),
-            "the call wasn't named three times, each with one person's voice not kept and the \
-             other two's named"
+            (alone.right, alone.named, alone.speech, alone.wrong),
+            (630, 700, 2400, 0),
+            "the call wasn't named three times, once from each of its own people's kept voice \
+             and nobody else's, that person's voice named each time"
         );
     }
 
     #[test]
-    fn a_voice_given_anothers_name_once_its_own_isnt_kept_is_counted_wrong() {
+    fn a_voice_given_the_name_of_the_only_one_kept_is_counted_wrong() {
         let theirs = from_a(0.3);
         let call = Call {
             name: "call".to_owned(),
@@ -445,18 +454,56 @@ mod tests {
             sounds: vec![sound(&theirs, 40)],
             held: vec![HashMap::from([("B".to_owned(), 100)])],
             speech: 100,
+            as_one: false,
         };
         let book = [kept("A", &A), kept("B", &theirs)];
-        let (own, unkept) = among_its_own(&[call], &book);
+        let (all, _) = name(&call, &book);
         assert_eq!(
-            (own.right, own.wrong),
+            (all.right, all.wrong),
             (100, 0),
             "B's voice, at B's kept voice and 0.3 from A's, wasn't named B with both kept"
         );
+        let alone = each_alone(&[call], &book);
         assert_eq!(
-            (unkept.right, unkept.named, unkept.wrong),
+            (alone.right, alone.named, alone.wrong),
             (100, 200, 1),
-            "B's voice, named A once B's wasn't kept, wasn't counted as one wrong name"
+            "B's voice, named A with only A's kept, wasn't counted as one wrong name"
+        );
+    }
+
+    #[test]
+    fn a_wrong_name_fails_the_measure_with_floors_or_without() {
+        let clean = Names {
+            right: 90,
+            named: 100,
+            speech: 200,
+            wrong: 0,
+        };
+        let wrong = Names { wrong: 1, ..clean };
+        assert_eq!(
+            verdict(&clean, &clean, None),
+            Ok(()),
+            "a measure with no voice named wrongly failed with no floors to hold it to"
+        );
+        for (all, alone) in [(&wrong, &clean), (&clean, &wrong)] {
+            for floors in [None, Some((0, 0))] {
+                assert!(
+                    verdict(all, alone, floors).is_err(),
+                    "a voice named wrongly, of {} with every voice kept and {} with one at a \
+                     time, passed with floors {floors:?}",
+                    all.wrong,
+                    alone.wrong
+                );
+            }
+        }
+        assert!(
+            verdict(&clean, &clean, Some((901, 0))).is_err(),
+            "90.0% named right passed a floor of 90.1%"
+        );
+        assert_eq!(
+            verdict(&clean, &clean, Some((900, 500))),
+            Ok(()),
+            "90.0% named right and 50.0% named failed floors of as much"
         );
     }
 
@@ -483,17 +530,23 @@ mod tests {
 
     #[test]
     fn a_calls_voices_hold_the_speech_of_their_takes_and_sound_as_their_worded_pieces() {
-        // Twelve takes of A's, twelve of B's whose first has A talking over
-        // it, one of A's with no words heard in it, and one too short to
-        // embed, which is no voice's.
+        // Twelve takes of A's; twelve of B's, whose first has A talking over
+        // it and whose last ends in a piece too short to embed, which is
+        // B's voice as the rest of its take is; one of A's with no words
+        // heard in it; one too short to embed, which is no voice's; and
+        // four of C's, a third voice where the far end is held to be two
+        // people's, which is no voice either.
         let mut pieces: Vec<Heard> = (0..12).map(|_| heard(&A, true)).collect();
         pieces.extend((0..12).map(|_| heard(&B, true)));
         pieces.push(heard(&A, false));
+        pieces.extend((0..4).map(|_| heard(&C, true)));
         let mut cuts: Vec<Cut> = (0..12).map(|at| cut(at, Some(at), &[("A", 10)])).collect();
         cuts.push(cut(12, Some(12), &[("B", 6), ("A", 4)]));
         cuts.extend((13..24).map(|at| cut(at, Some(at), &[("B", 10)])));
+        cuts.push(cut(23, None, &[("A", 5)]));
         cuts.push(cut(24, Some(24), &[]));
         cuts.push(cut(25, None, &[("A", 5)]));
+        cuts.extend((26..30).map(|at| cut(at, Some(at - 1), &[("C", 10)])));
         let far = vec!["S A".to_owned(), "S B".to_owned()];
         let call = told_apart("call", "S", far, &pieces, &cuts);
         let pieces_of: Vec<usize> = call.sounds.iter().map(Sound::pieces).collect();
@@ -506,13 +559,18 @@ mod tests {
             call.held,
             [
                 HashMap::from([("S A".to_owned(), 120)]),
-                HashMap::from([("S B".to_owned(), 116), ("S A".to_owned(), 4)]),
+                HashMap::from([("S B".to_owned(), 116), ("S A".to_owned(), 9)]),
             ],
-            "a voice didn't hold the speech of its takes, by the names voices are kept under"
+            "a voice didn't hold the speech of its takes, by the names voices are kept under, \
+             or a third was told apart where two people are on the far end"
         );
         assert_eq!(
-            call.speech, 245,
+            call.speech, 290,
             "speech in a take given no voice wasn't counted as the far end's"
+        );
+        assert!(
+            !call.as_one,
+            "a far end of three voices, none holding half of it, would be kept as one person's"
         );
     }
 }
