@@ -365,7 +365,7 @@ impl<S: Store> End<S> {
                     let told = format!("{here} runs nothing over this link");
                     ("its link reaches no node here", told)
                 });
-                said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
+                self.refused_its_worker(&machine, why, &run);
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, Ran::Failed(told)));
                 return;
