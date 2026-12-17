@@ -7,8 +7,8 @@
 # at once, how it moves the sessions of one quest together, what it
 # says of a carry that failed at a step, what it makes of a scratch
 # laid late, how it cordons the machine left, what it makes of an
-# order that stands and what it makes of a session whose quest
-# ended. The files are those beside this one.
+# order that stands, what it makes of a session whose quest ended
+# and how it gives a quest before it asks its carry. The files are those beside this one.
 #
 # Usage: tests/empties-a-machine-cases.sh EMPTIES [NODE [KIT]]
 #
@@ -17,6 +17,6 @@ set -euo pipefail
 
 here=$(dirname "$0")
 for cases in "" -asks -arrives -brings -keeps -again -at-once -together -refused \
-	-laid-late -cordons -stands -ended; do
+	-laid-late -cordons -stands -ended -gives; do
 	bash "$here/empties-a-machine$cases.sh" "$@"
 done
