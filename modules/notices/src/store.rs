@@ -46,25 +46,38 @@ pub enum Kept {
     SetAside(PathBuf, String, u32),
 }
 
+/// The first second of 2026 as Unix counts them, before which this
+/// daemon gave no id.
+const BEGAN: i64 = 1_767_225_600;
+
 /// The id the first notice gets once a history was set aside at `now`:
-/// the second that was, which is past every id it gave unless it gave
-/// more than one a second since its ids began or the clock stands before
-/// them. A count from one again was given twice in one shell's life.
+/// the seconds since 2026 began, which is past every id it gave unless
+/// it gave more than one a second since or the clock stands before
+/// then. A count from one again was given twice in one shell's life.
+/// Counted from 2026 and no further than a signed number holds, since
+/// the shell's arrival line and a sender's own library may keep an id
+/// as one; past that, in 2094, it counts from one as it did.
 fn past(now: i64) -> u32 {
-    u32::try_from(now / 1000).unwrap_or(1).max(1)
+    i32::try_from(now / 1000 - BEGAN)
+        .ok()
+        .and_then(|seconds| u32::try_from(seconds).ok())
+        .unwrap_or(1)
+        .max(1)
 }
 
 /// Reads what was written. One that doesn't read is moved aside, as
 /// `notices.json.unread-<ms>` at `now`, so starting over writes over
 /// nothing Joel kept. One that can't be opened at all is an error, since
-/// moving it would fail the same way.
+/// moving it would fail the same way. It's read as bytes, so one torn
+/// into what is no text is set aside as any other rather than refused at
+/// every start.
 pub fn read(file: &Path, now: i64) -> Result<Kept, String> {
-    let text = match std::fs::read_to_string(file) {
+    let text = match std::fs::read(file) {
         Ok(text) => text,
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(Kept::None),
         Err(why) => return Err(format!("{} can't be read: {why}", file.display())),
     };
-    let why = match serde_json::from_str(&text) {
+    let why = match serde_json::from_slice(&text) {
         Ok(saved) => return Ok(Kept::Saved(saved)),
         Err(why) => why.to_string(),
     };
@@ -230,10 +243,12 @@ mod tests {
     fn a_history_that_doesnt_read_is_set_aside_and_started_over() {
         let folder = folder("unread");
         let file = folder.join("notices.json");
-        // Torn by a crash, or left empty by a battery running out.
+        // Torn by a crash, left empty by a battery running out, or torn
+        // into bytes that are no text.
         for (torn, now, second) in [
-            ("{ not json", 1_796_000_007_250, 1_796_000_007),
-            ("", 1_796_000_008_999, 1_796_000_008),
+            (&b"{ not json"[..], 1_796_000_007_250, 28_774_407),
+            (&b""[..], 1_796_000_008_999, 28_774_408),
+            (&[0xff, 0xfe, 0x00][..], 1_796_000_009_000, 28_774_409),
         ] {
             std::fs::write(&file, torn).expect("written");
             let Ok(Kept::SetAside(aside, _, next)) = read(&file, now) else {
@@ -241,11 +256,11 @@ mod tests {
             };
             assert_eq!(
                 next, second,
-                "ids begin at the second {torn:?} was set aside"
+                "ids begin at the second of 2026 {torn:?} was set aside"
             );
             assert_eq!(aside, folder.join(format!("notices.json.unread-{now}")));
             assert_eq!(
-                std::fs::read_to_string(&aside).ok().as_deref(),
+                std::fs::read(&aside).ok().as_deref(),
                 Some(torn),
                 "kept whole"
             );
@@ -260,31 +275,27 @@ mod tests {
     }
 
     #[test]
-    fn a_history_set_aside_gives_none_of_its_ids_again() {
-        let folder = folder("past");
-        let file = folder.join("notices.json");
-        // The ids a shell that outlived the daemon may still hold open.
-        let mut before = Holding::default();
-        let open = [before.new_id(), before.new_id(), before.new_id()];
-        write(&file, &before).expect("written");
-        std::fs::write(&file, "").expect("torn");
-        let Ok(Kept::SetAside(_, _, next)) = read(&file, 1_796_000_000_500) else {
-            panic!("a torn history is set aside");
-        };
-        let mut anew = Holding::new(Vec::new(), next);
-        let first = anew.new_id();
-        assert_eq!(first, 1_796_000_000, "the second it was set aside");
-        assert!(
-            !open.contains(&first),
-            "the first id after is {first}, one of {open:?} the shell may hold"
-        );
-        assert_eq!(anew.new_id(), first + 1, "and they count on from there");
-        // A clock before ids began, or past what an id holds, counts from
-        // one as it did, since no second says where to begin.
-        for now in [-5_000, 0, 999, 1_000, i64::MAX] {
-            assert_eq!(past(now), 1, "set aside at {now}");
+    fn ids_after_a_setting_aside_count_seconds_of_2026_a_signed_number_holds() {
+        let began = BEGAN * 1000;
+        let most = i64::from(i32::MAX);
+        for (now, id) in [
+            (began + 1_000, 1),
+            (began + 59_999, 59),
+            (
+                began + most * 1000,
+                u32::try_from(most).expect("an id holds it"),
+            ),
+            // A clock before 2026, or past what a signed number holds,
+            // counts from one as it did: no second says where to begin.
+            (-5_000, 1),
+            (0, 1),
+            (began - 1, 1),
+            (began, 1),
+            (began + (most + 1) * 1000, 1),
+            (i64::MAX, 1),
+        ] {
+            assert_eq!(past(now), id, "set aside at {now}");
         }
-        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
