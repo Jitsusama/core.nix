@@ -1389,9 +1389,10 @@ Any other source is said by the machine's table of senses, under
 ```
 
 `units` says each shape a unit of the source takes, a level for each
-part after the source: a list of words the part is one of, or the kind
-`id` or `stamp`, and no other. `fields` says each field and the kind
-of what it holds:
+part after the source: a list of words the part is one of, the kind
+`id` or `stamp`, or `name`, which is a level's kind alone and is said
+below, and no other. `fields` says each field and the kind of what it
+holds:
 
 | Kind | What it holds |
 | --- | --- |
@@ -1407,7 +1408,8 @@ and never gives a pattern, a length or a letter of its own, so what a
 reader can say is bounded by the node's build whatever its table
 holds. No kind carries a sentence: none holds a space, and the only
 lowercase letters one holds are hex's or a word the table itself
-listed. An `id` is one run of at most 32 capitals and digits, with
+listed, a `name` apart, whose words are those the asking cell said
+first. An `id` is one run of at most 32 capitals and digits, with
 nothing in it that parts one word from the next, so the most of its
 own a reader that lied could put in a field, or in a part of a unit,
 is one short word spelt in capitals. So no title or text can be a
@@ -1415,6 +1417,40 @@ field of any source. Whatever its kind, what a field holds is one
 value of a term, so a sense can name it and it rests as it was told.
 A kind is added by a ruling on what a cell may be told, made in the
 node and said here, and never by a table.
+
+A level may be said as `name`: one part of a unit's path as whoever
+senses it spells it, as each part of a branch's name is, so a branch
+`jsama/tern` of the repository a table words `library` is the unit
+`refs/library/heads/jsama/tern` under the shape
+`[["library"], ["heads"], "name", "name"]`. It holds whatever a
+unit's part may: 1 to 100 letters, digits, `.`, `_` and `-`, not
+only dots and not opening with `-`. It is a level's kind and never a
+field's: a table that says a field of it is not taken.
+
+A `name` stands apart from every other kind, since it may hold
+lowercase words with `-`, `.` or `_` between them, which no field
+and no other level can. So it is never a reader's to say. A unit
+that holds one is held whole, in three ways:
+
+- a reader's line of such a unit is kept only where a sense of a
+  cell here, or the ask of a worker machine, is of that very unit,
+  and is otherwise counted unwanted, though a sense is of a unit
+  above it;
+- it is told only to a sense of that very unit: a sense of a unit
+  above it is told what else it holds and nothing of the name, as
+  the unit moves and as the sense is newly taken, and a worker
+  machine's node holds what it is told of one the same way;
+- a sense of a unit above nothing but names could be told nothing,
+  and is refused as its want is said: `<source> tells a named unit
+  only to a sense of that very unit`.
+
+So the only name a cell is ever told is one that cell said first,
+letter for letter, and what a reader that lied, or another cell,
+can put before it of its own is what the paragraph above says of
+every other kind, and no more. A reader is still handed each
+wanted unit, names among them, in the cover it asks for: those
+are cells' words, bounded as a unit is, and a reader runs them as
+no command.
 
 A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32

@@ -287,3 +287,18 @@ a module of `tests.rs` that shares its helpers:
   shown what the table opened. One kept from each record that moved
   ends on none of them, at its time, with the line of how many it is
   kept from alone.
+- `whole.rs`: a unit that holds a name, a part spelt by whoever
+  senses it, on the helpers of `machines.rs`. A line of one that no
+  sense is of whole is counted unwanted and kept nowhere, beneath a
+  sense of a shorter name or of what holds every name alike, so a
+  reader that lied puts no name of its own before a cell. One a
+  sense is of whole is kept and told to that sense alone: a sense
+  above it is told what else it holds and nothing of the name
+  another cell said, as it moves and as that sense is newly taken.
+  One only a sense above was of when a sense of it whole comes was
+  read by nothing meanwhile, so that sense is told nothing an
+  earlier reading held, and how it stands by the next.
+  One a worker machine asks of whole is kept for it, and one it
+  asks of only from above is not. Not held here: what a worker
+  machine that asks from above is told of a name another asked of
+  whole, which its own node counts unwanted.

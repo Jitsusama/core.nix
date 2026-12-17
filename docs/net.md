@@ -88,9 +88,15 @@ ends 1, nothing being left to merge, before it asks whether it is main's own.
 A yes is said, printed and kept where origin's main, read again, still
 stands where the head was weighed against it, or moved and left the head
 alone: it moved nothing that reaches the head's change, as a kept weighing
-is asked, and git merges the two with no conflict. A head that moves a file
-under `harness/`, a main that moved merge-net's own files, and
-a main that doesn't come after the one weighed are never read so. A head
+is asked, and git merges the two with no conflict. A main that moved
+merge-net's own files, and a main that doesn't come after the one weighed,
+are never read so. A head that moves a file under `harness/` is read so only
+where main's move left alone what the harness's gate reads of main and the
+folder that lands: main's `harness/` is the same tree, the `harness/` git
+makes of the head and main is the same tree, main moved no entry that gate
+refuses and no path its list of judges names, and the pass is not read at a
+join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
+main its gate was read on. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was

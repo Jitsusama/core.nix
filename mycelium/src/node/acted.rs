@@ -33,6 +33,7 @@ use tokio::sync::mpsc;
 
 use super::{Shared, refused};
 use crate::placement::Need;
+use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{Act, Acting, By, Ran, Request, Run};
 use crate::{acts, run};
@@ -205,6 +206,8 @@ impl<S: Store> Shared<S> {
             let declarers = &self.runs.declarers;
             let declared = acts::asked(&self.declared, &name, declarers, &self.machine)
                 .inspect_err(|why| refused(why))?;
+            (self.lets_its_hypha(&declared, &name, (cell.as_deref(), by), &started))
+                .inspect_err(|why| refused(why))?;
             let (words, apart) = (declared.runs, declared.apart_s);
             let held = (self.acts)
                 .begin(&name, &who(cell.as_deref(), by), &self.machine, apart)
@@ -265,6 +268,44 @@ impl<S: Store> Shared<S> {
         }?;
         let listed = self.lock().state.sessions();
         Some(self.address_of(&listed, &session).to_owned())
+    }
+
+    /// Lets the act `name`, which this machine `declared`, run for
+    /// who asks it, the session at `cell` asking as `by`, where its
+    /// row names the hyphae it runs for ([`acts::hyphae`]): a
+    /// session whose hypha is one of them, read of the presence this
+    /// node holds of it, by its address and by the machine its
+    /// record `started` says it asked from or on, together, so a
+    /// session elsewhere of the same address lets nothing. The
+    /// person, who is no session, is held to no hypha, and an agent
+    /// no session was proved for is of none. A row that names no
+    /// hyphae lets anyone.
+    ///
+    /// # Errors
+    ///
+    /// Where that session is of another hypha, or this node holds
+    /// none of it, in the words that name both ([`acts::hyphae::lets`]).
+    fn lets_its_hypha(
+        &self,
+        declared: &acts::Act,
+        name: &str,
+        (cell, by): (Option<&str>, By),
+        started: &serde_json::Value,
+    ) -> Result<(), String> {
+        let Some(named) = declared.hyphae.as_deref() else {
+            return Ok(());
+        };
+        if cell.is_none() && by == By::Person {
+            return Ok(());
+        }
+        let on = [&started["from"], &started["asked_on"]].map(serde_json::Value::as_str);
+        let theirs = cell.and_then(|address| {
+            let node = self.lock();
+            let mut held = node.state.each_session();
+            let asks = |one: &&Session| one.address == address && on.contains(&Some(&*one.machine));
+            held.find(asks).and_then(|one| one.quest.clone())
+        });
+        acts::hyphae::lets(&self.machine, name, named, theirs.as_deref())
     }
 
     /// The machine the act `asked` is, by its `name`, runs on: this

@@ -64,6 +64,7 @@ mod rests;
 mod session_shared;
 mod spent;
 mod taken_up;
+mod took_said;
 
 use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
@@ -13794,11 +13795,11 @@ impl Exchange {
     /// new: as a machine sharing the quest, or for a worker as word kept
     /// apart ([`Ledger::read_by`]), so taking its writes never lets its
     /// runs into this machine's trees. Each file `taken` from a worker,
-    /// written over this end's or merged into it, is said, with the
-    /// worker and the file; one put beside is said as that where it is
-    /// put ([`Self::put_beside`]).
+    /// written over this end's or merged into it, is counted for the
+    /// line that says it ([`Self::took_file`]); one put beside is said
+    /// as that where it is put ([`Self::put_beside`]).
     fn heard_sent(
-        &self,
+        &mut self,
         ledger: &mut Ledger,
         (id, key): (&str, &str),
         theirs: &State,
@@ -13809,13 +13810,7 @@ impl Exchange {
             return ledger.heard(&self.other, files);
         }
         if taken && self.worker {
-            said!(
-                "took {} of {} from {}, {}",
-                crate::declared::controls_escaped(key),
-                crate::declared::controls_escaped(id),
-                self.other,
-                self.given_how(id),
-            );
+            self.took_file(id, key);
         }
         ledger.read_by(&self.other, files)
     }
@@ -15844,6 +15839,7 @@ mod tests {
     mod reopened_here;
     mod rests;
     mod scratch_named;
+    mod took_said;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -43096,7 +43092,9 @@ mod tests {
         );
 
         // Merged into skiff's, what tern wrote is said taken too (our
-        // council on the fix, F10).
+        // council on the fix, F10), a minute on, since an end says
+        // what it took once a minute at the most.
+        super::rests::ahead_here(Duration::from_secs(60));
         let before = crate::lines::said().len();
         let [h, r] = [entry(4, "h"), entry(4, "r")];
         skiff.write("JOURNEY.md", &journey_of(&[&h]));

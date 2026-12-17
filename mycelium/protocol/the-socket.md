@@ -2120,7 +2120,14 @@ as the judging node saw it, and of those it heard change, the first
 by name acts, names held byte against byte, itself among them; while
 it has met one it has not yet seen change, it acts on nothing, as
 it does for 180 s from its own first look, when a link may not yet
-have spoken of a machine that looks. A
+have spoken of a machine that looks. It says `armed` beside it, a
+yes from the look at which it acts by root's file and a no while it
+only looks, and a node of an older build says none and may be armed:
+a node that says it is armed stands down to none that says it only
+looks and waits on none of them, and one that says it only looks
+stands down to any it hears that doesn't say so, whatever their
+names. An `armed` that is no yes or no is read as none said, and the
+reader's log is told. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
 stood since it was first met, and said again changed it is heard.
@@ -11735,8 +11742,9 @@ there for whoever asks the name: what a cell on one machine needs
 done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
-seconds}}`, a name being one to 64 small letters, digits and dashes,
-`does` and `apart_s` each left out where the machine names none. The
+seconds, "hyphae": [ids]}}`, a name being one to 64 small letters,
+digits and dashes, `does`, `apart_s` and `hyphae` each left out
+where the machine names none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
 and only where the first of an act's words is a whole path. It
@@ -11752,8 +11760,8 @@ row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
 read as an act held apart by nothing, and so is one that holds any
-key but `runs`, `does` and `apart_s`: a key read past is `apart_s`
-misspelt as soon as it is anything, and an act run unheld is worse
+key but `runs`, `does`, `apart_s` and `hyphae`: a key read past is
+one of them misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those two, once for
 what the row holds, again when that changes and again where the row
 was read in between, and not at each read: as `the act <name> isn't
@@ -11761,7 +11769,8 @@ read, so it's left out: its "apart_s" holds <what it held>, and the
 seconds its runs are held apart are a whole number from 1 to
 4294967295, or the key is left out`, and as `the act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does" and "apart_s" and no other`, the first such key as
+"runs", "does", "apart_s" and "hyphae" and no other`, the first such
+key as
 they sort, said before its `apart_s` where both are so, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
 is kept in the node's memory alone, so a node started again says
@@ -11783,8 +11792,8 @@ run. What a node sends on is made of the name, the machine and who
 it judged asks, and of nothing else a run said beside its act. The
 declaration is the grant: whoever a run is taken from may ask any
 act a machine declares, in any fence, as often as it likes but for
-the seconds a machine holds an act's runs apart (below), and
-reads all the act writes. `asker` is the address of the cell
+the seconds a machine holds an act's runs apart and the hyphae it
+declares an act for (each below), and reads all the act writes. `asker` is the address of the cell
 asking, as the node asked proved its session by the kernel and pi's
 records, never by what the asking command names; where it proves
 none it says none. One asking at a socket has it cleared, unless
@@ -11882,6 +11891,38 @@ node's to keep: a node from before `apart_s` reads past the word and
 holds nothing apart, as every node did of any key it didn't know
 until a row was held to its three keys; a node since leaves such a
 row out, above.
+
+An act whose row says `hyphae` runs only for sessions of the hyphae
+it names, each by its id, `HYPH-` or `QEST-`, a date and six letters
+or digits, the same hypha under either word. It is judged on the
+machine that declares the act, as the act is about to run, and by
+no word of the ask: the node reads the hypha of the asking session
+from the presence it holds of it, found by the asker's address and,
+together, the machine the ask came from or the worker it says it
+was asked on, so a session of the same address on another machine
+lets nothing. The person is no session and is held to no hypha: an
+act they ask runs. A session of another hypha is refused, with
+nothing run, as `<machine> runs <name> only for sessions of <hypha>,
+and yours is of <hypha>. Ask it from a session of one of those, or
+have its declaration there name yours`, the hyphae named said as the
+first and, where there are more, `and <n> more`; and a session the
+node holds no presence of, one whose presence names no hypha or
+what is no id, and an agent no session was proved for, as
+`<machine> runs <name> only for sessions of <hypha>, and its node
+holds no hypha of yours. Ask it from a session of one of those`. A
+row whose `hyphae` names none, or holds what is no hypha's id, runs
+for no one, the person among them, and is refused as `<machine>'s
+act <name> names the hyphae it runs for, and what it names is none
+or no hypha's id, so it is run for no one`, then what mends it,
+whose that is and the telling; one whose `hyphae` is no list of
+words is no act, as any row out of shape. This is a filter and no
+proof: the hypha a node holds of a session is what that session's
+own node said of it, and a session writes its own presence. It keeps
+an act from the sessions it wasn't declared for; it holds nothing
+against a node that says otherwise of its session, so no act is
+declared whose harm depends on who asked. A node from before the
+key leaves a row that says it out, above, so a row says it only
+once every node that reads it runs such a build.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
