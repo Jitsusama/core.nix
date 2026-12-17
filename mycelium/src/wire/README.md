@@ -35,7 +35,8 @@ What `../wire.rs` keeps apart from itself for its length:
   is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
   it, one document of it as that answer says it, whole, kept or a
-  piece, the ask for a piece, and who asked over a link.
+  piece, the ask for a piece, and who asked over a link with how
+  that is read.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
@@ -69,8 +70,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its
-  node says it of an id, the bounds of an ask for it and how it is
-  said in a terminal.
+  node says it of an id, the bounds of an ask for it, how it is
+  said in a terminal, and the ask a node takes to ask it of another
+  machine.
 - `started.rs`: a program started held, as a node answers the start
   that began it.
 - `starts_act.rs`: what a node's book of starts is asked to do.

@@ -11,10 +11,14 @@ use super::*;
 const STEP: &str = "Merge #12";
 
 /// What a wake asks of one no orchestrator leads and no person drives,
-/// whole: `UNLED_ASKS` less the day it says its session sat.
-const ASKS: &str = "No orchestrator is named for this session, so cadence asks it itself: what \
-                    does its work wait on? If on nothing, take it up; if on the person who drives \
-                    this session, say so and leave it to them: cadence asks again a week on.";
+/// whole: what one by hand is asked, less the day it says its session
+/// sat.
+const ASKS: &str = "No orchestrator is named for this session, so cadence asks it itself: take \
+                    its next step now; or, if nothing is its to do, say so in its answer and stop \
+                    with nothing left running. No act of a session's own parks it: the harness \
+                    parks one left so, where its machine's park switch is on. If it waits on the \
+                    person who drives this session, say so and leave it to them: cadence asks \
+                    again a week on.";
 
 /// One no orchestrator leads, naming a step, its last turn ended at
 /// `since`, whose presence says `driven` of a person writing in it, and
@@ -226,7 +230,9 @@ fn what_a_presence_says_of_a_person_changes_nothing_of_one_an_orchestrator_leads
         wake.len() == 1
             && wake[0].wakes
             && wake[0].to == "8C7D8C31"
-            && wake[0].text.contains(". Take it up now. ")
+            && wake[0]
+                .text
+                .contains(". Take it up now; or, if nothing is its to do, ")
             && wake[0].text.contains("VP50PC")
             && !wake[0].text.contains("No orchestrator"),
         "at `WAKE_AFTER` it wasn't woken to take its step up, its orchestrator named: {wake:?}"
@@ -261,9 +267,9 @@ fn a_wake_to_a_cell_no_person_drives_says_no_day_and_all_else_as_to_one_by_hand(
         s.next = None;
         s.stepless = true;
     };
-    for (which, change) in [
-        ("naming a step", (|_| ()) as Change),
-        ("naming none", stepless),
+    for (which, change, none) in [
+        ("naming a step", (|_| ()) as Change, false),
+        ("naming none", stepless, true),
     ] {
         let wake = |driven: Option<bool>| {
             let mut s = cell(NOW - UNLED_AFTER, driven, None);
@@ -273,13 +279,14 @@ fn a_wake_to_a_cell_no_person_drives_says_no_day_and_all_else_as_to_one_by_hand(
             tells[0].text.clone()
         };
         let (by_hand, undriven) = (wake(None), wake(Some(false)));
+        let (sat, unsat) = (asks(false, true, none), asks(false, false, none));
         assert!(
-            by_hand.contains(&format!(". {UNLED_ASKS} ")),
+            by_hand.contains(&format!(". {sat} ")) && sat.contains(", a day idle: "),
             "{which}, one by hand wasn't asked in the words kept for it: {by_hand}"
         );
         assert_eq!(
             undriven,
-            by_hand.replacen(&format!(". {UNLED_ASKS} "), &format!(". {ASKS} "), 1),
+            by_hand.replacen(&format!(". {sat} "), &format!(". {unsat} "), 1),
             "{which}, the wake to one no person drives isn't the wake to one by hand with only \
              what it is asked changed"
         );
@@ -302,8 +309,8 @@ fn a_wake_to_a_cell_no_person_drives_says_no_day_and_all_else_as_to_one_by_hand(
              \"{STEP}\": its last turn ended at t98800. {ASKS} If it waits on someone else, ask \
              them with a question"
         )) && text.ends_with(UNLED_HEARS),
-        "asked at `WAKE_AFTER`, its wake didn't say how long it sat, ask what it waits on, or \
-         say no one else hears: {text}"
+        "asked at `WAKE_AFTER`, its wake didn't say how long it sat, ask it to step or stop, \
+         or say no one else hears: {text}"
     );
 }
 

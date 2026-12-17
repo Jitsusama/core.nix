@@ -18,16 +18,17 @@
 //!   kept of a process is never read of a later one.
 //! - The fence a session at rest shows. A bubblewrap runs below a
 //!   session while a command of its own runs, and a session that
-//!   says it is idle and has said nothing since it was looked at
-//!   has had nothing asked of it. It is answered as it was looked
-//!   at, in the look's answer still, since one left out is told
-//!   nothing of. The first look after any word of its presence
-//!   moved looks at it anew, as does every look at a session that
-//!   doesn't say it rests, and one whose last look couldn't tell.
+//!   says it rests, in a state a pi writes while it is in no run,
+//!   and has said nothing since it was looked at has had nothing
+//!   asked of it. It is answered as it was looked at, in the look's
+//!   answer still, since one left out is told nothing of. The
+//!   first look after any word of its presence moved looks at it
+//!   anew, as does every look at a session that doesn't say it
+//!   rests, and one whose last look couldn't tell.
 //!
 //! What a look at a session at rest can then miss is a command its
-//! pi starts while its presence says idle and stays as it was, until
-//! that presence next moves. What the node keeps of a session's
+//! pi starts while its presence says it rests and stays as it was,
+//! until that presence next moves. What the node keeps of a session's
 //! fence is the strictest it was ever seen in, which no later look
 //! lowers.
 //!
@@ -116,12 +117,23 @@ struct Found {
     holders: Vec<Holder>,
 }
 
-/// Whether the presence `says` its session rests: idle, and not at
-/// work. One that says neither is not taken to.
+/// The states a pi writes into its presence while it is in no run:
+/// `listening` between runs, `waiting` between runs with something
+/// standing for its person, and `paused` once its person or a cell
+/// paused it. These are a presence's words. `idle` is none of them:
+/// it is what this node calls a session made of such a presence
+/// ([`crate::record::State::Idle`]), and no pi writes it.
+const RESTS: [&str; 3] = ["listening", "waiting", "paused"];
+
+/// Whether the presence `says` its session rests: a state of
+/// [`RESTS`], and not in the middle of a run, which `busy` says of
+/// one paused there. One that says no state, or one this look
+/// doesn't know, is not taken to: it is looked at anew at every
+/// look, which costs a walk below it and misses nothing.
 fn says_it_rests(says: &Value) -> bool {
     let state = says.get("state").and_then(Value::as_str);
     let busy = says.get("busy").and_then(Value::as_bool);
-    state == Some("idle") && busy != Some(true)
+    state.is_some_and(|state| RESTS.contains(&state)) && busy != Some(true)
 }
 
 /// The fence each session of `standing` shows it runs in, each presence

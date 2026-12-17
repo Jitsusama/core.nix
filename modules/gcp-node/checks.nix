@@ -9,26 +9,20 @@
   ...
 }:
 let
-  # The module beside nixpkgs' own Compute Engine image, which a made
-  # machine is built as and which turns on what the module turns off:
-  # alone, a machine has no OS Login or guest agent for it to force off.
-  node = bareNixos [
-    self.nixosModules.gcp-node
-    ../gcp-image/as-compute-image.nix
-    { jitsusama.gcp-node.declared = declared; }
-  ];
+  # The machines these checks and the folders' beside them read
+  # (checks-machines.nix).
+  inherit
+    (import ./checks-machines.nix {
+      inherit bareNixos self;
+    })
+    node
+    least
+    declared
+    ;
   inherit (node) config pkgs;
+  started = config.systemd.user.services.mycelium-node;
+  lent = config.systemd.user.services.mycelium-lend;
   unit = config.systemd.services.node-keys;
-  # What the checks' machine declares: no agents, and the three fences
-  # a made machine declares, so a word node-said wrote under one shows.
-  declared = {
-    agents = [ ];
-    fence = {
-      strict = { };
-      fence = { };
-      none = { };
-    };
-  };
   # node-said as the machine builds it, which its unit must run.
   nodeSaid = import ./node-said.nix { inherit pkgs; };
   # The same program over a stand-in metadata server, a stand-in for
@@ -333,9 +327,123 @@ onLinux {
             })
           } \
           ${lib.getExe (nodeStartsSaying { })} \
-          ${lib.getExe (nodeSaidOver "" { })}
+          ${lib.getExe (nodeSaidOver "" { })} \
+          ${lib.getExe (
+            import ./lend-serves.nix {
+              inherit pkgs;
+              mycelium = saying;
+            }
+          )}
         touch $out
       '';
+
+  # The machine starts its node and its lend in mycelium's own manager,
+  # which runs from boot with nobody logged in: each wanted there, for
+  # that account alone, by the program core builds for it over the
+  # machine's mycelium, again 5 s after each end, the node with no start
+  # limit, and neither stopped or started by a switch. The node's unit
+  # is the one node-said starts again and node-down-said asks of, given
+  # nix and ssh on its path and told only what the machine names; the
+  # lend is told where it listens and the budget it asks by. Root's
+  # watch starts a node marked alone again when the room bar's file
+  # changes. And the folders the start and the link's key name are
+  # laid, each to whom they say, with the machine's mycelium on the
+  # system's path, where that key runs it from.
+  a-made-machine-starts-its-node-and-its-lend =
+    let
+      bar = config.systemd.services.mycelium-node-bar;
+      # What a unit is told beyond what NixOS tells every unit.
+      told =
+        unit:
+        removeAttrs unit.environment [
+          "LOCALE_ARCHIVE"
+          "PATH"
+          "TZDIR"
+        ];
+      inManager =
+        unit: program:
+        unit.wantedBy == [ "default.target" ]
+        && unit.unitConfig.ConditionUser == "mycelium"
+        && !unit.restartIfChanged
+        &&
+          removeAttrs unit.serviceConfig [ "ExecStopPost" ] == {
+            ExecStart = lib.getExe program;
+            Restart = "always";
+            RestartSec = 5;
+          };
+    in
+    holds "a-made-machine-starts-its-node-and-its-lend"
+      "A machine given gcp-node no longer starts its node or its lend as it must, names its node what it wasn't told to, or lays no folder its start names, so a made machine would boot with no node, or one that reaches no lender."
+      (
+        inManager started (
+          self.lib.nodeStarts pkgs {
+            inherit mycelium;
+            guards = "made-up-network";
+            feeds = [ "first=/run/first-feed" ];
+          }
+        )
+        &&
+          (started.serviceConfig.ExecStopPost or null) == import ./runs/end-run-scopes.nix { inherit pkgs; }
+        && started.unitConfig.StartLimitIntervalSec == 0
+        &&
+          lib.take 2 started.path == [
+            config.nix.package
+            pkgs.openssh
+          ]
+        &&
+          told started == {
+            said = "/var/lib/mycelium-said";
+            kit = "/etc/mycelium/kits/made";
+            senses = "${./checks-machines.nix}";
+            workerUid = "1001";
+            taints = "/var/lib/mycelium-taints/vias-taints";
+            MYCELIUM_TAKE_KEY = "made-up-key";
+          }
+        &&
+          lib.attrNames (told least.config.systemd.user.services.mycelium-node) == [
+            "kit"
+            "said"
+            "senses"
+            "workerUid"
+          ]
+        && inManager lent (
+          import ./lend-serves.nix {
+            inherit pkgs mycelium;
+          }
+        )
+        && lent.wants == [ "mycelium-node.service" ]
+        && lent.after == [ "mycelium-node.service" ]
+        &&
+          told lent == {
+            said = "/var/lib/mycelium-said";
+            listen = "/run/user/1000/lend/agents.sock";
+            budget = "made";
+          }
+        && config.systemd.paths.mycelium-node-bar.wantedBy == [ "multi-user.target" ]
+        &&
+          config.systemd.paths.mycelium-node-bar.pathConfig == {
+            PathChanged = "/var/lib/room-bar/link/args";
+            TriggerLimitIntervalSec = 0;
+          }
+        && bar.unitConfig.StartLimitIntervalSec == 0
+        &&
+          bar.serviceConfig == {
+            Type = "oneshot";
+            ExecCondition = "${pkgs.coreutils}/bin/test -f /run/user/1000/mycelium-node.alone";
+            ExecStart = "${config.systemd.package}/bin/systemctl --user --machine=mycelium@.host try-restart --no-block mycelium-node.service";
+          }
+        && lib.elem mycelium config.environment.systemPackages
+        && lib.all (rule: lib.elem rule config.systemd.tmpfiles.rules) [
+          "d /var/lib/mycelium-steer 2770 root mesh -"
+          "A+ /var/lib/mycelium-steer - - - - group:mesh:rwx,mask::rwx,default:group:mesh:rwx,default:mask::rwx"
+          "d /var/lib/mycelium-ease 2750 mycelium mesh -"
+          "d /run/mycelium 0755 mycelium root -"
+          "d /run/mycelium-way 0755 root root -"
+          "d /var/lib/mycelium-ways 0755 mycelium users -"
+          "d /home/mycelium/.local/state/mycelium 0700 mycelium users -"
+          "d /home/mycelium/.local/state/mycelium/links 0700 mycelium users -"
+        ]
+      );
 
   # A made machine's node keeps the maker its metadata names as its
   # record of who made it: written where none stands, laid anew with the
@@ -593,4 +701,5 @@ onLinux {
             StandardError = "journal+console";
           }
       );
+
 }

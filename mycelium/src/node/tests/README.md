@@ -400,6 +400,10 @@ areas sharing one would hide one from a reader:
   log says who asked and which sessions claim it, since only the
   person ends it then, and it ends for its starter again once one
   session claims it.
+- `ends_one.rs`: a cell's end of a hold it started here ends that
+  hold alone. A node runs, and its own sweep leaves what the hold
+  sprouted holding while it ends the sprout of a hold the person
+  ended.
 - `moved_alone.rs`: a judgement of the sessions makes again and
   compares only those that moved. Each thing that shapes a session
   makes it again where it moves alone: its presence's body, whether
@@ -488,7 +492,12 @@ areas sharing one would hide one from a reader:
   reopened here, though the node let its presence go as its hold
   ended and none of its sessions says it ended. One that went on to
   another machine, and one that never stood here, is refused as
-  never ended here.
+  never ended here. A reopening goes to its machine though that
+  machine's work disk takes no new work, taken there weighed ahead
+  and asked of it tolerating the one key that disk lays; there still,
+  a reopening is refused where its disk guard says critically full,
+  new work on a session is kept off it, and a reopening where the
+  work disk reads under its line says no toleration.
 - `end_how.rs`: how the hold a session ended in ended, said with its
   end. An end says whether its hold was ended as asked, exited and
   with what code, was killed and by what signal, or ended before its
@@ -593,6 +602,9 @@ areas sharing one would hide one from a reader:
   machine was given the quest is that word: the node keeps it where
   that word is kept, 32 machines a quest at the most, asks the
   machine first, and carries; a word it can't keep carries nothing.
+  The line its node keeps of how long the carry took names the node
+  as who ordered it, the session it carried and when it was asked,
+  and is laid in the quest's outbox for the machine that made it.
 - `asks_carry.rs`: a carry of a room's seat to a room beside that a
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
@@ -656,6 +668,14 @@ areas sharing one would hide one from a reader:
   record kept of one it carried on, holds the machine the carry
   named alone: of two rooms with room, the look carries to the
   other, whichever was named.
+- `turns_short.rs`: the turns a node gives its resumed sessions, by
+  what its look to ease its machine last read of its memory. While
+  that look holds the machine short of memory one turn is given at a
+  time, the next as that one ends and none dropped; four go at once
+  again from the look that reads its memory clear for as long as the
+  sessions it asked to park stay asked. A look that reads memory to
+  spare, its processor over or not, and a node whose kernel says
+  nothing of its memory leave four turns at once.
 - `worker_machine_given.rs`: a worker machine's own carry held to what
   its own disk says the machine beside would refuse the session's
   start for. Its carry refuses, and its look passes over every
@@ -1586,6 +1606,9 @@ areas sharing one would hide one from a reader:
 - `addresses_gone.rs`: an address that comes and goes again before
   it has stood wakes no waiting way, and the one back after it has
   each dialled once when it has stood.
+- `addresses_moved/`: what `addresses_moved.rs` keeps apart from
+  itself for its length: what the log says of a way that has stayed
+  down.
 - `drawn_waits.rs`: what a drawn wait may be. No wait is drawn from
   under half of it; a window that asks its turn in the stretch drawn
   after a drop has its machine's link dialled at two seconds; and a
@@ -1782,11 +1805,17 @@ areas sharing one would hide one from a reader:
   the line is the node's own to write. A line naming none, one
   another account could write, or one holding a later build's
   word, begins its session as left with no starter.
+  `begins_again/maker.rs` holds the same of who asked for a
+  session's cell: the line keeps the maker the book names of its
+  hold, the start that begins the session again says it, and the
+  session's row names them in the hold it runs in again.
 - `regrown.rs`: a session regrown as its machine's node is asked.
   One gone whose line stands is begun as pi's bare resume in the
   folder and on the model its line keeps, answered once present
   with how long it took, its new hold's line laid and the old one
-  taken away, and told so once by the machine. None is regrown,
+  taken away, and told so once by the machine. Its row names who
+  asked for its cell in the hold begun, as its line kept them. None
+  is regrown,
   each in its own words, where no line names it, it is another
   machine's, two lines keep it, it is present, it ended itself and
   took that back in no later line, its hold was ended as asked, the

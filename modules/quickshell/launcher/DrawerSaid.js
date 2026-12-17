@@ -27,6 +27,43 @@ const TOLD = "what else its swap told";
 // What Pacing.stallSpent says of a span none of whose work had a name.
 const NONE_NAMED = /^\d+ unnamed$/u;
 
+// How long a drawer's key waits to be followed before its line says what
+// the shell's loop did meanwhile: a frame of his 60 Hz screen. His fast
+// drawers were followed a median 1 ms after their key and his slow ones
+// 23 (2026-12-16).
+const BEFORE_LEAST = 16;
+
+// How Thread.turned opens where a turn held the loop.
+const HELD = "; its loop held it in";
+
+// What the shell's loop did between a drawer's key, pressed at `from`,
+// and the drawer following it at `followed`, where that took
+// BEFORE_LEAST ms or more: the work that ran then by name, from what is
+// kept of late whether or not anything listened (`lately`, Hearing.js's
+// latelyRan), and the turns that held the loop (`loop`, as Thread.turned
+// takes it); its turns alone where none of the work had a name; and that
+// no turn held it where none did, as when the key reached the shell late
+// or its drawer rested for his letters. Neither is asked for a drawer
+// followed sooner. Nothing listens before a key is heard, so no span of
+// an opening's or a drawer's names what a key waited behind.
+function before(from, followed, loop, lately) {
+    if (!(followed - from >= BEFORE_LEAST)) {
+        return "";
+    }
+    const spans = lately();
+    const ranIn = (began, ended) => Pacing.stallSpent(spans, began, ended);
+    const into = ranIn(from, followed);
+    const turns = Thread.turned(loop(), from, followed, ranIn);
+    if (into !== "" && !NONE_NAMED.test(into)) {
+        return `; the ${Math.round(followed - from)} ms before it followed ran into ${into}`
+            + turns;
+    }
+    if (turns.startsWith(HELD)) {
+        return `; before it followed${turns.slice(1)}`;
+    }
+    return turns === "" ? "; before it followed no turn held its loop" : turns;
+}
+
 // Whether a drawer that took `ms` to its frame says more than its parts:
 // one past the bar each of the launcher's menus is held to
 // (Presented.inBar). His drawers took a median 14 ms, and each already

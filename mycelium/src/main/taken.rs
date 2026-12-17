@@ -72,7 +72,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Machines { .. }
         | Action::Machine { name: Some(_) }
         | Action::Stood { .. }
-        | Action::Stands { .. }
+        | Action::Stands(_)
         | Action::Health { .. }
         | Action::Hyphae(_)
         | Action::Entries { .. }

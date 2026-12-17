@@ -31,4 +31,6 @@ anew from that line; and a line that is kept tells the log nothing.
 
 `unread.rs` holds what is said where the node's record of carries
 can't be read: that the day's count can't be told, of the machine
-whose record it is by name, held from osprey.
+whose record it is by name, held from osprey; and that where the
+record of orchestrations can't be read in the same look, each says
+its own why and no failed carry is told.

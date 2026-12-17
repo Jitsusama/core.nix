@@ -43,7 +43,7 @@ use crate::rested::Rested;
 use crate::session::Session;
 use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
-use crate::{cells_search, clock, named, portals};
+use crate::{cells_search, clock, in_view, named, portals};
 
 /// How long a watch beginning waits for what it names to be made,
 /// whoever makes it. A place is made in a few milliseconds; past this
@@ -57,7 +57,7 @@ const ARRIVES_WITHIN: Duration = Duration::from_secs(5);
 
 /// The kinds a place's rows and headline are served as, which a watch
 /// names with the place.
-const OF_A_PLACE: [&str; 2] = ["row", "head"];
+pub(crate) const OF_A_PLACE: [&str; 2] = ["row", "head"];
 
 #[derive(Default)]
 struct Held {
@@ -456,6 +456,11 @@ impl Places {
         };
         let first: First = Box::new(move |names, waits| beside.made(names, waits));
         let _ = self.watching.first.set(first);
+        self.asks.in_view().reads(in_view::Reads {
+            inputs: Arc::clone(&held),
+            ready: Arc::clone(&self.ready),
+            told: Weak::clone(&self.told),
+        });
         held
     }
 
@@ -574,6 +579,7 @@ impl Places {
             told = !moved.is_empty();
             if told {
                 shared.mend(moved.changed, &moved.gone, json!({}));
+                self.asks.in_view().moved();
             }
         }
         // Said once the watches are told, so one waiting is answered
@@ -634,11 +640,15 @@ impl Places {
 pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path) -> Places {
     let watching = Arc::new(Watching::default());
     let stirred = to.clone();
-    let his = move || {
-        let _ = to.send(Heard::Asked);
+    let his = move |names: &[String]| {
+        let _ = to.send(Heard::Stepped(names.to_vec()));
     };
+    let view = Arc::clone(&asks);
     let stir = move || {
         let _ = stirred.send(Heard::Files(Vec::new()));
+        // What the shell says the launcher shows is believed while a
+        // watch holds it, so a watch held or ended may move it.
+        view.in_view().moved();
     };
     heard_by(shared, &watching, WAITS, his, stir);
     Places {
@@ -662,7 +672,7 @@ fn heard_by(
     shared: &Shared,
     watching: &Arc<Watching>,
     waits: Duration,
-    his: impl Fn() + Send + Sync + 'static,
+    his: impl Fn(&[String]) + Send + Sync + 'static,
     stir: impl Fn() + Send + Sync + 'static,
 ) {
     let this = Arc::clone(watching);
@@ -670,7 +680,7 @@ fn heard_by(
         let names = this.asked(wanted, Instant::now());
         if !names.is_empty() {
             let until = Instant::now() + waits;
-            his();
+            his(&names);
             let left = this.first(&names, waits);
             if !left.is_empty() {
                 this.wait(&left, until.saturating_duration_since(Instant::now()));
@@ -698,3 +708,7 @@ mod first_tests;
 #[cfg(test)]
 #[path = "watching_rest_tests.rs"]
 mod rest_tests;
+
+#[cfg(test)]
+#[path = "watching_view_tests.rs"]
+mod view_tests;

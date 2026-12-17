@@ -16,8 +16,10 @@
  * (lib/guardian/wanted.ts). Their yes on its row, or a yes typed in
  * the session's window while it is held, closes it by the same call;
  * leaving it keeps it open; and closing what was open needs no word
- * of theirs. The row is for closing with something open and never
- * for blessing a quest that has nothing open, which seals as it did.
+ * of theirs. A session that no longer wants the close takes its row
+ * back by the name the refusal quotes, which closes nothing. The row
+ * is for closing with something open and never for blessing a quest
+ * that has nothing open, which seals as it did.
  *
  * A row is raised only where the session asks for their word on
  * purpose. On 16 December two sessions were refused a conclude,
@@ -119,6 +121,7 @@ import {
 	dropWanted,
 	leftOnItsRow,
 	noteWanted,
+	takeBackDoor,
 	waitsOnWord,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
@@ -790,7 +793,7 @@ export function sealHeld(
 			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}`,
 		);
 	}
-	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.`;
+	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way. ${takeBackDoor(key)}`;
 	return refuse(
 		action === "conclude"
 			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.`

@@ -17,11 +17,11 @@ use super::super::runs_dialled::{WORKER, a_machine_that_dialled, asked_from, say
 use super::*;
 
 /// The act these cases ask.
-const ACT: &str = "says-so";
+pub(super) const ACT: &str = "says-so";
 
 /// The address of the session that asks it, as its worker's node
 /// proved it.
-const ASKER: &str = "4UHC5Q";
+pub(super) const ASKER: &str = "4UHC5Q";
 
 /// A strictly fenced agent, as skiff's end of a link says asks all a
 /// worker it dialled asks.
@@ -29,7 +29,7 @@ const STRICT: By = By::Agent(crate::declared::Kind::Strict);
 
 /// The act [`ACT`] on the machine `on` as skiff's link's end hands
 /// on one that `machine` asked for the session at [`ASKER`].
-fn act_from(machine: &str, on: &str) -> Run {
+pub(super) fn act_from(machine: &str, on: &str) -> Run {
     let mut run = act_as_a_run(ACT, on);
     run.by = Some(STRICT);
     run.from = Some(machine.to_owned());

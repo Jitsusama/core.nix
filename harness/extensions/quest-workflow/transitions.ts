@@ -57,6 +57,7 @@ import { heldAtSweep } from "./endings/held-by-id.ts";
 import { lettingGo } from "./endings/put-down.ts";
 import { logOf } from "./lifecycle.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
+import { lookAtHyphaState } from "./sessions/hypha-state.ts";
 import type { QuestState } from "./state.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
@@ -200,6 +201,14 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
+					// Not waited on: what the hyphae's state comes to is the
+					// machine's count, and no part of this call's answer.
+					if (LOOKS_AT_HYPHAE.has(params.action)) {
+						void lookAtHyphaState(
+							state.questsRoot,
+							currentSessionId(ctx, undefined),
+						);
+					}
 					if (!sealed) return result;
 					return withFarParksAsked(state, pi, params, actedOn, sealed, result);
 				},
@@ -217,6 +226,19 @@ export async function handle(
 		{ signal },
 	);
 }
+
+/**
+ * The actions that load a hypha or list them, after which the tool
+ * looks, an hour apart at the least, for hyphae left open with nobody
+ * alive (sessions/hypha-state.ts).
+ */
+const LOOKS_AT_HYPHAE: ReadonlySet<string> = new Set([
+	"load",
+	"list",
+	"tree",
+	"sessions",
+	"recent",
+]);
 
 /**
  * On a host, what an action reads decides what it writes, so it reads
