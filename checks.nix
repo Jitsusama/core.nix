@@ -659,6 +659,9 @@ gather {
     ./modules/fonts/checks.nix
     ./modules/fwupd/checks.nix
     ./modules/gcloud-broker/checks.nix
+    ./modules/gcp-image/checks.nix
+    ./modules/gcp-node/checks.nix
+    ./modules/gcp-provider/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
     ./modules/git-engine/checks.nix

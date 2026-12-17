@@ -17,6 +17,15 @@ an area, each a module of that `tests` that shares its helpers:
   copy can't be kept nothing is written, and where the write fails
   no copy stays; and what is kept so counts toward the size a
   quest's kept files are held to.
+- `ended_owed.rs`: a quest that ended on a machine, which stopped
+  sharing it, while another machine of the person's own missed the
+  end and names it live with a README that lacks a change the one
+  that ended it holds. It is shared again where it ended, as ended,
+  until that machine has taken that README, and then both stop; no
+  other machine's word stops that share first; each of two machines
+  that missed the end takes it; quests named so at once are shared
+  again eight at a time; one a person stopped sharing is shared
+  again for no end; and a machine let go is owed none.
 - `ended_unread.rs`: a quest whose ledger is there and can't be
   read, as text that is no ledger or as a folder at its name. Its
   README is taken to say nothing of the shared quest, as one whose

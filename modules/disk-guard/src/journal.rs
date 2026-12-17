@@ -321,6 +321,12 @@ pub enum Line {
         count: u64,
         bytes: u64,
     },
+    /// The account's guard said a disk past its bound into the count of
+    /// the machine's own pains (`pain.rs`): the disk mounted at `path`,
+    /// which a step first read past healthy, in `band`. The record of
+    /// when the guard spoke; whether the count kept the line is its own
+    /// to say.
+    Pain { at: f64, band: Band, path: PathBuf },
 }
 
 impl Line {
@@ -420,6 +426,9 @@ impl Line {
                 "event": "replaced", "at": at, "band": band, "count": count, "bytes": bytes,
             }),
             Line::Carried(carried) => carried.json(),
+            Line::Pain { at, band, .. } => json!({
+                "event": "pain", "at": at, "band": band, "name": crate::pain::NAME,
+            }),
         };
         for (key, path) in self.paths() {
             put_path(&mut line, key, path);
@@ -433,6 +442,7 @@ impl Line {
             Line::Action { path, .. }
             | Line::Start { path, .. }
             | Line::Rest { path, .. }
+            | Line::Pain { path, .. }
             | Line::Sized { path, .. } => {
                 vec![("path", path.as_path())]
             }

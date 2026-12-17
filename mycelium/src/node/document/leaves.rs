@@ -710,37 +710,17 @@ fn realm_named(readme: fs::File) -> Option<String> {
 }
 
 /// Whether `readme`, a quest's as [`opened`], says a realm that is
-/// not `realm`: any line of its front matter that begins `realm:`
-/// is followed by something other than `realm` to the letter, a
-/// word quoted, one with a note after it and nothing at all among
-/// them, whether or not the front matter closes within what is
-/// read. One that says the key on no such line, and one that
-/// isn't text or opens with no front matter, says none.
+/// not `realm`, read as every answer of the store reads it
+/// ([`super::front::names_another`]).
 fn names_another(readme: fs::File, realm: &str) -> bool {
     realms_said(readme).is_some_and(|(said, _)| said.iter().any(|one| one != realm))
 }
 
 /// What follows `realm:` on each line of the front matter of
-/// `readme` that begins so, less the space around it, and whether
-/// that front matter closes within what is read. None of a README
-/// that isn't text or has no front matter on its first line.
+/// `readme` that begins so, and whether that front matter closes
+/// within what is read ([`super::front::realms_in`]).
 fn realms_said(readme: fs::File) -> Option<(Vec<String>, bool)> {
-    const KEY: &str = "realm:";
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front).ok()?;
-    let text = std::str::from_utf8(&front).ok()?;
-    let mut lines = text.split('\n');
-    if text.contains('\0') || lines.next()?.trim_end() != "---" {
-        return None;
-    }
-    let mut said = Vec::new();
-    let closed = lines.any(|line| {
-        let closes = line.trim_end() == "---";
-        said.extend(line.strip_prefix(KEY).filter(|_| !closes));
-        closes
-    });
-    Some((
-        said.into_iter().map(|one| one.trim().to_owned()).collect(),
-        closed,
-    ))
+    super::front::realms_in(&front)
 }
