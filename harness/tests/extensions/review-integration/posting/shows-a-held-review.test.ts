@@ -17,6 +17,7 @@ import { shownFolder } from "../../../../extensions/review-integration/tools/dra
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
+import type { Shown } from "../../../../lib/internal/session/held-review.ts";
 import { useStandInNode } from "../../../support/worker-node.ts";
 import { link, REFUSED, windowHolding } from "../../support/asked-review.ts";
 import {
@@ -34,6 +35,10 @@ const TELL_ABOVE = /tell the cell that asked for this work/;
 
 const ON_A_ROW =
 	/The review is shown to them as it stands, on a row of their list with a press to post it and a press to decline\. It goes by this same call once they press to post it/;
+
+/** Why a row says it is shown again, where it says so. */
+const again = (row: object | undefined): unknown =>
+	row !== undefined && "again" in row ? row.again : undefined;
 
 /** A press made a minute from now: after everything the case shows. */
 const pressed = (pull: number, mode: string) => bid(pull, mode, made(-MINUTE));
@@ -179,6 +184,68 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(posts()).toBe(0);
 		expect(rows.map((row) => row.verdict)).toEqual(["comment", "approve"]);
+		expect(
+			rows.map(again),
+			"the second row says their press could not be matched",
+		).toEqual([undefined, "pressed"]);
+	});
+
+	it("says so on the row where it is shown again for a draft that changed, with no press of theirs", async () => {
+		await nodeHolding({ bidding: [] });
+		const { reviews, drafts, publishes, logs, rows } = over(4222);
+		await reviews();
+		logs();
+		await drafts("approve", "On second thought, ship it.");
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(rows.map(again)).toEqual([undefined, "changed"]);
+	});
+
+	it("keeps a line of its own, once, where it was told they pressed to post and their node holds no such press", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told, unkept } = over(4223);
+		await reviews();
+		logs();
+		tick();
+		told("Post It", rows[0]?.file ?? "");
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(unkept()).toEqual([
+			{ change: link(4223), told: expect.any(Number) },
+		]);
+		logs();
+		await publishes();
+		expect(unkept(), "one line for one press told").toHaveLength(1);
+		expect(rows, "and no second row for it").toHaveLength(1);
+	});
+
+	it("keeps no such line for a press told of another row, or for a press to decline", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told, unkept } = over(4224);
+		await reviews();
+		logs();
+		tick();
+		told("Post It", "/elsewhere/another-review.md");
+		told("Don't Post It", rows[0]?.file ?? "");
+
+		await publishes();
+		expect(unkept()).toEqual([]);
+	});
+
+	it("keeps no such line where their node holds the press and the review goes by it", async () => {
+		const held: Record<string, object[]> = { bidding: [] };
+		await nodeHolding(held);
+		const { reviews, publishes, logs, rows, told, unkept, posts } = over(4225);
+		await reviews();
+		logs();
+		held.bidding = [pressed(4225, "post")];
+		told("Post It", rows[0]?.file ?? "");
+
+		await publishes();
+		expect(posts()).toBe(1);
+		expect(unkept()).toEqual([]);
 	});
 
 	it("lets no answer in a thread go by their press, which is for the review they were shown", async () => {
@@ -214,6 +281,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows).toHaveLength(2);
+		expect(again(rows[1]), "and says why it is back").toBe("pressed");
 		logs();
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows, "not at every try, while that press stands").toHaveLength(2);
@@ -230,6 +298,77 @@ describe("a review nothing the person said or arranged lets go", () => {
 
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows).toHaveLength(2);
+		expect(again(rows[1]), "and says it went unanswered").toBe("unanswered");
+	});
+
+	it("comes back, a day on from a press to post their node holds none of, saying the press was not matched and never that it went unanswered", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told } = over(4227);
+		await reviews();
+		logs();
+		tick();
+		told("Post It", rows[0]?.file ?? "");
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(rows).toHaveLength(2);
+		expect(again(rows[1]), "a row they answered").toBe("pressed");
+	});
+
+	it("is laid no row again, a day on from a press not to post it their node holds none of, and says they pressed so", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows, told } = over(4228);
+		await reviews();
+		logs();
+		tick();
+		told("Don't Post It", rows[0]?.file ?? "");
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
+
+		expect(await publishes()).toMatch(
+			/The person pressed not to post it on its row, so it is not shown to them again: leave it a draft, and say so in your reply\.$/,
+		);
+		expect(rows, "the row they answered, and no second").toHaveLength(1);
+	});
+
+	it("is laid no row for a draft that changed after such a press not to post, as none is on a change they declined", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, drafts, publishes, logs, rows, told } = over(4229);
+		await reviews();
+		logs();
+		tick();
+		told("Don't Post It", rows[0]?.file ?? "");
+		await drafts("approve", "On second thought, ship it.");
+
+		expect(await publishes()).toMatch(/leave it a draft/);
+		expect(rows, "the row they answered, and no second").toHaveLength(1);
+	});
+
+	it("is laid no second row, a day and more on, while the first still stands on their list, and keeps no second showing", async () => {
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, mesh, stub } = over(4226);
+		await reviews();
+		logs();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
+		mesh.answers = {
+			laid: false,
+			stands: true,
+			why: "Its row still stands on their list, so it is not laid again.",
+		} as Shown;
+
+		const refused = await publishes();
+
+		expect(refused).toMatch(ON_A_ROW);
+		expect(refused).toMatch(
+			/Its row still stands on their list, so it is not laid again\.$/,
+		);
+		expect(
+			stub.entries.filter((one) => one.customType === "review-shown"),
+			"the first showing, and no second",
+		).toHaveLength(1);
 	});
 
 	it("is shown on no row by a plan, which sends nothing", async () => {

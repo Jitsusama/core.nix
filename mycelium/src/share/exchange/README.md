@@ -113,11 +113,12 @@ in its own `tests`, under `tests/`, and:
   quest lives on that worker, only workers ever changed the file and
   the worker removed the copy this end holds; and otherwise left,
   which the log says once a link a quest.
-- `rests.rs`: a look that rests: one that finds nothing moved
-  since its link's last whole look, and nothing waiting on it,
-  asks nothing of the disk and says nothing; a whole look comes
-  a minute after the last all the same, and says in the log
-  once a link what a rest would have kept back.
+- `rests.rs`: a look that rests, and a look of those hyphae
+  alone that something named since its link's last look. A look
+  that finds nothing stirred asks nothing of the disk and says
+  nothing; a whole look comes where it can't be told which
+  hyphae stirred, and a minute after the last all the same, and
+  says in the log once a link what the looks before kept back.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where the machine's
   sessions run as another account, by that account at the node's

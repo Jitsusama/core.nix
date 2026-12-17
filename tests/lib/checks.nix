@@ -31,6 +31,32 @@ in
         touch $out
       '';
 
+  # A check that reads the whole tree reads the copy its flake made
+  # (tests/rules/as-stored.nix), where a path put in a string writes a
+  # second: the tree handed over comes to the store path it already lies
+  # at, a folder inside it is copied under its own name as before, and a
+  # word that is no path is handed on. Were Nix to name a flake's copy another way, each head
+  # evaluated would cost its tree twice again with nothing to say so.
+  a-tree-read-whole-is-in-the-store-once =
+    let
+      asStored = import ../rules/as-stored.nix;
+      plain = builtins.unsafeDiscardStringContext;
+    in
+    pkgs.runCommandLocal "a-tree-read-whole-is-in-the-store-once"
+      {
+        whole = plain "${asStored ../..}";
+        lies = toString ../..;
+        inside = plain "${asStored ./.}";
+        copied = plain "${./.}";
+        word = asStored "a word";
+      }
+      ''
+        [ "$whole" = "$lies" ] || echo "the whole tree, at $lies, was copied to $whole" >&2
+        [ "$inside" = "$copied" ] || echo "a folder inside it came to $inside, not $copied" >&2
+        [ "$word" = "a word" ] || echo "a word that is no path came back as $word" >&2
+        [ "$whole $inside $word" = "$lies $copied a word" ] && touch $out
+      '';
+
   # A machine repository reads core by the flake's outputs, never by a path
   # into its source (docs/architecture.md), while core's own modules call
   # the files beside them. So nothing else here reads the outputs given
@@ -157,10 +183,12 @@ in
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
         "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
           heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
-        "lib.carryBrings gives three texts: says, ends and folder" =
+        "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =
           builtins.attrNames brings == [
             "ends"
             "folder"
+            "leaves"
+            "presence"
             "says"
           ];
       }
@@ -186,6 +214,10 @@ in
         (believed "ends" "export const BRINGS_UNREAD = 66;")
         (believed "ends" "export const BRINGS_BY_FENCE = 2;")
         (believed "folder" "never added among them")
+        (believed "says" "go as a tree of that session's own")
+        (believed "says" "go whole by the work tool's record of it")
+        (believed "leaves" "CARRY_LEAVES: readonly string[] = [\"older-files\"]")
+        (believed "presence" "? { carryLeaves: leaves } : {}")
       ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
     in

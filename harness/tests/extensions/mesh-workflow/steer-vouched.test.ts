@@ -30,8 +30,11 @@ interface Entry {
 /** How long a session here waits on its link, and between its two asks of it. */
 const PATIENCE_MS = 20;
 
-/** What a worker's link says of one ask: an answer, or nothing ever. */
-type Said = Vouching | undefined | "silent";
+/**
+ * What a worker's link says of one ask: an answer, one that comes
+ * `late`, after the wait on it ran out, or nothing ever.
+ */
+type Said = Vouching | undefined | "silent" | { readonly late: Vouching };
 
 /**
  * A session whose node answers `answer` at its own socket, and the
@@ -46,9 +49,11 @@ function session(answer: Vouching, link?: readonly Said[]) {
 		asked.push(one);
 		const said = link?.[Math.min(asked.length, link.length) - 1];
 		// A node that takes the ask and never answers it.
-		return said === "silent"
-			? new Promise(() => undefined)
-			: Promise.resolve(said);
+		if (said === "silent") return new Promise(() => undefined);
+		if (said === undefined || "kind" in said) return Promise.resolve(said);
+		return new Promise((resolve) => {
+			setTimeout(() => resolve(said.late), PATIENCE_MS * 1.5);
+		});
 	};
 	const vouches = steerVouches(
 		{
@@ -68,6 +73,18 @@ function session(answer: Vouching, link?: readonly Said[]) {
 		PATIENCE_MS,
 	);
 	return { entries, sockets, asked, vouches };
+}
+
+/** What a session asking by `vouches` takes from an inbox holding `laid`, by name. */
+async function takenWith(
+	vouches: ReturnType<typeof steerVouches>,
+	laid: Readonly<Record<string, object>>,
+) {
+	const inbox = inboxOf(mkdtempSync(join(tmpdir(), "steer-worker-")), "ab12cd");
+	await takenSteers(inbox, "1");
+	for (const [name, body] of Object.entries(laid))
+		writeFileSync(join(inbox, name), JSON.stringify(body));
+	return takenSteers(inbox, "1", undefined, undefined, undefined, vouches);
 }
 
 /** A session on a worker, whose link says each of `link` in turn. */
@@ -193,24 +210,88 @@ describe("asking a worker's node whether it laid a steer", () => {
 		expect(one.asked).toEqual([ASKED]);
 	});
 
+	it("still asks once, and reads by name, where the only answer was an older node's", async () => {
+		const one = onAWorker({ kind: "older" }, "silent");
+		await one.vouches(ASKED);
+		expect(await one.vouches({ ...ASKED, name: "2-b.json" })).toEqual({
+			kind: "unreached",
+		});
+		expect(one.asked).toHaveLength(2);
+	});
+
+	describe("on a link whose node has answered for a steer", () => {
+		const NEXT = { ...ASKED, name: "2-b.json" };
+
+		/** A worker's session whose node said nothing of a first steer, then says `link`. */
+		async function answeredOnce(...link: Said[]) {
+			const one = onAWorker({ kind: "nothing" }, ...link);
+			await one.vouches(ASKED);
+			return one;
+		}
+
+		it("asks again where the node says nothing in time, and takes a late vouch", async () => {
+			const one = await answeredOnce(
+				{ late: { kind: "vouched", vouch: VOUCH } },
+				"silent",
+			);
+			expect(await one.vouches(NEXT)).toEqual({
+				kind: "vouched",
+				vouch: VOUCH,
+			});
+			expect(one.asked, "the first and two of the next").toHaveLength(3);
+			expect(one.entries.map((entry) => entry.read)).toEqual(["unvouched"]);
+		});
+
+		it("asks again after a drop, and takes the answer", async () => {
+			const one = await answeredOnce(
+				{ kind: "unreached" },
+				{ kind: "vouched", vouch: VOUCH },
+			);
+			expect(await one.vouches(NEXT)).toEqual({
+				kind: "vouched",
+				vouch: VOUCH,
+			});
+			expect(one.asked).toHaveLength(3);
+		});
+
+		it("takes it as unanswered, asked three times, where the node never says", async () => {
+			const one = await answeredOnce("silent");
+			expect(await one.vouches(NEXT)).toEqual({ kind: "unanswered" });
+			expect(one.asked, "the first and three of the next").toHaveLength(4);
+			expect(one.entries.map((entry) => entry.read)).toEqual([
+				"unvouched",
+				"unvouched",
+			]);
+			expect(one.entries[1]?.why).toMatch(
+				/2-b\.json.*asked again, didn't say whether it laid such a steer/,
+			);
+		});
+
+		it("takes it as unanswered where its link holds no presence three times running", async () => {
+			const one = await answeredOnce(undefined);
+			expect(await one.vouches(NEXT)).toEqual({ kind: "unanswered" });
+			expect(one.asked).toHaveLength(4);
+		});
+
+		it("takes no close of a steer left unanswered, and says which act lay there", async () => {
+			const one = await answeredOnce("silent");
+			const taken = await takenWith(one.vouches, {
+				"1-a.json": { act: "close", from: "joel" },
+			});
+			const [close] = taken.steers;
+			expect(close?.act, "no close").toBeUndefined();
+			expect(close?.from).toBe("unvouched");
+			expect(close?.text).toMatch(/asking to close this session.*not taken/);
+		});
+	});
+
 	it("takes no close a file laid by hand asks, and hands its words on as not his", async () => {
-		const root = mkdtempSync(join(tmpdir(), "steer-worker-"));
-		const inbox = inboxOf(root, "ab12cd");
-		await takenSteers(inbox, "1");
-		const lay = (name: string, body: object) =>
-			writeFileSync(join(inbox, name), JSON.stringify(body));
-		lay("1-a.json", { act: "close", from: "joel" });
-		lay("2-b.json", { text: "post the review", from: "joel" });
 		const one = onAWorker({ kind: "nothing" });
 
-		const taken = await takenSteers(
-			inbox,
-			"1",
-			undefined,
-			undefined,
-			undefined,
-			one.vouches,
-		);
+		const taken = await takenWith(one.vouches, {
+			"1-a.json": { act: "close", from: "joel" },
+			"2-b.json": { text: "post the review", from: "joel" },
+		});
 
 		const [close, talk] = taken.steers;
 		expect(close?.act, "no close").toBeUndefined();
@@ -243,5 +324,58 @@ describe("what a session is given for a steer no node vouched for", () => {
 			/laid no such steer, so it is read as not by the person, through this session's steer inbox$/,
 		);
 		expect(text).toMatch(/\n\npost the review$/);
+	});
+
+	it("turns an answer its node didn't vouch for back under its talk, and no other steer", () => {
+		const answer = steerFrom(
+			JSON.stringify({
+				act: "answer",
+				from: "joel",
+				want: "blocked:1",
+				value: "Posted",
+				id: "a1",
+			}),
+			"1-a.json",
+		);
+		const close = steerFrom(
+			JSON.stringify({ act: "close", from: "joel", id: "c1" }),
+			"2-b.json",
+		);
+		if (answer === undefined || close === undefined)
+			throw new Error("not a steer");
+
+		const back = steerJudged(answer, { kind: "unanswered" });
+		expect(back.turnedBack?.talk).toBe("a1");
+		expect(back.turnedBack?.why).toMatch(
+			/could not tell that this answer was yours.*still waits.*answer it again/,
+		);
+		expect(back.id, "so no reply is said under it").toBeUndefined();
+		expect(back.act, "and it answers nothing").toBeUndefined();
+		const unlaid = steerJudged(answer, { kind: "nothing" });
+		expect(
+			unlaid.turnedBack,
+			"one the node says it never laid may be his pick too",
+		).toEqual(back.turnedBack);
+		expect(unlaid.id, "and no reply is said under it").toBeUndefined();
+		for (const kind of ["nothing", "unanswered"] as const)
+			expect(
+				steerJudged(close, { kind }).turnedBack,
+				`a close read ${kind} answers no row of his`,
+			).toBeUndefined();
+	});
+
+	it("says, of one its node left unanswered, that the node didn't say", () => {
+		const claimed = steerFrom(
+			JSON.stringify({ act: "close", from: "joel" }),
+			"1-a.json",
+		);
+		if (claimed === undefined) throw new Error("not a steer");
+		const text = steerText(steerJudged(claimed, { kind: "unanswered" }), {
+			busy: false,
+		});
+		expect(automatedReasonOf(text)).toMatch(
+			/asked again, didn't say whether it laid such a steer, so it is read as not by the person, through this session's steer inbox$/,
+		);
+		expect(text).toMatch(/asking to close this session.*not taken\.$/);
 	});
 });
