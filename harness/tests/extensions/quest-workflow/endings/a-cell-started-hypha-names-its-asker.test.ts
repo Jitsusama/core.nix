@@ -342,6 +342,35 @@ describe("a hypha a cell-started session made before its record named an asker",
 		);
 	});
 
+	// Such a hypha is more likely a cell's than theirs, so the road to
+	// that cell is said before the row that rings them.
+	it("is told the cell's road before the row's at a conclude that gives no reason, where its node no longer answers", async () => {
+		await node(() => [cellAsked()]);
+		const made = session();
+		const id = await madeBefore(made);
+		await made.act({ action: "think", kind: "plan", note: "scope" });
+		await made.act({ action: "draft", title: "The plan" });
+		writeFileSync(
+			made.state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [ ] open item\n",
+		);
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, join(root, "gone.sock"));
+
+		const told = refused(await made.act({ action: "conclude", id })).guidance;
+
+		const cell = told.indexOf(
+			"Where a cell asked for this hypha, say to that cell why it should close with that open and leave the hypha open, raising no row.",
+		);
+		const rings = told.indexOf(
+			"raises a row in their launcher, which rings them with what is open and your reason: it is for work they asked for or took up.",
+		);
+		expect(cell, "the cell's road was not said").toBeGreaterThan(-1);
+		expect(rings, "the row's cost came before the cell's road").toBeGreaterThan(
+			cell,
+		);
+		expect(made.row(), "a row was raised with no reason").toBeUndefined();
+	});
+
 	it("is held for their word where the person wrote in its session", async () => {
 		await node(() => [cellAsked()]);
 		const made = session();

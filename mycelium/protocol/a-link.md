@@ -3342,9 +3342,14 @@ The lines are:
     file or of a word of its start that the far end says as its
     name (item 15): of two worker machines only one dials, so the
     key alone would
-    have the machine that dialled answer the other nothing. It asks then
-    whatever that machine is to its own: the machine that made it,
-    a machine beside it or any other, since the answer names no
+    have the machine that dialled answer the other nothing. It asks
+    too where that node dialled the asker by a provider's program,
+    at the place the asker names itself as or at another, though
+    such a dial proves no name: a machine so made is reached by
+    that program alone, so the machine that made it would answer it
+    nothing, and the node chose where its program dialled. It asks
+    then whatever that machine is to its own: the machine that made
+    it, a machine beside it or any other, since the answer names no
     session, holds nothing the asker chose and changes nothing
     there. Any other end is refused, `HERE says how its take went
     only to a machine its link proved, by its key or by HERE's own

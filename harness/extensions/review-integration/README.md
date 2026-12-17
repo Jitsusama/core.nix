@@ -1116,7 +1116,10 @@ passes. Of the 110 lines sessions wrote in the three days to 16
 December 2026, 88 opened with such a word. A change that alters
 nothing the person meets says the one word `nothing`, and its landing
 is kept with no line for them, rather than a line saying there is
-nothing to read.
+nothing to read. The landing is marked `nothingForPerson`, and by
+that mark the note to the repository's network says "For the person:
+nothing.", so a count of merges that showed them nothing still
+weighs it; a merge that gave no line at all carries no mark.
 
 Whether their machine runs the change yet is the merge's to say, not
 the line's. Once a change has merged, the answer names each machine
