@@ -103,6 +103,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the machine runs as another account.
 - `worker_reads.rs`: which socket a read of the realm goes through
   where a session has no node socket of its own.
+- `timed.rs`: what `mycelium timings` takes and prints: how long
+  the acts this machine kept took.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.
