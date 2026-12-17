@@ -894,7 +894,8 @@ mod tests {
             own
         };
         let held = |until: i64| {
-            let held = stuck(Session(&own(until)), &beside);
+            let record = own(until);
+            let held = stuck(Session(&record), &beside);
             (
                 matches!(held, Some(Stuck::Late(..))),
                 held.and_then(|held| held.since()),
@@ -998,8 +999,23 @@ mod tests {
             Some(NOON - HOUR),
             "a carry holds its cell since it was ordered"
         );
+    }
+
+    #[test]
+    fn the_nodes_word_of_a_stuck_carry_is_said_by_that_carry_where_it_is_kept() {
+        const HOUR: i64 = 3_600_000;
+        let carries = [
+            json!({"session": "s-1", "address": "TIDE01", "state": "stuck",
+            "at": clock::text_of(NOON - HOUR)}),
+        ];
+        let failed = failed(carries.iter());
+        let beside = Beside {
+            now_ms: NOON,
+            failed: &failed,
+        };
         let by_node = |why: &str, session: &str, address: &str| {
-            let mut said = cell(session, address);
+            let cell = json!({"busy": true, "session": session, "addresses": [address]});
+            let mut said = live(&cell);
             said["stuck"] = json!({"why": why, "since": NOON - HOUR / 2, "by": "node",
                 "of": "tern never answered"});
             said
