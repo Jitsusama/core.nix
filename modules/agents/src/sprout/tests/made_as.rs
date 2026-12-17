@@ -9,7 +9,7 @@ const MINTED: &str = "QEST-20261216-0SPREY";
 
 /// The lines a node answering `replies` in turn is sent by an ask proved
 /// `proved` that says `more`, what it is answered, and each line told.
-fn made_as(name: &str, proved: &str, more: &Value, replies: Vec<&'static str>) -> Asked {
+pub(super) fn made_as(name: &str, proved: &str, more: &Value, replies: Vec<&'static str>) -> Asked {
     let (socket, stood) = nodes(name, replies);
     let mut told = Vec::new();
     let answer = answered(&ask(more), Ok(proved), Some(&socket), &mut |line| {
@@ -19,7 +19,7 @@ fn made_as(name: &str, proved: &str, more: &Value, replies: Vec<&'static str>) -
 }
 
 /// What [`made_as`] gives: the lines sent, the answer and what was told.
-type Asked = (Vec<Value>, Value, Vec<String>);
+pub(super) type Asked = (Vec<Value>, Value, Vec<String>);
 
 #[test]
 fn a_start_of_the_talk_lines_names_the_id_its_hypha_is_made_as() {

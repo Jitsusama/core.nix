@@ -740,7 +740,7 @@ mod tests {
         drop(UnixStream::connect(&socket));
         let asked = took.join().expect("the daemon's stand-in ended");
         let line = json!({"id": 1, "ask": "sprout", "text": "mend the gate's hinge",
-            "realm": "work"});
+            "realm": "work", "typed_here": true});
         let mut needing = line.clone();
         needing["needs"] = json!(["cloud"]);
         assert_eq!(

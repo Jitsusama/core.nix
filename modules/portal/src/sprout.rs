@@ -69,6 +69,8 @@ use crate::journal::{self, Journal};
 use crate::shell::{self, Unanswered};
 
 mod agents;
+#[cfg(test)]
+mod typed;
 
 /// The node's own command, as Joel's machines have it on their path.
 const MYCELIUM: &str = "mycelium";
