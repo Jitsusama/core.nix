@@ -8,8 +8,10 @@
 //!   days and in at most 2 GiB. Beside them it keeps the kernel's own:
 //!   each time the machine, or the account's app or session slice, made
 //!   something wait for the processor, memory or the disk
-//!   (src/pressure.rs says which), and every ten seconds what the account
-//!   and its slices with memory floors hold (src/held.rs).
+//!   (src/pressure.rs says which), every second the account's apps waited
+//!   for memory at all, named by what moved beside it (src/stalls.rs), and
+//!   every ten seconds what the account and its slices with memory floors
+//!   hold (src/held.rs).
 //! - `collector spans [--at 09:01:57] [--around 5s]` lists every span open
 //!   within that much of the moment, now by default, by when it began.
 //! - `collector traces <id>` shows one trace's spans as the tree they make.
@@ -22,10 +24,12 @@
 //! object holding the spans, and `--format jsonl` a span a line. `--store`,
 //! `--socket` and `--pressure` (where /proc and /sys are) name other places.
 
+mod beside;
 mod held;
 mod otlp;
 mod pressure;
 mod serve;
+mod stalls;
 mod store;
 mod when;
 

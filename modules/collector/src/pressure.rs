@@ -7,7 +7,8 @@
 //! something waited at least a tenth of it starts a wait, and three quiet
 //! seconds end it. A wait for the machine's memory also names the five
 //! programs holding most of it as it ends, so it says what the machine was
-//! short for, not only that it was.
+//! short for, not only that it was. The apps' memory is also kept from any
+//! second it waited at all, with what moved beside it (src/stalls.rs).
 
 use std::fmt::Write as _;
 use std::fs;
@@ -19,7 +20,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
 
+use crate::beside::{Counts, Reading};
 use crate::otlp::Span;
+use crate::stalls::{self, Stalls};
 use crate::store::Store;
 
 /// The share of a reading's time spent waiting that makes it a waiting
@@ -180,20 +183,27 @@ impl Waits {
     }
 }
 
-/// The sources being read, each with its readings so far, and where the
-/// cgroups are, to name what holds memory when the machine waits for it.
-pub struct Watching(Vec<(Source, Waits)>, PathBuf);
+/// The sources being read, each with its readings so far, and the
+/// machine's root, below which its counts and cgroups are: to name what
+/// holds memory when the machine waits for it, and what moved beside a
+/// stall of the apps.
+pub struct Watching {
+    sources: Vec<(Source, Waits)>,
+    root: PathBuf,
+    stalls: Stalls,
+}
 
 impl Watching {
     /// Takes every source's first reading at once, so what's read later is
     /// measured from now. A file that can't be read is passed over each
     /// time: a cgroup without one of the controllers, or a kernel without
     /// pressure information.
-    pub fn start(sources: Vec<Source>, cgroups: PathBuf) -> Self {
-        let mut watching = Watching(
-            sources.into_iter().map(|s| (s, Waits::default())).collect(),
-            cgroups,
-        );
+    pub fn start(sources: Vec<Source>, root: PathBuf) -> Self {
+        let mut watching = Watching {
+            sources: sources.into_iter().map(|s| (s, Waits::default())).collect(),
+            root,
+            stalls: Stalls::default(),
+        };
         watching.read(now());
         watching
     }
@@ -217,8 +227,12 @@ impl Watching {
 
     fn read(&mut self, at: i64) -> Vec<Span> {
         let mut ended = Vec::new();
-        let cgroups = &self.1;
-        for (source, waits) in &mut self.0 {
+        let Watching {
+            sources,
+            root,
+            stalls,
+        } = self;
+        for (source, waits) in sources {
             let Some(totals) = fs::read_to_string(&source.file)
                 .ok()
                 .as_deref()
@@ -226,14 +240,23 @@ impl Watching {
             else {
                 continue;
             };
+            if source.resource == "memory" && source.place == stalls::SLICE {
+                let slice = source.file.parent().unwrap_or(root);
+                let beside = || Reading::of(root, slice, at);
+                if let Some(stall) = stalls.read(at, totals, Counts::of(root, slice), beside) {
+                    ended.push(stalls::span(&source.place, &stall, (random(16), random(8))));
+                }
+            }
             if let Some(wait) = waits.read(at, totals) {
                 let mut kept = span(source, &wait, (random(16), random(8)));
                 // Read as the wait ends, three quiet seconds after its
                 // last waiting one; what a program holds changes slowly
                 // beside that.
                 if source.resource == "memory" && source.place == "the machine" {
-                    kept.attributes
-                        .insert("holders".into(), json!(holders(cgroups)));
+                    kept.attributes.insert(
+                        "holders".into(),
+                        json!(holders(&root.join("sys/fs/cgroup"))),
+                    );
                 }
                 ended.push(kept);
             }
