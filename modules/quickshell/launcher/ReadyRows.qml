@@ -1994,7 +1994,7 @@ Scope {
     function notOpened(key, one, why) {
         const row = served(key);
         const shown = KeysServed.keyMade(row ?? {}, key, ready.servedBy);
-        const gone = Presented.quoted(Ready.openedIn(one)).slice(1, -1);
+        const gone = Presented.quoted(Ready.openedIn(one));
         console.info(`launcher: ${actSaid(one)} opened nothing, its ${gone} gone`);
         maker?.becomes(shown, rowAt(key), row?.name ?? "", verbOf(one), { done: () => false });
         maker?.refused(shown, why);

@@ -157,6 +157,16 @@ describe("/needs", () => {
 		]);
 	});
 
+	it("says the wait of a blocked cell whose line says when its ask began", async () => {
+		const blocked = { ...asking, asks_since: "2026-11-24T14:15:00Z" };
+
+		const { asked } = await run([], JSON.stringify(blocked));
+
+		expect(asked[0]).toEqual([
+			"1. A1B2C3 on kestrel, waiting 15 min: May I delete the old logs? (Disk sweep)",
+		]);
+	});
+
 	it("says no wait of a cell whose line holds no time its ask began", async () => {
 		const unread = { ...asking, want: "question@soon" };
 

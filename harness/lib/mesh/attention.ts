@@ -122,7 +122,7 @@ export type Receiver = Pick<Presence, "addresses" | "worksOn" | "owns"> & {
 	readonly shared?: readonly string[];
 	/**
 	 * Its quest hears only what is put to it: what is sent to its address,
-	 * answers it, names it, holds or is its orchestrator's pivot. The rest
+	 * answers it, names it or holds. The rest
 	 * is a glance, however it is judged.
 	 */
 	readonly hears?: "addressed";
@@ -149,24 +149,6 @@ export interface Standing {
 	readonly askedEach?: boolean;
 	/** The time it is handed over, for judging an fyi or a hold past its time. */
 	readonly now?: number;
-	/**
-	 * Every address the orchestrator above this peer's quest goes by, when
-	 * one is: a session signs as its quest or as itself, so a pivot may
-	 * come under either.
-	 */
-	readonly orchestrator?: readonly string[];
-	/**
-	 * This peer orchestrates, and the message is an fyi naming something
-	 * its sender's presence already says it landed: status this peer can
-	 * read there (see internal/session/landings.ts).
-	 */
-	readonly restates?: boolean;
-	/**
-	 * This peer orchestrates, and the message comes from a session it
-	 * leads: what those sessions find is the orchestrator's work, so it is
-	 * not left for a turn something else starts.
-	 */
-	readonly led?: boolean;
 }
 
 /** The attention a message gets, and why, for the screen and the tests. */
@@ -290,56 +272,19 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 	) {
 		return { attention: "act", why: CARRIED_LINE, carried: true };
 	}
-	// On 7 November three orchestrators sat on their sessions' findings and
-	// landings, noted with no turn, until they parked, and Joel woke each
-	// and typed "." to have them read. Passing what its sessions land and
-	// find on to the person is an orchestrator's work, so an idle one acts
-	// on it: held until the mesh settles, so a burst costs one turn.
-	// An fyi that only answers what the orchestrator sent, a pivot taken
-	// or a checkpoint on it, is noted for its next turn instead: from 10:00
-	// to 22:00 on 17 November 532 of 1,097 led fyis to four orchestrators
-	// answered them, 322 of those a pivot, and one pivot woke WM4KSZ for 29
-	// at 14:41. Sessions now take a pivot up unanswered, since who has it
-	// shows beside the pivot by read marker, and one that can't take it up
-	// asks its orchestrator a question re the pivot. That is heard below as
-	// any question answering it is: a turn, steered into a run under way
-	// when sent to its address, and never damped. An fyi answering a pivot
-	// stays a note, so sessions still on the old ask, which ack every pivot
-	// until they reload, wake no idle orchestrator; a parked one still wakes
-	// on any news from a session it leads (parked.ts), since it can't tell a
-	// landing from an ack. A landing that answers one still acts, and an
-	// answer to its question still takes a turn above.
-	const answerOnly =
-		message.intent === "fyi" && at.answers === true && !at.restates;
-	if (
-		at.led &&
-		at.idle &&
-		(message.intent === "finding" || message.intent === "fyi") &&
-		!answerOnly &&
-		isHomeTo(message, at.receiver.addresses)
-	) {
-		return {
-			attention: "act",
-			why: `${message.intent === "fyi" ? "news" : "a finding"} from a session it leads`,
-		};
-	}
 	// A peer resting blocked on the sender waits on its next word, which on
 	// 23 November came as an fyi to it with no thread, and J6OCG0 sat idle
 	// on it from 06:17 until that night. Only news counts, which is held
 	// to its hour above and to the damper's cap on one sender's news: a
 	// finding is held to neither, so two cells blocked on each other could
 	// wake each other by findings turn for turn, and it waits for the next
-	// turn as any finding does. An orchestrator's pivot acks stay notes:
-	// they answer what it sent, and say nothing of what it waits on. A
-	// landing its sender's presence shows is still woken for, since that
-	// may be what it waits on. A question or hold is heard below as one put
-	// to the peer, owed an answer however it ends. Each run that ends
+	// turn as any finding does. A question or hold is heard below as one
+	// put to the peer, owed an answer however it ends. Each run that ends
 	// blocked is woken once.
 	if (
 		at.awaits &&
 		at.idle &&
 		message.intent === "fyi" &&
-		!(at.led && answerOnly) &&
 		(at.answers || isHomeTo(message, at.receiver.addresses))
 	) {
 		return {
@@ -348,29 +293,15 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 			unblocks: true,
 		};
 	}
-	// Status an orchestrator reads from its sender's presence costs it
-	// nothing more as one line, while it is busy, by address or not: a
-	// led session's status is sent by address. An fyi that answers it is
-	// still heard.
-	if (message.intent === "fyi" && at.restates && !at.answers) {
-		return {
-			attention: "glance",
-			why: "status its sender's presence already carries",
-		};
-	}
-	// A pivot carries its orchestrator's authority, so it is steered into
-	// a run under way like a hold. From anyone else it is only news.
+	// No session sends a pivot, and none answers to another: one an
+	// older harness still sends is news from a peer, whoever sent it.
 	if (message.intent === "pivot") {
-		return at.orchestrator?.includes(message.from)
-			? {
-					attention: "turn",
-					why: "a pivot from this peer's orchestrator",
-					addressed: true,
-				}
-			: (overheard(at.receiver) ?? {
-					attention: "note",
-					why: "a pivot from another orchestrator",
-				});
+		return (
+			overheard(at.receiver) ?? {
+				attention: "note",
+				why: "a pivot an older harness sent, read as a peer's news",
+			}
+		);
 	}
 	const home = isHomeTo(message, at.receiver.addresses);
 	if (at.answers || home || at.askedEach) {

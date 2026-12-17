@@ -19,6 +19,12 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `beside.rs`: where a sprout begins, here in a folder of its asker's
   tree or with no repository, or on a machine beside this one, and
   the fence it declares there.
+- `cut_here.rs`: a lane sprouted in a tree its asker's own machine
+  cuts for a zone, which it names with that machine or with none:
+  begun as one in a tree a machine beside cuts is, by the start's
+  own cut; with no repository where the zone is the word for none;
+  and refused, in a line that says what does begin, where the
+  machine declares no way to cut a tree or a folder is named too.
 - `emptied.rs`: where a sprout asked on a cloud machine being
   emptied begins: a lane with no repository that names no machine
   on a cloud machine beside it, the one placement would choose now;

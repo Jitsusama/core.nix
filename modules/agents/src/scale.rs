@@ -64,7 +64,7 @@ fn cell(at: usize, now_ms: i64) -> Value {
             presence["state"] = json!("waiting");
             presence["wants"] = json!({"kind": "question", "said": "which way", "since": since});
         }
-        1 => record["stuck"] = json!({"case": "gone", "since": since, "why": "its host is gone"}),
+        1 => record["stuck"] = json!({"why": "gone", "since": since, "by": "node"}),
         2 => {
             presence["state"] = json!("paused");
             presence["paused"] = json!(true);

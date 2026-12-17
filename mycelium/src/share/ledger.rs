@@ -41,6 +41,7 @@ mod read;
 pub(super) mod since;
 mod stamp;
 mod stopped;
+mod tried;
 mod workers;
 
 #[cfg(test)]
@@ -48,6 +49,7 @@ pub use part::copied_here;
 use part::{Columns, Part, copy_of};
 use stamp::Stamp;
 pub use stopped::Stopped;
+use tried::tried_later;
 
 /// One file as this machine last saw it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1085,7 +1087,7 @@ const HELD_BACK_MOST: usize = 1024;
 
 /// How long a ledger changed only by what a worker was sent or says
 /// it holds may stay unwritten ([`Held::keep_soon`]).
-const UNWRITTEN_FOR: Duration = Duration::from_secs(2);
+const UNWRITTEN_FOR: Duration = Duration::from_millis(250);
 
 /// The ledgers this process changed and has yet to write
 /// ([`Held::keep_soon`]), by path: since when, the ledger, which is
@@ -1149,7 +1151,7 @@ fn unwritten_for() -> Duration {
 /// was held back of it is let go, and said. One of a quest a person
 /// stopped sharing since is left unwritten, as a keep of it is
 /// ([`Held::keep`]). One that can't be written stays held back, to
-/// be tried again once as long has passed again, another's with the
+/// be tried again later ([`tried::tried_later`]), another's with the
 /// changes made again in it among them ([`laid_on`]).
 fn write_held_back(path: &Path, ledger: &mut Arc<Ledger>, whenever: bool) -> io::Result<()> {
     let held_back = unwritten()
@@ -1213,16 +1215,6 @@ fn laid_on(path: &Path, theirs: &Ledger) -> Arc<Ledger> {
         read_before().insert(path.to_owned(), (Stamp::of(&metadata), Arc::clone(&laid)));
     }
     laid
-}
-
-/// Counts how long the ledger at `path` may stay unwritten from now,
-/// as after a write of it that failed, so it is tried again no
-/// sooner than a change kept now would be written, and by no look
-/// before then.
-fn tried_later(path: &Path) {
-    if let Some((since, _, _)) = unwritten().get_mut(path) {
-        *since = Instant::now();
-    }
 }
 
 #[cfg(test)]
@@ -1811,13 +1803,13 @@ fn marked(mark: &Path) -> bool {
     !matches!(mark.try_exists(), Ok(false))
 }
 
-/// Whether `id` is a quest's: `QEST-`, a date and six letters or digits.
+/// Whether `id` is a quest's: `QEST-` or `HYPH-`, a date and six letters or digits.
 #[must_use]
 pub fn is_quest(id: &str) -> bool {
     let parts: Vec<&str> = id.split('-').collect();
     matches!(
         parts.as_slice(),
-        ["QEST", date, short]
+        ["QEST" | "HYPH", date, short]
             if date.len() == 8
                 && date.bytes().all(|byte| byte.is_ascii_digit())
                 && short.len() == 6
@@ -1832,6 +1824,7 @@ mod tests {
     mod cut_by;
     pub(super) mod kept_apart;
     mod kept_since;
+    mod written_within;
 
     fn quest(dir: &Path) -> Quest {
         Quest::new(dir.join("record"), dir.join("home"))

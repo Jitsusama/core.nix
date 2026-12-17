@@ -33,6 +33,11 @@ in its own `tests`, under `tests/`, and:
   machine's kept word alone: what one says to the other, what it
   takes, what it turns away, and what it holds back from its
   maker until the maker says it.
+- `carried_beside.rs`: a session on a quest given to a worker on the
+  word of the worker beside it that carried one there, both made by
+  this machine: given only of a quest the worker that tells was
+  given here to write or as a session, never over a person's taking
+  back, and marked as a carry's own.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the

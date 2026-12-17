@@ -173,16 +173,6 @@ export interface Peer {
 	/** What it says of its window's focus; nothing while that is unknown. */
 	readonly screen: ScreenFocus | undefined;
 	/**
-	 * The address of the orchestrator its quest answers to, when one is
-	 * above it.
-	 */
-	readonly orchestratedBy: string | undefined;
-	/**
-	 * The address of the orchestration it heads, when its quest
-	 * orchestrates and this is the session playing the role.
-	 */
-	readonly orchestrates: string | undefined;
-	/**
 	 * The address of the person's steward above its quest, while a live
 	 * session other than this one answers to it: who carries what needs
 	 * the person, never work questions. A steward with nobody there
@@ -192,7 +182,7 @@ export interface Peer {
 	/**
 	 * The address of its own quest, when that quest is the person's
 	 * steward: this session ends the person's path, talking with the
-	 * person rather than through its orchestrator or another steward.
+	 * person rather than through another steward.
 	 */
 	readonly stewards?: string;
 	/**
@@ -206,11 +196,6 @@ export interface Peer {
 	 * say why nobody was told.
 	 */
 	readonly stewardClash?: readonly string[];
-	/**
-	 * The address of the orchestration its quest heads, whether this
-	 * session plays the role or another on the quest does.
-	 */
-	readonly questHeads?: string;
 	/**
 	 * The quest it has loaded, as its session's record names it, when it
 	 * has one; its presence says the same once published.
@@ -795,7 +780,6 @@ export function localPeer(at: Surroundings): Peer {
 	let saidRoles: Roles = {};
 	// Kept beside the roles rather than in them, since the roles are said
 	// in the presence and this is for the peer's own sends.
-	let questHeads: string | undefined;
 	// Kept beside the roles too: whether its own quest is the person's
 	// steward, which ends the person's path here.
 	let stewards: string | undefined;
@@ -1204,22 +1188,11 @@ export function localPeer(at: Surroundings): Peer {
 			shared: sharedRepositories(work.owns, scopes),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
-		// By the address it holds, so one signing as itself for a node's
-		// word still says it orchestrates what is put to that address.
 		({
 			said: saidRoles,
 			roles,
 			clash: stewardClash,
-		} = liveRoles(
-			work.orchestration,
-			heldBy({ session: at.session, addresses }),
-			live,
-			at.session,
-			counted !== undefined,
-		));
-		questHeads = work.orchestration.heads
-			? questAddress(work.orchestration.heads)
-			: undefined;
+		} = liveRoles(work.orchestration, live, at.session, counted !== undefined));
 		stewards = work.orchestration.stewards
 			? questAddress(work.orchestration.stewards)
 			: undefined;
@@ -1351,17 +1324,8 @@ export function localPeer(at: Surroundings): Peer {
 		get screen() {
 			return screen;
 		},
-		get orchestratedBy() {
-			return roles.orchestratedBy;
-		},
-		get orchestrates() {
-			return roles.orchestrates;
-		},
 		get stewardedBy() {
 			return roles.stewardedBy;
-		},
-		get questHeads() {
-			return questHeads;
 		},
 		get stewards() {
 			return stewards;

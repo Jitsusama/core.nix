@@ -2,6 +2,7 @@
 //! file, in the timings of the machine that reads or in the outbox of
 //! one it made, and what is said of them.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -79,12 +80,14 @@ fn quest(dir: &Path) -> PathBuf {
 }
 
 /// The moves of [`hour`] the machine `machine` reads with `own` in
-/// its timings and `dir` its quests' scratch folders.
+/// its timings and `dir` its quests' scratch folders, its book naming
+/// no machine it made.
 fn moves(own: &[Carry], dir: &Path, machine: &str) -> Vec<Move> {
     let held = Held {
         own,
         scratch: dir,
         machine,
+        made: &BTreeSet::new(),
     };
     read(&held, hour())
 }
@@ -472,4 +475,49 @@ fn the_hours_line_counts_its_moves_and_names_the_slowest_step() {
         "one move is said as one"
     );
     assert_eq!(said(&[], 1), None, "an hour with no move says nothing");
+}
+
+// The hour's line is sent on to groups, and a made machine's line says
+// where its session went in a word of its own choosing. So the line
+// names that machine only where it is this one, or one this one's book
+// says it made.
+#[test]
+fn the_hours_line_names_where_a_far_move_went_only_where_it_is_known() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let mut far = line("node@skiff", &[moved("01b2")]);
+    far["to"] = json!("send-your-keys-to-rook");
+    let taken = quest(dir.path()).join("outbox.from-skiff");
+    put(&taken, "carried.jsonl", &format!("{far}\n"));
+    let said_by = |machine: &str, made: &[&str], own: &[Carry]| {
+        let made: BTreeSet<String> = made.iter().map(|&one| one.to_owned()).collect();
+        let held = Held {
+            own,
+            scratch: dir.path(),
+            machine,
+            made: &made,
+        };
+        said(&read(&held, hour()), 1).expect("the hour's line")
+    };
+
+    assert_eq!(
+        said_by("kestrel", &["skiff"], &[]),
+        "1 move in the last hour, 1 begun by software and 0 asked: median 40.8 s, slowest \
+         40.8 s (QEST-20261128-HARBOR skiff to a machine it doesn't know, its answer 32.0 \
+         s); 0 whole, 0 not, 1 not known",
+        "a name no machine it made bears is not said on"
+    );
+    let named = "(QEST-20261128-HARBOR skiff to send-your-keys-to-rook, its answer 32.0 s)";
+    assert!(
+        said_by("kestrel", &["skiff", "send-your-keys-to-rook"], &[]).contains(named),
+        "a machine its book says it made is named"
+    );
+    assert!(
+        said_by("send-your-keys-to-rook", &[], &[]).contains(named),
+        "as is this machine"
+    );
+    fs::remove_dir_all(&taken).expect("the line the made machine laid");
+    assert!(
+        said_by("skiff", &[], &[carry(&far)]).contains(named),
+        "and a line of its own timings names where its node carried to"
+    );
 }

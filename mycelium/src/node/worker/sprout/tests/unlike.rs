@@ -54,14 +54,23 @@ async fn a_sprout_refused_the_machine_it_names_is_counted_each_time() {
         .await
         .expect("it sprouts on tern");
     assert!(counted(&state).is_empty(), "one that begins is no refusal");
-    for machine in ["kestrel", "gull", "skiff"] {
+    for machine in ["kestrel", "gull"] {
         let refused = sprouts(&skiff, on(machine)).await;
         assert!(refused.is_err(), "{machine} is no machine a sprout names");
     }
+    // Its own machine is one the person's session names too: a
+    // sprout that names it is judged here, and counted as none.
+    let refused = sprouts(&skiff, on("skiff"))
+        .await
+        .expect_err("skiff cuts no tree");
+    assert!(
+        refused.contains("skiff declares no way to cut a tree"),
+        "it is refused for the tree, not for the machine it names: {refused}"
+    );
     assert_eq!(
         counted(&state),
-        [("socket:sprout-there".to_owned(), 3)],
-        "its maker, a machine unknown here and itself, each as it is refused"
+        [("socket:sprout-there".to_owned(), 2)],
+        "its maker and a machine unknown here, each as it is refused, and never itself"
     );
 }
 

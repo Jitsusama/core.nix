@@ -145,14 +145,11 @@ impl Known {
     /// here reaches it now is [`lacking`]'s to say, past all of these.
     fn lacks<S: Store>(&self, shared: &Shared<S>, named: &str) -> Option<Lacks> {
         if named == shared.machine {
-            // Said with what does work from where the asker stands.
-            return Some(Lacks::told(match self.asks {
-                Asks::Sprout => {
-                    "it is this machine, which cuts no tree for a zone (leave the zone out \
-                     and the lane begins here, within its asker's tree)"
-                }
-                Asks::Run => "it is this machine, where its session runs a command itself",
-            }));
+            // A run's alone: a sprout that names its own machine is
+            // judged as one that names none ([`begins`]).
+            return Some(Lacks::told(
+                "it is this machine, where its session runs a command itself",
+            ));
         }
         if self.maker.as_deref() == Some(named) {
             return Some(Lacks::told(format!(
@@ -498,28 +495,24 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// the zone it names, since the hold's tree isn't there and a folder
 /// named there could be another session's. A zone that is the word
 /// for no repository names none: the lane begins there in a folder
-/// of its own that machine makes. Its own machine named with no
-/// zone is where it begins with none named, so it is taken as
-/// that: the person saw a session name its own room on 11 December
-/// 2026 and be refused, where the ask naming none began there.
+/// of its own that machine makes. Its own machine named is where
+/// it begins with none named, so it is taken as that. A zone named
+/// so begins a tree here and is judged before this
+/// ([`super::cut_here::begins`]).
 /// Refused in a line where it names a machine that is no such room,
-/// saying which it could be; a folder with one; a zone with none or
-/// with its own machine, saying that the zone left out begins here;
+/// saying which it could be; a folder with one; a zone named here
+/// that begins no tree ([`super::cut_here::refused`]);
 /// or no zone a cut may be given ([`super::repository::zone_beside`]).
 pub(super) fn begins<S: Store>(
     shared: &Shared<S>,
     hold: &str,
     asked: &Sprouting,
 ) -> Result<Begins, String> {
-    let here = |named: &&str| *named == shared.machine && asked.zone.is_none();
+    let here = |named: &&str| *named == shared.machine;
     let Some(named) = asked.on.as_deref().filter(|named| !here(named)) else {
-        if asked.zone.is_some() {
-            return Err(format!(
-                "a sprout names a zone only on a room beside {}, which cuts a tree for it, \
-                 so {hold} sprouts nothing: leave the zone out and the lane begins here, \
-                 within its asker's tree, or name a room beside {} with it",
-                shared.machine, shared.machine
-            ));
+        if let Some(zone) = asked.zone.as_deref() {
+            let folder_too = asked.folder.is_some();
+            return Err(super::cut_here::refused(shared, hold, zone, folder_too));
         }
         let tree = crate::hold::held(&shared.held)
             .into_iter()

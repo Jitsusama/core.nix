@@ -19,6 +19,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::armed::May;
+use super::unstarted::Start;
 use super::{Line, Looking, acts, keep, keep_as};
 use crate::balance::{self, Act, Emptiest, Reading};
 
@@ -72,15 +73,39 @@ pub(super) struct Entry {
     in_hand: Option<u32>,
     /// What keeps this node from stopping it.
     why: Why,
+    /// What holds its start, where it reads stopped and the node
+    /// read what it holds of its starts ([`Start`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    start: Option<Start>,
     /// The machine that why is about, where it is about another:
-    /// the node stood down to, the first one unknown, or the one the
-    /// watch counts one fewer of.
+    /// the node stood down to, the first one unknown, the one the
+    /// watch counts one fewer of, or the one a start asks first.
     #[serde(skip_serializing_if = "Option::is_none")]
     of: Option<String>,
     /// For how many seconds the watch has counted one fewer of it,
     /// where that isn't yet long enough.
     #[serde(skip_serializing_if = "Option::is_none")]
     quiet: Option<i64>,
+}
+
+impl Entry {
+    /// The machine it is of.
+    pub(super) fn machine(&self) -> &str {
+        &self.machine
+    }
+
+    /// Whether what keeps the node from stopping it is that it
+    /// reads stopped.
+    pub(super) fn stopped(&self) -> bool {
+        self.why == Why::Stopped
+    }
+
+    /// Says what holds its start, and the machine asked first where
+    /// that is another.
+    pub(super) fn unstarted(&mut self, start: Start, of: Option<String>) {
+        self.start = Some(start);
+        self.of = of;
+    }
 }
 
 /// What a look's reading says of the machines, taken before the
@@ -139,6 +164,7 @@ impl Looking {
                     sessions: first.map_or(known, |one| one.sessions),
                     in_hand: first.and_then(|one| one.in_hand),
                     why,
+                    start: None,
                     of,
                     quiet,
                 }

@@ -607,6 +607,36 @@ named, one of a quest with another session standing on the made machine,
 and any asked on a made machine started as one no person works on, go as
 before.
 
+The machine that made both hears of a carry between two machines it
+made from the one the session left, which tells it of the carries
+that left it (see A Link), whether its node answered while the carry
+was made or not. Each minute its node reads what the machines it made
+told it so and, for each carry that left its teller for another
+machine it made, gives that machine the quest as a carry it asks
+itself gives it (A Carry an Orchestrator Orders, below): where the
+machine held nothing of the quest its mark in `given` is the carry's
+own, as that ask writes it, a gift to read becomes a session marked
+as the person's, and a machine that writes the quest already is left
+as it is. So what the session writes of the quest's record where it landed
+is taken home. A machine's word gives no more than that machine
+holds. The quest is one this node's own marks say the teller was
+given to write, whole or as a session. The teller is one this node's
+own link let in as a worker, and the machine the session went to is
+such a one or one its own book names for agents, whatever either
+says of itself. The carry names its teller as `from`,
+says its session left and refused nothing. A quest a person took back
+from the machine the session went to stays taken back, however often
+the carry is told, until a person gives it there by hand again. And
+none is given where a carry this node asks would give none: on a
+quest this machine doesn't share, or shares only for those under it,
+or while its handover here names a secret. The node judges each told
+carry again every minute by what it keeps then, so a quest the teller
+is given after is given then. Its log says each gift, and how it is
+taken back, and once each thing that withholds one. A made machine
+gone before the one that made it hears it tells nothing, and one
+tells of a carry for a day: where the machine that made it hears
+nothing of it for longer, the carry gives nothing.
+
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
 done, since each step before `answer` can be taken again. Where
@@ -1230,7 +1260,12 @@ that machine's claim: it is taken as from the machine its folder names
 and of the quest whose scratch it came home to, whatever it says, and
 a line that names a quest, a machine, a session or the step it failed
 at by other than letters, digits, dots, dashes and underscores is no
-line. A line stamped more than a minute ahead is of no hour yet.
+line. Where its move went is that machine's word too, and the one
+line is sent on, so it names that machine only where it is the one
+that reads, or one its book (`made.jsonl`) says its realm's node made,
+let go since or not; any other is said as `a machine it doesn't know`.
+A line of its own timings names where its own node carried to. A line
+stamped more than a minute ahead is of no hour yet.
 
 A move took its carry's `ms`, said in seconds to a tenth. Its steps
 are the carry's, two of them opened where a file says what filled

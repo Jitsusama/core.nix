@@ -146,6 +146,47 @@ describe("when a cell's ask began, apart from when its session did", () => {
 		expect(need?.askedSince).toBe(asked);
 	});
 
+	it("reads the ask's time the line says by itself, whatever the cell waits on", () => {
+		const [need] = needsFrom(
+			line({
+				name: "A",
+				doing: "blocked",
+				since: began,
+				asks_since: "2026-12-17T06:37:58+01:00",
+			}),
+		);
+
+		expect(need?.askedSince).toBe("2026-12-17T05:37:58.000Z");
+		expect(need?.since).toBe(began);
+	});
+
+	it("goes by the time the line says by itself where its want says one too", () => {
+		const [need] = needsFrom(
+			line({
+				name: "A",
+				since: began,
+				asks_since: asked,
+				want: "question@2026-12-16T01:00:00.000Z",
+			}),
+		);
+
+		expect(need?.askedSince).toBe(asked);
+	});
+
+	it("goes by the want's time where the line's own does not read", () => {
+		for (const unread of ["soon", "", "2026-12-17T05:37:58", 7, null]) {
+			const [need] = needsFrom(
+				line({ name: "A", asks_since: unread, want: `question@${asked}` }),
+			);
+			const [bare] = needsFrom(
+				line({ name: "A", since: began, asks_since: unread }),
+			);
+
+			expect(need?.askedSince, JSON.stringify(unread)).toBe(asked);
+			expect(bare?.askedSince, JSON.stringify(unread)).toBeUndefined();
+		}
+	});
+
 	it("keeps each row's place by its session's time, whenever it asked", () => {
 		const listing = [
 			line({
@@ -153,13 +194,21 @@ describe("when a cell's ask began, apart from when its session did", () => {
 				since: "2026-12-16T00:00:00Z",
 				want: "question@2026-12-16T01:00:00.000Z",
 			}),
-			line({ name: "UNTIMED", want: "question@2026-12-01T00:00:00.000Z" }),
+			line({
+				name: "UNTIMED",
+				want: "question@2026-12-01T00:00:00.000Z",
+				asks_since: "2026-12-01T00:00:00.000Z",
+			}),
 			line({
 				name: "OLDER",
 				since: "2026-12-13T00:00:00Z",
 				want: `question@${asked}`,
 			}),
-			line({ name: "MIDDLE", since: "2026-12-14T00:00:00Z" }),
+			line({
+				name: "MIDDLE",
+				since: "2026-12-14T00:00:00Z",
+				asks_since: "2026-12-17T09:00:00Z",
+			}),
 		].join("\n");
 
 		expect(needsFrom(listing).map((need) => need.name)).toEqual([
