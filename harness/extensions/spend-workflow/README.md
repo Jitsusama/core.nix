@@ -511,24 +511,42 @@ call past thirty days or a turn past sixty (asked of each reader on
   which nothing in the harness starts: a machine's timer does, where
   one is laid. It takes no cap and reads no sums. It begins only
   where all of these hold, and says which did not:
-  - no night's try was begun in the twenty hours before, whatever
-    that try came to, as `ledger-night.json` says;
-  - no keeper's pass is due, so the ledger is as current as the
-    sessions' logs and a pass has just had its turn;
+  - no night's try was begun in the twenty hours before, as
+    `ledger-night.json` says, or in twice that for each try in a row
+    that began and left the ledger as it was, up to 27 days: what
+    ended one may end the next the same way, having written as much.
+    A try is noted as such a one before it begins, so a run that is
+    killed counts; one that shed the ledger sets the count to none,
+    and one that wrote nothing, since it was refused or a pass held
+    the lease, spent no try. A note from a time still to come holds
+    nothing off;
   - the shedding is reckoned to give back 4 GiB or more, the line
-    the disk's owner ruled a rebuild worth its writes at.
+    the disk's owner ruled a rebuild worth its writes at;
+  - the drives are reckoned to write no more than its cap: the new
+    file, and putting it in at what this machine's last one took. A
+    run that would build its file and end at the last ask is not
+    begun, and says `over`; a run by hand under a larger cap is
+    then the way, and its figure is what the next night weighs by.
 
   What it is reckoned to give back is the ledger's free pages and
   the rows old enough to take, each at what a row of its table took
-  at home with its index entries: 651 bytes a turn, 462 a tool call,
-  347 an inner call, 176 a dropped call's mark. It reads low, since a
-  ledger written anew also packs the pages it keeps, which at home
-  was about a gigabyte of the four and a half given back. Its cap is
-  five and a half times what the ledger is reckoned to keep and 6 GB
-  beside, and it may take an hour unless told. It ends and rests by
-  the same stops as a run by hand, and ends 0 where it shed the
-  ledger or rightly began nothing, 3 where it began and the ledger
-  is as it was.
+  with its index entries: at home 651 bytes a turn, 462 a tool call,
+  347 an inner call and 176 a dropped call's mark, and in a ledger
+  whose sessions are numbers, as a lab's made one measured, 400, 298,
+  197 and 107. It reads low, since a ledger written anew also packs
+  the pages it keeps, which at home was about a gigabyte of the four
+  and a half given back. Its cap is five and a half times what the
+  ledger is reckoned to keep and 6 GB beside, and it may take an
+  hour unless told: the hour is asked between the run's steps, so
+  one statement that hangs is ended by whatever started the run.
+  It ends and rests by the same stops as a run by hand. It ends 0
+  where it shed the ledger or rightly began nothing, which a pass
+  holding the lease is; 3 where it was refused or began and the
+  ledger is as it was; and 1 where it threw, which says nothing of
+  the ledger: `ledger-shed.json` says whether it was shed. A run
+  that is killed prints nothing; `ledger-night.json` then says a
+  try began, and the new file it left beside the ledger is counted
+  as room by the next run, which removes it.
 - **What it writes** is about three times what the ledger keeps: the
   new file, the log and the file, each in order, and the indexes'
   sort files, beside the ledger. A table's key is a hash its rows
@@ -539,7 +557,9 @@ call past thirty days or a turn past sixty (asked of each reader on
 - **`--agree`** reads the ledger's sums on either side: the whole,
   and spend by model, day, session, kind, repo and hypha, with the
   rows old enough to take. Each side is read with the keepers' lease
-  held, so no pass writes the ledger between a read and the run. It
+  held, so no pass writes the ledger between a read and the run;
+  where the run never held it, both sides are one read of the ledger
+  as it stands. It
   ends 1 where a sum came apart by a cent or a turn. `--dir FOLDER`
   sheds a ledger in another folder, as a copy of one is.
 - **It refuses** without room beside the ledger for three times what

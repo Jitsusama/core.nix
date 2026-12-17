@@ -53,7 +53,7 @@ import {
 import { firstGuardsAndViews, firstTables, NUMBERED_AS } from "./shape.ts";
 
 /** What the new file is named after the ledger, until it is put in its place. */
-const NEXT_SUFFIX = ".numbered";
+export const NUMBERED_SUFFIX = ".numbered";
 
 /** Why a run ends where the ledger changed under it. */
 const WRITTEN =
@@ -414,7 +414,7 @@ export async function numberLedger(
 	let stood = from;
 	const rebuilt = await rebuildLedger(
 		dbPath,
-		NEXT_SUFFIX,
+		NUMBERED_SUFFIX,
 		options,
 		async (db, pause) => {
 			stood = await shapeOf(db, "old");

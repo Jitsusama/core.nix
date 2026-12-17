@@ -57,7 +57,7 @@ export const CALLS_KEPT_MS = 30 * DAY_MS;
 export const TURNS_KEPT_MS = 60 * DAY_MS;
 
 /** What the new file is named after the ledger, until it is put in its place. */
-const NEXT_SUFFIX = ".shed";
+export const SHED_SUFFIX = ".shed";
 
 /** Why a run ends where the ledger changed under it. */
 const WRITTEN =
@@ -470,7 +470,7 @@ export async function shedLedger(
 	const before = keptFrom(options);
 	const rebuilt = await rebuildLedger(
 		dbPath,
-		NEXT_SUFFIX,
+		SHED_SUFFIX,
 		options,
 		async (db, pause) => {
 			const made = await madeIn(db);

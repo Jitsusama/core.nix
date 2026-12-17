@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { claimLease } from "../../extensions/spend-workflow/keeper.ts";
 import { SHED_NAME, shedHere } from "../../extensions/spend-workflow/shed.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
 import {
@@ -109,12 +110,15 @@ describe("shedding the ledger with no session", () => {
 			nightEndsWith(settled);
 
 		expect(ran({ kind: "none" })).toBe(0);
-		expect(ran({ kind: "due" })).toBe(0);
-		expect(ran({ kind: "tried", at: "2026-01-01T00:00:00.000Z" })).toBe(0);
+		expect(
+			ran({ kind: "tried", at: "2026-01-01T00:00:00.000Z", failed: 1 }),
+		).toBe(0);
 		expect(ran({ kind: "small", gives })).toBe(0);
+		expect(ran({ kind: "over", gives, capBytes: 1, needs: 2 })).toBe(0);
+		// A pass held the lease: nothing was written, and no try spent.
 		expect(
 			ran({ kind: "ran", gives, capBytes: 1, settled: { kind: "held" } }),
-		).toBe(3);
+		).toBe(0);
 		expect(
 			ran({
 				kind: "ran",
@@ -197,6 +201,19 @@ describe("a shedding whose sums are read before and after", () => {
 			["dropped_calls", 0],
 			["turns", 240],
 		]);
+	});
+
+	it("reads each side as the ledger stands where a pass held the lease, and says nothing came apart", async () => {
+		await unevenTurns();
+		const release = claimLease(dir, Date.now());
+
+		const shed = await shedAgreeing(UNDER_CAP, dir);
+		release?.();
+
+		expect(shed.settled).toEqual({ kind: "held" });
+		expect(shed.apart).toEqual([]);
+		expect(shed.old[0]).toEqual(shed.old[1]);
+		expect(shed.old[0]).toMatchObject({ tool_calls: 2, turns: 240 });
 	});
 
 	it("says each sum that came apart by a cent or a turn, and none closer", () => {

@@ -3,5 +3,5 @@
 	"where": "extensions/spend-workflow/shed.ts",
 	"number": 60,
 	"unit": "min",
-	"why": "How long a night's shedding, which nobody watches, goes on before it ends with the ledger as it was, unless its caller tells it its minutes. A shedding by hand has twenty, which is what the disk's owner gave a run somebody watches; at home one took under four minutes, and in a lab whose memory was held to 4 GiB it took 38. An hour lets a night's run finish on a machine whose memory is bound as the lab's was, and still ends one that hangs well inside a night."
+	"why": "How long a night's shedding, which nobody watches, goes on before it ends with the ledger as it was, unless its caller tells it its minutes. A shedding by hand has twenty, which is what the disk's owner gave a run somebody watches; at home one took under four minutes, and in a lab whose memory was held to 4 GiB it took 38. An hour lets a night's run finish on a machine whose memory is bound as the lab's was, and still ends a slow one well inside a night. It is asked between the run's steps, so one statement that hangs is ended by whatever started the run, not by this."
 }

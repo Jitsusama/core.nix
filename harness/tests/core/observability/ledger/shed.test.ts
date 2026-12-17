@@ -425,20 +425,30 @@ describe("a shedding into a new file", () => {
 
 	it("asks through its check of the new file, and once more before the ledger changes", async () => {
 		await store.recordCalls([callAged("old", 40), callAged("young", 1)]);
-		let asks = 0;
+		const indexes = async (at: string): Promise<number> =>
+			(
+				await readRows<{ made: number }>(
+					at,
+					"SELECT COUNT(*) AS made FROM sqlite_schema WHERE type = 'index' AND sql IS NOT NULL",
+				)
+			)[0]?.made ?? 0;
+		const every = await indexes(path);
+		const made: number[] = [];
 		await shedLedger(path, {
 			now: NOON,
-			pause: () => {
-				asks += 1;
+			pause: async () => {
+				made.push(await indexes(`${path}.shed`));
 				return undefined;
 			},
 			ahead: () => "Asked what is ahead.",
 		});
-		const last = asks;
+		const last = made.length;
 		let asked = 0;
 
-		// The last three asks come after the last index: two within the
-		// check and one after it, each able to end the run.
+		// Four asks find every index made: the one after the last index,
+		// two within the check and one after it.
+		expect(made.filter((count) => count === every).length).toBe(4);
+		// The last three, which the check brought, can each end the run.
 		for (const at of [last - 2, last - 1, last]) {
 			asked = 0;
 			const shed = await shedLedger(path, {

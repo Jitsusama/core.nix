@@ -3,5 +3,5 @@
 	"where": "extensions/spend-workflow/shed.ts",
 	"number": 20,
 	"unit": "h",
-	"why": "How long after a night's shedding was begun the next may begin. The disk's owner ruled one try a night: a try that ends early has written up to its cap for nothing, and a second the same night would write as much again. Twenty hours rather than twenty-four, so a timer that fires a little earlier the next night still finds its try, and one that fires several times in a night finds only the first."
+	"why": "How long after a night's shedding was begun the next may begin. The disk's owner ruled one try a night: a try that ends early has written up to its cap for nothing, and a second the same night would write as much again. Twenty hours rather than twenty-four, so a timer that fires a little earlier the next night still finds its try, and one that fires several times in a night finds only the first. Each try in a row that began and left the ledger as it was doubles it, to 32 times at the most, since what ended one may end the next the same way."
 }

@@ -426,6 +426,16 @@ describe("the ledger's shedding, settled", () => {
 		).toBe(false);
 	});
 
+	it("counts as room what a killed run left beside the ledger, which the run removes first", async () => {
+		await aged();
+		writeFileSync(join(dir, "ledger.db.shed"), Buffer.alloc(8192));
+
+		const settled = await run({ room: () => 0 });
+
+		if (settled.kind !== "refused") throw new Error(settled.kind);
+		expect(settled.why).toMatch(/free beside the ledger, and 8192 are\.$/);
+	});
+
 	it("says when the ledger keeps more than its bound once shed", async () => {
 		await aged();
 
@@ -447,22 +457,53 @@ describe("the ledger's shedding, settled", () => {
 const weighed = (): number =>
 	Number(String(record().paused).match(/drives to (\d+) bytes/)?.[1]);
 
+/**
+ * A machine's count of what its drives wrote: nothing as the run
+ * begins, `building` while the new file stands beside the ledger and
+ * `after` once it is in the ledger's place.
+ */
+function drivesBy(
+	building: number,
+	after: number | undefined,
+): () => number | undefined {
+	let began = false;
+	return () => {
+		if (!began) {
+			began = true;
+			return 0;
+		}
+		return existsSync(join(dir, "ledger.db.shed")) ? building : after;
+	};
+}
+
 describe("what putting the new file in is weighed at", () => {
 	it("says in its record what the drives wrote for the file it put in, and keeps it beside the ledger", async () => {
 		await aged();
-		let asked = 0;
 
-		// Nothing written until the last ask before the ledger changes,
-		// then 700 bytes by the time the run reads its drives again.
-		await run({ drivesWrote: () => (asked++ < 1 ? 0 : 700) });
+		// 300 bytes written by the last ask before the ledger changes,
+		// and 1000 by the time the run reads its drives again.
+		await run({ drivesWrote: drivesBy(300, 1000) });
 
 		const putIn = record().putIn as { file: number; drives: number };
 		expect(putIn.file).toBeGreaterThan(8192);
-		expect(putIn.drives).toBeLessThanOrEqual(700);
+		expect(putIn.drives).toBe(700);
 		expect(JSON.parse(readFileSync(join(dir, PUT_IN_NAME), "utf8"))).toEqual({
 			at: new Date(NOON).toISOString(),
 			...putIn,
 		});
+	});
+
+	it("keeps no figure where the drives could not be read once the file was in", async () => {
+		await aged();
+
+		await run({ drivesWrote: drivesBy(300, undefined) });
+
+		expect(record()).toMatchObject({ whole: true, drives: { wrote: 300 } });
+		expect(record()).not.toHaveProperty("putIn");
+		expect(
+			existsSync(join(dir, PUT_IN_NAME)),
+			"no figure is kept for the next run to weigh by",
+		).toBe(false);
 	});
 
 	it("weighs it at what this machine's last one took, where one was kept", async () => {

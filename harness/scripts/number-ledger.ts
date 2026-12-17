@@ -64,9 +64,10 @@ export function numberArguments(args: readonly string[]):
 			back?: true;
 	  })
 	| { stray: string } {
+	// A change of shape is never a night's run: it is run by hand.
+	if (args.includes("--night")) return { stray: "--night" };
 	const back = args.includes("--back");
 	const asked = shedArguments(args.filter((arg) => arg !== "--back"));
-	// A change of shape is never a night's run: it is run by hand.
 	if ("night" in asked) return { stray: "--night" };
 	return "stray" in asked || !back ? asked : { ...asked, back: true };
 }

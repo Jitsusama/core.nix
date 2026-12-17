@@ -28,7 +28,7 @@
  * one record beside the ledger.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
@@ -75,7 +75,7 @@ interface PutIn {
  * for putting it in: what the last one in `dir` took, where one was
  * kept, and never less than the log and the file.
  */
-function putInTimes(dir: string): number {
+export function putInTimes(dir: string): number {
 	try {
 		const kept: Partial<PutIn> = JSON.parse(
 			readFileSync(join(dir, PUT_IN_NAME), "utf8"),
@@ -194,6 +194,8 @@ export interface AnewKind<T extends Ran, R> {
 	readonly noun: string;
 	/** What the ledger is once it ran: "shed". */
 	readonly done: string;
+	/** What its new file's name adds to the ledger's: ".shed". */
+	readonly suffix: string;
 	/** How many times what the ledger keeps the new file may come to; once unless said. */
 	readonly grows?: number;
 	readonly run: (ledger: string, now: number, asks: Asks) => Promise<T>;
@@ -211,6 +213,16 @@ function wroteSoFar(): number | undefined {
 	} catch {
 		// Not a machine that counts it.
 		return undefined;
+	}
+}
+
+/** The bytes of the file at `path`; none where none stands. */
+function leftBytes(path: string): number {
+	try {
+		return statSync(path).size;
+	} catch {
+		// No run left one.
+		return 0;
 	}
 }
 
@@ -304,7 +316,9 @@ export async function settleAnew<T extends Ran, R>(
 
 	const keptBefore = await keptBytes(dir);
 	const needed = 3 * (kind.grows ?? 1) * keptBefore + SHRINK_SPARE_BYTES;
-	const had = (deps.room ?? freeBeside)(dir);
+	// A new file a killed run left is removed before this one writes
+	// its own, so its bytes are room.
+	const had = (deps.room ?? freeBeside)(dir) + leftBytes(ledger + kind.suffix);
 	if (had < needed) {
 		return refused(
 			`A ${kind.noun} needs ${needed} bytes free beside the ledger, and ${had} are.`,
@@ -388,10 +402,14 @@ export async function settleAnew<T extends Ran, R>(
 		const wroteAfter = wroteSoFar();
 		const bound = deps.boundBytes ?? BOUND_BYTES;
 		const stops = deps.stops?.();
-		const drivesAfter = took() ?? drivesTook;
+		const readAfter = took();
+		const drivesAfter = readAfter ?? drivesTook;
+		// No figure where the drives could not be read once the file was
+		// in: one reckoned from the last read would say it took nothing,
+		// and the next run would be weighed by that.
 		const putIn: PutIn | undefined =
-			whole && putting !== undefined
-				? { file: putting.file, drives: drivesAfter - putting.from }
+			whole && putting !== undefined && readAfter !== undefined
+				? { file: putting.file, drives: readAfter - putting.from }
 				: undefined;
 		const at = new Date(now).toISOString();
 		const record: R & TermsRecord = {

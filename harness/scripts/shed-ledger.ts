@@ -34,13 +34,16 @@
  * `--night` is the run nobody watches, as a machine's timer starts
  * it: `node scripts/shed-ledger.ts --night [--minutes N] [--dir
  * FOLDER]`. It takes no cap and reads no sums. It begins only where
- * no try was begun in the twenty hours before, no keeper's pass is
- * due, and the shedding is reckoned to give back 4 GiB or more; its
- * cap is five and a half times what the ledger is reckoned to keep
- * and 6 GB beside, and it may take an hour unless told. It prints
- * what it reckoned and what it did, and ends 0 where it shed the
- * ledger or rightly began nothing, 3 where it began and the ledger
- * is as it was.
+ * no try was begun in the twenty hours before, or twice as long for
+ * each try in a row that left the ledger as it was, the shedding is
+ * reckoned to give back 4 GiB or more, and its writes are reckoned to
+ * fit its cap, which is five and a half times what the ledger is
+ * reckoned to keep and 6 GB beside; it may take an hour unless told.
+ * It prints what it reckoned and what it did, and ends 0 where it
+ * shed the ledger or rightly began nothing, which a pass holding the
+ * lease is, 3 where it was refused or began and the ledger is as it
+ * was, and 1 where it threw, which says nothing of the ledger: its
+ * record does.
  */
 
 import { existsSync } from "node:fs";
@@ -214,7 +217,8 @@ interface Read {
  * side is read with the keepers' lease held, so no pass writes the
  * ledger between a read and the shedding: a pass in either gap made
  * sums differ though nothing was lost. Where the run never held the
- * lease, each side is read as the ledger stands once it ended.
+ * lease, since it was refused, a pass held it or no ledger stands,
+ * both sides are one read of the ledger as it stands once it ended.
  */
 export async function shedAgreeing(
 	asked: Parameters<typeof shedHere>[0],
@@ -256,10 +260,15 @@ const shedWhole = (settled: ShedSettled): boolean =>
 
 /**
  * What a night's run ends with: 0 where it shed the ledger or rightly
- * began nothing, 3 where it began and the ledger is as it was.
+ * began nothing, as where a pass held the lease and the next firing
+ * tries again; 3 where it was refused or began and the ledger is as
+ * it was.
  */
 export function nightEndsWith(settled: NightSettled): 0 | 3 {
-	return settled.kind === "ran" && !shedWhole(settled.settled) ? 3 : 0;
+	if (settled.kind !== "ran") return 0;
+	const { kind } = settled.settled;
+	if (kind === "held" || kind === "none") return 0;
+	return shedWhole(settled.settled) ? 0 : 3;
 }
 
 async function main(): Promise<void> {

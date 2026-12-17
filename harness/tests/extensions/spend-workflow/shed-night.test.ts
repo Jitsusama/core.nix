@@ -1,13 +1,16 @@
 /**
  * The night's shedding, which nobody watches: begun only where the
- * ledger would give back enough to be worth its writes, under a cap
- * reckoned from what it would keep, once a night, and never while a
- * keeper's pass is due.
+ * ledger would give back enough to be worth its writes and the run is
+ * reckoned to fit its cap, under a cap reckoned from what it would
+ * keep, once a night, and after a try that left the ledger as it was
+ * only once twice as long has passed.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { PUT_IN_NAME } from "../../../extensions/spend-workflow/anew.ts";
+import { claimLease } from "../../../extensions/spend-workflow/keeper.ts";
 import {
 	NIGHT_NAME,
 	SHED_NAME,
@@ -53,17 +56,27 @@ async function held(): Promise<string[]> {
 	}
 }
 
+/** What the night's note beside the ledger says. */
+const noted = (): Record<string, unknown> =>
+	JSON.parse(readFileSync(join(dir, NIGHT_NAME), "utf8"));
+
+/** The moment `hours` after noon, as a note says it. */
+const hoursOn = (hours: number): string =>
+	new Date(NOON + hours * HOUR_MS).toISOString();
+
 /** What three old calls and one old turn give back by the first shape's weights. */
 const ROWS_GIVE = 3 * 462 + 651;
 
-/** A night's run just after a pass, on a roomy disk whose drives write nothing else. */
-const night = (over: Parameters<typeof settleNight>[1] = {}) =>
+/** A stop of the machine's that ends a run with the ledger as it was. */
+const STOPPED = { pause: () => "The machine went to its battery." };
+
+/** A night's run on a roomy disk whose drives write nothing else, `hours` after noon. */
+const night = (over: Parameters<typeof settleNight>[1] = {}, hours = 0) =>
 	settleNight(dir, {
-		now: () => NOON,
+		now: () => NOON + hours * HOUR_MS,
 		room: () => 1024 ** 4,
 		drivesWrote: () => 0,
 		drivesNamed: () => ["kestrel0"],
-		passIsDue: () => false,
 		worthBytes: 1,
 		...over,
 	});
@@ -108,51 +121,121 @@ describe("the night's shedding", () => {
 		);
 		expect(record.drives.cap).toBe(settled.capBytes);
 		expect(await held()).toEqual(["young"]);
-		expect(JSON.parse(readFileSync(join(dir, NIGHT_NAME), "utf8"))).toEqual({
-			at: new Date(NOON).toISOString(),
+		expect(noted()).toEqual({
+			at: hoursOn(0),
 			gives: settled.gives,
 			capBytes: settled.capBytes,
+			failed: 0,
 		});
 	});
 
-	it("tries once a night, whatever the try came to", async () => {
+	it("begins nothing where putting the new file in, at what this machine's last took, would pass its cap", async () => {
 		await aged();
-		const first = await night({
-			pause: () => "The machine went to its battery.",
+		writeFileSync(
+			join(dir, PUT_IN_NAME),
+			JSON.stringify({ at: hoursOn(-24), file: 1, drives: 1e13 }),
+		);
+
+		const settled = await night();
+
+		if (settled.kind !== "over") throw new Error(settled.kind);
+		expect(settled.needs).toBeGreaterThan(settled.capBytes);
+		expect(settled.capBytes).toBeGreaterThan(6_000_000_000);
+		expect(existsSync(join(dir, NIGHT_NAME)), "no try is noted").toBe(false);
+		expect(existsSync(join(dir, SHED_NAME)), "no record is left").toBe(false);
+		expect((await held()).length).toBe(4);
+	});
+
+	it("spends no try where a pass held the lease, and one a night where it shed", async () => {
+		await aged();
+		const release = claimLease(dir, Date.now());
+		const first = await night();
+		release?.();
+		expect(first).toMatchObject({ kind: "ran", settled: { kind: "held" } });
+		expect(existsSync(join(dir, NIGHT_NAME)), "no try is noted").toBe(false);
+
+		const anHourOn = await night({}, 1);
+		const sameNight = await night({}, 20);
+		const nextNight = await night({}, 22);
+
+		expect(anHourOn).toMatchObject({
+			kind: "ran",
+			settled: { record: { whole: true } },
 		});
+		expect(sameNight).toEqual({ kind: "tried", at: hoursOn(1), failed: 0 });
+		expect(nextNight.kind, "the wait is over, with nothing old left").toBe(
+			"small",
+		);
+	});
+
+	it("puts the note back as it stood where the run was refused", async () => {
+		await aged();
+		await night(STOPPED);
+		const stood = readFileSync(join(dir, NIGHT_NAME), "utf8");
+
+		const refused = await night({ room: () => 0 }, 41);
+
+		expect(refused).toMatchObject({
+			kind: "ran",
+			settled: { kind: "refused" },
+		});
+		expect(readFileSync(join(dir, NIGHT_NAME), "utf8")).toBe(stood);
+	});
+
+	it("waits twice as long after each try that began and left the ledger as it was", async () => {
+		await aged();
+		const first = await night(STOPPED);
 		expect(first).toMatchObject({
 			kind: "ran",
 			settled: { record: { whole: false } },
 		});
 
-		const again = await night({ now: () => NOON + 19 * HOUR_MS });
-		const nextNight = await night({ now: () => NOON + 21 * HOUR_MS });
+		const nextNight = await night({}, 39);
+		const second = await night(STOPPED, 41);
+		const fourNightsOn = await night({}, 41 + 79);
+		const third = await night({}, 41 + 81);
 
-		expect(again).toEqual({ kind: "tried", at: new Date(NOON).toISOString() });
-		expect(nextNight.kind).toBe("ran");
+		expect(nextNight).toEqual({ kind: "tried", at: hoursOn(0), failed: 1 });
+		expect(second.kind).toBe("ran");
+		expect(fourNightsOn).toEqual({
+			kind: "tried",
+			at: hoursOn(41),
+			failed: 2,
+		});
+		expect(third).toMatchObject({
+			kind: "ran",
+			settled: { record: { whole: true } },
+		});
+		expect(noted()).toMatchObject({ at: hoursOn(41 + 81), failed: 0 });
 	});
 
-	it("waits where a keeper's pass is due, and spends no try", async () => {
+	it("counts a try as one that failed from before it begins, so a run killed says so", async () => {
 		await aged();
+		let during: Record<string, unknown> = {};
 
-		const settled = await night({ passIsDue: () => true });
-
-		expect(settled).toEqual({ kind: "due" });
-		expect(existsSync(join(dir, NIGHT_NAME)), "no try is noted").toBe(false);
-		expect((await held()).length).toBe(4);
-	});
-
-	it("holds a pass due by the stamp beside the ledger unless told otherwise", async () => {
-		await aged();
-
-		// No pass has stamped this folder, so one is due.
-		const settled = await settleNight(dir, {
-			now: () => NOON,
-			room: () => 1024 ** 4,
-			drivesWrote: () => 0,
-			worthBytes: 1,
+		await night({
+			pause: () => {
+				during = noted();
+				return undefined;
+			},
 		});
 
-		expect(settled).toEqual({ kind: "due" });
+		expect(during).toMatchObject({ at: hoursOn(0), failed: 1 });
+		expect(noted()).toMatchObject({ at: hoursOn(0), failed: 0 });
+	});
+
+	it("is held off by no note from a time still to come", async () => {
+		await aged();
+		writeFileSync(
+			join(dir, NIGHT_NAME),
+			JSON.stringify({ at: hoursOn(30 * 24), failed: 3 }),
+		);
+
+		const settled = await night();
+
+		expect(settled).toMatchObject({
+			kind: "ran",
+			settled: { record: { whole: true } },
+		});
 	});
 });
