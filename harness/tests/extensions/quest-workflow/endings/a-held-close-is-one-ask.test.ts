@@ -15,6 +15,15 @@
  * it; and a line they type that is no yes is kept as their answer,
  * as Keep It Open on the row is: the same call raises no row, and
  * its refusal says they wrote and that the hypha stays open.
+ *
+ * A kept answer is not the end of it, by a ruling of that night:
+ * their typing stops nothing, and nothing of theirs closes without
+ * their say. So the refusal has the session tell them a yes as
+ * their next line closes it, and that line, where a plain yes,
+ * takes the close with no row. And a close called again inside a
+ * run a line of theirs began puts the row back as it was, with no
+ * bell, for their press. Each such line of theirs is written whole
+ * in the hypha's Journey, for the hour's count.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,10 +31,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { answerWanted } from "../../../../lib/guardian/wanted.ts";
+import {
+	answerWanted,
+	theirRunEnded,
+} from "../../../../lib/guardian/wanted.ts";
 import { forgetNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
-import { succeeded } from "../_helpers.ts";
+import { journeyOf, succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
 /** What a verb answered, as a refusal says it: nothing where it went. */
@@ -59,10 +71,19 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
+/** What the refusal that arms their next line adds, at its end. */
+const YES_NEXT =
+	" Tell them in one plain line that it stays open and that a yes as their next line here closes it. If their next line says yes, make this same call again: that yes is their word for it.";
+
+/** What a retire is told once its row is back for their press. */
+const BACK =
+	'The person wrote in this session, so the row that held this is back in their launcher as it was, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "Regress It" retires the hypha Calm Water and "Keep It Open" leaves it open. Don\'t ask them to type anything, and don\'t retire it again: you are told their answer at once.';
+
 /**
  * A hypha of the person's, made and loaded in a session with a
  * window of theirs: its closes, the line they type there, a yes or
- * not, and the plan it is given, whose work is a line an item.
+ * not, after which the run it began ends unless it is said to go
+ * on, and the plan it is given, whose work is a line an item.
  */
 const hypha = async () => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
@@ -75,8 +96,11 @@ const hypha = async () => {
 	const id = state.questId ?? "";
 	const retires = (reason = WHY) => act({ action: "retire", id, reason });
 	const concludes = (reason = WHY) => act({ action: "conclude", id, reason });
-	const types = (text: string, yes = false) =>
+	const types = (text: string, yes = false, runGoesOn = false) => {
 		answerWanted(ctx, yes, { text, at: Date.now() }, true);
+		if (!runGoesOn) theirRunEnded(ctx);
+	};
+	const journey = () => journeyOf(state.questDir ?? "");
 	const plans = async (...items: string[]) => {
 		await act({ action: "think", kind: "plan", note: "scope" });
 		await act({ action: "draft", title: "The plan" });
@@ -86,7 +110,17 @@ const hypha = async () => {
 		write(...items);
 		return write;
 	};
-	return { state, retires, concludes, types, plans, row, picks, startsAgain };
+	return {
+		state,
+		retires,
+		concludes,
+		types,
+		plans,
+		row,
+		picks,
+		startsAgain,
+		journey,
+	};
 };
 
 describe("a close held on a row, tried again while the row stands", () => {
@@ -206,7 +240,7 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 		expect(row(), "a row rose over their line").toBeUndefined();
 	});
 
-	it("is not taken by a yes they type after it: that yes answers nothing that waits", async () => {
+	it("is not taken by a yes they type before its session was refused and told them: that yes answers nothing that waits", async () => {
 		const { state, retires, types } = await hypha();
 		await retires();
 
@@ -243,6 +277,125 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 			"Keep It Open",
 		]);
 		expect(state.questStatus).toBe("active");
+	});
+});
+
+describe("a close they left, once its session was refused and told them so", () => {
+	it("goes on by the same call where their very next line is a yes: no row, and both lines in its Journey", async () => {
+		const { state, retires, types, row, journey } = await hypha();
+		await retires();
+		types("what do you want me for?");
+
+		const held = refusal(await retires());
+		types("yes", true);
+
+		expect(held).toContain(THEY_WROTE);
+		expect(held.endsWith(YES_NEXT), "it was not told of their next line").toBe(
+			true,
+		);
+		expect(row(), "a row rose").toBeUndefined();
+		expect(journey()).toContain("Typed, not a yes: what do you want me for?");
+		expect(await retires()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("retired");
+		expect(journey()).toContain("Closed on his typed yes: yes");
+	});
+
+	it("is spent by any other next line: a yes after that takes nothing, and no refusal promises one", async () => {
+		const { state, retires, types } = await hypha();
+		await retires();
+		types("what do you want me for?");
+		await retires();
+
+		types("let me think");
+		types("yes", true);
+		const held = refusal(await retires());
+
+		expect(held).toContain(THEY_WROTE);
+		expect(held, "a yes was promised again").not.toContain(
+			"a yes as their next line",
+		);
+		expect(state.questStatus).toBe("active");
+	});
+
+	it("goes on the same way after Keep It Open on its row", async () => {
+		const { state, retires, types, picks } = await hypha();
+		await retires();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+
+		const held = refusal(await retires());
+		types("do it", true);
+
+		expect(held).toContain('The person answered "Keep It Open" on the row');
+		expect(held.endsWith(YES_NEXT)).toBe(true);
+		expect(await retires()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("retired");
+	});
+});
+
+describe("a close they left by a line, called again inside the run that line began", () => {
+	it("is back on its row as it was, its start and its count with it, and its session is told it is for their press", async () => {
+		const { state, retires, types, row, journey } = await hypha();
+		await retires();
+		const was = row();
+
+		types("what do you want me for?", false, true);
+		expect(row(), "their line left the row standing").toBeUndefined();
+		const held = refusal(await retires("nobody wants it now"));
+
+		expect(row(), "its start, its words or its count moved").toEqual(was);
+		expect(held).toContain(BACK);
+		expect(journey()).toContain(
+			"Back for his press after his line: what do you want me for?",
+		);
+		expect(state.questStatus).toBe("active");
+	});
+
+	it("is theirs by a press of the row that came back", async () => {
+		const { state, retires, types, picks } = await hypha();
+		await retires();
+		types("you clear it", false, true);
+		await retires();
+
+		expect(picks("Regress It"), "the pick was taken").toBe(true);
+
+		expect(await retires()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("retired");
+	});
+
+	it("is theirs by a yes as their next line, as a row that stands is", async () => {
+		const { state, retires, types, row } = await hypha();
+		await retires();
+		types("what do you want me for?", false, true);
+		await retires();
+
+		types("yes", true);
+
+		expect(row(), "a row stood for an act taken").toBeUndefined();
+		expect(await retires()).toMatchObject({ ok: true });
+		expect(state.questStatus).toBe("retired");
+	});
+
+	it("stays down where the call comes in a run no line of theirs began", async () => {
+		const { retires, types, row } = await hypha();
+		await retires();
+		types("what do you want me for?");
+
+		const held = refusal(await retires());
+
+		expect(row(), "a row rose in a run not theirs").toBeUndefined();
+		expect(held).not.toContain("is back in their launcher");
+	});
+
+	it("stays answered where they pressed Keep It Open: no row comes back for a line after", async () => {
+		const { retires, types, row, picks } = await hypha();
+		await retires();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+
+		types("carry on with the rest", false, true);
+		const held = refusal(await retires());
+
+		expect(row(), "an answered row came back").toBeUndefined();
+		expect(held).toContain('The person answered "Keep It Open" on the row');
 	});
 });
 
