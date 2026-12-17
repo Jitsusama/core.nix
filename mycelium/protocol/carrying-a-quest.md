@@ -2585,7 +2585,11 @@ record, before the machine beside is asked anything. And the machine
 beside, asked first as below, takes it: on the leaving machine's word
 it lets a session only of a quest it holds nothing of, 32 such quests
 of one machine and 64 of all, and none a person took back from that
-machine there (A Link). Its no reads as any other of its refusals, so
+machine there (A Link). A place among those frees with no person's
+command: as the machine that made the two says the leaving machine
+was given the quest, and once none of the quest is held there and six
+hours have passed since it came. Its no reads as any other of its
+refusals, so
 the leaving machine learns nothing of what it holds. The node's log
 says of a carry so asked `, on MACHINE's own word`. The quest's
 record crosses with a session so carried, over the same link and
