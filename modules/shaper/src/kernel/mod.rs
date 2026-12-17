@@ -6,6 +6,7 @@
 //! shape the program printed with `-j`, so what reads it (src/qdisc.rs,
 //! src/held.rs, src/cost.rs, src/pin.rs, src/classes/agents.rs) reads it
 //! as before, and a read that fails says so as the program would have.
+//! The routes, rules and addresses it follows are read so too (`routes.rs`).
 
 use std::ffi::CString;
 use std::io;
@@ -13,6 +14,9 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde_json::{Map, Value, json};
+
+mod routes;
+pub use routes::{V4, V6, addresses, defaults, in_table, rules};
 
 /// A netlink message's header, `struct nlmsghdr`, in bytes.
 const HEADER: usize = 16;
