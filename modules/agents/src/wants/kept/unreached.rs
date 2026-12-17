@@ -23,12 +23,19 @@
 //! No yes is taken on like words: a gate's sum is of what it shows
 //! and offers, never of the act it gates, so a gate in the same
 //! words raised afresh is asked of him again (VV0WMB, 2026-12-17).
+//!
+//! A yes let go is said never given only where that is known. The
+//! node taking a handing says it took it for a session under the
+//! address, never which session read it: where it took one as
+//! another session began, the yes stands owed that session and,
+//! let go, is said as one that may have gone (`Stood::may_have_gone`;
+//! DM2UB0, 2026-12-17).
 
 use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::{BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, quoted, raised};
+use super::{BACK_FOR_MS, Kept, Reach, Stood, capitals, let_go, quoted, raised};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -46,6 +53,28 @@ pub(super) const BEGUN: &str =
 /// As `BEGUN`, that session asking him something else.
 pub(super) const BEGUN_ELSE: &str =
     "another session began under its address and asks something else";
+
+/// As `BEGUN`, of a yes the node took as that session began: it
+/// may have gone to the one that asked, or to that one.
+pub(super) const TOOK_BEGUN: &str = "the node took it as another session began under its \
+    address, which raises that gate no more";
+
+/// As `TOOK_BEGUN`, that session asking him something else.
+pub(super) const TOOK_BEGUN_ELSE: &str =
+    "the node took it as another session began under its address, which asks something else";
+
+/// Whether the node said it took his answer kept, which is owed
+/// again since: never, or as its yes waited on another session begun
+/// under its address (`Stood::took_as_begun`). Kept in memory alone,
+/// as who asked is, and for the ask as it was last made (`said_by`):
+/// a gate said again at the raising his row showed was answered by
+/// nobody, a session that reads a yes raising it no more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum Went {
+    #[default]
+    Never,
+    AsBegan,
+}
 
 /// How a yes kept for reach ended: its session raises the gate under
 /// another id, or another raising, than the one his row showed him.
@@ -82,19 +111,34 @@ impl Stood {
     /// The journal's line as that yes is let go at `now_ms`, `how`
     /// saying what its session does now: whose it was, the gate's
     /// kind and since when it stood, and how long the yes was kept.
+    /// It says never given only of one that never went.
     pub(super) fn yes_let_go(&self, how: &str, now_ms: i64) -> String {
         let at = self
             .answer
             .as_ref()
             .and_then(|answer| answer["at"].as_i64());
         let kept = at.map_or(0, |at| now_ms - at) / 1_000;
+        let went = if self.may_have_gone() {
+            "and may have gone"
+        } else {
+            "never given"
+        };
         format!(
             "agents: the person's yes kept for {} while its machine was out of reach is let \
-             go, never given: {how}. It was to what it asked (approval) at {}, and was kept \
+             go, {went}: {how}. It was to what it asked (approval) at {}, and was kept \
              {kept} s",
             self.address,
             quoted(self.record["since"].as_str().unwrap_or(""))
         )
+    }
+
+    /// Whether that yes, let go now, may have gone to a session all
+    /// the same: the node said it took it, and nothing says the
+    /// session it took it for read it. What says a yes was never
+    /// given, the journal's line or a record made of it, asks this
+    /// first.
+    pub(super) fn may_have_gone(&self) -> bool {
+        self.askers.2 != Went::Never
     }
 
     /// How that yes stands at `now_ms`, its address heard and asking
@@ -114,6 +158,7 @@ impl Stood {
                 self.unheard = true;
                 return None;
             }
+            Some(_) if self.askers.2 == Went::AsBegan => TOOK_BEGUN,
             Some(_) => BEGUN,
             None => NO_MORE,
         };
@@ -131,29 +176,39 @@ impl Stood {
     }
 
     /// Starts the wait of that yes at `now_ms`, where none goes:
-    /// another session began under its address. A handing made for
-    /// the session that ended is no more heard of, since what the
-    /// node says of it is none of the new one's, and the yes is due
-    /// the gate that one raises at once.
+    /// another session began under its address. A handing with the
+    /// node then is heard out (`took_as_begun`), since the node may
+    /// yet take it for either session.
     fn awaits_another(&mut self, now_ms: i64) -> bool {
         if self.waits_another().is_some() {
             return false;
         }
         self.askers.1 = Some(now_ms);
         self.back_at = Some(now_ms);
-        self.tried_at = None;
-        self.out = Out::No;
         true
+    }
+
+    /// Takes that the node took his answer handed it, and gives
+    /// whether that leaves it owed: a yes that waits on another
+    /// session begun under its address is owed that one still, the
+    /// one that asked having perhaps ended with it, and is marked
+    /// as one the node took. Any other is taken, and owed no more.
+    pub(super) fn took_as_begun(&mut self) -> bool {
+        let waits = self.waits_another().is_some();
+        if waits {
+            self.askers.2 = Went::AsBegan;
+        }
+        waits
     }
 
     /// The journal's line as that yes is let go at `now_ms`, its
     /// address asking him something else: by its session, or by
     /// another that began under its address.
     pub(super) fn yes_asked_else(&self, now_ms: i64) -> String {
-        let how = if self.waits_another().is_some() {
-            BEGUN_ELSE
-        } else {
-            ELSE
+        let how = match self.waits_another() {
+            Some(_) if self.askers.2 == Went::AsBegan => TOOK_BEGUN_ELSE,
+            Some(_) => BEGUN_ELSE,
+            None => ELSE,
         };
         self.yes_let_go(how, now_ms) + &self.unborne()
     }

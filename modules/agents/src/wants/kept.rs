@@ -259,11 +259,12 @@ struct Stood {
 /// The sessions known to have asked an ask kept, and when another
 /// than they was found under its address and the person's yes kept
 /// for reach set to wait on that one (kept/unreached.rs's
-/// `awaits_another`, its one writer). Held in memory alone, so it
-/// is no part of whether two asks kept are the same: one read from
-/// the file is the one that was written.
+/// `awaits_another`, its one writer), and whether the node said it
+/// took that yes, owed again since (`unreached::Went`). Held in
+/// memory alone, so it is no part of whether two asks kept are the
+/// same: one read from the file is the one that was written.
 #[derive(Clone, Debug, Default)]
-struct Askers(Vec<String>, Option<i64>);
+struct Askers(Vec<String>, Option<i64>, unreached::Went);
 
 impl PartialEq for Askers {
     fn eq(&self, _: &Self) -> bool {
@@ -1436,7 +1437,7 @@ impl Kept {
         let address = capitals(address);
         let made = |one: &&mut Stood| one.address == address && !one.unheard;
         for one in self.asks.iter_mut().filter(made) {
-            one.askers = Askers(keys.to_vec(), None);
+            one.askers = Askers(keys.to_vec(), None, unreached::Went::Never);
         }
     }
 
@@ -1611,7 +1612,9 @@ impl Kept {
         let tried = one.tried_at.unwrap_or(0);
         let (ends, why) = match gave {
             Gave::Took => {
-                one.taken = true;
+                // Taken as another session began under its address, a
+                // yes kept for reach is owed that session still.
+                one.taken = !one.took_as_begun();
                 one.tried_at = None;
                 one.missed = false;
                 one.handing.settled();
@@ -1736,7 +1739,9 @@ impl Stood {
             return woke.or(again).or_else(|| self.owed().then_some(now_ms));
         }
         let back = self.back_at? + BACK_FOR_MS;
-        let again = self.tried_at.filter(|_| self.owed());
+        // A yes to a gate never goes as words, so a handing of it the
+        // node missed puts off nothing that is due.
+        let again = self.tried_at.filter(|_| self.owed() && self.wordable());
         Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }
@@ -2265,7 +2270,7 @@ mod tests {
         // As read from the file, no session is known to have asked.
         let unasked = kept.taken_back("skiff", &word);
         for one in &mut kept.asks {
-            one.askers = Askers(vec!["session:a".to_owned()], None);
+            one.askers = Askers(vec!["session:a".to_owned()], None, unreached::Went::Never);
         }
         let lines = kept.taken_back("skiff", &word);
         let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);
