@@ -31,6 +31,8 @@ export interface StandingAsk {
 	readonly title: string;
 	/** The guard that asks, where one does. */
 	readonly guard?: string;
+	/** When it was asked, in ms: the start its row shows the person. */
+	readonly since: number;
 }
 
 /** A panel standing, and what takes it down for its session. */
@@ -95,7 +97,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 	// Read here, as the list is its session's: a taking back runs later.
 	const all = stood();
 	const self: Stood = {
-		ask: { title: asked.title ?? UNTITLED },
+		ask: { title: asked.title ?? UNTITLED, since: Date.now() },
 		takeBack: () => takeBack("withdrawn"),
 	};
 	// A question is no approval, and is its asker's to take back.

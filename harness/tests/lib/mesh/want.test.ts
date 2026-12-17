@@ -142,6 +142,21 @@ describe("a want", () => {
 		expect(read(""), "empty").toBeUndefined();
 	});
 
+	// A reader says on the row that it changed, by this and nothing else.
+	it("reads when what of theirs a changed question came after, only on a question and only as a time", () => {
+		const since = "2026-12-17T21:23:28Z";
+		const NAME = "changedAfterPersonsWord";
+		const read = (kind: string, came: unknown) =>
+			wantFrom({ kind, since, said: "Which?", [NAME]: came });
+
+		expect(read("question", "2026-12-17T21:15:00Z")?.[NAME]).toBe(
+			"2026-12-17T21:15:00.000Z",
+		);
+		expect(read("question", "a while ago")).not.toHaveProperty(NAME);
+		expect(read("question", undefined)).not.toHaveProperty(NAME);
+		expect(read("blocked", "2026-12-17T21:15:00Z")).not.toHaveProperty(NAME);
+	});
+
 	// A reader shows what is there and guesses nothing from the whole.
 	it("reads the parts that make its ask whole, one line each, and none where none is said", () => {
 		const since = "2026-10-22T08:00:00Z";

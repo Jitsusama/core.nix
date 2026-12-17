@@ -31,6 +31,8 @@ import { until } from "../../support/until.ts";
 import { declareApproval } from "./declared-approval.ts";
 
 const GUARD = "t-stopped";
+/** When a panel was asked: the clock's own, so any time at all. */
+const ASKED_AT = expect.any(Number);
 
 /** What the guard reported, newest last. */
 let reports: GuardReport[];
@@ -206,14 +208,14 @@ describe("a guard's panel its session takes back", () => {
 		const second = asked("Send mail to a@example.test");
 
 		expect(standingAsks()).toEqual([
-			{ title: "Send message to #ops", guard: GUARD },
-			{ title: "Send mail to a@example.test", guard: GUARD },
+			{ title: "Send message to #ops", guard: GUARD, since: ASKED_AT },
+			{ title: "Send mail to a@example.test", guard: GUARD, since: ASKED_AT },
 		]);
 
 		first.pick("approve");
 		await first.answer;
 		expect(standingAsks()).toEqual([
-			{ title: "Send mail to a@example.test", guard: GUARD },
+			{ title: "Send mail to a@example.test", guard: GUARD, since: ASKED_AT },
 		]);
 		second.pick("reject");
 		await second.answer;
@@ -225,7 +227,11 @@ describe("a guard's panel its session takes back", () => {
 
 		const taken = takeBackStanding("send message to #OPS");
 
-		expect(taken).toEqual({ title: "Send message to #ops", guard: GUARD });
+		expect(taken).toEqual({
+			title: "Send message to #ops",
+			guard: GUARD,
+			since: ASKED_AT,
+		});
 		expect(await panel.answer).toEqual({
 			takenBack: expect.stringContaining(
 				"this session took it back while its panel stood",
@@ -244,7 +250,7 @@ describe("a guard's panel its session takes back", () => {
 		expect(await second.answer).toHaveProperty("takenBack");
 		expect(first.closer?.signal.aborted, "the other still stands").toBe(false);
 		expect(standingAsks()).toEqual([
-			{ title: "Send message to #ops", guard: GUARD },
+			{ title: "Send message to #ops", guard: GUARD, since: ASKED_AT },
 		]);
 		first.pick("approve");
 		await first.answer;
