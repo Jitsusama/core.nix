@@ -591,18 +591,45 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		const want = closingAsk();
 		closingAsk("question", OTHER);
 
-		answered(one, want, { other: WORDS });
+		const receipt = answered(one, want, { other: WORDS });
 
 		expect(one.sent, "no turn started").toEqual([]);
 		expect(one.held).toMatchObject([
 			{ said: { customType: HELD_TALK }, how: { triggerTurn: false } },
 		]);
+		const content = (one.held[0]?.said as { content?: string })?.content ?? "";
+		expect(content).toContain("in a line that names no ask of yours");
+		expect(content.endsWith(`\n\n${WORDS}`), content).toBe(true);
+		expect(receipt[1]?.text).toBe(ANSWER_TAKEN);
 		expect(one.talked, "the pause stands").toEqual([]);
 	});
 
+	// A want can say no ask, with a line over the asks it has said: a
+	// pick then came for a question it no longer asks, and their words
+	// are theirs to the session all the same.
+	it("says a pick came for no ask where the want says none now, and hands their words on as asking nothing", () => {
+		const one = session();
+		remembering(one);
+		const want = closingAsk();
+		closingAsk("question", OTHER);
+		withSession(SESSION, () =>
+			sessionWants().raise("question", "Three questions, in its window", SINCE),
+		);
+
+		const receipt = answered(one, want, { value: "yes" });
+		answered(one, want, { other: WORDS });
+
+		expect(one.told, "the pick: gone, not waiting").toEqual([ANSWER_GONE]);
+		expect(receipt).toMatchObject([{ stage: "failed" }]);
+		expect(one.sent, "their words, handed over once").toHaveLength(1);
+		expect(one.sent[0]?.text).toContain(
+			"You ask them nothing that takes an answer now.",
+		);
+	});
+
 	it("gives a pick to no ask, says why on its talk and leaves the want as it was", () => {
-		const took = gates();
 		const heard = hearing();
+		const took = gates();
 		const stood = heard.length;
 		const one = session();
 
@@ -622,9 +649,9 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 	});
 
 	it("hands their words on from a gate that takes words too, and gives the gate none of them", () => {
-		const took = gates(true);
 		const one = session();
 		remembering(one);
+		const took = gates(true);
 
 		answered(one, GATE, { other: WORDS });
 
@@ -636,6 +663,7 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 	});
 
 	it("gives blank words to nothing, as a pick", () => {
+		hearing();
 		const took = gates(true);
 		const one = session();
 

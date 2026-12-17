@@ -221,14 +221,14 @@ describe("an answer naming no raising", () => {
 
 	/** Wants bound to a bus, and an ask that takes a yes or words. */
 	function asking() {
-		const { heard, wants } = bound();
+		const { bus, heard, wants } = bound();
 		const taken: [string, GivenAnswer][] = [];
 		const ask = (name: string) => ({
 			choices: [{ value: "yes", label: "Yes" }],
 			allowOther: true,
 			take: (given: GivenAnswer) => taken.push([name, given]),
 		});
-		return { heard, wants, taken, ask };
+		return { bus, heard, wants, taken, ask };
 	}
 
 	it("is taken as now by a want that has said one ask", () => {
@@ -313,6 +313,34 @@ describe("an answer naming no raising", () => {
 			"the one ask said under the id it was begun anew at",
 		).toBe(true);
 		expect(taken).toEqual([["back", yes]]);
+	});
+
+	// A question taken back and asked again within the hour is said
+	// from its old start, so under its old id: what the id said before
+	// its want ended, the person may still be answering.
+	it("counts what its id said before the want ended, where it is said again from its old start", () => {
+		const { wants, taken, ask } = asking();
+		const lowerFirst = wants.raise("approval", "Send it?", AT, ask("send"));
+		const lowerSecond = wants.raise("approval", "Drop it?", AT, ask("drop"));
+		lowerFirst();
+		lowerSecond();
+		wants.raise("approval", "Drop it?", AT, ask("again"));
+
+		expect(answerWant(id, yes, wants)).toBe("unnamed");
+		expect(taken).toEqual([]);
+	});
+
+	// Bound to no bus, a want says nothing: nobody read an ask raised
+	// then, so nobody's answer can be one to it.
+	it("counts no ask raised while bound to no bus, which nobody was shown", () => {
+		const { bus, wants, taken, ask } = asking();
+		wants.unbind(bus);
+		wants.raise("approval", "Send it?", AT, ask("send"));
+		wants.raise("approval", "Drop it?", AT, ask("drop"));
+		wants.bind(bus);
+
+		expect(answerWant(id, yes, wants), "the one ask a bus was said").toBe(true);
+		expect(taken).toEqual([["drop", yes]]);
 	});
 });
 

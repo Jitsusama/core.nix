@@ -15,7 +15,10 @@ import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
-import { PERSON_ANSWERED } from "../../../lib/internal/priority/typed.ts";
+import {
+	PERSON_ANSWERED,
+	PERSON_TALKED,
+} from "../../../lib/internal/priority/typed.ts";
 import { HELD_ASKS_DUE } from "../../../lib/internal/session/held-asks.ts";
 import {
 	forgetWants,
@@ -80,6 +83,7 @@ function sessionHolding(looks: string) {
 			},
 		},
 		paths: { looks },
+		wanting: new Map(),
 		pausing: {
 			act: () => undefined,
 			talked: () => undefined,
@@ -343,13 +347,14 @@ describe("an answer from away that names a look also said as a want", () => {
 describe("an answer from away that names the want a session's bus last said", () => {
 	/**
 	 * Hand the session an answer to the want `heard` last said standing:
-	 * his, or one `from` signed.
+	 * his, or one `from` signed, `named` for the ask it says or for none.
 	 */
 	function answeredWant(
 		one: ReturnType<typeof sessionHolding>,
 		heard: readonly WantEvent[],
 		given: GivenAnswer,
 		from = "joel",
+		named = true,
 	): void {
 		const standing = [...heard].reverse().find((want) => "since" in want);
 		const shown = standing && "since" in standing ? standing : undefined;
@@ -359,7 +364,7 @@ describe("an answer from away that names the want a session's bus last said", ()
 				act: "answer",
 				from,
 				want: wantId("approval", shown?.since ?? ""),
-				raised: shown?.ask?.raised,
+				raised: named ? shown?.ask?.raised : undefined,
 				given,
 				at: "2026-12-14T16:01:47.000Z",
 				file: "f",
@@ -475,6 +480,21 @@ describe("an answer from away that names the want a session's bus last said", ()
 		answeredWant(one, heard, { value: "Keep It" });
 
 		expect(one.emitted).toEqual([PERSON_ANSWERED]);
+	});
+
+	// Their words that name no ask, to a want that has said the look and
+	// a gate, go on as their line: no look took them, so they answer
+	// nothing the session asked, though the look is what the want says.
+	it("says no answer of words that named no ask, handed on while a look is said again", () => {
+		const looks = folder();
+		const heard = raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		gateRaised().lower();
+		const one = sessionHolding(looks);
+
+		answeredWant(one, heard, { other: "keep it for now" }, "joel", false);
+
+		expect(one.sent, "handed on as their line").toHaveLength(1);
+		expect(one.emitted).toEqual([PERSON_TALKED]);
 	});
 
 	// A panel's question is a want of another kind, taken inside a
