@@ -2584,6 +2584,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             on: None,
             host: None,
             through: None,
+            back: None,
             ..
         }) if id.is_empty() => Tree::AttachNext,
         // Every word is one name, as `cells` takes a title's.
@@ -10083,9 +10084,13 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         through,
         through_here,
         piped,
+        back,
     } = asked;
     if piped {
         return piped::attach_piped(realm, &id.join(" "));
+    }
+    if let Some(token) = back {
+        return piped::attach_back(realm, &token);
     }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {

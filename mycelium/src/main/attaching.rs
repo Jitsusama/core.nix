@@ -50,4 +50,14 @@ pub(super) struct Attaching {
         conflicts_with_all = ["on", "host", "through"]
     )]
     pub(super) piped: bool,
+    /// Joins back the window that waits here by this token: this
+    /// command's input goes to the window and what the window says
+    /// comes out. A node's word, never the person's.
+    #[arg(
+        long,
+        hide = true,
+        value_name = "TOKEN",
+        conflicts_with_all = ["id", "on", "host", "through", "piped"]
+    )]
+    pub(super) back: Option<String>,
 }

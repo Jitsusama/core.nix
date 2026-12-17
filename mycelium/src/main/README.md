@@ -72,7 +72,8 @@ than fewer, longer ones.
   and to take a build; and the run of `mycelium follow` itself,
   with how one a session asked for ends.
 - `piped.rs`: `mycelium attach --piped`, the end at a hold of a join
-  carried through a pipe for a terminal on another machine.
+  carried through a pipe for a terminal on another machine, and
+  `mycelium attach --back`, which joins back a window that waits.
 - `program_carries.rs`: what `mycelium carry` takes of a program
   that asks one, `--stands` and `--withdrawn`, and the carry and the
   taking back it asks this machine's node for.

@@ -479,11 +479,26 @@ terminal on another machine. What comes in on its input goes to the
 holder as it came, and what the holder shows goes out as it came;
 nothing else is written out. The terminal says a join's own frames
 into the stream, which ends at the holder, so this end passes them
-on unread. It is a join as any other: marked beside its hold's record where the
-holder counts none itself, and over once the holder lets go or its
-input ends, so a window that dropped is never counted as joined. A
-link key may ask it, as an attach, of a hold named by its id alone,
-and a node from before this refuses the words as no ask a key makes.
+on unread. It is a join as any other: marked beside its hold's record
+where the holder counts none itself, and over once the holder lets go
+or its input ends, so a window that dropped is never counted as
+joined. A link key may ask it, as an attach, of a hold named by its id
+alone, and a node from before this refuses the words as no ask a key
+makes.
+
+A window on a machine that dials nothing waits to be joined back. It
+binds a socket of its own in the held folder, `<token>.back` (mode
+0600), under a token made new, sixteen digits of hex, and takes the
+one connection that comes to it as its stream to the holder. It says
+a join's own frames into that stream. `mycelium attach --back <token>`
+is what reaches that socket: what comes in on its input goes to the
+window as it came, and what the window says goes out as it came. A
+token is good for one use and ends with its socket, which is gone once
+a connection is taken or the wait ends with none, so a token said
+twice, or after its window has gone, is refused: `no window waits by
+that token: join by the token of a window that waits now`. A link key
+may ask it, as `attach-back`, by a token alone, and a node from before
+this refuses the words as no ask a key makes.
 
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,

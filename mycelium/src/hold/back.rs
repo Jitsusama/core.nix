@@ -14,7 +14,9 @@
 //! with none, so a token said twice, or after its window went, reaches
 //! nothing. The socket is the account's alone (mode 0600).
 
-use std::io;
+use std::fs;
+use std::io::{self, Read as _};
+use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -26,8 +28,24 @@ use tokio::net::{UnixListener, UnixStream};
 /// and reads as one plain word wherever it is said.
 #[must_use]
 pub fn is_a_token(word: &str) -> bool {
-    let _ = word;
-    false
+    word.len() == TOKEN_DIGITS
+        && word
+            .bytes()
+            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// How many digits a token has.
+const TOKEN_DIGITS: usize = 16;
+
+/// What a token no window waits by is refused with.
+const NO_WINDOW: &str =
+    "no window waits by that token: join by the token of a window that waits now";
+
+/// A token made new, of what the machine gives that nobody can guess.
+fn new_token() -> io::Result<String> {
+    let mut seed = [0; 32];
+    fs::File::open("/dev/urandom")?.read_exact(&mut seed)?;
+    Ok(blake3::hash(&seed).to_hex()[..TOKEN_DIGITS].to_owned())
 }
 
 /// The socket a window waits at by `token` in `dir`.
@@ -48,14 +66,28 @@ pub struct Awaited {
 
 impl Awaited {
     /// Waits in `dir`, made if it isn't there, under a token made new.
+    /// Its socket is the account's alone before the token is told to
+    /// anyone.
     ///
     /// # Errors
     ///
     /// When the folder or the socket can't be made, or the machine
     /// gives nothing to make a token of.
     pub fn bound(dir: &Path) -> io::Result<Self> {
-        let _ = dir;
-        Err(io::Error::other("a window's wait isn't written yet"))
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)?;
+        let token = new_token()?;
+        let at = socket(dir, &token);
+        let listener = UnixListener::bind(&at)?;
+        let waiting = Self {
+            token,
+            at,
+            listener,
+        };
+        fs::set_permissions(&waiting.at, fs::Permissions::from_mode(0o600))?;
+        Ok(waiting)
     }
 
     /// The token it waits by.
@@ -72,8 +104,17 @@ impl Awaited {
     /// [`io::ErrorKind::TimedOut`] when none came, or as the socket
     /// fails.
     pub async fn joined(self, within: Duration) -> io::Result<UnixStream> {
-        let _ = (within, &self.listener, &self.at);
-        Err(io::Error::other("a window's wait isn't written yet"))
+        match tokio::time::timeout(within, self.listener.accept()).await {
+            Ok(joined) => joined.map(|(stream, _)| stream),
+            Err(_) => Err(io::ErrorKind::TimedOut.into()),
+        }
+    }
+}
+
+impl Drop for Awaited {
+    fn drop(&mut self) {
+        // Gone with the wait, so its token reaches nothing after.
+        let _ = fs::remove_file(&self.at);
     }
 }
 
@@ -92,6 +133,19 @@ pub async fn back(
     input: impl AsyncRead + Unpin,
     output: impl AsyncWrite + Unpin,
 ) -> io::Result<()> {
-    let _ = (dir, token, input, output);
-    Err(io::Error::other("a join dialled back isn't written yet"))
+    if !is_a_token(token) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{token:?} is shaped as no window's token"),
+        ));
+    }
+    let stream = match UnixStream::connect(socket(dir, token)).await {
+        Ok(stream) => stream,
+        // A socket left by a window that died is as one never bound.
+        Err(error) if super::attach::gone_before_joining(&error) => {
+            return Err(io::Error::new(io::ErrorKind::NotFound, NO_WINDOW));
+        }
+        Err(error) => return Err(error),
+    };
+    super::piped::between(stream, input, output).await
 }

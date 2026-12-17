@@ -232,10 +232,11 @@ fn of_attach(asked: &Attaching) -> Taken {
         on,
         through,
         through_here,
+        back,
         ..
     } = asked;
     let through = through.is_some() || *through_here;
-    let joins = on.is_some() || host.is_some() || !id.is_empty();
+    let joins = on.is_some() || host.is_some() || !id.is_empty() || back.is_some();
     match (through, joins) {
         (true, true | false) | (false, false) => Taken::Nodes,
         (false, true) => Taken::Apart,

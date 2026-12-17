@@ -26,13 +26,24 @@ use tokio::net::UnixStream;
 /// When the holder can't be joined, or `output` takes no more.
 pub async fn piped(
     socket: &Path,
-    mut input: impl AsyncRead + Unpin,
-    mut output: impl AsyncWrite + Unpin,
+    input: impl AsyncRead + Unpin,
+    output: impl AsyncWrite + Unpin,
 ) -> io::Result<()> {
     let stream = UnixStream::connect(socket).await?;
     // Kept for as long as this join lives, as a join from a terminal
     // here keeps its own.
     let _mark = super::joins::mark(socket);
+    between(stream, input, output).await
+}
+
+/// Carries a stream between `stream` and the two ends given: every
+/// byte `input` gives goes to it and every byte it says goes to
+/// `output`, until it is let go or `input` ends.
+pub(super) async fn between(
+    stream: UnixStream,
+    mut input: impl AsyncRead + Unpin,
+    mut output: impl AsyncWrite + Unpin,
+) -> io::Result<()> {
     let (mut from, mut to) = stream.into_split();
     let showing = async {
         match tokio::io::copy(&mut from, &mut output).await {

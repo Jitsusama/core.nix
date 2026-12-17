@@ -14380,6 +14380,26 @@ onLinux {
         # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
         # lock it is named with.
         "ask attach-on"
+        # Another machine carrying a stream to a terminal of this account
+        # that waits to be joined back by a token. The ask's one word is
+        # the token, sixteen digits of lowercase hex, refused unless so
+        # shaped, and it only picks. The stream goes to the socket named
+        # for it in this realm's held folder. A terminal binds that socket
+        # for one connection inside a bound, and it goes at the first
+        # connection, at the bound or at the terminal's end, so a token
+        # works once. The process sshd started copies bytes both ways and
+        # reads neither, and the node carries none. A token no terminal
+        # waits by is refused in one sentence. Which key asks is not
+        # weighed: any key pinned here may ask, and the token alone, 64
+        # bits this machine drew, picks who joins. So whoever holds a
+        # pinned key and learns a token by another road would join in the
+        # asker's place, be drawn in that terminal and read what is typed
+        # there. At the head it came in with, no terminal binds such a
+        # socket outside the tests, so the ask reaches nothing there. Read:
+        # `asked` and `acts` of mycelium/src/ssh.rs,
+        # mycelium/src/hold/back.rs and `attach_back` of
+        # mycelium/src/main/piped.rs. Not read: the tests.
+        "ask attach-back"
         # Another machine sending parts of a carried session's scratch,
         # raw bytes over a stream of its own that carries nothing else.
         # The ask holds no word but the realm, and a part's line names a

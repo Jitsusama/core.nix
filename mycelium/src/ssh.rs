@@ -21,7 +21,14 @@ use crate::share::exchange::Say;
 /// [`asked`] refuses any ask not named here, so one added to [`Asked`]
 /// is never served unlisted: it is refused until it is named here, and
 /// naming it lists it in [`acts`].
-pub const ASKS: [&str; 5] = ["link", "attach", "attach-hosted", "attach-on", "bulk"];
+pub const ASKS: [&str; 6] = [
+    "link",
+    "attach",
+    "attach-hosted",
+    "attach-on",
+    "bulk",
+    "attach-back",
+];
 
 /// Each kind of act a pinned key reaches on this machine, a line each:
 /// each ask it may make as `ask NAME`, each kind of line it may say on
@@ -140,7 +147,8 @@ impl Asked {
 /// --realm REALM attach ID` to join a session, or `holds ID attach` as
 /// it is spelt now, or `attach --host KEY --session ID` for a
 /// conversation within a pi host, or `attach --piped ID` to join a
-/// session for a terminal elsewhere; the hosted one may end in `--by person` or
+/// session for a terminal elsewhere, or `attach --back TOKEN` to join
+/// back a window that waits here; the hosted one may end in `--by person` or
 /// `--by agent` ([`by`]), each word plain,
 /// since those are all that a node dials with, and a person's `mycelium
 /// attach --through` asks `attach --on MACHINE ID`, a session held on
@@ -189,6 +197,10 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         // Ahead of an attach here, whose id would else read `--piped`.
         [program, "--realm", asked, "attach", "--piped", id] if is_mycelium(program) => {
             realm_is(asked).and_then(|()| piped(id))
+        }
+        // Ahead of an attach here, whose id would else read `--back`.
+        [program, "--realm", asked, "attach", "--back", token] if is_mycelium(program) => {
+            realm_is(asked).and_then(|()| back(token))
         }
         // Ahead of an attach here, whose id would else read `--on`.
         [
@@ -289,6 +301,17 @@ fn piped(id: &str) -> Result<Asked, String> {
         Ok(Asked::AttachPiped(id.to_owned()))
     } else {
         Err(format!("{id:?} is shaped as no hold's id"))
+    }
+}
+
+/// Joining back the window that waits by `token`, if it is shaped as
+/// a window's token: the one word of the asker's that picks a socket,
+/// so it is let be nothing else.
+fn back(token: &str) -> Result<Asked, String> {
+    if crate::hold::back::is_a_token(token) {
+        Ok(Asked::AttachBack(token.to_owned()))
+    } else {
+        Err(format!("{token:?} is shaped as no window's token"))
     }
 }
 
