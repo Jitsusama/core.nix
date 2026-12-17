@@ -173,7 +173,11 @@ module:
 - `judged_alike.rs`: the addresses a link reads of a session's
   presence. What it answers to and what its presence lists are the
   ones it is judged by: of more than 64 the first, its own and the
-  newest, as a worker's refusal and a cell's finder read them.
+  newest, as a worker's refusal and a cell's finder read them. And
+  whose word a name held here is: a worker beside signs with it only
+  an answer of a session it carried here, over a link that proved it
+  and stamped no later than the hold of the arrival started, and an
+  answer follows its sayer to such a worker alone.
 - `keeps_copies/`: the machine that keeps copies of the quests this machine
   shares, as an end of a link meets it. In `alone.rs`, a link with
   that machine: nothing crosses it either way but a hello, what an

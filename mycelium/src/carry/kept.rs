@@ -26,7 +26,7 @@
 //! left untold ([`untold`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fs::{self, File};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -36,6 +36,11 @@ use serde_json::{Map, Value};
 use super::{Arose, WHERE};
 use crate::record::Session;
 
+mod lines;
+use lines::lines_kept;
+mod trimmed;
+pub use lines::{cut_short, lines_of};
+pub use trimmed::{Trimmed, read_counting, trim};
 mod untold;
 pub use untold::{Untold, untold};
 
@@ -181,32 +186,6 @@ impl Kept {
     }
 }
 
-/// The lines of `bytes` that are whole text, in order: one torn part way
-/// into a letter, or holding a byte no letter has, is passed over, so it
-/// is never read as some other line.
-pub fn lines_of(bytes: &[u8]) -> impl Iterator<Item = &str> {
-    bytes
-        .split(|byte| *byte == b'\n')
-        .filter_map(|line| std::str::from_utf8(line).ok())
-}
-
-/// Whether `file`, open to read, ends part way into a line, as a write
-/// cut short leaves it; the next line kept then starts a line of its own.
-///
-/// # Errors
-///
-/// When the file can't be read.
-pub fn cut_short(file: &mut File) -> io::Result<bool> {
-    use std::io::{Read, Seek, SeekFrom};
-    if file.metadata()?.len() == 0 {
-        return Ok(false);
-    }
-    file.seek(SeekFrom::End(-1))?;
-    let mut last = [0];
-    file.read_exact(&mut last)?;
-    Ok(last != *b"\n")
-}
-
 /// The carries `file` keeps that were ordered since `since`, newest
 /// first.
 ///
@@ -277,21 +256,6 @@ pub fn arisen(mut failure: Value, arose: Option<Arose>) -> Value {
         failure[WHERE] = Value::from(arose.name());
     }
     failure
-}
-
-/// Each whole line `file` keeps that reads, in order; none where the
-/// file isn't there.
-fn lines_kept(file: &Path) -> io::Result<Vec<Value>> {
-    let bytes = match fs::read(file) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
-    // A line torn by a write cut short is passed over, though it end part
-    // way into a letter.
-    Ok(lines_of(&bytes)
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect())
 }
 
 /// The carries among `lines` that were ordered since `since`, newest
@@ -842,7 +806,7 @@ fn keep_asked_within(
     let lock = file.with_extension("jsonl.lock");
     let keeping = super::settle::locked(&lock, waited);
     for line in lines {
-        super::ordered::keep_as_it_stands(file, line)?;
+        super::ordered::keeps::keep_as_it_stands(file, line)?;
     }
     let shown = file.display();
     match keeping {

@@ -402,6 +402,7 @@ pub(super) fn fenced_as<S: Store>(
     let looser = said_looser(shared, hold);
     if beside {
         return looser.map(|()| FenceKind::Fence).map_err(|why| {
+            super::super::unlike::counted(shared, crate::unlike::Kind::SproutFence, None);
             format!(
                 "{why}, so its lane would be strict, which no room begins in a tree it \
                  cuts: {hold} sprouts nothing beside {}, only below itself",
@@ -532,7 +533,7 @@ pub(super) fn begins<S: Store>(
         }
         return super::folder_within(&tree, asked.folder.as_deref())
             .map(Begins::Here)
-            .map_err(|why| why.said_to(hold, &shared.realm));
+            .map_err(|why| why.said_to(shared, hold));
     };
     // Judged before the machine it names, so a hold that sprouts
     // nothing beside is told that, and nothing of the machines here.
