@@ -57,6 +57,7 @@ import "Mycelium.js" as Mycelium
 import "Numbers.js" as Numbers
 import "Openings.js" as Openings
 import "Order.js" as Order
+import "Presented.js" as Presented
 import "Pressed.js" as Pressed
 import "ReopenTally.js" as ReopenTally
 import "SessionDrawer.js" as SessionDrawer
@@ -1872,11 +1873,11 @@ Provider {
     // it through its inbox but Go To; an orchestrator's row is its
     // session's, with its talks after them. One the daemon serves that
     // this shell has no making of is passed over, and said once in the
-    // journal (SessionRow.madeOf).
+    // journal (SessionRow.madeOf), its id quoted, being the daemon's.
     function sessionActs(session) {
         return SessionRow.madeOf(offeredOf(session).ids, id => sessionAct(session, id),
             actsUnmade, id => console.info("launcher: agents was served an act this shell "
-                + `has no making of, and passed over it: ${id}`));
+                + `has no making of, and passed over it: ${Presented.quoted(String(id))}`));
     }
 
     // The served acts sessionActs passed over and said so of, by their ids.
@@ -2686,7 +2687,7 @@ Provider {
                 lateEnded(how, late);
             else
                 // Its record ended it first (sproutsKept), and was told then.
-                sproutJournal(`heard after its record, ${Sprouting.reach(how,
+                console.info(`launcher: heard after its record, ${Sprouting.reach(how,
                     sproutWords()).journal}`);
             sproutTold([token]);
         };
@@ -2816,7 +2817,7 @@ Provider {
     // unanswered again, it's journalled only: the patience said so.
     function lateEnded(how, act) {
         const reach = Sprouting.reach(how, sproutWords());
-        sproutJournal(`late, ${reach.journal}`);
+        console.info(`launcher: late, ${reach.journal}`);
         sproutEnded(act.asked, Openings.endOf(how, false));
         if (how.unanswered === true)
             return;
@@ -3135,10 +3136,11 @@ Provider {
         const launcher = provider.launcher ?? null;
         const late = stood.late.map(one => ({ one, text: said(one, "unopened") }));
         openings = Openings.toldOf(stood.waiting, stood.late, late.map(each => each.text));
-        stood.late.forEach(one => sproutJournal(
-            `new work held ${one.held} on ${one.machine} is still coming up`));
+        stood.late.forEach(one => console.info(`launcher: new work held ${heldSaid(one)} on `
+            + `${Presented.quoted(String(one.machine))} is still coming up`));
         stood.gone.forEach(one => {
-            sproutJournal(`new work held ${one.held} on ${one.machine} wasn't up in time`);
+            console.info(`launcher: new work held ${heldSaid(one)} on `
+                + `${Presented.quoted(String(one.machine))} wasn't up in time`);
             sproutEnded(one.asked,
                 { machine: one.machine, minutes: openingPatience.watch / 60000 });
             // "Lost" answers its "still coming up", as an up word does.
@@ -3199,7 +3201,7 @@ Provider {
         const ended = how => sproutEnded(one.asked,
             { address: one.session.address, machine: one.machine, how: how });
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
-            sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);
+            console.info(`launcher: new work held ${heldSaid(one)} is up${late}; left for Go To`);
             upNoticed(one.session.address, said(one, Openings.upWord(one)));
             startsLeft.left({ address: one.session.address, title: footName(one.session),
                 machine: one.machine, at: Date.now() }, sessionsHere());
@@ -3209,7 +3211,7 @@ Provider {
         said(one, "opening");
         launcher.open = false;
         Sessions.goTo(one.session);
-        sproutJournal(`opening new work held ${one.held}${late}`);
+        console.info(`launcher: opening new work held ${heldSaid(one)}${late}`);
         ended(Openings.OPENED);
     }
     // Journals a start's end, Return at `asked`, where `end` is one this shell can count
@@ -3217,7 +3219,7 @@ Provider {
     function sproutEnded(asked, end) {
         const line = Openings.endLine(asked, Date.now(), end);
         if (line !== null)
-            sproutJournal(line);
+            console.info(`launcher: ${line}`);
     }
     // Tells Joel a start is up as a notice that Go To is what opening does: a click
     // on its card, or Return on it among the notices, goes to its cell. `body` says
@@ -3232,7 +3234,8 @@ Provider {
     function goToStarted(address) {
         const went = provider.launcher?.goToCell(address) ?? { done: false, said: "no launcher" };
         if (!went.done)
-            sproutJournal(`new work ${address} wasn't gone to: ${went.said}`);
+            console.info(`launcher: new work ${address} wasn't gone to: `
+                + Presented.quoted(String(went.said)));
     }
     // The cells he started and left before they stood (openOne), each a thing For
     // You holds until he's been to it, among what's To Look At: where no card is
@@ -3318,12 +3321,13 @@ Provider {
     function footCleared(launcher, shown) {
         launcher.untell(shown);
     }
-    // What becomes of a start, to the journal on any machine, so a slow or
-    // lost one can be matched to the node's record by its hold: as one line,
-    // the node's words escaped as JSON escapes them, so no hold or machine
-    // it names can break the line or forge another.
-    function sproutJournal(what) {
-        console.info(`launcher: ${JSON.stringify(String(what)).slice(1, -1)}`);
+    // A start's hold as the journal says what becomes of it, on any machine,
+    // so a slow or lost one can be matched to the node's record by it: quoted
+    // whole, as its machine and the node's why are (Sprouting.js's journalled,
+    // Openings.js's endLine), each the node's own text, so none can break its
+    // line, forge another or read as the launcher's words.
+    function heldSaid(one) {
+        return Presented.quoted(String(one.held));
     }
     Timer {
         interval: 5000
