@@ -1,0 +1,7 @@
+{
+	"name": "MACHINES_WALL_MS",
+	"where": "lib/internal/web/home.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "The longest the node may take to list its machines, read for the one that made this machine before a page is asked of it. The listing answers in well under a second; where it has not in ten, no machine is named and the read stays the page read here."
+}
