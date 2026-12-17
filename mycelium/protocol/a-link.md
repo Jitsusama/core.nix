@@ -1083,7 +1083,17 @@ The lines are:
    `now.forOthers`), never what that says it was handed: nobody
    shows it, and a terminal that joins moves its holder's count,
    which goes at once with all that was held back, while a holder
-   that says no count slows nothing. To a worker a change of only
+   that says no count slows nothing. Where that end says which
+   sessions its viewers show (the `Watched` frame, below), one it
+   names goes as one a terminal is joined to does, newly named no
+   sooner than its own pace allows; and what so waits of one it
+   leaves unnamed goes at most once every 10 minutes, as to a
+   worker, until it is named or joined. So does a change of only
+   what none reads of it: there its far `at` lags by about ten
+   minutes at most, and that end's node reads it older by that,
+   as a worker's does. An end that never said
+   what it shows, or whose last such frame was refused whole,
+   keeps the 60 seconds. To a worker a change of only
    what none reads goes at most once every 10 minutes, so there a
    far `at`
    lags by about ten minutes at most, and a worker's node reads one
@@ -1330,7 +1340,10 @@ The lines are:
    that a viewer there draws its own bar, with no status line, for each
    session it is told without one. No node says the frame yet: a node of
    this build takes it and says none, so no worker is told a `footer` by
-   it until one does. A whole-kind watch names no session
+   it until one does. An end that is no worker may say the frame
+   too: it is told every `footer` already, and what it names is
+   what the pace of a held session no terminal is joined to goes
+   by (4, above). A whole-kind watch names no session
    and counts for none.
    Beyond that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
