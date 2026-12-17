@@ -32,6 +32,9 @@ use crate::balance::ROOM_PROCESSOR;
 /// session carried by it is no build or VM test.
 #[must_use]
 pub fn felt(procs: &Path, at: &str) -> Option<Room> {
+    // A file that can't be read is one its kernel doesn't say: with
+    // no pressure or memory said the machine has no room felt, and
+    // with no load or cores said it is judged by its pressure alone.
     let read = |name: &str| fs::read_to_string(procs.join(name)).ok();
     let mut room = felt_from(
         &read("pressure/cpu")?,
