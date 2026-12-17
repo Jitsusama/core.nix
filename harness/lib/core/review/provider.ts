@@ -23,7 +23,7 @@ import type {
 	ChangeState,
 	RepoLocator,
 } from "./change.ts";
-import type { ChecksRollup, RerunOutcome } from "./checks.ts";
+import type { ChecksRollup, CommitStatus, RerunOutcome } from "./checks.ts";
 import type {
 	Message,
 	Posted,
@@ -70,6 +70,17 @@ export interface ChangesFacet {
 	/** Unified diff in git's dialect. */
 	diff(ref: ChangeRef): Promise<string>;
 	checks?(ref: ChangeRef): Promise<ChecksRollup>;
+	/**
+	 * The statuses the host holds on `commit`, by its whole name, in
+	 * the change's repository: the newest first, and no more than the
+	 * host gives at once.
+	 *
+	 * For asking whether something already said its word on one exact
+	 * commit, as a repository's merge gate writes its yes, where
+	 * `checks` reads only what the change stands at now. Absent where
+	 * a host keeps no such thing.
+	 */
+	statuses?(ref: ChangeRef, commit: string): Promise<CommitStatus[]>;
 	list?(repo: RepoLocator, filter: ChangeFilter): Promise<Change[]>;
 	/**
 	 * Materialize the change's commits in a local repo and

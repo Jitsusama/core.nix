@@ -4,7 +4,11 @@
  * it, ending each merge as the case says.
  */
 
-import type { Change, ReviewProvider } from "../../../lib/core/review/index.ts";
+import type {
+	Change,
+	CommitStatus,
+	ReviewProvider,
+} from "../../../lib/core/review/index.ts";
 import {
 	MERGES_ONLY,
 	signedInAs,
@@ -43,11 +47,14 @@ export function panelChange(headCommit: string, body = ""): Change {
  * A backend of quay/world whose every change reads as `change` and
  * whose merge ends as `ending` says. `merges` keeps what each merge
  * that went through was asked with, its trailer left out, and `edits`
- * what each edit of the change was asked with.
+ * what each edit of the change was asked with. Given `statuses`, it
+ * answers for a commit's statuses as that says; given none, it is a
+ * host that reads no commit's statuses.
  */
 export function mergingBackend(
 	change: Change,
 	ending: MergeEnding,
+	statuses?: (commit: string) => Promise<CommitStatus[]>,
 ): { provider: ReviewProvider; merges: unknown[]; edits: unknown[] } {
 	const merges: unknown[] = [];
 	const edits: unknown[] = [];
@@ -67,6 +74,11 @@ export function mergingBackend(
 			changes: {
 				fetch: async () => change,
 				diff: unused("diff a change"),
+				...(statuses === undefined
+					? {}
+					: {
+							statuses: (_ref: unknown, commit: string) => statuses(commit),
+						}),
 			},
 			authoring: {
 				propose: unused("propose a change"),

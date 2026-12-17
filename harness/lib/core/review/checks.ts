@@ -47,6 +47,25 @@ export type RerunOutcome =
 	| { kind: "started"; which?: string; url?: string }
 	| { kind: "declined"; reason: string };
 
+/**
+ * One status a host holds on a commit, as whoever wrote it said it.
+ *
+ * Apart from a {@link Check}, which is a host's reading of a change's
+ * newest commit: a status is on one commit by its whole name, keeps
+ * the words and the time it was written with, and a later one of the
+ * same `context` stands over it.
+ */
+export interface CommitStatus {
+	/** The name it was written under. */
+	context: string;
+	/** The host's own word: `success`, `failure`, `pending` or another. */
+	state: string;
+	/** What its writer said with it. */
+	description?: string;
+	/** When the host took it, as the host wrote the time. */
+	at?: string;
+}
+
 /** Every check on a change, plus the answer people want. */
 export interface ChecksRollup {
 	/**

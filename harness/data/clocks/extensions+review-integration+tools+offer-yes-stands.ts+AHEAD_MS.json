@@ -1,0 +1,7 @@
+{
+	"name": "AHEAD_MS",
+	"where": "extensions/review-integration/tools/offer-yes-stands.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How far ahead of this machine's clock the time a host wrote a gate's yes at may be and still be read: two clocks disagree by seconds. A yes written further ahead has an age that can't be told, so it is not taken as standing and the gate runs."
+}
