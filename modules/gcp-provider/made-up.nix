@@ -66,9 +66,7 @@ let
       arrives_fenced = true;
       trees.cut = "${cut}/bin/cut-a-tree";
       fence = {
-        strict = strict // {
-          holds_no_agent = true;
-        };
+        inherit strict;
         fence = strict // {
           runs = [
             (launcher "run-as-worker-fence")

@@ -126,7 +126,11 @@
 # says the VM's status and its disks, a semicolon between them as gcloud
 # writes a list: its boot disk, one named NAME-WORD for each word of
 # $MORE_DISKS, $ALIEN_DISK as it is, and each copy attached to it, or
-# no disk at all while $DISKS_UNSAID is set. A VM $REMADE names
+# no disk at all while $DISKS_UNSAID is set. Asked for
+# `value(disks[].diskSizeGb)`, as a held release asks, it says the
+# sizes of a VM's disks in GiB, $DISK_GIBS or 100;200. `operations list`
+# of an instance's preemption says the time a check wrote in
+# ${CLOUD}-beside/NAME.preempted, or nothing. A VM $REMADE names
 # answers with the id 1, as one made again under that name alone.
 # `disks create --source-disk` makes a copy, a file in
 # ${CLOUD}-beside/copies holding its zone, source and labels: only of a
@@ -506,6 +510,11 @@ case "${1:-} ${2:-} ${3:-}" in
   name=${filter##*/instances/}
   name=${name%$}
   format=$(flag format "$@")
+  if [[ "${filter}" = "operationType=compute.instances.preempted AND targetLink~/instances/"* &&
+    "${format}" = 'value(insertTime)' ]]; then
+    [[ ! -f "${CLOUD:?}-beside/${name}.preempted" ]] || cat "${CLOUD}-beside/${name}.preempted"
+    exit 0
+  fi
   [[ "${filter}" = "operationType=insert AND targetLink~/instances/"* &&
     "${format}" = 'value(name)' ]] || {
     printf 'stand-in gcloud: asked operations list %s, which it never is\n' "$*" >&2
@@ -897,6 +906,7 @@ describe)
         source: "https://www.googleapis.com/compute/v1/projects/p/\($where)/disks/\($boot)"}]}'
     ;;
   "${said_of_vm}") printf '%s\t%s\t%s\n' "${status}" "${id}" "${VM_BURST:-}" ;;
+  'value(disks[].diskSizeGb)') printf '%s\n' "${DISK_GIBS:-100;200}" ;;
   'value(status,scheduling.maxRunDuration.seconds)')
     [[ -z "${DESCRIBED_MAKES:-}" ]] || : >"${DESCRIBED_MAKES}"
     printf '%s\t%s\n' "${status}" "${RUNS_FOR-600}"
