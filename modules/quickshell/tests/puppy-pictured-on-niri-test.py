@@ -586,6 +586,60 @@ def test_he_goes_up_and_down_a_lone_stack(shell: Shell) -> None:
     scene("a lone stack frame-by-frame", play)
 
 
+def test_he_goes_up_and_down_a_stack_on_his_halves(shell: Shell) -> None:
+    """Slowed only, after the lone stack: a half beside it, so the stack is the left half."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        rows = {one["title"]: one for one in shell.windows()}
+        upper, under = rows["the upper row"], rows["the lower row"]
+        shell.opened("the half beside")
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {under['id']}")
+        say_letters(shell, 1)
+        waited(heard, rests(under, 1), 60 + 60 * SLOW, "the letter lies on the lower left row")
+        time.sleep(2)
+        note("t windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account(f"niri msg action focus-window --id {upper['id']}")
+        burst(shell, heard, "t1-up-a-stack-on-halves", rests(upper, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {under['id']}")
+        burst(shell, heard, "t2-down-a-stack-on-halves", rests(under, 1), 30 + 30 * SLOW)
+        say_letters(shell, "held")
+
+    scene("a stack on his halves frame-by-frame", play)
+
+
+def test_he_goes_up_and_down_a_stack_in_a_middle_third(shell: Shell) -> None:
+    """Slowed only, after the halves: three thirds, the stack the middle one."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        rows = {one["title"]: one for one in shell.windows()}
+        upper, under = rows["the upper row"], rows["the lower row"]
+        beside = rows["the half beside"]
+        third = shell.opened("the third column")
+        shell.as_account(f"niri msg action focus-window --id {beside['id']}")
+        shell.as_account("niri msg action move-column-to-first")
+        for one in (beside, under, third):
+            shell.as_account(f"niri msg action focus-window --id {one['id']}")
+            shell.as_account("niri msg action set-column-width '33.333%'")
+            time.sleep(1)
+        shell.as_account(f"niri msg action focus-window --id {under['id']}")
+        say_letters(shell, 1)
+        waited(heard, rests(under, 1), 60 + 60 * SLOW, "the letter lies on the middle lower row")
+        time.sleep(2)
+        note("u windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account(f"niri msg action focus-window --id {upper['id']}")
+        burst(shell, heard, "u1-up-a-middle-stack", rests(upper, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account(f"niri msg action focus-window --id {under['id']}")
+        burst(shell, heard, "u2-down-a-middle-stack", rests(under, 1), 30 + 30 * SLOW)
+        say_letters(shell, "held")
+
+    scene("a stack in a middle third frame-by-frame", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 
