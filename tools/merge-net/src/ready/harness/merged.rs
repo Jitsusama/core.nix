@@ -428,4 +428,4 @@ pub fn lets(
 
 #[cfg(test)]
 #[path = "merged_tests.rs"]
-mod tests;
+pub(super) mod tests;

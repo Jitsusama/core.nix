@@ -13,16 +13,16 @@ use crate::tests::{git_in, scratch};
 /// A repository whose main and whose head each moved a file of the
 /// harness since the head left main, and not the same one, a file of
 /// four lines lying beside the folder.
-struct Two {
-    repo: PathBuf,
+pub(in crate::ready::harness) struct Two {
+    pub(in crate::ready::harness) repo: PathBuf,
     /// Where the head left main.
     left: String,
-    head: String,
-    main: String,
+    pub(in crate::ready::harness) head: String,
+    pub(in crate::ready::harness) main: String,
 }
 
 /// What git tracks in `repo`, committed as it stands: the commit.
-fn kept(repo: &Path) -> String {
+pub(in crate::ready::harness) fn kept(repo: &Path) -> String {
     git_in(repo, &["commit", "-qam", "w"]);
     git_in(repo, &["rev-parse", "HEAD"])
 }
@@ -85,7 +85,7 @@ impl Two {
     }
 
     /// The three lines a run that weighed the head with `main` leaves.
-    fn line(&self, main: &str) -> String {
+    pub(in crate::ready::harness) fn line(&self, main: &str) -> String {
         format!(
             "head {} main {main} merged {}\nrules {}\nrc=0\n",
             self.head,
@@ -97,7 +97,7 @@ impl Two {
 
 /// A folder of this case's own, named for `case` and as no case's
 /// repository is, holding `text` as the merged run's file of `head`.
-fn laid(case: &str, head: &str, text: &str) -> PathBuf {
+pub(in crate::ready::harness) fn laid(case: &str, head: &str, text: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("merge-net-out-of-{case}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
@@ -483,7 +483,11 @@ fn a_head_main_moved_the_harness_under_merges_on_its_pass_and_a_merged_run_read_
 
 /// What a run that weighed `two`'s head with `older` says to `main`,
 /// a main past it, its file laid in a folder named for `case`.
-fn past(two: &Two, case: &str, (older, main): (&str, &str)) -> Result<String, Unweighed> {
+pub(in crate::ready::harness) fn past(
+    two: &Two,
+    case: &str,
+    (older, main): (&str, &str),
+) -> Result<String, Unweighed> {
     let folder = laid(case, &two.head, &two.line(older));
     let said = lets(&two.repo, &two.head, main, Some(&folder));
     fs::remove_dir_all(&folder).unwrap();
@@ -580,29 +584,40 @@ fn a_run_with_an_older_main_lets_no_head_by_where_main_has_since_moved_a_path_of
     );
 }
 
-/// A repository whose main and whose head each wrote to one file of
-/// the harness since the head left main, a list among its data, where
-/// git makes one file of the two that neither left: main
-/// holding `mains` as what it gives to the rules alone, and the head
-/// `heads` as its own word for the same.
-fn crossed(case: &str, mains: Option<&str>, heads: Option<&str>) -> Two {
+/// A list among the harness's scripts, by its name there, and what
+/// it holds.
+pub(in crate::ready::harness) type Listed<'a> = &'a [(&'a str, &'a str)];
+
+/// A repository whose main and whose head each wrote to every one of
+/// `files`, paths under the harness's folder, since the head left
+/// main, where git makes of each one file of the two that neither
+/// left: main holding each list of `mains` among its scripts, and the
+/// head each of `heads` as its own word for the same.
+pub(in crate::ready::harness) fn crossed_at(
+    case: &str,
+    files: &[&str],
+    mains: Listed<'_>,
+    heads: Listed<'_>,
+) -> Two {
     let repo = scratch(case);
-    fs::create_dir_all(repo.join("harness/scripts")).unwrap();
-    fs::create_dir_all(repo.join("harness/data")).unwrap();
-    fs::write(repo.join("harness/scripts/merged-rules.sh"), "true\n").unwrap();
-    let judges = repo.join("harness/scripts/judged-by-main.txt");
-    fs::write(judges, "harness/scripts/*.sh\n").unwrap();
-    let (list, given) = (
-        repo.join("harness/data/list.txt"),
-        repo.join("harness/scripts/both-moved-by-rules.txt"),
-    );
-    fs::write(&list, "one\ntwo\nthree\nfour\nfive\nsix\n").unwrap();
+    let scripts = repo.join("harness/scripts");
+    fs::create_dir_all(&scripts).unwrap();
+    fs::write(scripts.join("merged-rules.sh"), "true\n").unwrap();
+    fs::write(scripts.join("judged-by-main.txt"), "harness/scripts/*.sh\n").unwrap();
+    let write = |text: &str| {
+        for file in files {
+            let file = repo.join("harness").join(file);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+    };
+    write("one\ntwo\nthree\nfour\nfive\nsix\n");
     git_in(&repo, &["add", "harness"]);
     let left = kept(&repo);
-    let wrote = |text: &str, gives: Option<&str>| {
-        fs::write(&list, text).unwrap();
-        if let Some(gives) = gives {
-            fs::write(&given, gives).unwrap();
+    let wrote = |text: &str, gives: Listed<'_>| {
+        write(text);
+        for (list, gives) in gives {
+            fs::write(scripts.join(list), gives).unwrap();
             git_in(&repo, &["add", "harness"]);
         }
         kept(&repo)
@@ -617,6 +632,15 @@ fn crossed(case: &str, mains: Option<&str>, heads: Option<&str>) -> Two {
         head,
         main,
     }
+}
+
+/// Such a repository whose one file is a list among the harness's
+/// data: main holding `mains` as what it gives to the rules alone,
+/// and the head `heads` as its own word for the same.
+fn crossed(case: &str, mains: Option<&str>, heads: Option<&str>) -> Two {
+    let mains = mains.map(|gives| ("both-moved-by-rules.txt", gives));
+    let heads = heads.map(|gives| ("both-moved-by-rules.txt", gives));
+    crossed_at(case, &["data/list.txt"], mains.as_slice(), heads.as_slice())
 }
 
 #[test]
