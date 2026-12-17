@@ -1,7 +1,23 @@
 //! Which machines work fills, and the tightest of them fit to fill.
 
 use super::{Judged, Weights, share};
+use crate::balance::ROOM_PROCESSOR;
 use crate::facts::{HeldFor, Machine};
+
+impl Judged {
+    /// Whether it may be the tightest machine taken: with space of
+    /// every kind, minding nothing, and spending less of its
+    /// processors than the share from which the balance says a
+    /// machine takes no more ([`ROOM_PROCESSOR`]), so the fill and
+    /// the balance go by one share. Its headroom is one sum, which
+    /// idle processors alone lift past what a machine is to keep, and
+    /// which each taint lowers as work would, so neither may make a
+    /// machine the one to fill.
+    pub(super) fn packs(&self) -> bool {
+        let (processors, _) = self.spare;
+        self.has_space() && processors > 1.0 - ROOM_PROCESSOR && self.rather_not.is_empty()
+    }
+}
 
 /// Whether `machine` is one to fill: a machine held for agents to share
 /// that declares it costs money while it is up. The person's own
