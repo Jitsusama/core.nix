@@ -6698,9 +6698,6 @@ struct Shared<S> {
     /// The quests' scratch folders, where each machine's sessions hand
     /// over as they leave or refuse, or none where it shares no quests.
     scratch: Option<PathBuf>,
-    /// This machine's hostname, read once at start, which names its
-    /// sessions' handover folder as the harness names it.
-    hostname: Arc<str>,
     /// The refusals in that handover that couldn't be read, each said on
     /// the node's stderr once.
     unreadable: Arc<through::Unreadable>,
@@ -9971,7 +9968,6 @@ impl<S: Store> Shared<S> {
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
-            hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             begun_again: Arc::default(),
             kept_sessions: Arc::default(),
@@ -11493,7 +11489,7 @@ impl<S: Store> Shared<S> {
             let Some(scratch) = &self.scratch else {
                 break;
             };
-            let handover = through::handover(scratch, quest, &self.hostname);
+            let handover = through::handover(scratch, quest, &self.machine);
             if let Some(at) = through::left_at(&handover, session) {
                 said.extend(since.sign(at, LEFT_WITHIN, None));
             } else {
@@ -25792,6 +25788,8 @@ mod tests {
     mod every_end;
     // And what that record can't know, held where a fault lived.
     mod every_end_known;
+    // And under which machine's name a node reads a handover.
+    mod handover_named;
     // And that one that record keeps as ended is reopened here.
     mod ended_reopens;
     // And how the hold each ended in ended, said with its end.
@@ -35064,7 +35062,7 @@ esac
     }
 
     /// The places a node under `dir` shares, and HARBOR's quest's
-    /// handover on this machine in them, made.
+    /// handover on skiff in them, made.
     fn shares_harbours_handover(dir: &Path) -> (Places, PathBuf) {
         let places = dir.join("places");
         let sharing = Places {
@@ -35073,11 +35071,7 @@ esac
             home: places.join("home"),
             state: places.join("state"),
         };
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&sharing.scratch, "QEST-20261115-HARBOR", &host);
+        let handover = through::handover(&sharing.scratch, "QEST-20261115-HARBOR", "skiff");
         fs::create_dir_all(&handover).expect("its handover is made");
         (sharing, handover)
     }
@@ -36309,7 +36303,7 @@ esac
         };
         // Looked at here first, as the node's watch of the quest does.
         let shared = places.quest(quest, &held.ledger);
-        if held.ledger.scan(&shared, &skiff.hostname).is_err() {
+        if held.ledger.scan(&shared, &skiff.machine).is_err() {
             return;
         }
         let all = held.ledger.states();
@@ -39604,11 +39598,7 @@ esac
 
         // Its session refuses, as the harness writes it: whole, beside
         // its name, and renamed into place.
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", "skiff");
         fs::create_dir_all(&handover).expect("its handover");
         let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
                              "at": jiff::Timestamp::now().to_string()});
@@ -40209,11 +40199,7 @@ esac
             "and once, not on skiff too"
         );
 
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &host);
+        let handover = through::handover(&scratch, "QEST-20261115-HARBOR", "kestrel");
         fs::create_dir_all(&handover).expect("its handover is made");
         let refused = json!({"session": "s-harbour", "why": "a push is running",
                              "at": jiff::Timestamp::now().to_string()});

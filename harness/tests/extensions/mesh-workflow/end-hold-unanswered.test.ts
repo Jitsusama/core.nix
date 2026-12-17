@@ -94,7 +94,7 @@ describe("the gate before a hold is ended, with no screen to ask on", () => {
 		bindNoScreen();
 
 		expect(await confirmEnd(noScreen, HOLD, "the reboot is done", [])).toBe(
-			"only AAAAAA may end [01JE0000000000000000000000] unless the person confirms it, and this session has no screen of pi's to ask it on: so far only a question with its choices is answered from the window that reads it. Ask AAAAAA to answer its hold instead, or say in your reply what waits on their yes and why.",
+			"only AAAAAA may end [01JE0000000000000000000000] unless the person confirms it, and this session has no screen of pi's to ask it on: so far only a question with its choices and a command guard's approval are answered from the window that reads it. Ask AAAAAA to answer its hold instead, or say in your reply what waits on their yes and why.",
 		);
 	});
 });

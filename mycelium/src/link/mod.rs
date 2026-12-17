@@ -6388,7 +6388,7 @@ impl<S: Store> End<S> {
         let asked = self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         let (pass, mut due) = self.judging(interest.as_ref(), &carried, now);
-        due.extend(self.stuck_moved(&reading));
+        due.extend(self.stuck_read(&reading));
         // Those a Have left unnamed are ended at the other end until
         // it hears of them, so they go ahead of the rest, in the order
         // they would have been named, which lets no id longer than a

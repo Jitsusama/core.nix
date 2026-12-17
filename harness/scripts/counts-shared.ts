@@ -46,6 +46,33 @@ import { isRecord } from "../lib/internal/record.ts";
  * named here is written nowhere, whatever it holds.
  */
 const SHARED: Readonly<Record<string, readonly string[]>> = {
+	"asks-reached": [
+		// Its columns: a day's asks, those a cell could have settled, the
+		// person's lines saying he should not have been asked, and the asks
+		// sent back to their session first.
+		"kind",
+		"day",
+		"asks",
+		"settleable",
+		"why-ask-me",
+		"held-first",
+		"went-on",
+		// What he did with an ask.
+		"answered",
+		"bare-yes",
+		"yours-to-settle",
+		"not-understood",
+		"taken-back",
+		"unanswered",
+		"open",
+		// How an ask reached him.
+		"needs-you",
+		"blocked",
+		"closing",
+		"panel",
+		"look",
+		"to-do",
+	],
 	"judge-answers": [
 		// Its columns.
 		"road",

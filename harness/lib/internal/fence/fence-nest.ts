@@ -128,6 +128,8 @@ export function layNest(
 		readonly journal?: string;
 		readonly store?: string;
 		readonly hide?: readonly string[];
+		/** The folders of the machine's doors, hidden too (`fence-doors.ts`). */
+		readonly doors?: readonly string[];
 		readonly nixDoor?: string;
 		readonly standing?: (path: string) => Standing;
 		readonly home?: string;
@@ -157,7 +159,7 @@ export function layNest(
 		journal,
 		served: (inner) =>
 			`exec ${nestServeWords(socket, ["bash", "-c", inner], store, programs).map(quoted).join(" ")}`,
-		hidden: hide
+		hidden: [...hide, ...(given.doors ?? [])]
 			.filter((path) => path !== taken)
 			.flatMap((path) => hiding(path, standing(path))),
 	};

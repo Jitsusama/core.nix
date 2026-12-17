@@ -19,6 +19,8 @@ mod band;
 mod battery;
 #[cfg(target_os = "linux")]
 mod beats_told;
+#[cfg(target_os = "linux")]
+mod broker_unread;
 mod budgets;
 mod caches;
 mod carried;
@@ -137,6 +139,7 @@ mod pace;
 mod pain;
 mod parked;
 mod parked_boot;
+mod parked_short;
 mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]
@@ -166,6 +169,8 @@ mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
 mod replaced_survey;
+#[cfg(target_os = "linux")]
+mod roster_unread;
 mod runs;
 mod runs_unread;
 mod sandbox;

@@ -308,6 +308,17 @@ onLinux {
   # the cell owes and that the asker waits, the opened cell saying aside
   # whom it owes and how long ago it was asked, what the question says
   # kept off the page, and the ring gone once the node lets it go.
+  # And work a cell landed today (landed-live-test.py): the newest
+  # landings asked, cut to when and by whom, one cap for a landing today
+  # and none for an older one, a screen reader told how many, the opened
+  # cell saying when the last landed, what and where kept off the page,
+  # and the cap gone once the node lets the landing go.
+  # And a cell just made (buds-live-test.py): one bud with its round tip
+  # for a cell begun a minute ago and none for one begun long ago, a
+  # screen reader told it was just made, and the opened cell saying when.
+  # And a cell overloaded (strains-live-test.py): chevrons painted on the
+  # ties into it once five cells sent it fifteen each this hour, a screen
+  # reader and the opened cell told by how much, and none once it quietens.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -345,7 +356,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py ${tests}/looks-live-test.py ${tests}/waits-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py ${tests}/looks-live-test.py ${tests}/waits-live-test.py ${tests}/landed-live-test.py ${tests}/buds-live-test.py ${tests}/strains-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

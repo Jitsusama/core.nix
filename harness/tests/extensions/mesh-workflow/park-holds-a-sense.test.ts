@@ -1,10 +1,11 @@
 /**
  * The idle clock parks no session on a worker machine that holds a
- * sense: a parked session there comes back only for what its node
- * wakes it for, and on 16 December a question, an answer and a job's
- * report were shown to reach one while word of a sense was not yet
- * (KP0L6A's second term). Its person's own Park, and any park off a
- * worker machine, goes as before.
+ * sense that moves while what it watches is open: its node wakes a
+ * parked session there at each move, and each such wake is a turn
+ * nothing asked for. A sense that moves only as a change ends wakes
+ * it once, for the word it rests on, so it holds no park. Its
+ * person's own Park, and any park off a worker machine, goes as
+ * before.
  */
 import { describe, expect, it, vi } from "vitest";
 import { PARK_ASK } from "../../../lib/internal/session/park.ts";
@@ -20,14 +21,24 @@ const SAID: Sense = {
 	said: "changes/git.example/jsama/tern/12 on=state",
 };
 
-/** A log that keeps {@link SAID}, so the session's presence holds it. */
-const SENSING = [
+/** A sense that moves only as its change is merged or closed. */
+const ENDS: Sense = {
+	id: "sense@2026-12-09T17:05:00.000Z",
+	kind: "sense",
+	since: "2026-12-09T17:05:00.000Z",
+	said: "changes/git.example/jsama/tern/14 on=state state=merged,closed",
+};
+
+/** A log that keeps `senses`, so the session's presence holds them. */
+const sensing = (...senses: Sense[]) => [
 	{
 		type: "custom",
 		customType: SENSES_KEPT,
-		data: sensesToKeep([SAID], "elsewhere"),
+		data: sensesToKeep(senses, "elsewhere"),
 	},
 ];
+
+const SENSING = sensing(SAID);
 
 /** What a park asked now is refused for. */
 const refusals = (
@@ -63,5 +74,19 @@ describe("a park asked of a session that holds a sense", () => {
 		const emit = await started();
 
 		expect(refusals(emit, { clockOnWorker: true })).toEqual([]);
+	});
+
+	it("goes on a worker machine where each sense it holds moves only as a change ends", async () => {
+		const emit = await started(sensing(ENDS));
+
+		expect(refusals(emit, { clockOnWorker: true })).toEqual([]);
+	});
+
+	it("is refused for the one sense of several that moves while its change is open", async () => {
+		const emit = await started(sensing(ENDS, SAID));
+
+		expect(refusals(emit, { clockOnWorker: true })).toEqual([
+			`it holds a sense (${SAID.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
+		]);
 	});
 });

@@ -24,7 +24,7 @@
 //! goes on, and lifted again where it's back.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -100,11 +100,7 @@ fn lift_own(
 /// process's `/proc/PID/cgroup`, giving the bar it was held to in bytes,
 /// or none where it was held to none.
 fn lift(groups: &Path, cgroup: &str) -> Result<Option<u64>, String> {
-    let group = cgroup
-        .lines()
-        .find_map(|line| line.strip_prefix("0::/"))
-        .ok_or_else(|| format!("this runs in no group of the one tree ({})", cgroup.trim()))?;
-    let high = groups.join(group).join("memory.high");
+    let high = group_of(groups, cgroup)?.join("memory.high");
     let held =
         fs::read_to_string(&high).map_err(|why| format!("reading {}: {why}", high.display()))?;
     let held = held.trim();
@@ -116,6 +112,21 @@ fn lift(groups: &Path, cgroup: &str) -> Result<Option<u64>, String> {
         .map_err(|why| format!("reading {} ({held:?}): {why}", high.display()))?;
     fs::write(&high, "max").map_err(|why| format!("writing {}: {why}", high.display()))?;
     Ok(Some(bar))
+}
+
+/// The folder under `groups` of the group `cgroup` names, a process's
+/// `/proc/PID/cgroup`, where the kernel keeps what it says of it.
+///
+/// # Errors
+///
+/// When `cgroup` names no group of the one tree every controller is
+/// in, said with what it does name.
+pub fn group_of(groups: &Path, cgroup: &str) -> Result<PathBuf, String> {
+    cgroup
+        .lines()
+        .find_map(|line| line.strip_prefix("0::/"))
+        .map(|group| groups.join(group))
+        .ok_or_else(|| format!("this runs in no group of the one tree ({})", cgroup.trim()))
 }
 
 /// The journal's line for a bar's lifting after a load has `taken` so

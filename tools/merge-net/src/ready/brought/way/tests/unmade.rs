@@ -236,3 +236,21 @@ fn a_tree_whose_head_and_main_meet_at_two_commits_is_left_to_its_writer() {
          that cross than the case is laid for, or such a tree had main taken in"
     );
 }
+
+// Council 000074, E: a head that meets main at more than one commit
+// and clashes is told the clash alone. No mark was read there, and a
+// guess at one says nothing of the files its writer has to mend.
+#[test]
+fn a_clash_of_a_head_that_meets_main_at_more_than_one_commit_is_told_alone() {
+    let crossed = git_saying("b\nc", "M\0f\0");
+    let unsaid = git_saying("b", "M\0f\0");
+    let clash = "merge-net takes origin's main in itself only where git merges it with no \
+                 clash, and merging it here clashes in f";
+    assert_eq!(
+        [&crossed as &Git, &unsaid].map(|git| clashing(" in f", git, "h", "m")),
+        [clash.to_owned(), clash.to_owned()],
+        "a head that meets main at more than one commit and clashes was told its own \
+         git may merge the two otherwise, which nothing read; or one whose marks git \
+         didn't say whole was told more than the clash"
+    );
+}

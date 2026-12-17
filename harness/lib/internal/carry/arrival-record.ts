@@ -31,6 +31,7 @@ import { writeWhole } from "../write-whole.ts";
 import type { ArrivalLine } from "./arrive.ts";
 import type { Listings } from "./listed-here.ts";
 import { KEPT_FIRST_AS } from "./older-logs.ts";
+import type { ParentCame } from "./parent-laid.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { handoverMade, unlinked } from "./stage.ts";
 import type { TreesLeft } from "./trees-left.ts";
@@ -96,6 +97,18 @@ export interface ArrivalRecord {
 	readonly scratchArchive?: ArchiveHeld;
 	readonly scratchTaken?: ArchiveNamed & { readonly at: string };
 	readonly scratchKept?: { readonly at: string; readonly why: string };
+	/**
+	 * The whole log its session's file was rolled from, as its done
+	 * file named it, and where it is laid (parent-laid.ts); absent
+	 * where the file was the whole log. With it, when that log was
+	 * laid whole, by this arrival or a later look (parent-late.ts), or
+	 * when it was read and why it wasn't. Until `parentLaid` says a
+	 * time the machine it left holds the only whole log, which whoever
+	 * lets that machine go reads here.
+	 */
+	readonly parent?: ParentCame["parent"];
+	readonly parentLaid?: ParentCame["parentLaid"];
+	readonly parentTried?: ParentCame["parentTried"];
 	/**
 	 * The trees its done file says its carry left where they stood, on
 	 * the machine it came from (trees-left.ts); absent where it named

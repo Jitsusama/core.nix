@@ -15,8 +15,13 @@
  * at its next statement; renamed in, it would leave each such session
  * on the file it had. With that transaction begun and no writer able
  * to follow, the builder is asked whether the ledger still reads as it
- * was built from. A run ended anywhere before the transaction commits
- * leaves the ledger as it was.
+ * was built from. What a builder here can tell is a table made
+ * otherwise and a row more in a table it walked. It can't tell a row
+ * changed where it lay, as a fact filled or a mark put on a call's own
+ * row, or a row written to a table copied whole after its copy: the
+ * keepers' lease is what keeps those writers off, so a run that holds
+ * no lease can lose such a write. A run ended anywhere before the
+ * transaction commits leaves the ledger as it was.
  */
 
 import { closeSync, fsyncSync, openSync, rmSync, statSync } from "node:fs";
@@ -43,16 +48,21 @@ const HALF_A_CENT = 0.005;
 /** What a run that writes the ledger anew is asked as it goes. */
 export interface RebuildAsks {
 	/**
-	 * Asked at each chunk's end and each index's, what the new file
-	 * holds written out to the drive first: a reason ends the run there
-	 * with the ledger as it was, and one that takes its time to answer
-	 * rests it. Not asked once the new file is being put in, when the
-	 * ledger is held against writers.
+	 * Asked at each chunk's end and each index's, between the reads of
+	 * the new file's check and once after it, what the new file holds
+	 * written out to the drive first: a reason ends the run there with
+	 * the ledger as it was, and one that takes its time to answer rests
+	 * it. The check of a ledger of gigabytes takes minutes in which the
+	 * machine's other writes count against a cap too. Not asked once
+	 * the new file is being put in, when the ledger is held against
+	 * writers.
 	 */
 	readonly pause?: () => string | undefined | Promise<string | undefined>;
 	/**
-	 * Asked once, before the ledger changes, with the bytes still to be
-	 * written: a reason ends the run there.
+	 * Asked once, before the ledger changes, with the new file's bytes:
+	 * a reason ends the run there. What putting that file in costs the
+	 * drives is the asker's to weigh: its log and then the file at the
+	 * least, and at home on 17 December 2026 four times the file.
 	 */
 	readonly ahead?: (bytes: number) => string | undefined;
 	/** How long a step waits for the ledger's write lock; five seconds unless set. */
@@ -177,10 +187,19 @@ async function sumOf(
 
 /**
  * Throw unless the new file's turns, in the table `is`, sum as the
- * ledger's in the table `was` do, and the new file passes its own check.
+ * ledger's in the table `was` do, and the new file passes its own
+ * check. `pause` is asked between its three reads, and its reason is
+ * the answer: the run ends there with the check not made.
  */
-export async function agree(db: Db, is: string, was: string): Promise<void> {
+export async function agree(
+	db: Db,
+	is: string,
+	was: string,
+	pause: () => Promise<string | undefined> = async () => undefined,
+): Promise<string | undefined> {
 	const old = await sumOf(db, `old.${was}`);
+	const rested = await pause();
+	if (rested !== undefined) return rested;
 	const made = await sumOf(db, `main.${is}`);
 	if (
 		Math.abs(old.cost - made.cost) >= HALF_A_CENT ||
@@ -190,6 +209,8 @@ export async function agree(db: Db, is: string, was: string): Promise<void> {
 			`The ledger's new file sums to ${made.cost} over ${made.turns} turns and the ledger to ${old.cost} over ${old.turns}, so the ledger is left as it was.`,
 		);
 	}
+	const paused = await pause();
+	if (paused !== undefined) return paused;
 	const [checked] = await db.all<{ quick_check: string }>(
 		"PRAGMA main.quick_check",
 	);
@@ -198,6 +219,7 @@ export async function agree(db: Db, is: string, was: string): Promise<void> {
 			`The ledger's new file fails its own check (${checked?.quick_check ?? "no answer"}), so the ledger is left as it was.`,
 		);
 	}
+	return undefined;
 }
 
 /** Remove the new file at `next` and whatever stands beside it. */
@@ -290,10 +312,13 @@ export async function rebuildLedger<T>(
 		);
 		const written = await write(db, pause);
 		if (typeof written === "string") return { paused: written };
-		settle(next);
-		// The log and then the file: a backup once committed is folded
-		// in whoever asks, so what it costs is weighed before it begins.
-		const ahead = asks.ahead?.(2 * statSync(next).size);
+		// Once more with the new file whole and checked: the last moment
+		// a reason leaves the ledger as it was.
+		const stopped = await pause();
+		if (stopped !== undefined) return { paused: stopped };
+		// A backup once committed is folded in whoever asks, so what it
+		// costs is weighed before it begins.
+		const ahead = asks.ahead?.(statSync(next).size);
 		if (ahead !== undefined) return { paused: ahead };
 		let held = false;
 		const began = performance.now();
@@ -301,7 +326,7 @@ export async function rebuildLedger<T>(
 		// writers from its first step, and a session that opens it then
 		// waits its five seconds and fails, so it is held no longer than
 		// the copy takes.
-		const stopped = await restoreDb(dbPath, next, {
+		const left = await restoreDb(dbPath, next, {
 			pages: STEP_PAGES,
 			waitsMs,
 			logBytes: LOG_BYTES,
@@ -311,12 +336,12 @@ export async function rebuildLedger<T>(
 				return await written.writtenSince();
 			},
 		});
-		return stopped === undefined
+		return left === undefined
 			? {
 					built: written.built,
 					heldMs: Math.round(performance.now() - began),
 				}
-			: { paused: stopped };
+			: { paused: left };
 	} finally {
 		await sortsBack?.();
 		await db.close().catch(() => undefined);

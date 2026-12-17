@@ -29,6 +29,7 @@ import {
 	MOST_ABOUT_CHARS,
 	MOST_WITH,
 	type OnQuest,
+	type OverlapLine,
 	overlapsOf,
 	type QuestStanding,
 	questStanding,
@@ -131,6 +132,30 @@ function addressesIn(text: string): string[] | { readonly not: string } {
 	return bad !== undefined ? { not: bad } : [...new Set(each)];
 }
 
+/**
+ * Whether the record's `lines` hold that a harness told of this
+ * overlap: this session of one of `cells`, or a session of theirs of
+ * this one, `about` the shared quest alone or about anything else. A
+ * cell that says a hub found what a harness told it of would count a
+ * hub's finding where there was none.
+ */
+function toldByHarness(
+	lines: readonly OverlapLine[],
+	self: OnQuest,
+	cells: readonly string[],
+	onQuest: boolean,
+): boolean {
+	return lines.some(
+		(line) =>
+			line.kind === "told" &&
+			(line.about === ABOUT_QUEST) === onQuest &&
+			(line.session === self.session
+				? line.with.some((one) => cells.includes(one))
+				: cells.includes(line.cell) &&
+					line.with.some((one) => self.addresses.includes(one))),
+	);
+}
+
 /** Say what this cell holds of what it shares, or read what was said. */
 export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 	const hypha = at.peer.quest;
@@ -170,8 +195,11 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 		}
 		const holds = heldOr(params);
 		if (holds === undefined) return answer(NEEDS_HOLDS);
-		const told = before.some(
-			(line) => line.kind === "told" && line.session === self.session,
+		const told = toldByHarness(
+			before,
+			self,
+			others.flatMap((one) => one.addresses),
+			true,
 		);
 		const line: Holds = {
 			kind: "holds",
@@ -242,7 +270,9 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 		with: theirs,
 		how: params.how,
 		holds,
-		found: params.found ?? "cells",
+		found: toldByHarness(overlapsOf(questDir), self, theirs, false)
+			? "harness"
+			: (params.found ?? "cells"),
 	};
 	if (!keepOverlap(questDir, line)) return answer(NOT_KEPT);
 	appendJourneyByPath(

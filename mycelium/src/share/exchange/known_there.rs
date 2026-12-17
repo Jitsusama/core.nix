@@ -136,7 +136,10 @@ impl Exchange {
     /// machine is left, as one it gave since it judged the name; so is
     /// one not shared here, and an id shaped as no quest's, and one a
     /// carry on a machine's own word holds its end off
-    /// ([`Places::carried_on_a_word`]). The share
+    /// ([`Places::carried_on_a_word`]), and one that hasn't ended
+    /// here that this machine holds on the own word of a machine
+    /// beside it, for as long as that word's mark stands
+    /// ([`Places::holds_live_on_a_word`]). The share
     /// stops as one this machine decides to stop does
     /// ([`Ledgers::end`]), which keeps a line of a share once stopped,
     /// so no walk of the quests made here comes to it again
@@ -146,6 +149,7 @@ impl Exchange {
     /// next heard.
     ///
     /// [`Places::carried_on_a_word`]: super::Places::carried_on_a_word
+    /// [`Places::holds_live_on_a_word`]: super::Places::holds_live_on_a_word
     /// [`Ledgers::end`]: crate::share::ledger::Ledgers::end
     /// [`Ledgers::never_shared`]: crate::share::ledger::Ledgers::never_shared
     pub(super) fn hears_known(&mut self, known: BTreeSet<String>) {
@@ -162,6 +166,7 @@ impl Exchange {
             .take(MOST_NAMED)
             .filter(|id| is_quest(id) && !shared_there(id) && ledgers.shares(id))
             .filter(|id| !self.places.carried_on_a_word(id))
+            .filter(|id| !self.places.holds_live_on_a_word(id))
             .collect();
         for id in own {
             match ledgers.end(&id) {

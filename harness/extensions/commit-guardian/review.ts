@@ -21,6 +21,7 @@ import {
 	refusalUnder,
 	sayUnder,
 } from "../../lib/guardian/apply.ts";
+import { promptGate } from "../../lib/guardian/gate-prompt.ts";
 import { guardMode } from "../../lib/guardian/policy.ts";
 import { formatRedirectBlock } from "../../lib/guardian/redirect.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
@@ -34,7 +35,6 @@ import { GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { sessionGateDeps } from "../../lib/internal/guardian/session-deps.ts";
 import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import { currentVerificationFailure } from "../../lib/internal/verification/signal.ts";
-import { promptSingle } from "../../lib/ui/panel.ts";
 import { commitDirectory, extractMessage, isCommitCommand } from "./parse.ts";
 
 const COMMIT_ACTIONS = [{ key: "r", label: "Reject" }];
@@ -150,20 +150,16 @@ export function createCommitGuardian(
 			// panel to show; allow rather than block so headless and
 			// subagent commits are gated, not stalled. A session bound
 			// with no screen of pi's has a person reading it elsewhere,
-			// who is told what the panel would have shown them.
-			if (!ctx.hasUI) {
-				if (drawsNothing(ctx))
-					reportGuard({
-						guard: GUARDS.commit.name,
-						kind: "shown",
-						title: parsed.isAmend ? "Amend Commit" : "Commit",
-						body: commitReportBody(parsed.message, parsed.isAmend),
-					});
-				return ALLOW;
-			}
+			// who is asked there as they would be on pi's screen.
+			if (!ctx.hasUI && !drawsNothing(ctx)) return ALLOW;
 
+			const gate = {
+				guard: GUARDS.commit.name,
+				title: parsed.isAmend ? "Amend Commit" : "Commit",
+				body: () => commitReportBody(parsed.message, parsed.isAmend),
+			};
 			const asked = await approval.asked((closer) =>
-				promptSingle(ctx, {
+				promptGate(ctx, gate, {
 					title: parsed.isAmend ? "Amend Commit" : "Commit",
 					content: renderCommitContent(parsed.message, parsed.isAmend),
 					actions: COMMIT_ACTIONS,

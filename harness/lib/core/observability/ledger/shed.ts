@@ -23,15 +23,22 @@
  * A table's mark is moved to the time rows were shed before where it
  * held such rows, and from then a row older than the mark is not
  * written again (shed-guards.sql), whichever log gives it.
+ *
+ * A ledger whose sessions are numbers (numbered.ts) is shed the same
+ * way, from the tables its rows stand in. There a dropped call's mark
+ * stands on its call's row and goes with the call; only a mark that
+ * stands alone is aged by its own time.
  */
 
 import { type Db, openDb } from "../../internal/sqlite/db.ts";
 import { sqlFile } from "../../internal/sqlite/sql-file.ts";
+import { NUMBERED_SHAPE, onRows, ROWS, shapeOf } from "./numbered.ts";
 import {
 	agree,
 	copiedColumns,
 	copyWhole,
 	endsOf,
+	figure,
 	type Made,
 	madeIn,
 	PIECE_ROWS,
@@ -50,7 +57,7 @@ export const CALLS_KEPT_MS = 30 * DAY_MS;
 export const TURNS_KEPT_MS = 60 * DAY_MS;
 
 /** What the new file is named after the ledger, until it is put in its place. */
-const NEXT_SUFFIX = ".shed";
+export const SHED_SUFFIX = ".shed";
 
 /** Why a run ends where the ledger changed under it. */
 const WRITTEN =
@@ -102,6 +109,8 @@ export interface Shed {
 /** How one table is shed. */
 interface Walk {
 	readonly table: ShedTableName;
+	/** The table its rows stand in: itself, but in a numbered ledger. */
+	readonly rows: string;
 	/** The column a row's age is read from. */
 	readonly stamp: string;
 	/** The mark its rows are held to. */
@@ -118,25 +127,54 @@ const sql = (name: string): string =>
 const WALKS: readonly Walk[] = [
 	{
 		table: "tool_calls",
+		rows: "tool_calls",
 		stamp: "timestamp",
 		mark: "calls",
 		leaves: sql("shed-calls"),
 	},
 	{
 		table: "inner_calls",
+		rows: "inner_calls",
 		stamp: "timestamp",
 		mark: "calls",
 		leaves: sql("shed-inner"),
 	},
-	{ table: "dropped_calls", stamp: "dropped_at_timestamp", mark: "calls" },
+	{
+		table: "dropped_calls",
+		rows: "dropped_calls",
+		stamp: "dropped_at_timestamp",
+		mark: "calls",
+	},
 	{
 		table: "turns",
+		rows: "turns",
 		stamp: "timestamp",
 		mark: "turns",
 		leaves: sql("roll-turns"),
 		rolls: true,
 	},
 ];
+
+/**
+ * What a chunk's old rows leave behind in a numbered ledger: the same
+ * statement over the tables the rows stand in, a turn's session its
+ * number, and its text, which a rolled row is named by, read from the
+ * session's row.
+ */
+const numberedLeaves = (leaves: string): string =>
+	onRows(leaves)
+		.replaceAll("session_id", "session")
+		.replace(
+			"|| session ||",
+			"|| (SELECT session_id FROM old.sessions WHERE id = session) ||",
+		);
+
+/** How each table of a numbered ledger is shed. */
+const NUMBERED_WALKS: readonly Walk[] = WALKS.map((plan) => ({
+	...plan,
+	rows: ROWS[plan.table],
+	...(plan.leaves === undefined ? {} : { leaves: numberedLeaves(plan.leaves) }),
+}));
 
 /** The tables a walk writes as it goes, so copied before any walk. */
 const WRITTEN_BY_WALKS: readonly string[] = ["calls_shed", "shed_marks"];
@@ -183,7 +221,7 @@ async function copyKept(
 	pause: () => Promise<string | undefined>,
 ): Promise<number | string> {
 	const size = options.pieceRows ?? PIECE_ROWS;
-	const ends = await endsOf(db, plan.table);
+	const ends = await endsOf(db, plan.rows);
 	if (ends === undefined) return 0;
 	const [lo, top] = ends;
 	const within = "rowid >= ?1 AND rowid <= ?2";
@@ -193,15 +231,15 @@ async function copyKept(
 	for (let from = lo; from <= top; from += size) {
 		const range = [from, from + size - 1, before];
 		const [counted] = await db.all<{ n: number }>(
-			`SELECT COUNT(*) AS n FROM old.${plan.table}
+			`SELECT COUNT(*) AS n FROM old.${plan.rows}
 				WHERE ${within} AND ${taken(plan)}`,
 			range,
 		);
 		// A time that reads as nothing makes the test null, not false,
 		// and such a row is kept.
 		await db.run(
-			`INSERT INTO main.${plan.table} (${columns})
-				SELECT ${columns} FROM old.${plan.table}
+			`INSERT INTO main.${plan.rows} (${columns})
+				SELECT ${columns} FROM old.${plan.rows}
 				WHERE ${within} AND NOT COALESCE(${taken(plan)}, 0)`,
 			range,
 		);
@@ -239,7 +277,7 @@ async function copyKept(
 interface Built {
 	readonly tables: ShedTable[];
 	/** Each shed table's highest rowid in the old ledger as it was read. */
-	readonly tops: Map<ShedTableName, number | null>;
+	readonly tops: Map<string, number | null>;
 }
 
 /**
@@ -253,18 +291,21 @@ async function build(
 	options: ShedOptions,
 	pause: () => Promise<string | undefined>,
 ): Promise<Built | string> {
+	const walks =
+		(await shapeOf(db, "old")) === NUMBERED_SHAPE ? NUMBERED_WALKS : WALKS;
+	const turns = walks.find((plan) => plan.table === "turns")?.rows ?? "turns";
 	const tables = made.filter((thing) => thing.type === "table");
 	const shedding = (name: string): boolean =>
-		WALKS.some((plan) => plan.table === name);
+		walks.some((plan) => plan.rows === name);
 	for (const table of tables) await db.exec(table.sql);
 	for (const table of tables) {
 		if (WRITTEN_BY_WALKS.includes(table.name)) await copyWhole(db, table);
 	}
 	const built: Built = { tables: [], tops: new Map() };
-	for (const plan of WALKS) {
-		const table = tables.find((thing) => thing.name === plan.table);
+	for (const plan of walks) {
+		const table = tables.find((thing) => thing.name === plan.rows);
 		if (table === undefined) continue;
-		built.tops.set(plan.table, await topOf(db, plan.table));
+		built.tops.set(plan.rows, await topOf(db, plan.rows));
 		const shed = await copyKept(
 			db,
 			plan,
@@ -282,7 +323,8 @@ async function build(
 		const paused = await pause();
 		if (paused !== undefined) return paused;
 	}
-	await agree(db, "turns", "turns");
+	const unchecked = await agree(db, turns, turns, pause);
+	if (unchecked !== undefined) return unchecked;
 	// Last, so that what a session wrote there meanwhile, as its own
 	// row is, comes too. The guards after them: a kept row is no
 	// insert to turn away.
@@ -352,6 +394,70 @@ export async function oldRows(
 }
 
 /**
+ * What a row of each table takes in the ledger with its entries in
+ * the table's indexes, in bytes: the pages of home's tables and
+ * indexes over their rows, as read there on 17 December 2026 before
+ * its shedding. An average over every row, the young with the old.
+ */
+const ROW_BYTES: Readonly<Record<ShedTableName, number>> = {
+	turns: 651,
+	tool_calls: 462,
+	inner_calls: 347,
+	dropped_calls: 176,
+};
+
+/**
+ * The same for a ledger whose sessions are numbers: the pages of a
+ * lab's numbered ledger, made to home's counts and widths, over
+ * their rows. A dropped call's mark is weighed as a row of its own,
+ * which in that ledger each was; one that stands on its call's row
+ * takes less.
+ */
+const NUMBERED_ROW_BYTES: Readonly<Record<ShedTableName, number>> = {
+	turns: 400,
+	tool_calls: 298,
+	inner_calls: 197,
+	dropped_calls: 107,
+};
+
+/** What a shedding is reckoned to give back. */
+export interface GivesBack {
+	/** The bytes in all: the free pages, and the old rows by their table's weight. */
+	readonly bytes: number;
+	/** The bytes of the pages the ledger holds free. */
+	readonly free: number;
+	/** The rows old enough to take. */
+	readonly rows: Readonly<Record<ShedTableName, number>>;
+}
+
+/**
+ * What a shedding of the ledger at `dbPath` at `now` is reckoned to
+ * give back, read and not written: its free pages, and each table's
+ * rows old enough to take at what a row of that table takes. It reads
+ * low: writing the ledger anew also packs the pages it keeps, which
+ * at home gave back about a gigabyte more of four and a half, and
+ * nothing here reads how full a page is.
+ */
+export async function givesBack(
+	dbPath: string,
+	now: number,
+): Promise<GivesBack> {
+	const rows = await oldRows(dbPath, now);
+	const db = await openDb(dbPath, { readOnly: true });
+	try {
+		const numbered = (await shapeOf(db, "main")) === NUMBERED_SHAPE;
+		const weights = numbered ? NUMBERED_ROW_BYTES : ROW_BYTES;
+		const free =
+			(await figure(db, "freelist_count")) * (await figure(db, "page_size"));
+		let bytes = free;
+		for (const plan of WALKS) bytes += rows[plan.table] * weights[plan.table];
+		return { bytes, free, rows };
+	} finally {
+		await db.close().catch(() => undefined);
+	}
+}
+
+/**
  * Shed the ledger at `dbPath` of what is older than it keeps. The file
  * must have been opened by `openTurnStore` at this version, which is
  * what gives it the tables a shedding leaves its counts and marks in.
@@ -364,7 +470,7 @@ export async function shedLedger(
 	const before = keptFrom(options);
 	const rebuilt = await rebuildLedger(
 		dbPath,
-		NEXT_SUFFIX,
+		SHED_SUFFIX,
 		options,
 		async (db, pause) => {
 			const made = await madeIn(db);

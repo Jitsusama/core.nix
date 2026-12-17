@@ -156,6 +156,7 @@ export function loaded({
 	records = folder("records"),
 	lookMs,
 	lays = async () => undefined,
+	sessions,
 	send = (message: unknown, how: unknown) => {
 		sent.push({ message, how });
 	},
@@ -167,6 +168,8 @@ export function loaded({
 	lookMs?: number;
 	/** What lays a scratch's archive that landed late; nothing unless said, so no test starts pi-carry. */
 	lays?: (session: string) => Promise<void>;
+	/** pi's session store, where a log's parent is laid; the machine's unless said. */
+	sessions?: string;
 	/** What the pi does with a message sent to its session. */
 	send?: (message: unknown, how: unknown) => void;
 	/** The node's rows, or what answers them as it is asked. */
@@ -188,6 +191,7 @@ export function loaded({
 		records,
 		lays,
 		...(lookMs === undefined ? {} : { lookMs }),
+		...(sessions === undefined ? {} : { sessions }),
 		here: HERE,
 		now: typeof now === "number" ? () => now : now,
 		rows: async () => {
@@ -222,6 +226,7 @@ export function context(
 	mode: "tui" | "print",
 	log: string | undefined = logWith(LEFT - 1000),
 	entries: readonly unknown[] = [],
+	session: string = SESSION,
 ) {
 	const said: Array<{ line: string; kind: string }> = [];
 	const ctx = {
@@ -235,7 +240,7 @@ export function context(
 		}),
 		abort: vi.fn(),
 		sessionManager: {
-			getSessionId: () => SESSION,
+			getSessionId: () => session,
 			getSessionFile: () => log,
 			getEntries: () => entries,
 		},

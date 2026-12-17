@@ -31,6 +31,7 @@ use crate::share::tree::content;
 use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod bulk_asked;
+mod filed_under;
 mod for_a_program;
 mod looks;
 mod mark_named;
@@ -112,8 +113,8 @@ pub struct Through {
     shares: Places,
     quest: String,
     /// Where this machine's carries are put: the quest's scratch's
-    /// `handover/<this machine's short hostname>/`, as the harness puts
-    /// them.
+    /// `handover/<this machine's name in the realm>/`, as the harness
+    /// puts them.
     handover: PathBuf,
     until: Instant,
     /// How long the next look of the wait in hand is slept for.
@@ -206,15 +207,10 @@ impl Through {
     /// for each to run there.
     #[must_use]
     pub fn new(socket: PathBuf, shares: Places, quest: &str, patience: Duration) -> Self {
-        // The hostname, not the name the machine goes by in the realm:
-        // the harness writes and reads `handover/<hostname>/`, so a
-        // machine whose `--machine` differs would lose its carry's notes
-        // here until both read the node's record instead.
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = handover(&shares.scratch, quest, &host);
+        // The name the machine goes by in the realm, as its node
+        // recorded it: the harness writes and reads the handover under
+        // that name, and the node a carry goes to reads it there.
+        let handover = filed_under::recorded(&shares, quest);
         Self {
             socket,
             asking: None,
@@ -1694,8 +1690,8 @@ pub fn for_a_link(
 
 /// Carries a quest from `here` to `to` by `hands`, as the person asks,
 /// answering the carry's last line or why it went no further.
-fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
-    let mut last = None;
+fn carried(hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
+    let (mut hands, mut last) = (hands.filed_under(here), None);
     let asked = super::Asked::Person(false);
     let carried = super::carry(&mut hands, quest, here, to, asked, &mut |line| {
         last = Some(line.clone());
@@ -3330,6 +3326,7 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 #[cfg(test)]
 mod tests {
     mod bulk_asked;
+    mod filed_under;
     mod looks;
     mod unanswered;
     use std::collections::BTreeSet;

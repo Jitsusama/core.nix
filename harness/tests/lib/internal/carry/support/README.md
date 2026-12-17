@@ -29,6 +29,9 @@ committed and files never added, all through real git.
 - `came-without.ts`: a session recorded as come on without its
   scratch's archive, the archive packed and held back until a test
   lands it, for the tests of what lays one late.
+- `rolled-arrival.ts`: a session carried on a rolled log and arrived,
+  its whole log held back until a test lands it, for the tests of
+  what lays that log.
 - `laid-from.ts`: such a session with its scratch laid from the
   archive, which stands beside its done file, for the tests of what
   takes that archive away.

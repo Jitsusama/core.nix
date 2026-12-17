@@ -322,15 +322,15 @@ rests() {
 # stands: after a second while one of those out has been looked at
 # for under two minutes, and after five else. The
 # node is asked its list once a look, however many carries are out,
-# and each is read from that one list: none where it can't be read
-# this once, which the next look may mend.
+# and each is read from that one list (`listed`): none where it
+# can't be read this once, which the next look may mend.
 looks() {
 	local id pace=5 listed
 	for id in "${out[@]+"${out[@]}"}"; do
 		((out_waited[$id] >= 120)) || pace=1
 	done
 	sleep "$pace"
-	listed=$("${asks[@]}" sessions -o json </dev/null) || listed=""
+	listed=$(listed sessions 2>/dev/null)
 	look_judged="" look_back=" "
 	for id in "${out[@]+"${out[@]}"}" "${standing[@]+"${standing[@]}"}"; do
 		looks_at "$id" "$pace" "$listed"
@@ -350,10 +350,11 @@ looks() {
 # from its asking where the bound is shorter, and one whose file
 # says it didn't come whole is waited for no longer.
 looks_at() {
-	local id=$1 look stood its whole
+	local id=$1 look stood its whole heard
 	look=$(stands_on "$id" "$3")
 	stood=${look%%"$tab"*}
-	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}")
+	heard=$(carry_told "$id" <<<"${3:-null}")
+	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}" "$heard")
 	if [[ "$stood" != "$to" && "$its" == refused"$tab"* ]]; then
 		stands_by "$id" "${its#*"$tab"}"
 		if ((waits_on == 1)); then

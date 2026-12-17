@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::tests::{git_in, scratch};
 
+mod carried;
+
 /// The list the cases' main holds: a file named whole, a folder, and
 /// a file whose line its owner hasn't read.
 const LISTED: &str = "# The cases' side.\nside/whole.rs\n\nside/folder/\nside/unread.rs ?\n";
@@ -550,7 +552,9 @@ fn a_head_with_no_read_is_told_its_files_and_the_command_that_writes_one() {
          holds the say on what reaches the person, and is asked by a need put to the \
          mesh about \"his-side read\" with the head's whole name; a reader inside the \
          fence says its yes by question to one outside it, who writes it; a head whose \
-         every commit undoes a merge that landed on main is asked no read"
+         every commit undoes a merge that landed on main is asked no read; a head made \
+         again from one that bears a yes has it carried by merge-net his-side-read NEW ID \
+         --carried OLD, where its listed files are as they were read"
     );
     let moves = "merge-net says no yes of 0123456789ab until a his-side reader has read it: \
                  it moves";

@@ -103,6 +103,7 @@ import {
 	tellOfLeft,
 	treesTakenBy,
 } from "../../lib/internal/carry/quest-trees-along.ts";
+import { rollsFor } from "../../lib/internal/carry/rolls-here.ts";
 import { roomLeftFor } from "../../lib/internal/carry/room-git.ts";
 import {
 	type Going,
@@ -782,6 +783,7 @@ async function carryWatched(
 		// this git, run outside every fence, puts aside.
 		room: roomLeftFor(going.to, roomShared()),
 		...partsFor(going, thisMachine()),
+		...rollsFor(sessions, going.to, going.takes),
 		// A snapshot git reads no tree in stays here and keeps nothing back.
 		pinned: keptSnapshots(),
 		fence: fenceKindOf(places.env ?? process.env),

@@ -10,7 +10,7 @@
 // is presses.ts's; this hears them.
 
 import { fitted, holding } from "./follow.ts";
-import type { Frame, Place } from "./layout.ts";
+import type { Box, Frame, Place } from "./layout.ts";
 import { Presses } from "./presses.ts";
 import { type View, WHOLE } from "./view.ts";
 import type { Ground } from "./zoom.ts";
@@ -30,6 +30,8 @@ class Gestures {
   #view: View = WHOLE;
   readonly #presses = new Presses();
   #frame: number | undefined;
+  /** The box the marks span, kept for as long as they sit where they do. */
+  #span: { readonly of: ReadonlyMap<string, Place>; readonly box: Box } | undefined;
 
   /**
    * Listens on `map`. `laid` answers the web as laid out while the view may
@@ -141,7 +143,11 @@ class Gestures {
     if (laid?.places === undefined || laid.frame === undefined) {
       return undefined;
     }
-    const on = { view: this.#view, frame: laid.frame, span: spanOf(laid.places.values()) };
+    // The view is asked for several times a frame, and the span is a walk of every mark.
+    if (this.#span?.of !== laid.places) {
+      this.#span = { of: laid.places, box: spanOf(laid.places.values()) };
+    }
+    const on = { view: this.#view, frame: laid.frame, span: this.#span.box };
     return { ...on, view: held(on) };
   }
 

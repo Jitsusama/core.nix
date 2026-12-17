@@ -73,7 +73,14 @@ import {
 	refusedAsUnfinished,
 	refusedAsUnread,
 } from "./last-copy.ts";
-import { copyBeside, SHARE_TAKES, ZIPPED } from "./log-copy.ts";
+import { SHARE_TAKES } from "./log-copy.ts";
+import {
+	filesOfLog,
+	logBeside,
+	otherFormsOf,
+	parentNamedIn,
+	type Rolls,
+} from "./log-rolled.ts";
 import {
 	madeSince,
 	type NeverAdded,
@@ -176,6 +183,17 @@ export interface Carrying extends StandingCarried, PartsGo {
 	/** The largest file the share takes; `SHARE_TAKES` unless a test names one, which a log then goes gzipped past. */
 	readonly largestFile?: number;
 	/**
+	 * How its log is rolled, where the machine it goes to lays a log's
+	 * parent behind its start (log-rolled.ts); left out, it goes whole,
+	 * or, where an earlier carry rolled it, with the parent that came.
+	 */
+	readonly rolls?: Rolls | undefined;
+	/**
+	 * The machine it goes to, where that machine's own word says its
+	 * arrival lays no parent: a log an earlier carry rolled stays.
+	 */
+	readonly laysNone?: string | undefined;
+	/**
 	 * A time its done file says none before (handover.ts's `at`), as
 	 * an ordered carry hands its order's: it says the clock's as it is
 	 * written, or this where the clock stands before it.
@@ -272,11 +290,11 @@ async function carryAll(
 	const paths = heldOnce(carrying.trees, home);
 	const held = await lastCopiesOf(carrying.exec, pins, [], paths);
 	if (held.length > 0) throw new CarryNotWhole(held);
-	const sessionFile =
+	const log =
 		file === undefined
 			? undefined
 			: await watch.step("session", () =>
-					copyBeside(file, stage.folder, largest),
+					logBeside(file, stage.folder, largest, carrying),
 				);
 	const trees = await stageTrees(
 		exec,
@@ -322,7 +340,7 @@ async function carryAll(
 		quest: carrying.quest,
 		cwd: ranIn(session.cwd, home, handed, start),
 		...(session.title ? { title: session.title } : {}),
-		...(sessionFile === undefined ? {} : { sessionFile }),
+		...log,
 		trees: handed,
 		...(carrying.fence === undefined ? {} : { fence: carrying.fence }),
 		...(carrying.notes === undefined || carrying.notes.length === 0
@@ -336,7 +354,7 @@ async function carryAll(
 		...neverAddedIn(trees, carrying.start?.kept),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
-			...(sessionFile === undefined ? [] : [sessionFile]),
+			...filesOfLog(log),
 			...filesOf(trees),
 			...(scratch?.placed ?? []),
 		]),
@@ -351,16 +369,9 @@ async function carryAll(
 			// left behind.
 			stage.place(filesOf(trees), earlierOf(into, home, session.id));
 			stage.place(scratch?.placed ?? [], [scratchArchiveOf(session.id)]);
-			if (sessionFile !== undefined) {
-				// Each form drops the other an earlier carry left.
-				stage.place(
-					[sessionFile],
-					[
-						sessionFile.endsWith(ZIPPED)
-							? sessionFile.slice(0, -ZIPPED.length)
-							: `${sessionFile}${ZIPPED}`,
-					],
-				);
+			if (log !== undefined) {
+				// Each form drops the others an earlier carry left.
+				stage.place(filesOfLog(log), otherFormsOf(log));
 			}
 			// Timed up to here: this step's own time ends after the file is
 			// written, so it can't say it.
@@ -380,7 +391,8 @@ async function carryAll(
 /**
  * The done file of `owner`'s earlier carry into `into`, if any, and
  * each file it names there that such a carry writes: its session file,
- * and each tree's bundle and patch under that tree's name for `owner`.
+ * that file's parent where it was rolled, and each tree's bundle and
+ * patch under that tree's name for `owner`.
  * Any other name it holds is left alone, since the files it would move
  * aside, and so delete, could be another carry's.
  */
@@ -388,10 +400,11 @@ function earlierOf(into: string, home: string, owner: string): string[] {
 	const done = doneFileOf(into, owner);
 	const earlier = readHandover(done);
 	const file = earlier?.sessionFile;
+	const parent = earlier === undefined ? undefined : parentNamedIn(earlier);
 	return [
 		basename(done),
 		...(file !== undefined && plain(file) && /\.jsonl(\.gz)?$/.test(file)
-			? [file]
+			? [file, ...(parent === undefined ? [] : [parent.file])]
 			: []),
 		...(earlier?.trees ?? []).flatMap((tree) => {
 			const name = nameFor(underHome(tree.path, home), owner);
@@ -736,16 +749,13 @@ export async function carryTreeAway(
 	const bundled = await bundleTree(exec, path, into, name, holding);
 	if (bundled.kind === "refused") return no(bundled.reason);
 	const head = bundled.kind === "bundled" ? bundled.carried.head : bundled.head;
-	// Read for a credential as it lay: what was made or written again
-	// since stays, read by nothing.
+	// Read as it lay: what was made or written again since stays, unread.
 	const left = own?.inside ?? [];
 	const since =
 		own?.read === true ? await madeSince(exec, path, own.went ?? [], left) : [];
 	if ("why" in since) return no(since.why);
-	const patched = await patchChanges(exec, path, into, name, [
-		...left,
-		...since,
-	]);
+	const out = [...left, ...since];
+	const patched = await patchChanges(exec, path, into, name, out);
 	if (patched.kind === "refused") return no(patched.reason);
 	const never = own && neverAddedSaid(own.went, own.kept, since);
 	const branch =

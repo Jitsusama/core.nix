@@ -1065,7 +1065,9 @@ no walk comes to it again. Its log says once a link `ID is kept here
 and MAKER holds it as its own, so it is not shared from here`. A
 quest the same `Shares` names as shared with the worker is left, as
 one its maker gave it since, and so is one carried on a machine's
-own word within six hours (below); no other end's `known` is
+own word within six hours (below), and one the worker holds on the
+own word of a worker beside it that hasn't ended there, for as long
+as it holds it so (A Link); no other end's `known` is
 heeded, and an
 end older than `known` reads a `Shares` that carries it as it reads
 any. The walk that first comes to such a quest still shares it once,
@@ -1240,8 +1242,10 @@ handover stays where a carry reads it.
 An end on a
 build before this one shares nothing with another worker and lets go
 what one says of a quest. Two things this leaves as they are: a
-machine whose hostname differs from the name its link gives it hands
-nothing over so; and a taking end that held no
+machine whose name in the realm holds `_` or `@` hands nothing over
+so, since its sessions' harness takes no such name and writes the
+folder under the system's hostname instead; and a taking end that
+held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
@@ -2102,7 +2106,11 @@ A change found while hearing the other end is said at the next look:
   machine that made it said nothing of the machine given. Six hours
   are past the longest a carry runs; from then the first look stops
   an ended quest as above, and that machine's next `known` ends the
-  share. A mark that stood already as a later carry came is as old
+  share, except of a quest that hasn't ended on the worker landed on:
+  its share there stands through `known` for as long as that worker
+  holds the quest on the other's own word, since the session carried
+  there writes on.
+  A mark that stood already as a later carry came is as old
   as it was, so that carry is held for what is left of the six
   hours and no longer.
   Where the README that ended
