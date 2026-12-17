@@ -85,7 +85,7 @@ export interface StoppedWhole {
  */
 export function stoppedWhole(event: unknown, ran: RunSummary): boolean {
 	const whole = ran.repliedAt !== undefined && lastLineOf(ran.lastText) !== "";
-	return settledAborted(event) && !ran.aborted && whole;
+	return settledAborted(event) && whole;
 }
 
 /**

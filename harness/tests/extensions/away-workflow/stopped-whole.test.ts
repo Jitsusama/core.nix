@@ -9,6 +9,11 @@
  * the reply, and the question it took back stood on their list for
  * 15 min 38 s, until they typed to ask what it wanted. A reply that
  * closed on an ask at such an instant would have raised no row.
+ *
+ * That session's log holds the reply, ended by itself, as the last
+ * message of its run, with the compaction's entry next: pi adds no
+ * message of its own for such a stop, which is the shape these cases
+ * fire.
  */
 
 import { rmSync } from "node:fs";
