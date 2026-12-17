@@ -93,6 +93,10 @@ const request = z.discriminatedUnion("op", [
 	// connection lasts (child.ts): what the supervisor that started it
 	// hears it by.
 	z.strictObject({ ...envelope, op: z.literal("watch") }),
+	// One conversation, tended from the hold its node started it in, for
+	// as long as the connection lasts (tended.ts): what its tender hears
+	// it end or become another by, and what the host ends it by.
+	z.strictObject({ ...session, op: z.literal("tend") }),
 	// Who asks, as the caller names itself (the launcher, a command), for
 	// the line the host's journal writes as it lets the conversation go.
 	z.strictObject({ ...session, op: z.literal("release"), by: caller }),

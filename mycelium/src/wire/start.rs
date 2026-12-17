@@ -1,5 +1,5 @@
 //! A program to start held, and where, as a client or a node
-//! asks it of a node.
+//! asks it of a node, and the title a start may name.
 
 use std::path::PathBuf;
 
@@ -163,4 +163,24 @@ pub struct Start {
     /// at all.
     #[serde(default, skip_serializing_if = "Behind::nobody")]
     pub behind: Behind,
+}
+
+/// The longest title a start may name, in characters, so a cell's name
+/// fits a line of the map.
+pub const TITLE_LONGEST: usize = 120;
+
+/// Why `title` can't name a start's cell, if it can't: it is empty, longer
+/// than [`TITLE_LONGEST`] characters, or holds a control character, a line
+/// break among them, which would break the map's one line per cell.
+#[must_use]
+pub fn title_refused(title: &str) -> Option<String> {
+    if title.trim().is_empty() {
+        Some("a title says something".to_owned())
+    } else if title.chars().count() > TITLE_LONGEST {
+        Some(format!("a title is at most {TITLE_LONGEST} characters"))
+    } else if title.chars().any(char::is_control) {
+        Some("a title is one line, with no control characters".to_owned())
+    } else {
+        None
+    }
 }

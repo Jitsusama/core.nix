@@ -2053,7 +2053,8 @@ Whether a session lives is its `state`, never anything in its
 presence.
 
 A machine is what its node measures of it when asked, the facts work is
-placed by: its `name`, `measured_at`, `state` (`ready` for a node answering
+placed by: its `name`, `measured_at`,
+`state` (`ready` for a node answering
 for itself or a machine a link carries, `unreachable` for one no link
 reaches now, as of when one last did, and in a node's `"Machines"`
 answer for one no link has spoken of since that node began, whatever
@@ -2257,7 +2258,8 @@ before, or last stood within ten minutes; each rate while
 `disk` until it is first sized, where the folder can't be read, and
 where it holds more than 2,000,000 entries. What a link another
 machine dialled takes is its own process's and is in none of these
-but `sent` and `received`. `node` itself is absent from a measure for no realm,
+but `sent` and `received`. `node` itself
+is absent from a measure for no realm,
 from a node built before the word, once that node's newest count is
 over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
@@ -2288,7 +2290,8 @@ no answer to in time, and is worth asking again a minute on.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
-macOS), and absent where none is kept, as after a reboot. It carries `at`,
+macOS), and absent where none is kept,
+as after a reboot. It carries `at`,
 when the update ended: the updater's own where it says one, else when it
 last wrote that file, to the second. Its `taken` is how the last signed
 build it took ended, as its node keeps it in `taken.json` in its state
@@ -3278,7 +3281,8 @@ needs, and a sprout naming one would be refused as it starts (below),
 in words naming no rule. The rest of the rule stands, so what else it
 needs still holds its work; a rule preferring nothing else then
 prefers nothing, and is left out as one that does.
-Only a sprout placement chooses for gains them; one naming a machine, asking
+Only a sprout placement chooses for
+gains them; one naming a machine, asking
 needs of its own or staying here is started as asked. A need met only
 by a probe is met as the probe last answered, so while no machine's
 probe answers, such work is refused, saying why each machine missed,
@@ -3342,8 +3346,8 @@ called `NAME`, a name the node makes afresh for the start and gives
 each run alike, with `ZONE` checked out, a path within the checkout
 and never a revision or an option, or takes up the one it cut
 before by that name, adding `ZONE`, and prints alone the whole folder
-to begin in; the command then begins there, where the folder ends, not by
-any link on the way. Where it ends non-zero or prints no folder it
+to begin in; the command then begins there, where the folder ends, not
+by any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
 and the command begins where it would have; but a start whose
 `strict` is set, or that the node judged an agent's, and that is in
@@ -3387,8 +3391,8 @@ So a `cut` finds its checkout by its
 own paths, never by the folder it runs in. What a start's fence needs
 of its folder it still needs: one within the strict fence never begins
 at home (below). A start no launcher runs,
-one pi fences itself among them, cuts none. A `trees` not in this shape, or
-whose `cut` is no whole path, is left out, and the machine cuts none.
+one pi fences itself among them, cuts none. A `trees` not in this shape,
+or whose `cut` is no whole path, is left out, and the machine cuts none.
 Beside `cut`, `trees` may give `own`, as `{"cut": "/bin/room-tree",
 "own": "/bin/room-own"}`: a whole path to the program that makes
 a sprout's own folder, for a machine whose launcher runs its sessions
@@ -3489,8 +3493,8 @@ worker that doesn't say so is refused (Carrying a Quest), and one of
 the person's own machines takes carries either way. A carry counts a
 machine in the cloud as one of the person's own, though it declares
 `costs_money`, where no provider's link lent it, it reaches no
-guarded network, and its `leaves_at`, or its make's end, is more than 30 days
-out (Carrying a Quest).
+guarded network, and its `leaves_at`, or its make's end, is more than 30
+days out (Carrying a Quest).
 Where true, `starts_carried` says a carried session starts on a
 machine a provider's link lent, a worker machine included: its launcher
 makes a carry's arrival a session, so whoever sets what the machine
@@ -7032,8 +7036,8 @@ The node weighs what a machine declares,
 so one running the start with no launcher still begins it where it
 would have. The start asked of the machine chosen doesn't carry that
 preference, and `"Place"` and `"PlaceToStart"`, which carry no zone,
-never weigh it, so they may answer otherwise than the start goes. A sprout
-carrying a zone waits three minutes longer for its session to be
+never weigh it, so they may answer otherwise than the start goes. A
+sprout carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
 A zone that is the word `none` alone, in any case, is no zone: the
@@ -7941,13 +7945,14 @@ machine's own account, and can work in a repository as an agent's here
 does; anywhere else it starts strict, as before. With no `on`, a
 sprout with `needs` is placed
 by them, wherever its folder is, and is never placed again here. With
-no `on` or `needs`, a sprout whose folder is in a repository's own checkout
-where the person keeps them, `~/src/<repo>` or
+no `on` or `needs`, a sprout whose folder is in a repository's own
+checkout where the person keeps them, `~/src/<repo>` or
 `~/src/<host>/<owner>/<repo>`, or in the trunk's tree of a bare
 repository kept under home outside `~/src`, either fetching from its
 origin, names no
 machine, so placement chooses, as for any start, and new work goes
-where there is room. Every other names this one, since no other machine has its
+where there is room. Every other names
+this one, since no other machine has its
 folder as it is here: one in another tree cut from a repository kept
 elsewhere (its `.git` a file: a quest's tree, a zone's), a clone
 kept anywhere else, as a
@@ -9166,7 +9171,8 @@ whose own record says its program is parked, and is woken through it.
 So is one whose presence said parked but names no such file, where a
 park marker of this boot names a running holder, whatever its record
 says. One live in a pi of its own is never woken through a marker.
-A talk's file, `<ADDRESS>/replies/<id>.jsonl`, is opened on the asking machine
+A talk's file, `<ADDRESS>/replies/<id>.jsonl`,
+is opened on the asking machine
 first, and the lines its session writes are carried back to it, so a
 talk reads the same wherever its session runs. Where it can't be opened
 there, a steer for a session on that machine fails, saying so; one for a

@@ -3,11 +3,15 @@
  * on. The quit ends the pi's presence, so its node takes each of its
  * senses anew as the pi that starts says them: a record at a new
  * count, told how its unit stands with nothing marked as changed.
- * Read against what the wait had read before, that is no word, and a
- * change made between the quit and the start would never be told. So
- * the quit writes the wait in the log without what it had read, and
- * the pi opened on the log is told once, under the job's id, how each
- * sense stands; a later start on the same log takes nothing up again.
+ * Read against the marks the wait kept of its node's records, that is
+ * no word, and a change made between the quit and the start would
+ * never be told; read against nothing, it is word at every start, a
+ * turn for each sense as their first readings come apart. So the quit
+ * writes in the log what each unit held as the wait last read it, and
+ * the pi opened on the log waits on under the job's id, told how a
+ * sense stands only where it holds something else. A room's seat's
+ * start is the same. A later start on the same log takes nothing up
+ * again.
  */
 
 import { EventEmitter } from "node:events";
@@ -116,7 +120,7 @@ const carriedIn = (log: unknown[]) =>
 		.flatMap((entry) => entry.data.jobs);
 
 /** How the unit stands, as a node tells a sense it took: nothing named as changed. */
-const stands = (seq: number) =>
+const stands = (seq: number, checks = "passing") =>
 	record({
 		seq,
 		told: [
@@ -124,10 +128,19 @@ const stands = (seq: number) =>
 				unit: UNIT,
 				at: "2026-12-04T23:39:00Z",
 				changed: [],
-				fields: { checks: ["passing"] },
+				fields: { checks: [checks] },
 			},
 		],
 	});
+
+/** A tray's answer that comes when the test says: its node took the sense anew. */
+function later() {
+	let taken: (answer: TrayAnswer) => void = () => {};
+	const anew = new Promise<TrayAnswer>((resolve) => {
+		taken = resolve;
+	});
+	return { anew, taken: (answer: TrayAnswer) => taken(answer) };
+}
 
 /** Takes back the mark a case's quit was armed by. */
 let unarm = () => {};
@@ -180,7 +193,7 @@ async function startedOn(log: unknown[], answers: Answers) {
 }
 
 describe("a wait for word, through its plain pi's start again on its own log", () => {
-	it("is written in the log without what it had read, and nothing is said of it", async () => {
+	it("is written in the log with what each unit held and no mark of its node's records, and nothing is said of it", async () => {
 		const { log, job, cellOf, saidBefore } = await quitToStartAgain();
 
 		expect(job).toBe("j1: word of 1 sense");
@@ -198,53 +211,20 @@ describe("a wait for word, through its plain pi's start again on its own log", (
 		);
 		expect(
 			carried?.work,
-			"nothing of what its node had told",
+			"no mark of the records its node had",
 		).not.toHaveProperty("seen");
+		expect(carried?.work, "what its unit held, as a digest").toEqual(
+			expect.objectContaining({
+				stood: { [FIRST]: { [UNIT]: expect.stringMatching(/^[0-9a-f]+$/u) } },
+			}),
+		);
+		expect(JSON.stringify(carried?.work)).not.toContain("passing");
 		expect(saidBefore, "the quit says no end of the wait").toEqual([]);
-	});
-
-	// The node took the sense anew before the pi that started read: a
-	// record it never read, at a new count, naming nothing as changed.
-	// Whatever moved between the quit and the start is in how it stands.
-	it("is told once, after the start, how the sense its node took anew stands", async () => {
-		const { log } = await quitToStartAgain();
-
-		const next = await startedOn(log, { read: holding(stands(9)) });
-		await until("the word is said", () => next.said.length > 0);
-
-		expect(next.said.length, "said once").toBe(1);
-		expect(next.said[0]).toContain("j1");
-		expect(next.said[0]).toContain("Word of 1 sense");
-		expect(next.said[0]).toContain("checks=passing");
-		expect(next.out(), "its job ended with its word").toEqual([]);
-	});
-
-	// The pi that started read before its node took the sense again.
-	it("waits on as the one job it was until its node takes the sense anew, and is told once then", async () => {
-		const { log } = await quitToStartAgain();
-		let taken: (answer: TrayAnswer) => void = () => {};
-		const anew = new Promise<TrayAnswer>((resolve) => {
-			taken = resolve;
-		});
-
-		const next = await startedOn(log, {
-			read: QUIET,
-			waits: [anew],
-		});
-
-		expect(next.out()).toEqual(["j1: word of 1 sense"]);
-		expect(next.said, "nothing to say yet").toEqual([]);
-
-		taken(holding(stands(9)));
-		await until("the word is said", () => next.said.length > 0);
-
-		expect(next.said.length, "said once").toBe(1);
-		expect(next.said[0]).toContain("checks=passing");
 	});
 
 	it("is taken up by no later start on the same log", async () => {
 		const { log } = await quitToStartAgain();
-		const next = await startedOn(log, { read: holding(stands(9)) });
+		const next = await startedOn(log, { read: holding(stands(9, "failing")) });
 		await until("the word is said", () => next.said.length > 0);
 
 		const third = await startedOn(log, { read: holding(stands(9)) });
@@ -254,15 +234,88 @@ describe("a wait for word, through its plain pi's start again on its own log", (
 	});
 });
 
-// Left as it was: its node takes its presence away as its link
-// closes, so a seat is open to the miss a plain pi no longer is.
+// A plain pi's quit ends its presence and a seat's node takes its
+// presence away as its link closes, so either's node takes each sense
+// anew once the pi that started says it.
+describe.each([
+	["its plain pi's start again on its own log", true],
+	["a room's seat's start again", false],
+])("a wait for word, through %s", (_how, plain) => {
+	// The node took the sense anew before the pi that started read: a
+	// record it never read, at a new count, naming nothing as changed.
+	it("says nothing of a sense its node took anew that holds what the wait had read", async () => {
+		const { log } = await quitToStartAgain(plain);
+
+		const next = await startedOn(log, {
+			read: holding(stands(9)),
+			waits: [new Promise(() => {})],
+		});
+
+		expect(next.said, "no turn for a start").toEqual([]);
+		expect(next.out(), "it waits on").toEqual(["j1: word of 1 sense"]);
+		expect(next.waited(), "asked past the record taken anew").toEqual([
+			["wait", 3600, 9],
+		]);
+	});
+
+	// The pi that started read before its node took the sense again,
+	// as it does where two senses' first readings come apart.
+	it("waits on through a sense taken anew after its first read, holding what the wait had read", async () => {
+		const { log } = await quitToStartAgain(plain);
+		const first = later();
+
+		const next = await startedOn(log, {
+			read: QUIET,
+			waits: [first.anew, new Promise(() => {})],
+		});
+		first.taken(holding(stands(9)));
+		await until("it waits again", () => next.waited().length > 1);
+
+		expect(next.said, "no turn for a start").toEqual([]);
+		expect(next.out()).toEqual(["j1: word of 1 sense"]);
+	});
+
+	// Whatever moved between the quit and the start is in how it stands.
+	it("is told once how a sense its node took anew stands, where it holds something else", async () => {
+		const { log } = await quitToStartAgain(plain);
+
+		const next = await startedOn(log, {
+			read: holding(stands(9, "failing")),
+		});
+		await until("the word is said", () => next.said.length > 0);
+
+		expect(next.said.length, "said once").toBe(1);
+		expect(next.said[0]).toContain("j1");
+		expect(next.said[0]).toContain("Word of 1 sense");
+		expect(next.said[0]).toContain("checks=failing");
+		expect(next.out(), "its job ended with its word").toEqual([]);
+	});
+
+	it("is told once of a move made after its first read, as the one job it was", async () => {
+		const { log } = await quitToStartAgain(plain);
+		const first = later();
+
+		const next = await startedOn(log, { read: QUIET, waits: [first.anew] });
+
+		expect(next.out()).toEqual(["j1: word of 1 sense"]);
+		expect(next.said, "nothing to say yet").toEqual([]);
+
+		first.taken(holding(stands(9, "failing")));
+		await until("the word is said", () => next.said.length > 0);
+
+		expect(next.said.length, "said once").toBe(1);
+		expect(next.said[0]).toContain("checks=failing");
+	});
+});
+
 describe("a wait for word, through a room's seat's start again", () => {
-	it("is written in the log with what it had read, as before", async () => {
+	it("is written in the log with its marks of its node's records, as before, and what each unit held", async () => {
 		const { log } = await quitToStartAgain(false);
 
 		expect(carriedIn(log)[0]?.work).toEqual(
 			expect.objectContaining({
 				seen: { [FIRST]: "7/taken/1/0/2026-12-04T23:39:00Z" },
+				stood: { [FIRST]: { [UNIT]: expect.stringMatching(/^[0-9a-f]+$/u) } },
 			}),
 		);
 	});

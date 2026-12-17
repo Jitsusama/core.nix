@@ -70,7 +70,8 @@
  * under the fence it ran under (`fence`, `strict`, or `off` for none),
  * or nothing when an older harness carried it without saying, since the
  * node's shell starts pi and can't read JSON (KP0L6A [ce41f2b6]). It
- * exits 1 as the third does.
+ * exits 1 as the third does. Asked `--say where,fence`, the second says
+ * both last, once whole (lib/internal/carry/arrived-says.ts).
  *
  * The fifth, run on the machine a session left once its arrival is
  * confirmed and its carry has passed the Carried day, lets go of each
@@ -118,6 +119,7 @@ import {
 	tellOfAbove,
 } from "../lib/internal/carry/above-copied.ts";
 import { aboveStaysHere } from "../lib/internal/carry/above-realm.ts";
+import { arrivalFence } from "../lib/internal/carry/arrival-fence.ts";
 import {
 	sayArrivalHome,
 	sayArriving,
@@ -133,17 +135,18 @@ import {
 	untoldOf,
 } from "../lib/internal/carry/arrival-record.ts";
 import { takesSaid } from "../lib/internal/carry/arrival-takes.ts";
-import { arrive, arrivedIn, lackingOf } from "../lib/internal/carry/arrive.ts";
+import { arrive, lackingOf } from "../lib/internal/carry/arrive.ts";
+import {
+	arrivedSays,
+	lastSaid,
+	SAY_HOW,
+	saysAsked,
+} from "../lib/internal/carry/arrived-says.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
 import { askedToRead } from "../lib/internal/carry/asked-to-read.ts";
 import { beginsOf } from "../lib/internal/carry/begins.ts";
-import { sandboxAsking } from "../lib/internal/carry/fence.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
-import {
-	doneFileOf,
-	handoverOf,
-	readHandover,
-} from "../lib/internal/carry/handover.ts";
+import { handoverOf } from "../lib/internal/carry/handover.ts";
 import {
 	ASKED_WRONGLY,
 	asksForHelp,
@@ -231,7 +234,7 @@ if (asksForHelp(process.argv.slice(2))) {
 	process.exit(0);
 }
 
-const { values, positionals } = (() => {
+const asked = (() => {
 	try {
 		return parseArgs({
 			args: process.argv.slice(2),
@@ -242,13 +245,16 @@ const { values, positionals } = (() => {
 				session: { type: "string" },
 				by: { type: "string" },
 				why: { type: "string" },
+				say: { type: "string", multiple: true },
 			},
 		});
 	} catch (error) {
 		return refuse(messageOf(error));
 	}
 })();
-
+const { say: saying, ...values } = asked.values;
+const { positionals } = asked;
+const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
 	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");
@@ -379,18 +385,11 @@ if (arriving) {
 		);
 		process.exit(1);
 	};
-	if (positionals[0] === "where") {
-		const folder = arrivedIn(handover, session, home, scratch);
-		if (folder === undefined) noDoneFile();
-		process.stdout.write(`${folder}\n`);
-		process.exit(0);
-	}
-	if (positionals[0] === "fence") {
-		const done = readHandover(doneFileOf(handover, session));
-		if (done?.sessionFile === undefined) noDoneFile();
-		if (done?.fence !== undefined) {
-			process.stdout.write(`${sandboxAsking(done.fence)}\n`);
-		}
+	const lies = { handover, session, home, scratch };
+	if (positionals[0] !== "arrive") {
+		const word = positionals[0] === "where" ? "where" : "fence";
+		const said = arrivedSays(word, lies) ?? noDoneFile();
+		process.stdout.write(said === "" ? "" : `${said}\n`);
 		process.exit(0);
 	}
 	// Why the READMEs above its quest weren't laid, kept in its record.
@@ -406,6 +405,7 @@ if (arriving) {
 		steers: steerRoot(),
 		records: treeRecordDir(),
 		room: roomShared(),
+		fenceFor: arrivalFence,
 		say,
 		warn: (line) => process.stderr.write(`pi-carry: ${line}\n`),
 	});
@@ -447,8 +447,7 @@ if (arriving) {
 		scratch,
 		sessions: sessionsDir(home),
 		...here.arriving,
-		// A machine with the person's desk holds its own quests, and takes
-		// no README from a done file a room wrote.
+		// A desk's machine keeps its own hyphae: a done file lays no README.
 		...(onRoom() ? { aboveInto: workspaces } : {}),
 		aboveLeft: (why) => {
 			unlaid = why;
@@ -763,7 +762,7 @@ if (arriving) {
 	// Whole or not: a tree put aside stays so, and one the records don't
 	// name the session on is left behind by a carry onward from here.
 	here.ended(whole && !onAnother, record);
-	process.exit(whole ? 0 : 1);
+	process.exit(whole ? await lastSaid(last, lies) : 1);
 }
 
 const { to } = values;

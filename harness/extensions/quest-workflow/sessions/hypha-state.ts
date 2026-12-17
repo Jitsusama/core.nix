@@ -26,7 +26,10 @@
  *   {@link SAID_AGAIN_MS}; one the node gave no record of, or a copy
  *   on a machine beside where home said nothing, is left for the next
  *   look; and one the node answers by its own copy is said as the copy
- *   reads.
+ *   reads. One home reads as concluded or retired is sealed here as
+ *   well (`home-seal.ts`), so its copy reads as home's does and its
+ *   Journey names what this machine still holds for it; nothing of it
+ *   is removed.
  * - **A second live session**, said where a session loading a hypha
  *   finds another's process alive on it (`../peers.ts`), once in
  *   {@link SAID_AGAIN_MS} a hypha. A session attached by hand is meant
@@ -76,6 +79,7 @@ import { createPresences } from "../../../lib/mesh/presence.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { anyLeftOut } from "../claims.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
+import { type SealedAs, sealCopyAsHome, sealedAs } from "./home-seal.ts";
 
 /** The name the hypha tool's pains are kept under. */
 const PROGRAM = "hypha-state";
@@ -263,6 +267,35 @@ function byHome(answer: Hypha): "sealed" | "left" | "unheard" {
 	return status === "active" ? "left" : "sealed";
 }
 
+/** The status the record in `answer` reads, where it holds one. */
+function statusAtHome(answer: Hypha | undefined): string | undefined {
+	return answer !== undefined && "record" in answer
+		? answer.record.status
+		: undefined;
+}
+
+/**
+ * Seal this machine's copy of the hypha `id` under `questsRoot` as its
+ * home reads, `as`. Nothing where the walk no longer holds it.
+ */
+async function sealedHere(
+	questsRoot: string,
+	id: string,
+	as: SealedAs,
+	stands: (path: string) => Promise<boolean> | boolean,
+): Promise<void> {
+	const entry = discoverQuests(questsRoot).index.quests.get(id);
+	if (entry === undefined) return;
+	const trees = (entry.doc.frontMatter.trees ?? []).map((tree) => tree.path);
+	const scratch = workspaceDirOf(defaultWorkspaceRoot(), id);
+	const copy = {
+		dir: entry.dir,
+		trees,
+		...(scratch === undefined ? {} : { scratch }),
+	};
+	await sealCopyAsHome(copy, as, stands);
+}
+
 /**
  * The hyphae under `questsRoot` as the reading takes them, each active
  * one with whether this machine holds a tree or scratch of its; nothing
@@ -357,6 +390,13 @@ export async function lookAtHyphaState(
 			if (read === "unheard") continue;
 			if (read === "sealed") {
 				sealed.push(id);
+				// Paused or blocked at home is still open: only an end at
+				// home ends the copy here.
+				const as = sealedAs(statusAtHome(home));
+				if (as !== undefined) {
+					const stands = sight.stands ?? standsHere;
+					await sealedHere(questsRoot, id, as, stands);
+				}
 				continue;
 			}
 			const became = await (sight.say ?? sayProgramPain)(

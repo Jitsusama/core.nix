@@ -50,6 +50,33 @@ in
       given = self.lib.aCallIsOn pkgs;
       upkeepBuilt = pkgs.callPackage ../../modules/git-upkeep/package.nix { };
       upkeep = self.lib.gitUpkeep pkgs;
+      shell = self.lib.shellSource;
+      clock = self.lib.keyTimes pkgs;
+      clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
+      lint = self.lib.qmllintCounted pkgs;
+      lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      # Each name of the shell's source the flake gives, by where it lies in
+      # core, so a file that moves fails here and not in a machine's check.
+      shellLies = {
+        folder = "modules/quickshell";
+        daemon = "modules/quickshell/Daemon.qml";
+        sessions = "modules/quickshell/Sessions.qml";
+        piece = "modules/quickshell/pieces/Piece.qml";
+        queryKeys = "modules/quickshell/QueryKeys.js";
+        qmldir = "modules/quickshell/tests/qmldir.sh";
+        personSource = "modules/people/PersonSource.qml";
+        binds = "modules/niri/binds.nix";
+      };
+      # A row for each of those names, so a failure says which file moved.
+      shellRow =
+        name:
+        let
+          lies = ../.. + "/${shellLies.${name}}";
+        in
+        {
+          name = "lib.shellSource.${name} is ${shellLies.${name}}, which is there";
+          value = (shell.${name} or null) == lies && builtins.pathExists lies;
+        };
       # What the kit's folder holds that only core reads: its own lock,
       # package, checks and tests, none of which a crate built on it takes.
       coresAlone = [
@@ -86,6 +113,10 @@ in
           == removeAttrs (builtins.readDir ../../modules/terminal-kit) coresAlone;
         "lib.pytestVmTest of a package set, handed a test, is that test running its file" =
           test.name == "vm-test-run-given" && hasInfix "-vm-pytest-test.py\")" script;
+        "lib.shellSource gives the names this check holds a row for, and no other" =
+          builtins.attrNames shell == builtins.attrNames shellLies;
+        "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
+          lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
         "lib.carryBrings gives three texts: says, ends and folder" =
           builtins.attrNames brings == [
             "ends"
@@ -93,6 +124,13 @@ in
             "says"
           ];
       }
+      # The key clock builds on Linux alone, and its derivation can't be so
+      # much as read for another system, so only Linux holds its row.
+      // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        "lib.keyTimes of a package set is the shell's key clock built on that set's Qt" =
+          clock.drvPath == clockBuilt.drvPath;
+      }
+      // builtins.listToAttrs (map shellRow (builtins.attrNames shellLies))
       // builtins.listToAttrs [
         (believed "says" "brings its checkout, ")
         (believed "says" "leaves nothing of it behind. ")
