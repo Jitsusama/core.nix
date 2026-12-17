@@ -187,6 +187,29 @@ pub enum Unlisted {
 }
 
 impl Unlisted {
+    /// The word a line of `through.jsonl` keeps for it: each is
+    /// another mend of main's list, so each is counted apart.
+    pub(super) fn word(&self) -> &'static str {
+        match self {
+            Self::Unkept => "met-unkept",
+            Self::Pathless => "met-pathless",
+            Self::Stale(_) => "met-stale",
+        }
+    }
+
+    /// Whether it may hide a judge among `moved`, the files main
+    /// moved: one of them lies under the harness's folder, as each
+    /// line of the list does, or its stale line lies outside it and
+    /// so may mean any file. A main that moved a page alone moved
+    /// no judge such a list could name, and one stale line had every
+    /// head of the harness's weighed again at every move of main,
+    /// the head that mends the list among them.
+    pub(super) fn may_hide(&self, moved: &[String]) -> bool {
+        let within = |files: &[String]| super::asked_of(files).is_some();
+        let astray = matches!(self, Self::Stale(line) if !within(std::slice::from_ref(line)));
+        astray || within(moved)
+    }
+
     /// How a head is told of it.
     pub(super) fn said(&self) -> String {
         let untold = "so what its gate judges by, and whether main moved it, can't be told";

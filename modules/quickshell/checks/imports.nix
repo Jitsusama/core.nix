@@ -118,6 +118,7 @@
     "SessionWindows.js"
     "Viewers.js"
     "Waiting.js"
+    "WantMoves.js"
     "WantRaisings.js"
     "WantsLeft.js"
     "launcher/Order.js"
@@ -171,6 +172,11 @@
     "QuestId.js"
   ];
   "WaitingAfar.js" = [ "Waiting.js" ];
+  "WantMoves.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+    "WantRaisings.js"
+  ];
   "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"

@@ -6,7 +6,8 @@ module (modules/margin-cat). Where over a column it sits, beside the margin's ma
 is held in Qt's engine (modules/margin-cat/tests/margin-cat.qml), as are a walk's beats; here,
 only that niri's real layout reaches it, that it rests two seconds before walking over a step
 every frame with none dropped, and never for a tap along the columns, each walk's steps kept as
-the check's result, that a walk holds where it got to while the launcher is up, drawing nothing,
+the check's result, that its seat is said all the while the keys go to another column, that a
+walk holds where it got to while the launcher is up, drawing nothing,
 and one set off under it waits for it to close, that its layer is one taking no keys, that it
 goes in fullscreen, where the gap it sits in is gone, that it dozes off after a minute with no
 keys and stretches as the screen unlocks, that niri draws it in whole pixels at 1.5 and at 2,
@@ -440,6 +441,32 @@ def test_tapping_along_the_columns_never_sets_it_walking(shell: Shell) -> None:
     time.sleep(RESTS + 1)
     walked = steps(shell, since)
     assert not walked, f"tapping set the cat walking: {walked[:3]}"
+
+
+def test_its_seat_is_said_all_the_while_the_keys_go_to_another_column(shell: Shell) -> None:
+    """The keys gone to another column, each report it makes on its window still says its seat.
+
+    The shell hears a window's tile only while something wants it. The one the keys are in was
+    wanted alone, so as they left the cat's window its seat read as no tile, until its rest
+    wanted every tile: what lay beside it took its ground as gone, and her puppy came back by
+    a drop from the screen's top (a real niri, 2026-12-17, nine of eleven window changes).
+    """
+    since = shell.mark()
+    other = shell.opened("a column the keys go to")
+    sat = shell.opened("a column the cat keeps its seat on")
+    sits_over(shell, sat, since)
+    since = shell.mark()
+    shell.as_account("niri msg action focus-column-left")
+    sits_over(shell, other, since)
+    said, _ = shell.said_since(since)
+    reports = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    on_it = [at for at in reports if at is not None and at.get("window") == sat["id"]]
+    assert on_it, "the cat said nothing on its window as the keys left it"
+    unseated = [at for at in on_it if at.get("seat") is None]
+    assert not unseated, (
+        f"{len(unseated)} of its {len(on_it)} reports on its window said no seat: "
+        f"{[(at['x'], at.get('departing')) for at in unseated[:3]]}"
+    )
 
 
 def test_a_walk_holds_where_it_got_to_while_the_launcher_is_up(shell: Shell) -> None:

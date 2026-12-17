@@ -50,9 +50,9 @@
  * the same way (`movedUnder`, asked by offer-merge.ts): core's main
  * took a merge every minute that day and refused a head three times
  * in nine minutes that no landing had touched. There a move that
- * couldn't be read is refused apart from one that moved a path of
- * the change's: only the second is mended by a rebase, which costs
- * the head its gate.
+ * couldn't be read is refused, and one that moved a path of the
+ * change's has the gate read the head again (offer-gate-reads.ts):
+ * neither is told to rebase, which costs the head its gate.
  *
  * Whoever holds the host's token can write the status by hand, as
  * they could merge by hand: the host holds the gate, and this spares

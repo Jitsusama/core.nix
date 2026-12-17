@@ -504,13 +504,17 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 				ctx.sessionManager.getHeader?.(),
 			),
 		);
-		// What its command line handed it, kept in the log so a pi started
-		// again by that log reads the same words as nobody's line
-		// (lib/internal/session/person-behind.ts).
+		// What its command line handed it, or in a pi host its open, kept
+		// in the log so a pi started again by that log reads the same
+		// words as nobody's line (lib/internal/session/person-behind.ts).
 		// Every entry, as the gate reads them. A log that can't be read
 		// keeps nothing of this start, and the host's log says so.
 		try {
-			const handed = startHandedFor(ctx.sessionManager.getEntries());
+			const handed = startHandedFor(
+				ctx.sessionManager.getEntries(),
+				undefined,
+				ctx,
+			);
 			if (handed !== undefined) pi.appendEntry(START_HANDED, handed);
 		} catch (error) {
 			const why = error instanceof Error ? error.message : String(error);

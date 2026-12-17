@@ -38,8 +38,8 @@ fn ledger_of(dir: &Path, id: &str) -> PathBuf {
 /// What a seat is told of a share of `id`, whose record is no folder here.
 fn no_folder(id: &str) -> String {
     format!(
-        "{id} is no folder of this room's quests, so its node shares nothing of it. A seat's \
-         share takes the id of a quest whose record is a folder here, never a link or a file; \
+        "{id} is no folder of this room's hyphae, so its node shares nothing of it. A seat's \
+         share takes the id of a hypha whose record is a folder here, never a link or a file; \
          where {id} is right and nothing is kept under it here, no ask of a seat's shares it, \
          nor is it the person's to do by hand: tell your orchestrator, as a finding, that {id} \
          has no record on this room"
@@ -96,7 +96,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
         Ok(
             "QEST-20261210-MADE01 is shared here, with its scratch's handover; kestrel, the \
             machine that made this room, takes it up at its next look where it holds no \
-            quest of that id and fewer than 1024 quests this room began stand there"
+            hypha of that id and fewer than 1024 hyphae this room began stand there"
         ),
         "the one made here is shared, and nothing says the machine that made it holds it"
     );
@@ -158,7 +158,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     let worded = asks(&node, share_of("../`state`")).await;
     assert_eq!(
         said_of(&worded),
-        Err("\"../\\u{60}state\\u{60}\" is no quest's id, so nothing is shared"),
+        Err("\"../\\u{60}state\\u{60}\" is no hypha's id, so nothing is shared"),
         "a path is no quest, and is said back with no backtick"
     );
     let fields = asks(&node, json!({"ShareOwn": {"quest": MADE, "to": "tern"}})).await;
@@ -282,7 +282,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
     assert_eq!(
         said_of(&refused),
         Err(
-            "this room shares 1024 quests already, the most a link names of them to the \
+            "this room shares 1024 hyphae already, the most a link names of them to the \
              machine that made it, so QEST-20261210-MADE02 isn't shared"
         ),
         "as many as a link names are shared, so no more are"
@@ -324,11 +324,11 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
     assert_eq!(
         said_of(&above),
         Ok(
-            "QEST-20261210-TOP001 is shared here already as a quest above another, its \
+            "QEST-20261210-TOP001 is shared here already as a hypha above another, its \
              README alone; a seat's ask makes it no more, and only a share of it by name \
              asked as the node's own account makes it whole, which isn't the person's to do \
              by hand: where it is wanted whole, tell your orchestrator, as a finding, that \
-             QEST-20261210-TOP001 is shared on this room only as a quest above another; \
+             QEST-20261210-TOP001 is shared on this room only as a hypha above another; \
              kestrel, the machine that made this room, has said nothing of it yet"
         ),
         "one shared for its README alone is left so"
@@ -365,8 +365,8 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
     assert_eq!(
         said_of(&early),
         Err(
-            "QEST-20261210-TOP001, a quest above QEST-20261210-CHLD01 here, isn't shared \
-             here, and a seat's ask shares one quest: ask for QEST-20261210-TOP001 first"
+            "QEST-20261210-TOP001, a hypha above QEST-20261210-CHLD01 here, isn't shared \
+             here, and a seat's ask shares one hypha: ask for QEST-20261210-TOP001 first"
         ),
         "the one above it is shared by no ask of the one under it"
     );

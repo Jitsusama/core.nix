@@ -220,16 +220,15 @@ fn counted(
 /// found again from anywhere: the count itself takes no path that
 /// passes through a link, since by night whoever owns a folder on the
 /// way to a root could aim it anywhere. Resolving a path asks after
-/// each folder on the way by name, so on a Mac the path as typed is
-/// first refused where it lies on a mount served from elsewhere, and
-/// nothing is fetched for this thread from here on, as its count has
-/// it.
+/// each folder on the way by name, so the path as typed is first
+/// refused where it lies on a mount served from elsewhere, and on a
+/// Mac nothing is fetched for this thread from here on, as its count
+/// has it. Refused as spelled: one typed through a link that leads
+/// into such a mount is followed there, and waits with it.
 fn resolved(path: &Path) -> std::io::Result<std::path::PathBuf> {
     #[cfg(target_os = "macos")]
-    {
-        crate::macos::fetching::never()?;
-        crate::pool::unserved(&std::path::absolute(path)?)?;
-    }
+    crate::macos::fetching::never()?;
+    crate::pool::unserved(&std::path::absolute(path)?)?;
     std::fs::canonicalize(path)
 }
 

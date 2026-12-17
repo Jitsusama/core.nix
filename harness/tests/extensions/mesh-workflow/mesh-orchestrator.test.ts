@@ -1,18 +1,18 @@
 /**
- * A peer as an orchestrator, or as a session one leads: what it is told
- * as its sessions find, land and end, what keeps it from parking, and
- * what wakes it.
+ * A peer whose hypha still carries an old orchestrator mark, or sits
+ * below one: no session answers to another, so the mark changes
+ * nothing of what it is told, what keeps it from parking or what wakes
+ * it.
  */
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { GLANCE } from "../../../extensions/mesh-workflow/delivery.ts";
 import { QUEST_CONCLUDED } from "../../../lib/internal/quest/fields/concluded.ts";
 import { SESSION_ON_NO_MODEL } from "../../../lib/internal/session/no-model.ts";
 import { PARK_ASK } from "../../../lib/internal/session/park.ts";
 import { WAKERS_ASK } from "../../../lib/internal/session/wakers.ts";
-import { createPresences } from "../../../lib/mesh/presence.ts";
+import { createPresences, type Presence } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import { SAID_BY_THE_MESH } from "../../../lib/mesh/unanswered.ts";
 import {
@@ -28,8 +28,9 @@ import {
 } from "./support/mesh.ts";
 
 /**
- * This peer as the orchestrator of its quest, 7M6JKG, with 85PKB2 a
- * session it leads, in the state given.
+ * This peer on its hypha, 7M6JKG, which still carries a mark, with
+ * 85PKB2 a session whose presence, written by an older harness, names
+ * it as its orchestrator, in the state given.
  */
 function leading(state: "listening" | "parked" = "listening") {
 	orchestratingQuest();
@@ -43,10 +44,10 @@ function leading(state: "listening" | "parked" = "listening") {
 		owns: [],
 		busy: false,
 		at: new Date().toISOString(),
-	});
+	} as Presence);
 }
 
-/** The fixture's quest, 7M6JKG, made one that orchestrates the quests below it. */
+/** The fixture's hypha, 7M6JKG, given the mark that once made it orchestrate. */
 function orchestratingQuest() {
 	onQuest();
 	writeFileSync(
@@ -55,7 +56,7 @@ function orchestratingQuest() {
 	);
 }
 
-describe("an orchestrator", () => {
+describe("a session on a hypha that still carries an orchestrator mark", () => {
 	// Until 16 December the mesh itself told the session a mark above
 	// named, or with no mark the cell above this one talked with most,
 	// each time a quest or document ended: a report up, sent with no
@@ -84,40 +85,12 @@ describe("an orchestrator", () => {
 		expect(transport.ids()).toEqual([]);
 	});
 
-	it("glances, as an orchestrator, at an fyi naming what its sender's presence says it landed", async () => {
-		orchestratingQuest();
-		createPresences(join(fixture.paths.mesh, "presence")).publish({
-			session: "session-l",
-			addresses: ["85PKB2"],
-			groups: ["#orchestration/7m6jkg"],
-			landings: [
-				{
-					at: new Date().toISOString(),
-					ref: "agentic-harness.pi#920",
-					what: "Carry Background Jobs Across a Rollover",
-				},
-			],
-			worksOn: "",
-			owns: [],
-			busy: false,
-			at: new Date().toISOString(),
-		});
-		const { sent, entries } = await startSession();
-
-		fromElsewhere({ to: ["@7M6JKG"], from: "85PKB2", text: "#920 is merged." });
-		fromElsewhere({ to: ["@7M6JKG"], from: "85PKB2", text: "#921 is merged." });
-
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(JSON.stringify(sent[0]?.message.content)).toContain("#921");
-		expect(entries.find((entry) => entry.type === GLANCE)).toMatchObject({
-			data: {
-				message: { text: "#920 is merged." },
-				why: "status its sender's presence already carries",
-			},
-		});
-	});
-
-	it("takes one turn, as an idle orchestrator, for a burst of what its sessions find and land", async () => {
+	// Until 16 December a session on a marked hypha was the orchestrator
+	// of every hypha below: idle, it took a turn for what their sessions
+	// found and landed, and it glanced at news their presence already
+	// carried. It is a peer like any other now, so a finding or news sent
+	// to it waits for its next turn, whoever sent it.
+	it("starts no turn, idle, for what a session an old presence says it leads finds or lands", async () => {
 		leading();
 		const { sent } = await startSession({}, { isIdle: () => true });
 
@@ -129,100 +102,49 @@ describe("an orchestrator", () => {
 			text: "the launcher drops a landing's url",
 		});
 
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(sent[0]?.options).toEqual({ triggerTurn: true });
-		expect(sent[0]?.message.content).toContain("#920");
-		expect(sent[0]?.message.content).toContain("landing's url");
+		const handed = () => sent.map((one) => one.message.content).join("\n");
+		await vi.waitFor(() => expect(handed()).toContain("landing's url"));
+		expect(handed()).toContain("#920");
+		expect(
+			sent.map((one) => one.options),
+			"each handed with no turn",
+		).toEqual(sent.map(() => ({ triggerTurn: false })));
 	});
 
-	it("starts no turn for a finding from a session it does not lead", async () => {
-		leading();
-		const { sent } = await startSession({}, { isIdle: () => true });
-
-		fromElsewhere({
-			to: ["@7M6JKG"],
-			from: "4UHC5Q",
-			intent: "finding",
-			text: "your node socket moved",
-		});
-
-		await vi.waitFor(() => expect(sent).toHaveLength(1));
-		expect(sent[0]?.options).toEqual({ triggerTurn: false });
-	});
-
-	it("refuses, as an orchestrator, to park while a session it leads is at work", async () => {
+	// Until then it was refused a park while a session it led was at
+	// work, since their findings were its to pass on. Each cell tells the
+	// person itself, so nothing of another's work keeps it from parking.
+	it("parks, whatever an old presence says it leads, while that session is at work", async () => {
 		leading();
 		const { emit } = await startSession();
 		await caughtUp(emit);
-		const ask = { session, refusals: [] as string[] };
 
-		emit(PARK_ASK, ask);
-		expect(ask.refusals).toEqual(["sessions it leads are at work (85PKB2)"]);
-
-		leading("parked");
-		const later = { session, refusals: [] as string[] };
-		emit(PARK_ASK, later);
-		expect(later.refusals).toEqual([]);
+		for (const more of [{}, { restart: true }, { goesOn: true }]) {
+			const ask = { session, refusals: [] as string[], ...more };
+			emit(PARK_ASK, ask);
+			expect(ask.refusals, JSON.stringify(more)).toEqual([]);
+		}
 	});
 
-	// WCJQSG, 11 November [0de9accb]: an orchestrator of thirty sessions
-	// is never without one at work, so it never took a new install.
-	it("lets an orchestrator start again in place while sessions it leads work", async () => {
-		leading();
-		const { emit } = await startSession();
-		const ask = { session, refusals: [] as string[], restart: true };
-
-		emit(PARK_ASK, ask);
-		expect(ask.refusals, "a restart loses none of their findings").toEqual([]);
-	});
-
-	// A run stepping off as its host drains is woken as it parks, so it
-	// goes on in the next start as soon as a restart would.
-	it("lets an orchestrator step off mid-run, woken as it parks, while sessions it leads work", async () => {
-		leading();
-		const { emit } = await startSession();
-		const ask = { session, refusals: [] as string[], goesOn: true };
-
-		emit(PARK_ASK, ask);
-		expect(ask.refusals).toEqual([]);
-	});
-
-	// The same evening it named RCTRF8 twice, one of its two sessions long
-	// crashed, and 6TMMZY, a quest concluded before that morning's boot.
-	it("names only the sessions it leads that still run, each once", async () => {
-		leading();
-		const publish = (name: string, ended: boolean) =>
-			createPresences(join(fixture.paths.mesh, "presence")).publish({
-				session: name,
-				addresses: [ended ? "6TMMZY" : "85PKB2"],
-				groups: ["#orchestration/7m6jkg"],
-				orchestratedBy: "7M6JKG",
-				state: "listening",
-				worksOn: "",
-				owns: [],
-				busy: false,
-				at: new Date().toISOString(),
-				...(ended ? { owner: { pid: process.pid, startedAt: 1 } } : {}),
-			});
-		publish("session-l2", false);
-		publish("session-gone", true);
-		const { emit } = await startSession();
-		await caughtUp(emit);
-		const ask = { session, refusals: [] as string[] };
-
-		emit(PARK_ASK, ask);
-		expect(ask.refusals, "one live address, named once").toEqual([
-			"sessions it leads are at work (85PKB2)",
-		]);
-	});
-
-	it("names, as an orchestrator, the sessions it leads at work as what will wake it", async () => {
+	it("names no session it leads as what will wake it", async () => {
 		leading();
 		const { emit } = await startSession();
 		const ask = { session, wakers: [] as string[] };
 
 		emit(WAKERS_ASK, ask);
-		expect(ask.wakers).toEqual(["sessions it leads are at work (85PKB2)"]);
+		expect(ask.wakers).toEqual([]);
+	});
+
+	it("says nothing of itself as heading anything, and names no session above it", async () => {
+		leading();
+		await startSession();
+
+		const own = Object.keys(
+			createPresences(join(fixture.paths.mesh, "presence")).of(session) ?? {},
+		);
+		expect(own).toContain("addresses");
+		expect(own).not.toContain("orchestrates");
+		expect(own).not.toContain("orchestratedBy");
 	});
 
 	// A session on no model answers nothing, and only the person can
@@ -272,64 +194,26 @@ describe("an orchestrator", () => {
 
 		expect(transport.ids()).toEqual([]);
 	});
-
-	// The miss of 16 November at 22:26: the person said "I want it
-	// posted", and the review cell was told to post no approval or block,
-	// which he never asked (unasked-limits.ts). On 7 December an order
-	// carrying a rule of his was refused over one sentence saying what
-	// the rule didn't loosen, a turn lost while he watched: so the order
-	// goes, and its sender is told which sentence to mend.
-	it("sends a question narrowing a verdict the person didn't limit, and says which sentence to mend", async () => {
+	// Until 16 December a question an orchestrator sent that limited a
+	// verdict in the person's name without its source was said to its
+	// sender, since its question was an order to the sessions it led.
+	// No session orders another: a question is a peer's ask, weighed as
+	// one, and a start's note is still read for such a limit
+	// (lib/orchestration/unasked-limits.ts).
+	it("sends a question that limits a verdict as any peer's ask, with no word on it", async () => {
 		leading();
-		const { tools } = await startSession();
-		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
-		const unasked =
-			"Post it in Joel's name. Post no approval or block that Joel didn't ask for: a comment review.";
-
-		const sent = await send(tools, "85PKB2", "question", unasked);
-		expect(sent).toMatch(/^Sent as /);
-		expect(sent).toContain(
-			"It limits a verdict the person didn't ask to limit (\"Post no approval or block that Joel didn't ask for: a comment review.\")",
-		);
-		expect(sent, "how a send is replaced").toContain("`supersedes`");
-		expect(transport.ids()).toHaveLength(1);
-
-		for (const [intent, sourced] of [
-			[
-				"question",
-				"Post it in Joel's name, approving or blocking as it deserves.",
-			],
-			["question", 'Post no approval: Joel said "a comment only on this one".'],
-			["fyi", unasked],
-		] as const) {
-			expect(
-				await send(tools, "85PKB2", intent, sourced),
-				sourced,
-			).not.toContain("limits a verdict");
-		}
-		expect(transport.ids()).toHaveLength(4);
-	});
-
-	it("lets a led session's question limit a verdict, which is no orchestrator's order", async () => {
-		onQuest();
-		writeFileSync(
-			join(fixture.paths.quests, "QEST-20261021-5GV2AH", "README.md"),
-			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
-		);
-		peer("session-o", ["5GV2AH"], []);
 		const { tools } = await startSession();
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 
 		const sent = await send(
 			tools,
-			"5GV2AH",
+			"85PKB2",
 			"question",
-			"I'll post no approval or block on it, only a comment.",
+			"Post it in Joel's name. Post no approval or block that Joel didn't ask for: a comment review.",
 		);
 
+		expect(sent).toMatch(/^Sent as /);
+		expect(sent).not.toContain("limits a verdict");
 		expect(transport.ids()).toHaveLength(1);
-		expect(sent, "no order of an orchestrator's").not.toContain(
-			"limits a verdict",
-		);
 	});
 });

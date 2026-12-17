@@ -225,16 +225,25 @@ pub(super) fn listed(machines: &[&str]) -> String {
 }
 
 /// What the pack's sentence says, after its figures, of the machines
-/// that refuse work and hold runs or sessions still ([`Pack::laden`]):
-/// how many, that no machine is let go, and which, as [`listed`]
-/// names them. Nothing where none does.
+/// being emptied that hold runs or sessions still ([`Pack::laden`]):
+/// how many, the cores of their work that are weighed as landing on
+/// the rest, or that no machine is let go where one doesn't say its
+/// figures, and which, as [`listed`] names them. Nothing where none
+/// does.
 pub(super) fn laden(pack: &Pack) -> String {
     let names: Vec<&str> = pack.laden.iter().map(String::as_str).collect();
-    let (so, which) = ("so no machine is let go", listed(&names));
-    match names.len() {
-        0 => String::new(),
-        1 => format!("; 1 machine that refuses work holds runs or sessions, {so}: {which}"),
-        many => format!("; {many} machines that refuse work hold runs or sessions, {so}: {which}"),
+    let which = listed(&names);
+    let (those, their) = match names.len() {
+        0 => return String::new(),
+        1 => ("1 machine being emptied holds".to_owned(), "its"),
+        many => (format!("{many} machines being emptied hold"), "their"),
+    };
+    let still = format!("; {those} runs or sessions still");
+    match pack.laden_cores {
+        Some(cores) => format!(
+            "{still}, {their} {cores:.0} cores of work weighed as landing on the rest: {which}"
+        ),
+        None => format!("{still} and not each says its figures, so no machine is let go: {which}"),
     }
 }
 

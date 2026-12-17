@@ -362,7 +362,7 @@ pub fn replayed(
     let apart = Apart::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
     let mut parent = onto.clone();
     for each in commits.lines() {
-        parent = applied(&apart, each, &parent, scratch)?;
+        parent = applied(&apart, each, &parent)?;
     }
     Ok(Some(Replayed {
         commit: parent,
@@ -373,23 +373,30 @@ pub fn replayed(
 /// `commit` applied onto `parent` as a commit of its own, by the same
 /// people, at the same times, with the same message. It's merged, read
 /// and made in `apart`, never in the tree's own repository, whose config
-/// and attributes name programs git would start for each.
-fn applied(apart: &Apart, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
-    let git = |arguments: &[&str], vars: &[(&str, &str)]| apart.said(arguments, vars);
+/// and attributes name programs git would start for each. Only a merge
+/// git ends with 1, as it does one whose sides conflict, is said not to
+/// apply: any other end is git failing, which a conflict would hide.
+fn applied(apart: &Apart, commit: &str, parent: &str) -> Result<String, String> {
+    let git = |arguments: &[&str], vars: &[(&str, &str)]| apart.said(arguments, vars).ok();
     let short = commit.get(..12).unwrap_or(commit);
     let merged_base = format!("{commit}^");
-    let tree = git(
-        &[
-            "merge-tree",
-            "--write-tree",
-            "--merge-base",
-            &merged_base,
-            parent,
-            commit,
-        ],
-        &[],
-    )
-    .ok_or_else(|| format!("{short} doesn't apply cleanly"))?;
+    let tree = apart
+        .said(
+            &[
+                "merge-tree",
+                "--write-tree",
+                "--merge-base",
+                &merged_base,
+                parent,
+                commit,
+            ],
+            &[],
+        )
+        .map_err(|code| match code {
+            Some(1) => format!("{short} doesn't apply cleanly"),
+            Some(code) => format!("git couldn't merge {short}, ending with {code}"),
+            None => format!("git couldn't merge {short}, ended by a signal"),
+        })?;
     let tree = tree.lines().next().unwrap_or_default().to_owned();
     let said = git(
         &[
@@ -407,10 +414,10 @@ fn applied(apart: &Apart, commit: &str, parent: &str, scratch: &Path) -> Result<
     }
     let message = git(&["show", "-s", "--format=%B", commit], &[])
         .ok_or_else(|| format!("{short}'s message couldn't be read"))?;
-    fs::create_dir_all(scratch).map_err(|error| format!("no scratch to replay in: {error}"))?;
-    let file = scratch.join(format!("replay-{}-{short}", std::process::id()));
-    fs::write(&file, format!("{message}\n")).map_err(|error| format!("{error}"))?;
-    let made = git(
+    let file = apart.file("message");
+    fs::write(&file, format!("{message}\n"))
+        .map_err(|error| format!("{short}'s message couldn't be kept: {error}"))?;
+    git(
         &[
             "commit-tree",
             &tree,
@@ -420,9 +427,8 @@ fn applied(apart: &Apart, commit: &str, parent: &str, scratch: &Path) -> Result<
             &file.to_string_lossy(),
         ],
         &people,
-    );
-    let _ = fs::remove_file(&file);
-    made.ok_or_else(|| format!("{short} couldn't be committed again"))
+    )
+    .ok_or_else(|| format!("{short} couldn't be committed again"))
 }
 
 #[cfg(test)]

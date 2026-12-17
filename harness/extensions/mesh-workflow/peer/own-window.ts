@@ -34,7 +34,7 @@ export function ownWindowNow(m: MeshState): boolean {
 				hosted() === undefined,
 			room: onRoom(m.env),
 			driven: peer.driven,
-			asked: peer.orchestrates !== undefined || peer.stewards !== undefined,
+			asked: peer.stewards !== undefined,
 		};
 		// The log is read only where all else says the window is his.
 		own =

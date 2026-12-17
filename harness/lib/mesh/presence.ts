@@ -51,7 +51,6 @@ import {
 import {
 	type Orchestration,
 	orchestrationOf,
-	windowWorkspaceOf,
 } from "../internal/quest/fields/orchestration.ts";
 import { type Served, servedFrom } from "../internal/quest/fields/serves.ts";
 import {
@@ -249,8 +248,8 @@ export interface Presence
 	readonly wants?: Want;
 	/**
 	 * What it landed within the day, newest first, at most five (see
-	 * internal/session/landings.ts): its status, kept where an
-	 * orchestrator reads it rather than sent. Missing while it has none.
+	 * internal/session/landings.ts): its status, kept where a peer
+	 * reads it rather than sent. Missing while it has none.
 	 */
 	readonly landings?: readonly Landing[];
 	/**
@@ -303,7 +302,7 @@ export interface Presence
 	 * driver knows, and from an older presence.
 	 */
 	readonly terminal?: TerminalSessionHandle;
-	/** Its window's niri workspace, by name (windowWorkspaceOf). */
+	/** Its window's niri workspace, by name: its own hypha's address. */
 	readonly workspace?: string;
 	/**
 	 * The machine it runs on, when that is another one: a mycelium node
@@ -628,7 +627,7 @@ export interface PeerWork {
 	readonly repo?: string;
 	/** The groups the work puts it in (see scope.ts). */
 	readonly scopes: readonly string[];
-	/** Where its quest sits among orchestrations, by quest id. */
+	/** Where its quest sits under the person's steward, by quest id. */
 	readonly orchestration: Orchestration;
 	/** The workspace its window belongs on, by name (see Presence). */
 	readonly workspace?: string;
@@ -736,7 +735,8 @@ export function workOf(
 			repositories,
 		}),
 		orchestration,
-		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),
+		// Its own hypha's, whatever mark a hypha above still carries.
+		workspace: questAddress(quest),
 		// A quest sealed is done with, its folder left or not, so shares none.
 		...(isSealedStatus(parsed.frontMatter.status)
 			? {}
@@ -1261,8 +1261,8 @@ function presenceRead(value: unknown): Presence | undefined {
 	}
 	// The one boundary every reader of a peer comes through: each prints
 	// what a presence says as it stands, so what would start a line of its
-	// own goes here. Every address (its own, and the orchestration it is
-	// in or heads) is held to an address's shape, and none is the
+	// own goes here. Every address (its own, and its steward's) is held
+	// to an address's shape, and none is the
 	// person's or the machine's name, which no session is minted with and
 	// which every reader would otherwise turn away on its own; one that
 	// named addresses and kept none is no peer, and one that named none,
