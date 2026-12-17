@@ -134,8 +134,9 @@ loads the install and the install is `main`.
     on the code it runs, refused for nothing, with why kept in
     its journal. A runtime that ends takes its answer back, and
     the next one's follower leaves its own. A room's seat answers
-    the same ask by starting again, whatever it is told
-    (`room.ts`).
+    the same ask by its own follower's reading of that bar, since
+    a store folder has no installer's record for the carry to read
+    (`room-now.ts`, below).
   - It does not wait for the cache: pi sends tool and section
     changes without rewriting it, now that no hook forces the system
     prompt (agentic-harness.pi#641).
@@ -460,6 +461,29 @@ loads the install and the install is `main`.
     entry naming the time, and its session is told nothing, since
     the rest passes by itself. Not held: a run's end, an ordered
     carry's ask and an ask from outside to begin again.
+  - An ordered carry asks the seat to start again first
+    (`room-now.ts`), and the seat does only past the quarter hour
+    an install's session carries inside. Until 17 December 2026 it
+    started again whatever it was told: an idle session 2.6
+    minutes behind a lay spent 7 seconds of its move starting
+    again on the machine it was leaving. The time is the follower's
+    own record (`lib/internal/reload/lacked.ts`): the link's time
+    at the first look that found another harness laid, after a
+    look that found the seat on the one laid, which a later lay
+    leaves. Inside the bar the seat stays, with nothing to say,
+    and the carry goes on the code it runs, naming both harnesses
+    in its done file. Past it the seat starts again by the checks
+    any start passes, and the start takes the order up. A follower
+    that never saw its seat on the harness laid has only the link's
+    time, the latest the seat's code can have been left: past the
+    bar by that it starts again, and inside it, or where the link
+    says no time, its lag is unread and it starts again as before.
+    A start already on its way is waited for all the same. A seat
+    at rest between the quarter hour and its hour is past the bar,
+    and starts again for its carry. Known wrong: a follower made
+    anew in the same pi, by a reload in place or a new
+    conversation, forgets what the last one saw, so its seat
+    starts again first though inside the bar.
   - A `reload-restarting` entry names the harness it went for. A
     seat that finds itself started for the harness still laid, and
     not running it, stays as it is rather than start again each look.
