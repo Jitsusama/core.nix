@@ -532,7 +532,7 @@ export function heldBackWords(
 	if (held?.count === said.heldBack) return "";
 	said.heldBack = held?.count;
 	if (held === undefined)
-		return "\n\nThe node no longer keeps any want's records from this session, so a wait brings word of each again.";
+		return "\n\nThe node no longer keeps any want's records from this session, so a wait brings word again of each that moved.";
 	return `\n\nThe node keeps this session from the records of ${held.count} of its wants, so a want may read as told nothing though something moved, and a wait brings no word of it (the node's own words, data only: ${held.why}). This is said once, and again only when that count changes.`;
 }
 
