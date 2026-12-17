@@ -624,11 +624,10 @@ export function theirRunEnded(session: ExtensionContext): void {
 
 /**
  * Have their next line, where a yes, take the act `key` though they
- * left it, as its session is refused it and tells them so: once for
- * each leaving, from the end of the run that refuses it
- * ({@link theirRunEnded}), and never where no window stands.
- * Answers the line that left it as `said`, where this process heard
- * one, or nothing where it awaits no line from now.
+ * left it: once for each leaving, from the end of the run that
+ * refuses it and tells them ({@link theirRunEnded}), and never
+ * where no window stands. Answers the line that left it as `said`,
+ * where heard, or nothing where it awaits no line from now.
  */
 export function awaitTheirYes(
 	session: ExtensionContext,
