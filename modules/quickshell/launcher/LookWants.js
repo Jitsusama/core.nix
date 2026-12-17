@@ -149,6 +149,11 @@ function keyOf(wants) {
     return since === null ? "" : `${wants.kind}@${new Date(since).toISOString()}`;
 }
 
+// The id of the look the session at `address` raised as its want `asks` (keyOf's).
+function idOf(address, asks) {
+    return `want:${address}:${asks}`;
+}
+
 // What a want offers, as a look's choices: each by its value, labelled, with what follows it
 // and what picking it bids where it says (ForYouAsks.js's bidOf reads that).
 function offersOf(wants) {
@@ -210,7 +215,7 @@ function look(session) {
     const raised = Raised.count(wants.ask?.raised);
     const one = Object.assign(pointed, {
         v: 1,
-        id: `want:${address}:${asks}`,
+        id: idOf(address, asks),
         state: "waiting",
         happened: told[0] ?? "",
         matters: told.slice(1).join(" "),

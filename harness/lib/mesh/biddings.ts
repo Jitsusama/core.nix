@@ -126,6 +126,18 @@ export interface Arranged {
 	readonly host: string;
 	readonly author: string;
 	readonly repository: string;
+	/**
+	 * The number the host gives the author's account, where it gives
+	 * one: an arrangement for every repository is then read by this
+	 * alone, since a login can pass to another account.
+	 */
+	readonly account?: string;
+	/**
+	 * Whether the change's host numbers its accounts, whether or not
+	 * this change says its author's: one that says none there reads no
+	 * arrangement for every repository at all.
+	 */
+	readonly numbered?: boolean;
 }
 
 /** The records a node's list answers with, or nothing where it lists none. */
@@ -275,10 +287,38 @@ function arrangementIn(
 }
 
 /**
+ * What an arrangement's `repository` says where it is for every
+ * repository of its host, and what made the only kind that may say
+ * so: the machine's own list, which a node keeps as the person's.
+ * A press arranges one repository, and a node refuses one that
+ * says otherwise.
+ */
+const EVERY_REPOSITORY = "*";
+const DECLARED = "declared";
+
+/**
+ * What opens an arrangement's `author` where it names an account by
+ * the number its host gives it. No login holds a colon.
+ */
+const ACCOUNT = "id:";
+
+/**
  * The arrangement a node's list of its `arrangement` kind holds for
  * `of`'s author and repository, its three names matched in any ASCII
  * case, while it stands; nothing where the newest one for them is
  * ended, or one for them doesn't read whole, which may be its ending.
+ *
+ * Where the node keeps none for that repository, the one its list
+ * declared for every repository of the host is read the same way.
+ * One kept for the repository, standing or ended, is the narrower
+ * say and decides alone, so a press still ends one repository.
+ *
+ * Where the host numbers its accounts and the change says its
+ * author's (`of.account`), the one for every repository is read only
+ * where its author is that number, said as `id:` and the number,
+ * which no login can spell: a login grants nothing there, since
+ * another account can take one given up. A change of such a host
+ * that says no number (`of.numbered` alone) reads none.
  */
 export function arrangementFrom(
 	line: string,
@@ -286,12 +326,36 @@ export function arrangementFrom(
 ): Arrangement | undefined {
 	const named = (value: unknown, name: string) =>
 		typeof value === "string" && sameName(value, name);
-	const theirs = (recordsOf(line) ?? []).filter(
-		(record) =>
-			named(record.host, of.host) &&
-			named(record.author, of.author) &&
-			named(record.repository, of.repository),
+	const numbered = (value: unknown) =>
+		of.account !== undefined && value === `${ACCOUNT}${of.account}`;
+	const byNumber = of.account !== undefined || of.numbered === true;
+	const hosted = (recordsOf(line) ?? []).filter((record) =>
+		named(record.host, of.host),
 	);
+	const one = hosted.filter(
+		(record) =>
+			named(record.repository, of.repository) &&
+			(named(record.author, of.author) || numbered(record.author)),
+	);
+	if (one.length > 0) return standingOf(one);
+	const every = standingOf(
+		hosted.filter(
+			(record) =>
+				record.repository === EVERY_REPOSITORY &&
+				(byNumber ? numbered(record.author) : named(record.author, of.author)),
+		),
+	);
+	return every?.by === DECLARED && every.paths.length === 0 ? every : undefined;
+}
+
+/**
+ * The newest of `theirs`, the records kept by one key, while it
+ * stands; nothing where it is ended or one of them doesn't read
+ * whole.
+ */
+function standingOf(
+	theirs: readonly Record<string, unknown>[],
+): Arrangement | undefined {
 	const read = theirs.flatMap((record) => arrangementIn(record) ?? []);
 	if (read.length < theirs.length) return undefined;
 	const newest = read.reduce<ReturnType<typeof arrangementIn>>(

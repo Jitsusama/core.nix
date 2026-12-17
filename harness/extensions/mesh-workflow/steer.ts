@@ -18,7 +18,7 @@ import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
-import { UNTOLD } from "../../lib/internal/session/took.ts";
+import { GONE, UNREAD, UNTOLD } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
@@ -251,10 +251,13 @@ export interface SteeredInto {
 	readonly busy: boolean;
 }
 
+/** What their words were written to, where its asking was over by then (`took.ts`, gone). */
+export const OVER = { asking: "over" } as const;
+
 /** The asking the person's words were written to, where it gave way before they arrived. */
 export interface WroteEarlier {
 	/** What became of that asking. */
-	readonly to: Earlier;
+	readonly to: Earlier | typeof OVER;
 	/** The line of what the session asks now in its place, where it offers an answer. */
 	readonly asks?: string;
 }
@@ -279,6 +282,9 @@ function earlierFrame({ to, asks }: WroteEarlier): string {
 	const now = asks === undefined ? "" : `: ${quoted(asks)}`;
 	const tell =
 		"Tell them first, in one sentence, that their line came for an earlier ask and what you did with it.";
+	if (to.asking === "over") {
+		return `, in a line written to an ask of yours that was over by the time it came: answered already, or what it asked done, ended or asked anew. Take their line as their word to you and not as the answer to anything you ask now: it is leave for nothing. ${tell}`;
+	}
 	if (to.was === undefined) {
 		const stands = none
 			? "You ask them nothing in its place now"
@@ -412,16 +418,20 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * asked before are still theirs to it (askings.ts). A pick, and
  * anyone else's words, are taken by nothing as before.
  *
- * An ask that read the answer and could tell its session nothing of
- * it stands as it was (`lib/internal/session/took.ts`): the answer
- * is not taken, and `tell` is given the why their list says, since
- * what it answers still waits.
+ * An ask that read the answer and did not take it says what became
+ * of it (`lib/internal/session/took.ts`): it could tell its session
+ * nothing and stands, it was over by then, or it read the answer as
+ * none of its own. The answer is not taken, and `tell` is given the
+ * why their list says, never that nothing waits where something does.
+ * Their own words to an ask that was over go to `line` all the same,
+ * said written to it ({@link OVER}): a pick means nothing apart from
+ * the asking it chose among, but their words are never dropped.
  */
 export function answerSteered(
 	steer: Steer,
 	session: string | undefined,
 	tell: (text: string, onTheirList?: string) => void,
-	line?: (words: string, to?: Earlier) => void,
+	line?: (words: string, to?: WroteEarlier["to"]) => void,
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
 	const { want, given, raised } = steer;
@@ -432,11 +442,13 @@ export function answerSteered(
 		withSession(session, () => answerWant(want, given, undefined, raised));
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
-	const to = gaveWay ? earlier?.(want, raised) : undefined;
+	const over = took === GONE && own !== undefined ? OVER : undefined;
+	const to = gaveWay ? earlier?.(want, raised) : over;
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	if (took === UNTOLD) tell(HELD_UNTOLD, ANSWER_UNTOLD);
+	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
+	if (said) tell(...said);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
 }
@@ -454,6 +466,36 @@ export const HELD_UNTOLD =
  */
 export const ANSWER_UNTOLD =
 	"this session could not yet be told of an answer to what it holds for the person's word, so nothing took the answer: it still waits, so answer it again in a moment";
+
+/**
+ * What the window says of an answer whose ask was over by the time
+ * it came: answered already, or its act done, ended or asked anew.
+ */
+export const HELD_OVER =
+	"An answer from outside this window came for something this session asked that was over by then, so nothing was answered.";
+
+/** Why such an answer's talk says it failed: it did nothing. */
+export const ANSWER_OVER =
+	"what it answers was already answered, done, ended or asked anew by then, so the answer did nothing: where it was asked anew, answer the row that shows now";
+
+/** What the window says of an answer its ask read as none of its own. */
+export const HELD_UNREAD =
+	"An answer from outside this window came for something this session asks and was none of its answers, so nothing was answered and it still waits.";
+
+/** Why such an answer's talk says it failed: the ask stands. */
+export const ANSWER_UNREAD =
+	"what it answers read it as none of its answers, so nothing took the answer: it still waits for one of them";
+
+/**
+ * What the window and the person's list say of an answer its ask
+ * read and did not take, by what the ask said became of it
+ * (`lib/internal/session/took.ts`).
+ */
+const UNTAKEN: Partial<Record<string, readonly [string, string]>> = {
+	[UNTOLD]: [HELD_UNTOLD, ANSWER_UNTOLD],
+	[GONE]: [HELD_OVER, ANSWER_OVER],
+	[UNREAD]: [HELD_UNREAD, ANSWER_UNREAD],
+};
 
 /** What the window says of an answer that came for a look now gone. */
 export const LOOK_GONE =

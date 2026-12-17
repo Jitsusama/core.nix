@@ -32,6 +32,7 @@ import {
 	giveBackMoveNote,
 	type MoveNote,
 	moveFolder,
+	noteState,
 	readMoveNote,
 	readMoveNotes,
 	removeMoveNote,
@@ -365,6 +366,7 @@ export function machineFacts(places: CutoverPlaces): CutoverFacts & MoveFacts {
 		removeNote: (session) => removeMoveNote(session, moves),
 		claim: (session) => claimMoveNote(session, claimer(), moves),
 		giveBack: (session) => giveBackMoveNote(session, claimer(), moves),
+		noted: (session) => noteState(session, moves),
 		kept: async (session, to) =>
 			rosterHolds(places.rosters).get(session) === hostKey(places.realm, to),
 		running: async (note: MoveNote) => {

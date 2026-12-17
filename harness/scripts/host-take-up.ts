@@ -8,8 +8,10 @@
  *     [--deadline MINUTES]
  *
  * It ends once the host holds the session, the move is called off, the
- * pi goes without a note, or the deadline passes, 60 minutes unless
- * said, since a move waits for a run and for the window to go quiet.
+ * pi goes without a note, the note goes with no host holding the session
+ * (its window took the move back), or the deadline passes, 60 minutes
+ * unless said, since a move waits for a run and for the window to go
+ * quiet.
  * Exits 0 when the host took the session or the move was called off,
  * 1 otherwise.
  */

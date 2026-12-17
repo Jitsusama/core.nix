@@ -12,9 +12,12 @@
  * both edited one file within ten minutes on one board (lease.ts); of
  * work committed an hour before, on another machine, nothing spoke.
  *
- * What is already shared everywhere is enough to say it. Each
- * session's presence names the trees it holds, by repository and
- * branch, on every machine; the remote holds each pushed branch's
+ * What is already shared is enough to say it. A session's presence
+ * names the trees it asked for, by repository and branch, to the
+ * sessions a node tells of them (on a machine another made, those
+ * beside it alone), and each hypha's record holds the open changes
+ * its sessions proposed wherever the hypha is shared
+ * (heads-recorded.ts); the remote holds each pushed branch's
  * head. So a session with unmerged commits asks the remote for the
  * heads of the branches other cells hold in its repository, and asks
  * git whether its own head joins with each. A clash is told only for a
@@ -77,7 +80,7 @@ export interface HeadsFound {
 }
 
 /** A branch as git and a note may name it: no space, no control, no option. */
-function isBranch(name: string): boolean {
+export function isBranch(name: string): boolean {
 	return (
 		/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(name) && !name.includes("..")
 	);
@@ -117,6 +120,37 @@ export function otherHeads(
 	return [...cells]
 		.sort(([one], [other]) => one.localeCompare(other))
 		.slice(0, MOST_HEADS)
+		.map(([branch, on]) => ({
+			branch,
+			cells: [...on.values()].sort((one, other) =>
+				one.address.localeCompare(other.address),
+			),
+		}));
+}
+
+/**
+ * The branches of several readings as one, by name: each branch once,
+ * with the cells every reading named on it. Past `MOST_HEADS` the
+ * branches an earlier reading named are kept over a later one's, so
+ * the reading that names only pushed branches goes first.
+ */
+export function joinedHeads(
+	...readings: readonly (readonly OtherHead[])[]
+): OtherHead[] {
+	const cells = new Map<string, Map<string, HeadCell>>();
+	for (const one of readings.flat()) {
+		const on = cells.get(one.branch) ?? new Map<string, HeadCell>();
+		for (const cell of one.cells) {
+			// The reading that names a cell's machine is kept over one that doesn't.
+			if (!on.has(cell.address) || cell.machine !== undefined) {
+				on.set(cell.address, cell);
+			}
+		}
+		cells.set(one.branch, on);
+	}
+	return [...cells]
+		.slice(0, MOST_HEADS)
+		.sort(([one], [other]) => one.localeCompare(other))
 		.map(([branch, on]) => ({
 			branch,
 			cells: [...on.values()].sort((one, other) =>

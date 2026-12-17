@@ -1,7 +1,7 @@
 {
 	"name": "SHED_AT_MOST_MS",
 	"where": "extensions/spend-workflow/shed.ts",
-	"number": 5,
+	"number": 20,
 	"unit": "min",
-	"why": "How long one run of the ledger's shedding goes on before it leaves the rest to the next morning's, so that it fits inside the daily measure's unit, which may run half an hour in all."
+	"why": "How long one run of the ledger's shedding goes on before it ends with the ledger as it was, unless the run is told its minutes. A run sheds whole or not at all, so the bound is on a run that hangs or crawls, not a share of the work: twenty minutes is what the disk's owner gave a run by hand."
 }

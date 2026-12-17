@@ -1,9 +1,10 @@
 //! The cases of the status the beats keep (`src/daemon/status/beaten.rs`),
 //! apart from it so neither passes 800 lines.
 
+use super::super::super::wall_now;
 use super::super::stepped::{of_two_disks, room};
 use super::super::weighed::row;
-use super::{Asking, Beaten, By, Moment, Out, takes};
+use super::{Asked, Asking, Beaten, By, Moment, Out, takes};
 use crate::band::Space;
 use crate::config::Bands;
 use crate::daemon::tests::at;
@@ -13,7 +14,100 @@ use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
+
+/// The longest a case waits for a thread to say itself done with
+/// what it was out on. Met only by one that says nothing before it
+/// has the status, so such a case fails and doesn't wait for good.
+pub(super) const SAID_WITHIN: Duration = Duration::from_secs(30);
+
+// A measure of the heartbeat's thread that has answered is out no
+// longer, though its thread still waits for the status to take the
+// answer in: a step that holds the status through its own write,
+// and takes it again first, says nothing of the disk as it goes
+// out, and a pacer's beat measures it. Found out until its thread
+// had the status, the step warned of a disk that had answered,
+// for as long as its own write had taken, and the pacer's beat
+// left the disk unmeasured. The case holds the status as that
+// step does, with the thread's measure of its second disk held
+// until it is told to answer, the first measured and taken before
+// it: while it is out a step warns of it, and from its answering,
+// which the thread says with no status had, none does. Each
+// measure says its own: said by one word for the thread, the
+// second was answered as it went out. A pacer's beat is out
+// until its answer is taken: it is the step's own thread, which
+// the heartbeat's waits on for as long as it is listed.
+#[test]
+fn a_heartbeats_measure_answered_is_out_no_longer_while_its_thread_waits_for_the_status() {
+    let (_home, mut guard) = of_two_disks();
+    let (one, two) = (Path::new("/one"), Path::new("/two"));
+    let ((reached, within), (release, until)) = (mpsc::channel(), mpsc::channel());
+    let both = Mutex::new((reached, until));
+    guard.measure_with(Arc::new(move |path| {
+        if path == two {
+            let (reached, until) = &*both.lock().unwrap();
+            reached.send(()).unwrap();
+            until.recv().unwrap();
+        }
+        Ok(room(60))
+    }));
+    let beat = guard.beating_by(Arc::clone(&guard.measure), By::Heartbeat);
+    let measures = |held: &Beaten| {
+        let out = |out: &Out| out.by == By::Heartbeat && out.is_out();
+        held.out.iter().any(out)
+    };
+    // The channels' ends are the scope's own, let go as it ends
+    // however it does, so a measure held is never left waiting for
+    // a case that unwound.
+    let guard = &guard;
+    let (measuring, pacer, beside, of_it) = std::thread::scope(move |scope| {
+        scope.spawn(beat);
+        (within.recv_timeout(SAID_WITHIN))
+            .expect("the heartbeat's beat reached no measure of its second disk");
+        let later = wall_now() + 3.0;
+        let mut held = guard.beaten.lock().unwrap();
+        let warned = held.steps((one, Asking::Room), later);
+        let silent = "hasn't answered the heartbeat's measure";
+        let measuring = warned.is_some_and(|warned| warned.contains(silent));
+        held.returned(one, By::Step);
+        release.send(()).unwrap();
+        let began = Instant::now();
+        while measures(&held) {
+            assert!(
+                began.elapsed() < SAID_WITHIN,
+                "the heartbeat's thread, its measure answered while a step held the \
+                 status, didn't say so before it had the status"
+            );
+            std::thread::yield_now();
+        }
+        let pacer = held.asks(later, By::Step).0;
+        let beside = held.begun(one, later, By::Step);
+        (measuring, pacer, beside, held.begun(two, later, By::Step))
+    });
+    let pacers = Asked::by_beat(&guard.beaten, two, By::Step).map(|out| out.answered());
+    let held = guard.beaten.lock().unwrap();
+    let listed = held.out.iter().any(|out| out.by == By::Heartbeat);
+    let stepped = pacers.is_some() && held.out.iter().all(Out::is_out);
+    assert_eq!(
+        (measuring, pacer, beside, of_it, listed, stepped),
+        (
+            true,
+            vec![one.to_owned(), two.to_owned()],
+            (true, None),
+            (true, None),
+            false,
+            true
+        ),
+        "a step that went out while the heartbeat's measure of a disk was out didn't \
+         warn of it; or a pacer's beat left out the disk, its measure answered and \
+         the thread only waiting for the status; or a step that went out beside that \
+         disk, or on it, three seconds on said something of the measure or made \
+         none; or the measure, its answer taken, was listed as out still; or a \
+         pacer's beat, its measure answered, was out no longer with its answer \
+         untaken"
+    );
+}
 
 // One disk that won't answer keeps no beat from the others, nor
 // the status from a step: a beat measures every disk the status

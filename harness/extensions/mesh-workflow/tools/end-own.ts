@@ -194,8 +194,9 @@ export async function reachKept(
  * What this session's own end reads and does, from the mesh it is on:
  * its record and its web as they stand now, and `own` for what only
  * its pi holds: what its log says of the person having written in it
- * (`wrote`, as {@link theirsBy} takes it), and its close once its
- * turn is over or that taken back. `starter` names the cell its
+ * (`wrote`, as {@link theirsBy} takes it), what their typed word on
+ * its hold awaits (`typed`, where a window of theirs stands), and its
+ * close once its turn is over or that taken back. `starter` names the cell its
  * node says started it, which a quest another cell started keeps no
  * word of. What it leaves is counted against `reach`; its reading is
  * not, so the person's say goes on being asked as where no landing is
@@ -204,7 +205,9 @@ export async function reachKept(
  */
 export async function endingOf(
 	at: Local,
-	own: Pick<OwnEnding, "close" | "stay"> & { readonly wrote?: string },
+	own: Pick<OwnEnding, "close" | "stay" | "typed"> & {
+		readonly wrote?: string;
+	},
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 	reach: () => Promise<ReachKept | undefined> = () => reachKept(),
 	personAsked: () => Promise<boolean> = personAskedStartHere,
@@ -256,6 +259,7 @@ export async function endingOf(
 				.flatMap((id) => at.transport.read(id) ?? []),
 		put: (to, text) => putFrom(at, to, text, left?.title),
 		row: rowOf(at, quest),
+		...(own.typed === undefined ? {} : { typed: own.typed }),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
 		close: own.close,

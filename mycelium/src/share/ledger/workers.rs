@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 use super::super::settle::State;
 use super::super::tree::content;
 use super::Ledger;
+use super::stretches::Stretches;
 
 /// What a machine holds of a quest's files, by key.
 type Files = BTreeMap<String, State>;
@@ -86,7 +87,7 @@ impl Ledger {
                 }
             }
         }
-        if self.cut_by.values().any(BTreeMap::is_empty) {
+        if self.cut_by.values().any(Stretches::is_empty) {
             self.cut_by.retain(|_, cut| !cut.is_empty());
         }
         changed

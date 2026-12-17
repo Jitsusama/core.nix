@@ -84,7 +84,7 @@ impl<S: Store> Shared<S> {
         self.hands_on_its_makers_word(&from).await?;
         standing.refused(&self.machine).map_or(Ok(()), Err)?;
         if standing.withdrawn {
-            return self.order_taken_back((&quest, &to), (&from, &unit));
+            return self.order_taken_back((&quest, &to), (&from, &unit)).await;
         }
         let why = reason(&unit, &from, &why)?;
         let until = order_stands::until(standing, jiff::Timestamp::now());

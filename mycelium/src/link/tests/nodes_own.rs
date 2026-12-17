@@ -26,6 +26,8 @@ mod order_stands;
 // And what a made machine's end tells of the carries its node owes
 // the machine that made it past their day.
 mod owed_home;
+// What a link says and keeps of the carries a worker swears to.
+mod sworn;
 
 /// How a test shapes the connection skiff's end runs over.
 type Shaped = fn(Connection) -> Connection;

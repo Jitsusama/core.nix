@@ -89,6 +89,10 @@ pub(in crate::link) struct CarryingBack {
     pub(in crate::link) booked: bool,
     /// Each carry kept, by its ask.
     pub(in crate::link) asked: HashMap<u64, AskedBack>,
+    /// What this end last said over its link of a key to swear
+    /// carries by and of sworn carries, kept here beside the carries
+    /// it asked back since both are a link's own of carries.
+    pub(in crate::link) sworn: super::sworn::Said,
 }
 
 impl CarryingBack {

@@ -1508,17 +1508,29 @@ a look reads of one, and never written over one that stands. One
 not taken is said in the log each time it is sent: `MACHINE, a
 worker beside this one, sent a README of QUEST that is no text or
 says nothing a look reads, so it isn't taken: this machine holds
-none, and that hypha's other files cross as ever`. Taking the quest
+none, and that hypha's other files cross as ever`. A worker says
+what it holds once. So what a worker said of a quest's record to a
+worker beside it that takes no record from it yet is kept on their
+link, as what it said of a handover is (above): only of a quest it
+names as shared, 10,000 files in all at most, and none of them
+asked for or written. None is kept where the worker beside it says
+that quest's record to the first worker itself. It is heard at the
+first look after the worker beside it comes to take the record from
+it, by the maker's word or by its `on-its-word` mark, or at the
+first worker's next word of the record, whichever comes first.
+Taking the quest
 back on either worker (`mycelium unshare --from`) ends it there,
 and once the maker says the worker landed on was given the quest
 the worker left says the record by that word, as above. What the
 worker landed on writes of the quest reaches the machine that made
-the two once that machine hears of the carry and gives that worker
-the quest (Carrying a Quest). Known wrong: what either worker
-writes in the README after that first copy reaches the other by no
-road; what the worker landed on writes reaches the machine that
-made the two by none where that machine never hears of the carry;
-an attachment past a worker's sizes stays where it was written.
+the two once that machine hears of the carry, from the worker left
+or by the line it swore to the worker landed on, and gives that
+worker the quest (Carrying a Quest). Known wrong: what either
+worker writes in the README after that first copy reaches the other
+by no road; what the worker landed on writes reaches the machine
+that made the two by none where that machine hears of the carry
+neither way; an attachment past a worker's sizes stays where it was
+written.
 
 A lane a worker's session sprouts of its own quest on a worker
 beside it (The Worker Socket) is brought the record the same way

@@ -23,18 +23,18 @@ fn a_hold_on_concluding_or_on_slack_leaves_the_net_alone() {
          machine, until I end this hold. Documents are fine. The quest-share hotfix \
          lands about 18:30.",
         "P9R1KI, Joel's rule from 17:29, on both work machines: read and send Slack only \
-         through the Tool Gateway's slack tools (mcp__tool_gateway slack_*). Use no \
+         through the Dock Gateway's slack tools (mcp__dock_gateway slack_*). Use no \
          `slack` tool from the harness, and no direct slack.com call, until I end this \
          hold.",
         // A hold that says what it leaves alone names the net's work
         // only to free it.
-        "P9R1KI, renewing the Slack hold: read and send Slack only through the Tool \
+        "P9R1KI, renewing the Slack hold: read and send Slack only through the Dock \
          Gateway's slack tools. This covers Slack only. It doesn't hold builds, merges, \
          switches or anything else, so merge-net and the trains carry on.",
         // A sentence saying when the hold ends is its term, not what it
         // holds, so the Mac's switch named there holds nothing.
-        "WCJQSG (renewing 1e21f0d9): read and send Slack only through the Tool Gateway's \
-         slack tools (mcp__tool_gateway slack_*). Use no harness `slack` tool, no other \
+        "WCJQSG (renewing 1e21f0d9): read and send Slack only through the Dock Gateway's \
+         slack tools (mcp__dock_gateway slack_*). Use no harness `slack` tool, no other \
          Slack MCP and no direct slack.com call, until I end this hold. The drafts-only \
          rule is unchanged: send nothing. This covers Slack only. It doesn't hold builds, \
          merges, switches, reboots, uploads, pi host cuts or anything else. It stays \
@@ -42,7 +42,7 @@ fn a_hold_on_concluding_or_on_slack_leaves_the_net_alone() {
          config now, the Mac switches about 21:45 to 22:15, and the harness half (#1871) comes \
          at each machine's next pi update after about 21:30.",
         "WCJQSG (renewing 1e21f0d9, rewording a0c38bfb): read and send Slack only through \
-         the Tool Gateway's slack tools (mcp__tool_gateway slack_*). This covers Slack \
+         the Dock Gateway's slack tools (mcp__dock_gateway slack_*). This covers Slack \
          only, and nothing else of anyone's work. It stays until ISXEG8's Slack change is \
          live on both machines: the laptop has the config now, the Mac's update lands \
          about 21:45 to 22:15.",
