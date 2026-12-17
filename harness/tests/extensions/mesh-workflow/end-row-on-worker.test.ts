@@ -236,7 +236,7 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 			"end this reply on a `Needs you:` line",
 		);
 		expect(again).toContain(
-			"an end waits until the row can be answered at their side",
+			"an end comes on their plain yes where the harness reads one, or once the row is answered at their side",
 		);
 		expect(again).not.toMatch(/\bkept\b|\blaid\b|holds this session/iu);
 		expect(rowNow(), "one row for one hold").toBeDefined();

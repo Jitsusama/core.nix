@@ -4,12 +4,14 @@
  */
 
 import { isAddress } from "../../../lib/mesh/address.ts";
+import { toRepositoriesAlone } from "../../../lib/mesh/attention.ts";
 import { MACHINE_SENDER } from "../../../lib/mesh/crossing.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import { overNow, roomLeft } from "../../../lib/mesh/load.ts";
 import {
 	clock,
+	isHomeTo,
 	isPutTo,
 	type Message,
 	PUT_TO_MOST,
@@ -244,6 +246,12 @@ const TO_WHO_HOLDS_IT =
  * December one cell sent the same line to 24 addresses 111 times, and
  * each of the 24 read each whole.
  *
+ * News to repositories' groups and no other is one line to each peer
+ * it reaches there and names nothing of, room or no room
+ * (lib/mesh/attention.ts), so its sender is told who reads it so and
+ * how the few whose work it changes read it whole, once for all of
+ * them, a full one among them included.
+ *
  * News put to a peer by address is never cut, so a peer over a bar on
  * it is helped only by its senders: one is told that the peer it names
  * is past what lets it work and reads this whole all the same. Not of
@@ -260,10 +268,15 @@ function roomNotes(
 	const now = Date.now();
 	const named = (one: Presence) =>
 		one.addresses.some((each) => addressed.includes(homeOf(each)));
+	const byGroup = toRepositoriesAlone(message)
+		? reaching.filter((one) => !isHomeTo(message, one.addresses))
+		: [];
 	const full = reaching
 		.filter(
 			(one) =>
-				!isPutTo(message, one.addresses) && roomLeft(one.load, now) === 0,
+				!byGroup.includes(one) &&
+				!isPutTo(message, one.addresses) &&
+				roomLeft(one.load, now) === 0,
 		)
 		.flatMap((one) => told(one) ?? []);
 	const spelled = addressed.length > PUT_TO_MOST;
@@ -285,7 +298,11 @@ function roomNotes(
 			: [];
 	const one = full.length === 1;
 	const sole = over.length === 1;
+	const lone = byGroup.length === 1;
 	return [
+		byGroup.length > 0
+			? `It goes to a repository's group and no other, so ${lone ? "the one peer it reaches there reads" : `the ${byGroup.length} peers it reaches there read`} it as one line unless its words bear on what ${lone ? "it holds" : "they hold"}. Put it by address to those whose work it changes, at most ${PUT_TO_MOST}, and they read it whole; ${TO_WHO_HOLDS_IT}.`
+			: "",
 		spelled
 			? `It names ${addressed.length} addresses, more than the ${PUT_TO_MOST} that news is put to, so each takes it as news to a group: whole while its hour has room for it, one line past that. What each holds: ${holds.join("; ")}. Name only those it is for; ${TO_WHO_HOLDS_IT}.`
 			: "",

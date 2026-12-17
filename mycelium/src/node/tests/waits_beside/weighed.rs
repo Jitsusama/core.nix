@@ -56,7 +56,7 @@ async fn a_start_beside_a_worker_machine_goes_to_a_machine_that_comes_to_take_it
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -110,7 +110,7 @@ async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_machine() {
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -180,7 +180,7 @@ async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_machine() {
         .expect("osprey fed, the other waits no longer")
         .expect_err("no link reaches a machine in this test");
     assert!(
-        told("osprey's own record no longer says a session there would lack delta"),
+        told("osprey's own record no longer says a session there would lack atoll"),
         "the other waited until osprey was fed: {fed}"
     );
     assert_eq!(
@@ -220,7 +220,7 @@ async fn a_start_beside_that_no_place_takes_is_kept_in_no_log_as_the_realm_moves
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"

@@ -332,7 +332,7 @@ fn merged(
     branched: &str,
 ) -> Result<(String, Vec<String>), String> {
     let from = format!("--merge-base={base}");
-    let ran = crate::gits::plain(repo)
+    let ran = crate::gits::plain(repo)?
         .args(["merge-tree", "--write-tree", "-z", "--name-only"])
         .args(["--no-messages", from.as_str(), branched, lender])
         .output()

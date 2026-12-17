@@ -24,6 +24,7 @@ import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
+import { holdTold } from "../../../lib/mesh/typed-say.ts";
 import { endingOf } from "./end-own.ts";
 import {
 	carriedOn,
@@ -31,6 +32,7 @@ import {
 	type OwnEndParams,
 	ownEnd,
 } from "./end-self.ts";
+import { typedSayOf } from "./end-typed.ts";
 import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
 
 /**
@@ -157,6 +159,10 @@ async function endSelf(
 		});
 	ending.own = await endingOf(at, {
 		wrote: wroteIn(ctx),
+		// Their typed yes is awaited only where a window stands to type it in.
+		...(ctx?.hasUI
+			? { typed: (since: string) => holdTold(typedSayOf(ctx), since) }
+			: {}),
 		close,
 		// A no-op in the close's place takes it back.
 		stay: () => afterTurn(async () => undefined),

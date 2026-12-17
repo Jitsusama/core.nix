@@ -48,19 +48,27 @@ const LISTEN_MS = 30_000;
 /**
  * The most a child on pi's engine may hold with one conversation open, in
  * MB, once it has collected what its open's load left, as a quiet child
- * does. Fifteen collected children held 300 to 347 MB (23 and 24
- * November), so this is 165 MB over the most of them, and a child grown
- * much heavier fails here. Straight after the open, uncollected, a child
- * held 714 to 1226 MB, but the first one measured (20 November) held 527
- * MB, perhaps uncollected, so it is the heap's and the Pss's required
- * falls (HEAP_FALL_MB, PSS_FALL_MB), not this bound, that fail a
- * collection freeing nothing. By 17 December the harness a child loads
- * had grown: 44 children whose load went well held 445 to 479 MB, 33 MB
- * under this at the most, and nine the host collected beside their build
- * (quiet-collection.ts) held 468 to 480, where ten it left alone held
- * 495 to 543.
+ * does: 165 MB over the most a measured child held, so a child grown
+ * much heavier fails here. It has been set twice from measured
+ * children. Fifteen collected children held 300 to 347 MB on 23 and 24
+ * November, and it was 512. On 17 December 44 children whose load went
+ * well held 445 to 479 MB, 33 MB under that at the most, and nine the
+ * host collected beside their build (quiet-collection.ts) held 468 to
+ * 480, so it is 480 and 165. The harness a child loads grew between the
+ * two days, and a child with it by about 6 MB a day (133 MB at the
+ * most in 23 days), so this room is some four weeks of such growth. A
+ * child over this by growth wants the bound set anew from children
+ * measured then, or what a child loads cut; one over it by a step wants
+ * the step read first. Ten children whose build ran away with the host
+ * leaving it alone held 495 to 543 MB, under this, so it is the case's
+ * line that tells such a child: 2087 to 2123 MB with it open where the
+ * others held 934 to 1030. Straight after the open, uncollected, a
+ * child held 714 to 1226 MB in November, but the first one measured (20
+ * November) held 527 MB, perhaps uncollected, so it is the heap's and
+ * the Pss's required falls (HEAP_FALL_MB, PSS_FALL_MB), not this bound,
+ * that fail a collection freeing nothing.
  */
-const CHILD_RSS_MB = 512;
+const CHILD_RSS_MB = 645;
 /** How long after an open a quiet child may take to collect: its settle of 5 s, a pause, and a margin. */
 const COLLECTED_MS = 30_000;
 /** What a child says once it has collected while quiet. */

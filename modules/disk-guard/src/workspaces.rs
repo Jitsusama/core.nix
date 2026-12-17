@@ -373,12 +373,12 @@ impl Session {
     /// its trees' builds went by age.
     fn recorded(entry: &fs::DirEntry) -> std::io::Result<Option<Self>> {
         let path = entry.path();
+        // One that can't be read for a fault that stays, or holds no
+        // record, is no session's: the harness writes each whole,
+        // and a session that runs has one.
         let read = match fs::read(&path) {
             Ok(read) => read,
             Err(error) if crate::parks::passing(&error) => return Err(error),
-            // One that can't be read otherwise, or holds no record, is
-            // no session's: the harness writes each whole, and a
-            // session that runs has one.
             Err(_) => return Ok(None),
         };
         let Ok(mut session) = serde_json::from_slice::<Self>(&read) else {

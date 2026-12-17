@@ -29,6 +29,7 @@ pub mod pieces;
 mod plain;
 pub mod reached;
 pub mod readme;
+mod remade;
 pub mod settle;
 pub mod shed;
 pub mod tree;

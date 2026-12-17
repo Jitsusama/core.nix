@@ -1,5 +1,5 @@
 ''
-  the quest backup commits the records, seals what is new as a bundle only its recipients
+  the hypha backup commits the records, seals what is new as a bundle only its recipients
   open and pushes it, a piece a push where it is heavy and never while Joel is at the
   machine, and a restore merges a chain into the stores and refuses one that would write
   outside them

@@ -22,6 +22,7 @@ import {
 	ANSWER_NOT_TAKEN,
 	ANSWER_TAKEN,
 	EARLIER_ENTRY,
+	OVER,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
@@ -30,6 +31,7 @@ import {
 	talkedAt,
 } from "../../../lib/internal/priority/typed.ts";
 import { LINE_ASK } from "../../../lib/internal/session/line-ask.ts";
+import { GONE } from "../../../lib/internal/session/took.ts";
 import {
 	createOwnWants,
 	forgetWants,
@@ -364,6 +366,31 @@ describe("the person's own words, written to an asking that has given way", () =
 		expect(frame, "asks no answer to what stands").not.toContain(
 			"then do what is asked",
 		);
+	});
+
+	it("reach the session as their line where the ask they wrote to was over by then, and lift no pause", () => {
+		const one = session();
+		// An ask answered already, which still shows as their words come.
+		withSession(SESSION, () =>
+			sessionWants().raise("question", ASK, SINCE, {
+				choices: [],
+				allowOther: true,
+				take: () => GONE,
+			}),
+		);
+		const want = wantId("question", SINCE.toISOString());
+
+		const receipt = answered(one, want, { other: WORDS });
+
+		const { earlier, frame } = handedOn(one, receipt);
+		expect(earlier).toEqual(OVER);
+		expect(one.talked, "a line that is leave for nothing").toEqual([]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...OVER, want }]]);
+		expect(frame).toContain(
+			"an ask of yours that was over by the time it came",
+		);
+		expect(frame).toContain("not as the answer to anything you ask now");
+		expect(frame).toContain("Tell them first, in one sentence");
 	});
 
 	it("quote a line of the session's with no bracket that would close the frame early", () => {

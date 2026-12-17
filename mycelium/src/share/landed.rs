@@ -19,7 +19,7 @@
 //! under tells which of its places landed by name: the one way of
 //! reading them that hashes to it ([`Landed::held_as`]).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 
@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 
 use super::disk::{HOME, find, is_name_byte, portable};
 use super::ledger::part::Part;
+use super::ledger::stretches::Stretches;
 use super::tree::{Place, Quest, Shared, content};
 
 /// How many places a file may land naming for what it landed as to
@@ -222,7 +223,7 @@ impl Quest {
     /// The same quest, reading each file of its record that `landed`
     /// names as it crossed, while it stands as it landed.
     #[must_use]
-    pub fn landing(self, landed: Part<BTreeMap<String, Landed>>) -> Self {
+    pub fn landing(self, landed: Part<Stretches<Landed>>) -> Self {
         Self { landed, ..self }
     }
 

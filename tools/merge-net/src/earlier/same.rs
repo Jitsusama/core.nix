@@ -229,14 +229,16 @@ fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, St
 /// here and of their findings. A head changing one waits for a round
 /// at itself, which gives its writer that nothing deciding whether a
 /// pin was read changes unread. The trees a pass is carried by are
-/// asked in the same file as the ids and judge no round.
-pub(super) const THE_GATE: [&str; 7] = [
+/// asked in the same file as the ids and judge no round. The merge
+/// they and a round standing in are asked by is refused in one more.
+pub(super) const THE_GATE: [&str; 8] = [
     "tools/merge-net/src/earlier/critical.rs",
     "tools/merge-net/src/earlier/patch.rs",
     "tools/merge-net/src/earlier/pins.rs",
     "tools/merge-net/src/earlier/same.rs",
     "tools/merge-net/src/earlier/seen.rs",
     "tools/merge-net/src/earlier/under.rs",
+    "tools/merge-net/src/earlier/unpinned.rs",
     "tools/merge-net/src/gits.rs",
 ];
 

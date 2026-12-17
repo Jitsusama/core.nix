@@ -40,10 +40,11 @@ export const SHRUNK_NAME = "ledger-shrunk.json";
 export const SHRINK_SPARE_BYTES = 256 * 1024 * 1024;
 
 /**
- * The file beside the ledger that holds the keeper's shrink back: a
- * shrink at a shedding's end writes it where it stalled the apps'
- * memory past its bar (shed.ts), and no shrink runs by itself until
- * whoever read why has removed it.
+ * The file beside the ledger that holds the keeper's shrink back: no
+ * shrink runs by itself while it stands. Nothing writes it now; a
+ * shrink at a shedding's end did, before a shedding wrote the ledger
+ * anew, and one left from then holds until whoever read why has
+ * removed it.
  */
 export const SHRINK_HELD_NAME = "ledger-shrink-held.json";
 

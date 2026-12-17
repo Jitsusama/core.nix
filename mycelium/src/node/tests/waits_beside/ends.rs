@@ -33,7 +33,7 @@ async fn a_machine_two_starts_linked_for_is_waited_beside_until_the_last_ends() 
         turn(&mut second.as_mut()).await.is_none(),
         "the second rides the same waking of osprey"
     );
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first.as_mut()).await.is_none(),
         "the first start osprey linked for waits for it to be fed"
@@ -109,7 +109,7 @@ async fn a_start_beside_a_wait_that_ran_out_goes_on_as_it_stands() {
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -157,7 +157,7 @@ async fn a_start_beside_a_wait_that_ran_out_goes_on_as_it_stands() {
     assert!(
         second.ends_with(
             "; it waited beside the start osprey linked for, and osprey was given 600s \
-             to be handed delta and wasn't seen to be"
+             to be handed atoll and wasn't seen to be"
         ) && !second.contains("no machine is made"),
         "the start that waited beside it says so last, after its refusal, and is \
          refused nothing for it: {second}"
@@ -180,7 +180,7 @@ async fn a_start_beside_a_machine_that_stopped_goes_on_as_it_stands() {
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -236,7 +236,7 @@ async fn a_start_beside_waits_on_once_the_start_the_worker_machine_linked_for_wa
     let mut first =
         Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first.as_mut(), &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first.as_mut()).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -311,7 +311,7 @@ async fn a_start_that_waited_beside_is_placed_as_whoever_asked_it() {
     // Booked for the person as the node's loop books a machine it
     // is told to dial, which nothing here stands in for.
     let _dial = skiff.book_for(&made);
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let fed = async {
         while !told("so the start it linked for waits 900s at most") {
             let answered = turn(&mut first).await;
@@ -341,7 +341,7 @@ async fn a_start_that_waited_beside_is_placed_as_whoever_asked_it() {
     assert!(
         waited_beside_until(
             &asked,
-            "osprey's own record no longer said a session there would lack delta"
+            "osprey's own record no longer said a session there would lack atoll"
         ),
         "and its refusal says last how long it waited beside, and that the machine \
          was fed: {asked}"
