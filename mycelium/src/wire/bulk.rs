@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 /// so no word an asker rests on is passed by. Which parts are sent is
 /// never the asker's to say: the node reads them of the done file its
 /// own machine holds of the session.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BulkAsked {
     /// The quest the session works on, by its id.
     pub quest: String,
@@ -22,18 +23,6 @@ pub struct BulkAsked {
     pub session: String,
     /// The machine its parts go to, by the name its link said.
     pub to: String,
-}
-
-impl Serialize for BulkAsked {
-    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-        todo!("a bulk ask written, as {self:?}")
-    }
-}
-
-impl<'de> Deserialize<'de> for BulkAsked {
-    fn deserialize<D: serde::Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
-        todo!("a bulk ask read")
-    }
 }
 
 impl BulkAsked {
@@ -45,7 +34,9 @@ impl BulkAsked {
     /// name.
     #[must_use]
     pub fn bounded(&self) -> bool {
-        todo!("whether {self:?} keeps its bounds")
+        [&self.quest, &self.session, &self.to]
+            .into_iter()
+            .all(|name| crate::bulk::lines::is_name(name))
     }
 }
 
@@ -56,22 +47,11 @@ impl BulkAsked {
 /// names, each by a file name of [`BulkPart::FILE`] bytes at the
 /// most. A carry counts the parts a taken send says and holds every
 /// later answer to that count.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BulkFared {
     /// One for each part.
+    #[serde(default)]
     pub parts: Vec<BulkPart>,
-}
-
-impl Serialize for BulkFared {
-    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-        todo!("how parts fared written, as {self:?}")
-    }
-}
-
-impl<'de> Deserialize<'de> for BulkFared {
-    fn deserialize<D: serde::Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
-        todo!("how parts fared read")
-    }
 }
 
 impl BulkFared {
@@ -81,7 +61,7 @@ impl BulkFared {
 
 /// How one part fared. A later node may say a key more, which a
 /// reader passes over.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BulkPart {
     /// The part's file, a bare name: `<session>.scratch.<n>.tar`.
     pub file: String,
@@ -94,23 +74,13 @@ pub struct BulkPart {
     /// The SHA-256 the landing end hashed from its own disk, in
     /// lower-case hex, once the part lies whole there. Left out
     /// until then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub landed: Option<String>,
     /// The words the part was given up in, the landing end's or the
     /// sending node's own, [`Self::REFUSED`] characters at the most.
     /// Left out of a part that wasn't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
-}
-
-impl Serialize for BulkPart {
-    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-        todo!("how a part fared written, as {self:?}")
-    }
-}
-
-impl<'de> Deserialize<'de> for BulkPart {
-    fn deserialize<D: serde::Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
-        todo!("how a part fared read")
-    }
 }
 
 impl BulkPart {

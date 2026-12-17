@@ -10,10 +10,20 @@ use crate::carry::through::DONE;
 
 /// The folder of a quest's scratch its machines' handovers lie in,
 /// one folder a machine.
-const HANDOVER: &str = "handover";
+pub(super) const HANDOVER: &str = "handover";
 
 /// The most of a done file that is read.
 const DONE_MOST: u64 = 4 * 1024 * 1024;
+
+/// What the done file of `session` in the folder `handover` holds,
+/// read as a plain file through no link; none where no such file is
+/// held or it is longer than [`DONE_MOST`] bytes.
+pub(super) fn read(handover: &Folder, session: &str) -> Option<Vec<u8>> {
+    let file = handover.file(&format!("{session}{DONE}")).ok()?;
+    let mut said = Vec::new();
+    file.take(DONE_MOST + 1).read_to_end(&mut said).ok()?;
+    (u64::try_from(said.len()).ok()? <= DONE_MOST).then_some(said)
+}
 
 /// One part as a done file names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,12 +43,7 @@ pub struct Named {
 /// it names no parts as a done file does.
 pub fn parts_said(quest: &Folder, machine: &str, session: &str) -> Option<Vec<Named>> {
     let handover = quest.within(HANDOVER).ok()?.within(machine).ok()?;
-    let file = handover.file(&format!("{session}{DONE}")).ok()?;
-    let mut said = Vec::new();
-    file.take(DONE_MOST + 1).read_to_end(&mut said).ok()?;
-    if u64::try_from(said.len()).ok()? > DONE_MOST {
-        return None;
-    }
+    let said = read(&handover, session)?;
     let done: serde_json::Value = serde_json::from_slice(&said).ok()?;
     if done.get("session")?.as_str()? != session {
         return None;

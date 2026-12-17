@@ -182,8 +182,19 @@ impl Ways {
     /// dials nothing and gives words alone, so no way is held while
     /// a stream is dialled, and a way dropped since is asked no more.
     pub(super) fn bulk_to(&self, machine: &str, realm: &str) -> Option<Result<Asked, Unborne>> {
-        let kept = self.kept().lines.len();
-        todo!("the bulk stream into {realm} to ask of {machine}, of {kept} ways kept")
+        let kept = self.kept();
+        let said = |line: &&Line| (line.pinned)().as_deref() == Some(machine);
+        let asked = (kept.lines.values().filter(said))
+            .filter_map(|line| line.bulk.as_ref())
+            .map(|bulk| bulk(realm));
+        let mut unborne = None;
+        for asked in asked {
+            match asked {
+                Ok(asked) => return Some(Ok(asked)),
+                Err(why) => unborne = unborne.or(Some(why)),
+            }
+        }
+        unborne.map(Err)
     }
 
     /// The machines the ways kept now name: each by the names it kept

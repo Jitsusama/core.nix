@@ -4,7 +4,7 @@
 //! bulk road, so these hands hold nothing of a send but its answer.
 
 use super::Through;
-use crate::wire::{BulkAsked, BulkPart, Request};
+use crate::wire::{BulkAsked, BulkPart, Request, Response};
 
 impl Through {
     /// What the node answers the bulk ask `ask` makes of `session`'s
@@ -26,6 +26,9 @@ impl Through {
             session: session.to_owned(),
             to: to.to_owned(),
         };
-        todo!("{:?} asked of the node of {}", ask(asked), self.quest)
+        match self.ask(&ask(asked))? {
+            Response::BulkFared(fared) => Ok(fared.parts),
+            other => Err(format!("the node answered {other:?} for a bulk ask")),
+        }
     }
 }
