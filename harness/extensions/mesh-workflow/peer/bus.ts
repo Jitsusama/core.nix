@@ -93,6 +93,7 @@ import {
 	UNANSWERED_WITHIN_MS,
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import { wakeSealed } from "../../../lib/mesh/wake-sealed.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
@@ -108,7 +109,6 @@ import {
 	keepFaultRoad,
 	shareThisQuests,
 } from "./own-landed.ts";
-import { wakeSealed } from "./wake-sealed.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";

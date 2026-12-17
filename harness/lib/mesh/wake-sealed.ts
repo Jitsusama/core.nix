@@ -28,18 +28,18 @@
  * One whose marker names a wake file the sealer already woke by it.
  */
 
-import { ownWordsAsk } from "../../../lib/internal/quest/sessions/necromass.ts";
+import { ownWordsAsk } from "../internal/quest/sessions/necromass.ts";
 import type {
 	FarPark,
 	SealedParksAsk,
-} from "../../../lib/internal/session/sealed-parks.ts";
-import { sessionAddress } from "../../../lib/mesh/address.ts";
-import { homeOf } from "../../../lib/mesh/group.ts";
-import { senderIdentity } from "../../../lib/mesh/message.ts";
-import { saysParked } from "../../../lib/mesh/parked.ts";
-import type { Peer } from "../../../lib/mesh/peer.ts";
-import type { Presence } from "../../../lib/mesh/presence.ts";
-import type { Transport } from "../../../lib/mesh/transport.ts";
+} from "../internal/session/sealed-parks.ts";
+import { sessionAddress } from "./address.ts";
+import { homeOf } from "./group.ts";
+import { senderIdentity } from "./message.ts";
+import { saysParked } from "./parked.ts";
+import type { Peer } from "./peer.ts";
+import type { Presence } from "./presence.ts";
+import type { Transport } from "./transport.ts";
 
 /** What this machine's markers say of a session parked here. */
 export type ParkedHere = "by-file" | "by-message" | undefined;

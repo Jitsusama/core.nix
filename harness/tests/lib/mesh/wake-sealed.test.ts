@@ -5,15 +5,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-	type ParkedHere,
-	wakeSealed,
-} from "../../../extensions/mesh-workflow/peer/wake-sealed.ts";
 import type { SealedParksAsk } from "../../../lib/internal/session/sealed-parks.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
+import { type ParkedHere, wakeSealed } from "../../../lib/mesh/wake-sealed.ts";
 
 const SEALED = "QEST-20261216-KESTRL";
 const OPEN = "QEST-20261216-OSPREY";
