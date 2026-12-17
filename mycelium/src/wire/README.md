@@ -78,6 +78,8 @@ What `../wire.rs` keeps apart from itself for its length:
   node answers of a mark it holds.
 - `model.rs`: the model a sprout's session runs on, as a socket is
   told it.
+- `no_such_ask.rs`: the words a worker socket refuses an ask it
+  can't read with.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
 - `offers.rs`: what a node's providers' programs offer, and why any

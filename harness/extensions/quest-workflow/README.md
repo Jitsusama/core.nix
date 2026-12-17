@@ -276,7 +276,16 @@ shipped and tested.
   repaired, or one on a disk not mounted, loses its entry and the
   staged work that entry holds, as a prune would take it; an entry
   at a commit on no branch has that commit said whole in the
-  answer, since the entry was its only name. A conclude or a retire of the
+  answer, since the entry was its only name. A `tree-release` that names a
+  `machine` acts on nothing here: it asks this machine's node to
+  ask that machine, which the session was carried from, to let go
+  the trees its carry left there, or the one `cwd` names by its
+  whole path there, and says what that machine answered of each
+  (`lib/internal/quest/workspace/tree-there.ts`). That machine
+  judges by its own records alone, the hypha's records of trees
+  there stay, and an answer that never comes is said as a settling
+  that may run there yet. It waits on a node outside the tool's
+  shared turn, so it holds no other call. A conclude or a retire of the
   loaded hypha tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
   force of a tree whose hypha reads sealed (`verbs/tree-ended.ts`):
@@ -1162,8 +1171,23 @@ while it waits its turn leaves without running.
   are read for one too
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
   its record lists and each another machine keeps beside its
-  README. One whose log this machine can't read holds the hypha
-  as well, since it may hold a line of theirs. A log is read
+  README. A line that only answered what its session asked them
+  takes nothing up and holds no close: an answer picked from
+  their look list, and a plain yes or a plain no said while an
+  ask of the session's stood, which a reply marked `Needs you:`
+  or a run ended `Blocked:` is
+  (`lib/internal/quest/sessions/only-answered.ts`). Each line
+  so left out is written in the hypha's Journey as it closes, by
+  its session and the second it was written, never its words.
+  Any other words after an ask are their writing: they hold the
+  close on a row that says they wrote there after it asked, and
+  the second of that line. A plain yes no ask stood before is a
+  line like any other. One whose
+  log this machine can't read may hold a line of theirs, and a
+  maybe is no reason to ask them: the hypha neither closes nor
+  raises a row, and its session is told to have it closed by a
+  cell on the machine that keeps that log, or to say what is
+  open to the cell that asked for the work. A log is read
   whole once a process, and again only once it has grown. One
   whose record names nobody at all is theirs too, but a row for
   it rings them, and on a worker machine a cell begun for
@@ -1270,7 +1294,11 @@ while it waits its turn leaves without running.
   id, round a row that stood on over it. The rest of a list is
   swept and the answer names each one held; one whose close
   another session holds on a row is not closed from there, and
-  no second row is raised. A session that puts a hypha down, or
+  no second row is raised. The rows one such call raises ring
+  them once between them: each after the first is said a
+  start's count past the one before it, which the bell of
+  their shell reads as that ask said again
+  (`sessions/one-ring.ts`). A session that puts a hypha down, or
   takes up another in its place, lowers the row it raised and
   is told so, and a row they answered Keep It Open stays
   (`sessions/put-down.ts`). A session with no window has no typed

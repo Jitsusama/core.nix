@@ -17,8 +17,8 @@
  * What a call does, loaded on its first call; the registration is
  * `offer-tool.ts`. This file checks a call and takes it to its action.
  * Proposing is in `offer-propose.ts`, a stack's actions in
- * `offer-stack.ts`, editing in `offer-edit.ts`, merging in
- * `offer-merge.ts`, what the checkout says in `offer-checkout.ts`, the
+ * `offer-stack.ts`, editing in `offer-edit.ts`, marking ready in
+ * `offer-ready.ts`, merging in `offer-merge.ts`, what the checkout says in `offer-checkout.ts`, the
  * gates in `offer-gates.ts`, and what a call passes in
  * `offer-request.ts`.
  */
@@ -57,12 +57,7 @@ import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
 import { awaitingAsk } from "../runs-yet.ts";
 import { toldOfLine } from "../typed.ts";
-import {
-	hostedSize,
-	type ReadySize,
-	readySize,
-	whyKeptOn,
-} from "./change-size.ts";
+import { hostedSize } from "./change-size.ts";
 import {
 	checkoutEnds,
 	proposalSize,
@@ -71,7 +66,6 @@ import {
 import { endClosedBranchOf, restoreBranchOf } from "./offer-close.ts";
 import { edit, judgedRevision } from "./offer-edit.ts";
 import {
-	cautioned,
 	closePanel,
 	confirmWrite,
 	missingMethod,
@@ -79,6 +73,7 @@ import {
 } from "./offer-gates.ts";
 import { merge, reviewSection } from "./offer-merge.ts";
 import { propose } from "./offer-propose.ts";
+import { setReady } from "./offer-ready.ts";
 import {
 	draftOf,
 	inTitleCase,
@@ -501,35 +496,14 @@ async function offered(
 					);
 					if (waits) return refuse(await withOwnListUnread(waits));
 				}
-				// Read as it is put before people, which is when its size is
-				// theirs to read, and before it is marked: a change whose other
-				// lines outweigh its program says why first, on the change.
-				// The why is its writer's to say, so asked of the person's own
-				// alone: on another's, marked on a line they typed, it would be
-				// a comment under a colleague's change in their name. Its size
-				// is said either way.
-				const sized = wanted ? undefined : await sizedForReady(bound, change);
-				if (sized?.asks !== undefined && acting.onLine === undefined) {
-					return refuse(`${change.label} isn't marked ready: ${sized.asks}`);
-				}
-				const decision = await confirmWrite(
-					ctx,
-					`Move ${change.label} to ${wanted ? "Draft" : "Ready"}`,
-					cautioned(`${GLYPH.target} ${change.label}`, caution),
-				);
-				if (!decision.approved) return declined(decision, "Left as it was.");
-				if (authoring.setDraft === undefined) {
-					return refuse(
-						missingMethod(
-							bound.provider.id,
-							"move a change between draft and ready",
-						),
-					);
-				}
-				await authoring.setDraft(change, wanted);
-				return say(
-					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${sized === undefined ? "" : `\n   ${sized.line}`}`,
-				);
+				return setReady(pi, ctx, {
+					bound,
+					change,
+					authoring,
+					params,
+					own: acting.onLine === undefined,
+					...(caution === undefined ? {} : { caution }),
+				});
 			}
 			case "close": {
 				const decision = await confirmWrite(
@@ -685,17 +659,6 @@ function peopleComplaint(
 	return complaint === undefined
 		? undefined
 		: `${complaint} Name them the way ${bound.provider.id} does.`;
-}
-
-/**
- * The size of a change being marked ready, and what that asks of its
- * writer: a why among the change's remarks, where its host keeps any.
- */
-function sizedForReady(
-	bound: BoundTarget,
-	change: NonNullable<ReturnType<typeof hostedChange>>,
-): Promise<ReadySize> {
-	return readySize(() => bound.diffModel(), whyKeptOn(bound, change));
 }
 
 /**

@@ -459,7 +459,7 @@ function walkEntries(
 		}
 		errors.push({
 			path: full,
-			message: `Unexpected directory "${name}" at hyphae root. Only HYPH-* and QEST-* directories belong here.`,
+			message: `Unexpected directory "${name}" at hyphae root. Only QEST-* directories belong here.`,
 		});
 	}
 

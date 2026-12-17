@@ -177,11 +177,15 @@ A session that came on without its scratch's archive lays it once it
 has landed (`lib/internal/carry/scratch-late.ts`). An arrival waits a
 minute for that archive alone, then starts the session told the size
 it lacks; a slow share brings it minutes later, and nothing else
-looks for it. So as each run of the session begins, a pi that didn't
-turn it away looks beside the done file its newest arrival here read:
-once the archive is there, at the size that done file gives it, the
-pi asks `pi-carry lays --session ID` and holds the run two seconds
-for it at the most. A run that goes on while the laying still writes
+looks for it. So as each run of the session begins, and as each turn
+of a run begins, a pi that didn't turn it away looks beside the done
+file its newest arrival here read: once the archive is there, at the
+size that done file gives it, the pi asks `pi-carry lays --session
+ID` and holds a run's beginning two seconds for it at the most, and a
+turn for nothing. A session that arrives at work began its run before
+its parts landed, and that run may go on for hours, so a turn's look
+is what lays them for it; what a beginning would have been told, such
+a run is steered. A run that goes on while the laying still writes
 is told, once, that its scratch isn't whole yet, and that its
 arrival's record names a time once the laying has ended: a scratch
 of gigabytes is laid over many seconds, and a run that lists it
@@ -206,8 +210,8 @@ away, the record awaits it for good, at the cost of one look for
 it and one read of the done file at each run.
 
 The session is told from that record, in a message of its own
-(`carry-scratch-laid-late`), by the first run to begin once the
-laying has ended, and once for each time the record names: a pi that
+(`carry-scratch-laid-late`), by the first run or turn to begin once
+the laying has ended, and once for each time the record names: a pi that
 laid nothing itself tells it too, unless the session's log holds
 that telling. It is told as the record's word, since the record is a
 file a fenced command can write. An archive that didn't hold up is
@@ -219,7 +223,7 @@ What it gives: the session's notes and labs minutes after a slow
 share, and a record that stops saying its scratch wasn't laid. What
 it costs: one look for a record in each hypha's scratch as a pi's
 first run of a session begins, one look for the archive at each run
-until it is asked for, and the laying itself, in a process of its
+and turn until it is asked for, and the laying itself, in a process of its
 own for as long as ten minutes. What it doesn't do: look while the
 session takes no run, so an idle session's archive lies unlaid until
 its next one; lay where the machine's `pi-carry` is from before

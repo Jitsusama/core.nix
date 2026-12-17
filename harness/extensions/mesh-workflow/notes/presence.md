@@ -594,7 +594,21 @@ use and its limit, the `turns` made today and the last one's
 timing, and `pi.cost.usd` at pi's list prices. Today is the
 local `day`; it carries across a reload, a restart and a
 rollover, and a session with none for today counts its own
-log from midnight. Usage is told with the next write, never
+log from midnight. Under `pi.cost.usd`, beside `last` and
+`today`, stand its `hour`, `week` and `month`: each the `cost`
+of its own calls, `since` when that count began and `until`
+when the span ends on its machine's clock (the next hour's
+top, the next Monday's midnight, the next month's), so a
+reader on another clock asks only whether `until` has passed:
+before it the cost is a floor, after it the session made no
+call in the span that followed. `since` is the span's start,
+or later where the count can't reach back: past a log's roll,
+or after a span another clock began. The day says its end the same
+way, as `until` beside `day` and `since`. A compaction's and a
+side call's cost and the runs a session started are in none
+of them. A presence a version before them wrote says none,
+and its session counts them from its log at its next start.
+Usage is told with the next write, never
 one of its own, and at the pace of the words: about half a
 minute old while a run goes on, and current once it ends.
 `load` is what the mesh took

@@ -1,5 +1,7 @@
 //! `mycelium starts MACHINE`: this machine's node asked to have a
-//! machine it made stop, resume or list its agents' starts.
+//! machine it made stop, resume or list its agents' starts; or, on
+//! a worker machine, its node asked through the worker socket to
+//! ask that of the machine that made it.
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -38,11 +40,9 @@ pub(super) fn starts_of(socket: &Path, machine: String, act: StartsAct) -> io::R
                   stand, so they may be stopped or allowed or as they were"
                 .to_owned(),
         },
-        Ok(Err(why)) if why.starts_with(mycelium::stop_kept::UNREAD_BY_AN_OLDER_NODE) => {
-            Ended::TooOld {
-                why: format!("this machine's node is from before the ask ({why})"),
-            }
-        }
+        Ok(Err(why)) if older(&why) => Ended::TooOld {
+            why: format!("this machine's node is from before the ask ({why})"),
+        },
         // The node here answers every ask it takes as how it ended,
         // so its refusal is of the ask itself, before any link.
         Ok(Err(why)) => Ended::Unasked { why },
@@ -60,4 +60,11 @@ pub(super) fn starts_of(socket: &Path, machine: String, act: StartsAct) -> io::R
         }
     }
     Ok(ExitCode::from(ended.status()))
+}
+
+/// Whether `why` is what a node from before the ask refuses it
+/// with: at its own socket, or at its worker socket.
+fn older(why: &str) -> bool {
+    why.starts_with(mycelium::stop_kept::UNREAD_BY_AN_OLDER_NODE)
+        || why.starts_with(mycelium::wire::NO_SUCH_ASK)
 }

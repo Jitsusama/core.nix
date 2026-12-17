@@ -339,7 +339,8 @@ struct Folder {
 
 /// The quests in a folder of them, and whether it was there to list.
 /// A folder of quests that isn't there holds none, and a link to one
-/// that is gone is there and won't list: what it held may be going.
+/// that is gone, or a folder past such a link (`parks::there`), is
+/// there and won't list: what it held may be going.
 /// So may what one held that isn't there where a quest is `known` to
 /// have been made in it, as a volume that didn't mount or a folder
 /// taken away leaves it: there it was lost, not never made. Whether
@@ -353,9 +354,7 @@ fn readmes(quests: &Path, known: bool) -> (Folder, bool) {
             let entries = entries.map(|entry| entry.map(|entry| (entry.file_name(), entry.path())));
             return (among(entries), true);
         }
-        Err(error)
-            if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(quests).is_err() =>
-        {
+        Err(error) if error.kind() == io::ErrorKind::NotFound && !crate::parks::there(quests) => {
             Folder {
                 unlisted: known.then(|| io::Error::other(LOST)),
                 ..Folder::default()

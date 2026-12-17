@@ -305,11 +305,11 @@ describe("proposing through the tool", () => {
 
 		// Five refusals in three sessions in a day on one machine: ready
 		// asked for the remark, which nothing had said was wanted.
-		it("is told the remark ready will ask for, by its head", async () => {
+		it("is told the why ready will ask for, and the call that gives it", async () => {
 			registerReviewProvider(keepingRemarks(HEAVY, `abc1234${"0".repeat(33)}`));
 
 			expect(JSON.stringify(await offer(proposal))).toContain(
-				'\\n   Marking it ready is refused at this size until a remark on the change (review_say comment) opens \\"Size at abc1234: \\" and says in one line why its tests, comments and documents need to outweigh its program; or cut them down first. The commit named is its head now, and a later head wants the remark at its own.',
+				"\\n   Marking it ready at this size asks why: give comment on that call (review_offer ready), one line of why its tests, comments and documents need to outweigh its program, which is said on the change as a remark at its head then; or cut them down first.",
 			);
 		});
 

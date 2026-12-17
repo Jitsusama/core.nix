@@ -35,7 +35,7 @@ export function mintedAt(at: number): string {
 	// A date whose own parts read as that moment's in UTC, which is
 	// what minting dates an id by.
 	return mintId(
-		"HYPH",
+		"QEST",
 		new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), 12),
 	);
 }

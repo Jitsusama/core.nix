@@ -114,6 +114,23 @@ export function ownLineOf(
 	return { how: isStartPrompt(words, args) ? "start" : "typed", words };
 }
 
+/** What ends the frame a launcher puts over a line of theirs. */
+const FRAME_ENDS = "]\n\n";
+
+/**
+ * The person's own words in `line`, a line of theirs as its session
+ * read it, for whatever reads what they said: what follows the
+ * launcher's frame where one is over them, and nothing of an answer
+ * picked from the look list, which holds no words of theirs.
+ */
+export function theirWordsIn(line: string): string {
+	const { how, words } = ownLineOf(line, []);
+	if (how === "look") return "";
+	if (how !== "outside") return words;
+	const ends = words.indexOf(FRAME_ENDS);
+	return ends < 0 ? "" : words.slice(ends + FRAME_ENDS.length);
+}
+
 /** The day of `at` as YYYY-MM-DD, in `zone` or on the machine's clock. */
 function dayOf(at: number, zone: string | undefined): string {
 	if (zone !== undefined) {
