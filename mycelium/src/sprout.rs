@@ -34,7 +34,7 @@ use asks::{placed_by_needs, start_as};
 pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said, rules_not_known};
 pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, made_as, quest_refused, works_in};
 use quest::{SEED_QUESTED, left_to_first_words, left_with};
-pub use runs::{command, is_a_sprouts, less_its_model, reads_as_a_prompt, runs_on};
+pub use runs::{command, is_a_sprouts, less_its_model, reads_as_a_prompt, runs_on, says_chosen};
 pub use spelled::{MOST_CARRIED, carried, is_carried};
 
 /// What a sprout is given: a link, which the session seeds its quest
