@@ -25,6 +25,13 @@ function today(t: string, at: string): boolean {
   return when.getTime() <= now.getTime() && when.toDateString() === now.toDateString();
 }
 
+/** When the day of `at` ends by the reader's clock, and with it every cap drawn for it. */
+function dayEndOf(at: string): number {
+  const end = new Date(at);
+  end.setHours(24, 0, 0, 0);
+  return end.getTime();
+}
+
 /**
  * The work each cell landed on the day of `at`, one for each cell, the
  * cell that landed most recently first; none at all while the node serves
@@ -94,4 +101,4 @@ function capOf(r: number, ring: number): Cap {
 }
 
 export type { Cap, Landing };
-export { capOf, landedFact, landingsOf };
+export { capOf, dayEndOf, landedFact, landingsOf };

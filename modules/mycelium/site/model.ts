@@ -34,7 +34,7 @@ import {
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { type Forage, foragesOf } from "./forage.ts";
-import { type Landing, landingsOf } from "./landed.ts";
+import { dayEndOf, type Landing, landingsOf } from "./landed.ts";
 import { type Made, madeOf } from "./lineage.ts";
 import { type Look, looksOf } from "./looks.ts";
 import { type Talk, talksOf } from "./talks.ts";
@@ -320,13 +320,15 @@ function fedOf(held: Held | undefined, at: number): Fed[] | null {
 
 /**
  * When the first thing drawn of `now` goes out of date, if anything will: a
- * balance reading going stale, or a feeding's ten minutes ending. The page
- * draws again then, so either leaves on time with nothing else moving.
+ * balance reading going stale, a feeding's ten minutes ending, or the day
+ * its caps were drawn for. The page draws again then, so each leaves on time
+ * with nothing else moving.
  */
 function expiryOf(now: Now): number | undefined {
   const dues = [
     ...(now.balance === null ? [] : [Date.parse(now.balance.at) + BALANCE_FRESH_MS]),
     ...(now.fed ?? []).map((each) => Date.parse(each.at) + FED_SHOWN_MS),
+    ...((now.landed ?? []).length > 0 ? [dayEndOf(now.at)] : []),
   ];
   return dues.length > 0 ? Math.min(...dues) : undefined;
 }

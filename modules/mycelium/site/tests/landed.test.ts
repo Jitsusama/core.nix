@@ -11,7 +11,8 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { Held } from "../../../local-sites/kit/records.ts";
-import { capOf, type Landing, landingsOf } from "../landed.ts";
+import { capOf, dayEndOf, type Landing, landingsOf } from "../landed.ts";
+import { expiryOf } from "../model.ts";
 import { openedOf } from "../opened.ts";
 import { webOf } from "../web.ts";
 import { clock } from "../when.ts";
@@ -67,6 +68,21 @@ it("counts none landed on another day, ahead of the reading, or naming no cell o
     AT,
   );
   assert.deepEqual(landed, [{ address: "GULL03", count: 1, last: before(3) }]);
+});
+
+it("draws again as the day its caps were drawn for ends, with nothing else moving", () => {
+  const end = new Date(dayEndOf(AT));
+  assert.deepEqual(
+    [end.getHours(), end.getMinutes(), end.getSeconds(), end.getMilliseconds()],
+    [0, 0, 0, 0],
+    "a day ends at the reader's midnight",
+  );
+  assert.equal(end.getTime() - Date.parse(AT) <= 24 * 60 * MINUTE_MS, true, "the next one");
+  assert.equal(end.getTime() > Date.parse(AT), true, "and not one gone");
+  const landed = [{ address: "TERN01", count: 1, last: before(4) }];
+  assert.equal(expiryOf(reading({ landed })), end.getTime());
+  assert.equal(expiryOf(reading({ landed: [] })), undefined, "with no cap, nothing ends");
+  assert.equal(expiryOf(reading({ landed: null })), undefined, "nor while none is told");
 });
 
 /** The web of two cells, a receptor and a husk TERN01 made, `landed` on them. */
