@@ -66,7 +66,11 @@ import {
 	type Wait,
 	waitsOf,
 } from "../lib/mesh/waits-on-one.ts";
-import type { LeftOut, Counted as Shared } from "./counts-shared.ts";
+import {
+	type LeftOut,
+	type Counted as Shared,
+	shareCounts,
+} from "./counts-shared.ts";
 import { nodesRealm } from "./runs-by-pair.ts";
 
 const DAY_MS = 86_400_000;
@@ -437,6 +441,23 @@ export function waitsOfSpan(
 			counted: { name: SHARED_AS, leftOut: "it wasn't counted this time" },
 		};
 	}
+}
+
+/** How many days a count written for a closed day reaches back over. */
+const CLOSED_DAYS = 7;
+
+/**
+ * Writes the count of the seven UTC days that end with the closed
+ * `day` where a run from another machine reads it, and answers what
+ * was written or left out, and why. For a machine no daily measure
+ * runs on: a worker machine has no timer, and its sessions start
+ * the count of its closed day themselves (`idle-cells.ts --sums`).
+ * A line still standing stands to the day's end and no further.
+ */
+export function shareClosedDay(day: string): string {
+	const closes = Date.parse(`${day}T00:00:00.000Z`) + 86_400_000;
+	const { counted } = waitsOfSpan(closes - 1, CLOSED_DAYS, day);
+	return shareCounts(day, [counted], undefined);
 }
 
 const USAGE =
