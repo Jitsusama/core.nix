@@ -1212,8 +1212,27 @@ would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend
-guards the base, so it is read once more after the merge is
-approved, and one that moved meanwhile is refused too.
+guards the base but in the moment it merges, so it is read once
+more after the merge is approved, and one that moved meanwhile is
+refused too.
+
+GitHub does guard the base in that moment, and refuses a merge
+whose base took another commit just then ("Base branch was
+modified"). That no is not passed on at once: the head is held to
+its gate again, as at the merge's start, and the merge is asked
+again, three askings in all (`tools/offer-merge-again.ts`). So a
+yes still standing at the host is taken, a base that moved a path
+of the change's has the gate read the head again, and a head that
+moved, or one its gate now refuses, ends the merge with that
+refusal, said after why the merge was not asked again. The person
+is not asked again, since their yes was to the head, which the
+host is held to at every asking. A merge that then goes through
+says how often its host refused it first, and its details carry
+`askedAgain`; after a third such no the host's words are passed
+on with the count, and the word to merge again as it stands. Any
+other no of the host's is passed on at the first. It came of
+17 December, when a merge refused so went through seconds later,
+asked again unchanged.
 
 A forge that lands a change through a queue puts it onto main's
 newest tip itself and runs its own checks there, so comparing the

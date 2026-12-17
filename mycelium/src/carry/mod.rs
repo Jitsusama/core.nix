@@ -67,7 +67,7 @@ pub(crate) use self::arrival::arriving;
 pub use self::asked::{Asked, Standing, by_no_order};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
-pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
+pub use self::telling::{Moved, ended_said, starter_said};
 pub use self::untaken::Untaken;
 use crate::placement::Need;
 use crate::record::{Session, State};
@@ -7991,7 +7991,6 @@ mod tests {
             let ends = format!("carries it no further: {ends}");
             for told in [
                 ended_said(places, Err(Some(&failed))),
-                super::orchestrator_said(places, "WCJQSG", Some(&failed)),
                 super::starter_said(places, "WCJQSG", Some(&failed)),
             ] {
                 assert!(told.ends_with(&ends), "{said:?} ends {ends:?}: {told}");
@@ -8055,7 +8054,6 @@ mod tests {
         let places = BUSY;
         for told in [
             ended_said(places, Err(Some(&failed))),
-            super::orchestrator_said(places, "WCJQSG", Some(&failed)),
             super::starter_said(places, "WCJQSG", Some(&failed)),
             super::back_here_said((QUEST, "skiff", "tern"), &failed.0, &failed.1),
         ] {

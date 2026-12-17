@@ -77,13 +77,19 @@ impl Drawing {
             std::mem::take(&mut self.drawn),
             std::mem::take(&mut self.took),
         );
-        (drawn > 0).then(|| {
-            format!(
-                "agents: {drawn} drawers drawn in {} s as a watch first named them, in {} ms",
-                over.as_secs(),
-                took.as_millis()
-            )
-        })
+        // The milliseconds are the drawing's alone: how long a watch
+        // waited for the loop's turn before it is not known here, and
+        // the launcher's own line of a drawer's frame says it.
+        let (drawers, named) = match drawn {
+            0 => return None,
+            1 => ("drawer", "it"),
+            _ => ("drawers", "them"),
+        };
+        Some(format!(
+            "agents: {drawn} {drawers} drawn in {} ms as a watch first named {named}, over {} s",
+            took.as_millis(),
+            over.as_secs()
+        ))
     }
 }
 
@@ -302,19 +308,26 @@ mod tests {
         let early = served.drawing.said(began + Duration::from_secs(59));
         let said = served.drawing.said(began + Duration::from_secs(61));
         let quiet = served.drawing.said(began + Duration::from_secs(125));
+        served.name(keys(&["drawer:agents:C"]), |_| vec![drawer_of("C", "c")]);
+        served.drawing.took = Duration::from_millis(3);
+        let one = served.drawing.said(began + Duration::from_secs(190));
         assert_eq!(
-            (none, early, said, quiet),
+            (none, early, said, quiet, one),
             (
                 None,
                 None,
                 Some(
-                    "agents: 2 drawers drawn in 61 s as a watch first named them, in 7 ms"
+                    "agents: 2 drawers drawn in 7 ms as a watch first named them, over 61 s"
                         .to_owned()
                 ),
                 None,
+                Some(
+                    "agents: 1 drawer drawn in 3 ms as a watch first named it, over 65 s"
+                        .to_owned()
+                ),
             ),
-            "nothing until a minute has passed, the two drawn then with how long they took, \
-             and nothing of the minute after, in which none was"
+            "nothing until a minute has passed, the two drawn then with how long drawing \
+             them took, nothing of the minute after, in which none was, and one said as one"
         );
     }
 }

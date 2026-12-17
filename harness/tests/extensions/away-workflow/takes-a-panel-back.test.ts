@@ -15,7 +15,6 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeBackAsked } from "../../../extensions/away-workflow/take-back.ts";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
 import {
 	resetUnanswered,
@@ -24,6 +23,7 @@ import {
 import { forgetWanted } from "../../../lib/guardian/wanted.ts";
 import { hold, resetAway, snapshot } from "../../../lib/internal/away/state.ts";
 import { sessionWants, waitedOn } from "../../../lib/internal/session/wants.ts";
+import { declareApproval } from "../../lib/guardian/declared-approval.ts";
 import { until } from "../../support/until.ts";
 
 const GUARD = "t-panel-back";
@@ -41,12 +41,7 @@ const open: (() => void)[] = [];
 beforeEach(() => {
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
 	setGuardReportSink(() => {});
-	declareGuard({
-		name: GUARD,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
-	});
+	declareApproval(GUARD);
 	forgetWanted(SESSION);
 	resetAway();
 });

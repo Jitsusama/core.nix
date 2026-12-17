@@ -414,23 +414,40 @@ fn a_quest_unread_in_another_sources_folder_keeps_the_build_too() {
 // While a quest says nothing no tree is spent, so once every quest read
 // again each tree that had ended long before read as ended anew, and
 // was walked again: for a README read part way through its writing.
+// A guard out of open files reads no broker's record at that look
+// either, and records unread say of no tree that it was taken up.
 #[test]
 fn a_tree_spent_before_a_quest_went_unread_is_not_walked_again_once_all_read() {
-    let home = Home::new();
-    held_tree(&home, 400);
-    let readme = home.root.join("quests/DEF456/README.md");
-    fs::create_dir_all(readme.parent().unwrap()).unwrap();
-    fs::write(&readme, WHOLE).unwrap();
-    let mut guard = home.guard(owned_trees(&home));
-    guard.step(&tick(), &CALM).unwrap();
-    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-    guard.step(&tick_at(3661.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 1, "as its holder ended");
-    fs::write(&readme, CUT_SHORT).unwrap();
-    guard.step(&tick_at(3722.0), &CALM).unwrap();
-    fs::write(&readme, WHOLE).unwrap();
-    guard.step(&tick_at(3783.0), &CALM).unwrap();
-    assert_eq!(begun(&home, Some("ended")), 1, "once all read again");
+    for records_too in [false, true] {
+        let home = Home::new();
+        held_tree(&home, 400);
+        let readme = home.root.join("quests/DEF456/README.md");
+        let (records, away) = (home.root.join("cut"), home.root.join("cut-away"));
+        fs::create_dir_all(readme.parent().unwrap()).unwrap();
+        fs::write(&readme, WHOLE).unwrap();
+        let mut guard = home.guard(owned_trees(&home));
+        guard.step(&tick(), &CALM).unwrap();
+        fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+        guard.step(&tick_at(3661.0), &CALM).unwrap();
+        assert_eq!(begun(&home, Some("ended")), 1, "as its holder ended");
+        fs::write(&readme, CUT_SHORT).unwrap();
+        if records_too {
+            fs::rename(&records, &away).unwrap();
+            fs::write(&records, "not a folder").unwrap();
+        }
+        guard.step(&tick_at(3722.0), &CALM).unwrap();
+        fs::write(&readme, WHOLE).unwrap();
+        if records_too {
+            fs::remove_file(&records).unwrap();
+            fs::rename(&away, &records).unwrap();
+        }
+        guard.step(&tick_at(3783.0), &CALM).unwrap();
+        assert_eq!(
+            begun(&home, Some("ended")),
+            1,
+            "once all read again, the brokers' records unread with the quest ({records_too})"
+        );
+    }
 }
 
 // What was found spent in another boot says nothing of this one: a

@@ -23,6 +23,7 @@
  * count again.
  */
 
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { Notice } from "../../lib/internal/away/notify.ts";
 import type { PlanProgress } from "../../lib/internal/away/state.ts";
 import { endingOf } from "../../lib/internal/session/ending.ts";
@@ -131,6 +132,20 @@ export function takeBackOnNothingLeft(
 	void withdrawNotices(["asked"]);
 	if (ended || standing === undefined) return undefined;
 	return { asked: standing.said, by: lastLine(text) ?? "" };
+}
+
+/**
+ * As {@link takeBackOnNothingLeft}, saying in the session's log what
+ * a `Needs you: nothing` line took back.
+ */
+export function takeBackSaid(
+	pi: Pick<ExtensionAPI, "appendEntry">,
+	text: string,
+	wanting: TakesBack,
+	memory: CarryOnMemory,
+): void {
+	const taken = takeBackOnNothingLeft(text, wanting, memory);
+	if (taken !== undefined) pi.appendEntry(TAKEN_BACK_ENTRY, taken);
 }
 
 /**

@@ -179,7 +179,12 @@ add a level every import then names.
   which build delivered which change. One with something else
   open, or with a landing undone, is left as it is, and the cell
   that asked for it is told once, from the machine; the person
-  is told nothing. A node or a host that gives no answer
+  is told nothing. So is a hypha a cell asked for that they
+  wrote in, which is theirs to close: the logs of the sessions
+  its record names are read as a seal reads them
+  (`lib/internal/quest/sessions/wrote-in-another.ts`), and a
+  line of theirs in one, or one this machine can't read, leaves
+  it open. A node or a host that gives no answer
   concludes nothing, and a hypha is tried three times against
   the same builds before it waits for others. All of it is read
   afresh just before the conclude, since the asks take a while.

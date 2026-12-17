@@ -14,8 +14,8 @@ import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts
 import {
 	ANSWER_CARRIED,
 	ANSWER_NOT_TAKEN,
-} from "../../../extensions/mesh-workflow/steer.ts";
-import { createTalks } from "../../../extensions/mesh-workflow/talks.ts";
+	createTalks,
+} from "../../../extensions/mesh-workflow/talks.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	letIn,

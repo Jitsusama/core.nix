@@ -23,16 +23,16 @@
 //! a unit of any other word or shape is read by nothing here.
 //!
 //! Or it is `calendar/WORD-near`, whether a meeting is near and nothing
-//! else, for a cell that may be told that much and no count, id or
-//! other time, as one on a machine the person's own made: `near`, `yes`
+//! else, for a cell that wants or may be told that much and no count,
+//! id or other time: `near`, `yes`
 //! while a meeting counted above is on or starts within ten minutes and
 //! `no` otherwise, and `since`, when that last turned by the calendar
 //! as it stands, which is ten minutes before the first of the meetings
 //! that run together into now, or the end of the last one over. Its
 //! second part is a word of its own, the account's with `-near` after
-//! it, since a machine's table keeps units from the machines it made
-//! by that part and no finer: a table that keeps `calendar/WORD` at
-//! home can still let this one unit leave. It keeps one mark, when
+//! it, since a machine's table opens units, and keeps them from the
+//! machines it made, by that part and no finer: a table that opens no
+//! meeting to a cell can still open it this one unit. It keeps one mark, when
 //! Google was last heard.
 //! Where the calendar can't be told, `near` is `unknown` with no
 //! `since`: the daemon last heard Google more than fifteen minutes ago,
