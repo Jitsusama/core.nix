@@ -210,7 +210,7 @@ fn carry(carries: bool) -> Value {
 
 /// What a link a worker beside skiff dialled says as it connects,
 /// `machine` its name, carrying a chemosense.
-fn beside(machine: &str) -> Value {
+pub(super) fn beside(machine: &str) -> Value {
     json!({"Carry": {
         "machine": machine, "reopens": true, "hyphae": true, "chemosense": true,
     }})
@@ -557,7 +557,7 @@ fn claimed(machine: Shared<Memory>, fence: &str) -> Shared<Memory> {
 
 /// What `machine`'s node answers `ask` on its own socket, where the
 /// kernel names this process as the one that asks.
-fn asking_own(machine: &Shared<Memory>, ask: Value) -> tokio::task::JoinHandle<Value> {
+pub(super) fn asking_own(machine: &Shared<Memory>, ask: Value) -> tokio::task::JoinHandle<Value> {
     let mut node = machine.clone();
     node.client = i32::try_from(std::process::id()).ok();
     node.client_started = crate::node::started_at(node.client, &node.processes);

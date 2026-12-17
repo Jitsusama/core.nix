@@ -68,7 +68,7 @@ fn ordered(tern: &Shared<Memory>, session: &str, (from, to): (&str, &str), minut
 /// Has `session` leave tern a minute after its carry, ordered
 /// `minutes` ago, as its done file in the quest's handover says.
 fn leaves(tern: &Shared<Memory>, shares: &Places, session: &str, minutes: i64) {
-    let handover = through::handover(&shares.scratch, QUEST, &tern.hostname);
+    let handover = through::handover(&shares.scratch, QUEST, &tern.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes - 1);
     let done = json!({"session": session, "at": at.to_string()});
@@ -277,7 +277,7 @@ async fn only_the_newest_carries_beside_are_owed_the_machine_that_made_a_worker(
 /// a minute after it, as the harness writes a refusal: whole, beside
 /// its name, and renamed into place.
 fn refuses(tern: &Shared<Memory>, shares: &Places, session: &str, minutes: i64) {
-    let handover = through::handover(&shares.scratch, QUEST, &tern.hostname);
+    let handover = through::handover(&shares.scratch, QUEST, &tern.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes - 1);
     let refusal = json!({"session": session, "why": "it holds a lease", "at": at.to_string()});

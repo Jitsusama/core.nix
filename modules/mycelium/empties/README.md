@@ -30,7 +30,8 @@ to judge by, it judges nothing and ends 78.
 |                 | a second's wait, then waited for beside the others where |
 |                 | that machine doesn't hold it by then                     |
 | `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
-|                 | scratch its session's own pi laid since                  |
+|                 | scratch its session's own pi laid since, and of a        |
+|                 | session's whole log laid since where it landed           |
 | `cordons.sh`    | its part that cordons the machine left before anything   |
 |                 | is asked of it, lifts that where a run is called off,    |
 |                 | and takes back an order that stands                      |
@@ -111,10 +112,17 @@ waits at the most; one it holds no more of is passed over as a quest
 that wasn't given. A gift still waited for as the asking stops is told
 to end, and its sessions are said left, not asked. A gift whose wait
 was ended from outside, so that it left no answer, is passed over as a
-quest that wasn't given, and the run goes on. Known wrong: a gift
-waited for is asked of `mycelium share` twice, a gift whose wait ended
-is taken up only at the next look at the carries out, and one told to
-end may be made all the same.
+quest that wasn't given, and the run goes on. The answer of a gift
+waited for is kept, while the run lasts, in a folder of the run's own
+under the login's runtime folder (`$XDG_RUNTIME_DIR`), or under the
+state folder where the login has none. The harness's fence lays that
+runtime folder empty for a command it fences, where the pi that fenced
+it was started with the folder named, so such a command can't write an
+answer; one in no fence can. Known wrong: so can one fenced by a pi
+started without that folder named; a gift waited for is asked of
+`mycelium share` twice, a gift whose wait ended is taken up only at
+the next look at the carries out, and one told to end may be made all
+the same.
 
 Its
 last lines count the sessions moved, those read back whole by an arrival's
@@ -221,6 +229,22 @@ between. A release is decided from that file, runs later.
   a file that holds 4,096 rows takes none, said once. It trusts the
   arrival's word: it reads no archive back on the machine the session
   stands on, so a word written there by anything else ends the row too.
+- **The row of a whole log laid since is ended the same way.** A
+  session leaves with its file rolled down to what it still reads, and
+  the log that file was rolled from, its whole log, follows it. Until
+  that log is laid where the session landed, its arrival's file names
+  the log's file (`LOG.jsonl.parent`, gzipped or not) among what stayed
+  and is needed and says the same file under `parent`, so a row is kept
+  of it as of any path. Once it is laid the file says `parentLaid`, the
+  time, and names it among what stayed no more. As each run starts, a row that
+  stands whose path is such a file is ended where its session's arrival,
+  found as a scratch's is, says it came whole, names that file as its
+  `parent` and says a time it was laid, held to the row as a late
+  laying's is: the run appends a row whose why is `laid: beside its
+  session's file on MACHINE at` and that time, and says `ends the row of
+  ADDRESS's whole log that stayed on MACHINE (PATH): its arrival on
+  MACHINE says it was laid there at TIME`. A dry run says `would end the row of` and
+  appends none.
 - **The run's end says which it is.** `MACHINE is not to be released: N
   paths that may be needed and all of M sessions' scratch stayed there, of`
   and the sessions, four named at the most, where this run kept a row, a
@@ -442,7 +466,15 @@ between. A release is decided from that file, runs later.
   made it`. The two machines the run names are not read for it: the one
   left may be the node's own, and a machine's line may say no maker. A
   worker whose node reads no maker for itself says none, and its run is
-  judged.
+  judged. The ask ends 64 where the `mycelium` on the run's path is
+  itself from before this ask and takes no such word. The run reads
+  a 64 of this one ask alone as that, and goes as it does at 69, naming
+  that build in the place of the machine left's node: `this machine's
+  mycelium is from before it asks a machine of its own sessions` where
+  it judges by its own list, and `this machine's mycelium is from
+  before it asks a machine of its own sessions and MACHINE, a worker,
+  is told them cut short, so nothing is judged here; run this on MAKER`
+  at a worker's node.
 - **It takes neither machine on trust.** Both must be ready. The landing
   one must say `arrives_fenced`, and the one left that or the unit its
   sessions leave by (`leaves_by`), as the machine a person works at does,

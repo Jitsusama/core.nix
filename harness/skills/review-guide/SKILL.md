@@ -260,14 +260,26 @@ and the title from the last commit's subject, with a conventional type
 and scope taken off and the rest put in Title Case. A title you give
 is held to the same form, so never give a commit's subject as one.
 `draft:false` asks people to look, so outside the person's own
-repositories it is refused until a council of ours has read the
-change, as below: there, put it up with `draft:true`, which needs no
-council unless it names reviewers, or start the council first.
+repositories it waits on a council of ours having read the change,
+as below. Where none has, the proposal starts one itself in the
+background, over the range as the checkout reads it, and goes on: its
+answer names the round, so call no `review_ask start` before it. It
+is still refused, with no round started, where the wait is for
+something no round mends, as a branch not pushed; where the person's
+list of their own repositories didn't read; and where that list keeps
+the repository to folders and the proposal names no reviewers, since
+a change wholly under them goes up with `draft:true` and is marked
+ready with no council. It is refused after the start where the start
+was, or where the round it started doesn't count for the change. Put
+it up with `draft:true`, which needs no council unless it names
+reviewers, when no round is wanted yet.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
-move to ready and a request for reviewers are each refused until a
+move to ready and a request for reviewers each wait until a
 council of ours has read one of the change's own commits, from its
-base to its head, or was started on one within two hours. Start one
+base to its head, or was started on one within two hours. A proposal
+starts that council itself; a move to ready, a request for reviewers
+and a stack are refused until one is. For those, start one
 at the head with `review_ask start` and go on: the change may go ready
 and merge at its green gate, and what the council finds that holds
 lands as the next change. A council read before a last fix counts, and so
@@ -301,11 +313,15 @@ first, since nobody is asked to look at one. The same moves through
 **A change that outweighs its program says why.** `ready` says the
 change's size by what its lines are. Where its tests, comments and
 documents are five times its program and a hundred lines or more, or
-past eight hundred lines, it is refused until a remark on the change
-says why in one line, opening as the refusal names: `Size at` and
-the head's short commit. Say it with `review_say comment`, then mark
-it ready again; a head that moves is asked again. Cut the lines down
-before saying why: a row in a standing table over a new test.
+past eight hundred lines, it is marked only once a remark on the
+change says why in one line, opening `Size at` and the head's short
+commit. Give the why as `comment` on the `ready` call itself: the
+tool says it on the change as that remark, the head filled in, and
+marks the change in the same call. A `comment` given where no why is
+asked, or where one stands at the head, is not said. The remark goes
+as any `review_say comment` does, and one it refuses marks nothing.
+A head that moves is asked again. Cut the lines down before saying
+why: a row in a standing table over a new test.
 
 **Give the description as its four sections**: `problem`,
 `solution`, `validation` and `tldr`, written in that order. The tool

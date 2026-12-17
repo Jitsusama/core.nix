@@ -217,9 +217,9 @@ impl Verdicts {
     /// machines and, where it is one fewer, named the same machine to
     /// go first. So a verdict is held with at most two of its ten
     /// minutes unread, and never on what was said of other machines
-    /// weighed or of others of them saying ([`Pack::saying`]), as
-    /// before one was made or let go, silent or not, or a silent one
-    /// spoke. One fewer isn't held while any of them said one more,
+    /// weighed or of others of them saying ([`Pack::saying`]), but
+    /// one fewer of a machine with no session ([`held::same`]).
+    /// One fewer isn't held while any of them said one more,
     /// was of a part past what it may fill ([`Pack::short`]) or kept
     /// the machine it names, said a verdict or not, and one more is
     /// held whatever they said: the two are opposite, and a machine
@@ -283,9 +283,9 @@ impl Verdicts {
             self.taken = self.last.len();
         }
         let last = || self.last.iter().map(|(_, one, ..)| one.as_ref());
-        let readings = said
-            .as_ref()
-            .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
+        let alone = pack.is_some_and(held::stops_where_it_stands);
+        let same = |one: Option<&Said>| held::same(one, said.as_ref(), alone);
+        let readings = last().filter(|one| same(*one)).count();
         let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))))
             || self.last.iter().any(|(.., short)| *short)
             || quiet;

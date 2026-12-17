@@ -28,7 +28,9 @@
 # behind still after a minute of the true clock. One marked
 # `share-dies.QUEST` is behind at a second's wait, and asked with a
 # longer one answers nothing: it ends the process that asked it, as
-# one killed from outside is ended, and ends so itself. A
+# one killed from outside is ended, and ends so itself. Where
+# `share-kept` lies, each share writes on it where what it prints
+# goes: a file by its path, or a pipe. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
 # (`after-carry.QUEST`), each a jq filter over the list. Either list
@@ -77,9 +79,12 @@
 # cut as a node cuts its own: who it is and how it stands, a
 # window as `true`, and of its presence the kinds and instants a
 # judge reads, `unread` where it says one in no shape a reader takes,
-# a carry without its why and none that is not whole. It ends 69,
-# saying what `older-there` holds, where a case marks that machine's
-# node as from before the ask; and 1, saying what the mark holds,
+# a carry without its why and none that is not whole. It ends 64,
+# saying what `takes-no-on` holds, where a case marks the stand-in
+# itself as from before the ask, as a mycelium that takes no such
+# word ends on its usage; 69, saying what `older-there` holds, where
+# a case marks that machine's node as from before the ask; and 1,
+# saying what the mark holds,
 # at every such read (`no-sessions-on`) or at the one a mark counts
 # (`no-sessions-on-at`, saying what `no-sessions-on-then` holds).
 # These reads are counted apart from the node's own list's. A case
@@ -96,6 +101,10 @@ fi
 verb=$1
 shift
 if [[ "$verb" == sessions && "${1:-}" == --on ]]; then
+	if [[ -e "$WORK/takes-no-on" ]]; then
+		cat "$WORK/takes-no-on" >&2
+		exit 64
+	fi
 	if [[ -e "$WORK/older-there" ]]; then
 		cat "$WORK/older-there" >&2
 		exit 69
@@ -185,6 +194,9 @@ share)
 	# Reads what it is given to read, as a program that asked a
 	# question would: the sessions still to come must not be there.
 	cat >>"$WORK/read"
+	if [[ -e "$WORK/share-kept" ]]; then
+		readlink "/proc/$$/fd/1" >>"$WORK/share-kept"
+	fi
 	if [[ -e "$WORK/share-refused.$1" ]]; then
 		echo "waiting for it to hold the quest"
 		echo "this machine made no machine of that name" >&2

@@ -11,6 +11,16 @@ publish = false
 [dependencies]
 # The serving side every daemon of the shell shares (../daemon-serve).
 daemon-serve = { path = "../daemon-serve" }
+# Seals a value to the key of the session that asked for it on another
+# machine (RFC 9180), whole, so none of the construction is written here:
+# X25519, HKDF-SHA256 and ChaCha20Poly1305 alone, with the system's
+# randomness.
+hpke = { version = "0.15", default-features = false, features = [
+  "alloc",
+  "chacha",
+  "getrandom",
+  "x25519",
+] }
 # Wakes the daemon as an ask's file arrives or goes.
 inotify = { version = "0.11", default-features = false }
 # The flags an ask's file is opened with, so a pipe or a link left at

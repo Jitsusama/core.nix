@@ -328,31 +328,31 @@ pub(super) type Named<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 /// by `words`, naming what `named` says, and the hash its start says
 /// of what that command hands its session. The lane is told first
 /// that a cell sprouted it ([`first_words`]), and after that that it
-/// has no repository where it is one of its `own`. It runs a bare
-/// `pi` told so here, or a sprout's own command where its machine is
-/// to tell it apart ([`told_apart`]), and after
-/// either the `model` named, if any: a machine keeps a fence looser
-/// than strict only for a session it can tell, as it can a sprout's
-/// own command word for word, whose guard ends it where it would
-/// begin in that machine's home. Either hands its session no seed,
-/// so the hash is the one a seed of those first words and no link
-/// would have ([`crate::sprout::hash_of`]), which its session makes
-/// of the first words it was handed, parsing nothing.
+/// has no repository where it is one of its `own`.
 ///
-/// A lane that names the id its quest is made under runs a sprout's
-/// own command here as beside, since only that hands its session a
-/// seed: the one a sprout at the node's own socket naming its asker
-/// makes ([`crate::sprout::Sprouted::lane_made_under`]), the id in
-/// its seed, and the hash is that seed's
-/// ([`crate::sprout::seed_hash`]). What the seed leaves out is said
-/// in the node's log here, by who asked; where it leaves the seed
-/// out whole, the id with it, the lane is the lane naming no id.
+/// A lane that names no quest to work makes one, so it runs a
+/// sprout's own command here as beside, since only that hands its
+/// session a seed to make it from: the one a sprout at the node's
+/// own socket naming its asker makes
+/// ([`crate::sprout::Sprouted::lane_made_under`]), in it the id its
+/// quest is made under where it names one and the `models` the
+/// person named where its asker said some, kept of it ([`stood`]).
+/// The hash is that seed's ([`crate::sprout::seed_hash`]). What the
+/// seed leaves out is said in the node's log here, by who asked;
+/// where it leaves the seed out whole, the lane is told its first
+/// words alone, as one that names its quest is.
 ///
-/// A lane whose asker said `models` the person named, kept of it
-/// ([`stood`]), runs that command too, the models in its seed, the
-/// id beside them where it names one. One that names the quest it
-/// works makes none, so its session is handed no seed that holds
-/// them: the log says so, and the lane is the lane that said none.
+/// A lane that names the quest it works makes none, so its session
+/// is handed no seed, and none that holds the models: the log says
+/// so. It runs a bare `pi` told its first words here, or a sprout's
+/// own command where its machine is to tell it apart
+/// ([`told_apart`]): a machine keeps a fence looser than strict only
+/// for a session it can tell, as it can a sprout's own command word
+/// for word, whose guard ends it where it would begin in that
+/// machine's home. Its hash is the one a seed of those first words
+/// and no link would have ([`crate::sprout::hash_of`]), which its
+/// session makes of the first words it was handed, parsing nothing.
+/// After either command comes the `model` named, if any.
 pub(super) fn lane(
     (hold, address): (&str, &str),
     (from, quest, under): Named<'_>,
@@ -365,12 +365,13 @@ pub(super) fn lane(
     if let Some(note) = note {
         first = format!("{first} {note}");
     }
-    let naming = if under.is_some() {
-        "an id for its hypha"
-    } else {
-        "models the person named"
+    let naming = match (under, models.unsaid()) {
+        (Some(_), _) => " naming an id for its hypha",
+        (None, false) => " naming models the person named",
+        (None, true) => " handed a seed",
     };
-    let seeds = under.is_some() || (!models.unsaid() && quest.is_none());
+    // One that names the id names no quest to work ([`made_as`]).
+    let seeds = quest.is_none();
     if !seeds && !models.unsaid() {
         said!(
             "{address} in {hold} sprouts a lane and says which models the person named: its \
@@ -383,7 +384,7 @@ pub(super) fn lane(
         let (command, left_out) =
             crate::sprout::Sprouted::lane_made_under(asks, words, note, (under, models));
         for why in left_out {
-            said!("{address} in {hold} sprouts a lane naming {naming}: {why}");
+            said!("{address} in {hold} sprouts a lane{naming}: {why}");
         }
         command
     });

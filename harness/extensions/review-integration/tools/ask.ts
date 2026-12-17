@@ -108,6 +108,10 @@ export async function runAsk(
 	params: AskParams,
 	callSignal: AbortSignal | undefined,
 	ctx: ExtensionContext,
+	// True for a call another tool makes and waits on (a proposal
+	// starting its own council): moved to a job, its answer would say
+	// only that it still runs.
+	inPlace = false,
 ): Promise<Answer> {
 	const action = params.action ?? "runs";
 	// A round runs through reloads that leave this call's own bus
@@ -126,7 +130,7 @@ export async function runAsk(
 		quiet: "Its board shows how far each reviewer has got.",
 		toolCallId,
 		session: sessionKeyOf(ctx),
-		nested: endsWithItsPrompts(ctx.mode),
+		nested: inPlace || endsWithItsPrompts(ctx.mode),
 		signal: callSignal,
 		onUpdate: undefined,
 		bus,

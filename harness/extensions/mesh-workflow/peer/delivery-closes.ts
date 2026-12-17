@@ -391,7 +391,9 @@ function theirsBy(index: QuestIndex, one: Awaiting): string | undefined {
 	if (one.asker === undefined) return undefined;
 	const named = index.quests.get(one.quest)?.doc.frontMatter.sessions ?? [];
 	const by = wroteInAnother(one.dir, named, undefined);
-	return by === undefined ? undefined : THEIRS_BY[by];
+	if (by === undefined) return undefined;
+	// Words after a session asked them are a line of theirs here too.
+	return THEIRS_BY[typeof by === "string" ? by : "wrote"];
 }
 
 /** Whether `quest` reads as sealed now among the hyphae under `root`. */

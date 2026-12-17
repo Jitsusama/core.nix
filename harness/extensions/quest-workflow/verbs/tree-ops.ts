@@ -23,6 +23,7 @@ import {
 	isMainWorkingTree,
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
+import { cutForHypha } from "../../../lib/internal/quest/workspace/tree-beside.ts";
 import {
 	standsHereUnrecorded,
 	treePlace,
@@ -120,6 +121,7 @@ export async function treeAdd(
 	state: QuestState,
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	session?: string,
 ): Promise<QuestResult> {
 	if (!state.questDir || !state.questId) {
 		return refuse("Extend a hypha first.");
@@ -144,33 +146,25 @@ export async function treeAdd(
 			`No tree provider applies to ${repoRoot}, and it is not inside a git repository. Pass cwd pointing at your repo (you do not need to change your session's directory), or register a provider (the harness ships git-worktree as a default).`,
 		);
 	}
-	const name =
-		params.name?.trim() || params.title?.trim() || state.questId.toLowerCase();
-	try {
-		const handle = await provider.create({
-			name,
+	// Named as asked, else for the hypha, else beside the hypha's own
+	// for a session that didn't add that one (tree-beside.ts).
+	return cutForHypha({
+		questDir: state.questDir,
+		own: state.questId.toLowerCase(),
+		named: params.name?.trim() || params.title?.trim() || undefined,
+		session,
+		provider,
+		create: {
 			repoRoot,
 			baseBranch: params.ref,
 			...(signal ? { signal } : {}),
-		});
-		const tree = {
-			path: handle.path,
-			branch: handle.branch,
-			repoRoot: handle.repoRoot,
-			providerId: handle.providerId,
-			origin: "scaffolded" as const,
-		};
-		const result = addTreeToQuest(state.questDir, tree);
-		if (!result.ok) return refuse(result.reason);
-		logHarnessEntry(
-			state,
-			`Added ${handle.providerId} tree at ${handle.path}.`,
-		);
-		return ok(`Tree ready at ${handle.path}.`, { tree });
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		return refuse(`Tree create failed: ${message}`);
-	}
+		},
+		added: (handle) =>
+			logHarnessEntry(
+				state,
+				`Added ${handle.providerId} tree at ${handle.path}.`,
+			),
+	});
 }
 
 /**
@@ -370,7 +364,7 @@ function notOursToChange(
 ): string | undefined {
 	const place = treePlace(tree);
 	if (place === "elsewhere") {
-		return `Tree at ${displayPath(tree.path)} is on ${tree.host}, not this machine; only ${tree.host} can ${verb} it.`;
+		return `Tree at ${displayPath(tree.path)} is on ${tree.host}, not this machine; only ${tree.host} can ${verb} it${verb === "release" ? `, which a session carried from ${tree.host} asks of it by tree-release with machine: "${tree.host}" and cwd: "${tree.path}", its path there; machine alone asks it of every tree the carry left` : ""}.`;
 	}
 	if (place === "unplaced" && !force) {
 		return `Tree at ${displayPath(tree.path)} names no machine and isn't on this one: it may be another machine's, through a shared hypha, or gone. Pass force:true once the person confirms it's gone, and only its record is dropped.`;

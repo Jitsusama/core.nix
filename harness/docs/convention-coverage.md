@@ -439,7 +439,10 @@ is followed by judgment, not by a regex.
   documents outweigh its program is marked ready only once a
   remark on it says why at its head, in `readySize`
   (`extensions/review-integration/tools/change-size.ts`) by the
-  measure `outweighs` (`lib/core/review/diff.ts`). Not read: a
+  measure `outweighs` (`lib/core/review/diff.ts`). The call that
+  marks it gives the why as `comment`, said as that remark down
+  `review_say`'s road, in `setReady`
+  (`extensions/review-integration/tools/offer-ready.ts`). Not read: a
   change proposed ready or put to reviewers as a draft, one
   whose diff or head its host won't give, and lines removed,
   so tests rewritten in place count as added.

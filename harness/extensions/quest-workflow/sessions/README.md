@@ -32,12 +32,22 @@ of every session is here.
   as a hypha that names nobody closes.
 - `wrote-on-hypha.ts`: whether the person wrote in a session on a
   hypha, read as it closes: the closing session's own log, then
-  the logs of the sessions its record lists.
+  the logs of the sessions its record lists, without the lines
+  that only answered what a session asked them, which its Journey
+  names as it closes.
 - `held-as-theirs.ts`: the words a held close says of why the hypha
-  is read as the person's.
+  is read as the person's, and what a hypha that stays open with
+  no row is told: one nobody is named for, and one they may have
+  written in a session of whose log this machine can't read.
 - `held-by-id.ts`: a hypha closed by id, from a session that doesn't
   have it loaded, is held for their word as a close by its own
   session is, and not closed where another session holds its row.
+- `one-ring.ts`: the rows one close by id raises ring the person
+  once between them, each after the first said as that ask said
+  again.
+- `answered-in-log.ts`: on a session with no window, a plain yes or
+  no of theirs in its log answers the row that holds a close, where
+  the session says they answered with `answered`.
 - `put-down.ts`: a session that puts a hypha down lowers the row it
   raised for its close, and keeps their answer where they left it
   open.

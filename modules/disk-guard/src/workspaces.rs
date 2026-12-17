@@ -270,8 +270,9 @@ struct Record {
 /// holds nothing. A record that can't be read names no tree, so keeps its
 /// own. While a quest's README won't read, no tree is nobody's: that quest
 /// may be at work and list any of them. Nor is one while the rosters
-/// or the records don't read whole (`hosted_in`, `read_records`): they
-/// may hold any session, or name any holder.
+/// or the records don't read whole (`hosted_in`, `read_records`) or
+/// the markers' listing was short (`Parks::short`): they may hold any
+/// session, or name any holder.
 pub fn unheld_trees(
     records: &Path,
     quests: &Quests,
@@ -281,7 +282,8 @@ pub fn unheld_trees(
     if !quests.unread.is_empty() {
         return Vec::new();
     }
-    // A roster unread may hold any session, so no tree is nobody's.
+    // A roster unread may hold any session, as may markers whose
+    // folder wouldn't list, so no tree is nobody's.
     let Ok(hosted) = resting(rosters, parks) else {
         return Vec::new();
     };
@@ -302,7 +304,8 @@ pub fn unheld_trees(
 /// tree is in use whatever its
 /// branch says: a session goes on in the tree whose branch it has just
 /// merged, to cut its next branch there. While the rosters don't read
-/// whole (`hosted_in`) they may hold any session, so each tree a
+/// whole (`hosted_in`) or the markers' listing was short
+/// (`Parks::short`) they may hold any session, so each tree a
 /// record names is held. While the records don't (`read_records`),
 /// one unread may name any tree and a holder that runs: which are
 /// held nobody can say, and why is answered in their place.
@@ -315,7 +318,8 @@ pub fn held_trees(
     (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
 ) -> Result<Vec<PathBuf>, String> {
-    // A roster unread may hold any session, so each tree is held.
+    // A roster unread may hold any session, as may markers whose
+    // folder wouldn't list, so each tree is held.
     let hosted = resting(rosters, parks).ok();
     let held = |record: &Record| {
         hosted
@@ -335,6 +339,14 @@ pub fn pinned_trees(records: &Path) -> Vec<PathBuf> {
     read.filter(|record| record.identity["shareable"] == serde_json::Value::Bool(true))
         .map(|record| record.path)
         .collect()
+}
+
+/// Whether `error`, met listing the sessions' `folder`, says no
+/// folder is there: one that is a link to a folder that is gone, or
+/// that lies past such a link, is there and won't list
+/// (`parks::there`), and read as no folder it said no session lives.
+fn absent(folder: &Path, error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::NotFound && !crate::parks::there(folder)
 }
 
 /// Every record in `records` that reads, leaving out a torn one, or
@@ -378,23 +390,17 @@ struct Session {
 
 impl Session {
     /// The record `entry` holds, with the name its file goes by, or
-    /// the fault of the moment that kept it from being read, as
-    /// `parks::passing` tells one, where it says nothing. On 17
+    /// why nobody can say what it holds (`whole::told_at`), read as
+    /// a roster is: through no link, waited on by nobody. On 17
     /// December a guard out of open files read a parked session's
     /// marker as none; a record it can't open so said its session,
     /// running or parked, was nobody's, and its hypha's scratch and
     /// its trees' builds went by age.
     fn recorded(entry: &fs::DirEntry) -> std::io::Result<Option<Self>> {
         let path = entry.path();
-        // One that can't be read for a fault that stays, or holds no
-        // record, is no session's: the harness writes each whole,
-        // and a session that runs has one.
-        let read = match fs::read(&path) {
-            Ok(read) => read,
-            Err(error) if crate::parks::passing(&error) => return Err(error),
-            Err(_) => return Ok(None),
-        };
-        let Ok(mut session) = serde_json::from_slice::<Self>(&read) else {
+        // One that holds no record is no session's: the harness
+        // writes each whole, and a session that runs has one.
+        let Some(mut session) = whole::told_at::<Self>(&path)? else {
             return Ok(None);
         };
         session.file = path
@@ -512,7 +518,7 @@ pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
         Ok(entries) => Session::all(sessions, entries).map_or(true, |sessions| {
             sessions.iter().any(|session| session.quest.is_some())
         }),
-        Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+        Err(error) => !absent(sessions, &error),
     };
     let held = |rosters: &Path| hosted(rosters).map_or(true, |hosted| !hosted.is_empty());
     sessions.is_some_and(recorded) || rosters.is_some_and(held)
@@ -520,8 +526,15 @@ pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
 
 /// The sessions that run no process of their own yet go on: those a
 /// host's roster in `rosters` holds, and those `parks` says are parked;
-/// or why the rosters don't read whole (`hosted_in`).
+/// or why the rosters don't read whole (`hosted_in`), or the markers'
+/// folder's listing was short (`Parks::short`). A parked session
+/// lives by its marker alone, and a listing that reached none read
+/// each as ended: a guard started while the folder wouldn't list
+/// held none of them, with no reading before it to hold by.
 fn resting(rosters: Option<&Path>, parks: &Parks) -> Result<HashSet<String>, String> {
+    if let Some(why) = &parks.short {
+        return Err(why.clone());
+    }
     let mut resting = rosters
         .map(hosted_sessions)
         .transpose()?
@@ -536,7 +549,8 @@ fn resting(rosters: Option<&Path>, parks: &Parks) -> Result<HashSet<String>, Str
 /// of a session parked names, or
 /// none when the records are there but can't be read, or a fault of the
 /// moment keeps one of them from being, or the rosters don't read
-/// whole (`hosted_in`), since then any quest
+/// whole (`hosted_in`), or the markers' listing was short
+/// (`Parks::short`), since then any quest
 /// may be. On 16 November a laptop's guard took 188 entries of a quest's
 /// tmp/ while its session worked in it, a script written that evening among
 /// them, so a quest one works on keeps what it wrote lately and what holds
@@ -547,13 +561,16 @@ pub fn worked_on(
     processes: &[Process],
     boot: &Boot,
 ) -> Option<HashSet<String>> {
+    if parks.short.is_some() {
+        return None;
+    }
     let mut live = rosters.map(hosted).transpose().ok()?.unwrap_or_default();
     live.extend(parks.quests.iter().cloned());
     let entries = match fs::read_dir(sessions) {
         Ok(entries) => entries,
         // No folder holds no session, so none lives: a machine the harness
         // never ran on clears its scratch by age, as it did before.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Some(live),
+        Err(error) if absent(sessions, &error) => return Some(live),
         Err(_) => return None,
     };
     let working = Session::all(sessions, entries)
@@ -586,7 +603,8 @@ pub fn worked_on(
 /// when it starts. So does a session `parks` says is parked, which is
 /// started again when something needs it, by the quest its marker names
 /// and the one its record does. With no records to read, or with
-/// rosters that don't read whole (`hosted_in`), every quest may
+/// rosters that don't read whole (`hosted_in`) or markers whose
+/// listing was short (`Parks::short`), every quest may
 /// be worked on, so none is idle; and while a quest's README won't read,
 /// no tree is an idle quest's, since that quest may have a session and
 /// list any of them.
@@ -636,13 +654,16 @@ pub fn idle_trees(
 /// The quests a session lives on, by the session records `recorded`,
 /// the hosts' rosters and the markers of the parked, as `idle_trees`
 /// says a session lives, or why the rosters don't read whole
-/// (`hosted_in`).
+/// (`hosted_in`) or the markers' listing was short (`Parks::short`).
 fn lived_on(
     recorded: Vec<Session>,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
     alive: impl Fn(u32, Began) -> bool,
 ) -> Result<HashSet<String>, String> {
+    if let Some(why) = &parks.short {
+        return Err(why.clone());
+    }
     let hosted = rosters.map(hosted).transpose()?.unwrap_or_default();
     let mut live: HashSet<String> = recorded
         .into_iter()
@@ -668,7 +689,8 @@ fn lived_on(
 /// are told from no others. Session records that are there and won't
 /// list, or list short of an entry, or hold one a fault of the moment
 /// keeps from being read, rule no quest out, as do rosters that
-/// don't read whole (`hosted_in`), so every quest
+/// don't read whole (`hosted_in`) and markers whose listing was
+/// short (`Parks::short`), so every quest
 /// going is taken as lived on, which keeps for a while and loses
 /// nothing, and why they won't is told with the trees, for the guard
 /// to say. A source that names no folder of them, as a machine that
@@ -682,7 +704,7 @@ pub fn session_trees(
 ) -> Worked {
     let listed = |sessions: &Path| match fs::read_dir(sessions) {
         Ok(entries) => Session::all(sessions, entries),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) if absent(sessions, &error) => Ok(Vec::new()),
         Err(error) => Err(format!("{}: {error}", crate::quoted(sessions))),
     };
     let recorded = sessions.map_or_else(|| Ok(Vec::new()), listed);
@@ -712,9 +734,9 @@ pub fn session_trees(
 pub struct Worked {
     /// Each once, in order.
     pub trees: Vec<PathBuf>,
-    /// Why the sessions' records wouldn't read whole, where they are
-    /// there and wouldn't: every quest going is then among the lived
-    /// on.
+    /// Why the sessions' records, the rosters or the markers
+    /// wouldn't read whole, the first of them that wouldn't: every
+    /// quest going is then among the lived on.
     pub unlisted: Option<String>,
     /// Whether a session lives on a quest that says nothing, or may:
     /// it works in trees nobody can name, a finished quest's perhaps

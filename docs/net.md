@@ -135,18 +135,29 @@ which a merge weighs a renamed file as text or not, or a mark the list
 makes of its own), which git
 reads whatever it is told (`tools/merge-net/src/earlier/unpinned.rs`). A
 line there that says nothing of a merge, as one naming a driver a file is
-shown by or a filter, refuses nothing; known and not yet held: a driver
-so named that the config marks as binary has a merge miss a renamed file
-as an unset `diff` does, and starts no program. What is not pinned stays the
+shown by or a filter, refuses nothing: a merge reads no key of a driver
+so named, so one the config says is no text hides no renamed file from
+it. The refusal names the line. What is not pinned stays the
 asker's: how many renames git looks for and the repository's replace refs.
 No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which leave the repository's own config and
-its `info/attributes` read: so it is made only where a plain merge is, and
-where that config names no driver for a file nothing marks (`merge.default`)
-other than `text` and doesn't have a merge make each file anew by its
-filters (`merge.renormalize`), which would start a filter's program
-(`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
+its `info/attributes` read: so it is made only where a plain merge is,
+which is asked where those words are handed over and refused apart from
+any fault of the join's file, naming the one thing to take out, or, where
+it couldn't be read, what kept it from being read, which is mended while
+the join's file stays, and
+with two pins more than the run has, the driver for a file nothing marks
+(`merge.default`) and no merge that makes each file anew by its filters
+(`merge.renormalize`), either of which would start a program of the
+repository's. Neither key is read, so no way of writing one gets by. A
+run's own clone sets neither, so what makes git here join the two
+otherwise than a run did is what neither pins: a config git reads here,
+as where it has git find no renamed file, or another git. Such a join is
+refused as naming a tree git doesn't make here, or one where git makes
+none, apart from a fault of its file: with that cause, the command that
+names each place that sets it, and the file taken out only where nothing
+does (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
 the settings the plain merge pins, set otherwise in the tree's git, said

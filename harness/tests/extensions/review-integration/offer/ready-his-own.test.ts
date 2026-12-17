@@ -157,14 +157,76 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 		"20 program, 100 test, 0 comment and 0 document lines added, 0 removed, in 2 files of 2 zones (lib, tests); 5.0 lines of test, comment and document to each of program";
 	const WHY = "The fix is one branch and the cases pin its four ends.";
 
+	/** What a ready over `more` ran at the change's host, a line each. */
+	const readied = async (params: object, more: ExecAnswers = {}) => {
+		const { offer, commands } = unread("Joel/widgets", { ...HEAVY, ...more });
+		const answer = await offer({ action: "ready", ...params });
+		const ran = commands.map((command) => command.join(" "));
+		return {
+			answer,
+			posts: ran.filter((line) => line.includes("--method POST")),
+			posted: ran.findIndex((line) => line.includes("--method POST")),
+			marked: ran.findIndex((line) =>
+				line.includes("markPullRequestReadyForReview"),
+			),
+		};
+	};
+
+	// Five refusals in five sessions in a day: the counts and the head a
+	// remark must open with were said only by the refusal, so each
+	// change over the measure paid one refused call.
+	it("is marked in one call that gives the why, said first as the remark at its head", async () => {
+		const { answer, posts, posted, marked } = await readied({ comment: WHY });
+
+		expect(answer).toContain("is now ready for review");
+		expect(posts).toHaveLength(1);
+		expect(posts[0]).toContain("repos/Joel/widgets/issues/31/comments");
+		expect(posts[0]).toContain(`body=Size at abc1234: ${WHY}`);
+		expect(marked, "marked once its why is on the change").toBeGreaterThan(
+			posted,
+		);
+	});
+
+	it("opens the why once where the call wrote the opening itself", async () => {
+		const { posts } = await readied({ comment: `Size at abc1234: ${WHY}` });
+
+		expect(posts).toHaveLength(1);
+		expect(posts[0]).toContain(`body=Size at abc1234: ${WHY}`);
+	});
+
+	it("isn't marked where the why can't go out as a remark, and says the remark's refusal", async () => {
+		const { answer, posts, marked } = await readied({
+			comment: "A fix-after pins the four ends.",
+		});
+
+		expect(answer).toContain(
+			"isn't marked ready: its why was not said on the change. This goes out in the person's name, and it carries our workings",
+		);
+		expect(posts).toHaveLength(0);
+		expect(marked).toBe(-1);
+	});
+
+	it.each([
+		[
+			"where a remark at its head says why already",
+			remarked(`Size at abc1234: ${WHY}`),
+		],
+		[
+			"where its lines don't outweigh its program",
+			touching("lib/a.ts", "tests/a.test.ts"),
+		],
+	])("is marked and says nothing on the change %s", async (_where, more) => {
+		const { answer, posts } = await readied({ comment: WHY }, more);
+
+		expect(answer).toMatch(
+			/is now ready for review\.\n {3}size: [^\n]*\n {3}No why is asked at this head, so comment was not said on the change\.$/,
+		);
+		expect(posts).toHaveLength(0);
+	});
+
 	it.each([
 		["asks why, and marks nothing", {}, {}, "isn't marked ready"],
-		[
-			"takes no why as its own comment, since marking ready says nothing",
-			{},
-			{ comment: WHY },
-			"isn't marked ready",
-		],
+		["takes a blank why as none", {}, { comment: " \n" }, "isn't marked ready"],
 		[
 			"goes ahead where a remark on the change says why at its head",
 			remarked("Looks right.", `Size at abc1234: ${WHY}`),
@@ -197,11 +259,11 @@ describe("marking ready a change whose other lines outweigh its program", () => 
 		).toBeUndefined();
 	});
 
-	it("says what it asks: a remark that opens with its head, or fewer lines", async () => {
+	it("says what it asks: the call that gives the why and the remark it makes, or fewer lines", async () => {
 		const { offer } = unread("Joel/widgets", HEAVY);
 
 		expect(await offer({ action: "ready" })).toContain(
-			`isn't marked ready: ${SIZE}. Say why its tests, comments and documents must outweigh its program so, in one line, as a remark on the change that opens "Size at abc1234: " (review_say comment), then mark it ready again; or cut them down first: a row in a standing table over a new test.`,
+			`isn't marked ready: ${SIZE}. Mark it ready again with comment set to one line of why its tests, comments and documents must outweigh its program so (review_offer ready), which is said on the change as a remark opening "Size at abc1234: "; or cut them down first: a row in a standing table over a new test.`,
 		);
 	});
 });

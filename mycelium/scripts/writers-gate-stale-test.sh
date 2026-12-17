@@ -26,10 +26,8 @@ set -euo pipefail
 
 usage="writers-gate-stale-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
-# A shell that names a main or a cargo to red-first, a place to fetch
-# main from, or a bound, names none to these cases, nor a compiler
-# to cargo or what runs one.
-unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
+# A shell that names a compiler to cargo, or what runs one, names
+# none to these cases.
 unset RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER
 unset CARGO_BUILD_RUSTC CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER
 # shellcheck source=scripts/gate-test-kit.sh
@@ -39,20 +37,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 
 # The repository: a main whose red-first judges nothing, and a head
 # cut on it that changes the library.
-seasoned_at "${work}/origin"
-mkdir -p scripts src tests
-echo 'echo "0 red first, 0 pins that passed before. Named by the plain reading alone: 0."' \
-  > scripts/red-first.sh
-printf '%s\n' '[package]' 'name = "fixture"' > Cargo.toml
-echo 'pub fn lent() {}' > src/lib.rs
-echo '#[test] fn holds() {}' > tests/held.rs
-git add scripts src tests Cargo.toml
-main=$(commit "a main")
-git checkout -q -b topic "${main}"
-echo 'pub fn more() {}' >> src/lib.rs
-git add src
-head=$(commit "a head that changes the library")
-git checkout -q main
+topic_on_main
+head=$(git rev-parse topic)
 
 # The run of the head with the orders a case laid before it: `code`
 # is how it ended, `log` its log, `steps` each step's end in it,

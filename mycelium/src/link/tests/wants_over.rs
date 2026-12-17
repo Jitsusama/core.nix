@@ -1,6 +1,8 @@
 //! What a session asks its person, over a running link, at both of
 //! its ends: the end that says it, inside the pace of its session's
-//! last send, and the end of a home node that keeps a worker's.
+//! last send, the end of a home node that keeps a worker's, and
+//! the end told a stub that says it, or says what joins its
+//! session.
 
 use super::*;
 
@@ -73,5 +75,75 @@ async fn what_a_workers_session_asks_its_person_is_kept_as_it_is_heard() {
     assert!(
         kept_after < LOOK_EVERY,
         "what a worker's session asks its person was kept {kept_after:?} after it was said"
+    );
+}
+
+#[tokio::test]
+async fn a_stub_told_with_what_its_session_asks_and_its_looks_is_kept_with_both() {
+    // Proves an end keeps what a stub says its session asks of the
+    // person, and the looks it laid for them, as it was told them:
+    // it takes neither off, so a build that reads neither of a stub
+    // still holds both for whatever reads its store.
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) =
+        skiff_over(skiff.clone(), |connection| connection, None);
+    let wants = json!({
+        "kind": "question", "since": "2026-01-02T03:04:05Z",
+        "said": "The near shore or the far?",
+    });
+    let looks = json!([{"id": "look-1", "title": "The tide table"}]);
+    let stub = json!({
+        "session": "tern01", "addresses": [], "groups": [], "relayedFrom": "tern",
+        "wants": wants.clone(), "looks": looks.clone(),
+    });
+
+    says(&mut far_writing, &opening("kestrel")).await;
+    says(&mut far_writing, &[Frame::presence("tern01", stub)]).await;
+    until(&skiff, |store| standing(store, "tern01")).await;
+
+    let kept = (skiff.presences().into_iter())
+        .find(|one| one.session == "tern01")
+        .map(|one| one.body)
+        .expect("the stub is kept");
+    assert_eq!(kept["relayedFrom"], "tern", "it is kept as a stub: {kept}");
+    assert_eq!(
+        kept["wants"], wants,
+        "what its session asks is kept as it was told: {kept}"
+    );
+    assert_eq!(
+        kept["looks"], looks,
+        "the looks its session laid are kept as they were told: {kept}"
+    );
+}
+
+#[tokio::test]
+async fn a_stub_told_with_what_joins_its_session_is_kept_with_it() {
+    // Proves an end keeps what a stub says joins its session, the
+    // id its holder keeps it by, as it was told it: it takes the
+    // word off no stub and lays no hold of its own by it, so a
+    // build that reads no such word still holds it whole.
+    let joins = json!({"held": "5e55ab01"});
+    let stub = json!({
+        "session": "gull01", "addresses": [], "groups": [],
+        "relayedFrom": "gull", "joins": joins.clone(),
+    });
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) =
+        skiff_over(skiff.clone(), |connection| connection, None);
+
+    says(&mut far_writing, &opening("kestrel")).await;
+    says(&mut far_writing, &[Frame::presence("gull01", stub)]).await;
+    until(&skiff, |store| standing(store, "gull01")).await;
+
+    let mut kept = skiff.presences();
+    kept.retain(|one| one.session == "gull01");
+    let kept = kept.pop().expect("the stub is kept").body;
+    assert_eq!(
+        kept["joins"], joins,
+        "what joins its session is kept as it was told: {kept}"
+    );
+    assert!(
+        kept.get("heldAs").is_none(),
+        "the end that heard the stub laid a hold of its own on it: {kept}"
     );
 }

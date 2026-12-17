@@ -1,0 +1,7 @@
+{
+	"name": "ASK_AGAIN_MS",
+	"where": "lib/core/web/at-home.ts",
+	"number": 20,
+	"unit": "s",
+	"why": "How long a read waits before it asks the person's own machine again, where that machine was reading a page for another. One act of a name runs there at a time and its runs are held apart, so an ask at once is refused again; six asks this far apart span the minute or two a read there takes, after which the read says the machine is busy."
+}

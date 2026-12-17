@@ -21,7 +21,13 @@ how a carry that went says what it left,
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
-scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
+scratch folder stays,
+`log-rolled.ts` for a session's log staged rolled, down to what the
+model still reads, with its whole log following as its parent, which
+its done file names (`sessionParent`: a file, its bytes and their
+SHA-256), and `rolls-here.ts` for how the session's own pi says its
+log is rolled, asked only for a machine that says it lays a parent,
+`scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
@@ -79,6 +85,14 @@ fence keeps its git settings from a sandboxed command,
 `older-files.ts` for the files never added in it that stay for
 their age, there before its session began and unchanged since,
 and for the word a session's presence says of that (`carryLeaves`),
+`credential-files.ts` for those that would go and stay after all,
+read by gitleaks as holding a credential or read by nothing,
+`never-added.ts` for each file that goes as it lay when it was
+read, what a patch leaves out of those made since, and what a done
+file says of them all, `stale-folders.ts` for taking away the
+folders a killed run of a carry's own left,
+`start-left.ts` for what is said of a checkout whose only files
+never added stay, for either,
 `start-fenced.ts` for one whose settings such a command can write,
 read and packed by pi-carry run inside the session's fence and
 taken off a pipe as a stranger's, `fenced-forms.ts` for the two
@@ -115,6 +129,13 @@ it begins,
 `scratch-late-parts.ts` for a scratch's parts that land after its
 arrival came on, which says they follow and reads none until every
 one has landed,
+`parent-laid.ts` for a rolled log's parent laid beside it in pi's
+store once it landed whole by its bytes and their sum,
+`parent-late.ts` for one that lands after its session started, laid
+by `pi-carry lays` as the session's pi starts it and as a run of it
+begins, and
+`parent-owed.ts` for the word home naming one not yet laid among
+what stayed and is needed, so the machine left is kept until it is,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by
@@ -145,9 +166,12 @@ starts in and under, as two verbs say them and as an arrival asked
 `--say` says them last (`arrived-says.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
-for the hypha's temporary folder, shed once its trees are settled),
+for the hypha's temporary folder, shed once its trees are settled,
+`settle-here.ts` for a settle by this machine's own records, of the
+whole carry or of the one tree its session names),
 an ended hypha's scratch taken away where its node couldn't empty it
-(`shed-ended.ts`),
+(`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
+owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`)

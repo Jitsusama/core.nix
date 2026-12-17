@@ -24,21 +24,36 @@
 # while the machine's own updater built, `pgrep -f 'nix build'` found
 # nothing and `pgrep -u 0 -x nix` found the client, and with no build
 # on both found nothing. So it is the sign of a system's build whoever
-# asked root for it. It is also a root's nix that builds nothing, as
-# one that deletes from the store, which is as good a reason to keep
-# a repack off the disk; the daemon's own name is another and is no
-# sign.
+# asked root for it. It is wider than a build: any `nix` command of
+# root's shows by it, as a `nix store delete`, which is as good a
+# reason to keep a repack off the disk. It is narrower than root's
+# every nix too, since the name is asked whole: a nix-build, a
+# nix-store or a nix-collect-garbage of root's is no sign, and neither
+# is the daemon where it runs as nix-daemon, as it did on that Mac and
+# does on Linux. Where a machine's daemon runs under the name nix, or
+# a nix of root's never ends, this bars every night, with no bound in
+# time as the lock has: the three hours are the lock's writer's own
+# word for how long its build may run, and root's nix has given none,
+# so a long one is taken as at work. The nights' lines then say what
+# barred them.
+#
+# A line it can't write is passed over, so what it found still decides
+# how it ends. A command that fails where no failure was looked for
+# ends 69 and says so: a backstop, which nothing the test can make
+# fail reaches, and which bash's own refusals, as of a variable never
+# set, pass by.
 #
 # It asks once and at once, since git-upkeep asks it before every
-# repository: a build between two of its steps runs none of the three
+# repository: a build between two of its steps runs none of them
 # for a moment, so whoever must not start beside one asks again a few
 # seconds on, as git-upkeep-once-free does before it starts the job.
 #
 # Usage: git-upkeep-a-build-is-on [LOCK]
 # LOCK is mycelium-keeps-up's own where none is given. Exits 0 where a
 # build is on, saying which sign said so, 1 where none is, 64 when
-# called wrongly and 69 where pgrep can't say, since a build can't then
-# be ruled out. Only its test sets UPKEEP_PGREP, the pgrep it asks.
+# called wrongly and 69 where pgrep can't say or it failed, since a
+# build can't then be ruled out. Only its test sets UPKEEP_PGREP, the
+# pgrep it asks.
 
 if (($# >= 1)) && [[ $1 == --help || $1 == -h ]]; then
 	cat <<'HELP'
@@ -58,14 +73,22 @@ Exits:
   0   a build is on, and it says by which sign
   1   no build is on
   64  it was called wrongly
-  69  pgrep couldn't say, so one can't be ruled out
+  69  pgrep couldn't say or it failed, so one can't be
+      ruled out
 HELP
 	exit 0
 fi
 
+# Says a line, and goes on where it can't be written: what was found
+# is said by how this ends, whoever reads its words or doesn't.
 says() {
-	echo "git-upkeep-a-build-is-on: $*"
+	echo "git-upkeep-a-build-is-on: $*" || true
 }
+# Finding no sign is what ends this 1, the one end that lets git
+# start, so a command that fails unforeseen ends as what can't be
+# told, and says which it was.
+set -E
+trap 'says "it failed where it looked for no failure, so no build is ruled out" >&2; exit 69' ERR
 if (($# > 1)); then
 	says "give it one LOCK at most; git-upkeep-a-build-is-on --help says more" >&2
 	exit 64

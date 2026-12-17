@@ -57,7 +57,7 @@ fn what_a_marker_held_stays_held_while_the_folders_listing_fails() {
         (
             parks.sessions.contains("s-woken"),
             quest,
-            parks.short,
+            parks.short.is_some(),
             other,
         )
     };

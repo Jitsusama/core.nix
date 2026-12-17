@@ -56,6 +56,7 @@ import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
 import { ownTreeOf } from "./own-tree.ts";
+import { saidOfTheirLine, takenInLog } from "./sessions/answered-in-log.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import { heldAtSweep } from "./sessions/held-by-id.ts";
 import { lookAtHyphaState } from "./sessions/hypha-state.ts";
@@ -614,6 +615,10 @@ async function dispatch(
 		case "conclude":
 		case "retire": {
 			const { action } = params;
+			const taken = takenInLog(state, ctx, action, params);
+			if (typeof taken === "object") return taken;
+			const said = (result: QuestResult) =>
+				saidOfTheirLine(result, ctx, action, params, taken);
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -657,7 +662,7 @@ async function dispatch(
 			keepAwaitedAtSeal(state, params.action, held, undelivered);
 			// Whether a row stands for their word is read, not taken from the call.
 			keepAskedAtSeal(state, before, keptRowOf(row));
-			if (held) return held;
+			if (held) return said(held);
 			const session = currentSessionId(ctx, undefined);
 			const sealed = await concludeOrRetire(
 				state,
@@ -674,7 +679,7 @@ async function dispatch(
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			return saidWithSeal(sealed, undelivered);
+			return said(saidWithSeal(sealed, undelivered));
 		}
 		case "reopen":
 			return reopenQuest(state, params);
@@ -710,10 +715,10 @@ async function dispatch(
 			return tree(state, params);
 		case "tree-add": {
 			const cwd = params.cwd ?? ctx.cwd;
-			const added = await treeAdd(state, { ...params, cwd }, signal);
+			const session = currentSessionId(ctx, undefined);
+			const added = await treeAdd(state, { ...params, cwd }, signal, session);
 			// Written down as this session's adding, so the hypha's last
 			// session to leave this machine takes the tree.
-			const session = currentSessionId(ctx, undefined);
 			return withRepoRules(withAddedHeld(added, session), ctx);
 		}
 		case "tree-adopt": {

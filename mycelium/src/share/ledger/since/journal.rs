@@ -301,11 +301,11 @@ pub(super) fn laid_on(lines: Vec<(u64, Vec<u8>)>, laid: &mut Laid, ledger: &mut 
             continue;
         }
         let held = serde_json::from_slice::<Held>(&text).ok();
-        let Some(held) = held.filter(|_| count == laid.lines + 1) else {
+        let held = held.filter(|_| count == laid.lines + 1);
+        if !held.is_some_and(|held| held.moved.laid_on(ledger)) {
             laid.doubt = true;
             return;
-        };
-        held.moved.laid_on(ledger);
+        }
         laid.lines = count;
         laid.bytes += u64::try_from(text.len()).unwrap_or(u64::MAX);
     }

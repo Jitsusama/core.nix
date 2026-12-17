@@ -43,6 +43,9 @@ afterEach(() => {
 	rmSync(dir, { recursive: true, force: true });
 });
 
+/** A key as a session makes one for an ask: 43 characters of base64url. */
+const KEY = "Qxzul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio";
+
 const ask: SecretAsk = {
 	session: "S1",
 	quest: { id: "Q-1", title: "Try the line" },
@@ -259,6 +262,39 @@ describe("an ask for a secret", () => {
 		);
 	});
 
+	it("from another machine, sealed to its key, names the folder its command runs in there and the key", () => {
+		const { file } = putAsk(asks, {
+			...ask,
+			tree: "/home/worker/tree",
+			from: "room-8",
+			sealedTo: KEY,
+		});
+
+		expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
+			from: "room-8",
+			tree: "/home/worker/tree",
+			sealed_to: KEY,
+		});
+	});
+
+	it("is refused before it's written when its sealing isn't whole", () => {
+		const elsewhere = { ...ask, from: "room-8", sealedTo: KEY };
+		const refused: [SecretAsk, RegExp][] = [
+			[{ ...ask, sealedTo: KEY }, /only an ask from another machine is sealed/],
+			[
+				{ ...elsewhere, tree: undefined },
+				/the folder it runs in on its own machine/,
+			],
+			[{ ...elsewhere, tree: "tree" }, /isn't a whole path/],
+			[{ ...elsewhere, sealedTo: "a key" }, /isn't one a value is sealed to/],
+			[{ ...elsewhere, sealedTo: `${KEY}=` }, /isn't one a value is sealed to/],
+		];
+		for (const [asked, why] of refused) {
+			expect(() => putAsk(asks, asked), JSON.stringify(asked)).toThrow(why);
+		}
+		expect(readdirSync(dir)).toEqual([]);
+	});
+
 	it("takes a machine's name only as a host's label", () => {
 		for (const name of ["room-8", "v2s-gcp-provider-1796225162", "a", "a.b"]) {
 			expect(namesAMachine(name), name).toBe(true);
@@ -315,6 +351,26 @@ describe("an ask's answer", () => {
 			exit: 0,
 			output: "RELEASED 12",
 			cut: false,
+			why: "",
+		});
+	});
+
+	it("says a value sealed for another machine, as the daemon wrote it", () => {
+		const { id } = putAsk(asks, ask);
+		writeFileSync(
+			join(asks, `${id}.answer.json`),
+			JSON.stringify({
+				version: 1,
+				id,
+				state: "sealed",
+				sealed: "c2VhbGVk",
+				why: "",
+			}),
+		);
+
+		expect(answerOf(asks, id)).toEqual({
+			state: "sealed",
+			sealed: "c2VhbGVk",
 			why: "",
 		});
 	});

@@ -6,10 +6,13 @@
 # nix build, each asked for as the Mac's builder tells them and as
 # nixpkgs wraps them, which the machine's own pgrep finds a process so
 # named by, where it finds a nix of root's, asked for by that account
-# and the whole name, or where the lock is a link under three hours old whose
-# holder runs; says none where pgrep finds none and the lock is absent,
-# a file, old, dated ahead or a gone holder's; never opens what lies at
-# the lock's name; and says it can't tell where pgrep can't.
+# and the whole name, words the machine's own pgrep takes and leaves
+# this account's nix out by, or where the lock is a link under three
+# hours old whose holder runs; says none where pgrep finds none and
+# the lock is absent, a file, old, dated ahead or a gone holder's;
+# never opens what lies at the lock's name; says it can't tell where
+# pgrep can't; says nothing of pgrep's own; and ends the same with
+# nowhere to say it.
 #
 # The second becomes the command it is given, with its own exit, once
 # every bar ends 1 at each of two asks, asking again after its wait
@@ -39,10 +42,13 @@ says() {
 }
 
 # A stand-in for pgrep, which notes what it was asked, a bar after
-# each word, and ends as the file named for the asking's number says,
-# or 1 where there is none.
+# each word, says a line of its own each way, which the command must
+# keep out of what it says, and ends as the file named for the
+# asking's number says, or 1 where there is none.
 cat >"${here}/pgrep" <<EOF
 #!${BASH}
+echo "a line of pgrep's own"
+echo "a complaint of pgrep's own" >&2
 printf '%s|' "\$@" >>"${here}/pgrep-asked"
 echo >>"${here}/pgrep-asked"
 asked=\$(wc -l <"${here}/pgrep-asked")
@@ -60,6 +66,28 @@ asks() {
 	rm -f "${here}/pgrep-asked"
 	status=0
 	timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
+}
+# Waits until the machine's own pgrep finds the process numbered $2
+# under the whole name $1, keeping what it last said in `named`: a
+# stand-in bears its name only once it has become the copy, a moment
+# after it is started. It asks every tenth of a second, and gives up
+# after three hundred asks, long enough for a builder under load,
+# leaving whoever asked to say what wasn't found.
+named=
+shows_as() {
+	local name=${1//./\\.}
+	for _ in {1..300}; do
+		named=$(PATH=${PATH}:/usr/bin pgrep -x "${name}" 2>&1) || true
+		[[ $'\n'${named}$'\n' != *$'\n'"$2"$'\n'* ]] || return 0
+		sleep 0.1
+	done
+}
+# Asks the same with nowhere for it to say anything.
+asks_unheard() {
+	rm -f "${here}/pgrep-asked"
+	: >"${here}/said"
+	status=0
+	timeout 60 "${a_build_is_on}" "${lock}" >&- 2>&- || status=$?
 }
 ended() {
 	[[ ${status} == "$1" ]] || fail "$2: it ended ${status}, not $1"
@@ -85,17 +113,19 @@ asks
 ended 0 "a rustc"
 says "git-upkeep-a-build-is-on: a rustc runs here" "a rustc"
 rm -f "${here}/pgrep-ends-2"
+echo 0 >"${here}/pgrep-ends-4"
+asks
+ended 0 "root's nix"
+[[ $(<"${here}/said") == "git-upkeep-a-build-is-on: root's nix runs here" ]] || fail "with root's nix found it said more or other than that"
+# A sign it can't say is found all the same: with nowhere to write, it
+# ends as it does with somewhere.
+asks_unheard
+ended 0 "root's nix, with nowhere to say so"
+rm -f "${here}/pgrep-ends-4"
 echo 0 >"${here}/pgrep-ends-3"
 asks
 ended 0 "a nix build"
 says "a nix build runs here" "a nix build"
-rm -f "${here}/pgrep-ends-3"
-echo 0 >"${here}/pgrep-ends-4"
-asks
-ended 0 "root's nix"
-says "git-upkeep-a-build-is-on: root's nix runs here" "root's nix"
-rm -f "${here}/pgrep-ends-4"
-echo 0 >"${here}/pgrep-ends-3"
 
 # A pgrep that can't say of one rules no build out, though it finds
 # none of the others, and a build it does find is still one.
@@ -112,6 +142,8 @@ echo 2 >"${here}/pgrep-ends-4"
 asks
 ended 69 "a pgrep that can't say of root's nix"
 says "it can't tell whether root's nix runs here (pgrep exited 2)" "a pgrep that can't say of root's nix"
+asks_unheard
+ended 69 "a pgrep that can't say, with nowhere to say so"
 rm -f "${here}/pgrep-ends-4"
 
 # The machine's own pgrep finds a process named as a cargo is, and as
@@ -121,6 +153,7 @@ for name in cargo .cargo-wrapped; do
 	cp "${BASH}" "${here}/${name}"
 	"${here}/${name}" -c 'while :; do sleep 1; done' &
 	stands_in=$!
+	shows_as "${name}" "${stands_in}"
 	status=0
 	PATH=${PATH}:/usr/bin UPKEEP_PGREP='' timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
 	kill "${stands_in}" 2>/dev/null || true
@@ -128,6 +161,31 @@ for name in cargo .cargo-wrapped; do
 	ended 0 "a process named ${name}, asked of the machine's own pgrep"
 	says "a cargo runs here" "a process named ${name}"
 done
+
+# The machine's own pgrep takes the words root's nix is asked for by,
+# and by them leaves out a nix that isn't root's: a copy of this shell
+# under that name, which it finds by the name alone. Another nix of
+# root's may well run beside this on a builder, so only this one's
+# number is looked for, and an account that is root itself can't tell
+# the two apart.
+cp "${BASH}" "${here}/nix"
+"${here}/nix" -c 'while :; do sleep 1; done' &
+stands_in=$!
+shows_as nix "${stands_in}"
+status=0
+roots=$(PATH=${PATH}:/usr/bin pgrep -u 0 -x nix 2>&1) || status=$?
+kill "${stands_in}" 2>/dev/null || true
+wait "${stands_in}" 2>/dev/null || true
+{
+	echo "asked for a nix by its name, looking for ${stands_in}: ${named}"
+	echo "asked for root's nix: ${roots}"
+} >"${here}/said"
+[[ $'\n'${named}$'\n' == *$'\n'"${stands_in}"$'\n'* ]] || fail "the machine's own pgrep didn't find a process named nix by its name"
+[[ ${status} == [01] ]] || fail "the machine's own pgrep ended ${status} asked for root's nix, not 0 or 1"
+account=$(id -u)
+if [[ ${account} != 0 && $'\n'${roots}$'\n' == *$'\n'"${stands_in}"$'\n'* ]]; then
+	fail "the machine's own pgrep counted this account's nix as root's"
+fi
 
 # The lock held by a process that runs, this one, is a build.
 ln -s "$$ keeps-up 0123abc" "${lock}"

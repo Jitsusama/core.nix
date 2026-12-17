@@ -160,15 +160,21 @@ export function scratchDir(): string {
 	return scratch;
 }
 
-/** Call the work tool once, headless. */
-export async function work(args: Record<string, unknown>): Promise<Worked> {
+/**
+ * Call the work tool once, headless, as a session begun in `begunIn`
+ * does; left out, as one begun where the tests run.
+ */
+export async function work(
+	args: Record<string, unknown>,
+	begunIn?: string,
+): Promise<Worked> {
 	if (tool === undefined) throw new Error("work called outside a test");
 	const answer = (await tool.execute(
 		"call",
 		args,
 		undefined,
 		undefined,
-		HEADLESS,
+		begunIn === undefined ? HEADLESS : { ...HEADLESS, cwd: begunIn },
 	)) as { content: { text: string }[]; details?: Record<string, unknown> };
 	return { text: answer.content[0]?.text ?? "", details: answer.details ?? {} };
 }

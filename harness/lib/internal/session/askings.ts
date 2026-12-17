@@ -95,6 +95,12 @@ export interface Askings {
 	 * proves whose hand they are.
 	 */
 	unread(id: string, written?: string, page?: boolean): Unread | undefined;
+	/**
+	 * The id of the want of `kind` the session says now, of any kind,
+	 * where it says one: what tells words written to an approval that
+	 * is over from words written to the one that waits.
+	 */
+	standing(kind: WantKind): string | undefined;
 }
 
 /** An ask its person can't be shown to have read, for words that named none. */
@@ -213,6 +219,7 @@ export function createAskings(clock: () => number = Date.now): Askings {
 		if (told.asks.length > MOST_ASKINGS) told.asks.shift();
 	};
 	return {
+		standing: (kind) => stands.get(kind),
 		unread(id, written, page = false) {
 			const kind = id.slice(0, Math.max(0, id.indexOf("@")));
 			const told = stands.get(kind) === id ? says.get(id) : undefined;

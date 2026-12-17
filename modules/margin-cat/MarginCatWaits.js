@@ -155,15 +155,18 @@ function strides(to, up, out, how) {
 // long as any of her square is on that top, its one distance from her
 // everywhere: so far it trails her, `short` of the end, where it is as
 // her square has wholly left the top, whose `edge` that is. It never
-// goes backward to either.
+// goes backward to either. Where it `leaves` by that end, round by the
+// screen's edge (Comes.rounds), it waits so far short of it, its run-up.
 function ended(leg, from, faces) {
-    const way = leg.turns ? 1 : -1;
+    const way = leg.turns || leg.leaves ? 1 : -1;
     const end = leg.gaps.length > 0
         ? Math.ceil(Math.max.apply(null, leg.gaps.map(gap => gap.to))) : leg.runs;
     const ahead = out => ((out - from) * way > 0 ? out : from);
-    return { way, same: way === faces, x: ahead(end),
+    const short = end - way * (Mail.OVER - Letters.SQUARE / 2);
+    const stays = end - (leg.leaves ?? 0);
+    return { way, same: way === faces, x: ahead(stays),
         edge: end + (way > 0 ? Letters.SQUARE : 0),
-        short: ahead(end - way * (Mail.OVER - Letters.SQUARE / 2)) };
+        short: ahead(leg.leaves ? Math.min(stays, short) : short) };
 }
 
 // How many frames it stands before it sets off after her along its own
@@ -361,7 +364,8 @@ function waits(to, chase) {
         };
         // At a column's end it stops its turn short, since turned to
         // face the window it's that much further on (Rounds.about).
-        const rim = end.way > 0 ? end.x - Mail.TURNS : end.x;
+        const leaves = Boolean(chase.legs[0].leaves);
+        const rim = end.way > 0 && !leaves ? end.x - Mail.TURNS : end.x;
         if (end.same) {
             // Where she'd be a square clear before it could come so far
             // it goes all the way in one; else it stops short for her.
@@ -375,6 +379,9 @@ function waits(to, chase) {
             goes(rim, near ? { lets: () => clears(end.edge, end.way, her()) }
                 : { lets: after, hurries: trails });
             faced(end.way);
+        } else if (leaves) {
+            goes(rim, { lets: () => 0 });
+            faced(1);
         } else {
             // To a column's end it trots into its turn to the window.
             const rounds = end.way > 0 && goes(rim - Mail.TURNED.round[2],

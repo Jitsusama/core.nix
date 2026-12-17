@@ -8,10 +8,12 @@
 //! answer is one to ask again; and a worker whose name was only said
 //! is never read to so. A machine beside this one whose ask names a
 //! hold is read to as a worker is, and any other its link proved by
-//! the book alone (`read_as_here/`).
+//! the book alone; a session said with no hold is read by the book
+//! of its session (`read_as_here/`).
 
 use super::*;
 
+mod alone;
 mod beside;
 mod proved;
 

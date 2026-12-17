@@ -41,3 +41,8 @@ serde_json = "1"
 # The shape every command of ours takes: its flags, help, errors and ink.
 terminal-kit = { path = "../terminal-kit" }
 ureq = { version = "3", features = ["json"] }
+
+[dev-dependencies]
+# Opens what the daemon answers sealed, as the session that asked on
+# another machine would, with the pieces secret-asks seals with.
+hpke = { version = "0.15", default-features = false, features = ["alloc", "chacha", "x25519"] }
