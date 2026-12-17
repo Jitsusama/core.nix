@@ -47,13 +47,18 @@ interface AnswerSteer {
 }
 
 /**
- * Whether `steer` answers an approval of the ambient session, bound
- * with no screen, without the node's vouch that the person gave it at
- * a window of their own.
+ * What is said of `steer` where it answers an approval of the ambient
+ * session, bound with no screen, without the node's vouch that the
+ * person gave it at a window of their own: what the window says, then
+ * why its talk failed. Nothing where the answer may be given on.
  */
-export function approvalUnvouched(steer: AnswerSteer): boolean {
+export function approvalUnvouched(
+	steer: AnswerSteer,
+): readonly [string, string] | undefined {
 	if (steer.want?.startsWith(APPROVAL) !== true || !drawsNothing()) {
-		return false;
+		return undefined;
 	}
-	return steer.asked === undefined || steer.page === true;
+	return steer.asked === undefined || steer.page === true
+		? [APPROVAL_UNVOUCHED, ANSWER_UNVOUCHED]
+		: undefined;
 }
