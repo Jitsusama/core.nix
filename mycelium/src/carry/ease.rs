@@ -1657,7 +1657,7 @@ fn off_the_persons_own(
 }
 
 /// Those of `peers` a session in the fence `kind` may be carried to by
-/// [`ground::alike`], within `here`'s own system where it runs strict, and
+/// [`ground::alike`], each that says its system where it runs strict, and
 /// why each other is left out, each reason once, so a machine that can't
 /// say its own system says so once rather than of every peer. The carry
 /// judges it again as it is made.

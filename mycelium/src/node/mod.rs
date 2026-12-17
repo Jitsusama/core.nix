@@ -18679,7 +18679,6 @@ impl<S: Store> Shared<S> {
         // agent runs, so it is judged in the session's fence and in the
         // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
-        let system = there.as_ref().and_then(|machine| machine.system.as_deref());
         let look = |kind| ground::refused_there(to, there.as_ref(), kind);
         let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
         let refused = look(kind).or_else(|| {
@@ -18703,10 +18702,9 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // Every carry a node makes is an agent's or its own to ease, never
-        // the person's, so a strict session goes only within this machine's
-        // system, judged again here whatever a look saw.
-        if let Some(why) = ground::alike(kind, (this, Some(facts::SYSTEM)), (to, system)) {
+        // A strict session goes nowhere a system can't be told, nor by its own
+        // ask to another system's fence, judged here whatever a look saw.
+        if let Some(why) = ground::between(kind, (by, &address), this, (to, there.as_ref())) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);

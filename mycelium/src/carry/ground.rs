@@ -581,13 +581,10 @@ pub fn refused_there(to: &str, there: Option<&Machine>, kind: Option<Kind>) -> O
 
 /// Why a session in the fence `kind` may not be carried by a node from
 /// `here`, a machine of the system `ours`, to `to`, one of `theirs`, if it
-/// may not. A strict session goes only between machines of one system,
-/// since each system's strict fence reads and writes its own way, a Mac's
-/// more of the home folder than Linux's, so one carried across would land
-/// looser though both say strict. Where either system can't be told, it is
-/// taken as another. Every carry a node makes is an agent's, an
-/// orchestrator's or a session's of itself, or its own to ease, so only
-/// the person, whose carry no node makes, takes a strict session across.
+/// may not. A strict session goes only between machines that each say
+/// their system: a node that can't say its system is a node from before
+/// this, and what can't be told can't be judged. Two that say systems
+/// that differ are [`between`]'s to judge, by who asks the carry.
 #[must_use]
 pub fn alike(
     kind: Option<Kind>,
@@ -604,12 +601,39 @@ pub fn alike(
         (Some(_), None) => Some(format!(
             "{to} doesn't say its system, so only the person carries a strict session there"
         )),
-        (Some(ours), Some(theirs)) if ours != theirs => Some(format!(
-            "{to} runs {theirs}, whose strict fence reads and writes other than {ours}'s, so \
-             only the person carries a strict session there"
-        )),
         (Some(_), Some(_)) => None,
     }
+}
+
+/// Why the carry `by` asks of the session `address`, running in the fence
+/// `kind`, may not go from `here`, this machine, which says its own
+/// system, to `to`, as `there` last said itself where the realm knows it,
+/// if it may not: where [`alike`] refuses it, and where a strict session
+/// asks its own carry between two systems that differ.
+/// Each system's strict fence reads and writes its own way, a Mac's more
+/// of the home folder than Linux's, and a session that read a stranger's
+/// text may choose itself no fence that reads more. A carry the node makes
+/// to ease its machine lands under the other system's own strict fence,
+/// and nothing weighs that difference.
+#[must_use]
+pub fn between(
+    kind: Option<Kind>,
+    (by, address): (&str, &str),
+    here: &str,
+    (to, there): (&str, Option<&Machine>),
+) -> Option<String> {
+    let ours = crate::facts::SYSTEM;
+    let theirs = there.and_then(|machine| machine.system.as_deref());
+    alike(kind, (here, Some(ours)), (to, theirs)).or_else(|| {
+        let theirs = theirs?;
+        let chooses = kind == Some(Kind::Strict) && by == address && ours != theirs;
+        chooses.then(|| {
+            format!(
+                "{to} runs {theirs}, whose strict fence reads and writes other than {ours}'s: \
+                 ask this session's starter, or else the person, to start the work there"
+            )
+        })
+    })
 }
 
 /// Why `name`, declaring itself as `declared` says, runs no command in its

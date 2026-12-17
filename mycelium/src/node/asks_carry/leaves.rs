@@ -289,9 +289,9 @@ impl<S: Store> Shared<S> {
     /// by `address`, where its presence says no fence this build
     /// reads, and where the fence it is judged to run in
     /// ([`Self::fence_carried_in`]) is the strict one: claimed,
-    /// shown by its process or seen of it before. An orchestrator's
-    /// order carries a strict session within one system; a program's
-    /// asking carries none off the machine a person works at.
+    /// shown by its process or seen of it before. A strict session's
+    /// own ask carries it within one system; a program's asking
+    /// carries none off the machine a person works at.
     async fn runs_no_stricter_than_fenced(
         &self,
         target: &Session,
