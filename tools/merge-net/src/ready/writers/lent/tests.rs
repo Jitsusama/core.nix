@@ -634,11 +634,11 @@ fn a_notes_head_lent_its_step_is_read_the_lenders_needs_for_the_notes_it_is_lent
     let main = laid_as(&repo, &[(note, "What it holds.\na: one\nb: two\n")]);
     git_in(&repo, &["checkout", "-q", "-b", "again"]);
     let again = laid_as(&repo, &[(note, plain)]);
-    let left = (vec![note.to_owned()], worded("41 passed; 0 failed"));
-    let lent = step(&repo, (&main, &earlier, &again), left, true);
+    let own_side = (vec![note.to_owned()], worded("41 passed; 0 failed"));
+    let stepped = step(&repo, (&main, &earlier, &again), own_side, true);
     let _ = fs::remove_dir_all(&repo);
     assert_eq!(
-        lent,
+        stepped,
         Some(base),
         "the notes head wasn't lent its second step"
     );

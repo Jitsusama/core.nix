@@ -46,27 +46,13 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let (files, lock_moved) = lock::left(files, &merge_base, Path::new(&root));
     let owning = owning(&root, &files);
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
-    let came_before = |commit: &str| {
-        crate::gits::git()
-            .args(["merge-base", "--is-ancestor", commit, &merge_base])
-            .status()
-            .is_ok_and(|status| status.success())
-    };
     // What a gate that passed here says moved is read before deciding
     // nothing runs, since it costs no evaluation and a change can move a
     // machine's initrd from a file no area names. A rebased head has no run
     // of its own, but an earlier commit of the same change whose files main
     // hasn't moved since speaks for it, as it does for `ready`; so does one
     // whose second step `ready` lends the head across what main moved.
-    let record = ready::record(&head);
-    let lender = std::cell::RefCell::new(None);
-    let kept = gated::kept(&record, clean, &merge_base, &came_before, || {
-        let main = git(&["rev-parse", base]).ok()?;
-        let (record, lent_by) = crate::earlier::pass(&head, &main)?;
-        *lender.borrow_mut() = lent_by;
-        Some(record)
-    });
-    let lender = lender.into_inner();
+    let (kept, lender) = already_named(&head, base, &merge_base, clean);
     let named = kept.as_ref().map(|(said, _)| said.as_str());
     let wide = rules::first(&areas, &files, named, known.as_deref());
     if nothing_asked(&owning, &wide, named, lock_moved) {
@@ -152,6 +138,32 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         println!("(the names are patterns: no list of the checks was found to match them against)");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// What a run that passed already named as moved from `merge_base` for
+/// `head`, and whose run it was (`gated::kept`); with it, the head that
+/// lent the run, where `ready` lends `head` that one's second step.
+fn already_named(
+    head: &str,
+    base: &str,
+    merge_base: &str,
+    clean: bool,
+) -> (Option<(String, gated::Asked)>, Option<String>) {
+    let came_before = |commit: &str| {
+        crate::gits::git()
+            .args(["merge-base", "--is-ancestor", commit, merge_base])
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    let mut lender = None;
+    let own = ready::record(head);
+    let kept = gated::kept(&own, clean, merge_base, &came_before, || {
+        let main = git(&["rev-parse", base]).ok()?;
+        let (record, lent_by) = crate::earlier::pass(head, &main)?;
+        lender = lent_by;
+        Some(record)
+    });
+    (kept, lender)
 }
 
 /// Say where what moved was read from, when no evaluation said it: a
