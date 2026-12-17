@@ -13,8 +13,8 @@
       "text": "<@U0JOEL0001> pineapple override",
       "verdict": "stop",
       "targets": [],
-      "context": { "pr": 2438343, "repo": "shop/world" },
-      "reach": { "targets": ["pr:shop/world#2438343"], "fell_back": false }
+      "context": { "pr": 2438343, "repo": "quay/wharf" },
+      "reach": { "targets": ["pr:quay/wharf#2438343"], "fell_back": false }
     },
     {
       "name": "asked to stop, tagged, without the phrase",
@@ -411,8 +411,8 @@
       "text": "<@U0JOEL0001> pineapple override on this PR",
       "verdict": "stop",
       "targets": ["this-pr"],
-      "context": { "pr": 2438343, "repo": "shop/world" },
-      "reach": { "targets": ["pr:shop/world#2438343"], "fell_back": false }
+      "context": { "pr": 2438343, "repo": "quay/wharf" },
+      "reach": { "targets": ["pr:quay/wharf#2438343"], "fell_back": false }
     },
     {
       "name": "on this PR, where no PR is found, reaches everything",
@@ -431,16 +431,16 @@
       "text": "<@U0JOEL0001> pineapple override on #2438343",
       "verdict": "stop",
       "targets": ["pr:#2438343"],
-      "context": { "repo": "shop/world" },
-      "reach": { "targets": ["pr:shop/world#2438343"], "fell_back": false }
+      "context": { "repo": "quay/wharf" },
+      "reach": { "targets": ["pr:quay/wharf#2438343"], "fell_back": false }
     },
     {
       "name": "a PR by its link, which Slack wraps",
       "platform": "slack",
       "author": "U0OTHER001",
-      "text": "<@U0JOEL0001> pineapple override <https://code.example.com/shop/world/pull/2438343|#2438343>",
+      "text": "<@U0JOEL0001> pineapple override <https://code.example.com/quay/wharf/pull/2438343|#2438343>",
       "verdict": "stop",
-      "targets": ["pr:shop/world#2438343"]
+      "targets": ["pr:quay/wharf#2438343"]
     },
     {
       "name": "a repository by its link",

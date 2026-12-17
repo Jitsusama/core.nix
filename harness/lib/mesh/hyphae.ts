@@ -16,6 +16,10 @@
  * ({@link askHyphaOfNode}); the node asks the machines its links reach,
  * and its answer is read as the worker socket's is.
  *
+ * A quest is asked for by its long id, or by its tag standing alone,
+ * which a node answers where one quest it knows of ends in it; its
+ * record then says the long id (Jitsusama/core.nix #14188).
+ *
  * The answer is text another machine wrote, so it is taken by shape
  * alone: a record is the quest that was asked for or it is no answer,
  * each field is the kind of word it should be or is left out, and a
@@ -24,6 +28,7 @@
  * what it is.
  */
 
+import { isTag, tagOf } from "../core/quest/said.ts";
 import { isHyphaId } from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { hearAt } from "./node.ts";
@@ -132,9 +137,20 @@ function documentsIn(value: unknown): {
 	return { documents, given: value.length };
 }
 
+/**
+ * Whether `id` is the id of the quest asked for as `quest`: `quest`
+ * itself, or for a tag a quest's long id ending in it.
+ */
+function answers(id: unknown, quest: string): id is string {
+	if (typeof id !== "string") return false;
+	if (id === quest) return !isTag(quest);
+	return isTag(quest) && isQuestId(id) && tagOf(id) === quest;
+}
+
 function recordIn(value: unknown, quest: string): HyphaRecord | undefined {
-	if (!isRecord(value) || value.id !== quest) return undefined;
-	const { title, status, priority, parent, more } = value;
+	if (!isRecord(value)) return undefined;
+	const { id, title, status, priority, parent, more } = value;
+	if (!answers(id, quest)) return undefined;
 	const said =
 		typeof title === "string" ? cutWhole(oneLine(title), TITLE_CHARS) : "";
 	const { documents, given } = documentsIn(value.documents);
@@ -143,7 +159,7 @@ function recordIn(value: unknown, quest: string): HyphaRecord | undefined {
 			? more
 			: 0;
 	return {
-		id: quest,
+		id,
 		...(said ? { title: said } : {}),
 		...(typeof status === "string" && WORD.test(status) ? { status } : {}),
 		...(typeof priority === "string" && WORD.test(priority)

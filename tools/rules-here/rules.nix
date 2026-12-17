@@ -31,7 +31,9 @@
       overlays = [ ];
     },
   # core's own outputs, whose `lib` holds each rule's check, from the tree's
-  # flake.nix. Only `lib` is read, so its inputs are never needed.
+  # flake.nix, which reads it from lib-outputs.nix beside it. Only `lib` is
+  # read, and no rule's output reads what it is handed, so the flake's
+  # inputs are never needed.
   self ?
     let
       flake = import (root + "/flake.nix");

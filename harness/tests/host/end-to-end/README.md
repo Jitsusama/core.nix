@@ -181,7 +181,10 @@ of such an install and reads the sealed host through its inspector:
 a snapshot of its heap names no script of a replaced version held but
 the modules node loaded itself, one copy of mesh-workflow's teller and
 timer still runs and no old copy's folder mirror keeps its clock, so
-each old runtime lets its copy of the harness go. It counts what is
+each old runtime lets its copy of the harness go. A kept mirror shows
+only for a minute from its last ask, so the run says how long after
+each reload it read them, and that it judged nothing of them where
+that was a minute or more. It counts what is
 held and waits on that count: the heap's size, which a machine's load
 moves by megabytes with nothing kept, is said and judges nothing.
 
@@ -490,4 +493,5 @@ without it the check skips, or fails under `pnpm test:host`, saying so.
   collection says it took off, read from its line, with the falls
   child.test.ts holds it to; the gate's reporter, failing a run in
   which any case skipped; and, in `held/`, what a reloaded host still
-  holds of the versions it replaced, counted from a heap snapshot.
+  holds of the versions it replaced, counted from a heap snapshot, and
+  what a reading of its folder mirrors is said as.

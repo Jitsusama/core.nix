@@ -12,6 +12,9 @@ use std::process::Command;
 use super::*;
 use crate::stand_in::Process;
 
+// The same, asked by the machine's name of the sessions named.
+mod by_name;
+
 /// The group the stand-in kernel runs each hold's scope in.
 const AGENTS: &str = "user.slice/user-1000.slice/user@1000.service/agents.slice";
 
