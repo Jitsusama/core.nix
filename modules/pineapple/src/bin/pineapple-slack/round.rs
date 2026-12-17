@@ -65,9 +65,11 @@ impl Reader {
 ///
 /// A search whose answer can't be read is never read as far as it reaches,
 /// and the round says which search is deaf; the other's messages are
-/// judged. What it gave is judged as its ears say it may be: messages a
-/// second ask agreed with in full, any other only for a stop, which may
-/// come from anyone, never for a resume a writer could type. One search
+/// judged. The two answers are weighed together first, by ears that may
+/// then leave both unread. What it gave is judged as its ears say it may
+/// be: messages a second ask agreed with in full, any other only for a
+/// stop, which may come from anyone, never for a resume a writer could
+/// type. One search
 /// unasked leaves the round read in part, counted neither way, though the
 /// other's messages are judged, unless it waits on a later page while the
 /// other's answer can't be read, which is said as that search deaf; only
@@ -98,10 +100,13 @@ pub(super) fn round(
     // A sign-in refused or missing for the first isn't asked for again; an
     // answer that couldn't be read is, so the other may still be heard.
     let now = seconds();
-    let (phrase, tagged) = match ears.search(PHRASE, &judged.back_to(PHRASE, now)) {
+    let (mut phrase, mut tagged) = match ears.search(PHRASE, &judged.back_to(PHRASE, now)) {
         Err(deaf @ Round::Deaf(Deafness::Refused | Deafness::NoSignIn)) => return deaf,
         phrase => (phrase, ears.search(&tag, &judged.back_to(&tag, now))),
     };
+    // Before either is judged: what one can't show of how its ears word
+    // a text, the two may, and both are then left unread.
+    ears.together([(PHRASE, &mut phrase), (tag.as_str(), &mut tagged)]);
     let unread = Round::Deaf(Deafness::Unreadable);
     let answers = [(PHRASE, &phrase), (tag.as_str(), &tagged)];
     let partly = in_part(ears, reader, state, &joel, judged, answers);
@@ -572,10 +577,11 @@ fn keep_stop(
         *stop = resume::as_left(records, std::mem::take(stop));
     }
     let shadow = if shadow { ", in shadow" } else { "" };
+    // One no second ask agreed with, or one whose wording hides texts.
     let unagreed = if agreed {
         ""
     } else {
-        ", in an answer no second ask agreed with"
+        ", in an answer that couldn't be read"
     };
     let kept = record::keep(records, key, stop);
     let why = kept.as_ref().err().map(ToString::to_string);

@@ -87,6 +87,12 @@ pub trait Ears {
     fn waiting(&self, _query: &str) -> bool {
         false
     }
+
+    /// A round's two answers, each with its search's query, weighed by
+    /// what the two gave together: ears that read a wording may refuse
+    /// both for what neither shows alone, keeping what they gave for
+    /// [`Ears::unread`]. Any other leaves them as given.
+    fn together(&mut self, _answers: [(&str, &mut Result<Vec<Message>, Round>); 2]) {}
 }
 
 /// What a search gave that couldn't be read, kept for what it may say.
@@ -97,7 +103,9 @@ pub struct Unread {
     pub agreed: Vec<Message>,
     /// Messages no second ask agreed with, any of which could be typed:
     /// only a stop among them is taken, as a stop may come from anyone,
-    /// and never a resume.
+    /// and never a resume. So is what a round's answers gave under a
+    /// wording that hides texts from the judge, agreed though it was:
+    /// judged in full, it would be written down as heard.
     pub unagreed: Vec<Message>,
 }
 
@@ -173,13 +181,15 @@ impl Ears for Api<'_> {
 /// unanswered, gave is kept for the round ([`Unread`]), so a stop in it
 /// isn't lost while the search is deaf or waits.
 ///
-/// An answer whose newest messages each read as someone repeating
-/// another, none as its writer's own words ([`gateway::repeated`]), can't
-/// be read either: a wording that hides every text from the judge would
+/// Answers whose people's messages mostly read as someone repeating
+/// another, not as their writers' own words ([`gateway::repeated`]),
+/// can't be read either: a wording that hides texts from the judge would
 /// else be heard and judge nothing a stop, with no word of it anywhere.
-/// It's deaf as any such answer is, told in Joel's row, and none of it
-/// is judged, so the last read stays put and what it gave is judged once
-/// a reading of that wording is built.
+/// A round's two are weighed together ([`Ears::together`]), as one
+/// wording words both, and both are deaf, told in Joel's row. What they
+/// gave is kept for its stops alone, so the last read stays put, and a
+/// search finds it again, as far back as its pages reach, once that
+/// wording is read.
 pub struct Through {
     gateway: Gateway,
     /// How many rounds each search's answer, by its query, has left
@@ -594,11 +604,6 @@ impl Ears for Through {
         self.unread.remove(query);
         self.waiting.remove(query);
         let (found, asked, cuts) = self.agreed(query, None)?;
-        // Judged, such an answer would be written down as heard and never
-        // judged again, so it's left unread, for the reading that mends it.
-        if let Some(why) = gateway::repeated(&found) {
-            return Err(unread(why));
-        }
         let cut = !cuts.is_empty();
         let cut_to = |why: String| cut_to(&cuts, asked, why);
         // Fewer than asked for, never cut, is every message it finds. Any
@@ -689,6 +694,41 @@ impl Ears for Through {
 
     fn waiting(&self, query: &str) -> bool {
         self.waiting.contains(query)
+    }
+
+    /// Both searches' messages, with the pages each read back through
+    /// and what a search read in part agreed, are weighed as one, so a
+    /// search of few people's messages is refused beside the other's many
+    /// and never judges as quoted what both found. Refused, what they
+    /// gave is kept for its stops, as what no second ask agreed with is:
+    /// a stop that shows through is taken, and nothing is written down as
+    /// heard, as a message once judged is never judged again. A search
+    /// unasked is refused with them, as what it read in part is theirs;
+    /// one whose sign-in was refused or missing keeps that meaning.
+    fn together(&mut self, answers: [(&str, &mut Result<Vec<Message>, Round>); 2]) {
+        let mut seen = HashSet::new();
+        let agreed = answers
+            .iter()
+            .flat_map(|(query, answer)| {
+                let kept = self.unread.get(*query).map(|kept| kept.agreed.iter());
+                answer.iter().flatten().chain(kept.into_iter().flatten())
+            })
+            .filter(|message| seen.insert(message.key()));
+        let Some(why) = gateway::repeated(agreed) else {
+            return;
+        };
+        eprintln!("<4>what the gateway's searches gave can't be read: {why}");
+        for (query, answer) in answers {
+            let kept = self.unread.entry(query.to_owned()).or_default();
+            let agreed = std::mem::take(&mut kept.agreed);
+            kept.unagreed.extend(agreed);
+            if let Ok(found) = answer {
+                kept.unagreed.append(found);
+            }
+            if matches!(answer, Ok(_) | Err(Round::Unasked)) {
+                *answer = Err(Round::Deaf(Deafness::Unreadable));
+            }
+        }
     }
 }
 
