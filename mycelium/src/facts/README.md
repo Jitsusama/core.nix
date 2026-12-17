@@ -8,7 +8,8 @@ What `../facts.rs` keeps apart from itself for its length:
 - `misread.rs`: which keys of a machine's record its node said and
   this build read as none said: how they are kept with the record
   as it is read, and the one line in ten minutes the end of the
-  machine's link tells its log of them.
+  machine's link tells its log of them, which names the keys that
+  fit it and counts the rest.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
