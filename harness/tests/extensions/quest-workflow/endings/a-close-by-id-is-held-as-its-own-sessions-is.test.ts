@@ -18,9 +18,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
 import { writeKeptRows } from "../../../../lib/guardian/kept-rows.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
 import { forgetNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
+import {
+	keepProposed,
+	ownChangesBeside,
+} from "../../../../lib/mesh/looks/own-changes.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
@@ -37,6 +44,7 @@ aHomeEachCase("close-by-id-");
 afterEach(() => {
 	forgetNoPerson();
 	vi.restoreAllMocks();
+	clearReviewProviders();
 });
 
 let root: string;
@@ -133,6 +141,24 @@ describe("a quest of the person's, closed by id from a session that put it down"
 			"Retire It",
 			"Keep It Open",
 		]);
+	});
+
+	// A retire by id closes the quest's drafts as its own session's
+	// does, so the row their yes answers says so by either road.
+	it("says on the row that holds a retire how many drafts of theirs close with it", async () => {
+		const { id, retires, putsDown, row } = await putDown(false);
+		keepProposed(ownChangesBeside(stateDir("looks")), id, [
+			"https://github.com/acme/widgets/pull/61",
+		]);
+		const closed = registerDraftProvider({ writer: "wren" });
+		succeeded(await putsDown());
+
+		refusal(await retires());
+
+		expect(row()?.said).toContain(
+			"retiring the quest Calm Water, and closing 1 draft of yours that nobody else touched",
+		);
+		expect(closed, "a held retire closed a draft").toEqual([]);
 	});
 
 	it("stays open where they answered Keep It Open before it was put down", async () => {
