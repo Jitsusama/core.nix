@@ -99,7 +99,8 @@ export async function replay(
 	// would take trunk's later commits on the branch for its own. One
 	// fetched in the last minutes errs only towards a plain replay.
 	const freshenTrunk = async (trunk: string) => {
-		if (trunk === fresh.start) return;
+		// The base was fetched above, under whichever name it was asked by.
+		if (trunk === fresh.start || trunk === onto) return;
 		const got = await refreshStart(fetching, found.path, trunk, signal, {
 			fetchedWithin: FETCHED_LATELY_MS,
 		});

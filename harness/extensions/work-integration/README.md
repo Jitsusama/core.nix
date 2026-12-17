@@ -86,7 +86,8 @@ When git can't say which commits are trunk's, the rebase is
 refused and nothing is replayed.
 
 Trunk is origin's, or else the trunk of the one other remote the
-tree has one of, and `trunk` names it in their place. A tree cut
+tree has one of, where the branch shares its history, and `trunk`
+names it in their place, judged by as it stands in the tree. A tree cut
 with two remotes and only the other one's trunk had none of
 origin's to judge by: a branch there with one commit of its own,
 asked onto a sibling cut from an older trunk, was replayed with

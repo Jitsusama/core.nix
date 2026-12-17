@@ -71,6 +71,28 @@ describe("rebase", () => {
 		);
 	});
 
+	it("judges by another remote's trunk where origin has none, fetching it first", async () => {
+		const { path } = await cut();
+		await git(path, "remote", "add", "upstream", "/nowhere/upstream");
+		await git(path, "checkout", "-q", "-b", "sibling", "main");
+		await git(path, "commit", "-q", "--allow-empty", "-m", "on sibling");
+		await git(path, "checkout", "-q", "main");
+		await git(path, "commit", "-q", "--allow-empty", "-m", "trunk moved");
+		await git(path, "update-ref", "refs/remotes/upstream/main", "main");
+		await git(path, "checkout", "-q", "-b", "late", "main");
+		await git(path, "commit", "-q", "--allow-empty", "-m", "mine");
+
+		const answer = await work({ action: "rebase", onto: "sibling" });
+
+		expect(answer.text, "trunk's commit was carried").toContain(
+			"Replayed from upstream/main, leaving off 1 commit of upstream/main's that sibling lacks",
+		);
+		expect(answer.text, "that remote's trunk wasn't fetched").toContain(
+			"Couldn't fetch upstream/main just now, so which commits are upstream/main's was judged by its last fetch.",
+		);
+		expect(answer.details, answer.text).toMatchObject({ replayed: 1 });
+	});
+
 	it("refuses a replay no trunk can judge past its most, until trunk is named", async () => {
 		const { path } = await cut();
 		for (let nth = 0; nth <= UNJUDGED_MOST; nth += 1) {

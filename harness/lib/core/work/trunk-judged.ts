@@ -12,12 +12,16 @@
  * touched.
  *
  * So trunk is asked in this order: the one the caller names, origin's,
- * then the trunk of the one other remote that views one. Another
- * remote's trunk holds only what was pushed, as origin's does; two of
- * them name no one trunk, and a local trunk is still not asked unless
- * the caller names it. Where nothing says, the commits the replay would
- * take are counted before any moves, and past {@link UNJUDGED_MOST} it
- * is refused, naming the way on.
+ * then the trunk of the one other remote that views one whose history
+ * the branch shares. Another remote's trunk holds only what was pushed,
+ * as origin's does; two of them name no one trunk, and a local trunk is
+ * still not asked unless the caller names it. Where nothing says, the
+ * commits the replay would take are counted before any moves, and past
+ * {@link UNJUDGED_MOST} it is refused, naming the way on.
+ *
+ * A named trunk is the caller's word, judged by as it stands in the
+ * tree: one behind the remote's leaves the remote's later commits on
+ * the branch as its own.
  */
 
 import type { Exec } from "../exec/index.ts";
@@ -47,24 +51,22 @@ export async function counted(
 }
 
 /**
- * The remote trunk the tree at `treePath` views: origin's, or else the
- * trunk of the one other remote that views one. Nothing where none
- * does, or where more than one other remote does.
+ * The trunks the tree at `treePath` views of remotes other than origin,
+ * as refs, in git's order of its remotes. One whose history the branch
+ * checked out shares none of is left out: a remote of another
+ * repository's, kept beside this one, says nothing of this trunk.
  */
-async function viewedTrunk(
-	exec: Exec,
-	treePath: string,
-): Promise<string | undefined> {
-	const origins = await remoteTrunk(exec, treePath);
-	if (origins !== undefined) return origins;
+async function otherTrunks(exec: Exec, treePath: string): Promise<string[]> {
 	const remotes = (await ask(exec, treePath, ["remote"])) ?? "";
 	const others: string[] = [];
 	for (const remote of remotes.split("\n")) {
 		if (remote === "" || remote === "origin") continue;
 		const trunk = await remoteTrunk(exec, treePath, remote);
-		if (trunk !== undefined) others.push(trunk);
+		if (trunk === undefined) continue;
+		const meets = await ask(exec, treePath, ["merge-base", "HEAD", trunk]);
+		if (meets !== undefined) others.push(trunk);
 	}
-	return others.length === 1 ? others[0] : undefined;
+	return others;
 }
 
 /** The replay being judged: the branch, its base as named, and the base's commit. */
@@ -76,37 +78,43 @@ interface Replayed {
 
 /**
  * What a replay of `replayed` in the tree at `treePath` judges trunk
- * by: the trunk `named`, else the remote trunk the tree views, as a ref
- * or a name git reads. Where there is neither, the replay is `plain`
- * and `unjudged` up to {@link UNJUDGED_MOST} commits and `refused` past
- * it, or where git can't count them; so is a named trunk git would read
- * as an option.
+ * by: the trunk `named`, else origin's, else the one other remote's the
+ * tree views, as a ref or a name git reads. A name of spaces alone names
+ * none. Where nothing says, the replay is `plain` and `unjudged` up to
+ * {@link UNJUDGED_MOST} commits and `refused` past it, or where git
+ * can't count them; so is a named trunk git would read as an option.
  */
 export async function trunkJudgedBy(
 	exec: Exec,
 	treePath: string,
 	{ branch, onto, ontoAt }: Replayed,
-	named?: string,
+	asked?: string,
 ): Promise<
 	| string
 	| { kind: "plain"; unjudged: true }
 	| { kind: "refused"; reason: string }
 > {
+	const named = asked?.trim() || undefined;
 	if (named?.startsWith("-")) {
 		return {
 			kind: "refused",
 			reason: `${named} opens with a dash, which git would read as an option rather than the trunk to judge by.`,
 		};
 	}
-	const trunk = named ?? (await viewedTrunk(exec, treePath));
+	const trunk = named ?? (await remoteTrunk(exec, treePath));
 	if (trunk !== undefined) return trunk;
+	const others = await otherTrunks(exec, treePath);
+	const [other] = others;
+	if (other !== undefined && others.length === 1) return other;
 	const would = await counted(exec, treePath, ["HEAD", `^${ontoAt}`]);
 	if (would !== undefined && would <= UNJUDGED_MOST) {
 		return { kind: "plain", unjudged: true };
 	}
 	const many = would === undefined ? "the" : `the ${would}`;
+	// One of the remote trunks the tree does view, where it views several.
+	const such = other?.replace(/^refs\/remotes\//, "") ?? "main";
 	return {
 		kind: "refused",
-		reason: `${branch} isn't replayed onto ${onto}: this tree has no remote trunk to judge by, or more than one, so which of ${many} commits ${onto} lacks are ${branch}'s own isn't known, and a replay of them all would carry trunk's as though they were. Name trunk with trunk, such as trunk:main, and only the commits above it are replayed.`,
+		reason: `${branch} isn't replayed onto ${onto}: this tree has no remote trunk to judge by, or more than one, so which of ${many} commits ${onto} lacks are ${branch}'s own isn't known, and a replay of them all would carry trunk's as though they were. Name trunk with trunk, such as trunk:${such}, and only the commits above it are replayed.`,
 	};
 }

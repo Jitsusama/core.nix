@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
+import { UNJUDGED_MOST } from "../../../lib/core/work/trunk-judged.ts";
 import { fakeExec, type Reply } from "../../support/fake-exec.ts";
 
 const TREE = "/trees/topic";
@@ -254,6 +255,48 @@ describe("halting on a conflict", () => {
 			calls.some((call) => call.args.includes("rebase")),
 			"git was asked to replay onto a base it doesn't know",
 		).toBe(false);
+	});
+
+	/** On `topic`, clean, no remote trunk, and `count` said of what the base lacks. */
+	const lacking = (count: Omit<Reply, "when">): Reply[] => [
+		...settled,
+		{ when: ["rev-parse", "--abbrev-ref", "HEAD"], stdout: "topic\n" },
+		{ when: ["status", "--porcelain"], stdout: "" },
+		{ when: ["rev-list", "--count"], ...count },
+		{ when: ["rebase", "main"], code: 0 },
+	];
+
+	it("replays the most an unjudged replay takes", async () => {
+		const { exec } = fakeExec(lacking({ stdout: `${UNJUDGED_MOST}\n` }));
+
+		const outcome = await createGitRebaser({ exec }).rebase(TREE, "main");
+
+		expect(outcome, "the most itself was refused").toMatchObject({
+			kind: "replayed",
+			commits: UNJUDGED_MOST,
+			unjudged: true,
+		});
+	});
+
+	it("asks git to replay nothing once the count passes that most, or can't be had", async () => {
+		const counts = [{ stdout: `${UNJUDGED_MOST + 1}\n` }, { code: 128 }];
+		for (const count of counts) {
+			const { exec, calls } = fakeExec(lacking(count));
+
+			const outcome = await createGitRebaser({ exec }).rebase(TREE, "main");
+
+			const many = count.stdout === undefined ? "" : `${UNJUDGED_MOST + 1} `;
+			expect(outcome, "an unjudged replay ran uncounted").toMatchObject({
+				kind: "refused",
+				reason: expect.stringContaining(
+					`which of the ${many}commits main lacks`,
+				),
+			});
+			expect(
+				calls.some((call) => call.args.includes("rebase")),
+				"git was asked to replay before the count was read",
+			).toBe(false);
+		}
 	});
 
 	it("hands git no word opening with a dash", async () => {

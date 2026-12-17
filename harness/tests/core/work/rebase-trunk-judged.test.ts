@@ -43,15 +43,12 @@ beforeEach(async () => {
 	await commit("mine.txt", "only on topic\n", "mine");
 });
 
-afterEach(() => {
-	disposeRepo(repo);
-});
+afterEach(() => disposeRepo(repo));
 
-async function head(ref = "HEAD"): Promise<string> {
-	return (await git(repo, "rev-parse", ref)).trim();
-}
+/** The commit `ref` names. */
+const head = async (ref = "HEAD") => (await git(repo, "rev-parse", ref)).trim();
 
-/** Write a file and commit it, on whatever branch is checked out. */
+/** Commit `text` as the file at `path`, on the branch checked out. */
 async function commit(path: string, text: string, subject: string) {
 	writeFileSync(join(repo, path), text);
 	await git(repo, "add", path);
@@ -119,6 +116,36 @@ describe("a replay onto a sibling where origin's trunk isn't viewed", () => {
 		});
 	});
 
+	it("is judged by the branch another remote's HEAD names as its trunk", async () => {
+		await git(repo, "remote", "add", "upstream", "/nowhere/upstream");
+		const trunk = "refs/remotes/upstream/trunk";
+		await git(repo, "update-ref", trunk, "main");
+		await git(repo, "symbolic-ref", "refs/remotes/upstream/HEAD", trunk);
+
+		const outcome = await rebaser().rebase(repo, "sibling");
+
+		expect(outcome, "that remote's trunk isn't called main").toMatchObject({
+			kind: "replayed",
+			commits: 1,
+			trunk: { name: "upstream/trunk", left: TRUNK_MOVED },
+		});
+	});
+
+	it("is judged by no remote's trunk whose history the branch shares none of", async () => {
+		await git(repo, "remote", "add", "vendor", "/nowhere/vendor");
+		const tree = (
+			await git(repo, "hash-object", "-w", "-t", "tree", "/dev/null")
+		).trim();
+		const apart = (await git(repo, "commit-tree", tree, "-m", "apart")).trim();
+		await git(repo, "update-ref", "refs/remotes/vendor/main", apart);
+
+		const outcome = await rebaser().rebase(repo, "sibling");
+
+		expect(outcome, "another repository's trunk judged this one").toMatchObject(
+			{ kind: "replayed", unjudged: true },
+		);
+	});
+
 	it("is judged by neither of two other remotes' trunks", async () => {
 		await views("upstream");
 		await views("mirror");
@@ -171,7 +198,22 @@ describe("a replay no remote's trunk can judge", () => {
 		).toBe(false);
 	});
 
-	it("replays as git does up to that most, and says trunk went unjudged", async () => {
+	it("is refused past that most where two other remotes have a trunk, naming one", async () => {
+		await views("upstream");
+		await views("mirror");
+		await pastTheBound();
+		const before = await head();
+
+		const outcome = await rebaser().rebase(repo, "sibling");
+
+		expect(outcome, "two trunks judged a replay past the most").toMatchObject({
+			kind: "refused",
+			reason: expect.stringContaining("such as trunk:mirror/main,"),
+		});
+		expect(await head(), "the branch stays where it was").toBe(before);
+	});
+
+	it("replays as git does under that most, and says trunk went unjudged", async () => {
 		const outcome = await rebaser().rebase(repo, "sibling");
 
 		expect(outcome, "a small replay still runs").toMatchObject({
@@ -206,6 +248,29 @@ describe("a replay no remote's trunk can judge", () => {
 		});
 		expect(outcome, "none of trunk's is left off").not.toHaveProperty("trunk");
 		expect(outcome, "trunk was judged").not.toHaveProperty("unjudged");
+	});
+
+	it("is refused by a named trunk git doesn't know", async () => {
+		const before = await head();
+
+		const outcome = await rebaser().rebase(repo, "sibling", {
+			trunk: "nosuch",
+		});
+
+		expect(outcome, "a misspelt trunk judged the replay").toMatchObject({
+			kind: "refused",
+			reason: expect.stringContaining("which commit nosuch is"),
+		});
+		expect(await head(), "the branch stays where it was").toBe(before);
+	});
+
+	it("takes a trunk named with spaces alone as none named", async () => {
+		const outcome = await rebaser().rebase(repo, "sibling", { trunk: " " });
+
+		expect(outcome, "no trunk was named").toMatchObject({
+			kind: "replayed",
+			unjudged: true,
+		});
 	});
 
 	it("refuses a named trunk that git would read as an option", async () => {
