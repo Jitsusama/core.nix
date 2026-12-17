@@ -2,10 +2,13 @@
 //! leaves no ask makes a record of its own, and what that record
 //! says.
 
+use std::fs;
+use std::path::PathBuf;
+
 use serde_json::{Value, json};
 
 use super::super::tests::{AT, NOON, asks, served};
-use super::super::{AT_MOST, Gave, Heard, Kept, WORDS_AGAIN_MS, YES_STANDS_MS, unreached};
+use super::super::{AT_MOST, Gave, Heard, Kept, WORDS_AGAIN_MS, YES_STANDS_MS};
 use super::*;
 
 /// SKIFF's ask of `kind`, as wants.rs makes it of a session named
@@ -20,22 +23,22 @@ fn asked(kind: &str) -> Value {
 
 /// SKIFF's ask `record` kept, its session gone unheard and `answer`
 /// to it kept two milliseconds past noon.
-fn answered(record: &Value, mut answer: Value) -> Kept {
+fn answered(record: &Value, answer: Value) -> Kept {
+    let mut kept = Kept::default();
+    answer_in(&mut kept, record, answer);
+    kept
+}
+
+/// As `answered`, in the keep `kept`.
+fn answer_in(kept: &mut Kept, record: &Value, mut answer: Value) {
     let kind = record["wants"].as_str().unwrap_or("");
     answer["want"] = json!(format!("{kind}@{AT}"));
-    let mut kept = Kept::default();
-    let _ = served(
-        &mut kept,
-        std::slice::from_ref(record),
-        Heard::Unheard,
-        NOON,
-    );
-    let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+    let _ = served(kept, std::slice::from_ref(record), Heard::Unheard, NOON);
+    let _ = served(kept, &[], Heard::Unheard, NOON + 1);
     assert!(
         kept.answered("SKIFF", &answer, NOON + 2),
         "his answer wasn't kept"
     );
-    kept
 }
 
 /// The record served of his answer to SKIFF's `ask`, given two
@@ -184,7 +187,7 @@ fn a_yes_kept_for_reach_let_go_with_no_gate_left_stands_as_a_record_of_its_own()
     let gate = asked("approval");
     let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": "out"});
     let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
-    for (said, why) in [(vec![], unreached::NO_MORE), (vec![other], unreached::ELSE)] {
+    for (said, why) in [(vec![], BACK_WITHOUT), (vec![other], BACK_ASKING_ELSE)] {
         let mut kept = Kept::default();
         let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
         assert!(kept.laid("SKIFF", &yes, NOON + 2).0, "his yes wasn't kept");
@@ -264,5 +267,197 @@ fn the_records_are_served_beside_the_wants_and_stand_as_no_ask() {
         kept.served(vec![buoy.clone()]),
         [buoy, record(&gate, OLD_YES, let_go, ("answerLabel", "Yes"))],
         "a record that asks nothing isn't served beside the wants"
+    );
+}
+
+/// An empty folder of the case `name`'s own, and the keep's file in
+/// it, which the answers that reached nobody are kept beside.
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("agents-ungiven-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(&folder).expect("a folder for the case");
+    folder.join(super::super::FILE)
+}
+
+/// One answer that reached nobody, SKIFF's, answered `at` past noon.
+fn one(at: i64) -> One {
+    One {
+        address: "SKIFF".to_owned(),
+        ask: asked("question"),
+        answered_at: NOON + at,
+        why: NEVER_TAKEN.to_owned(),
+        let_go_at: NOON + at + 1,
+        said: Some(Said::Words("the blue key".to_owned())),
+    }
+}
+
+/// Only his clearing takes a record away: a key cleared is served no
+/// more, and the count is of the keys that clearing took, one
+/// unknown or cleared before counting nothing.
+#[test]
+fn a_cleared_key_is_served_no_more_and_counts_only_what_it_cleared() {
+    let gate = asked("approval");
+    let mut kept = answered(&gate, json!({"value": "yes"}));
+    let _ = kept.heard(&[], |_| Heard::Without, NOON + YES_STANDS_MS + 2);
+    // A day on and unread, it stands: no age lets it go.
+    let _ = kept.heard(&[], |_| Heard::Without, NOON + 3 * YES_STANDS_MS);
+    let stand = kept.ungiven().records();
+    assert_eq!(stand.len(), 1, "a record unread a day went: {stand:?}");
+    let key = stand[0]["key"].as_str().unwrap_or("").to_owned();
+    let other = "answer-ungiven:agents:BUOY:question@x:1".to_owned();
+    assert_eq!(
+        kept.ungiven().cleared(&[other.clone(), key.clone()]).ok(),
+        Some(1),
+        "a clearing doesn't count the keys it took"
+    );
+    assert_eq!(
+        kept.served(Vec::new()),
+        Vec::<Value>::new(),
+        "a cleared key is served still"
+    );
+    assert_eq!(
+        kept.ungiven().cleared(&[other, key]).ok(),
+        Some(0),
+        "a key cleared before counts again"
+    );
+}
+
+/// The file says when he answered, why it reached nobody and what
+/// was asked, never what he answered: a daemon started with no
+/// hand-over serves the record without it.
+#[test]
+fn the_file_keeps_a_record_past_a_start_and_never_what_he_answered() {
+    let path = scratch("file");
+    let (mut kept, lines) = Kept::read_with(&path, None);
+    assert_eq!(lines, Vec::<String>::new());
+    let mut line = asked("question");
+    line["answers"] = Value::Null;
+    answer_in(&mut kept, &line, json!({"other": "the blue key"}));
+    let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+    let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+    assert_eq!(kept.to_give(NOON + 31_000).len(), 1, "no words were handed");
+    let _ = kept.given("SKIFF", &Gave::Refused("SKIFF takes no talk".to_owned()));
+    let file = fs::read_to_string(path.with_file_name(FILE)).unwrap_or_default();
+    assert!(
+        file.contains("SKIFF takes no talk") && !file.contains("blue"),
+        "the file doesn't keep the record, or keeps what he answered: {file}"
+    );
+    let (again, lines) = Kept::read_with(&path, None);
+    let mut bare = record(
+        &line,
+        "SKIFF takes no talk",
+        NOON + 31_000,
+        ("answerWords", ""),
+    );
+    let _ = bare.as_object_mut().map(|said| said.remove("answerWords"));
+    assert_eq!(
+        (again.ungiven().records(), lines),
+        (vec![bare], Vec::new()),
+        "a record isn't read back as it was written, bar what he answered"
+    );
+    let key = again.ungiven().records()[0]["key"]
+        .as_str()
+        .map(str::to_owned);
+    assert_eq!(
+        again
+            .ungiven()
+            .cleared(&key.into_iter().collect::<Vec<_>>())
+            .ok(),
+        Some(1)
+    );
+    assert_eq!(
+        Kept::read_with(&path, None).0.ungiven().records(),
+        Vec::<Value>::new(),
+        "a daemon started after a clearing serves what he cleared"
+    );
+}
+
+/// A file another hand wrote serves only what this daemon writes:
+/// an entry with no address, ask or times is left out and said, a
+/// why is read on one line, and an answer laid there is not served.
+#[test]
+fn a_file_serves_no_more_than_this_daemon_writes() {
+    let path = scratch("by-hand");
+    let whole = json!({"address": "SKIFF", "ask": asked("question"), "answeredAt": NOON,
+        "answerRefused": "one\ntwo", "letGoAt": NOON + 1, "answerWords": "laid by hand"});
+    let file = json!({"v": 1, "answers": [whole, {"address": "BUOY"},
+        {"address": "", "ask": {}, "answeredAt": 1, "letGoAt": 2}, 7]});
+    fs::write(path.with_file_name(FILE), file.to_string()).expect("the file written");
+    let (read, lines) = Ungiven::kept_at(&path.with_file_name(FILE));
+    let stand = read.records();
+    assert_eq!(stand.len(), 1, "{stand:?}");
+    assert_eq!(stand[0]["answerRefused"], "one two");
+    assert_eq!(
+        stand[0].get("answerWords"),
+        None,
+        "an answer was read from the file"
+    );
+    assert!(
+        lines.len() == 1 && lines[0].contains("left out 3 of the 4"),
+        "what was left out isn't said: {lines:?}"
+    );
+}
+
+/// A file that can't be read keeps none, and says so.
+#[test]
+fn a_file_that_cant_be_read_keeps_none_and_says_so() {
+    let path = scratch("unread");
+    fs::write(path.with_file_name(FILE), "{\"answers\": [").expect("the file written");
+    let (read, lines) = Ungiven::kept_at(&path.with_file_name(FILE));
+    assert_eq!(read.records(), Vec::<Value>::new());
+    assert!(
+        lines.len() == 1 && lines[0].contains("so none stands"),
+        "a file that can't be read isn't said: {lines:?}"
+    );
+}
+
+/// Past two hundred standing the oldest is let go unread, and the
+/// journal says whose it was, what it asked and why it had reached
+/// nobody, so he can be told by hand.
+#[test]
+fn past_the_most_standing_the_oldest_is_let_go_unread_and_said() {
+    let mut records = Records::default();
+    for at in 0..i64::try_from(STAND_AT_MOST).unwrap_or(0) {
+        assert_eq!(
+            records.made(one(at * 10)),
+            None,
+            "one within the most was let go"
+        );
+    }
+    let line = records.made(one(9_999)).unwrap_or_default();
+    assert_eq!(
+        line,
+        format!(
+            "agents: an answer of the person's that reached nobody is let go unread, the \
+             oldest of more than 200 standing: what SKIFF asked (question) at {AT}: \"Run the \
+             deploy?\", answered at 2026-12-15T12:00:00.000Z: \"{NEVER_TAKEN}\""
+        )
+    );
+    assert_eq!(records.all.len(), STAND_AT_MOST);
+    assert_eq!(
+        records.all.first().map(|one| one.answered_at),
+        Some(NOON + 10),
+        "the oldest standing wasn't the one let go"
+    );
+}
+
+/// A clearing whose file can't be written clears nothing and says
+/// why, so no start of the daemon serves again what he cleared.
+#[test]
+fn a_clearing_that_cant_be_kept_clears_nothing() {
+    let path = scratch("unkept");
+    let (read, _) = Ungiven::kept_at(&path.with_file_name(FILE));
+    read.held().all.push(one(0));
+    let key = read.records()[0]["key"].as_str().unwrap_or("").to_owned();
+    // A folder where the file goes: nothing can be renamed onto it.
+    fs::create_dir_all(path.with_file_name(FILE)).expect("a folder in the file's way");
+    assert!(
+        read.cleared(&[key]).is_err(),
+        "a clearing that can't be kept was taken"
+    );
+    assert_eq!(
+        read.records().len(),
+        1,
+        "a clearing that can't be kept cleared"
     );
 }
