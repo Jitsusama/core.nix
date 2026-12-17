@@ -14,6 +14,11 @@
 
 import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
+import {
+	ANSWER_UNVOUCHED,
+	APPROVAL_UNVOUCHED,
+	approvalUnvouched,
+} from "../../lib/guardian/approval-vouch.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
@@ -415,7 +420,9 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * An ask that read the answer and could tell its session nothing of
  * it stands as it was (`lib/internal/session/took.ts`): the answer
  * is not taken, and `tell` is given the why their list says, since
- * what it answers still waits.
+ * what it answers still waits. So does an approval said with no
+ * screen of pi's that no node vouched the answer for
+ * (lib/guardian/approval-vouch.ts).
  */
 export function answerSteered(
 	steer: Steer,
@@ -425,6 +432,10 @@ export function answerSteered(
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
 	const { want, given, raised } = steer;
+	if (withSession(session, () => approvalUnvouched(steer))) {
+		tell(APPROVAL_UNVOUCHED, ANSWER_UNVOUCHED);
+		return false;
+	}
 	const took =
 		mayAnswerWant(steer) &&
 		want !== undefined &&

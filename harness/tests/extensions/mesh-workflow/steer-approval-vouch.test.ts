@@ -12,12 +12,12 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+import { answerSteered } from "../../../extensions/mesh-workflow/steer.ts";
+import { withSession } from "../../../lib/core/session/index.ts";
 import {
 	ANSWER_UNVOUCHED,
 	APPROVAL_UNVOUCHED,
-} from "../../../extensions/mesh-workflow/approval-vouch.ts";
-import { answerSteered } from "../../../extensions/mesh-workflow/steer.ts";
-import { withSession } from "../../../lib/core/session/index.ts";
+} from "../../../lib/guardian/approval-vouch.ts";
 import {
 	boundWithNoScreen,
 	forgetNoScreen,
@@ -26,8 +26,8 @@ import {
 	forgetWants,
 	type GivenAnswer,
 	sessionWants,
-	wantId,
 	type WantKind,
+	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
 

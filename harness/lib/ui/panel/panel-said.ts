@@ -10,22 +10,27 @@
  * want's id, as an answer given from a launcher does, and is taken as
  * if picked or typed at a screen.
  *
- * Only a prompt whose asker named its choices is said: a question
- * (extensions/ask-workflow). Its want says the question whole in its
- * own words too, so a reader that knows no panel shows what the
- * choices answer, as it does for a session with a screen. A gate names
- * no choices and is not said yet: saying one would offer its approval
- * to every reader of the want, and one that draws no panel would offer
- * it beside a title alone. Until an approval's choices reach only a
- * reader that drew what they approve, a gate with no screen answers as
- * cancelled, as it always has.
+ * A prompt whose asker named its choices is said by `promptSingle`: a
+ * question (extensions/ask-workflow). Its want says the question whole
+ * in its own words too, so a reader that knows no panel shows what the
+ * choices answer, as it does for a session with a screen.
+ *
+ * A gate names no choices, only the keys its panel takes, and
+ * `promptSingle` answers one as cancelled, as it always has. Its asker
+ * says it as an approval itself ({@link approvalSaid}), with the whole
+ * of what it asks in words: a reader that draws no panel shows those
+ * beside the choices, so nobody approves beside a title alone. Its
+ * choices are going ahead, as Enter on its panel does, and each of the
+ * gate's own actions by its key.
  *
  * An answer is taken only where it names the raising it answers
  * (wants.ts): with no screen the want is all its person was shown, so
  * one naming none could be an answer to a prompt said before this one.
+ * An approval's is taken only on its node's vouch besides
+ * (lib/guardian/approval-vouch.ts).
  *
- * Not said yet, so not answerable from away: a note beside a choice,
- * and Escape. A turn that stops, a session that ends or a caller that
+ * Not said yet, so not answerable from away: a note beside a choice
+ * or an action, and Escape. A turn that stops, a session that ends or a caller that
  * closes the prompt still brings it down answered as Escape would. A
  * prompt said beneath another of its kind is not read until that one
  * is answered, and the time its caller gives it runs from when it was
@@ -41,6 +46,7 @@ import {
 	type Wants,
 } from "../../internal/session/wants.ts";
 import { optionValue } from "../option-list.ts";
+import { ENTER_ACTION } from "../prompt/prompt-single.ts";
 import { HSCROLL_CONTENT_WIDTH, SCROLLBAR_GUTTER } from "../scroll-region.ts";
 import type { PromptResult, SinglePromptConfig } from "../types.ts";
 import { trackPanel } from "./panel-registry.ts";
@@ -80,6 +86,66 @@ export function promptSaid(
 	ask: WantAsk,
 	wants: Wants = sessionWants(),
 ): Promise<PromptResult | null> {
+	return said(ctx, config, wants, {
+		kind: "question",
+		ask,
+		asked: config.want?.asked,
+		picked: (given) => pickedOf(config, given),
+	});
+}
+
+/** The value going ahead is offered by, where a gate is said as an approval. */
+const APPROVE = "approve";
+
+/**
+ * Say a gate as the session's want, an approval with its panel whole:
+ * going ahead and each of the gate's own actions are its choices, and
+ * `whole` is what it asks in words, for a reader that draws no panel.
+ * It answers what an answer to that want picks, as Enter or that
+ * action's key would on its panel, or null once its turn stops, its
+ * session ends or its caller closes it.
+ */
+export function approvalSaid(
+	ctx: ExtensionContext,
+	config: SinglePromptConfig,
+	whole?: string,
+	wants: Wants = sessionWants(),
+): Promise<PromptResult | null> {
+	const actions = config.actions ?? [];
+	return said(ctx, config, wants, {
+		kind: "approval",
+		ask: {
+			choices: [
+				{ value: APPROVE, label: "Approve" },
+				...actions.map(({ key, label }) => ({ value: key, label })),
+			],
+		},
+		asked: whole,
+		picked: (given) => {
+			if (!("value" in given)) return undefined;
+			const key = given.value === APPROVE ? ENTER_ACTION : given.value;
+			return { type: "action", key };
+		},
+	});
+}
+
+/** What a prompt is said as: its kind, its choices, its words and what a pick answers. */
+interface Saying {
+	readonly kind: "question" | "approval";
+	readonly ask: WantAsk;
+	/** The whole of what it asks, in words. */
+	readonly asked: string | undefined;
+	/** What `given` answers the prompt's caller, if it answers anything. */
+	readonly picked: (given: GivenAnswer) => PromptResult | undefined;
+}
+
+/** Raise `config` as the want `saying` describes, with its panel whole. */
+function said(
+	ctx: ExtensionContext,
+	config: SinglePromptConfig,
+	wants: Wants,
+	saying: Saying,
+): Promise<PromptResult | null> {
 	const stop = AbortSignal.any(
 		[ctx.signal, config.closer?.signal].filter(
 			(signal): signal is AbortSignal => signal !== undefined,
@@ -100,18 +166,18 @@ export function promptSaid(
 		const forget = trackPanel(cancel);
 		stop.addEventListener("abort", cancel, { once: true });
 		lower = wants.raise(
-			"question",
+			saying.kind,
 			config.want?.said ?? config.title ?? UNTITLED_WANT,
 			new Date(),
 			{
-				...ask,
+				...saying.ask,
 				panel,
 				take: (given) => {
-					const result = pickedOf(config, given);
+					const result = saying.picked(given);
 					if (result) settle(result);
 				},
 			},
-			config.want?.asked,
+			saying.asked,
 		);
 		config.closer?.shown?.();
 	});
