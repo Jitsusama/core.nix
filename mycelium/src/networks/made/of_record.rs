@@ -8,9 +8,8 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::super::Aside;
-use super::super::aside::Held;
-use super::{Cell, Is, MACHINES, bare, builder_cell, receptor_cell};
+use super::super::Builds;
+use super::{Cell, Is, MACHINES, bare, machine_cell, receptor_cell};
 
 /// The kinds of record that each make a cell of themselves alone.
 #[derive(Clone, Copy)]
@@ -36,17 +35,29 @@ impl RecordOf {
     }
 }
 
-/// A machine record as a cell, with how many sessions it holds by name.
-pub(super) fn machine_cell(machine: &Value, held: &HashMap<&str, Held>) -> Cell {
-    let name = machine["name"].as_str().unwrap_or_default().to_owned();
-    let held = held.get(name.as_str()).copied().unwrap_or_default();
-    Cell {
-        title: machine["model_name"].as_str().map(str::to_owned),
-        state: machine["state"].as_str().map(str::to_owned),
-        busy: machine["room"]["pressure"]["cpu"].as_f64(),
-        runs: Some(held.runs),
-        aside: Aside::of_machine(held.unreachable),
+/// A builder record as a cell, or none for one without a name.
+pub(super) fn builder_cell(builder: &Value) -> Option<Cell> {
+    let name = builder["name"].as_str().filter(|name| !name.is_empty())?;
+    let words = |field: &str| -> Vec<String> {
+        builder[field]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect()
+    };
+    Some(Cell {
+        title: Some("builder".to_owned()),
+        state: builder["state"].as_str().map(str::to_owned),
+        builds: Some(Box::new(Builds {
+            systems: words("systems"),
+            jobs: builder["jobs"].as_u64().unwrap_or_default(),
+            lines: words("lines"),
+            lent: builder["lent"].as_bool().unwrap_or_default(),
+            said: builder["said"].as_str().map(str::to_owned),
+        })),
         networks: vec![MACHINES.to_owned()],
-        ..bare(name, Is::Machine)
-    }
+        ..bare(name.to_owned(), Is::Builder)
+    })
 }

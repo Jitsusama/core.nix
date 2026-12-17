@@ -11,10 +11,10 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::aside;
+use super::aside::{self, Held};
 use super::woven::{self, Woven};
 use super::{
-    Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share, Subjects, Tree,
+    Aside, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share, Subjects, Tree,
     Usage, kept,
 };
 use crate::receptor;
@@ -40,7 +40,7 @@ pub use said::LIVE;
 pub use titled::TitleBy;
 
 use led::led;
-use of_record::machine_cell;
+use of_record::builder_cell;
 use titled::{reckoned, shared_title, titled_by_quests, titled_by_repos, titled_by_teams};
 
 impl Mycelium {
@@ -552,33 +552,6 @@ fn kept_for(id: u64) -> &'static kept::Kept {
 /// What the networks read of a builder's record.
 const BUILDER_FIELDS: [&str; 7] = ["name", "state", "systems", "jobs", "lines", "lent", "said"];
 
-/// A builder record as a cell, or none for one without a name.
-fn builder_cell(builder: &Value) -> Option<Cell> {
-    let name = builder["name"].as_str().filter(|name| !name.is_empty())?;
-    let words = |field: &str| -> Vec<String> {
-        builder[field]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect()
-    };
-    Some(Cell {
-        title: Some("builder".to_owned()),
-        state: builder["state"].as_str().map(str::to_owned),
-        builds: Some(Box::new(Builds {
-            systems: words("systems"),
-            jobs: builder["jobs"].as_u64().unwrap_or_default(),
-            lines: words("lines"),
-            lent: builder["lent"].as_bool().unwrap_or_default(),
-            said: builder["said"].as_str().map(str::to_owned),
-        })),
-        networks: vec![MACHINES.to_owned()],
-        ..bare(name.to_owned(), Is::Builder)
-    })
-}
-
 /// What a node's sessions make, read one by one: their cells, the titles
 /// of the quests they work on, the addresses orchestrators were renamed
 /// from, and what the cells drawn say they did.
@@ -621,6 +594,21 @@ impl Sessions {
         }
         self.events.extend(made.events);
         self.cells.extend(made.cell);
+    }
+}
+
+/// A machine record as a cell, with how many sessions it holds by name.
+fn machine_cell(machine: &Value, held: &HashMap<&str, Held>) -> Cell {
+    let name = machine["name"].as_str().unwrap_or_default().to_owned();
+    let held = held.get(name.as_str()).copied().unwrap_or_default();
+    Cell {
+        title: machine["model_name"].as_str().map(str::to_owned),
+        state: machine["state"].as_str().map(str::to_owned),
+        busy: machine["room"]["pressure"]["cpu"].as_f64(),
+        runs: Some(held.runs),
+        aside: Aside::of_machine(held.unreachable),
+        networks: vec![MACHINES.to_owned()],
+        ..bare(name, Is::Machine)
     }
 }
 
