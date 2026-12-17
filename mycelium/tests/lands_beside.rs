@@ -46,6 +46,11 @@
 //! namespace and a control-group namespace of its own as well, its
 //! `/proc` its own: each node reads there what it would on a machine
 //! nothing stands above, and judges every asker as it does anywhere.
+//! A node starts what it holds through its account's login shell,
+//! whose profile is the machine's to write and may set the path
+//! afresh, as one does that no login ran before: each worker's login
+//! shell is one of the case's own that reads no profile, so a start
+//! finds the programs in its home's `bin` whatever that profile does.
 //! And a leaving node files its session's handover under its host's
 //! own name, so the leaving worker, skiff in these words, goes by
 //! the name of the host the test runs on; the landing one is tern.
@@ -264,7 +269,8 @@ impl Worker {
     /// A worker's node started in `home` under the name `machine`
     /// with `args`, kestrel kept as the machine that made it,
     /// declaring `more` beside what every worker does, the programs
-    /// in its home's `bin` found first.
+    /// in its home's `bin` found first, by what it starts as well:
+    /// its login shell reads no profile.
     fn started(home: &Path, machine: &str, args: &[&str], more: &Value) -> Self {
         fs::DirBuilder::new()
             .recursive(true)
@@ -287,6 +293,8 @@ impl Worker {
         let first = [home.join("bin")]
             .into_iter()
             .chain(std::env::split_paths(&rest));
+        let shell = home.join("login-shell");
+        program(&shell, "#!/bin/sh\nshift\nexec /bin/sh -c \"$@\"\n");
         let mut node = mycelium(home, &[&["node", "--machine", machine][..], args].concat());
         // Nothing of a session the tests run under: the logs pi keeps
         // are looked for under this home.
@@ -294,6 +302,7 @@ impl Worker {
             .env_remove("PI_SESSION_ID")
             .env_remove("PI_SANDBOX")
             .env("PATH", std::env::join_paths(first).expect("a search path"))
+            .env("SHELL", shell)
             .current_dir(home)
             .stderr(Stdio::piped());
         let mut node = Running(node.spawn().expect("the node starts"));
@@ -635,6 +644,14 @@ fn lands(linked: &Linked) -> (u32, String) {
     assert_eq!(
         *fence, "strict",
         "strict on a machine of one account: {arrived:?}"
+    );
+    // For that cause and no other: tern's node took the asker for
+    // its link's end, so it weighed the fence the start declared.
+    let weighed = "which isn't kept, as this machine's agent fence may open something of the \
+                   person's, so it is taken as a strictly fenced agent's";
+    linked.holds(
+        tern.log.says(weighed),
+        "tern's node says why the arrival's fence is strict",
     );
     assert!(
         prompt.starts_with("[Automated message, no human input: pi-carry carried this session")
