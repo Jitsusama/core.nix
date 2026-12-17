@@ -18633,7 +18633,6 @@ impl<S: Store> Shared<S> {
         // agent runs, so it is judged in the session's fence and in the
         // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
-        let system = there.as_ref().and_then(|machine| machine.system.as_deref());
         let look = |kind| ground::refused_there(to, there.as_ref(), kind);
         let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
         let refused = look(kind).or_else(|| {
@@ -18657,10 +18656,10 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // Every carry a node makes is an agent's or its own to ease, never
-        // the person's, so a strict session goes only within this machine's
-        // system, judged again here whatever a look saw.
-        if let Some(why) = ground::alike(kind, (this, Some(facts::SYSTEM)), (to, system)) {
+        // A strict session goes nowhere a system can't be told, and to another
+        // system's fence only as this node eases itself, whatever a look saw.
+        let eases = matches!(for_whom, ForWhom::Itself);
+        if let Some(why) = ground::between(kind, eases, this, (to, there.as_ref())) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
@@ -38303,14 +38302,13 @@ esac
             .expect("what it said is kept");
     }
 
-    /// Why HARBOR, strictly fenced on skiff, isn't carried to a Mac.
+    /// Why HARBOR, strictly fenced on skiff, doesn't carry itself to a Mac.
     const ACROSS: &str = "HARBOR isn't carried to tern: tern runs macos, whose strict fence reads \
-                          and writes other than linux's, so only the person carries a strict \
-                          session there";
+                          and writes other than linux's: ask this session's starter, or else \
+                          the person, to start the work there";
 
-    // Our council, round 1 of #393 (2026-11-23): easing alone kept a
-    // strict session on its system, so a session could carry itself
-    // across by asking.
+    // A session that read a stranger's text may choose itself no fence
+    // that reads more, so its own ask takes it to no other system.
     #[tokio::test]
     async fn an_ordered_carry_takes_a_strict_session_only_within_its_system() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38344,7 +38342,7 @@ esac
                  carries a strict session there"
                     .to_owned()
             ),
-            "a node too old to say is taken as another system's"
+            "a node too old to say its system can't be judged"
         );
         assert_eq!(
             held_in(&inboxes(&socket).join("HARBOR")),
