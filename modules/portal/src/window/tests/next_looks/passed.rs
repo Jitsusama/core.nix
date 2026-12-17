@@ -145,6 +145,25 @@ fn a_cell_passed_is_a_stop_again_once_it_asks_something_else() {
     );
 }
 
+// A look is listed until the node next says what its session
+// wants, which may be after its cell has come to rest: a cell that
+// needs him no more was counted in nothing, and is counted out of
+// nothing.
+#[test]
+fn a_cell_at_rest_whose_look_is_listed_still_takes_nothing_from_the_count() {
+    let (mut opened, _) = before_the_mirror_says();
+    let seen = json!([{"value": "seen"}]);
+    let there = points_at("s2", "file", "/work/notes/changed.md", &seen);
+    waited(&mut opened, &[there]);
+    assert_eq!(counted(&opened), "", "a cell that asks nothing was counted");
+    let mut mirror = says("MIRROR", "The Mirror Builds", "quiet");
+    mirror["id"] = json!("s2");
+    let nearby = says("NEARBY", "Lanes Are Woven", "needs-you");
+    node_says(&mut opened, &[mirror, nearby]);
+    let rests = "a cell at rest took one from the count";
+    assert_eq!(counted(&opened), "W 1", "{rests}");
+}
+
 #[test]
 fn the_line_counts_a_cell_he_is_in_that_wants_only_a_look_as_any_he_is_in() {
     let (mut opened, pressed) = before_the_mirror_says();
