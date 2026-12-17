@@ -133,6 +133,12 @@ const LEAST_FREE: &str = "SUMMARIZER_LEAST_FREE";
 /// setting (modules/call-transcripts), given to both programs too.
 const IDLE_COUNTED: &str = "SUMMARIZER_IDLE_COUNTED";
 
+/// What names, in MiB, what the memory free and the machine's
+/// inactive file cache must come to before a room's making begins,
+/// the most its load is taken to draw: the machine's one setting
+/// (modules/call-transcripts), given to both programs too.
+const LOAD_COVERED: &str = "SUMMARIZER_LOAD_COVERED";
+
 /// The memory a model loads into, so a case can stand in for the kernel.
 pub trait Memory {
     /// The memory no program or cache holds, in bytes.
@@ -146,6 +152,15 @@ pub trait Memory {
     /// share; or why what it names isn't read (ask.rs says what the
     /// share was measured on).
     fn idle_counted(&mut self) -> Result<u64, String>;
+    /// What the memory free and the machine's inactive file cache
+    /// must come to before a room's making begins here, in bytes,
+    /// none where the machine names none; or why what it names isn't
+    /// read (ask.rs says what the figure is and what it was read on).
+    fn load_covered(&mut self) -> Result<u64, String>;
+    /// The file cache in the whole machine that the kernel ranks
+    /// inactive, floors or none, in bytes: one line of the tree's own
+    /// root, and no measure of what an ask frees.
+    fn machine_inactive(&mut self) -> Result<u64, String>;
     /// The memory a new program could have, in bytes, idle cache it
     /// would have to give up first among it.
     fn available(&mut self) -> Result<u64, String>;
@@ -364,6 +379,46 @@ pub struct Kernel {
     /// The hundredths of the idle cache a making is counted on to
     /// free, or why what the machine names for it isn't read.
     counted: Result<u64, String>,
+    /// What a making's load must be covered by before it begins, or
+    /// why what the machine names for it isn't read.
+    covered: Result<u64, String>,
+    /// The root of the tree of groups, whose count of inactive file
+    /// cache is the whole machine's.
+    tree: PathBuf,
+}
+
+/// What the memory free and the machine's inactive file cache must
+/// come to before a room's making begins, in bytes, as this process
+/// is told it.
+pub(crate) fn load_covered_here() -> Result<u64, String> {
+    match std::env::var(LOAD_COVERED) {
+        Ok(said) => load_covered_said(Some(&said)),
+        Err(std::env::VarError::NotPresent) => load_covered_said(None),
+        Err(why) => Err(format!("{LOAD_COVERED} isn't read: {why}")),
+    }
+}
+
+/// What a making's load must be covered by where the machine says it
+/// as `said`, a count of MiB, in bytes: none where it says nothing,
+/// as on a machine with no such setting, and no figure where what it
+/// says is no count, so that no making begins on a figure nobody set.
+fn load_covered_said(said: Option<&str>) -> Result<u64, String> {
+    let Some(said) = said else {
+        return Ok(0);
+    };
+    said.trim()
+        .parse::<u64>()
+        .map(|mib| mib.saturating_mul(1 << 20))
+        .map_err(|_| format!("{LOAD_COVERED} says {said:?}, no count of MiB"))
+}
+
+/// The file cache the kernel ranks inactive in the group in `folder`
+/// and all inside it, in bytes, as its `memory.stat` says it on one
+/// line: at the root of the tree, the whole machine's.
+pub(crate) fn inactive_in(folder: &Path) -> Result<u64, String> {
+    let stat = folder.join("memory.stat");
+    counted(&said_by(&stat)?, "inactive_file ")
+        .ok_or_else(|| format!("{} doesn't say its inactive file cache", stat.display()))
 }
 
 /// The hundredths of the idle cache a room's making is counted on to
@@ -485,6 +540,7 @@ impl Kernel {
         Self {
             least: least_free_here(),
             counted: idle_counted_here(),
+            covered: load_covered_here(),
             ..Self::run_under(
                 fs::read_to_string("/proc/self/cgroup")
                     .map_err(|why| format!("reading /proc/self/cgroup: {why}")),
@@ -494,7 +550,8 @@ impl Kernel {
 
     /// The kernel as a process finds it whose `/proc/PID/cgroup` says
     /// `cgroup`, or why that wasn't read, a room's making beginning
-    /// with any memory free and counted on to free all the idle cache.
+    /// with any memory free, counted on to free all the idle cache
+    /// and its load held to no cover.
     fn run_under(cgroup: Result<String, String>) -> Self {
         let found = cgroup.and_then(|cgroup| {
             users_group(&cgroup)
@@ -516,6 +573,8 @@ impl Kernel {
             lists: Lists::here(),
             least: Ok(0),
             counted: Ok(100),
+            covered: Ok(0),
+            tree: PathBuf::from(GROUPS),
         }
     }
 
@@ -576,6 +635,14 @@ impl Memory for Kernel {
 
     fn idle_counted(&mut self) -> Result<u64, String> {
         self.counted.clone()
+    }
+
+    fn load_covered(&mut self) -> Result<u64, String> {
+        self.covered.clone()
+    }
+
+    fn machine_inactive(&mut self) -> Result<u64, String> {
+        inactive_in(&self.tree)
     }
 
     fn available(&mut self) -> Result<u64, String> {
@@ -861,6 +928,13 @@ pub mod stand_in {
         /// free, all of it unless a case names fewer, or why what the
         /// machine names for it can't be read.
         pub counted: Result<u64, String>,
+        /// What a making's load must be covered by, none unless a
+        /// case names a figure, or why what the machine names for it
+        /// can't be read.
+        pub covered: Result<u64, String>,
+        /// The file cache the whole machine ranks inactive, or why it
+        /// can't be read.
+        pub inactive: Result<u64, String>,
         /// The idle cache [`GROUP`] says it holds above the floors.
         pub idle: u64,
         /// The cache [`GROUP`] gives when asked, all it says is idle
@@ -921,6 +995,8 @@ pub mod stand_in {
                 least: 0,
                 unread_least: None,
                 counted: Ok(100),
+                covered: Ok(0),
+                inactive: Ok(0),
                 idle,
                 gives: idle,
                 others: Vec::new(),
@@ -966,6 +1042,14 @@ pub mod stand_in {
 
         fn idle_counted(&mut self) -> Result<u64, String> {
             self.counted.clone()
+        }
+
+        fn load_covered(&mut self) -> Result<u64, String> {
+            self.covered.clone()
+        }
+
+        fn machine_inactive(&mut self) -> Result<u64, String> {
+            self.inactive.clone()
         }
 
         fn available(&mut self) -> Result<u64, String> {
@@ -1502,6 +1586,8 @@ mod tests {
             lists: Lists::Generations,
             least: Ok(0),
             counted: Ok(100),
+            covered: Ok(0),
+            tree: dir.to_owned(),
         }
     }
 
@@ -1601,6 +1687,59 @@ mod tests {
         assert_eq!(kernel.idle_counted(), Ok(100));
         kernel.counted = idle_counted_said(Some("80"));
         assert_eq!(kernel.idle_counted(), Ok(80));
+    }
+
+    #[test]
+    fn what_a_load_must_be_covered_by_is_the_machines_count_of_mib_or_none() {
+        assert_eq!(
+            load_covered_said(None),
+            Ok(0),
+            "a machine that names none held a making back"
+        );
+        assert_eq!(load_covered_said(Some("8282")), Ok(8282 * MIB));
+        assert_eq!(load_covered_said(Some(" 0\n")), Ok(0));
+        assert_eq!(
+            load_covered_said(Some("8G")),
+            Err("SUMMARIZER_LOAD_COVERED says \"8G\", no count of MiB".to_owned()),
+            "a figure that reads as no count was taken for one, or for none"
+        );
+        assert_eq!(
+            load_covered_said(Some(&u64::MAX.to_string())),
+            Ok(u64::MAX),
+            "a count past what bytes can say wrapped to a small one"
+        );
+        let mut kernel = kernel_in(tempfile::tempdir().unwrap().path());
+        assert_eq!(kernel.load_covered(), Ok(0));
+        kernel.covered = load_covered_said(Some("8282"));
+        assert_eq!(kernel.load_covered(), Ok(8282 * MIB));
+    }
+
+    #[test]
+    fn the_machines_inactive_file_cache_is_one_line_of_the_trees_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut kernel = kernel_in(dir.path());
+        // The user's own group says another figure, which isn't read.
+        idle_at(&dir.path().join("group"), 7);
+        fs::write(
+            dir.path().join("memory.stat"),
+            "anon 5\nfile 900\ninactive_anon 3\nactive_file 600\ninactive_file 300\n\
+             file_mapped 250\n",
+        )
+        .unwrap();
+        assert_eq!(
+            kernel.machine_inactive(),
+            Ok(300),
+            "the root's inactive file cache was read from another line or group, or \
+             less what is mapped, which isn't the figure the cover was read on"
+        );
+        fs::write(dir.path().join("memory.stat"), "file 900\n").unwrap();
+        assert_eq!(
+            kernel.machine_inactive(),
+            Err(format!(
+                "{} doesn't say its inactive file cache",
+                dir.path().join("memory.stat").display()
+            ))
+        );
     }
 
     #[test]
@@ -1972,6 +2111,8 @@ mod tests {
             lists: Lists::Generations,
             least: Ok(0),
             counted: Ok(100),
+            covered: Ok(0),
+            tree: PathBuf::from(GROUPS),
         };
         assert_eq!(
             kernel.idle(),
