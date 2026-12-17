@@ -123,12 +123,15 @@ fn a_marker_that_names_its_boot_is_judged_by_the_token_whatever_its_time() {
 const STARVED: &str = "DISK_GUARD_TEST_PARKED_OUT_OF_OPEN_FILES";
 
 // A marker that a fault of the moment keeps from being opened says
-// nothing of itself, so it holds and is counted, as the harness leaves
-// one untold. Judged by its time, as one that names no boot is, a
+// nothing of itself, so it holds and is counted, as the harness's
+// reading of its boot leaves one untold: whatever boot it names, and
+// whether this boot's token is read, unread or, as on a Mac, not
+// asked for. Judged by its time, as one that names no boot is, a
 // clock stepped forward let go a park of this boot for as long as the
-// guard was out of open files. The case runs again in a process that
-// leaves itself one open file more, which the folder's listing takes,
-// so the marker's own open fails as it does for a guard out of them.
+// fault lasted. Its week still ends one, by its file's time. The case
+// runs again in a process that leaves itself one open file more,
+// which the folder's listing takes, so each marker's own open fails
+// as it does for a guard out of them.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
@@ -141,17 +144,26 @@ fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
-    let named = parked.join("s-this.json");
-    file(&named, r#"{"boot":"boot-a"}"#);
-    written_ago(&named, 3600.0);
-    // A boot the clock dates a day after the marker, as one stepped
+    let named = [("s-this", "boot-a", 3600.0), ("s-other", "boot-b", 3600.0)];
+    for (name, boot, ago) in [named[0], named[1], ("s-old", "boot-a", 8.0 * DAY)] {
+        let path = parked.join(format!("{name}.json"));
+        file(&path, &format!(r#"{{"boot":"{boot}"}}"#));
+        written_ago(&path, ago);
+    }
+    // A boot the clock dates a day after the markers, as one stepped
     // forward dates it.
-    let (at, this) = (now(), Token::Read("boot-a".to_owned()));
-    let read = || {
+    let at = now();
+    let tokens = [
+        Token::Read("boot-a".to_owned()),
+        Token::Unread,
+        Token::Unasked,
+    ];
+    let read = |token: &Token| {
         let clock = (at + DAY, at);
-        disk_guard::parks::read(&parked, &quests, clock, &this, &Awake::default())
+        let found = disk_guard::parks::read(&parked, &quests, clock, token, &Awake::default());
+        (found.sessions, found.untold)
     };
-    let whole = read();
+    let whole = tokens.each_ref().map(read);
     let lowest = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
     let mut kept = libc::rlimit {
         rlim_cur: 0,
@@ -174,7 +186,7 @@ fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
             0,
             "lowered"
         );
-        let starved = read();
+        let starved = tokens.each_ref().map(read);
         assert_eq!(
             libc::setrlimit(libc::RLIMIT_NOFILE, &raw const kept),
             0,
@@ -182,16 +194,21 @@ fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
         );
         starved
     };
+    let (this, other) = (parked.join("s-this.json"), parked.join("s-other.json"));
+    let both = (set(&["s-this", "s-other"]), vec![other, this]);
     assert_eq!(
-        (whole.sessions, whole.untold),
-        (set(&["s-this"]), vec![]),
-        "a marker that names this boot, read whole, didn't hold or was counted"
+        whole,
+        [(set(&["s-this"]), vec![]), both.clone(), (set(&[]), vec![])],
+        "read whole under a boot the clock stepped past, with this boot's token read, \
+         unread and unasked: the markers weren't held by the token, held unjudged, \
+         and let go by their time"
     );
     assert_eq!(
-        (starved.sessions, starved.untold),
-        (set(&["s-this"]), vec![named]),
-        "a marker of this boot that no file could be opened for, dated before a \
-         boot the clock stepped past, was let go; or it wasn't counted"
+        starved,
+        [both.clone(), both.clone(), both],
+        "markers no file could be opened for, dated before a boot the clock stepped \
+         past, weren't each held and counted whatever the token; or one past its week \
+         was; or the case's process had a file to open one with"
     );
 }
 

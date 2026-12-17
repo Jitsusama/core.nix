@@ -195,7 +195,8 @@ pub fn read(
         // what a guard that read none kept, and is counted. One that a
         // fault of the moment kept from being opened says nothing of
         // itself, a boot it names least of all, so it holds whatever
-        // its time, as the harness leaves one untold.
+        // its time, as the harness's reading of its boot leaves one
+        // untold. Its week has ended it above, by its file's time.
         let said = says(&path);
         let unopened = said.is_err();
         let said = said.ok().flatten();
@@ -245,17 +246,34 @@ pub fn read(
     found
 }
 
+/// A marker a fault of the moment kept from being opened or read.
+#[derive(Debug, PartialEq)]
+struct Unopened;
+
 /// What the marker at `path` says, where it's a file of no more than
 /// `READ` bytes holding JSON, so one swapped for a link or a pipe, or
-/// grown, since it was listed is read as neither. An error is a fault
-/// of the moment that kept it from being opened or read, which says
-/// nothing of the file: this process out of open files, say. Read as a
-/// marker that names no boot, it was judged by its time, and a clock
-/// stepped forward then let go a park of this boot for as long as the
-/// fault lasted.
-fn says(path: &Path) -> Result<Option<serde_json::Value>, Error> {
-    // The faults the harness reads as of the moment (its
-    // `isPassingFault`), so the two judge one marker alike.
+/// grown, since it was listed is read as neither. `Unopened` is a
+/// fault of the moment (`passing`), which says nothing of the file:
+/// this process out of open files, say. Read as a marker that names
+/// no boot, it was judged by its time, and a clock stepped forward
+/// then let go a park of this boot for as long as the fault lasted.
+fn says(path: &Path) -> Result<Option<serde_json::Value>, Unopened> {
+    match small(path, READ) {
+        Ok(text) => Ok(serde_json::from_slice(&text).ok()),
+        Err(error) if passing(&error) => Err(Unopened),
+        // One that can't be opened or read for what it is says
+        // nothing, which its caller counts: it holds by its name alone.
+        Err(_) => Ok(None),
+    }
+}
+
+/// Whether a failure is a fault of the moment, which says nothing of
+/// the file it met: one of the six the harness's reading of a marker's
+/// boot takes so (`isPassingFault`, in
+/// `harness/lib/internal/files/errno.ts`), so the two judge one
+/// marker's boot alike. One more, as a marker gone since it was listed,
+/// held a session that had woken.
+fn passing(error: &Error) -> bool {
     const PASSING: [i32; 6] = [
         libc::EMFILE,
         libc::ENFILE,
@@ -264,15 +282,7 @@ fn says(path: &Path) -> Result<Option<serde_json::Value>, Error> {
         libc::EINTR,
         libc::ENOMEM,
     ];
-    match small(path, READ) {
-        Ok(text) => Ok(serde_json::from_slice(&text).ok()),
-        Err(error) if (error.raw_os_error()).is_some_and(|fault| PASSING.contains(&fault)) => {
-            Err(error)
-        }
-        // One that can't be opened or read for what it is says
-        // nothing, which its caller counts: it holds by its name alone.
-        Err(_) => Ok(None),
-    }
+    (error.raw_os_error()).is_some_and(|fault| PASSING.contains(&fault))
 }
 
 /// What the file at `path` holds, where it's a file of no more than
@@ -380,10 +390,37 @@ impl Lingering {
 
 #[cfg(test)]
 mod tests {
-    use super::says;
+    use super::{passing, says};
     use std::ffi::CString;
+    use std::io::{Error, ErrorKind};
     use std::os::unix::ffi::OsStrExt;
     use std::time::Duration;
+
+    // The faults of the moment are the harness's six and no other. One
+    // fewer judged by its time a marker the harness leaves untold; one
+    // more, as a marker gone or one the guard may not read, held for
+    // a fault that says what the file is.
+    #[test]
+    fn a_fault_of_the_moment_is_one_of_the_harness_s_six_and_no_other() {
+        let of = |fault: i32| passing(&Error::from_raw_os_error(fault));
+        let passes = [
+            libc::EMFILE,
+            libc::ENFILE,
+            libc::EAGAIN,
+            libc::EBUSY,
+            libc::EINTR,
+            libc::ENOMEM,
+        ]
+        .map(of);
+        let stays = [libc::ENOENT, libc::EACCES, libc::ELOOP, libc::EIO].map(of);
+        let unnumbered = passing(&ErrorKind::InvalidData.into());
+        assert_eq!(
+            (passes, stays, unnumbered),
+            ([true; 6], [false; 4], false),
+            "one of the six faults of the moment wasn't read as one; or a marker gone, \
+             refused, behind a link or unreadable was; or a failure of no number was"
+        );
+    }
 
     // `read` passes over a link and a pipe before it opens one, so what
     // `says` refuses is one swapped in between the two: a link to a whole
