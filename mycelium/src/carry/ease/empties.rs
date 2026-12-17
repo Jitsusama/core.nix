@@ -21,7 +21,7 @@
 //! the machine.
 //!
 //! Where a machine eases itself, a session stays that the person
-//! wrote in or may be watching, or that orchestrates. None of that
+//! wrote in or may be watching. Neither
 //! keeps one here, since a machine can't stop around them: what the
 //! look knows of each is said beside a session that would go, for
 //! the program to order by. What a carry would break still keeps
@@ -216,7 +216,6 @@ fn said(
                     "session": id, "address": who, "would_carry_to": to,
                     "driven": cell.driven, "spoken_at": spoken_at(cell, now),
                     "joined": cell.session.joined, "on_screen": cell.on_screen,
-                    "orchestrates": cell.orchestrates,
                 }),
                 Err(why) => {
                     let mut row = json!({"session": id, "address": who, "stays": why});
@@ -357,8 +356,8 @@ fn goes_to(
     (takers, aside): (&[Machine], Option<&str>),
     now: Timestamp,
 ) -> Result<String, String> {
-    // Asked as one the person neither wrote in nor watches, which
-    // orchestrates nobody, so that only what a carry would break keeps
+    // Asked as one the person neither wrote in nor watches,
+    // so that only what a carry would break keeps
     // it; what it is in truth is said beside it. One that sleeps in a
     // holder's keeping is asked as it is where its screen can't be
     // told: its holder may have let it wake, and a carry of one waking
@@ -367,7 +366,6 @@ fn goes_to(
     let asked = Cell {
         on_screen: (!held || cell.on_screen.is_some()).then_some(false),
         driven: Some(false),
-        orchestrates: Some(false),
         ..cell.clone()
     };
     let who = &cell.session.address;

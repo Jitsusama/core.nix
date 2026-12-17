@@ -79,9 +79,7 @@ fn lines(looks: &[(&[Machine], i64)]) -> Vec<Value> {
         queued: &BTreeSet::new(),
         unparked: &BTreeSet::new(),
         sizes: &BTreeMap::new(),
-        orchestrators: Some(&BTreeSet::new()),
         boot: None,
-        began: None,
     };
     let cells = cells("skiff", &looked);
     let mut easing = Easing::after(&[], Vec::new(), ease::DAILY);

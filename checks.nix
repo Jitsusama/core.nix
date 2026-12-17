@@ -404,7 +404,8 @@ let
   };
   vmTests = vmTestsOn vmHostPkgs;
 
-  # Checks for Linux alone, which a Mac neither builds nor evaluates.
+  # Checks for Linux alone. A Mac builds none of them, but its Nix evaluates
+  # them when changed-checks compares the system with the most checks.
   onLinux = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux");
   # Checks for a Mac alone, as what runs macOS's own tools through macosTools.
   onMacos = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-darwin");
