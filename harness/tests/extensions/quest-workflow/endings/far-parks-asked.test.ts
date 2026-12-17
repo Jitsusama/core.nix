@@ -180,7 +180,7 @@ describe("a call that seals a hypha", () => {
 		// A session stays on the hypha it extends, so the two made after
 		// are read from the root, in the order of their ids.
 		const [first = "", second = ""] = readdirSync(join(tmpRoot, "quests"))
-			.filter((name) => name.startsWith("QEST-") && name !== before)
+			.filter((name) => name.startsWith("HYPH-") && name !== before)
 			.sort();
 		expect(second, "two were made beside the sealed one").not.toBe("");
 
