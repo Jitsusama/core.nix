@@ -79,7 +79,7 @@ import {
 import { toldLedgerTools } from "../../lib/ledger/index.ts";
 import { builtFromAt } from "../../lib/mesh/built-from.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
-import { barPlacesHere, registerBar } from "./bar.ts";
+import { registerSpendRead } from "./bar.ts";
 import { boundFolder, RESOURCES_FOLDER } from "./bound.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
@@ -92,7 +92,6 @@ import {
 	registerKeeper,
 	stampedPass,
 } from "./keeper.ts";
-import { answerQuestSpent } from "./quest-spent.ts";
 import {
 	formatBill,
 	formatElsewhere,
@@ -409,14 +408,10 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		return readerOpening;
 	};
 
-	// What a session's own reading asks at a landing (quest-spent.ts):
-	// answered from the read-only connection alone, so a landing opens
-	// no store and indexes nothing.
-	answerQuestSpent(pi.events, readOnly);
-
-	// What a quest spent against what of it is live, read as each run
-	// ends and told once a bar to its sessions and its web (bar.ts).
-	registerBar(pi, barPlacesHere(pi, readOnly));
+	// What a session's own reading asks at a landing (quest-spent.ts)
+	// and the bar told once to a session and its web (bar.ts): both
+	// from the read-only connection alone, so neither opens a store.
+	registerSpendRead(pi, readOnly);
 
 	pi.on("message_end", async (event) => {
 		observeTurn(assistantCost(event.message));

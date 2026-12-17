@@ -47,7 +47,7 @@ import {
 	registerStandingContext,
 	type StandingContextWording,
 } from "../../lib/prompt/index.ts";
-import { questSpentSince } from "./quest-spent.ts";
+import { answerQuestSpent, questSpentSince } from "./quest-spent.ts";
 
 /** The least time between two readings of one quest in a process. */
 export const CHECK_EVERY_MS = 30 * 60_000;
@@ -127,7 +127,7 @@ export async function barRead(
  * Where this machine keeps and reads a quest's bar, asking the ledger
  * `ledger` opens and the changes' host through `pi`.
  */
-export function barPlacesHere(
+function barPlacesHere(
 	pi: Pick<ExtensionAPI, "exec">,
 	ledger: () => Promise<LedgerReader>,
 ): BarPlaces {
@@ -187,4 +187,18 @@ export function registerBar(pi: ExtensionAPI, places: BarPlaces): void {
 		// reading, never the run.
 		read(sessionOf(ctx)).catch(() => undefined);
 	});
+}
+
+/**
+ * Wire what is read of a hypha's spend on this machine from the
+ * ledger `ledger` opens: the answer to a session's own reading at a
+ * landing, and the bar. Both read through that one connection, so
+ * neither opens a store or indexes anything.
+ */
+export function registerSpendRead(
+	pi: ExtensionAPI,
+	ledger: () => Promise<LedgerReader>,
+): void {
+	answerQuestSpent(pi.events, ledger);
+	registerBar(pi, barPlacesHere(pi, ledger));
 }
