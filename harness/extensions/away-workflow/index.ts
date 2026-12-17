@@ -887,17 +887,17 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		// Left where it ended: a run sent back may be one they stopped.
-		if (whole && fromOutside)
-			return stops.away(ran, (answers) => keepGoing(ran, answers, true));
+		// A whole reply judges its run: back first at their own stop, else left.
+		if (whole && !fromOutside) backHere(ctx, "stopped the run");
+		if (whole && !isAway()) return stops.here(ctx, ran, true);
+		if (whole) return stops.away(ran, (told) => keepGoing(ran, told, true));
 		const answers = here.passed(undefined, ran, settledAborted(event));
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.
 			if (fromOutside) return;
-			// Escape is the person, here: back, and a whole reply is judged.
+			// Escape is the person, here, saying stop.
 			backHere(ctx, "stopped the run");
-			if (whole) stops.here(ctx, ran, true);
 			return;
 		}
 		const finished = answerJobWait(ctx, ran);
