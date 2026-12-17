@@ -6,9 +6,16 @@
 //! its machine is in reach, takes nothing, and before this its
 //! answer was kept without end, off his list, he believing it given
 //! (DM2UB0, 2026-12-17). Such an answer is let go once the listing
-//! has read so for `ENDED_FOR_MS` without a break, as any answer let
-//! go is (`let_go.rs`): its ask stands again saying when he answered
-//! and why.
+//! has read so for `ENDED_FOR_MS` without a break. Nobody is left to
+//! ask what it answered, so the thing he answered goes with it, and
+//! a record of the answer stands in its place saying when he
+//! answered and why (`ungiven.rs`): an ask standing again would ask
+//! him anew for a session nobody will hear from (DM2UB0,
+//! 2026-12-17). What that session asked beside it, which he never
+//! answered, stands on as an ask, as any ask of an ended session
+//! does. The record is written before the ask goes; where it can't
+//! be, the ask stands again saying so, as any answer let go does
+//! (`let_go.rs`), so his answer never goes with nothing to say it.
 //!
 //! An end not chosen is a session carried, signalled or beginning
 //! again, which says it will be back: it is not read as ended while
@@ -20,7 +27,9 @@
 
 use std::collections::HashMap;
 
-use super::{Kept, LastWord};
+use serde_json::Value;
+
+use super::{Kept, LastWord, Stood, next_first, same};
 
 /// Why an answer is let go where its session ended, as its row says
 /// it to him.
@@ -87,12 +96,49 @@ impl Reading {
     }
 }
 
+/// Takes out of `asks` the `thing` the session at `address` asked,
+/// his answer to it let go: what was kept of it beside a first, and
+/// the thing itself where a record says it, the next thing beside
+/// it the record's first where it was that, as where its session
+/// takes a first back (`Kept::taken_back`). A record that asked
+/// nothing else goes whole.
+fn gone_from(asks: &mut Vec<Stood>, address: &str, thing: &Value) {
+    asks.retain_mut(|one| {
+        if one.address != address {
+            return true;
+        }
+        if one.beside() {
+            return !same(&one.record, thing);
+        }
+        if !same(&one.record, thing) {
+            if let Some(beside) = one.record["also"].as_array_mut() {
+                beside.retain(|other| !same(other, thing));
+            }
+            return true;
+        }
+        let Some(next) = next_first(&one.record) else {
+            return false;
+        };
+        *one = Stood {
+            unheard: true,
+            park: one.park.past(),
+            listing: one.listing,
+            askers: one.askers.clone(),
+            ..Stood::new(address.to_owned(), next)
+        };
+        true
+    });
+}
+
 impl Kept {
     /// Takes what the node's listing says of ends at `now_ms`: each
     /// record of a session (`listed`), whether the listing was read
     /// `whole`, and the last `words` of sessions that chose their
     /// end, by address. Gives the journal's lines of each answer let
-    /// go.
+    /// go, which say what was asked and answered, nothing else being
+    /// left to: the thing answered goes (`gone_from`) once a record
+    /// of the answer is written. One whose record can't be written
+    /// stands again saying so.
     #[must_use = "its lines are the journal's"]
     pub fn ended(
         &mut self,
@@ -102,7 +148,11 @@ impl Kept {
         now_ms: i64,
     ) -> Vec<String> {
         let Self {
-            asks, ended, gone, ..
+            asks,
+            ended,
+            gone,
+            ungiven,
+            ..
         } = self;
         ended.0.retain(|address, _| {
             let kept = |one: &super::Stood| one.address == *address;
@@ -110,6 +160,7 @@ impl Kept {
         });
         let mut read: HashMap<String, bool> = HashMap::new();
         let mut lines = Vec::new();
+        let mut went: Vec<(String, Value)> = Vec::new();
         for one in asks.iter_mut() {
             let over = *read
                 .entry(one.address.clone())
@@ -122,19 +173,33 @@ impl Kept {
                 one.askers.0.contains(&word.session) && word.takes_back(&one.record)
             });
             let bore = one.unborne();
-            let stands = one.let_go(ENDED, now_ms);
             gone.counted(ENDED, now_ms);
-            // Its row says it where the ask stands; where its session
-            // takes the ask back, nothing does but this line.
-            lines.push(if took {
+            // The record is on disk before its ask goes: with none,
+            // the ask stands again as the one thing saying his answer
+            // reached nobody.
+            let stands = if ungiven.written(one, ENDED, now_ms) {
+                went.push((one.address.clone(), one.record.clone()));
+                None
+            } else {
+                Some(one.let_go(ENDED, now_ms))
+            };
+            let how = if took {
+                " and took back what it asked"
+            } else {
+                ""
+            };
+            // Its row says it where the ask stands; where the ask
+            // goes, or its session takes it back, this line does.
+            lines.push(stands.filter(|_| !took).unwrap_or_else(|| {
                 format!(
                     "agents: the person's answer kept for {} is let go, never given: its \
-                     session ended and took back what it asked{bore}",
+                     session ended{how}{bore}",
                     one.address
                 )
-            } else {
-                stands
-            });
+            }));
+        }
+        for (address, thing) in went {
+            gone_from(asks, &address, &thing);
         }
         self.unwritten |= !lines.is_empty();
         lines

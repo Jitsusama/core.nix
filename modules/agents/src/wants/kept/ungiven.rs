@@ -193,7 +193,7 @@ impl Stood {
 /// What moved since the journal last said it. Held in memory alone:
 /// a daemon started again counts anew, and serves each record that
 /// stands as for the first time.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Hour {
     /// When the counting began; none while nothing stands or moved.
     since: Option<i64>,
@@ -325,9 +325,14 @@ impl Records {
     fn keep(&mut self) {
         if let Err(why) = self.write() {
             self.unwritten = true;
-            let file = self.path.as_deref().unwrap_or(Path::new(FILE)).display();
-            eprintln!("agents: can't keep {file}: {why}");
+            eprintln!("{}", self.unkept(&why));
         }
+    }
+
+    /// The journal's line where they can't be written, for `why`.
+    fn unkept(&self, why: &io::Error) -> String {
+        let file = self.path.as_deref().unwrap_or(Path::new(FILE)).display();
+        format!("agents: can't keep {file}: {why}")
     }
 }
 
@@ -362,6 +367,27 @@ impl Ungiven {
             eprintln!("{line}");
         }
         records.keep();
+    }
+
+    /// As `made`, for a let-go that takes the ask away with the
+    /// answer: the record is on disk before this says true, so the
+    /// ask may go. One that can't be written is not made at all,
+    /// the journal saying why, and false says the ask must stay to
+    /// say what the record would have.
+    pub(super) fn written(&self, one: &Stood, why: &str, now_ms: i64) -> bool {
+        let made = one.ungiven(why, now_ms);
+        let mut records = self.held();
+        let stood = (records.all.clone(), records.hour.clone());
+        let dropped = records.made(made);
+        if let Err(why) = records.write() {
+            eprintln!("{}", records.unkept(&why));
+            (records.all, records.hour) = stood;
+            return false;
+        }
+        if let Some(line) = dropped {
+            eprintln!("{line}");
+        }
+        true
     }
 
     /// The records `path` keeps, or none where it isn't there, with
