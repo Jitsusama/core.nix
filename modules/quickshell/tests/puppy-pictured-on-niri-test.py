@@ -422,6 +422,59 @@ def test_columns_of_mixed_widths_cut_a_top(shell: Shell) -> None:
     scene("mixed widths", play)
 
 
+def say_letters(shell: Shell, count: int | str) -> None:
+    """Have the margin say this many letters, by the scratch branch's switch; "held" for what is."""
+    shell.as_account(f"qs -p {shell.folder} ipc call pictured letters {count}")
+
+
+def goes_and_comes(shell: Shell, heard: Heard, window: Json, name: str) -> None:
+    """Picture his going with no letter left and his first coming with two, she sat on a window."""
+    say_letters(shell, 0)
+    burst(shell, heard, f"{name}-going", rests(window, 0), 20 + 20 * SLOW)
+    time.sleep(1.5)
+    say_letters(shell, 2)
+    burst(shell, heard, f"{name}-first-coming", rests(window, 2), 30 + 30 * SLOW)
+    time.sleep(1.5)
+    note(f"{name} windows: " + shell.as_account("niri msg --json windows").strip())
+    still(shell, heard, f"{name}-at-rest")
+
+
+def test_he_comes_and_goes_by_the_screens_edge(shell: Shell) -> None:
+    """His way in and out on a third, two thirds, after a ride off the glass and a lone half."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        first, third, lower = kept["first"], kept["third"], kept["lower"]
+        waited(heard, rests(first, 2), 60 + 40 * SLOW, "the pile lies on the first top")
+        goes_and_comes(shell, heard, first, "n1-on-the-third-by-the-left-edge")
+        keys_to(shell, third)
+        waited(heard, rests(third, 2), 60 + 40 * SLOW, "the pile lies on the two-thirds top")
+        time.sleep(1)
+        goes_and_comes(shell, heard, third, "n2-on-two-thirds")
+        keys_to(shell, first)
+        waited(heard, rests(first, 2), 60 + 40 * SLOW, "the pile lies on the first top again")
+        time.sleep(1)
+        keys_to(shell, lower)
+        burst(shell, heard, "n3-back-after-the-row-rode-off", rests(lower, 2), 40 + 40 * SLOW)
+        time.sleep(1.5)
+        note("n3 windows: " + shell.as_account("niri msg --json windows").strip())
+        still(shell, heard, "n3-back-after-the-row-rode-off-at-rest")
+        shell.as_account("niri msg action focus-workspace-down")
+        time.sleep(1)
+        lone = shell.opened("the lone half")
+        shell.as_account("niri msg action set-column-width '50%'")
+        waited(heard, rests(lone, 2), 60 + 40 * SLOW, "the pile lies on the lone half column")
+        time.sleep(1)
+        goes_and_comes(shell, heard, lone, "n4-on-a-lone-half")
+        say_letters(shell, "held")
+        shell.close(lone)
+        time.sleep(1)
+        shell.as_account("niri msg action focus-workspace-up")
+        waited(heard, rests(lower, 2), 60 + 40 * SLOW, "the pile lies on the lower top again")
+
+    scene("the way in and out", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 

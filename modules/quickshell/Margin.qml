@@ -127,11 +127,18 @@ Scope {
     // SCRATCH, never merged: a run that pictures the puppy says somebody
     // waits on the letters, which only a session's ask says otherwise.
     property bool pictured: false
+    property int forced: -1
     IpcHandler {
         target: "pictured"
 
         function waits(on: string): void {
             root.pictured = on === "yes";
+            root.settled();
+        }
+
+        // SCRATCH: how many letters the margin says, whatever is held; "held" for what is.
+        function letters(count: string): void {
+            root.forced = count === "held" ? -1 : Number(count);
             root.settled();
         }
     }
@@ -196,8 +203,8 @@ Scope {
             root.stood = next.stood;
             root.things = next.things;
         }
-        root.letters = next.letters;
-        root.waited = next.waited || (root.pictured && next.letters > 0);
+        root.letters = root.forced >= 0 ? root.forced : next.letters;
+        root.waited = root.letters > 0 && (next.waited || root.pictured);
         root.settledOf = root.held;
     }
     // What was held as it last settled, for what must know the things
