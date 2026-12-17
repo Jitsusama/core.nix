@@ -221,11 +221,26 @@ describe("the id a sprout names for its session's hypha", () => {
 				JSON.stringify({ v: 1, [key]: words, quest_as: ID }),
 			);
 
-			expect(seedReaches(words)).toBe(reaches);
+			expect(seedReaches(words, "worker")).toBe(reaches);
 			expect(seed?.under).toBe(read ? ID : undefined);
 			expect(reaches && !read, "names an id its reader drops").toBe(false);
 		},
 	);
+
+	// A person's machine follows main when it is switched, not within
+	// the hour: on 17 December 2026 the laptop's node still left out
+	// the seed of words past 4000, ten hours after main's held 16384,
+	// and a start naming an id there said an address nothing stood as.
+	it("is named at a node's own socket only for words a node from before a brief's bound hands on", () => {
+		const reaches = (["own", "worker"] as const).map((at) =>
+			[4000, 4001].map((units) => seedReaches("w".repeat(units), at)),
+		);
+
+		expect(reaches).toEqual([
+			[true, false],
+			[true, true],
+		]);
+	});
 
 	it("is not asked again where the node refused the start for another reason", async () => {
 		const { run, asked } = inTurn([

@@ -6,7 +6,7 @@ use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::running::Running;
 use super::steps::save_memory;
-use super::unrecorded::{has_room, holds_on, taken_as_frozen};
+use super::unrecorded::{has_room, holds_on, taken_as_frozen, unread_since};
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
@@ -74,12 +74,15 @@ pub(super) fn thaw(
         // thaw refused again of a writer still frozen is tried a minute on
         // too, as each try costs three calls and a journal line; the first
         // is tried a step on, as a scope still freezing refuses briefly.
-        // One put off is owed its ask half a minute on.
+        // One put off is owed its ask half a minute on. One held with
+        // its open files unread is asked of them a minute on too.
         let asked = memory.unanswered.get(&frozen.unit).map(|(at, _)| *at);
         let put = owed_since(memory, &frozen.unit);
         let refusal = memory.thaws_refused.get(&frozen.unit);
         let again = refusal.filter(|(_, count)| *count > 1);
-        let refused = again.map(|(at, _)| *at);
+        let refused = again
+            .map(|(at, _)| *at)
+            .or_else(|| unread_since(memory, &frozen.unit));
         if paced(asked) || paced(put) || (roomy && paced(refused)) {
             silences.passed(&frozen.unit);
             still.push(frozen);
@@ -93,7 +96,7 @@ pub(super) fn thaw(
         // Read only for a thaw about to be made, and not at every
         // step one is put off: each look opens every file its
         // writer has open.
-        let roomy = roomy && !holds_on(&mut frozen, running, watched);
+        let roomy = roomy && !holds_on(&mut frozen, (running, watched), memory, tick);
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
                 Ok(()) => {
@@ -610,12 +613,15 @@ impl Guard {
         let spending = trees.spending();
         let spent = trees.spent.iter().filter(|tree| spending.spends(tree));
         let mut spent: BTreeSet<PathBuf> = spent.filter(|tree| tree.exists()).cloned().collect();
+        // What says which sessions go on, read short, rules no tree
+        // nobody's or idle, and takes every hypha going as lived on.
+        let short = !trees.unlisted.is_empty();
         let (unread, lived) = (trees.unread, trees.lived);
         self.said.quests.finished(trees.over);
         // What a record's holder keeps now, read by the same processes
         // where a quest says nothing, for what is carried below.
         let held = match unread.as_slice() {
-            [] => Vec::new(),
+            [] => Ok(Vec::new()),
             _ => held_trees(&self.config, running, &parks),
         };
         // The look is where a quest that says nothing first stops a
@@ -632,13 +638,23 @@ impl Guard {
         // record's holder has taken up since isn't spent, nor one a
         // session that lives works in, which has no record where its
         // quest alone lists it: kept as found, the end of who took it
-        // up during the stop would never be new.
+        // up during the stop would never be new. While what says
+        // which sessions go on reads short they stay as found too,
+        // each one still there: a folder that failed one look left
+        // none of them spent, and every one read as newly ended at
+        // the next. Such a reading says of no tree that it was
+        // taken up, since it takes every tree as one.
         if let Some(before) = self.memory.owners.as_ref()
-            && !unread.is_empty()
+            && (short || !unread.is_empty())
             && before.boot == tick.boot
         {
+            // Records unread say of no tree that it was taken up: a
+            // look out of open files reads no quest and no record, and
+            // dropped for it each tree spent before would be walked
+            // again once the files read.
             let taken_up = |tree: &PathBuf| {
-                held.contains(tree) || lived.iter().any(|(lived, _)| lived == tree)
+                let held = held.as_ref().is_ok_and(|held| held.contains(tree));
+                !short && (held || lived.iter().any(|(lived, _)| lived == tree))
             };
             let still = |tree: &&PathBuf| tree.exists() && !taken_up(tree);
             spent.extend(before.spent.iter().filter(still).cloned());

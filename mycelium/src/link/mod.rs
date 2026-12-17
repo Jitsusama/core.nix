@@ -114,11 +114,7 @@ pub mod ways;
 mod ways_passed;
 mod weigh;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::HashMap;
-use std::collections::HashSet;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
@@ -1502,6 +1498,7 @@ async fn run_paced<S: Store>(
         refused_once: 0,
         weigh_refused: 0,
         stands_refused: 0,
+        sessions_asked: stands::sessions_here::Asked::default(),
         secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
@@ -3225,6 +3222,8 @@ struct End<S: Store> {
     /// ask how sessions stand or what they use, each a bit, so each
     /// is said once while its link stands ([`Self::stands`]).
     stands_refused: u8,
+    /// What it keeps of the other end's asks of this machine's own sessions.
+    sessions_asked: stands::sessions_here::Asked,
     /// The reasons this end has said in its log that it refused a
     /// secret's value, each a bit, as those above
     /// ([`Self::secret`]).
@@ -4116,6 +4115,7 @@ impl<S: Store> End<S> {
             asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
+            Frame::Sessions { ask } => self.sessions_here(ask),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4340,10 +4340,10 @@ impl<S: Store> End<S> {
             // And an arrival to weigh is judged as it's answered
             // ([`Self::weigh`]), as the arrival itself would be.
             | Frame::Unbegun { .. } | Frame::Weigh { .. }
-            // Judged as they're answered ([`Self::stands`], [`Self::uses`]),
-            // by what proved the link: how a session stands here, and
-            // what it uses, is said to a machine that is the one it says.
-            | Frame::Stands { .. } | Frame::Uses { .. }
+            // Judged as they're answered ([`Self::stands`], [`Self::uses`],
+            // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
+            // uses and which sessions run here are said to a machine that is the one it says.
+            | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -6388,7 +6388,7 @@ impl<S: Store> End<S> {
         let asked = self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         let (pass, mut due) = self.judging(interest.as_ref(), &carried, now);
-        due.extend(self.stuck_moved(&reading));
+        due.extend(self.stuck_read(&reading));
         // Those a Have left unnamed are ended at the other end until
         // it hears of them, so they go ahead of the rest, in the order
         // they would have been named, which lets no id longer than a

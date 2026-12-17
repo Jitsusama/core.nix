@@ -1,0 +1,7 @@
+{
+	"name": "REST_MS",
+	"where": "extensions/spend-workflow/anew.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How long a run that writes the ledger anew, a shedding or a change of its shape, rests, holding nothing, before it reads the apps' disk wait again: long enough that the wait its own last chunk made has begun to leave the ten seconds it is weighed over, short enough that a run is not spent waiting on a disk already quiet."
+}

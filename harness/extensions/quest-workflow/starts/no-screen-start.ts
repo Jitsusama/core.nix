@@ -15,6 +15,11 @@
  * can't be told or words to say first, keeps its screen rather than
  * run without them.
  *
+ * The tender is handed the way back as it starts ({@link plainPi}):
+ * this pi's own program and the flags that say which model it runs,
+ * to become on the session's log once the session leaves its host for
+ * plain pi, and the variables that pi starts without.
+ *
  * A start its node says has no person keeps its screen too. Under a host
  * a session is read as one with a person (lib/internal/session/
  * no-person.ts), since the hold its process runs in is the host's, so
@@ -58,6 +63,7 @@ import {
 	carriedEnvironment,
 	leftBehind,
 } from "../../../lib/internal/session/carried-environment.ts";
+import { restartCommand } from "../../../lib/internal/session/park.ts";
 import {
 	asksNoScreen,
 	SCREEN_VARIABLE,
@@ -320,18 +326,56 @@ function irreplaceable(): string | undefined {
 }
 
 /**
+ * The variables the pi a tender becomes starts without: what asked for
+ * no screen, the session its first pi named, and what the first start
+ * alone was given. This pi hands over before it takes those out of its
+ * environment (lib/core/session/env.ts) and its host was told them, so
+ * a pi started with them would say the session's first words again.
+ */
+const LEFT_BY_PLAIN = [
+	SCREEN_VARIABLE,
+	"PI_SESSION_FILE",
+	"PI_SESSION_ID",
+	"QUEST_WORKFLOW_AUTOLOAD_ID",
+	"QUEST_WORKFLOW_FIRST_WORDS",
+	"QUEST_WORKFLOW_FIRST_TEXT",
+	"QUEST_WORKFLOW_SPROUT",
+	"QUEST_WORKFLOW_ORCHESTRATE",
+];
+
+/**
+ * The pi a tender becomes once its session leaves its host for plain
+ * pi, as node is told it: what node itself was started with, this pi's
+ * program, and the flags that say which model it runs. It names no
+ * log, since the host names the session's as it leaves: a session may
+ * have become another since.
+ */
+export function plainPi(
+	argv: readonly string[] = process.argv,
+	execArgv: readonly string[] = process.execArgv,
+): string[] {
+	const [, script, ...args] = argv;
+	if (script === undefined) return [];
+	// Past the program, `--session` and the log, which are named anew.
+	return [...execArgv, script, ...restartCommand("", args, "").slice(3)];
+}
+
+/**
  * What the tender of `sessionId` at the host on `socket` is started
  * with: the host's socket, the session, and the socket this machine's
  * node takes a tender's word at, so the tender tells the node which
  * session its hold tends. That is the worker socket where `env` names
  * one, since a session there reaches its node no other way, and else
  * the node's own where `env` names a realm. With neither the node is
- * told nothing, and names no hold for the session.
+ * told nothing, and names no hold for the session. Where `plain` names
+ * the pi to become ({@link plainPi}), it follows a `--`, behind the
+ * variables that pi starts without.
  */
 export function tenderArguments(
 	socket: string,
 	sessionId: string,
 	env: NodeJS.ProcessEnv = process.env,
+	plain: readonly string[] = [],
 ): string[] {
 	const node = workerSocket(env) ?? nodeSocket(env);
 	return [
@@ -340,6 +384,9 @@ export function tenderArguments(
 		"--session",
 		sessionId,
 		...(node === undefined ? [] : ["--node", node]),
+		...(plain.length === 0
+			? []
+			: ["--without", LEFT_BY_PLAIN.join(","), "--", ...plain]),
 	];
 }
 
@@ -350,7 +397,11 @@ export function tenderArguments(
  */
 function leaveTender(socket: string, sessionId: string): void {
 	process.once("exit", () => {
-		const argv = [TENDER_QUIET, TENDER, ...tenderArguments(socket, sessionId)];
+		const argv = [
+			TENDER_QUIET,
+			TENDER,
+			...tenderArguments(socket, sessionId, process.env, plainPi()),
+		];
 		const { NODE_OPTIONS: _, ...env } = process.env;
 		// Node calls execve experimental and would print so in the hold.
 		process.removeAllListeners("warning");

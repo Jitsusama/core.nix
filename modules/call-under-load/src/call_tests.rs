@@ -2,6 +2,70 @@
 //! call's steps alone.
 
 use super::*;
+use std::cell::RefCell;
+
+/// What the call's starts did, in the order they did it, where each
+/// stand-in says its step and the step named in `fails` fails.
+fn starts_said(fails: Option<&str>) -> (Vec<String>, Result<(End, End), Step>) {
+    let said = RefCell::new(Vec::new());
+    let step = |what: String| {
+        let failed = fails == Some(what.as_str());
+        said.borrow_mut().push(what.clone());
+        if failed {
+            Err(Step::Failed(what))
+        } else {
+            Ok(())
+        }
+    };
+    let ends = parted(
+        || step("the display is up".to_owned()),
+        |end| step(format!("{end:?} starts")).map(|()| end),
+        |end: &mut End| step(format!("{end:?} is up")),
+    );
+    (said.into_inner(), ends)
+}
+
+#[test]
+fn each_of_the_call_s_starts_waits_for_the_one_before_it_to_be_up() {
+    let (said, ends) = starts_said(None);
+    assert_eq!(
+        said,
+        [
+            "the display is up",
+            "Near starts",
+            "Near is up",
+            "Far starts",
+            "Far is up"
+        ],
+        "the call's starts took their memory together"
+    );
+    assert!(
+        matches!(ends, Ok((End::Near, End::Far))),
+        "the two ends aren't given back as near and far"
+    );
+}
+
+#[test]
+fn a_start_that_never_comes_up_starts_nothing_after_it() {
+    for (fails, before) in [
+        ("the display is up", 1),
+        ("Near starts", 2),
+        ("Near is up", 3),
+        ("Far starts", 4),
+        ("Far is up", 5),
+    ] {
+        let (said, ends) = starts_said(Some(fails));
+        assert_eq!(
+            said.len(),
+            before,
+            "with {fails:?} failing, the starts went on: {said:?}"
+        );
+        assert!(
+            matches!(ends, Err(Step::Failed(ref why)) if why == fails),
+            "with {fails:?} failing, the call didn't end on it"
+        );
+    }
+}
 
 #[test]
 fn a_test_chrome_takes_the_fake_devices_and_keeps_off_joel_s_secrets_and_speakers() {

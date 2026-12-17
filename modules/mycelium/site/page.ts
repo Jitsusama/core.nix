@@ -33,6 +33,14 @@ function mapParts(map: HTMLElement, hung: HTMLElement): Parts {
       gold: element(".ink-gold", HTMLElement),
       wait: element(".ink-wait", HTMLElement),
     },
+    dotInks: {
+      strong: element(".ink-strong", HTMLElement),
+      ground: element(".ink-ground", HTMLElement),
+      muted: element(".ink-muted", HTMLElement),
+      gold: element(".ink-gold", HTMLElement),
+      person: element(".ink-person", HTMLElement),
+      alert: element(".ink-alert", HTMLElement),
+    },
   };
 }
 

@@ -260,14 +260,14 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
         "under its hold: {ran}"
     );
     assert!(
-        ran.lines().any(|word| word == "pi"),
-        "a bare pi, as any strict lane: {ran}"
+        ran.lines().any(|word| word == "pi") && ran.lines().any(|word| word == "sprout"),
+        "a sprout's own command, as any lane that names no quest to work: {ran}"
     );
     assert!(
-        ran.contains("PI_SANDBOX=strict")
+        ran.contains("FENCED=strict")
             && !ran.contains("PI_SANDBOX=fence")
             && !ran.contains("FENCED=fence"),
-        "told the strict fence where a person works, whatever its asker's: {ran}"
+        "within the strict fence's launcher where a person works, whatever its asker's: {ran}"
     );
     assert!(
         ran.contains(words) && ran.contains("7WRKR1"),
@@ -607,6 +607,7 @@ mod regrows_refused;
 mod relayed_asker;
 mod relayed_told;
 mod repository;
+mod seeded;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]

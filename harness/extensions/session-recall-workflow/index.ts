@@ -50,6 +50,7 @@ import {
 import { answerCompactionStatus } from "../../lib/compaction/status.ts";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
+import { awaitedSaid } from "../../lib/internal/logs/parent-awaited.ts";
 import {
 	PAGE_CHARS,
 	RECALL_TOOL,
@@ -254,8 +255,18 @@ export default function sessionRecall(pi: ExtensionAPI) {
 				resume,
 			);
 			remember(stops, disk);
+			// A carried session whose whole log has yet to be laid here is
+			// told so, or the answer reads as all its history. A read that
+			// goes on from an earlier one's stop begins behind a log read.
+			const awaited = resume ? undefined : awaitedSaid(disk);
+			const found = answerOf(recalled, ctx);
 			return {
-				content: [{ type: "text", text: answerOf(recalled, ctx) }],
+				content: [
+					{
+						type: "text",
+						text: awaited === undefined ? found : `${found}\n\n${awaited}`,
+					},
+				],
 				details: {
 					kind: recalled.kind,
 					...(recalled.kind === "hits" ? { hits: recalled.hits.length } : {}),

@@ -210,7 +210,13 @@ The harness mesh's messages and presence, carried between machines:
   a run starts no session, so none is kept off, and the pack
   weighs it with the others, so it may be the one to go, though
   nothing a machine that takes sessions holds is weighed as
-  landing there.
+  landing there. A machine that declares a taint under the key
+  `runs-alone` that says never is taken so too, since it says of
+  itself that it takes runs and no session. One that says both
+  is taken so too; one that refuses by any other key beside is
+  not. A run the node itself places is kept off a machine that
+  declares `runs-alone` all the same, as by any taint a machine
+  declares.
   Work that tolerates `cordoned` weighs a cordoned machine as any
   other too. A machine that is over while others have room is one
   sentence `hot while cool`, however many they are: how many have
@@ -546,15 +552,19 @@ The harness mesh's messages and presence, carried between machines:
   other machine under `of`; `own` for the node's own machine;
   `stopped` for one its way in says is stopped; `kept` for one
   kept by its own word; `refuses` for one that refuses work;
-  `unweighed` for one the reading weighs no row of; `another`
-  where the watch counts one fewer of another machine, named under
-  `of`; `at-work` for the machine that would go first with work in
+  `left` for one the reading weighs no row of and the node keeps
+  to start as having left its records, which is no proof that it
+  stopped; `unweighed` for any other the reading weighs no row of;
+  `another` where the watch counts one fewer of another machine,
+  named under `of`; `at-work` for the machine that would go first
+  with work in
   hand; `no-fewer` where the watch counts one fewer of none;
   `quiet` where it counts one fewer of this machine and hasn't for
   twenty minutes, with the seconds it has under `quiet`; and `due`
   where its watch would stop or empty the machine at this look,
   which the lines of the asking or the emptying carry on from. An
-  entry whose `why` is `stopped` says too, under `start`, where
+  entry whose `why` is `stopped` or `left` says too, under `start`,
+  where
   the machine's start stands at that look, the first of these
   that is so: `asking` where an asking of it by the node is
   under way, a look's or a start at need; `started` where a start of
@@ -562,7 +572,10 @@ The harness mesh's messages and presence, carried between machines:
   it; `just-asked` where an asking of it ended inside twenty
   minutes, however it ended; `stop-unproved` where the node didn't
   stop it by a look and its provider's word of the stop is under
-  twenty minutes old or says it runs still; `no-need` where the
+  twenty minutes old or says it runs still, and of one that left
+  where the node found it gone under twenty minutes ago, the
+  node's taints file sets it aside, or a record says that file
+  was never read; `no-need` where the
   look's watch would start none and no two readings together
   between two looks say one more, as a start at need asks of
   them; `settling` where one more is
@@ -629,6 +642,12 @@ The harness mesh's messages and presence, carried between machines:
   file at `/etc/mycelium/fills`, held and read the same way,
   reads `fills` and then the whole path of the program that
   fills a machine as its link is let in; no file fills nothing.
+  A fourth file at `/etc/mycelium/fills-too`, held the same way,
+  reads `fills-too` and then a machine's name a line: the node
+  fills each as it fills those it may stop, and does nothing
+  else to it. It is never stopped, cordoned, emptied or started
+  by that file's word. No file names none, and so does one not
+  taken, which the log says once.
   Where
   the node is the one to act
   and its watch would empty a machine the arming file names, which
@@ -713,12 +732,12 @@ The harness mesh's messages and presence, carried between machines:
   records again or the arming file names it no more. One so
   kept may be asked once the node, as it runs now, first found
   it gone twenty minutes ago or more, the last gone first, and
-  none is that the node's taints file sets aside. That a
+  none that the node's taints file sets aside is asked. That a
   machine is gone from the records doesn't prove it stopped:
   one that runs and that no way names for twenty minutes is
   asked started too. One that left while the node didn't run,
   or before the node held a record of it, is kept by nothing
-  and stays a person's to start. One
+  and stays the person's to start. One
   that reads stopped and runs still, its link at rest or
   holding the node off, is none to start. Nor is one, whoever
   stopped it, that is cordoned outright, the mark `cordoned`
@@ -774,8 +793,10 @@ The harness mesh's messages and presence, carried between machines:
   and the one thing every boot ends in is its link let in
   again. The node whose look is the one to act reads its own
   store, at each look and each reading between two, for the
-  machines the arming file names and the makes of its own book,
-  and for no other, whatever name a link says. A let-in counts
+  machines the arming file names, the makes of its own book and
+  the machines the fourth file names, as that file reads at each
+  look, and for no other, whatever name a link says. A let-in
+  counts
   where the store says a link with that name was let in since
   this node began, by a key or a dial that proved the name: a
   link let in on its hello's word alone runs nothing. The node
@@ -805,7 +826,12 @@ The harness mesh's messages and presence, carried between machines:
   minutes pass; a machine whose node says nothing of what a
   session there would lack is out the whole ten minutes; and
   a machine is filled only where root laid the third
-  file. Known of the start: its
+  file. Known of the fourth file: a name in it hands what the
+  program lays, sign-ins among it, to whatever proves that name
+  at a let-in, so whoever lays the file holds its names to
+  machines that run; and a file taken away and laid again
+  across a look has each machine it names filled once more.
+  Known of the start: its
   watch names no machine to start, so the last stopped is
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
@@ -893,7 +919,11 @@ The harness mesh's messages and presence, carried between machines:
   where its own record, measured then, and what it holds of its
   machine say nothing is there, weighed as a stop another node
   asks weighs a machine; where that record carries no taint that
-  says never; and where it saw no other machine of the realm go
+  says never, but for those that keep sessions off it and no
+  run, which a machine that takes runs alone carries for good:
+  what it says a session started there would lack, and one it
+  declares under the key `runs-alone`; and where it saw no other
+  machine of the realm go
   down inside the last twenty minutes, taking work at one look and
   not at the next, so one goes at a time. It keeps a line of the
   day's file, as `{"at": "2026-12-16T09:00:00Z", "machine":

@@ -21,7 +21,7 @@ import { hearKeys } from "./keymap.ts";
 import type { Now } from "./model.ts";
 import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, untoldWords } from "./network.ts";
 import { Outlining } from "./outlining.ts";
-import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
+import { element, footStands, frameOf, mapParts, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
 import { busiest } from "./said.ts";
 import { stepBy } from "./scale.ts";
@@ -50,7 +50,11 @@ let web: Web | undefined;
 // The cell the keys hold, none until a key or a press takes one and none once Escape lets
 // it go, and the pointer, whose mark is drawn as theirs while it is on one (held.ts).
 let cursor: string | null = null;
-const pointer = new Pointer(map, () => draw());
+const pointer = new Pointer(
+  map,
+  () => draw(),
+  (event) => stage.markAt(event),
+);
 // The cell opened.
 let open: string | null = null;
 // What the page last had to say of an act, kept at the foot until the next.
@@ -146,13 +150,15 @@ function draw(arrived = false): void {
   land();
 }
 
-/** Opens the cell `id` on the map, the cursor on it, or shuts what is open for none. */
-function openCell(id: string | null): void {
+/** Opens the cell `id`, the cursor on it, or shuts what is open for none; `his`, by his act. */
+function openCell(id: string | null, his = true): void {
   if (id !== null) {
     cursor = id;
   }
-  // What the foot last said was of the view before: it goes with the reason for it.
-  say("");
+  // What the foot said was of the view before his act, which takes it; the page's own doesn't.
+  if (his) {
+    say("");
+  }
   if (open === id) {
     return;
   }
@@ -174,7 +180,7 @@ function land(): void {
   const at = laid && held !== undefined ? addressing.lands(held) : undefined;
   if (at?.kind === "cell") {
     showOutline(false);
-    openCell(at.id);
+    openCell(at.id, false);
   } else if (at?.kind === "row") {
     showOutline(true);
     outlining.landOn(at.id);
@@ -433,7 +439,7 @@ hearKeys(keys, {
 });
 
 map.addEventListener("click", (event) => {
-  const id = markAt(event.target);
+  const id = stage.markAt(event);
   // A press on a mark goes in to it, or back out of the one open; one on open ground shuts
   // what is open, and with nothing open lets go of the cell the keys hold, then of the
   // network. That last clears and leaves the view as it is, so its press is half of no

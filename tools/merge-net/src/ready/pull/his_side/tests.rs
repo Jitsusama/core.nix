@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::tests::{git_in, scratch};
 
+mod carried;
+
 /// The list the cases' main holds: a file named whole, a folder, and
 /// a file whose line its owner hasn't read.
 const LISTED: &str = "# The cases' side.\nside/whole.rs\n\nside/folder/\nside/unread.rs ?\n";
@@ -66,14 +68,15 @@ fn cut(repo: &Path, (branch, from): (&str, &str), files: &[&str], words: &str) -
     kept(repo, files, words)
 }
 
+/// Who wrote each status the cases' GitHub holds, and with which id.
+const BY: &str = "reader, 2f95756a";
+
 /// A GitHub that holds each status of `held`, a commit and the state
 /// of its newest read.
-fn holding<'a>(
-    held: &'a [(&'a str, &'a str)],
-) -> impl Fn(&str) -> Result<Option<String>, String> + 'a {
+fn holding<'a>(held: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Result<Said, String> + 'a {
     move |sha| {
         let found = held.iter().find(|(commit, _)| *commit == sha);
-        Ok(found.map(|(_, state)| (*state).to_owned()))
+        Ok(found.map(|(_, state)| ((*state).to_owned(), BY.to_owned())))
     }
 }
 
@@ -82,8 +85,9 @@ fn holding<'a>(
 fn outcome(read: Result<Read, String>) -> String {
     match read {
         Ok(Read::Unasked) => "unasked".to_owned(),
-        Ok(Read::Stands { files, at }) => format!("{} read at {at}", files.join(" ")),
+        Ok(Read::Stands { files, at, .. }) => format!("{} read at {at}", files.join(" ")),
         Ok(Read::Wanted { files, said: None }) => format!("{} unread", files.join(" ")),
+        Ok(Read::Unreached { files }) => format!("{} unread so far down", files.join(" ")),
         Ok(Read::Wanted {
             files,
             said: Some((at, state)),
@@ -108,7 +112,7 @@ fn outcome(read: Result<Read, String>) -> String {
 fn a_read_is_asked_only_of_a_head_that_moves_a_file_mains_list_names() {
     let (repo, main) = sided("his-side-asked");
     let asked = Cell::new(0);
-    let none = |_: &str| -> Result<Option<String>, String> {
+    let none = |_: &str| -> Result<Said, String> {
         asked.set(asked.get() + 1);
         Ok(None)
     };
@@ -221,7 +225,7 @@ fn a_head_that_would_leave_a_line_of_the_list_naming_no_path_is_refused() {
     let (repo, old) = sided("his-side-unheld");
     let stale = format!("{LISTED}side/gone.rs\nside/soon.rs ~\n");
     let main = cut(&repo, ("main", &old), &[LIST], &stale);
-    let none = |_: &str| -> Result<Option<String>, String> { Ok(None) };
+    let none = |_: &str| -> Result<Said, String> { Ok(None) };
     let renamed = |from: &str, to: &str, list: Option<&str>| {
         git_in(&repo, &["checkout", "-q", "-B", "topic", &main]);
         git_in(&repo, &["mv", from, to]);
@@ -331,7 +335,7 @@ fn a_readers_yes_stands_on_the_head_or_under_it_where_its_listed_files_are_as_re
 fn a_head_whose_statuses_or_commits_cant_be_read_has_no_yes() {
     let (repo, main) = sided("his-side-unread");
     let head = cut(&repo, ("topic", &main), &["side/whole.rs"], "moved\n");
-    let silent = |_: &str| -> Result<Option<String>, String> { Err("no route".to_owned()) };
+    let silent = |_: &str| -> Result<Said, String> { Err("no route".to_owned()) };
     let unheard = judged(&repo, &head, &main, &silent);
     let unknown = judged(&repo, &head, &"0".repeat(40), &holding(&[]));
     fs::remove_dir_all(&repo).unwrap();
@@ -373,7 +377,7 @@ fn a_head_that_only_undoes_merges_main_holds_is_asked_nothing() {
     git_in(&repo, &["commit", "-qam", &claim]);
     let claimed = git_in(&repo, &["rev-parse", "HEAD"]);
     let asked = Cell::new(0);
-    let none = |_: &str| -> Result<Option<String>, String> {
+    let none = |_: &str| -> Result<Said, String> {
         asked.set(asked.get() + 1);
         Ok(None)
     };
@@ -391,6 +395,139 @@ fn a_head_that_only_undoes_merges_main_holds_is_asked_nothing() {
     );
 }
 
+// Only a landing is undone unread: a merge on main's own line of
+// first parents. One that took main into a branch which then landed
+// is in main too, and undoing it drops main's change to a listed
+// file; and a commit that undoes a plain commit is no revert of a
+// merge at all (council 000072, F11, F14).
+#[test]
+fn a_revert_is_let_off_only_of_a_merge_that_landed_on_mains_own_line() {
+    let (repo, base) = sided("his-side-landed");
+    let mains = cut(&repo, ("mains", &base), &["side/whole.rs"], LINES[2]);
+    cut(&repo, ("topic", &base), &["other.rs"], "topic\n");
+    git_in(&repo, &["merge", "-q", "--no-ff", "--no-edit", &mains]);
+    let took = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", "-B", "mains", &mains]);
+    git_in(&repo, &["merge", "-q", "--no-ff", "--no-edit", &took]);
+    let landing = git_in(&repo, &["rev-parse", "HEAD"]);
+    let plain = cut(&repo, ("mains", &landing), &["side/whole.rs"], LINES[1]);
+    let undoing = |branch: &str| {
+        git_in(&repo, &["checkout", "-q", "-B", branch, &plain]);
+        git_in(&repo, &["revert", "--no-edit", &plain]);
+        git_in(&repo, &["rev-parse", "HEAD"])
+    };
+    let unplain = undoing("unplain");
+    // The plain commit is undone first and stands as the main the
+    // next is weighed against, so that git undoes the merge under it
+    // with no clash to settle.
+    let under = undoing("untaken");
+    git_in(&repo, &["revert", "--no-edit", "-m", "1", &took]);
+    let untaken = git_in(&repo, &["rev-parse", "HEAD"]);
+    let none = |_: &str| -> Result<Said, String> { Ok(None) };
+    let rows = [
+        outcome(judged(&repo, &unplain, &plain, &none)),
+        outcome(judged(&repo, &untaken, &under, &none)),
+    ];
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        rows,
+        ["side/whole.rs unread", "side/whole.rs unread"],
+        "a head that undoes a plain commit of main's, or a merge that took main into a \
+         branch main later landed, was let off a read as one that undoes a landing is"
+    );
+}
+
+// No more than a few commits are asked of GitHub, and a head with
+// more is told so: that none bears a read was said of commits never
+// asked (council 000072, F6, F13, F26).
+#[test]
+fn a_head_with_more_commits_than_are_asked_is_told_none_of_the_newest_bears_a_read() {
+    let (repo, main) = sided("his-side-bound");
+    let read = cut(&repo, ("topic", &main), &["side/whole.rs"], "moved\n");
+    let later = |from: &str, many: usize| {
+        (0..many).fold(from.to_owned(), |under, at| {
+            let words = format!("later {at}\n");
+            cut(&repo, ("topic", &under), &["other.rs"], &words)
+        })
+    };
+    let within = later(&read, ASKED - 1);
+    let beyond = later(&within, 1);
+    let asked = Cell::new(0);
+    let yes = |sha: &str| -> Result<Said, String> {
+        asked.set(asked.get() + 1);
+        Ok((sha == read).then(|| ("success".to_owned(), BY.to_owned())))
+    };
+    let rows = [&within, &beyond].map(|head| {
+        let read = outcome(judged(&repo, head, &main, &yes));
+        (read, asked.replace(0))
+    });
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        rows,
+        [
+            (format!("side/whole.rs read at {read}"), ASKED),
+            ("side/whole.rs unread so far down".to_owned(), ASKED),
+        ],
+        "a read under as many commits as are asked wasn't found, or a head with one \
+         more was asked further, or was told no commit under it bears a read"
+    );
+}
+
+// A mark of a file still to come turns no head back once the file
+// comes: the head that brings it is asked its read, and told the
+// mark can be struck.
+#[test]
+fn a_line_still_marked_as_to_come_is_said_once_the_head_holds_its_file() {
+    let (repo, old) = sided("his-side-spent");
+    let list = format!("{LISTED}side/soon.rs ~\n");
+    let main = cut(&repo, ("main", &old), &[LIST], &list);
+    let brings = cut(&repo, ("brings", &main), &["side/soon.rs"], "here\n");
+    let beside = cut(&repo, ("beside", &main), &["side/whole.rs"], "moved\n");
+    let none = |_: &str| -> Result<Said, String> { Ok(None) };
+    let rows = [&brings, &beside].map(|head| {
+        let read = outcome(judged(&repo, head, &main, &none));
+        (read, spent(&repo, head, &main))
+    });
+    fs::remove_dir_all(&repo).unwrap();
+    let said = "his-side: marked ~ as still to come in tools/merge-net/his-side.txt, and \
+                held by this head: side/soon.rs; the mark can be struck";
+    assert_eq!(
+        rows,
+        [
+            ("side/soon.rs unread".to_owned(), Some(said.to_owned())),
+            ("side/whole.rs unread".to_owned(), None),
+        ],
+        "a head that brings the file a line marks as still to come wasn't asked its read \
+         or wasn't told the mark can be struck; or a head that doesn't hold it was told"
+    );
+}
+
+// A writer learns a read is owed from `needs`, while the gate runs,
+// and not from ready's refusal after it (council 000072, F29).
+#[test]
+fn needs_is_told_a_read_is_owed_of_a_head_that_moves_a_listed_file() {
+    let (repo, main) = sided("his-side-owed");
+    let moves = cut(&repo, ("topic", &main), &["side/whole.rs"], "moved\n");
+    let beside = cut(&repo, ("aside", &main), &["other.rs"], "moved\n");
+    let rows = [&moves, &beside].map(|head| owed(&repo, head, &main));
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        rows,
+        [
+            Some(format!(
+                "his-side: merge-net ready will say no yes of {} until a his-side reader \
+                 has read it: it moves 1 file of tools/merge-net/his-side.txt, where a \
+                 change can reach the person (side/whole.rs); ask one to read {moves} \
+                 now; {READER}",
+                short(&moves)
+            )),
+            None,
+        ],
+        "a head that moves a listed file wasn't said to owe a read, with its file and \
+         how a reader is asked; or one that moves none was"
+    );
+}
+
 // The refusal names what a reader is asked to read and the command
 // that writes the yes, and ready's log counts each head asked.
 #[test]
@@ -403,17 +540,30 @@ fn a_head_with_no_read_is_told_its_files_and_the_command_that_writes_one() {
         said: Some((HEAD.chars().rev().collect(), "failure".to_owned())),
     };
     let stands = Read::Stands {
-        files: one,
+        files: one.clone(),
         at: HEAD.to_owned(),
+        by: BY.to_owned(),
     };
+    let unreached = Read::Unreached { files: one };
     let asks = format!(
         "ask a his-side reader to read {HEAD}, who then writes the yes with merge-net \
-         his-side-read {HEAD} ID, ID being the id of the message that says so"
+         his-side-read {HEAD} ID, ID being the id of the message that says so; a \
+         his-side reader is a session outside the fence, named by the session that \
+         holds the say on what reaches the person, and is asked by a need put to the \
+         mesh about \"his-side read\" with the head's whole name; a reader inside the \
+         fence says its yes by question to one outside it, who writes it; a head whose \
+         every commit undoes a merge that landed on main is asked no read; a head made \
+         again from one that bears a yes has it carried by merge-net his-side-read NEW ID \
+         --carried OLD, where its listed files are as they were read"
     );
     let moves = "merge-net says no yes of 0123456789ab until a his-side reader has read it: \
                  it moves";
     assert_eq!(
-        [refusal(HEAD, &unread), refusal(HEAD, &refused)],
+        [
+            refusal(HEAD, &unread),
+            refusal(HEAD, &refused),
+            refusal(HEAD, &unreached)
+        ],
         [
             Some(format!(
                 "{moves} 7 files of tools/merge-net/his-side.txt, where a change can reach \
@@ -426,9 +576,15 @@ fn a_head_with_no_read_is_told_its_files_and_the_command_that_writes_one() {
                  the person (side/whole.rs), and the newest status named his-side/read that \
                  GitHub holds, on 76543210fedc, says failure and no yes; {asks}"
             )),
+            Some(format!(
+                "{moves} 1 file of tools/merge-net/his-side.txt, where a change can reach \
+                 the person (side/whole.rs), and none of the 10 newest commits a yes \
+                 could stand on bears a status named his-side/read at GitHub, and \
+                 merge-net asks no further under a head; {asks}"
+            )),
         ],
-        "a head with no reader's yes wasn't told its listed files, what GitHub holds and \
-         the command that writes the yes"
+        "a head with no reader's yes wasn't told its listed files, what GitHub holds or \
+         how far it was asked, the command that writes the yes, and who a reader is"
     );
     assert_eq!(
         [refusal(HEAD, &stands), refusal(HEAD, &Read::Unasked)],
@@ -436,14 +592,25 @@ fn a_head_with_no_read_is_told_its_files_and_the_command_that_writes_one() {
         "a head a reader's yes stands for, or one asked nothing, was refused"
     );
     assert_eq!(
-        [line(&unread), line(&stands), line(&Read::Unasked)],
+        [
+            line(&unread),
+            line(&stands),
+            line(&unreached),
+            line(&Read::Unasked)
+        ],
         [
             Some("his-side: asked, 7 files, held: no read stands".to_owned()),
-            Some(format!("his-side: asked, 1 file, read at {HEAD}")),
+            Some(format!(
+                "his-side: asked, 1 file, read at {HEAD} by reader, 2f95756a"
+            )),
+            Some(format!(
+                "his-side: asked, 1 file, held: no read on the {ASKED} newest commits asked"
+            )),
             None,
         ],
-        "ready's log didn't say a read was asked with the files' count and the commit the \
-         yes stands on, or said something of a head asked nothing"
+        "ready's log didn't say a read was asked with the files' count, the commit the \
+         yes stands on and who wrote it with which id, or how far a head with none was \
+         asked; or it said something of a head asked nothing"
     );
 }
 
@@ -462,7 +629,7 @@ fn a_head_whose_read_main_outran_or_whose_list_names_nothing_is_told_what_to_do(
     assert_eq!(
         [refusal(HEAD, &outrun), refusal(HEAD, &unheld)],
         [
-            Some(
+            Some(format!(
                 "merge-net says no yes of 0123456789ab until a his-side reader has read \
                  what it and origin's main make together: it moves 1 file of \
                  tools/merge-net/his-side.txt, where a change can reach the person \
@@ -471,9 +638,9 @@ fn a_head_whose_read_main_outran_or_whose_list_names_nothing_is_told_what_to_do(
                  change nor the two joined; take origin's main in where this head is \
                  behind it and push, then ask a his-side reader to read the head that \
                  stands, who writes the yes with merge-net his-side-read SHA ID, SHA \
-                 being that head's whole name and ID the id of the message that says so"
-                    .to_owned()
-            ),
+                 being that head's whole name and ID the id of the message that says so; \
+                 {READER}"
+            )),
             Some(
                 "merge-net says no yes of 0123456789ab while it would leave \
                  tools/merge-net/his-side.txt naming what isn't there: 1 line of it would \
@@ -523,20 +690,29 @@ fn a_line_of_the_list_is_a_path_whatever_marks_it_unread_or_still_to_come() {
     );
 }
 
-// GitHub lists a commit's statuses newest first, of every name.
+// GitHub says a commit's statuses under the name newest first, a
+// line each, and the first speaks; what a status leaves unsaid is
+// said as that and never taken for a yes.
 #[test]
 fn the_newest_status_under_the_name_speaks_for_a_commit() {
-    let named = |state: &str| format!("{{\"context\":\"{CONTEXT}\",\"state\":\"{state}\"}}");
-    let other = "{\"context\":\"merge-net/ready\",\"state\":\"success\"}";
-    let newest = format!("[{other},{},{}]", named("failure"), named("success"));
+    let said = |state: &str, by: &str| Some((state.to_owned(), by.to_owned()));
     assert_eq!(
-        [state(&newest), state(&format!("[{other}]")), state("[]")],
-        [Ok(Some("failure".to_owned())), Ok(None), Ok(None)],
-        "an older status, or one of another name, spoke for a commit"
-    );
-    assert!(
-        state("{}").is_err() && state("not json").is_err(),
-        "an answer that is no list of statuses was read as a commit with none"
+        [
+            state("failure\treader\t2f95756a\nsuccess\tother\t11111111"),
+            state("success\treader\t2f95756a"),
+            state("\t\t"),
+            state("success"),
+            state(""),
+        ],
+        [
+            said("failure", BY),
+            said("success", BY),
+            said("no state", "nobody named, no id"),
+            said("success", "nobody named, no id"),
+            None,
+        ],
+        "an older status spoke for a commit, a status wasn't read with who wrote it and \
+         its id, one that says no state was read as a yes, or a commit with none bore one"
     );
 }
 
@@ -547,9 +723,7 @@ fn a_status_is_read_and_written_only_at_the_repository_merge_net_watches() {
     let sent = RefCell::new(Vec::new());
     let gh = |asked: &[&str]| -> Result<String, String> {
         sent.borrow_mut().push(asked.join(" "));
-        Ok(format!(
-            "[{{\"context\":\"{CONTEXT}\",\"state\":\"success\"}}]"
-        ))
+        Ok("success\treader\t2f95756a".to_owned())
     };
     let (watched, slug) = WATCHED;
     let ours = Ok(slug.to_owned());
@@ -559,28 +733,45 @@ fn a_status_is_read_and_written_only_at_the_repository_merge_net_watches() {
         state_by(&theirs, watched, HEAD, &gh),
         state_by(&Err("no origin".to_owned()), watched, HEAD, &gh),
     ];
+    let deaf = |_: &[&str]| -> Result<String, String> {
+        Err("gh api: no answer within 20 seconds".to_owned())
+    };
     let wrote = [
-        written_by(ours, watched, (HEAD, "2f95756a"), &gh),
-        written_by(theirs, watched, (HEAD, "2f95756a"), &gh),
+        written_by(ours.clone(), watched, (HEAD, "2f95756a", true), &gh),
+        written_by(ours.clone(), watched, (HEAD, "2f95756a", false), &gh),
+        written_by(theirs, watched, (HEAD, "2f95756a", true), &gh),
+        written_by(ours, watched, (HEAD, "2f95756a", true), &deaf),
     ];
+    let written = "api --method POST repos/owner/name/statuses";
     assert_eq!(
         sent.take(),
         [
-            format!("api repos/owner/name/commits/{HEAD}/statuses?per_page=100"),
             format!(
-                "api --method POST repos/owner/name/statuses/{HEAD} -f state=success -f \
-                 context=his-side/read -f description=2f95756a"
+                "api --paginate repos/owner/name/commits/{HEAD}/statuses?per_page=100 --jq \
+                 .[] | select(.context == \"his-side/read\") | [.state, .creator.login, \
+                 .description] | @tsv"
+            ),
+            format!(
+                "{written}/{HEAD} -f state=success -f context=his-side/read -f \
+                 description=2f95756a"
+            ),
+            format!(
+                "{written}/{HEAD} -f state=failure -f context=his-side/read -f \
+                 description=2f95756a"
             ),
         ],
-        "GitHub wasn't asked for the commit's statuses and to write the yes, each once, at \
-         the watched repository alone"
+        "GitHub wasn't asked for every status of the commit under the name, a page after \
+         another, and to write the yes and the no, each once, at the watched repository \
+         alone"
     );
     let elsewhere = "origin here is other/name, not the repository merge-net watches \
                      (https://github.com/owner/name)";
+    let unwritten = "merge-net wrote nothing on 0123456789ab, so what ready asks of it \
+                     stands as it was:";
     assert_eq!(
         read,
         [
-            Ok(Some("success".to_owned())),
+            Ok(Some(("success".to_owned(), BY.to_owned()))),
             Err(elsewhere.to_owned()),
             Err("no origin".to_owned()),
         ],
@@ -591,12 +782,19 @@ fn a_status_is_read_and_written_only_at_the_repository_merge_net_watches() {
         wrote,
         [
             Ok(()),
+            Ok(()),
             Err(format!(
-                "merge-net wrote no read on 0123456789ab, so ready still asks one of it: \
-                 {elsewhere}; ask merge-net his-side-read again from a checkout that can \
-                 write a status at GitHub"
+                "{unwritten} {elsewhere}; ask merge-net his-side-read again from a \
+                 checkout of the repository merge-net watches"
+            )),
+            Err(format!(
+                "{unwritten} gh api: no answer within 20 seconds; ask merge-net \
+                 his-side-read again once GitHub answers, from a session whose gh may \
+                 write a status there"
             )),
         ],
-        "a yes written from a checkout of another repository wasn't refused with why"
+        "a yes or a no wasn't written at the watched repository; or one written from a \
+         checkout of another, or one GitHub didn't answer, wasn't refused with why and \
+         with the way on that fits it"
     );
 }

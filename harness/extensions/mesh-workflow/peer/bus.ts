@@ -98,6 +98,7 @@ import { holderSteers } from "../../../lib/mesh/parked.ts";
 import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
+import { movesOnlyAsItEnds } from "../../../lib/mesh/sense.ts";
 import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -525,9 +526,14 @@ export function onBus(m: MeshState, f: Handing) {
 		// senses moves (shown there on 16 December, 40 seconds after the
 		// move), and that wake is a turn, where the same word reaching it
 		// awake starts none. Until a day's count says what those turns
-		// cost, the clock parks none that holds a sense. Its person's Park
-		// is theirs.
-		const sensed = data.clockOnWorker === true ? m.peer.senses[0] : undefined;
+		// cost, the clock parks none that holds a sense which moves while
+		// what it watches is open. One that moves only as a change ends
+		// wakes it once, for the word it rests on, and held sixteen of 47
+		// idle sessions awake on one machine. Its person's Park is theirs.
+		const sensed =
+			data.clockOnWorker === true
+				? m.peer.senses.find((sense) => !movesOnlyAsItEnds(sense.said))
+				: undefined;
 		if (sensed !== undefined) {
 			data.refusals.push(
 				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,

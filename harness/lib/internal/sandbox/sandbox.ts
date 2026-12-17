@@ -122,6 +122,10 @@ import {
 	rowsMadeFirst,
 } from "../fence/fence-home.ts";
 import { loggerBy, recordedInShell } from "../fence/fence-log.ts";
+import {
+	type DoorsReader,
+	machineDoors,
+} from "../fence/fence-machine-doors.ts";
 import { agentsNixDoor, type NixDoorDisk } from "../fence/fence-nix-door.ts";
 import { fenceNpmrc } from "../fence/fence-npmrc.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
@@ -571,6 +575,8 @@ export type Sandbox =
 			readonly nixDoors?: NixDoorDisk;
 			/** What reads the machine's grants, unless `machineGrants`. */
 			readonly grants?: GrantsReader;
+			/** What reads the machine's doors, which a nest under it hides. */
+			readonly doors?: DoorsReader;
 	  })
 	| (Logged & {
 			readonly kind: "fence";
@@ -599,6 +605,8 @@ export type Sandbox =
 			readonly nixDoors?: NixDoorDisk;
 			/** What reads the machine's grants, unless `machineGrants`. */
 			readonly grants?: GrantsReader;
+			/** What reads the machine's doors, unless `machineDoors`. */
+			readonly doors?: DoorsReader;
 			/** What finds the config home's folders to keep, unless `keptConfigHome`. */
 			readonly configHome?: ConfigHomeReader;
 	  })
@@ -1112,6 +1120,10 @@ export function wrapFor(
 				grantPlace(home, runtimeDir),
 			);
 			const granted = served ? undefined : naming;
+			// A door acts as the person, so a language server is laid none.
+			const doors = served
+				? []
+				: (sandbox.doors ?? machineDoors)(grantPlace(home, runtimeDir));
 			// Read-only to every command, a language server's too.
 			const inboxes = steerInboxes(place.env);
 			// This pi's own, whatever the command's settings name: pi reads
@@ -1145,6 +1157,7 @@ export function wrapFor(
 				...(granted
 					? { grants: grantsTheFenceHides(granted, runtimeDir) }
 					: {}),
+				...(doors.length > 0 ? { doors } : {}),
 				// The repositories the grants name it keeps whole, at any depth,
 				// a language server's too, since it runs a repository's own code.
 				...(naming ? { naming } : {}),

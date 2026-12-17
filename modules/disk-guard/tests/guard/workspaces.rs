@@ -446,7 +446,7 @@ fn a_tree_is_held_while_a_hosts_roster_holds_its_session() {
     );
     assert_eq!(
         disk_guard::workspaces::held_trees(&records, (Some(&rosters), &Parks::default()), running),
-        [PathBuf::from("/t/resumed")],
+        Ok(vec![PathBuf::from("/t/resumed")]),
         "a tree whose session a host's roster holds is held"
     );
 }
@@ -477,8 +477,8 @@ fn a_snapshot_is_known_by_its_record_being_shareable() {
     );
     // What a record is said to be is read only for this, so an identity
     // of another shape never costs a tree its holders.
-    let mut held =
-        disk_guard::workspaces::held_trees(&records, (None, &Parks::default()), |_, _| true);
+    let held = disk_guard::workspaces::held_trees(&records, (None, &Parks::default()), |_, _| true);
+    let mut held = held.unwrap();
     held.sort();
     assert_eq!(
         held,

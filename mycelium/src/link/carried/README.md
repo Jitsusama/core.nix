@@ -24,7 +24,8 @@ What `../carried.rs` keeps apart from itself for its length:
   kind of ask added since the first links among it, and which of
   its node's asks a link that said so can read.
 - `says.rs`: what a link of this build says to its node as it
-  connects, each kind of ask it carries among it.
+  connects, each kind of ask it carries among it, and how each
+  line between a link and its node is written.
 - `unread.rs`: what the node's log says of a line its link wrote
   that the node reads as none of a link's lines: its length and
   its keys, never a value, and a key that is no plain name by its

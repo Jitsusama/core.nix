@@ -60,6 +60,25 @@ machine went to git and came back «'main' is already used by
 worktree at ...», with a remedy naming a parameter `tree` did not
 take (`lib/core/work/beside-held.ts`).
 
+A `tree` or `snapshot` asked with a repo key alone, no `checkout`
+and no `remote`, is cut from the checkout the machine keeps of that
+repository, where the key spells its remote as `github:owner/repo`
+does. The checkout is looked for in the folders the machine's
+settings name as homes of repositories (`repository-homes.ts`): a
+cloud machine's checkouts first, then the home folder's `src` and
+`world` and each home the person's settings name in
+`sections.fence.repositoryHomes`. It is taken as the repository's
+only by its origin's URL, however that is written, and never by its
+folder's name. A `remote` named with no `checkout` finds its
+checkout the same way. Nothing is cloned: where no checkout is kept
+the refusal says the `git clone` into the first of those homes and
+the `work` call, with the asker's own repo, branch, start and
+purpose, that then cuts the tree; a key that spells no remote is
+refused with that call and a checkout to name. On 17 December five
+such asks on one cloud machine were each told nothing was known of
+where the repository lived, with a checkout of it one folder down
+(`lib/core/work/kept-checkout.ts`).
+
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
 forward, when every commit on it is in that start. Staged and unstaged
@@ -534,6 +553,23 @@ and `reclaim` ask, and acts on the deepest claimed tree that
 contains it. It keeps no record of such a tree, and `release`
 refuses it with `hypha tree-release` as the way back: one owner,
 one removal path.
+
+The checkout a session was begun in is acted on the same way when
+the session names it, by its path or a folder inside it that stands
+(`tools/begun-in.ts`). A session a need starts on a room is begun in
+a checkout its room cut under the start's name, which no record here
+names and no hypha lists, so naming it answered that no such tree was
+held: five times in five sessions on 17 December, each of which then
+committed and pushed there by raw git, past the subject's limit, the
+prose gate and the push's checks. It is found last, after a record
+and a claim, by the nearest `.git` above the session's folder and
+above the path named, which must be one folder: a clone inside the
+session's checkout is not it, nor a path where nothing stands. It is
+never chosen for a call that names no tree, since such a session
+often cuts a worktree and works there, and `release` refuses it:
+whoever began the session there holds it. A session begun in the
+person's own checkout acts on that one by its path the same, as it
+could by raw git before.
 
 A claim may name a folder that holds its checkout rather than the
 checkout: a heavy tree is cut as a folder with its checkout in

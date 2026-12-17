@@ -308,6 +308,24 @@ fn stand_ins(folder: &Path, status: u8) {
     fs::write(folder.join("status"), status.to_string()).unwrap();
 }
 
+/// A lender's folder under `folder`, naming the stand-in builder's store.
+fn offload_under(folder: &Path) -> PathBuf {
+    let offload = folder.join("offload");
+    fs::create_dir(&offload).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    offload
+}
+
+/// A flake in `folder`'s `copy` whose lock is `lock`, as a reference to
+/// its path.
+fn a_copy_locked(folder: &Path, lock: &str) -> String {
+    let copy = folder.join("copy");
+    fs::create_dir(&copy).unwrap();
+    fs::write(copy.join("flake.nix"), "{ }").unwrap();
+    fs::write(copy.join("flake.lock"), lock).unwrap();
+    format!("path:{}", copy.display())
+}
+
 /// `nix-offload there` among its stand-ins: the programs in `bin` first
 /// on its path, `offload` as its lender's folder, `state` as its runtime,
 /// state and config folders, and no second lender or VM lender, whatever
@@ -2060,11 +2078,8 @@ fn a_folder_taking_a_store_path_sends_it_first_and_never_its_secrets() {
         executable(&bin.join(name), script);
     }
     fs::write(bin.join("status"), "0").unwrap();
-    let copy = folder.path().join("copy");
-    fs::create_dir(&copy).unwrap();
-    fs::write(copy.join("flake.nix"), "{ }").unwrap();
-    fs::write(
-        copy.join("flake.lock"),
+    let flake = a_copy_locked(
+        folder.path(),
         r#"{"nodes": {
             "mint": {"locked": {"type": "path", "path": "/nix/store/x-mint"},
                      "original": {"type": "path", "path": "/nix/store/x-mint"}},
@@ -2072,12 +2087,8 @@ fn a_folder_taking_a_store_path_sends_it_first_and_never_its_secrets() {
                         "original": {"type": "git", "url": "file:///home/me/.secrets"}},
             "copied": {"locked": {"type": "path", "path": "/nix/store/y-secrets"},
                        "original": {"type": "git", "url": "file:///home/me/.secrets"}}}}"#,
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
-    let flake = format!("path:{}", copy.display());
+    );
+    let offload = offload_under(folder.path());
     let ran = there_command(&bin, &offload, folder.path())
         .args(["-L", flake.as_str(), "packages.x.guide"])
         .output()
@@ -2125,11 +2136,8 @@ fn a_private_repository_this_machine_holds_goes_ahead_as_its_copy() {
         executable(&bin.join(name), script);
     }
     fs::write(bin.join("status"), "0").unwrap();
-    let copy = folder.path().join("copy");
-    fs::create_dir(&copy).unwrap();
-    fs::write(copy.join("flake.nix"), "{ }").unwrap();
-    fs::write(
-        copy.join("flake.lock"),
+    let flake = a_copy_locked(
+        folder.path(),
         r#"{"nodes": {
             "framework": {"locked": {"type": "git", "narHash": "sha256-framework=",
                                       "url": "https://example.com/framework"},
@@ -2137,12 +2145,8 @@ fn a_private_repository_this_machine_holds_goes_ahead_as_its_copy() {
             "unheld": {"locked": {"type": "git", "narHash": "sha256-unheld=",
                                    "url": "https://example.com/unheld"},
                        "original": {"type": "git", "url": "https://example.com/unheld"}}}}"#,
-    )
-    .unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
-    let flake = format!("path:{}", copy.display());
+    );
+    let offload = offload_under(folder.path());
     let ran = there_command(&bin, &offload, folder.path())
         .args(["-L", flake.as_str(), "packages.x.guide"])
         .output()
@@ -2314,9 +2318,7 @@ fn a_run_that_gives_its_copy_longer_is_heard_ahead_of_the_cut() {
     // times at 15 s, the run's own ServerAliveCountMax read after the
     // copy's, where ssh keeps the first value it reads.
     let folder = tempfile::tempdir().unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
+    let offload = offload_under(folder.path());
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-x.drv\n").unwrap();
     let ran = there_command(folder.path(), &offload, folder.path())
@@ -2342,9 +2344,7 @@ fn a_copys_ssh_is_told_never_to_ask_and_given_no_askpass() {
     // each copy's ssh, with no tty, asked Joel through his askpass
     // whether to trust the builder: about 22 dialogs in six minutes.
     let folder = tempfile::tempdir().unwrap();
-    let offload = folder.path().join("offload");
-    fs::create_dir(&offload).unwrap();
-    fs::write(offload.join("store"), STORE).unwrap();
+    let offload = offload_under(folder.path());
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-x.drv\n").unwrap();
     let ran = there_command(folder.path(), &offload, folder.path())
@@ -2461,6 +2461,19 @@ fn a_zone_beside_a_mac_away(folder: &Path) -> (PathBuf, PathBuf) {
         .local_addr()
         .unwrap();
     (zone, a_mac_nearby_at(folder, away))
+}
+
+/// `there` asked for a check of `zone`'s that only a Mac builds, its
+/// config read from under `state`.
+fn asked_for_a_macs_check(bin: &Path, offload: &Path, zone: &Path, state: &Path) -> Output {
+    there_command(bin, offload, state)
+        .args([
+            &format!("path:{}", zone.display()),
+            "checks.aarch64-darwin.a",
+        ])
+        .env("XDG_CONFIG_HOME", state.join("config"))
+        .output()
+        .unwrap()
 }
 
 #[test]
@@ -3520,14 +3533,7 @@ fn a_nearby_machine_that_doesnt_answer_is_named_as_its_part_goes_the_other_way()
     }
     let (zone, offload) = a_zone_beside_a_mac_away(folder.path());
 
-    let ran = there_command(&bin, &offload, folder.path())
-        .args([
-            &format!("path:{}", zone.display()),
-            "checks.aarch64-darwin.a",
-        ])
-        .env("XDG_CONFIG_HOME", folder.path().join("config"))
-        .output()
-        .unwrap();
+    let ran = asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains("mac nearby doesn't answer, so what it takes goes the other way"),
@@ -3545,14 +3551,7 @@ fn a_nearby_machine_that_doesnt_answer_is_named_as_its_part_goes_the_other_way()
 
     // A run within the minute reads what ssh said, saying again why the
     // Mac is taken as away, rather than asking it again.
-    let again = there_command(&bin, &offload, folder.path())
-        .args([
-            &format!("path:{}", zone.display()),
-            "checks.aarch64-darwin.a",
-        ])
-        .env("XDG_CONFIG_HOME", folder.path().join("config"))
-        .output()
-        .unwrap();
+    let again = asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
     let said = String::from_utf8_lossy(&again.stderr);
     assert!(
         said.contains("mac nearby doesn't answer, so what it takes goes the other way")
@@ -3582,14 +3581,7 @@ fn a_nearby_machine_ssh_reaches_takes_its_part_though_its_address_doesnt_answer(
     fs::write(bin.join("status"), "0").unwrap();
     let (zone, offload) = a_zone_beside_a_mac_away(folder.path());
 
-    let ran = there_command(&bin, &offload, folder.path())
-        .args([
-            &format!("path:{}", zone.display()),
-            "checks.aarch64-darwin.a",
-        ])
-        .env("XDG_CONFIG_HOME", folder.path().join("config"))
-        .output()
-        .unwrap();
+    let ran = asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(!said.contains("doesn't answer"), "{said}");
     assert_eq!(
@@ -3619,16 +3611,7 @@ fn a_nearby_machine_ssh_fails_to_reach_as_it_builds_is_asked_again_by_the_next_r
     fs::write(bin.join("ssh-reaches"), "").unwrap();
     fs::write(bin.join("status"), "255").unwrap();
     let (zone, offload) = a_zone_beside_a_mac_away(folder.path());
-    let asked = || {
-        there_command(&bin, &offload, folder.path())
-            .args([
-                &format!("path:{}", zone.display()),
-                "checks.aarch64-darwin.a",
-            ])
-            .env("XDG_CONFIG_HOME", folder.path().join("config"))
-            .output()
-            .unwrap()
-    };
+    let asked = || asked_for_a_macs_check(&bin, &offload, &zone, folder.path());
 
     let first = asked();
     let given = fs::read_to_string(bin.join("ssh-was-given")).unwrap_or_default();
@@ -3784,9 +3767,7 @@ impl Unpushed {
         .unwrap();
         let tree = folder.path().join("tree");
         fs::create_dir(&tree).unwrap();
-        let offload = folder.path().join("offload");
-        fs::create_dir(&offload).unwrap();
-        fs::write(offload.join("store"), STORE).unwrap();
+        let offload = offload_under(folder.path());
         let mut made = Self {
             folder,
             bin,
@@ -7831,22 +7812,26 @@ fn lending(folder: &Path, name: &str, host: &str) -> PathBuf {
     dir
 }
 
+/// Stand-ins in `folder`'s `bin` beside a lent builder and a VM builder
+/// of its own, each with a lender, and `vm_tests` as what goes to the
+/// VM's: the bin, the lent builder's folder and the VM builder's.
+fn lent_a_vm_builder(folder: &Path, vm_tests: &str) -> (PathBuf, PathBuf, PathBuf) {
+    let bin = folder.join("bin");
+    fs::create_dir(&bin).unwrap();
+    stand_ins(&bin, 0);
+    let offload = lending(folder, "offload", "nix-offload");
+    let vm = lending(folder, "offload-vm", "nix-offload-vm");
+    fs::create_dir_all(folder.join("nix-offload")).unwrap();
+    fs::write(folder.join("nix-offload/vm-tests"), vm_tests).unwrap();
+    (bin, offload, vm)
+}
+
 // A VM test goes to a builder of its own beside the rest of its build, and
 // passes no more cheaply there: its pass is kept with the rest's.
 #[test]
 fn a_vm_test_sent_apart_that_passed_at_a_commit_isnt_built_again() {
     let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let offload = lending(folder.path(), "offload", "nix-offload");
-    let vm = lending(folder.path(), "offload-vm", "nix-offload-vm");
-    fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        folder.path().join("nix-offload/vm-tests"),
-        "checks.*.vm-*\n",
-    )
-    .unwrap();
+    let (bin, offload, vm) = lent_a_vm_builder(folder.path(), "checks.*.vm-*\n");
     let flake = format!("github:o/r/{}", "a".repeat(40));
     let sent = || {
         let ran = there_command(&bin, &offload, folder.path())
@@ -8044,17 +8029,8 @@ fn one_after_another_with(
     told: &[(&str, &str)],
 ) -> (Vec<String>, Vec<String>, String) {
     let folder = tempfile::tempdir().unwrap();
-    let bin = folder.path().join("bin");
-    fs::create_dir(&bin).unwrap();
-    stand_ins(&bin, 0);
-    let offload = lending(folder.path(), "offload", "nix-offload");
-    let vm = lending(folder.path(), "offload-vm", "nix-offload-vm");
-    fs::create_dir_all(folder.path().join("nix-offload")).unwrap();
-    fs::write(
-        folder.path().join("nix-offload/vm-tests"),
-        "checks.*.vm-*\nlegacyPackages.*.subtests\n",
-    )
-    .unwrap();
+    let (bin, offload, vm) =
+        lent_a_vm_builder(folder.path(), "checks.*.vm-*\nlegacyPackages.*.subtests\n");
     fs::write(bin.join("holds-nix-offload-vm"), "2").unwrap();
     // Every VM build is held until the last run has built or waited, so
     // the order they're sent in never hangs on how fast each starts: on
@@ -8840,9 +8816,7 @@ struct RunTree {
 impl RunTree {
     fn new() -> Self {
         let (folder, bin, config, tree, _) = pushed_tree(0, "package.json");
-        let offload = folder.path().join("offload");
-        fs::create_dir(&offload).unwrap();
-        fs::write(offload.join("store"), STORE).unwrap();
+        let offload = offload_under(folder.path());
         let mut made = Self {
             folder,
             bin,
@@ -8872,6 +8846,23 @@ impl RunTree {
         git(&hidden, &self.config, &["commit", "-q", "-m", "hidden"]);
         let commit = git(&hidden, &self.config, &["rev-parse", "HEAD"]);
         (hidden, commit)
+    }
+
+    /// Stages a gitlink at `vendored` in the tree, its folder naming the
+    /// `hidden` repository, at that repository's commit `head`.
+    fn vendors(&self, hidden: &Path, head: &str) {
+        fs::create_dir(self.tree.join("vendored")).unwrap();
+        fs::write(
+            self.tree.join("vendored/.git"),
+            format!("gitdir: {}\n", hidden.join(".git").display()),
+        )
+        .unwrap();
+        self.git(&[
+            "update-index",
+            "--add",
+            "--cacheinfo",
+            &format!("160000,{head},vendored"),
+        ]);
     }
 
     /// `there --run -- pnpm test` from the tree, with `vars` set too.
@@ -8939,18 +8930,7 @@ fn a_run_sends_only_whats_committed_and_refuses_a_tree_with_changes() {
     let head = run.git(&["rev-parse", "HEAD"]);
     // A gitlink staged, its folder naming the hidden repository, and a
     // committed file touched, so a diff has to read it again.
-    fs::create_dir(run.tree.join("vendored")).unwrap();
-    fs::write(
-        run.tree.join("vendored/.git"),
-        format!("gitdir: {}\n", hidden.join(".git").display()),
-    )
-    .unwrap();
-    run.git(&[
-        "update-index",
-        "--add",
-        "--cacheinfo",
-        &format!("160000,{hidden_head},vendored"),
-    ]);
+    run.vendors(&hidden, &hidden_head);
     let file = run.tree.join("package.json");
     let text = fs::read_to_string(&file).unwrap();
     fs::write(&file, &text).unwrap();
@@ -9424,18 +9404,7 @@ fn a_run_carries_a_committed_gitlink_as_its_hash_alone() {
         "#!/bin/sh\nhere=$(dirname \"$0\")\n\
          tee -a \"$here/received\" | \"$here/ssh-builder\" \"$@\"\n",
     );
-    fs::create_dir(run.tree.join("vendored")).unwrap();
-    fs::write(
-        run.tree.join("vendored/.git"),
-        format!("gitdir: {}\n", hidden.join(".git").display()),
-    )
-    .unwrap();
-    run.git(&[
-        "update-index",
-        "--add",
-        "--cacheinfo",
-        &format!("160000,{hidden_head},vendored"),
-    ]);
+    run.vendors(&hidden, &hidden_head);
     run.git(&["commit", "-q", "-m", "vendored"]);
     let head = run.git(&["rev-parse", "HEAD"]);
 

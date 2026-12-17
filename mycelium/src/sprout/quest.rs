@@ -200,9 +200,10 @@ impl Sprouted {
     }
 
     /// The command of a lane a worker's session sprouts by `words`
-    /// that names the id its quest is made `under`, or whose asker
-    /// said `models` the person named, or both, and what its seed
-    /// leaves out, each with why. A worker socket proves the cell
+    /// that names no quest to work, with the id its quest is made
+    /// `under` and the `models` the person named, where it says
+    /// either, and what its seed leaves out, each with why. A
+    /// worker socket proves the cell
     /// that `asks`, so the command is the one a sprout at the node's
     /// own socket naming that cell as its asker starts
     /// ([`start_as`]): behind its guard, told first what a cell's
@@ -213,8 +214,7 @@ impl Sprouted {
     /// beside it ([`Self::names_models`]). No command where the
     /// seed is left out, for words past what one holds or for what
     /// it was told after: the id and the models went with it, so
-    /// the lane is one naming neither, which hands its session no
-    /// seed.
+    /// the lane is told its first words alone.
     pub(crate) fn lane_made_under(
         (asks, from): (&str, Option<&str>),
         words: &str,

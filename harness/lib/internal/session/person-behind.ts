@@ -529,6 +529,24 @@ export function personSpeaksNow(
 }
 
 /**
+ * The newest line of the person's own that the log `branch` holds
+ * after its first `place` entries, with the entry that holds it, read
+ * as {@link personSpokeIn} reads the whole of it: nothing where they
+ * wrote none there.
+ */
+export function personsNewestAfter(
+	branch: readonly unknown[],
+	place: number,
+	args: readonly string[] = commandLine(),
+	doubted: boolean = startDoubted(),
+): OwnLine | undefined {
+	const before = new Set(branch.slice(0, place));
+	return ownLines(branch, args, doubted)
+		.filter(({ entry }) => !before.has(entry))
+		.at(-1);
+}
+
+/**
  * The person's own lines in the log `branch` with when each was
  * typed, oldest first, read as {@link personSpokeIn} reads them and
  * dated as {@link personLastSpoke} dates one, in whole milliseconds.

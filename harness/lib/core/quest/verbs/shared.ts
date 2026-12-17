@@ -60,6 +60,8 @@ export interface QuestToolParams {
 	scope?: string;
 	force?: boolean;
 	dryRun?: boolean;
+	/** conclude, retire: the person answered the row that holds it in a line to this session. */
+	answered?: boolean;
 	limit?: number;
 	offset?: number;
 }
@@ -89,6 +91,15 @@ export function refuse(guidance: string): QuestResult {
 
 /** The shared mark for no. */
 const REFUSED = "⊘";
+
+/**
+ * What the refusal `guidance` says under its mark: for a refusal said
+ * again within another answer, which carries a mark of its own.
+ */
+export function unmarked(guidance: string): string {
+	const mark = `${REFUSED} `;
+	return guidance.startsWith(mark) ? guidance.slice(mark.length) : guidance;
+}
 
 /**
  * The entries of a comma-separated batch, each trimmed, blank ones

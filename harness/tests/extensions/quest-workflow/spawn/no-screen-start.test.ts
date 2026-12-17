@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	type NoScreenFacts,
+	plainPi,
 	settleNoScreenStart,
 	startWithNoScreen,
 	tenderArguments,
@@ -342,6 +343,54 @@ describe("a start with no screen of pi's", () => {
 			),
 			"a session there reaches its node no other way",
 		).toEqual(["--node", "/run/mycelium/worker.sock"]);
+	});
+
+	it("hands its tender the pi to become once its session leaves its host for plain pi, and what that pi leaves behind", () => {
+		const socket = join(runtime, "pi-host/work-background.sock");
+		const plain = plainPi(
+			[
+				"/bin/node",
+				"/package/pi.js",
+				"--model",
+				"a/model",
+				"--session",
+				"/logs/a.jsonl",
+				"--thinking",
+				"high",
+			],
+			["--max-old-space-size=4096"],
+		);
+
+		const said = tenderArguments(
+			socket,
+			OPENED,
+			{ MYCELIUM_REALM: "not a realm's name", XDG_RUNTIME_DIR: runtime },
+			plain,
+		);
+
+		// Its log is named by the host as the session leaves, never here:
+		// a session may have become another since.
+		expect(plain).toEqual([
+			"--max-old-space-size=4096",
+			"/package/pi.js",
+			"--model",
+			"a/model",
+			"--thinking",
+			"high",
+		]);
+		expect(said).toEqual([
+			"--socket",
+			socket,
+			"--session",
+			OPENED,
+			// What asked for no screen, and what its first start alone was
+			// given, which its host was told: said again, a session would
+			// hear its first words twice.
+			"--without",
+			"PI_SCREEN,PI_SESSION_FILE,PI_SESSION_ID,QUEST_WORKFLOW_AUTOLOAD_ID,QUEST_WORKFLOW_FIRST_WORDS,QUEST_WORKFLOW_FIRST_TEXT,QUEST_WORKFLOW_SPROUT,QUEST_WORKFLOW_ORCHESTRATE",
+			"--",
+			...plain,
+		]);
 	});
 
 	it("drops the variable from a pi that kept its screen, so nothing it starts asks again", async () => {

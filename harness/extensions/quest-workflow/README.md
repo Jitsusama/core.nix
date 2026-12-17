@@ -245,7 +245,12 @@ shipped and tested.
   `tree-release`, `tree-expand`. `tree-add` scaffolds a fresh
   worktree the hypha owns and auto-prunes on conclude; `tree-adopt`
   registers an existing tree the hypha only references and never
-  auto-prunes. A session's record that is detached blocks neither
+  auto-prunes. `tree-add` names its tree by `name`, else for the
+  hypha; where the hypha's own-named tree stands here and another
+  session added it, a call naming none is cut a tree beside it,
+  named for the hypha and the asking session, and one that can't
+  be is told to pass `name`.
+  A session's record that is detached blocks neither
   a prune nor a `tree-release`, unless a pi on this machine still
   runs that session or may, as one does whose session loaded
   another hypha, was swapped for another or is held parked (asked
@@ -576,7 +581,11 @@ shipped and tested.
   `--model`, `--thinking` and `--session` or words to say first, a
   node that can't replace its process) keeps pi's screen, drops the
   variable so nothing it starts or carries asks again, and says why
-  once it is up.
+  once it is up. The tender is handed the pi to become should the
+  session leave its host for plain pi: this pi's own program and its
+  `--model` and `--thinking`, and the variables that pi starts
+  without, `PI_SCREEN` and what the first start alone was given
+  (`host/tender/` has the way back).
 - **Decide before any window opens**: to take out that blink, the
   launcher first runs `scripts/spawn-decide.ts --session-id ID
   [--model M]` headless, in the spawn's folder and environment. It
@@ -1056,6 +1065,14 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   hypha's directory tree.
+- A hypha says in its front matter the realm it was made in, its
+  parent's where that names one, else its session's, and beside
+  it, as `realm-chosen-by`, the word of the starter that chose that
+  realm: its parent's own line, or what its session's presence on
+  disk says where a starter chose that same realm for it
+  (`sessions/realm-at-birth.ts`). A hypha whose maker only took
+  the realm its machine starts in says no such line, and nothing
+  writes one after.
 - The first hypha a session makes on a machine with a worker
   socket, with no hypha loaded, says in its front matter's
   `split-from` the cell its node counted the session's start
@@ -1135,16 +1152,25 @@ while it waits its turn leaves without running.
   two readings. And a hypha a cell asked for is held as theirs
   where a line of their own stands in the log of the session
   that closes it, so work they took up after it was made is not
-  closed without them. One whose record names nobody at all is
-  theirs too, but a row for it rings them, and on a worker
-  machine a cell begun for another cell's need makes such a
-  record. So there its node is asked, as it closes, whether
-  they asked the session's start or stood behind it: where it
-  says so, or a line of theirs stands in the session's log, the
-  close is held for their word; else it neither closes nor
-  raises a row, and its session is told to write who asked
-  into the record, or to say what is open to the cell that
-  started it. With no worker socket it is held as before. Where a
+  closed without them. The logs of the hypha's other sessions
+  are read for one too
+  (`lib/internal/quest/sessions/wrote-in-another.ts`): each
+  its record lists and each another machine keeps beside its
+  README. One whose log this machine can't read holds the hypha
+  as well, since it may hold a line of theirs. A log is read
+  whole once a process, and again only once it has grown. One
+  whose record names nobody at all is theirs too, but a row for
+  it rings them, and on a worker machine a cell begun for
+  another cell's need makes such a record. So there its node is
+  asked, as it closes, whether they asked the session's start or
+  stood behind it: where it says so, or a line of theirs stands
+  in a log of its sessions that can be read, the close is held
+  for their word; else it neither closes nor raises a row, and
+  its session is told to write who asked into the record, or to
+  say what is open to the cell that started it. A session that
+  closes it by id and is none of its own asks no node, so there
+  only a line of theirs holds it. With no worker socket it is
+  held as before. Where a
   session concludes its own hypha of theirs with items of its
   plan unchecked, child hyphae live, changes it proposed open
   (each asked of its host as the hypha concludes, so one merged
@@ -1231,7 +1257,26 @@ while it waits its turn leaves without running.
   so its session need not wait to ask again: once it has gone
   and the merge is delivered, the machine's turn at hyphae
   nobody is on concludes it
-  (`../mesh-workflow/peer/delivery-closes.ts`).
+  (`../mesh-workflow/peer/delivery-closes.ts`). A hypha closed
+  by id from a session that doesn't have it loaded is read the
+  same way, under the same act (`sessions/held-by-id.ts`): on
+  16 December a session put its hypha down and concluded it by
+  id, round a row that stood on over it. The rest of a list is
+  swept and the answer names each one held; one whose close
+  another session holds on a row is not closed from there, and
+  no second row is raised. A session that puts a hypha down, or
+  takes up another in its place, lowers the row it raised and
+  is told so, and a row they answered Keep It Open stays
+  (`sessions/put-down.ts`). A session with no window has no typed
+  yes, so where they answer it in a line of their own, it says
+  the close again with `answered: true`. Their newest line in
+  its log since the row rose is then read, the launcher's frame
+  taken off, as a window reads a typed line: a plain yes closes,
+  a plain no is kept as Keep It Open, and any other line answers
+  nothing, so the call is refused and the row stands, as where
+  no line of theirs does. The answer and the hypha's Journey
+  quote their yes and say when it was written
+  (`sessions/answered-in-log.ts`).
 - A session on screen ends itself once its hypha has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows

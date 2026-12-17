@@ -1064,7 +1064,11 @@ is written or moved, and the line of a share once stopped is kept, so
 no walk comes to it again. Its log says once a link `ID is kept here
 and MAKER holds it as its own, so it is not shared from here`. A
 quest the same `Shares` names as shared with the worker is left, as
-one its maker gave it since; no other end's `known` is heeded, and an
+one its maker gave it since, and so is one carried on a machine's
+own word within six hours (below), and one the worker holds on the
+own word of a worker beside it that hasn't ended there, for as long
+as it holds it so (A Link); no other end's `known` is
+heeded, and an
 end older than `known` reads a `Shares` that carries it as it reads
 any. The walk that first comes to such a quest still shares it once,
 and says so, until the maker's word is heard.
@@ -1238,8 +1242,10 @@ handover stays where a carry reads it.
 An end on a
 build before this one shares nothing with another worker and lets go
 what one says of a quest. Two things this leaves as they are: a
-machine whose hostname differs from the name its link gives it hands
-nothing over so; and a taking end that held no
+machine whose name in the realm holds `_` or `@` hands nothing over
+so, since its sessions' harness takes no such name and writes the
+folder under the system's hostname instead; and a taking end that
+held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
@@ -1369,7 +1375,10 @@ says which machines it gave. The mark is held to what a `Shares` is:
 a machine's mesh name, never the hearer's own nor its maker's, a
 quest's id, 32 machines a quest, in a record last kept with no fault.
 The maker's next `Shares` is kept whole over it, so a machine it
-leaves out then is taken out.
+leaves out then is taken out. A quest that ended on the machine
+made is given to no machine by its maker, so its asking keeps no
+mark: that session is carried on the machine's own word (The
+Socket, `CarryAsked`).
 
 A mark that is no word of the maker's stands in the same folder:
 `siblings/<machine>/<quest>/on-its-word`, this machine's own record
@@ -2078,7 +2087,33 @@ A change found while hearing the other end is said at the next look:
   removal is unfinished, a minute on; and after five asks the log
   says that it stays and why, and it is asked of no more. The asks
   are kept in memory alone, so a node started afresh asks of no
-  quest it stopped sharing before. Where the README that ended
+  quest it stopped sharing before.
+  A session that rests on a machine as its quest ends there is
+  still carried off it, to a worker beside it on that machine's own
+  word (A Link), and writes its handover after the end. So an ended
+  quest's `handover`, and nothing else of its scratch, crosses on
+  the link between the two machines of such a carry and on no
+  other: from the end that gave the other the quest to write, as a
+  carry's share step does, to the end that marked the handover as
+  taken from it for a carry. And for six hours from that carry's
+  mark neither machine of it stops the quest as ended, so its
+  scratch there stays and its share stands, nor ends its share of
+  the quest on the word of the machine that made it that it knows
+  the quest (`known`, above), a live quest's among them. The worker
+  landed on reads the time its mark of the other's own word says
+  (`siblings/<machine>/<quest>/on-its-word`), and the worker left
+  when its gift of the quest to write was written, where the
+  machine that made it said nothing of the machine given. Six hours
+  are past the longest a carry runs; from then the first look stops
+  an ended quest as above, and that machine's next `known` ends the
+  share, except of a quest that hasn't ended on the worker landed on:
+  its share there stands through `known` for as long as that worker
+  holds the quest on the other's own word, since the session carried
+  there writes on.
+  A mark that stood already as a later carry came is as old
+  as it was, so that carry is held for what is left of the six
+  hours and no longer.
+  Where the README that ended
   it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say

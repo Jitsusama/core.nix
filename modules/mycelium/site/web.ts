@@ -6,9 +6,13 @@
 // pair's line is as wide as the pair is strong and as bright as the two
 // heard each other lately; a maker that has ended is still a mark, a husk,
 // so its making has somewhere to start. A question waiting between two
-// cells on the map is kept for its ring (waits.ts).
+// cells on the map is kept for its ring (waits.ts), a living cell that
+// landed work today for its cap (landed.ts), a cell just made for its
+// bud (buds.ts), and one overloaded for the embers on its ties (strains.ts).
 
 import { type Fields, text, texts } from "../../local-sites/kit/records.ts";
+import { budded } from "./buds.ts";
+import { strainsOf } from "./strains.ts";
 import { cellsOf } from "./cells.ts";
 import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
@@ -16,7 +20,7 @@ import type { Look } from "./looks.ts";
 import type { Talk } from "./talks.ts";
 import type { Now, Tie } from "./model.ts";
 import { owingOf, type Wait } from "./waits.ts";
-import type { Audience, Cell, Owing } from "./words.ts";
+import type { Audience, Cell, Landed, Owing, Strain } from "./words.ts";
 
 /** How a mark is drawn: at work, waiting, talking with no one, out of reach, ended, or a receptor. */
 type Drawn = "moving" | "idle" | "silent" | "unreached" | "husk" | "receptor";
@@ -33,6 +37,12 @@ interface Mark {
   readonly audience?: Audience;
   /** On a cell's mark alone, where questions wait: how many cells it owes, and waits on. */
   readonly owing?: Owing;
+  /** On a cell's mark alone, where it landed work today: how much, and when the last landed. */
+  readonly landed?: Landed;
+  /** On a cell's mark alone, for its first ten minutes: that it was just made. */
+  readonly budded?: true;
+  /** On a cell's mark alone, where it stands overloaded: what it was put this hour. */
+  readonly strained?: Strain;
 }
 
 /** Two marks that talk: how strong the pair is, from 0 to 1, and how fresh. */
@@ -260,7 +270,11 @@ function webOf(now: Now): Web | undefined {
     const degree = degrees.get(id) ?? 0;
     const mine = (all: readonly Want[]): number => all.filter((it) => it.receptor === id).length;
     const audience = cell.receptor ? { listens: mine(hears), fed: mine(wants) } : undefined;
-    const mark = { id, drawn: drawnAs(cell, degree), degree, cell };
+    const shape = drawnAs(cell, degree);
+    // A bud grows on a cell the map can see: of one out of reach, nothing is known now.
+    const bud =
+      shape !== "unreached" && budded(cell.since, now.at) ? { budded: true as const } : {};
+    const mark = { id, drawn: shape, degree, cell, ...bud };
     marks.set(id, audience === undefined ? mark : { ...mark, audience });
   }
   for (const id of husks) {
@@ -284,6 +298,23 @@ function webOf(now: Now): Web | undefined {
     const mark = marks.get(id);
     if (mark !== undefined) {
       marks.set(id, { ...mark, owing });
+    }
+  }
+  // A cap stands on a living cell: a husk is gone, and a receptor lands nothing.
+  for (const { address, ...landed } of now.landed ?? []) {
+    const mark = marks.get(address);
+    if (asked(address) && mark !== undefined) {
+      marks.set(address, { ...mark, landed });
+    }
+  }
+  // A strain is a living cell's: a husk is put nothing it could take.
+  for (const [id, strained] of strainsOf(
+    pairs.map((pair) => pair.tie),
+    asked,
+  )) {
+    const mark = marks.get(id);
+    if (mark !== undefined) {
+      marks.set(id, { ...mark, strained });
     }
   }
   return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks, waits };

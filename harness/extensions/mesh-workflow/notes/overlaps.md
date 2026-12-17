@@ -83,10 +83,24 @@ with it: on one (17 December) those two readings named the
 branch of 10 of the repository's 281 open changes. So the
 repository's host is asked too, once an asking, for the open
 changes that moved last and the branch of each
-(`lib/mesh/heads-proposed.ts`). It names no cell, so a head
-read that way alone is told by its change's number, with how
-its cell is found from it. A branch nobody proposed a change
-from is still unseen, and only GitHub is asked.
+(`lib/mesh/heads-proposed.ts`). It names no cell. So for a
+clash with such a head the session's node is asked which
+hyphae's records say the branch's name, and then for the file
+of changes each such hypha's machines wrote: the cells on a
+hypha whose file holds that change are named, and a record that
+only says the name names nobody (`lib/mesh/heads-holders.ts`).
+Of the 40 open changes that moved last on 17 December that named
+the cells of 9, where the first two readings named those of 4:
+a node finds a hypha by its branch only where its journey says
+the name. A head whose cell isn't found is told by its change's
+number, with how its cell is found from it. A node is asked of
+two changes an asking and of each once, since a machine's link
+takes thirty such asks a minute for all its sessions. An asking
+weighs a bound of branches, the records' and the host's before
+those of presences' trees, since a tree's branch may never have
+been pushed: on one machine the trees named 100 branches and 22
+of them were. A pushed branch nobody proposed a change from is
+seen only where a presence names it, and only GitHub is asked.
 
 The remote holds each pushed branch's head. So a session with
 unmerged commits asks the remote for the heads of those branches,
@@ -178,8 +192,11 @@ for cells whose unmerged heads git can't join, `outcome` for
 the cells nearest a new hypha, and otherwise the cells' own words
 for what two quests share, each side written in its own quest's
 record. `found` is `harness`
-where a `told` line of the session came first, and else what the
-cell said, `cells` when it said nothing.
+where a `told` line came first that names the cells it settles
+with, the session's own or one of theirs naming this session,
+whatever the cell said: a cell told by its harness that said a
+hub found it would count a hub's finding where none was. Else it
+is what the cell said, `cells` when it said nothing.
 
 Each saying is a Journey entry too, so the record reads without
 the file. The time an overlap took to settle is its last `holds`

@@ -22,7 +22,8 @@
 //! held to git here first: the head it names is the one asked about;
 //! the main is one of origin's main's first parents that doesn't hold
 //! the head; the tree is what git makes of the two by the run's own
-//! words; and what git makes of origin's main and the join is, tree
+//! words, held here to merge text by lines and nothing anew
+//! ([`evenly`]); and what git makes of origin's main and the join is, tree
 //! for tree, what it makes of origin's main and the head, so what
 //! lands when the head merges is what the join's runs judged. The
 //! commit is then made here by the run's recipe, and everything the
@@ -143,10 +144,33 @@ pub(super) fn read(text: &str) -> Option<[&str; 3]> {
         .then_some([main, head, tree])
 }
 
+/// What the run's own words leave to the config of the repository
+/// it is in, held here: the driver a file nothing marks is merged
+/// by, and whether a merge makes each file anew by its filters.
+const PINNED: [&str; 4] = ["-c", "merge.default=text", "-c", "merge.renormalize=false"];
+
+/// Git as the join is made here: as the run asks it what two commits
+/// make ([`as_the_run`]), with two pins the run's words don't hold.
+/// The run leaves both keys to its repository's config, and read
+/// from this one's they would start a program of its own: a driver
+/// it names for every file, or a file's filter. With neither set
+/// the pinned merge makes the run's tree. Where the run's repository
+/// set one and so made another tree, its `join.txt` names a tree git
+/// doesn't make here, and the join is refused, never passed. Until
+/// 17 December the keys were read before the merge and a repository
+/// that set either was refused; three times a value read otherwise
+/// than git reads it let a program by (councils 000074 and 000075),
+/// and a merge that never asks the keys has no reading to get wrong.
+fn evenly(repo: &Path) -> std::process::Command {
+    let mut git = as_the_run(repo);
+    git.args(PINNED);
+    git
+}
+
 /// Git as the run asks it what two commits make: with no config of
 /// the account's, no attributes and no replaced object, so the tree
 /// is the same wherever it is made.
-fn evenly(repo: &Path) -> std::process::Command {
+fn as_the_run(repo: &Path) -> std::process::Command {
     let mut git = crate::gits::git();
     git.env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -159,14 +183,13 @@ fn evenly(repo: &Path) -> std::process::Command {
     git
 }
 
-/// The tree git makes of `main` and `head` by the run's own words, in
-/// the repository at `repo`: none where the two conflict, and what
-/// git said where it made none at all. Those words leave the
-/// repository's own config and its list of attributes read, so where
-/// either names a driver the merge would start, none is made
-/// (`earlier/unpinned.rs`).
+/// The tree git makes of `main` and `head` as a join is made here
+/// ([`evenly`]), in the repository at `repo`: none where the two
+/// conflict, and what git said where it made none at all. Those
+/// words leave a driver's own keys and the repository's list of
+/// attributes read, so the caller asks first whether a plain merge
+/// is made here at all.
 fn made_of(repo: &Path, main: &str, head: &str) -> Result<Option<String>, String> {
-    crate::earlier::unpinned::unjoined(repo)?;
     let failed = |why: &str| format!("git merge-tree --write-tree {main} {head} failed: {why}");
     let ran = evenly(repo)
         .args(["merge-tree", "--write-tree", main, head])
@@ -265,6 +288,11 @@ pub fn left_in(
             short(joined)
         ));
     }
+    // What no pin reaches (`earlier/unpinned.rs`) is no fault of the
+    // file's, so it is said apart from what the file is held to, and
+    // names the one file its writer takes something out of.
+    crate::earlier::unpinned::refused(repo)
+        .map_err(|why| format!("the join its {FILE} names isn't made here: {why}"))?;
     match made_of(repo, joined, head).map_err(unread)? {
         Some(made) if made == tree => {}
         Some(made) => {

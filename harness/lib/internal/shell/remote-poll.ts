@@ -13,7 +13,10 @@
  * remote. What is no poll is left alone: a fetch with no loop, a loop
  * that waits on a file or a process, a retry of a fetch that failed
  * (the fetch alone decides when the loop ends), a fetch of each thing
- * a list names, a fetch from a folder on disk, and a fetch the loop
+ * a list names, a fetch from a folder on disk, a read of nothing but
+ * refs no sense watches (a sense watches a branch or a pull request,
+ * so a ref outside `refs/heads` and `refs/pull` has none to be sent
+ * to), and a fetch the loop
  * reaches only past a test of its own: after `||`, after a test in
  * brackets, or in the body of an `if`. That last was read as a poll
  * until the day the guard reached a cloud machine, when a cell's loop
@@ -192,6 +195,31 @@ const LOOP_TESTS_IT = /(?:\buntil|\bwhile\s+!)\s+(?:timeout\s+\S+\s+)?$/;
 const ITS_SUCCESS_ENDS_IT =
 	/^\s*(?:&&\s*|;\s*then\s+)(?:break|exit|return)\b|^\s*[;\n]\s*do\b/;
 
+/** A ref named whole among what git is given, with what it is fetched as. */
+const WHOLE_REF = /^\+?(refs\/[^\s:]+)(?::\S*)?$/;
+
+/** A ref a sense can watch, or a pattern that may take one in. */
+const SENSED_REF = /^refs\/(?:heads|pull)\/|\*/;
+
+/** Where what git is given ends and a redirect of its output begins. */
+const REDIRECT = /^\d*[<>]/;
+
+/**
+ * Whether all `asked` of a remote, the words after its name, is refs
+ * no sense watches: at least one, each named whole.
+ */
+function unsensed(asked: readonly string[]): boolean {
+	const end = asked.findIndex((word) => REDIRECT.test(word));
+	const refs = end === -1 ? asked : asked.slice(0, end);
+	return (
+		refs.length > 0 &&
+		refs.every((word) => {
+			const ref = WHOLE_REF.exec(word)?.[1];
+			return ref !== undefined && !SENSED_REF.test(ref);
+		})
+	);
+}
+
 /** What stands before a command the shell runs only past a test. */
 const PAST_A_TEST = /(?:\|\||\]\s*&&)\s*$/;
 
@@ -217,8 +245,9 @@ function inAnIfsBody(before: string): boolean {
 /**
  * Whether one read of a remote, found in `loop`, is the loop's poll:
  * not when it reads a folder on disk, something the loop's list names
- * anew each round, is reached only past a test of the loop's own, or
- * is retried until it works and nothing more.
+ * anew each round, nothing but refs no sense watches, is reached only
+ * past a test of the loop's own, or is retried until it works and
+ * nothing more.
  */
 function polls(
 	loop: string,
@@ -226,8 +255,11 @@ function polls(
 	each: readonly string[],
 ): boolean {
 	const [whole, before = "", verb = "", given = ""] = read;
-	const place = given.split(/\s+/).find((word) => word && !/^-/.test(word));
+	const [place, ...asked] = given
+		.split(/\s+/)
+		.filter((word) => word && !/^-/.test(word));
 	if (place && ON_DISK.test(place)) return false;
+	if (unsensed(asked)) return false;
 	const said = `${before} ${given}`;
 	if (each.some((name) => new RegExp(`\\$\\{?${name}\\b`).test(said))) {
 		return false;

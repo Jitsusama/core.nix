@@ -16,4 +16,4 @@ fi
 mv --backup=numbered -- "$notes" "$notes.laid-by-hand"
 echo "pi: the notes a hand laid at $notes aren't the declared ones, so they're kept at" \
   "$notes.laid-by-hand, where no session reads them. Say them in jitsusama.pi.notes" \
-  "and every session reads them again, before the standard for writing to Joel." >&2
+  "and every session reads them again, before the standards core keeps." >&2

@@ -15,7 +15,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withCallSignal } from "../../../lib/core/exec/call-signal.ts";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
 import {
 	type GuardReport,
 	setGuardReportSink,
@@ -29,6 +28,7 @@ import { resetAway } from "../../../lib/internal/away/state.ts";
 import { sessionWants, waitedOn } from "../../../lib/internal/session/wants.ts";
 import type { PromptCloser } from "../../../lib/ui/types.ts";
 import { until } from "../../support/until.ts";
+import { declareApproval } from "./declared-approval.ts";
 
 const GUARD = "t-stopped";
 
@@ -39,12 +39,7 @@ beforeEach(() => {
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
 	reports = [];
 	setGuardReportSink((report) => reports.push(report));
-	declareGuard({
-		name: GUARD,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
-	});
+	declareApproval(GUARD);
 });
 
 afterEach(() => {
@@ -83,6 +78,20 @@ function asked(title = "Send message to #ops"): Panel {
 	return made;
 }
 
+/**
+ * A panel asked inside a call that runs until the panel has answered,
+ * as a script waits on the write it made.
+ */
+function askedIn(signal: AbortSignal): Panel {
+	let panel: Panel | undefined;
+	void withCallSignal(signal, async () => {
+		panel = asked();
+		await panel.answer;
+	});
+	if (!panel) throw new Error("the call asked nothing");
+	return panel;
+}
+
 /** Whether the session's presence says it waits on a yes. */
 const rowStands = (): boolean => sessionWants().stands?.("approval") === true;
 
@@ -92,7 +101,7 @@ const rowUp = () => until("the panel's row to stand", rowStands, 2_000);
 describe("a guard's panel whose call is stopped", () => {
 	it("comes down in that second, and its row with it", async () => {
 		const call = new AbortController();
-		const panel = withCallSignal(call.signal, () => asked());
+		const panel = askedIn(call.signal);
 		await rowUp();
 
 		call.abort();
@@ -107,9 +116,28 @@ describe("a guard's panel whose call is stopped", () => {
 		expect(standingAsks()).toEqual([]);
 	});
 
+	it("writes one entry that says how long it stood and that a stop took it", async () => {
+		const call = new AbortController();
+		const panel = askedIn(call.signal);
+		await rowUp();
+
+		call.abort();
+		await panel.answer;
+
+		expect(reports).toHaveLength(1);
+		expect(reports[0]).toMatchObject({
+			guard: GUARD,
+			kind: "unanswered",
+			answered: { road: "stop", waitedMs: expect.any(Number) },
+		});
+		expect(panel.closer?.guard, "the panel's entry is filed under it").toBe(
+			GUARD,
+		);
+	});
+
 	it("is refused in words that send nobody to wait for the person", async () => {
 		const call = new AbortController();
-		const panel = withCallSignal(call.signal, () => asked());
+		const panel = askedIn(call.signal);
 		call.abort();
 
 		const { takenBack } = (await panel.answer) as { takenBack: string };
@@ -123,7 +151,7 @@ describe("a guard's panel whose call is stopped", () => {
 
 	it("is reported by its guard as unanswered, its call stopped", async () => {
 		const call = new AbortController();
-		const panel = withCallSignal(call.signal, () => asked());
+		const panel = askedIn(call.signal);
 		call.abort();
 		await panel.answer;
 
@@ -138,7 +166,7 @@ describe("a guard's panel whose call is stopped", () => {
 		const call = new AbortController();
 		call.abort();
 
-		const panel = withCallSignal(call.signal, () => asked());
+		const panel = askedIn(call.signal);
 
 		expect(panel.closer, "no panel was shown").toBeUndefined();
 		expect(await panel.answer).toEqual({
@@ -149,7 +177,7 @@ describe("a guard's panel whose call is stopped", () => {
 
 	it("takes an answer that came before the stop, and follows no later one", async () => {
 		const call = new AbortController();
-		const panel = withCallSignal(call.signal, () => asked());
+		const panel = askedIn(call.signal);
 
 		panel.pick("approve");
 		expect(await panel.answer).toEqual({ answer: "approve" });
@@ -158,6 +186,20 @@ describe("a guard's panel whose call is stopped", () => {
 		expect(panel.closer?.signal.aborted, "a panel answered is left").toBe(
 			false,
 		);
+	});
+
+	it("comes down once its call has ended, as a script ended at its limit leaves it", async () => {
+		let panel: Panel | undefined;
+		await withCallSignal(new AbortController().signal, async () => {
+			panel = asked();
+			await rowUp();
+		});
+
+		expect(panel?.closer?.signal.aborted, "the panel is told").toBe(true);
+		expect(await panel?.answer).toEqual({
+			takenBack: expect.stringContaining("the call was stopped"),
+		});
+		expect(rowStands(), "the row outlived its call").toBe(false);
 	});
 
 	it("stands through the stop of a call that is not its own", async () => {

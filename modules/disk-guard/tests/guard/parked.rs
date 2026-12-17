@@ -66,7 +66,8 @@ pub(crate) fn set(names: &[&str]) -> HashSet<String> {
 // who is at work, and take nothing from a quest they don't name. A marker
 // that says nothing of its quest holds it by its session's record, which
 // is the one named for the session, whatever it says of its session. A
-// quest a host's roster holds is held with or without the records.
+// quest a host's roster holds is held with or without the records, and
+// rosters that won't list may hold any.
 #[test]
 fn a_quest_whose_session_is_parked_keeps_what_it_left() {
     let home = tempfile::tempdir().unwrap();
@@ -148,6 +149,17 @@ fn a_quest_whose_session_is_parked_keeps_what_it_left() {
             );
         }
     }
+    // Rosters that are there and won't list may hold a conversation
+    // on any quest, so with no records named none gives anything up.
+    fs::remove_dir_all(&rosters).unwrap();
+    file(&rosters, "a file\n");
+    let found = offers(&source(""), &[], &|_| false);
+    let offered = |path: &&PathBuf| found.iter().any(|offer| &offer.candidate.path == *path);
+    let given: Vec<_> = forgotten.iter().chain(&ended).filter(offered).collect();
+    assert!(
+        given.is_empty(),
+        "with rosters that won't list, a quest nobody is parked on gave up {given:?}"
+    );
 }
 
 // A marker holds from the boot it was written in and for a week awake.
@@ -246,7 +258,7 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
             sessions: set(&held),
             quests: set(&quests_held),
             untold: vec![ahead, large, listed, lost, odd, torn],
-            short: false,
+            short: None,
         },
         "the markers of this boot and week weren't read as they say"
     );
@@ -295,7 +307,7 @@ fn a_marker_is_read_only_as_a_small_object_named_in_words() {
             sessions: set(&["s-most", "s-over", "s-list", "s-null", "s-seven"]),
             quests: set(&["QEST-20200101-LARGEA"]),
             untold,
-            short: false,
+            short: None,
         },
         "markers of the largest size read, a byte more, no object and no name in words \
          weren't read as they say"
@@ -344,7 +356,8 @@ fn a_marker_ages_only_while_the_machine_is_awake() {
 }
 
 // No folder of markers is a machine whose sessions never park; one that
-// can't be read holds what a guard that read none held, and is counted.
+// can't be read names no session and says why (`Parks::short`), by
+// which no session is ruled out as parked, and is counted.
 // One that lists its markers and lets none be looked at holds each by
 // its name, since nothing says which are of this boot and week, and
 // counts each.
@@ -369,7 +382,7 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     let untold = Parks {
         untold: vec![parked.clone()],
-        short: true,
+        short: Some(disk_guard::quoted(&parked) + ": Permission denied (os error 13)"),
         ..Parks::default()
     };
     assert_eq!(
@@ -454,7 +467,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     assert_eq!(
         held_trees(&records, (None, &resting), ended),
-        [PathBuf::from("/t/resting")],
+        Ok(vec![PathBuf::from("/t/resting")]),
         "a parked session's tree wasn't held"
     );
     assert_eq!(

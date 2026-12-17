@@ -33,6 +33,11 @@
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
  *
+ * One move does ask: a move to plain pi of a session with no screen of
+ * pi's. The window that shows such a session is not pi's, and the move
+ * takes the session out of it and onto pi's screen in its hold, so it
+ * is its person's alone, steered through the node as a typed steer is.
+ *
  * A page is the one surface that proves no key of the person's, only
  * the program that takes a page's words. A steer it said is still
  * his words to the session, marked `page` so that nothing is done in
@@ -82,7 +87,7 @@ export interface AskedOfNode {
  * knows the word and holds no mark; unanswered, by a node that knew
  * the word for an earlier steer and, asked again, said nothing of this
  * one; no talk, where a worker's node left an answer that names none
- * unvouched (`namesNoTalk`); a node from before the word; or no node
+ * unvouched (`answerAsked`); a node from before the word; or no node
  * answering. On the last three a steer is read by the name its file
  * claims.
  */
@@ -94,10 +99,15 @@ export type Vouching =
 	| { readonly kind: "older" }
 	| { readonly kind: "unreached" };
 
-/** Asks this machine's node whether it laid a steer. */
+/** What a session says of an answer it asks its node of: the talk it names, where it names one. */
+export interface AnswerAsked {
+	readonly talk?: string;
+}
+
+/** Asks this machine's node whether it laid a steer, `answer` given where the steer is one. */
 export type AsksSteered = (
 	asked: AskedOfNode,
-	noTalk?: boolean,
+	answer?: AnswerAsked,
 ) => Promise<Vouching>;
 
 /**
@@ -134,23 +144,31 @@ export const askedOf = (
 ): AskedOfNode => ({ address, name, sha: steerSha(raw) });
 
 /**
- * Whether `steer` is an answer that names no talk, as a to-do he
- * marks done is steered: unvouched, it has no talk to be turned back
- * under, and dropped it would be an answer of his untaken and unsaid.
- * So on a worker it is read by the name its file claims, as before a
- * worker's node was asked, until every answer of his names a talk.
+ * What the asking is told of `steer` where it is an answer: the talk
+ * it names, so one taken on the node's vouch is said in the log by
+ * its talk and never by what it answered. One that names no talk, as
+ * a to-do he marks done is steered, has none to be turned back under
+ * unvouched, and dropped it would be an answer of his untaken and
+ * unsaid. So on a worker it is read by the name its file claims, as
+ * before a worker's node was asked, until every answer of his names
+ * a talk.
  */
-export const namesNoTalk = (steer: Steer): boolean =>
-	steer.act === "answer" && steer.id === undefined;
+export const answerAsked = (steer: Steer): AnswerAsked | undefined => {
+	if (steer.act !== "answer") return undefined;
+	return steer.id === undefined ? {} : { talk: steer.id };
+};
 
 /**
  * Whether `steer` is one the node is asked about: it claims the person
- * and is a talk, a resume with words, an answer, a close or a carry.
+ * and is a talk, a resume with words, an answer, a close or a carry,
+ * or, of a session with no screen of pi's (`noScreen`), a move to
+ * plain pi.
  */
-export function asksVouch(steer: Steer): boolean {
+export function asksVouch(steer: Steer, noScreen = false): boolean {
 	if (steer.ordered !== undefined || !isFromPerson(steer.from)) return false;
 	if (steer.act === "answer" || steer.act === "close" || steer.act === "carry")
 		return true;
+	if (steer.act === "move") return noScreen && steer.to === "pi";
 	return (
 		(steer.act === undefined || steer.act === "resume") && steer.text !== ""
 	);

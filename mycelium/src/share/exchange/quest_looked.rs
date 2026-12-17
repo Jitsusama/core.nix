@@ -26,10 +26,14 @@ pub(super) struct Gathered {
 impl Exchange {
     /// Looks at quest `id`, one this look serves, as
     /// [`Self::look_quests`] looks at each: it stops one that has
-    /// ended or is spent, which only a look that has to `decide` it
-    /// asks, passes over one withheld or shared again for another
-    /// machine's sake ([`Self::ends_for_another`]), and of any other
-    /// walks what changed and gathers in `look` what is said of it.
+    /// ended, unless a carry on a machine's own word holds that off
+    /// ([`Places::carried_on_a_word`]), or is spent, which only a
+    /// look that has to `decide` it asks, passes over one withheld
+    /// or shared again for another machine's sake
+    /// ([`Self::ends_for_another`]), and of any other walks what
+    /// changed and gathers in `look` what is said of it.
+    ///
+    /// [`Places::carried_on_a_word`]: super::Places::carried_on_a_word
     pub(super) fn looks_at_quest(
         &mut self,
         ledgers: &Ledgers,
@@ -38,7 +42,7 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_at_other(&id) {
+        if ended && self.has_ended_at_other(&id) && !self.places.carried_on_a_word(&id) {
             if self.ends_for_another(ledgers, &id) {
                 look.passed_over.insert(id);
                 return Ok(());
@@ -86,8 +90,18 @@ impl Exchange {
             }
         }
         let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
+        // A worker beside this one is told a quest's scratch only
+        // while it is given the quest, as a carry gives it. Told
+        // none at the last look and some at this, it is said the
+        // quest whole: a look before the gift finds what stands in
+        // the handover and keeps it back, and a look says a file
+        // again only where it changed.
+        let handed = !self.sibling() || self.places.given(&self.other, &id);
+        let untold = |told: &Told| told.folders.is_empty() && !looked.scratch.is_empty();
+        let given_since = self.sibling() && handed && self.told.get(&id).is_some_and(untold);
         let anew = !self.told.contains_key(&id)
             || reopened
+            || given_since
             || self.whole.contains(&id) == carried.readme_alone;
         let (walk, record, due) = self.walks(&id, &looked);
         let record = record || anew;
@@ -143,7 +157,7 @@ impl Exchange {
         let reads = self.worker && !self.sent_whole(&id);
         // The machine that keeps copies is told no folder of a
         // quest's scratch, as an end sent its README alone isn't.
-        let bare = carried.readme_alone || self.untaken.keeper.is_some();
+        let bare = carried.readme_alone || self.untaken.keeper.is_some() || !handed;
         let says = self.says_of(&ledger, (bare, reads), ended);
         look.shares.insert(id, says);
         Ok(())

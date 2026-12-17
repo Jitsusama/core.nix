@@ -3,14 +3,29 @@
 //! place of the last's records of those kinds, and every other record
 //! stays as the last whole making served it, unread.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
-use super::{LIGHT, Made, Moved, Served, Tier};
+use super::{LIGHT, Made, Moved, Served, Tier, key_as_laid, key_of};
 use crate::spacing::spaced;
 
 impl Served {
+    /// Whether the rows a whole making would lay, named as the rows
+    /// name themselves (row.rs's `laid`), are other than the rows
+    /// served: one to come ([`Served::lacks`]), or one served that is
+    /// laid no more. Either is told a watch at once whatever its pace,
+    /// so an opening a moment later holds each row in its place; how a
+    /// row reads waits for the pace, so where the rows are the same
+    /// ones a making of them tells a paced watch nothing sooner.
+    pub fn differs(&self, rows: &[String]) -> bool {
+        let laid: HashSet<String> = rows.iter().map(|row| key_as_laid(row)).collect();
+        let ours = key_of("");
+        let served = self.records.range(ours.clone()..);
+        let mut served = served.take_while(|(key, _)| key.starts_with(&ours));
+        self.lacks(rows) || served.any(|(key, _)| !laid.contains(key))
+    }
+
     /// The rows of a making as records by key, each given its `order`
     /// against what it had before.
     pub(super) fn ordered(&self, rows: Vec<Value>) -> BTreeMap<String, Value> {

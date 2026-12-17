@@ -173,7 +173,10 @@ function advance(
 			const changedTools =
 				nonEmpty(message.toolsAdded) || nonEmpty(message.toolsRemoved);
 			return {
-				after: noting(before, changedTools ? "tools" : "system"),
+				after: {
+					...noting(before, changedTools ? "tools" : "system"),
+					addedChars: before.addedChars + systemChars(message),
+				},
 				step: {},
 			};
 		}
@@ -403,6 +406,27 @@ function charsOf(content: unknown): number {
 			chars += b.text.length;
 		else if (b?.type === "image") chars += IMAGE_CHARS;
 	}
+	return chars;
+}
+
+/**
+ * What a system message itself adds to the prompt: its own words, each
+ * section it says anew and the declaration of each tool it adds. All
+ * of it is sent for the first time, so a turn that writes it has
+ * written what was new. Left out, a restart's re-said sections and a
+ * loaded tool read as context written again: on one cloud machine, 14
+ * to 17 December 2026, 238 of the 293 misses called "prompt changed"
+ * wrote no more than this text beside what else was new. A section
+ * taken away and a tool removed add next to nothing and are not
+ * counted.
+ */
+function systemChars(message: Record<string, unknown>): number {
+	let chars = charsOf(message.content);
+	for (const said of Object.values(asRecord(message.sections) ?? {}))
+		if (typeof said === "string") chars += said.length;
+	if (Array.isArray(message.toolsAdded))
+		for (const tool of message.toolsAdded)
+			chars += JSON.stringify(tool)?.length ?? 0;
 	return chars;
 }
 
