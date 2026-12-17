@@ -148,7 +148,8 @@ describe("a command an arrival runs inside a session's fence", () => {
 		const exec = fencedExec(inside(), folder(made, "stood"), 60, stop.signal);
 		const began = Date.now();
 
-		// Long enough for the command to be running when the stop comes.
+		// any time: a stop before the command starts ends it the same way,
+		// and half a second most often finds it running.
 		setTimeout(() => stop.abort(), 500);
 		const ran = await exec("sleep", ["30"]);
 
