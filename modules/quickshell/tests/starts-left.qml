@@ -98,6 +98,8 @@ QtObject {
             [StartsLeft.startAt(askedOne, began), StartsLeft.startBy(askedOne, "t-1"),
                 StartsLeft.startBy(askedOne, ""), StartsLeft.startBy(askedOne, "t-9")],
             [given, given, null, null]);
+        Expect.same("nor does it find a start kept with none", StartsLeft.startBy(
+            StartsLeft.asked([], Object.assign({}, given, { token: "" })), ""), null);
         const many = Array.from({ length: 25 }, (_, at) => at).reduce((kept, at) =>
             StartsLeft.asked(kept, Object.assign({}, given, { asked: began + at })), leftOne);
         Expect.same("past twenty asked and unshown the oldest go, and what For You shows stays",
