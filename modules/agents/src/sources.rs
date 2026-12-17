@@ -630,6 +630,7 @@ impl Inputs {
                 wants::kept::Heard::Unheard
             })
         };
+        self.kept_wants.near(&wants::kept::listed_near(&live));
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
@@ -3785,7 +3786,7 @@ pub(crate) mod tests {
     /// nothing hears is: its ask is shown no more, and the answer is
     /// handed the node as the rows are made of it, which is at once,
     /// stays owed where the node still can't hand it on, and is handed
-    /// again once `GIVEN_AGAIN_MS` have passed, until the node takes
+    /// again once `MISSED_AGAIN_MS` have passed, until the node takes
     /// it. Refused him, it was kept nowhere and the ask stood on, to
     /// be answered again.
     #[test]
@@ -3843,7 +3844,7 @@ pub(crate) mod tests {
                 None,
                 "{stood}: the ask he answered was shown again"
             );
-            at += wants::kept::GIVEN_AGAIN_MS;
+            at += wants::kept::MISSED_AGAIN_MS;
             let _ = heard(&mut inputs, asking(at), at);
         }
         assert_eq!(

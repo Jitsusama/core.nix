@@ -11,9 +11,18 @@
 //! again saying when he answered (`answeredAt`) and why that answer
 //! could not be given (`answerRefused`), the journal says it once
 //! with the why quoted, and each is counted by its why, said each
-//! hour one was let go.
+//! hour one was let go. Both stay on the ask until he answers it
+//! again or it ends.
+//!
+//! What the node says of a machine out of reach never ends a keep
+//! (the crate's `unreached.rs`): such an answer is missed, and is
+//! handed again `MISSED_AGAIN_MS` on, or as soon as the listing reads
+//! its session in reach, for as long as that takes.
 
-use super::Kept;
+use serde_json::{Value, json};
+
+use super::{GIVEN_AGAIN_MS, Kept, MISSED_AGAIN_MS, Out, Stood, capitals, quoted};
+use crate::session::{Lives, Session};
 
 /// Why an answer is let go where the ask under its id shows him
 /// otherwise than when he answered, as its row says it to him.
@@ -23,11 +32,257 @@ pub(super) const REWORDED: &str = "what it asks changed after you answered";
 /// its row says it to him.
 pub(super) const OLD_YES: &str = "your yes was more than twelve hours old, so it is asked again";
 
+/// How long the node must go on refusing an answer, its session read
+/// in reach all the while, before the keep ends: twice the time the
+/// node gives a link before it says its machine is out of reach
+/// (mycelium's `link::SILENT_AFTER`), so no refusal made while a
+/// machine was going is taken as one made in reach.
+const REFUSED_FOR_MS: i64 = 360_000;
+
+/// How many such refusals at the least: one handing may meet a
+/// session mid-move.
+const REFUSED_TIMES: u8 = 3;
+
+/// How long the answers let go are counted before the journal says
+/// them.
+const SAID_EVERY_MS: i64 = 3_600_000;
+
+/// How many whys are counted apart in that time. The node's whys
+/// name sessions and machines, so they are without number.
+const WHYS_AT_MOST: usize = 8;
+
+/// How handing his answer again stands, by what the node said of the
+/// last handing and what its listing says of the ask's session. Held
+/// in memory alone, so it is no part of whether two asks kept are the
+/// same: a daemon started again reads every session out of reach
+/// until its first listing.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Handing {
+    /// Whether the listing last read every live session of its
+    /// address running on one machine in reach.
+    near: bool,
+    /// Whether the node missed or refused the last handing, so the
+    /// next waits `MISSED_AGAIN_MS`.
+    missed: bool,
+    /// The refusals that said nothing of reach since its session
+    /// last read out of reach: when the first was handed, and how
+    /// many there are.
+    run: Option<(i64, u8)>,
+}
+
+impl PartialEq for Handing {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Handing {
+    /// How long the answer waits from one handing to the next.
+    pub(super) fn wait(self) -> i64 {
+        if self.missed {
+            MISSED_AGAIN_MS
+        } else {
+            GIVEN_AGAIN_MS
+        }
+    }
+
+    /// Takes that the node never had the last handing: its machine
+    /// is out of reach, whatever the listing says yet, so no refusal
+    /// before it was one made in reach.
+    pub(super) fn missed(&mut self) {
+        self.missed = true;
+        self.run = None;
+    }
+
+    /// Takes that the node refused the handing made at `tried` and
+    /// said nothing of reach, and gives whether that ends the keep:
+    /// only where its session read in reach through `REFUSED_TIMES`
+    /// such refusals or more, over longer than `REFUSED_FOR_MS`. A
+    /// node from before it had a code for reach says `refused` for a
+    /// machine it lost, and the listing learns of that after the node.
+    pub(super) fn refused(&mut self, tried: i64) -> bool {
+        self.missed = true;
+        if !self.near {
+            self.run = None;
+            return false;
+        }
+        let (since, times) = self.run.map_or((tried, 1), |(since, times)| {
+            (since, times.saturating_add(1))
+        });
+        self.run = Some((since, times));
+        times >= REFUSED_TIMES && tried - since > REFUSED_FOR_MS
+    }
+
+    /// Takes that the answer is in the node's hands no more: taken,
+    /// or let go.
+    pub(super) fn settled(&mut self) {
+        self.missed = false;
+        self.run = None;
+    }
+}
+
+/// The answers let go since they were last said, by why. Held in
+/// memory alone, as `Handing` is.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Gone {
+    /// When the first was let go.
+    since: Option<i64>,
+    /// How many were let go for each why, `WHYS_AT_MOST` whys at the
+    /// most.
+    whys: Vec<(String, u32)>,
+    /// How many were let go for a why past those.
+    more: u32,
+}
+
+impl PartialEq for Gone {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Gone {
+    /// Counts an answer let go for `why` at `now_ms`.
+    pub(super) fn counted(&mut self, why: &str, now_ms: i64) {
+        self.since.get_or_insert(now_ms);
+        if let Some((_, count)) = self.whys.iter_mut().find(|(known, _)| known == why) {
+            *count += 1;
+        } else if self.whys.len() < WHYS_AT_MOST {
+            self.whys.push((why.to_owned(), 1));
+        } else {
+            self.more += 1;
+        }
+    }
+
+    /// The journal's line of those let go, once `SAID_EVERY_MS` have
+    /// passed at `now_ms` since the first, counting anew from then:
+    /// how many, and how many for each why, the most first.
+    pub(super) fn said(&mut self, now_ms: i64) -> Option<String> {
+        let over = now_ms - self.since?;
+        if over < SAID_EVERY_MS {
+            return None;
+        }
+        let mut was = std::mem::take(self);
+        was.whys
+            .sort_by(|(a, most), (b, fewer)| fewer.cmp(most).then_with(|| a.cmp(b)));
+        let all: u32 = was.whys.iter().map(|(_, count)| count).sum::<u32>() + was.more;
+        let mut by_why: Vec<String> = was
+            .whys
+            .iter()
+            .map(|(why, count)| format!("{count} \"{why}\""))
+            .collect();
+        if was.more > 0 {
+            by_why.push(format!("{} for other whys", was.more));
+        }
+        Some(format!(
+            "agents: answers of the person's kept, then let go, never given, in {} min: \
+             {all}, by why: {}",
+            over / 60_000,
+            by_why.join(", ")
+        ))
+    }
+}
+
+impl Stood {
+    /// Lets his answer go, never given, for `why`, and gives the
+    /// journal's line of it. The ask stands again, and says from now
+    /// when he answered and why that answer could not be given
+    /// (`says_lost`): when is the answer's own time, else that of an
+    /// answer lost before it, else `now_ms`.
+    pub(super) fn let_go(&mut self, why: &str, now_ms: i64) -> String {
+        let why = quoted(why);
+        let gave = self.answer.take().and_then(|answer| answer["at"].as_i64());
+        self.lost_at = Some(gave.or(self.lost_at).unwrap_or(now_ms));
+        self.taken = false;
+        self.tried_at = None;
+        self.out = Out::No;
+        self.missed = false;
+        self.handing.settled();
+        let line = format!(
+            "agents: the person's answer kept for {} is let go, never given, and what it \
+             asks stands again saying so: \"{why}\"",
+            self.address
+        );
+        self.lost_why = Some(why);
+        line
+    }
+
+    /// Says on `record`, the one served of this ask, when he gave an
+    /// answer to it that reached no session (`answeredAt`) and, where
+    /// that answer was let go and not lost with a daemon, why it could
+    /// not be given (`answerRefused`).
+    pub(super) fn says_lost(&self, record: &mut Value) {
+        let Some(at) = self.lost_at else {
+            return;
+        };
+        record["answeredAt"] = json!(at);
+        if let Some(why) = &self.lost_why {
+            record["answerRefused"] = json!(why);
+        }
+    }
+}
+
+/// The addresses whose every session among `live`, the node's listing
+/// of those not ended, runs on one machine in reach.
+#[must_use]
+pub fn listed_near(live: &[Session<'_>]) -> Vec<String> {
+    let mut on: Vec<(String, Option<&str>)> = Vec::new();
+    for one in live {
+        let near = one.lives() == Lives::Running && one.reachable();
+        let machine = near.then(|| one.machine());
+        for address in one.addresses().map(capitals) {
+            match on.iter_mut().find(|(known, _)| *known == address) {
+                Some((_, stands)) if *stands != machine => *stands = None,
+                Some(_) => {}
+                None => on.push((address, machine)),
+            }
+        }
+    }
+    on.into_iter()
+        .filter_map(|(address, machine)| machine.map(|_| address))
+        .collect()
+}
+
 impl Kept {
-    /// Takes the `addresses` whose every live session the node's
-    /// listing reads running on one machine in reach.
+    /// Takes the `addresses` whose sessions the node's listing reads
+    /// in reach ([`listed_near`]), for each ask kept: one read out of
+    /// reach has no refusal counted against it, and an answer the
+    /// node missed is handed again at the next making once its
+    /// session first reads in reach.
     pub fn near(&mut self, addresses: &[String]) {
-        let _ = (&self.asks, addresses);
+        for one in &mut self.asks {
+            let near = addresses
+                .iter()
+                .any(|address| capitals(address) == one.address);
+            let came = near && !one.handing.near;
+            one.handing.near = near;
+            if !near {
+                one.handing.run = None;
+            }
+            // Only an answer whose last handing was heard of: one in
+            // the node's hands is found by when it was handed.
+            if came && one.handing.missed && one.owed() && one.out == Out::No {
+                one.tried_at = None;
+            }
+        }
+    }
+
+    /// Counts each answer held `before` that an ask now says was let
+    /// go, at `now_ms`: the same address, lost when the answer was
+    /// given, with a why.
+    pub(super) fn count_gone(&mut self, before: &[Stood], now_ms: i64) {
+        let Self { asks, gone, .. } = self;
+        for one in asks.iter() {
+            let (Some(at), Some(why)) = (one.lost_at, &one.lost_why) else {
+                continue;
+            };
+            let held = |was: &Stood| {
+                let gave = was.answer.as_ref().and_then(|answer| answer["at"].as_i64());
+                was.address == one.address && gave == Some(at)
+            };
+            if one.answer.is_none() && before.iter().any(held) {
+                gone.counted(why, now_ms);
+            }
+        }
     }
 }
 
@@ -35,7 +290,7 @@ impl Kept {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::super::tests::{AT, NOON, answered_unheard, asks, served, started_again};
+    use super::super::tests::{AT, NOON, answered_unheard, asks, let_go_at, served, started_again};
     use super::super::{Gave, Heard, MISSED_AGAIN_MS, YES_STANDS_MS};
     use super::*;
 
@@ -57,10 +312,8 @@ mod tests {
 
     /// SKIFF's ask as it stands again once his answer of two past
     /// noon was let go for `why`.
-    fn back(mut record: Value, why: &str) -> Value {
-        record["answeredAt"] = json!(NOON + 2);
-        record["answerRefused"] = json!(why);
-        record
+    fn back(record: Value, why: &str) -> Value {
+        let_go_at(record, NOON + 2, why)
     }
 
     /// The journal's line of an answer kept for SKIFF let go for
@@ -87,10 +340,7 @@ mod tests {
                 (true, Vec::new()),
                 "round {round}: his answer wasn't handed again, or its ask was served"
             );
-            lines += usize::from(
-                kept.given("SKIFF", &Gave::Missed(OUT.to_owned()))
-                    .is_some(),
-            );
+            lines += usize::from(kept.given("SKIFF", &Gave::Missed(OUT.to_owned())).is_some());
         }
         assert_eq!(lines, 1, "a miss was said {lines} times");
     }
@@ -384,7 +634,11 @@ mod tests {
             "the hour's count of answers let go says otherwise"
         );
         let later = kept.heard(&[], |_| Heard::Unheard, NOON + 3 + 3 * hour);
-        assert_eq!(later, Vec::<String>::new(), "an hour with none let go said a count");
+        assert_eq!(
+            later,
+            Vec::<String>::new(),
+            "an hour with none let go said a count"
+        );
     }
 
     /// His answer handed as words to a session that asks it no more
