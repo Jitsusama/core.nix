@@ -2480,6 +2480,7 @@ pub(crate) mod tests {
     mod disks;
     mod disks_as_before;
     mod emptied;
+    mod half_spent;
     mod heard;
     mod judged;
     mod kits_with_space;
@@ -5317,15 +5318,15 @@ pub(crate) mod tests {
 
     #[test]
     fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
-        // Its disk counted as empty, tern keeps 1.175: three starts of a
-        // 16th each bring it under the 1.0 it is to keep, and wren, which
-        // keeps 2.25, takes the rest.
-        let realm = [rented("wren", 48), pressed(rented("tern", 24), 70.0)];
+        // Its disk counted as empty, tern keeps 1.15 under its sixteen
+        // sessions: three starts of a 16th each bring it under the 1.0 it
+        // is to keep, and wren, which keeps 2.25, takes the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 16), 40.0)];
         let mut starts = Starts::default();
         let mut landed = Vec::new();
         let mut at = now();
         for _ in 0..10 {
-            let loads = starts.loads(&realm, std::iter::empty(), at);
+            let loads = starts.loads(&realm, std::iter::repeat_n("tern", 16), at);
             let chosen = placed(&fill_at(&realm, &loads, at, &mut first))
                 .expect("placed")
                 .to_owned();
@@ -5438,7 +5439,7 @@ pub(crate) mod tests {
             ("tern".to_owned(), 1),
             "a room heard with room takes it, though it keeps too little to be the tightest"
         );
-        let packing = pressed(rented("tern", 16), 50.0);
+        let packing = pressed(rented("tern", 16), 40.0);
         let decision = decided(&needing(Vec::new()), &[wren.clone(), packing]);
         let filled: Vec<(&str, f64, bool)> = decision
             .judged
@@ -5511,11 +5512,11 @@ pub(crate) mod tests {
             one
         };
         let wren = rented("wren", 48);
-        let full = with_free(pressed(rented("tern", 16), 50.0), 1 << 37);
+        let full = with_free(pressed(rented("tern", 16), 40.0), 1 << 37);
         assert_eq!(
             taken(&[wren.clone(), full], 0),
             ("tern".to_owned(), 1),
-            "tern, an eighth of its disk free, keeps the 1.25 it would with none in use"
+            "tern, an eighth of its disk free, keeps the 1.35 it would with none in use"
         );
         let empty = with_free(rented("tern", 48), 1 << 40);
         assert_eq!(
