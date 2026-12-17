@@ -410,13 +410,16 @@ mod tests {
             let listed = answer.as_object_mut().into_iter().flatten();
             listed.for_each(|(_, said)| *said = Value::Null);
         };
-        // Held elsewhere, on a machine whose node refused the ask.
+        // Held elsewhere and asked of, on a machine whose node refused
+        // the ask.
         let machine = contract::realm()["session"]["s-tide01"]["machine"].clone();
         let machine = machine.as_str().expect("TIDE01's machine").to_owned();
         let refusal = format!("{machine} is reached by no link here now");
         let mut refused = but(&json!({"held": "h-tide01"}), 0);
         let reply = json!({"Err": refusal});
         let asked = ["s-tide01".to_owned()];
+        let shown = [(machine.clone(), asked.to_vec())].into();
+        refused.measured.uses.asked(&shown, Instant::now());
         let answer = crate::uses_far::answer(&machine, &asked, Some(&reply), Instant::now());
         refused.measured.uses.hear(answer);
         let cases = vec![

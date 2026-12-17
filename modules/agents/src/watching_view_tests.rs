@@ -11,6 +11,7 @@ use serde_json::Value;
 use super::tests::{Wired, asker, wired_to};
 use super::*;
 use crate::in_view::tests::{Node, shows};
+use crate::measured::Told;
 
 /// The node's keys of the sessions the cells' rows of `answer` name,
 /// sorted as the node is said them.
@@ -183,6 +184,23 @@ fn another_machines_node_is_asked_what_a_cell_uses_only_while_its_page_is_shown(
     let inputs = places.holding(crate::contract::inputs());
     let mut ask = asker(&folder);
 
+    let _taken = ask(json!({"id": "at", "ask": "shown", "place": "cell/DORY01"}));
+    assert!(
+        unasked(&node),
+        "a page said shown that no watch holds is not believed, and asks nothing"
+    );
+    let _taken = ask(json!({"id": "at", "ask": "shown", "place": "cells",
+        "drawer": "drawer:cell:DORY01"}));
+    let _rows = ask(
+        json!({"id": "cells", "ask": "watch", "kind": ["row", "head"],
+        "place": "cells"}),
+    );
+    let _drawer = ask(json!({"id": "drawer", "ask": "watch", "kind": "drawer",
+        "keys": ["drawer:cell:DORY01"]}));
+    assert!(
+        unasked(&node),
+        "a drawer out asks nothing of its cell's machine, believed and watched as it is"
+    );
     let page = json!({"id": "rows", "ask": "watch", "kind": ["row", "head"],
         "place": "cell/DORY01"});
     let before = ask(page).to_string();
@@ -190,11 +208,8 @@ fn another_machines_node_is_asked_what_a_cell_uses_only_while_its_page_is_shown(
         !before.contains("2.00 GB"),
         "DORY01 runs on dory, and nothing says what it uses there yet: {before}"
     );
-    // Long enough for an asker that didn't wait to have dialled; one
-    // slow to start can only pass this, never fail it.
-    std::thread::sleep(Duration::from_millis(100));
     assert!(
-        node.undialled(),
+        unasked(&node),
         "a page only watched asks nothing of another machine"
     );
 
@@ -212,13 +227,19 @@ fn another_machines_node_is_asked_what_a_cell_uses_only_while_its_page_is_shown(
         "memory_peak_bytes": 3_500_000_000_u64, "read_bytes": 2,
         "written_bytes": 3, "processes": 19,
     }}}}));
-    let told = std::iter::from_fn(|| heard.recv_timeout(Duration::from_secs(10)).ok())
-        .find_map(|heard| match heard {
+    // Which sessions are asked of is heard ahead of the answer, and
+    // taken as the loop takes it.
+    let answered = std::iter::from_fn(|| heard.recv_timeout(Duration::from_secs(10)).ok())
+        .filter_map(|heard| match heard {
             Heard::Measured(told) => Some(told),
             _ => None,
         })
-        .expect("the loop hears what dory's node answered");
-    written(&inputs).measured.hear(told, Instant::now());
+        .any(|told| {
+            let answer = matches!(&told, Told::Uses(answer) if answer.machine == "dory");
+            written(&inputs).measured.hear(told, Instant::now());
+            answer
+        });
+    assert!(answered, "the loop hears what dory's node answered");
     places.serve(&shared, &read(&inputs));
     let after = asker(&folder)(json!({"id": "now", "ask": "list", "kind": "row",
         "place": "cell/DORY01"}))
@@ -228,4 +249,40 @@ fn another_machines_node_is_asked_what_a_cell_uses_only_while_its_page_is_shown(
         "and its page says the reading dory's node passed on: {after}"
     );
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// Whether `node` was dialled by nothing new, given long enough for
+/// an asker that didn't wait to have dialled it; one slow to start
+/// can only pass this, never fail it.
+fn unasked(node: &Node) -> bool {
+    std::thread::sleep(Duration::from_millis(100));
+    node.undialled()
+}
+
+#[test]
+fn the_lens_ordered_by_what_cells_use_asks_of_every_cell_elsewhere_while_shown() {
+    let node = Node::at("lens");
+    // Held whole: the asker ends with what hears it.
+    let wired = wired_to("lens", Some(&node.socket()));
+    let mut dialled = node.dialled();
+    let _said = (dialled.said(), dialled.said());
+    let _inputs = wired.places.holding(crate::contract::inputs());
+    let mut ask = asker(&wired.folder);
+    let mut watch = |id: &str, place: &str| {
+        ask(json!({"id": id, "ask": "watch", "kind": ["row", "head"], "place": place}));
+        ask(json!({"id": "at", "ask": "shown", "place": place}))
+    };
+    let _taken = watch("costly", "lens/costliest");
+    assert!(
+        unasked(&node),
+        "a lens that orders by something else asks nothing, shown and watched as it is"
+    );
+    let _taken = watch("heavy", "lens/heaviest");
+    assert_eq!(
+        node.dialled().said(),
+        json!({"UsesOn": {"machine": "dory", "sessions": ["s-dory01"]}}),
+        "the lens ordered by what each cell uses asks of every live cell elsewhere, which \
+         it has no figure to order by otherwise"
+    );
+    let _ = std::fs::remove_dir_all(&wired.folder);
 }

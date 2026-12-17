@@ -207,6 +207,7 @@ fn the_cells_shown_on_other_machines_are_asked_of_by_machine() {
     unheld["held"] = Value::Null;
     let mut here = session("s-lamp", "LAMP01", true);
     here["held"] = json!("h-lamp");
+    here["machine"] = json!("harbour");
     let long = "s".repeat(uses_far::ID_MOST + 1);
     let sessions = [
         elsewhere("s-dory", "DORY01", "dory"),
@@ -218,46 +219,48 @@ fn the_cells_shown_on_other_machines_are_asked_of_by_machine() {
         unheld,
         here,
     ];
-    let asked = |page: Option<&str>, listed: &[(i64, &str)]| {
-        let listed: Vec<(i64, String)> = listed
-            .iter()
-            .map(|(order, session)| (*order, (*session).to_owned()))
-            .collect();
-        far(page, &listed, sessions.iter())
-    };
+    let asked = |page: Option<&str>, every: bool| far(page, every, sessions.iter());
     let of = |machine: &str, ids: &[&str]| {
         let ids = ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
         (machine.to_owned(), ids)
     };
     assert_eq!(
-        asked(Some("DORY01"), &[]),
+        asked(Some("DORY01"), false),
         Shown::from([of("dory", &["s-dory"])]),
         "a page's own cell, of its machine, and never an ended session of its address"
     );
     assert_eq!(
-        asked(Some("LAMP01"), &[]),
+        asked(Some("LAMP01"), false),
         Shown::new(),
         "a cell here is read from this machine's node, and asks nothing"
     );
-    let every = [
-        (6, "s-reef"),
-        (5, "s-kelp"),
-        (4, "s-dory"),
-        (3, "s-host"),
-        (2, "s-bare"),
-        (1, "s-lamp"),
-        (0, long.as_str()),
-    ];
     assert_eq!(
-        asked(None, &every),
+        asked(None, true),
         Shown::from([of("dory", &["s-dory"]), of("heron", &["s-kelp", "s-reef"])]),
-        "each row's session by its machine, in the rows' order: none a pi host runs or no \
-         hold keeps, which no node has a figure of, and none by an id a node won't take"
+        "every live cell elsewhere by its machine, for the lens that orders by it: none \
+         that ended, none a pi host runs or no hold keeps, which no node has a figure of, \
+         and none by an id a node won't take"
     );
     assert_eq!(
-        asked(Some("HOST01"), &[]),
+        asked(Some("HOST01"), false),
         Shown::new(),
         "so a page whose cell has no figure anywhere asks nothing either"
+    );
+    assert_eq!(
+        asked(None, false),
+        Shown::new(),
+        "and a place that is neither asks of none"
+    );
+    let many = (0..=uses_far::MACHINES_MOST).map(|at| {
+        let (id, machine) = (format!("s-{at:03}"), format!("m-{at:03}"));
+        elsewhere(&id, "MANY01", &machine)
+    });
+    let many: Vec<Value> = many.collect();
+    let machines = far(None, true, many.iter());
+    assert_eq!(
+        (machines.len(), machines.contains_key("m-000")),
+        (uses_far::MACHINES_MOST, true),
+        "of no more machines than are asked at once, the first by name kept"
     );
 }
 

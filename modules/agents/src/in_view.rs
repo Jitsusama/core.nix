@@ -18,8 +18,8 @@
 //!
 //! What is shown also says which other machines' nodes are asked what
 //! their sessions use (`uses_far.rs`): the machine of the cell whose
-//! page is shown, and those of the cells the lens ordered by what each
-//! uses lists, and no other. That ask crosses a link, so a place only
+//! page is shown, or every machine a live cell runs on while the lens
+//! ordered by what each uses is, and no other. That ask crosses a link, so a place only
 //! watched, or a drawer out elsewhere, asks nothing.
 //!
 //! All of it is worked out on a thread of its own, from the rows as
@@ -47,10 +47,11 @@ use daemon_serve::serve::Shared;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::holds::PACE;
 use crate::inputs::Inputs;
 use crate::ready::{self, Ready};
 use crate::session::{Lives, Session};
-use crate::uses::{self, Answer};
+use crate::uses;
 use crate::uses_far::{self, Shown};
 use crate::{cell_page, lens, watching};
 
@@ -133,39 +134,32 @@ impl Said {
 
 /// The sessions whose own machine's node is asked what they use, by
 /// that machine: each of `sessions` on another machine, in a hold of
-/// its own there ([`uses::asked_of`]), that goes by `page` as its own
-/// address and hasn't ended, or that `listed` names by pi's id for it.
-/// Fewer than a node takes in one ask of a machine, the first listed
-/// kept, and none by an id longer than it takes.
-fn far<'a>(
-    page: Option<&str>,
-    listed: &[(i64, String)],
-    sessions: impl Iterator<Item = &'a Value>,
-) -> Shown {
-    let orders: HashMap<&str, i64> = listed
-        .iter()
-        .map(|(order, session)| (session.as_str(), *order))
-        .collect();
-    let mut shown: BTreeMap<&str, Vec<(i64, &str)>> = BTreeMap::new();
+/// its own there ([`uses::asked_of`]), that hasn't ended, and that
+/// goes by `page` as its own address, or any of them where `every` is
+/// so. The lens ordered by what each cell uses asks of every one: a
+/// cell it didn't ask of would have no figure to be ordered by, and
+/// could never rise into the rows it shows. Fewer than a node takes
+/// in one ask of a machine, none by an id longer than it takes, and
+/// of no more machines than are asked at once.
+fn far<'a>(page: Option<&str>, every: bool, sessions: impl Iterator<Item = &'a Value>) -> Shown {
+    let mut shown: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for session in sessions.map(Session) {
         let address = session.address();
-        let own = !address.is_empty()
-            && session.lives() != Lives::Closed
-            && page == Some(capitals(address).as_str());
-        let order = orders.get(session.id()).copied();
-        let named = own.then_some(i64::MIN).or(order);
+        let own = !address.is_empty() && page == Some(capitals(address).as_str());
+        let named = session.lives() != Lives::Closed && (every || own);
         let id = Some(session.id()).filter(|id| !id.is_empty() && id.len() <= uses_far::ID_MOST);
-        if let (Some(order), Some(id), Some(machine)) = (named, id, uses::asked_of(session)) {
-            shown.entry(machine).or_default().push((order, id));
+        if let (true, Some(id), Some(machine)) = (named, id, uses::asked_of(session)) {
+            shown.entry(machine).or_default().push(id);
         }
     }
-    let kept = |(machine, mut named): (&str, Vec<(i64, &str)>)| {
+    let kept = |(machine, mut named): (&str, Vec<&str>)| {
         named.sort_unstable();
         named.truncate(uses_far::MOST);
-        let ids = named.into_iter().map(|(_, id)| id.to_owned());
+        let ids = named.into_iter().map(str::to_owned);
         (machine.to_owned(), ids.collect())
     };
-    shown.into_iter().map(kept).collect()
+    let machines = shown.into_iter().take(uses_far::MACHINES_MOST);
+    machines.map(kept).collect()
 }
 
 /// The node's keys of the sessions shown, sorted, and how many are
@@ -242,27 +236,20 @@ impl Reads {
     }
 
     /// The sessions `said` shows whose machine's node is asked what
-    /// they use ([`far`]): the cell of the page it shows, and the cells
-    /// the lens ordered by what each uses lists, while a watch holds
-    /// that place. A drawer shows none: its cell's page says the same,
-    /// and is one step away.
+    /// they use ([`far`]): the cell of the page it shows, or every cell
+    /// where it shows the lens ordered by what each uses or its fold,
+    /// while a watch holds that place. A drawer shows none: its cell's
+    /// page says the same, and is one step away.
     fn far(&self, said: &Said) -> Shown {
         let held = self.held(said);
-        let Some(place) = held.place.as_deref() else {
-            return Shown::new();
-        };
-        let listed = if lens::shows_uses(place) {
-            self.listed(Some(place))
-        } else {
-            Vec::new()
-        };
         let page = held.page();
-        if page.is_none() && listed.is_empty() {
+        let every = held.place.as_deref().is_some_and(lens::shows_uses);
+        if page.is_none() && !every {
             return Shown::new();
         }
         let inputs = watching::read(&self.inputs);
         let sessions = inputs.sessions.records().map(|(_, record)| record);
-        far(page.as_deref(), &listed, sessions)
+        far(page.as_deref(), every, sessions)
     }
 
     /// The session each row of `place` names, as it was last told.
@@ -379,20 +366,20 @@ impl InView {
     }
 
     /// The same view, with the node at `node` asked from now on what
-    /// the sessions it shows use on each other machine, each answer
-    /// handed to `tell` until that says its hearer has gone
-    /// (`uses_far.rs`).
+    /// the sessions it shows use on each other machine, which are
+    /// asked of and each answer handed to `tell` until that says its
+    /// hearer has gone (`uses_far.rs`).
     #[must_use]
     pub fn asking(
         mut self,
         node: PathBuf,
-        tell: impl Fn(Answer) -> bool + Send + Sync + 'static,
+        tell: impl Fn(uses_far::Said) -> bool + Send + Sync + 'static,
     ) -> Self {
         // One waking kept is enough: it says only to look again.
         let (far, woken) = mpsc::sync_channel(1);
         let read = Arc::clone(&self.held);
         thread::spawn(move || {
-            uses_far::ask_while_shown(&node, &woken, || read.far(), tell);
+            uses_far::ask_while_shown(&node, &woken, PACE, || read.far(), tell);
         });
         self.far = Some(far);
         self

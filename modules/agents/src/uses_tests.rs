@@ -359,7 +359,12 @@ fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
     let asked = ["s-3".to_owned()];
     let brought = |reply: &Value| crate::uses_far::answer("heron", &asked, Some(reply), now);
     let counted = json!({"Ok": {"Uses": {"s-3": uses(0, [1, 2, 3])}}});
-    let mut told = Told::default();
+    let mut told = asked_of(&["s-3"], now);
+    assert_eq!(
+        of(&told),
+        Uses::Unread(Unread::Unanswered),
+        "asked of, its node has still to say, which is not that nothing asks it"
+    );
     told.hear(brought(&counted));
     assert!(
         matches!(of(&told), Uses::Said(_)),
@@ -375,7 +380,7 @@ fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
         Uses::Unread(Unread::Far),
         "until nothing shows it, when its node is asked no more"
     );
-    let mut bare = Told::default();
+    let mut bare = asked_of(&["s-3"], now);
     bare.hear(brought(&json!({"Ok": {"Uses": {}}})));
     assert_eq!(
         of(&bare),
@@ -383,7 +388,7 @@ fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
         "one its own machine's node leaves out has no figure there, whatever else it says"
     );
     let why = "heron is reached by no link here now";
-    let mut refused = Told::default();
+    let mut refused = asked_of(&["s-3"], now);
     refused.hear(brought(&json!({"Err": why})));
     assert_eq!(
         of(&refused),
@@ -395,23 +400,84 @@ fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
         Uses::Unread(Unread::Far),
         "for as long as it is one of now"
     );
-    refused.hear(brought(&counted));
-    assert!(
-        matches!(of(&refused), Uses::Said(_)),
-        "and an answer ends it"
+    refused.hear(brought(&json!({"Ok": {"Uses": {}}})));
+    assert_eq!(
+        of(&refused),
+        Uses::Absent(Absent::Unscoped),
+        "and an answer ends it, whatever that answer says"
     );
-    refused.hear(brought(&json!({"Err": why})));
+    told.hear(brought(&json!({"Err": why})));
     assert!(
-        matches!(of(&refused), Uses::Said(_)),
+        matches!(of(&told), Uses::Said(_)),
         "while a reading of now stands through a refusal after it"
     );
-    let silent = crate::uses_far::answer("heron", &asked, None, now);
-    let mut unanswered = Told::default();
-    unanswered.hear(silent);
+}
+
+/// What the nodes said, with heron's asked of `sessions` at `at`.
+fn asked_of(sessions: &[&str], at: Instant) -> Told {
+    let sessions = sessions.iter().map(|id| (*id).to_owned()).collect();
+    let mut told = Told::default();
+    told.asked(&BTreeMap::from([("heron".to_owned(), sessions)]), at);
+    told
+}
+
+#[test]
+fn a_cell_elsewhere_says_its_node_is_unanswered_only_while_it_is_asked_of() {
+    let now = Instant::now();
+    let far = held(false);
+    let of = |told: &Told, record: &Value| told.of(Session(record), || 3, || false, now);
+    let asked = ["s-3".to_owned()];
+    let mut told = asked_of(&["s-3"], now);
+    told.hear(crate::uses_far::answer("heron", &asked, None, now));
     assert_eq!(
-        of(&unanswered),
+        of(&told, &far),
         Uses::Unread(Unread::Unanswered),
         "an ask nothing answered says its node hasn't said yet"
+    );
+    let counted = json!({"Ok": {"Uses": {"s-3": uses(0, [1, 2, 3])}}});
+    told.hear(crate::uses_far::answer(
+        "heron",
+        &asked,
+        Some(&counted),
+        now,
+    ));
+    let beside = json!({"held": "h-7", "here": false, "machine": "heron",
+        "presence": {"session": "s-7"}});
+    assert_eq!(
+        of(&told, &beside),
+        Uses::Unread(Unread::Far),
+        "a cell nobody asks of says so, though its machine's node answers of another"
+    );
+    let why = "heron is reached by no link here now";
+    told.hear(crate::uses_far::answer(
+        "heron",
+        &asked,
+        Some(&json!({"Err": why})),
+        now,
+    ));
+    assert_eq!(
+        of(&told, &beside),
+        Uses::Unread(Unread::Far),
+        "and though it refuses the ask of another"
+    );
+    let mut closed = asked_of(&["s-3"], now);
+    closed.hear(crate::uses_far::answer(
+        "heron",
+        &asked,
+        Some(&json!({"Err": why})),
+        now,
+    ));
+    closed.asked(&BTreeMap::new(), now);
+    assert_eq!(
+        of(&closed, &far),
+        Uses::Unread(Unread::Far),
+        "once nothing shows it, it is asked of no more, whatever its node last said"
+    );
+    let late = now + WANTED_FOR + PACE + Duration::from_secs(1);
+    assert_eq!(
+        asked_of(&["s-3"], now).of(Session(&far), || 3, || false, late),
+        Uses::Unread(Unread::Far),
+        "and an asker that fell silent is believed no longer than a reading is"
     );
 }
 

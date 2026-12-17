@@ -1189,18 +1189,22 @@ and says "…".
 
 What a cell on another machine uses is asked of that machine's node
 through this machine's (`UsesOn`, in mycelium's daemon interface), and
-only while the launcher shows it: the cell of a `cell/…` page, and the
-cells `lens/heaviest` or its fold lists, as the shell's `shown` says the
+only while the launcher shows it: the cell of a `cell/…` page, and
+every cell that hasn't ended while `lens/heaviest` or its fold is
+shown, which orders them all by it, as the shell's `shown` says the
 place and while a watch still holds it. A place only watched, a drawer
 out on a row elsewhere and a launcher shut ask nothing, since each ask
 crosses a link and has that machine read its holds. It is asked every
 five seconds, at once as another machine comes to be shown, of the
-sessions there in a hold of their own, and one ask is out to a machine
-at a time. Its answer is heard as this machine's is. A session it
-leaves out has no figure there and says "not counted". A refusal is
-said in the drawers in the node's own words, which open with the
-machine's name, and the part and the row say "…"; a reading of now
-stands through it.
+sessions there in a hold of their own, one ask out to a machine at a
+time and of 64 machines at most. Which sessions are asked of is kept
+too: a cell says its node hasn't answered only while that node is
+asked of it, and one nothing asks of says so whatever its machine's
+node says of another. Its answer is heard as this machine's is. A
+session it leaves out has no figure there and says "not counted". A
+refusal is said in the drawers in the node's own words, held to one
+line, which open with the machine's name, and the part and the row say
+"…"; a reading of now stands through it.
 
 **Numbers.** A measure keeps three significant digits with its zeros
 and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".

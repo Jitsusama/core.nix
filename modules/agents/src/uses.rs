@@ -25,7 +25,7 @@
 //! shares. Neither has one that no hold keeps, or whose hold runs in
 //! no scope of its own. Those say so in words, since no figure exists.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -275,8 +275,8 @@ impl Pair {
 /// Why a figure that exists can't be said yet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unread {
-    /// It runs on another machine, whose node is asked only while the
-    /// launcher shows the cell, and isn't now.
+    /// It runs on another machine, whose node is asked of it only
+    /// while the launcher shows the cell, and isn't now.
     Far,
     /// Its machine's node hasn't answered, or not lately.
     Unanswered,
@@ -343,6 +343,9 @@ pub struct Told {
     /// The words a machine's node last refused the ask in, and when,
     /// while it hasn't answered since.
     refused: HashMap<String, (Instant, String)>,
+    /// The sessions another machine's node is asked of now, by that
+    /// machine and pi's id, and when that was last said.
+    asked: HashMap<(String, String), Instant>,
 }
 
 /// Whether a session runs in a pi host: its record names its host, or
@@ -422,6 +425,17 @@ impl Told {
         self.refused.retain(|_, (at, _)| lately(*at));
     }
 
+    /// Takes which sessions each other machine's node is asked of from
+    /// `at` on, whole: one named no more is asked of no longer, and
+    /// says so rather than that its node hasn't answered.
+    pub fn asked(&mut self, shown: &BTreeMap<String, Vec<String>>, at: Instant) {
+        let named = shown.iter().flat_map(|(machine, sessions)| {
+            let keyed = |id: &String| ((machine.clone(), id.clone()), at);
+            sessions.iter().map(keyed)
+        });
+        self.asked = named.collect();
+    }
+
     /// Whether what was heard at `heard` is still a reading of `now`:
     /// the reader rests once no place shows one, and what it read
     /// before is not what is used now.
@@ -461,6 +475,13 @@ impl Told {
         }
         let here = session.here();
         let node = if here { "" } else { session.machine() };
+        let named = (node.to_owned(), session.id().to_owned());
+        // Whatever its machine's node says of another cell there, or
+        // refuses, nothing is being asked of this one.
+        let asked = self.asked.get(&named);
+        if !here && !asked.is_some_and(|at| Self::lately(*at, now)) {
+            return Uses::Unread(Unread::Far);
+        }
         let refused = self.refused.get(node);
         let refused = refused.filter(|(heard, _)| Self::lately(*heard, now));
         if let Some((_, why)) = refused {
@@ -472,7 +493,7 @@ impl Told {
         // What its own machine's node last said of it, where that node
         // listed it: this machine's lists every session of the realm,
         // and says nothing by it of one that runs elsewhere.
-        let unsaid = self.unsaid.get(&(node.to_owned(), session.id().to_owned()));
+        let unsaid = self.unsaid.get(&named);
         let unsaid = unsaid.filter(|(heard, _)| Self::lately(*heard, now));
         match (unsaid.map(|(_, misread)| *misread), stood) {
             (Some(true), _) => Uses::Unread(Unread::Misread),
@@ -483,9 +504,9 @@ impl Told {
             // and one from before it counted them refuses the ask.
             (Some(false), Some(Stood::Silent)) if !here || mac() => Uses::Absent(Absent::Unscoped),
             (Some(false), Some(Stood::Silent)) => Uses::Unread(Unread::Older),
-            (_, None) if !here => Uses::Unread(Unread::Far),
             // Its node hasn't answered, or not since it last listed the
-            // session, or hasn't listed it yet, as one begun since.
+            // session, or hasn't listed it yet, as one begun since; or
+            // it is another machine's, asked and still to answer.
             (_, None | Some(Stood::Unanswered)) | (None, _) => Uses::Unread(Unread::Unanswered),
         }
     }
