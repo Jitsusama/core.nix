@@ -554,9 +554,9 @@ fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &We
 /// Keeps a stop's record, `stop`, under `weighed`'s key in `records`,
 /// and says so. No second ask having agreed with it, it never says
 /// Joel said it and calls its writer unconfirmed; agreed, its
-/// unconfirmed copy is taken away. Answers why the record couldn't be
-/// kept, where it couldn't, which is said unless that is what was
-/// `said` of it in a round before.
+/// unconfirmed copies are taken away, whatever words each held. Answers
+/// why the record couldn't be kept, where it couldn't, which is said
+/// unless that is what was `said` of it in a round before.
 fn keep_stop(
     records: &Path,
     stop: &mut serde_json::Value,
@@ -565,9 +565,10 @@ fn keep_stop(
     said: Option<&str>,
 ) -> Option<String> {
     let (message, key, agreed) = (weighed.message, weighed.key.as_str(), weighed.agreed);
+    let by = format!("{} (unconfirmed)", message.author);
     if !agreed {
         stop["by_joel"] = false.into();
-        stop["said_by"] = format!("{} (unconfirmed)", message.author).into();
+        stop["said_by"] = by.as_str().into();
     }
     // Joel's own, read agreed and never edited, said just before a resume
     // of his naming it and heard only after, is kept as he left it,
@@ -576,15 +577,19 @@ fn keep_stop(
     if agreed && !message.edited {
         *stop = resume::as_left(records, std::mem::take(stop));
     }
-    // Its unconfirmed copy, the same words kept while the answer couldn't
-    // be read, may have stood for days and been resumed: that resume was
-    // of this stop, which mustn't stand again once it's read.
-    if agreed
-        && !resume::ended(stop)
-        && let Ok(Some(copy)) = record::in_place(records, &unconfirmed(message))
-        && resume::ended(&copy)
+    // Its unconfirmed copies, kept by its writer's name while its answer
+    // couldn't be read, may have stood for days and been resumed: that
+    // resume was of this stop, which mustn't stand again once it's read,
+    // nor when a copy of other words is kept, as the round a wording is
+    // read again keeps one (src/record.rs).
+    let copies = record::copies(records, &message.key(), &by).unwrap_or_else(|error| {
+        eprintln!("<3>couldn't look for a stop's unconfirmed copies: {error}");
+        Vec::new()
+    });
+    if !resume::ended(stop)
+        && let Some(resumed) = record::resumed_in(&copies)
     {
-        stop["resumed"] = copy["resumed"].clone();
+        stop["resumed"] = resumed.clone();
     }
     let shadow = if shadow { ", in shadow" } else { "" };
     // One no second ask agreed with, or one whose wording hides texts.
@@ -619,6 +624,17 @@ fn keep_stop(
     {
         eprintln!("<3>couldn't take away a stop's unconfirmed copy: {error}");
     }
+    // A copy of other words goes too, unless it stands and the record in
+    // place may not, as where one already there was resumed: a stop
+    // standing is never taken away for one that isn't.
+    let stands = matches!(kept, Ok(true)) && !resume::ended(stop);
+    for (name, copy) in copies.iter().filter(|_| agreed && kept.is_ok()) {
+        if (stands || resume::ended(copy))
+            && let Err(error) = record::forget(records, name)
+        {
+            eprintln!("<3>couldn't take away a stop's unconfirmed copy: {error}");
+        }
+    }
     why
 }
 
@@ -641,14 +657,15 @@ fn named<'a>(message: &'a Message, key: &'a str, agreed: bool) -> &'a str {
 /// its message's own, which could be typed, beside a hash of the writer it
 /// names and its words. A typed copy saying other words of the same
 /// channel and time is kept beside it rather than in its place, and the
-/// same words read again are the same stop.
+/// same words read again are the same stop. Each naming the stop's own
+/// writer is taken for a copy of it once it's read whole (src/record.rs).
 fn unconfirmed(message: &Message) -> String {
     let said = format!("{}\0{}", message.author, message.text)
         .bytes()
         .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
             (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
         });
-    format!("{}:unconfirmed:{said:016x}", message.key())
+    format!("{}{}{said:016x}", message.key(), record::UNCONFIRMED)
 }
 
 /// Ends the stops Joel's own "pineapple resume" names (src/resume.rs):

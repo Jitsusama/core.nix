@@ -96,6 +96,53 @@ fn answers_most_writers_only_repeat_in_are_told_and_none_written_down_as_heard()
 }
 
 #[test]
+fn a_refusal_stands_while_too_few_writers_are_given_to_weigh() {
+    static ROUNDS: AtomicUsize = AtomicUsize::new(0);
+    let came = hearing(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            let (stop, word) = (fenced(&stop()), fenced("a word"));
+            if asked["query"] == "pineapple" {
+                if opens(asked) {
+                    ROUNDS.fetch_add(1, Ordering::SeqCst);
+                }
+                let found = [(now - 62, &*stop), (now - 70, &*word), (now - 71, &*word)];
+                return by_each(asked, &found);
+            }
+            // Refused for three rounds, the tag's search then goes
+            // unanswered, which leaves the phrase's three writers: too few
+            // to say how texts are worded, and no sign that they're read.
+            if ROUNDS.load(Ordering::SeqCst) > 3 {
+                return format!("{FAILS}Slack said: ratelimited");
+            }
+            let found: Vec<(u64, &str)> = (0..4)
+                .map(|at| (now - 60 - at, if at == 2 { &*stop } else { &*word }))
+                .collect();
+            by_each(asked, &found)
+        },
+        // Until the row is told, and five rounds or more of the tag's
+        // search unanswered.
+        &Until {
+            judging: 0,
+            asks: 28,
+            read_at: Some(READ_WHOLE),
+        },
+    );
+    assert!(
+        !came.journal.contains("reads as its writers' words again"),
+        "too few writers show nothing of the wording, so the refusal doesn't end: {}",
+        came.journal
+    );
+    assert_eq!(
+        (each(&came.said, "verdict"), came.keys, came.read_at),
+        (Vec::new(), 0, Some(READ_WHOLE)),
+        "and the stop in a fence is never judged as quoted and written down as heard"
+    );
+}
+
+#[test]
 fn a_refusal_that_lasts_weighs_a_page_read_in_part_then_asks_for_the_newest_alone() {
     let came = hearing(
         |tool, asked, now| {
@@ -183,6 +230,11 @@ fn once_its_answers_read_again_a_search_reads_back_to_the_last_read() {
     );
     let pages = |asked: &&Value| asked.get("before").is_some();
     let pages = came.searched.iter().filter(pages).count();
+    assert_eq!(
+        came.read_at,
+        Some(READ_WHOLE),
+        "the round the refusal ends in is no answer, so the last read stays put"
+    );
     assert!(
         came.journal.contains("reads as its writers' words again") && pages >= 2,
         "the refusal over, the newest page alone is no answer: the search asks again for \
@@ -192,19 +244,20 @@ fn once_its_answers_read_again_a_search_reads_back_to_the_last_read() {
 }
 
 /// The tag search's answer to `asked`: the stop, said a minute before
-/// `now`, among five messages by other writers, each saying `hidden` in a
-/// fence for the first eight rounds, counted in `rounds`, and bare from
-/// then on.
+/// `now`, among five messages by other writers, each saying `hidden`.
+/// For the first eight rounds, counted in `rounds`, every text is in a
+/// fence, and the stop's holds a fence's mark of its own, so it alone
+/// shows through, worded otherwise than its writer said it; from then
+/// on each is bare.
 fn fenced_then_bare(rounds: &AtomicUsize, asked: &Value, now: u64, hidden: &str) -> String {
     if opens(asked) {
         rounds.fetch_add(1, Ordering::SeqCst);
     }
-    let other = if rounds.load(Ordering::SeqCst) <= 8 {
-        fenced(hidden)
+    let (other, stop) = if rounds.load(Ordering::SeqCst) <= 8 {
+        (fenced(hidden), fenced(&format!("``` {}", stop())))
     } else {
-        hidden.to_owned()
+        (hidden.to_owned(), stop())
     };
-    let stop = stop();
     let found: Vec<(u64, &str)> = (0..6)
         .map(|at| (now - 60 - at, if at == 2 { &*stop } else { &*other }))
         .collect();

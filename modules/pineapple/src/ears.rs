@@ -180,15 +180,14 @@ impl Ears for Api<'_> {
 /// isn't lost while the search is deaf or waits.
 ///
 /// Answers in which most writers only repeat another, saying no word of
-/// their own ([`gateway::repeated`]), can't be read either: a wording
+/// their own ([`gateway::wording`]), can't be read either: a wording
 /// that hides texts from the judge would else be heard and judge nothing
 /// a stop, with no word of it anywhere. A round's two are weighed
 /// together ([`Ears::together`]), as one wording words both, and both
-/// are deaf, told in Joel's row. What they gave is kept for its stops
-/// alone, so the last read stays put, and a search finds it again, as
-/// far back as its pages reach, once that wording is read. Until then
-/// each search asks for its newest page alone: every page back to a
-/// last read ever further off, and then a gap, would be read for nothing.
+/// are deaf, told in Joel's row, until enough writers show their own
+/// words. What they gave is kept for its stops alone, so the last read
+/// stays put and a search finds it again after. Meanwhile each asks for
+/// its newest page alone, not every page back to a last read far off.
 pub struct Through {
     gateway: Gateway,
     /// How many rounds each search's answer, by its query, has left
@@ -607,7 +606,7 @@ impl Ears for Through {
         self.unread.remove(query);
         self.waiting.remove(query);
         let (found, asked, cuts) = self.agreed(query, None)?;
-        // Its newest page alone, to weigh and to keep for its stops.
+        // Its newest page alone, or what a cut left of it, to weigh and keep for its stops.
         if self.hidden {
             return Ok(found);
         }
@@ -707,12 +706,12 @@ impl Ears for Through {
     /// read in part agreed, are weighed as one, so a search of few
     /// writers is refused beside the other's many and never judges as
     /// quoted what both found. Refused, what they gave is kept for its
-    /// stops, as what no second ask agreed with is: one that shows
-    /// through is taken, and nothing is written down as heard and so
-    /// never judged again. A search unasked is refused with them; one
-    /// whose sign-in was refused or missing keeps that meaning. The round
-    /// a refusal ends in read newest pages alone, so it's unasked, what
-    /// it gave kept the same way, and the next reads back whole.
+    /// stops, as what no second ask agreed with is, and nothing is
+    /// written down as heard and so never judged again. A search unasked
+    /// is refused with them; one whose sign-in was refused or missing
+    /// keeps that meaning. A refusal ends only on writers enough showing
+    /// words of their own; that round read newest pages alone, so it's
+    /// unasked, what it gave kept the same way, and the next reads back.
     fn together(&mut self, answers: [(&str, &mut Result<Vec<Message>, Round>); 2]) {
         let mut seen = HashSet::new();
         let agreed = answers
@@ -722,16 +721,17 @@ impl Ears for Through {
                 answer.iter().flatten().chain(kept.into_iter().flatten())
             })
             .filter(|message| seen.insert(message.key()));
-        let turned = match gateway::repeated(agreed) {
-            Some(why) => {
+        let turned = match gateway::wording(agreed) {
+            gateway::Wording::Hides(why) => {
                 eprintln!("<4>what the gateway's searches gave can't be read: {why}");
                 Round::Deaf(Deafness::Unreadable)
             }
-            None if self.hidden => {
+            gateway::Wording::Reads if self.hidden => {
                 eprintln!("<5>what the gateway's searches give reads as its writers' words again");
                 Round::Unasked
             }
-            None => return,
+            gateway::Wording::Unshown if self.hidden => Round::Deaf(Deafness::Unreadable),
+            _ => return,
         };
         self.hidden = turned != Round::Unasked;
         for (query, answer) in answers {

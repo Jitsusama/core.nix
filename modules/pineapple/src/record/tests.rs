@@ -46,6 +46,54 @@ fn a_record_in_place_is_read_as_it_stands_and_one_that_cant_be_read_says_why() {
 }
 
 #[test]
+fn a_stops_unconfirmed_copies_are_its_writers_alone_and_say_its_resume_once_each_has_one() {
+    let folder = std::env::temp_dir().join(format!("pineapple-copies-{}", std::process::id()));
+    fs::create_dir_all(&folder).expect("the case's folder");
+    let keep = |name: &str, by: &str, resumed: Value| {
+        let record = json!({ "said_by": by, "resumed": resumed });
+        fs::write(
+            folder.join(format!("{}.json", file_name(name))),
+            record.to_string(),
+        )
+        .expect("a record is kept");
+    };
+    let (writer, joel) = ("U1 (unconfirmed)", json!({ "at": 7, "by": "joel" }));
+    keep("slack:C1:1.2", "U1", Value::Null);
+    keep("slack:C1:1.2:unconfirmed:aa", writer, json!({ "at": 3 }));
+    keep("slack:C1:1.2:unconfirmed:bb", writer, joel.clone());
+    keep(
+        "slack:C1:1.2:unconfirmed:cc",
+        "U2 (unconfirmed)",
+        Value::Null,
+    );
+    keep("slack:C1:1.25:unconfirmed:dd", writer, Value::Null);
+    fs::write(folder.join("slack-C1-1.2-unconfirmed-ee.json"), "{\"said").expect("one torn");
+    let copies = copies(&folder, "slack:C1:1.2", writer).expect("the folder is listed");
+    let names: Vec<&str> = copies.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["slack-C1-1.2-unconfirmed-aa", "slack-C1-1.2-unconfirmed-bb"],
+        "its writer's copies, whatever their words: not the stop itself, another writer's \
+         typed copy, another stop's copy or what is no record"
+    );
+    assert_eq!(
+        resumed_in(&copies),
+        Some(&joel),
+        "each resumed, the stop was, as the last says"
+    );
+    keep("slack:C1:1.2:unconfirmed:bb", writer, Value::Null);
+    let copies = super::copies(&folder, "slack:C1:1.2", writer).expect("the folder is listed");
+    assert_eq!(resumed_in(&copies), None, "one still standing, so does it");
+    assert_eq!(resumed_in(&[]), None, "no copy says nothing of it");
+    let none = super::copies(&folder.join("absent"), "slack:C1:1.2", writer);
+    assert!(
+        matches!(&none, Ok(none) if none.is_empty()),
+        "no folder holds no copy: {none:?}"
+    );
+    fs::remove_dir_all(&folder).expect("the case's folder goes");
+}
+
+#[test]
 fn a_key_stays_inside_its_folder() {
     assert_eq!(file_name("slack:C1:1.2"), "slack-C1-1.2", "colons go");
     assert_eq!(file_name("../../x"), "..-..-x", "slashes go");
