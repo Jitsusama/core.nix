@@ -1,17 +1,17 @@
 //! Which sprouts end with the hold they came from.
 //!
 //! A hold sprouted from another ends with it only where that one was
-//! ended by an act that means what it sprouted too: an end asked of it
-//! by another than its own session, which is the person's, its
-//! orchestrator's or its starter's, or this node's own as it ends a
-//! family ([`end_with_its_sprouts`]). The node keeps that such an end
+//! ended by an act that means what it sprouted too: the person's own
+//! end of it, or this node's own as it ends a family
+//! ([`end_with_its_sprouts`]). The node keeps that such an end
 //! was asked, at the act, in a folder of its own beside the folder of
 //! held sessions ([`meant_by`]), and its sweep ([`sweep`]) ends a held
 //! sprout only below a hold so kept that is held no more, or below one
 //! it ends then. A hold gone any other way ends nothing: one carried to
 //! another machine, lost to a boot or to a machine short of memory,
-//! parked, or ended by its own session leaves what it sprouted living,
-//! to end itself or be ended by the person or the cell that sprouted
+//! parked, or ended by a session, its own or another cell's that
+//! orchestrates or started it, leaves what it sprouted living, to end
+//! itself or be ended by the person or the cell that sprouted
 //! it. Until 11 December 2026 a hold gone for any cause ended them, so
 //! a seat carried to another room took every lane it had sprouted
 //! down behind it.
@@ -42,9 +42,10 @@ fn meant_by(held: &Path) -> PathBuf {
     held.with_extension("families")
 }
 
-/// Ends the hold `id` in `folder` for good ([`end`]), for another than
-/// the session in it, so what it sprouted ends with it: that is kept
-/// first ([`meant_by`]), so a sweep that looks while it ends reads it,
+/// Ends the hold `id` in `folder` for good ([`end`]), for the person
+/// or as this node ends a family, so what it sprouted ends with it:
+/// that is kept first ([`meant_by`]), so a sweep that looks while it
+/// ends reads it,
 /// and taken back where the end failed and left the hold's record or
 /// its socket there, since a hold that didn't end takes nothing with
 /// it. Where it can't be kept the hold ends all the same and what it
@@ -83,15 +84,16 @@ pub(crate) fn end_with_its_sprouts(folder: &Path, id: &str) -> io::Result<Ending
 /// Ends the lane held here as `held` for the cell at `address` in the
 /// hold `below`, whose start this node's book says it is
 /// ([`super::beside::ended`]), as the node's own socket ends a hold
-/// for its starter and in the words its log says that in: what the
-/// lane sprouted ends with it ([`end_with_its_sprouts`]).
+/// for its starter and in the words its log says that in: that lane
+/// alone ([`end`]), a cell's end as any other, so what it sprouted
+/// lives.
 pub(super) async fn for_its_starter<S: Store>(
     shared: &Shared<S>,
     (address, below): (&str, &str),
     held: &str,
 ) -> Result<Ending, String> {
     let (folder, id) = (shared.held.clone(), held.to_owned());
-    let ended = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id));
+    let ended = tokio::task::spawn_blocking(move || end(&folder, &id, GRACE));
     let ending = match ended.await {
         Ok(Ok(ending)) => ending,
         Ok(Err(error)) => {

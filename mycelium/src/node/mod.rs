@@ -16343,10 +16343,9 @@ impl<S: Store> Shared<S> {
     /// ends, and its hold's record goes with its holder. Where the cell
     /// this node's book names as the hold's starter has ended, its end
     /// passes to that cell's orchestrator, saying what of its tree in
-    /// `tree` ([`Self::orphaned`]). An end asked by another than the
-    /// session in the hold ends what that hold sprouted too
-    /// ([`end_with_its_sprouts`]); a session's end of its own hold ends
-    /// that hold alone, and what it sprouted lives.
+    /// `tree` ([`Self::orphaned`]). The person's own end ends what the
+    /// hold sprouted too ([`end_with_its_sprouts`]); an end any session
+    /// asks ends that hold alone, and what it sprouted lives.
     async fn end(&self, held: &str, tree: Option<hold::end::Tree>) -> Reply {
         let (asker, asking) = self.ender().await?;
         let sessions = self.lock().state.sessions();
@@ -16354,12 +16353,10 @@ impl<S: Store> Shared<S> {
         let holds = hold::held(&folder);
         if let Some(record) = holds.iter().find(|one| one.id == held) {
             let mut ender = asker.to_string();
-            let mut own = false;
             if let (hold::end::Asker::Session(address), Some(asking)) = (&asker, &asking) {
                 let its_own = self
                     .client
                     .is_some_and(|pid| runs_in(&holds, held, pid, &self.processes).is_ok());
-                own = its_own;
                 // A hold whose program parked before any session ran is
                 // held by no session and for no quest, so nothing could
                 // prove an orchestrator of it: its starter ends it, by
@@ -16408,12 +16405,12 @@ impl<S: Store> Shared<S> {
                     ender = orphaned.to_string();
                 }
             }
-            let id = held.to_owned();
+            let (id, persons) = (held.to_owned(), asker == hold::end::Asker::Person);
             let ends = move || {
-                if own {
-                    hold::end::end(&folder, &id, hold::end::GRACE)
-                } else {
+                if persons {
                     end_with_its_sprouts(&folder, &id)
+                } else {
+                    hold::end::end(&folder, &id, hold::end::GRACE)
                 }
             };
             let ending = tokio::task::spawn_blocking(ends)
