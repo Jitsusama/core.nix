@@ -217,21 +217,11 @@ fn an_over_json_whose_raisers_dont_read_is_written_on_all_the_same() {
     let merges = "the merges told for each count";
     let again = "a merge it held may be told to the figure's keeper once more, and a head \
                  to come names it only where a head before it did";
-    let lists = [
-        (
-            "heads",
-            "the lines of the heads it held name no count or merge",
-        ),
-        (
-            "seen",
-            "a head whose base's log is gone is taken as failing before its round's merges",
-        ),
-        (
-            "began",
-            "a log whose run's start it held is read from its last line that says nix \
-             builds the check",
-        ),
-    ];
+    let of_heads = "the lines of the heads it held name no count or merge";
+    let of_seen = "a head whose base's log is gone is taken as failing before its round's merges";
+    let of_began = "a log whose run's start it held is read from its last line that says nix \
+                    builds the check";
+    let lists = [("heads", of_heads), ("seen", of_seen), ("began", of_began)];
     assert_eq!(
         (
             told,
