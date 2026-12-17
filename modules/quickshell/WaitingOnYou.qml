@@ -41,7 +41,8 @@ pragma ComponentBehavior: Bound
 // for days, and would all have rung at once. The daemon is told each one
 // drawn, since it tells that session its to-do is laid here only on that
 // word; and the to-do a session raised as it ended unfinished is held
-// back while that session asks him itself, so one hold shows once.
+// back while that session asks him itself, so one hold shows once, and
+// is remembered as said meanwhile, so it rings no second bell after.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -278,8 +279,9 @@ Singleton {
     readonly property var afarShown: ({})
     // What the journal was last told of how many are served and drawn,
     // who said each of those drawn then, by key, and each end hold held
-    // back for its session's own ask, as it was named.
-    readonly property var afarTold: ({ counted: "", drawn: {}, held: {} })
+    // back for its session's own ask, as it was named, with those of
+    // them remembered as said while they were (hushed, by key).
+    readonly property var afarTold: ({ counted: "", drawn: {}, held: {}, hushed: {} })
 
     // Said when the daemon refuses his word on one as no press mends:
     // its row stands again, and Now says so.
@@ -417,10 +419,11 @@ Singleton {
         afarTold.drawn = Afar.drawnBy(lists);
         if (!wantsHeard)
             return;
-        const held = Afar.heldTold(afarTold.held, afarParted.held, lists, afar);
+        const held = Afar.heldTold(afarTold, afarParted.held, lists, afar);
         for (const line of held.lines)
             console.info(`waiting: ${line}`);
         afarTold.held = held.held;
+        afarTold.hushed = held.hushed;
     }
 
     FileView {
@@ -561,9 +564,15 @@ Singleton {
     // heard whole here (afarHeard): each is remembered as said with no
     // notice, and that first hearing is written down, so every one after
     // it rings. None of them is weighed before waiting-afar.json is read.
+    // An end hold held back while the agents daemon serves its session's
+    // ask is remembered as said too: that ask's bell was the hold's one
+    // bell, so its to-do rises after with none (VV0WMB, 2026-12-17). One
+    // never seen held back so, as where the ask came and went while this
+    // shell wasn't running, rings once as any.
     function notice() {
         if (!remembered || !heardAll)
             return;
+        hush();
         const first = afarRemembered && afarNow && afarHeard === null;
         const fresh = now.filter(item => !noticed[identity(item)]
             && (item.far === undefined || afarRemembered));
@@ -589,6 +598,24 @@ Singleton {
         console.info(`waiting: ${Afar.firstSaid(hushed)}`);
     }
     onAfarNowChanged: Qt.callLater(notice)
+    onAfarPartedChanged: Qt.callLater(notice)
+
+    // Remembers each end hold held back for a served want as said, by
+    // its identity, where it isn't yet, and that this shell saw it so.
+    function hush() {
+        if (!afarRemembered || !afarNow || !wantsHeard)
+            return;
+        const fresh = afarParted.held.filter(item => !noticed[identity(item)]);
+        for (const item of afarParted.held)
+            afarTold.hushed[item.far.key] = true;
+        if (fresh.length === 0)
+            return;
+        const next = Object.assign({}, noticed);
+        for (const item of fresh)
+            next[identity(item)] = Date.now();
+        noticed = next;
+        memory.setText(JSON.stringify(noticed));
+    }
     onNowChanged: {
         Qt.callLater(notice);
         withdrawing.restart();

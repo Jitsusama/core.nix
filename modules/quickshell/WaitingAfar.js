@@ -32,7 +32,9 @@
 //   session the to-do is held back, neither drawn, counted nor said as
 //   drawn, and stands as any other once no want of it is served (VRRDKC,
 //   2026-12-17: "a hold asked while his laptop slept shows once, as the
-//   ask, and never twice").
+//   ask, and never twice"). The ask's bell was the one bell of that
+//   hold, so a to-do seen held back for a served want is remembered as
+//   said, and rises with no notice of its own (VV0WMB, 2026-12-17).
 //
 // What an act's ask carries as `said` is sent back as given and never
 // read here (modules/to-do's README): a saying is told by the item's own
@@ -313,12 +315,15 @@ function gone(drawn, afar, words) {
 }
 
 // What the journal is told of the end holds held back (`held`): each as
-// it is first held back, and each held before (`before`, by key, as it
-// was named) that is now drawn (`lists`), or that the daemon tells no
+// it is first held back, and each held before (`told.held`, by key, as
+// it was named) that is now drawn (`lists`), or that the daemon tells no
 // longer (`afar`), so every such hold can be counted as shown once. One
-// is named by its key where that is a plain one, and by its session's
-// address.
-function heldTold(before, held, lists, afar) {
+// drawn that was remembered as said while it was held back
+// (`told.hushed`, by key) is said to rise with no notice of its own;
+// those still held back are given back as `hushed`. One is named by its
+// key where that is a plain one, and by its session's address.
+function heldTold(told, held, lists, afar) {
+    const before = told.held;
     const named = item => `a to-do ${PLAIN_KEY.test(item.far.key) ? item.far.key
         : "whose key is no plain name"} of ${sayer(item)}`;
     const now = {};
@@ -331,19 +336,24 @@ function heldTold(before, held, lists, afar) {
         }
     }
     const drawn = drawnBy(lists);
-    const told = {};
+    const heard = {};
     for (const item of afar) {
-        told[item.far.key] = true;
+        heard[item.far.key] = true;
     }
     for (const key of Object.keys(before).filter(one => now[one] === undefined)) {
         const was = `${before[key]}, held back while that session's ask stood,`;
         if (drawn[key] !== undefined) {
-            lines.push(`${was} is drawn in For You now`);
-        } else if (told[key] !== true) {
+            lines.push(`${was} is drawn in For You now${told.hushed[key] === true
+                ? " with no notice of its own: the ask was that hold's one notice" : ""}`);
+        } else if (heard[key] !== true) {
             lines.push(`${was} left the to-do daemon's list undrawn`);
         }
     }
-    return { held: now, lines };
+    const hushed = {};
+    for (const key of Object.keys(told.hushed).filter(one => now[one] !== undefined)) {
+        hushed[key] = true;
+    }
+    return { held: now, lines, hushed };
 }
 
 // Who says each of those drawn (`lists`), by key, as the journal names
