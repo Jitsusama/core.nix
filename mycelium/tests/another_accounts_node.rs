@@ -9,47 +9,19 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
+
+use no_node_socket::{anothers, home};
+
+mod no_node_socket;
 
 /// The code a refusal ends with, by core.nix's terminal kit's table.
 const REFUSED: i32 = 77;
 
 /// The code a run ends with where no node answers, by the same table.
 const UNAVAILABLE: i32 = 69;
-
-/// A home whose node, were there one, would go by `skiff`: the name
-/// a node records for every command on its machine to read.
-fn home() -> tempfile::TempDir {
-    let home = tempfile::tempdir().expect("a home");
-    let state = home.path().join("s/mycelium");
-    fs::create_dir_all(&state).expect("the state folder");
-    fs::write(state.join("machine"), "skiff\n").expect("the machine's name");
-    home
-}
-
-/// Where a worker socket of another account's would stand: a name no
-/// file bears, in a folder another account than the one running the
-/// tests holds, which is how the command reads whose a socket that
-/// isn't there is. The test's account can make no socket that is
-/// another's, so none stands there.
-fn anothers(home: &Path) -> PathBuf {
-    let me = fs::metadata(home).expect("the home's facts").uid();
-    let folder = ["/", "/nix/store", "/etc", "/usr"]
-        .into_iter()
-        .map(Path::new)
-        .find(|folder| fs::metadata(folder).is_ok_and(|facts| facts.uid() != me));
-    let Some(folder) = folder else {
-        panic!(
-            "account {me} holds each of /, /nix/store, /etc and /usr that is here, so no \
-             folder stands for another account's: these cases run as an account that \
-             isn't the system's own"
-        )
-    };
-    folder.join("no-node-of-this-account.sock")
-}
 
 /// `mycelium` asked `words` of the realm `work` under `home`, where no
 /// node's socket is, told the worker socket at `worker` and that it
