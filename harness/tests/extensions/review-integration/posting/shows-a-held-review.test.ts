@@ -332,6 +332,20 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(rows, "the row they answered, and no second").toHaveLength(1);
 	});
 
+	it("is laid no row for a draft that changed after such a press not to post, as none is on a change they declined", async () => {
+		const tick = clock();
+		await nodeHolding({ bidding: [] });
+		const { reviews, drafts, publishes, logs, rows, told } = over(4229);
+		await reviews();
+		logs();
+		tick();
+		told("Don't Post It", rows[0]?.file ?? "");
+		await drafts("approve", "On second thought, ship it.");
+
+		expect(await publishes()).toMatch(/leave it a draft/);
+		expect(rows, "the row they answered, and no second").toHaveLength(1);
+	});
+
 	it("is laid no second row, a day and more on, while the first still stands on their list, and keeps no second showing", async () => {
 		await nodeHolding({ bidding: [] });
 		const { reviews, publishes, logs, mesh, stub } = over(4226);
