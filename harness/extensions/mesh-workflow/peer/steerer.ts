@@ -603,7 +603,7 @@ export function createSteerer(m: MeshState) {
 			asks: steerAsks(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
-				// carries it, the session itself or this machine's node, not proof
+				// carries it, an orchestrator or this machine's node, not proof
 				// of who wrote it (lib/mesh/steer.ts).
 				// A carry is judged by what the last one latched, and one that
 				// never left lets that go only as its mark is looked at: so it

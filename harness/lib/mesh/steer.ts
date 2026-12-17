@@ -32,15 +32,15 @@
  * program of the machine's writes `"from": "machine"` and may name itself
  * as `by` (`"by": "nix-offload"`), which the session is told. A steer that
  * names a program so is the machine's whomever its `from` claims, the
- * person or nobody among them (`steerFrom`). A
- * carry a session asked of itself, `{"act": "ordered-carry", "to", "why", "by"}`,
- * which mycelium's node writes stamped with the session's address as
+ * person or nobody among them (`steerFrom`). An
+ * orchestrator's ordered carry, `{"act": "ordered-carry", "to", "why", "by"}`,
+ * which mycelium's node writes stamped with the orchestrator's address as
  * `by` and `from`, is read as `ordered`, never as an act, so nothing that
  * trusts the person's carry takes it (ISXEG8's condition 3, 15 November;
  * extensions/mesh-workflow/ordered-carry.ts). A carry mycelium's node
  * chose itself, to ease a machine whose kernel says it is stalling, comes
  * the same way with `node@<machine>` as `by` and `from`, kept as written,
- * so it reads as that node's. Either may name
+ * so it reads as that node's, never an orchestrator's. Either may name
  * a time it stands until (`"standsUntil"`), and is taken back by
  * `{"act": "ordered-carry-withdrawn", "to", "by"}`, read as `ordered`
  * too (extensions/mesh-workflow/peer/order-stands.ts). Two acts are
@@ -320,8 +320,8 @@ export interface Steer {
 	 */
 	readonly now?: true;
 	/**
-	 * A carry a session asked of itself or this machine's node chose,
-	 * which is never an act of the person's.
+	 * A carry an orchestrator ordered or this machine's node chose, which
+	 * is never an act of the person's.
 	 */
 	readonly ordered?: OrderedCarry;
 	/** Whether its words are its node's that it regrew the session (regrown-word.ts). */
