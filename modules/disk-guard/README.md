@@ -3200,9 +3200,16 @@ name.
   where its last measure failed, a step's or a beat's, whichever
   came last: a beat's read is known by the row the beats keep,
   where none failed since the last write. That row is the word of
-  a place, so it is heeded only while the disk still answers
+  a place, as the beats' record of what they missed is, so a
+  read either says is heeded only while the disk still answers
   there: a disk that failed and was unmounted goes as unmeasured
-  still, whatever a beat read of the folder left behind. After a
+  still, whatever a beat read of the folder left behind. The
+  place is asked as the disk goes, through the one door and only
+  where a failure is open, and one that won't answer isn't known
+  to hold the disk. Known and left: a disk the beats truly read
+  after its step failed, unmounted before the watch that finds
+  it gone, goes as unmeasured still too, since the row can't
+  tell a read of the disk from one of the folder left. After a
   step's own failure only a read that row says is newer, since a
   step that fails short of its write leaves the beats' record
   holding a read from before it. A pass is

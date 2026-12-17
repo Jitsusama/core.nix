@@ -365,16 +365,23 @@ impl Watched {
     /// the beats began the outage, and their row says how it stands,
     /// or their record where the row says nothing: weighed against a
     /// step's failure alone, a read after an outage the beats began
-    /// went as unmeasured still.
+    /// went as unmeasured still. Row and record are both words of
+    /// the place, so a read in either is heeded only where the disk
+    /// is `here`, at its place still: the record's heeded of a disk
+    /// that had left, a beat that failed and then read the folder
+    /// left behind had it go as measuring. Its failures are the
+    /// disk's own and counted wherever it is.
     pub(super) fn went_unmeasured(
         &mut self,
         missing: &mut Missing,
-        read: Option<Moment>,
+        (here, read): (bool, Option<Moment>),
     ) -> Option<String> {
         let outage = &mut self.unmeasured.outage;
         outage.unread()?;
+        let read = read.filter(|_| here);
         if let Some(missed) = missing.0.remove(&self.path) {
-            let (beats, read) = ((missed.since, missed.failed), missed.read.is_some());
+            let read = here && missed.read.is_some();
+            let beats = (missed.since, missed.failed);
             outage.found(beats, read, &missed.why, missed.since);
         }
         let failed = self.unmeasured.said.as_ref().map(|said| said.last);
@@ -564,11 +571,12 @@ mod tests {
         let began = disk.missed_by_beats(&two_missed(None), true, 10.0);
         let mut missing = Missing::default();
         beat(&mut missing, Some("short"), 150.0);
-        let went = disk.went_unmeasured(&mut missing, None);
+        let went = disk.went_unmeasured(&mut missing, (true, None));
         let untold = missing.0.len();
         // With no outage open the beats' line is the going's only one.
         beat(&mut missing, Some("short"), 150.0);
-        let unopened = watched_at("/", Band::Healthy, None).went_unmeasured(&mut missing, None);
+        let unopened =
+            watched_at("/", Band::Healthy, None).went_unmeasured(&mut missing, (true, None));
         let first = format!("the first at {}", crate::clock::stamp(100.0));
         assert_eq!(
             (began, went, untold, unopened, missing.0.len()),
@@ -611,7 +619,7 @@ mod tests {
         beat(&mut missing, None, 160.0);
         let first = format!("the first at {}", crate::clock::stamp(100.0));
         assert_eq!(
-            disk.went_unmeasured(&mut missing, None),
+            disk.went_unmeasured(&mut missing, (true, None)),
             Some(format!("measuring it, 3 beats went unread, {first}")),
             "a disk a beat measured after the last that couldn't went as unmeasured still"
         );
@@ -650,7 +658,7 @@ mod tests {
             let mut disk = watched_at("/", Band::Healthy, None);
             let failed = failed_by_its_step(&mut disk);
             let read = read.map(|turns| turns_from(failed, turns));
-            let went = disk.went_unmeasured(&mut Missing::default(), read);
+            let went = disk.went_unmeasured(&mut Missing::default(), (true, read));
             went.map(|went| went.split_once(',').unwrap().0.to_owned())
         };
         assert_eq!(
@@ -673,7 +681,7 @@ mod tests {
         let begun_by_beats = |read: Option<Moment>| {
             let mut disk = watched_at("/", Band::Healthy, None);
             disk.missed_by_beats(&two_missed(None), true, 10.0);
-            how(disk.went_unmeasured(&mut Missing::default(), read))
+            how(disk.went_unmeasured(&mut Missing::default(), (true, read)))
         };
         let failed_after_a_read = |read: Option<u64>| {
             let mut missing = Missing::default();
@@ -682,7 +690,7 @@ mod tests {
             let mut disk = watched_at("/", Band::Healthy, None);
             let failed = failed_by_its_step(&mut disk);
             let read = read.map(|turns| turns_from(failed, turns));
-            how(disk.went_unmeasured(&mut missing, read))
+            how(disk.went_unmeasured(&mut missing, (true, read)))
         };
         assert_eq!(
             [

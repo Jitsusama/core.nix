@@ -270,6 +270,35 @@ fn a_disk_that_left_its_place_goes_unmeasured_still_whatever_a_beat_reads_there(
     );
 }
 
+// The beats' record of what they missed is a word of the place as
+// their row is: a read it holds, of the folder left behind, made
+// after a beat of the disk itself failed, had the disk go as
+// measuring where no step's failure stood, its own last measure
+// having failed.
+#[test]
+fn a_disk_gone_from_its_place_goes_unmeasured_still_whatever_the_beats_record_says() {
+    let name = "beats_told::\
+                a_disk_gone_from_its_place_goes_unmeasured_still_whatever_the_beats_record_says";
+    let does = [
+        Steps(0.0, 10),
+        Steps(5.0, 0),
+        Steps(10.0, 10),
+        Beats(0),
+        Leaves,
+        Beats(10),
+        Steps(15.0, 10),
+    ];
+    let Some(gone) = goings(name, &does) else {
+        return;
+    };
+    assert!(
+        went_as(&gone, "unmeasured still"),
+        "a disk whose last measure, a beat's, failed, gone from its place before a \
+         beat read what answers there, wasn't said to go unmeasured still, with its \
+         step and its beat counted: {gone:?}"
+    );
+}
+
 // A step's write joins what the beats missed to its disk's outage,
 // with whether the status goes on saying the disk unmeasured: joined
 // as beats whose last read, a disk whose beat and whose step after
