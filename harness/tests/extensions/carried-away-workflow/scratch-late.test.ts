@@ -63,7 +63,7 @@ interface Given {
 		customType: string;
 		content: string;
 		display: boolean;
-		details: { late: string };
+		details: { late?: string };
 	};
 }
 
@@ -108,7 +108,7 @@ describe("a session that came on without its scratch's archive", () => {
 		expect(asked, "it is asked for once").toEqual([SESSION]);
 	});
 
-	it("holds a run's beginning no longer than it is given, and tells the run after the laying ended", async () => {
+	it("holds a run's beginning no longer than it is given, tells that run its scratch is being laid, and the run after the laying ended what was", async () => {
 		const one = await cameOnWithout();
 		let ends: () => void = () => undefined;
 		const ended = new Promise<void>((done) => {
@@ -119,13 +119,17 @@ describe("a session that came on without its scratch's archive", () => {
 		const { ctx } = context("tui");
 		one.lands();
 
+		const during = await begins(handlers, ctx);
+
+		expect(during?.message.customType).toBe("carry-scratch-laying");
+		expect(during?.message.display, "it is shown").toBe(true);
+		expect(during?.message.details, "it names no late reading").toEqual({});
+		expect(during?.message.content).toContain(
+			"The archive of this session's scratch has landed and is being laid into it now, which this run wasn't held for: ",
+		);
 		expect(
 			await begins(handlers, ctx),
-			"a run that begins while it is laid is given nothing",
-		).toBeUndefined();
-		expect(
-			await begins(handlers, ctx),
-			"nor is the next, with the laying still under way",
+			"the next is given nothing more, with the laying still under way",
 		).toBeUndefined();
 
 		ends();
