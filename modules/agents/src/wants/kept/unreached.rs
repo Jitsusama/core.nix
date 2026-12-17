@@ -264,6 +264,71 @@ mod tests {
         );
     }
 
+    /// An answer the node refused that finds no ask to be kept for
+    /// reached nobody, and no ask is left to say so: a record of it
+    /// stands, made of what the answer itself holds, the session, the
+    /// want's kind and start by its id, when he pressed and the
+    /// node's own why, with no words of the ask (DM2UB0, 2026-12-17).
+    #[test]
+    fn an_answer_that_finds_no_ask_stands_as_a_record() {
+        let mut kept = Kept::default();
+        let _ = kept.laid("yawl", &unreached(), NOON + 1_000);
+        assert_eq!(
+            kept.ungiven().records(),
+            vec![json!({
+                "kind": "answer-ungiven",
+                "key": format!("answer-ungiven:agents:YAWL:question@{AT}:{}", NOON + 1_000),
+                "address": "YAWL",
+                "ask": {"address": "YAWL", "wants": "question", "since": AT},
+                "answeredAt": NOON + 1_000,
+                "answerRefused": OUT,
+                "letGoAt": NOON + 1_000,
+                "answerLabel": "yes",
+            })],
+            "an answer the node refused that found no ask stands as no record, or as \
+             another"
+        );
+    }
+
+    /// A second press of the same answer, its first kept already,
+    /// is no answer lost: it makes no record. One that says
+    /// otherwise than the answer kept is, and makes one: what he
+    /// chose or typed the second time reaches nobody.
+    #[test]
+    fn a_second_answer_makes_a_record_only_where_it_says_otherwise() {
+        let want = format!("question@{AT}");
+        let other = json!({"want": want, "value": "no", "unreached": OUT});
+        let typed = json!({"want": want, "value": "yes", "other": "ebb", "unreached": OUT});
+        let cases = [
+            (unreached(), vec![]),
+            (other, vec![("answerLabel", json!("no"))]),
+            (typed, vec![("answerWords", json!("ebb"))]),
+        ];
+        for (second, says) in cases {
+            let mut kept = Kept::default();
+            let made = [asks("SKIFF", AT, "aa")];
+            let _ = served(&mut kept, &made, Heard::Held, NOON);
+            let _ = kept.laid("SKIFF", &unreached(), NOON + 1_000);
+            let (laid, _) = kept.laid("SKIFF", &second, NOON + 3_000);
+            let records = kept.ungiven().records();
+            let said: Vec<(&str, Value)> = records
+                .iter()
+                .flat_map(|one| {
+                    ["answerLabel", "answerWords"]
+                        .into_iter()
+                        .filter(|field| !one[*field].is_null())
+                        .map(|field| (field, one[field].clone()))
+                })
+                .collect();
+            assert_eq!(
+                (laid, records.len(), said),
+                (false, says.len(), says),
+                "a second answer, {second}, to an ask whose first is kept, as (whether it \
+                 is kept, how many records stand, what they say he answered)"
+            );
+        }
+    }
+
     /// An answer that says nothing of the node is kept as any to a
     /// session unheard is: not for one that reads heard, and with no
     /// line.
