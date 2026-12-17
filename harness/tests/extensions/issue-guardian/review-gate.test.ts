@@ -8,7 +8,7 @@ import {
 	setGuardReportSink,
 } from "../../../lib/guardian/report.ts";
 import { fakePi } from "../../support/fake-pi.ts";
-import { bindNoScreen } from "../../support/no-screen.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 
 // Derive the context type from the factory, so it stays whatever the
 // guardian's review step is handed.

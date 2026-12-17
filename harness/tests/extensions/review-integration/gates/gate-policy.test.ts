@@ -29,7 +29,7 @@ import {
 	forgetNoPerson,
 	learnNoPerson,
 } from "../../../../lib/internal/session/no-person.ts";
-import { bindNoScreen } from "../../../support/no-screen.ts";
+import { bindNoScreen } from "../../../support/heard-wants.ts";
 
 const GUARD = "review-say";
 let reports: GuardReport[];

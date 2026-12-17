@@ -22,7 +22,7 @@ import {
 	type VerificationScope,
 } from "../../../lib/internal/verification/signal.ts";
 import { fakePi } from "../../support/fake-pi.ts";
-import { bindNoScreen } from "../../support/no-screen.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 
 /** A verification check that finds `problems`, keeping each scope asked. */
 function failingWith(problems: string[]): VerificationScope[] {

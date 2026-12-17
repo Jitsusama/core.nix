@@ -25,7 +25,7 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
-import { bindNoScreen } from "../../support/no-screen.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 
 /** A ctx whose panel nobody answers. */
 const unanswered = {

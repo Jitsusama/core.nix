@@ -25,8 +25,8 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
-import { bindNoScreen } from "../../support/no-screen.ts";
 
 type Ctx = Parameters<typeof riskyHistoryGuardian.review>[1];
 const ctx = { hasUI: false } as unknown as Ctx;

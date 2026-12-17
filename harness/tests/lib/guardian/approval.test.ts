@@ -19,7 +19,7 @@ import {
 	heldCalls,
 	resetAway,
 } from "../../../lib/internal/away/state.ts";
-import { bindNoScreen } from "../../support/no-screen.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 
 const GUARD = "t-send";
 
