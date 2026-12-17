@@ -879,7 +879,9 @@ picture caught before its state was drawn is a fault in the test instead.
 - It goes in the `checks.nix` of the folder whose promise it holds, which
   takes the helpers it uses by name. A folder's first check makes the file,
   which the root `checks.nix` then lists, alphabetically; a name two files
-  give stops the evaluation.
+  give stops the evaluation. A change that moves that file by lines of its
+  list alone has a gate evaluate the folder's checks and those that may use
+  any folder's, not every check; with anything else moved in it, all.
 - What it proves goes in `check-descriptions/<name>.nix`, a file of its own;
   `every-check-says-what-it-proves` fails without it.
 - A check above the promises says what the tiers below it miss.

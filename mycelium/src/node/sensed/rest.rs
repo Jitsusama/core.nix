@@ -102,7 +102,7 @@ pub(super) fn resting(held: &Held) -> (String, u64) {
         .map(|(unit, kept)| {
             let (unit, fields) = (unit.to_string(), shown(unit, &kept.fields));
             (&unit, &fields, kept.ended).hash(&mut alike);
-            json!({"unit": unit, "fields": fields, "ends": kept.ended, "said": kept.said})
+            json!({"unit": unit, "fields": fields, "ends": kept.ended, "said": kept.said.last})
         })
         .collect();
     (held.seq, &moved, held.lanes).hash(&mut alike);
@@ -284,7 +284,7 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
         let kept = Kept {
             fields: said.fields,
             ended,
-            said: at,
+            said: super::unsensed::Said::once(at),
             moved: 0,
             lanes_alone: false,
             here: None,

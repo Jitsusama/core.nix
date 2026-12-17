@@ -38,9 +38,10 @@
  * quest's changes are read with those after this machine's own: one
  * only another machine keeps is among them, marked as said, and stands
  * as that machine read it until this one asks its host. One this
- * machine keeps stands as this machine read it and no other way:
- * another's word never settles it, and its record is never written
- * from another's word.
+ * machine keeps stands as this machine read it: another's word never
+ * settles it, and its record is never written from another's word.
+ * Only one a carry brought, which no ask here has read, stands as
+ * the others said until its host answers here (as-left.ts).
  */
 
 import { readFileSync } from "node:fs";
@@ -51,8 +52,10 @@ import {
 	mergedByLoop,
 } from "../../internal/session/handed-landing.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
+import { asReadHere, standingAsLeft } from "./as-left.ts";
 import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
+import { MOST_FILES_READ, type Moves, movesSaid } from "./grounds.ts";
 import {
 	changeKeptIn,
 	proposedFiles,
@@ -141,6 +144,12 @@ export interface Stands extends WrittenBy {
 	 * every merge of the day before it was laid.
 	 */
 	readonly mergeRead?: true;
+	/**
+	 * What it moved, which says what it is held against to be live
+	 * (grounds.ts), where the read that found it merged asked. One kept
+	 * before reads asked is asked of once more.
+	 */
+	readonly moves?: Moves;
 }
 
 /** A host asked of a change and giving no answer for it. */
@@ -169,6 +178,11 @@ export interface OwnChange extends Kept {
 	 * machine's word.
 	 */
 	readonly said?: true;
+	/**
+	 * That a carry brought it and no ask here has read it, so it stands
+	 * as the quest's other machines said (as-left.ts).
+	 */
+	readonly asLeft?: true;
 }
 
 /** The file a change's standing is kept in, beside the change's own. */
@@ -220,9 +234,14 @@ function mergedAsCarried(file: string, kept: Kept): Kept {
 	return { ...kept, stands: { ...stands, mergedAt: merged } };
 }
 
-/** Whether a change's host need never be asked of it again. */
-function settled(stands: Stands | undefined): boolean {
+/** Whether a change is merged onto trunk, which it never leaves. */
+function landed(stands: Stands | undefined): boolean {
 	return stands?.state === "merged" && stands.onTrunk === true;
+}
+
+/** Whether a change's host need never be asked of it again: landed, and read as what it moved. */
+function settled(stands: Stands | undefined): boolean {
+	return landed(stands) && stands?.moves !== undefined;
 }
 
 /**
@@ -264,10 +283,12 @@ export function changesKeptHere(dir: string, owner: string): OwnChange[] {
 /**
  * Every change kept as proposed under `owner`, with how each stands:
  * this machine's own ({@link changesKeptHere}) as this machine read
- * them, then each the quest's other machines said they proposed that
- * this one keeps none of, marked `said`. A record of this machine's
- * that is there and can't be listed throws (own-changes.ts); what
- * other machines said, unreadable, is left out.
+ * them, one a carry brought and no ask here has read as the others
+ * said it stands (as-left.ts), then each the quest's other machines
+ * said they proposed that this one keeps none of, marked `said`. A
+ * record of this machine's that is there and can't be listed throws
+ * (own-changes.ts); what other machines said, unreadable, is left
+ * out.
  */
 export function ownChanges(dir: string, owner: string): OwnChange[] {
 	const here = changesKeptHere(dir, owner);
@@ -281,7 +302,7 @@ export function ownChanges(dir: string, owner: string): OwnChange[] {
 	if (said.length === 0) return here;
 	const mine = new Set(here.map((one) => proposedKey(one.url)));
 	return [
-		...here,
+		...standingAsLeft(here, said),
 		...said
 			.filter((one) => !mine.has(proposedKey(one.url)))
 			.map((one): OwnChange => ({ ...one, said: true })),
@@ -310,7 +331,7 @@ export function keepStands(
 	stands: Stands,
 ): void {
 	const kept = readKept(change.file);
-	if (settled(kept.stands)) return;
+	if (settled(kept.stands) || (landed(kept.stands) && !landed(stands))) return;
 	if (kept.stands && kept.stands.readAt > stands.readAt) return;
 	const later =
 		kept.unanswered && kept.unanswered.at > stands.readAt
@@ -405,10 +426,12 @@ export function byHost(changes: readonly OwnChange[]): Due {
  * one is asked in its turn however many there are. This machine's own
  * go before those another machine said, so no file a machine wrote
  * holds back the asks about what this one proposed. A settled change
- * is never among them.
+ * is never among them, but one only another machine said settled of
+ * a change a carry brought here (as-left.ts).
  */
 export function dueToAsk(changes: readonly OwnChange[], now: number): Due {
 	const due = changes
+		.map(asReadHere)
 		.filter(
 			(change) =>
 				!settled(change.stands) && now - lastAsked(change) >= waits(change),
@@ -437,7 +460,7 @@ function aliasOf(at: number): string {
 export function ownQueryFor(pulls: readonly PullRef[]): string {
 	const asked = pulls.map(
 		(pull, at) =>
-			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }`,
+			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } changedFiles files(first: ${MOST_FILES_READ}) { nodes { path } } } }`,
 	);
 	return `query { viewer { login } ${asked.join(" ")} }`;
 }
@@ -565,6 +588,7 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
+			moves: movesSaid(pull),
 			...writtenBy(author, own),
 			...landedAsSaid(pull, own),
 		};
@@ -580,7 +604,8 @@ export function standsFrom(
  * not named is left unplaced, counted as on trunk and asked of again.
  * Its title and the commit it merged as are kept where it says them;
  * how it made that commit is not read, so a merge there is never
- * known to be `review_offer`'s by its commit.
+ * known to be `review_offer`'s by its commit. Nor are its files, so
+ * it is taken to have moved both grounds.
  */
 export function standsOf(
 	read: {
@@ -600,7 +625,9 @@ export function standsOf(
 	return {
 		...(title === undefined ? {} : { title }),
 		...(commit === undefined ? {} : { commit }),
-		...(read.state === "merged" ? { mergeRead: true as const } : {}),
+		...(read.state === "merged"
+			? { mergeRead: true as const, moves: "both" as const }
+			: {}),
 		state: read.state,
 		readAt: now,
 		...(read.state === "merged" && base !== undefined

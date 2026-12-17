@@ -25,8 +25,11 @@
  * says nothing: such an end only woke a cell to wait again (13 December 2026).
  *
  * A node can keep the tray and not yet be able to wait on it: its
- * command then ends as where no tray is kept, though a plain read
- * beside it answers (J181AW, 5 December). Such a wait goes on by
+ * command then ends as where no node answers, though a plain read
+ * beside it answers (J181AW, 5 December). A node that restarted
+ * under the wait looks the same once, so a wait so ended is laid
+ * again once the node answers (sense-cut.ts), and only two such ends
+ * running, each at once, send it on by
  * reading every record again each quarter minute, as its first read
  * does and with nothing asked of the node that a plain read doesn't,
  * until one has changed and has word or its time passes, and says
@@ -41,11 +44,13 @@
  * outlives a reload that replaces the session's peer. A move carries
  * it as the time it ends at, its cell and what was read, and the
  * process that takes the session up waits on from there, as does the
- * pi a room's seat starts again as (restart-carries.ts). A park, the
- * park watch's start again and a host's restart carry only a bash
- * call today, so a wait keeps its session awake and is ended by a
- * host's restart, as a watch of a change's checks is; the node wakes
- * no parked cell yet (J181AW, 5 December).
+ * pi a room's seat or a park watch starts again (restart-carries.ts).
+ * A want its node takes anew there is word only where a unit holds
+ * something other than the wait had read (sense-carried.ts).
+ * A park and a host's restart carry only a bash call today, so a wait
+ * keeps its session awake and is ended by a host's restart, as a watch
+ * of a change's checks is; the node wakes no parked cell yet (J181AW,
+ * 5 December).
  *
  * A cell's presence also holds the senses this harness says for its
  * own watches (lib/mesh/sense-watch.ts), each marked as a watch's:
@@ -57,6 +62,7 @@
  * says it, and then outlives the watch.
  */
 
+import { startsAnew } from "../../../lib/internal/session/restart-carries.ts";
 import type { CarriedWork, Job, JobCarry } from "../../../lib/jobs/index.ts";
 import type { Taking } from "../../../lib/jobs/take-up.ts";
 import {
@@ -69,8 +75,6 @@ import {
 	type HeldBackSaid,
 	hearingHeldBack,
 	heldBackWords,
-	markOf,
-	news,
 	passedOver,
 	READ_CHARS,
 	type Sensed,
@@ -85,7 +89,19 @@ import {
 } from "../../../lib/mesh/sensed.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { type Answer, answer, type Local } from "./local.ts";
-import { ownIn, patientAtFirst, type Seen, seenIn } from "./sense-carried.ts";
+import {
+	forget,
+	ownIn,
+	patientAtFirst,
+	type Reading,
+	readNow,
+	type Seen,
+	type Stood,
+	seenIn,
+	stoodIn,
+	stoodOf,
+} from "./sense-carried.ts";
+import { AWAY_MS, cutWaits } from "./sense-cut.ts";
 import {
 	CHANGE_UNITS,
 	judged,
@@ -106,13 +122,11 @@ export interface SenseParams {
 }
 
 /** What one session's tool keeps between its calls. */
-export interface SenseState extends HeldBackSaid {
+export interface SenseState extends HeldBackSaid, Reading {
 	/** The wait under way, when one is. */
 	waiting?: Job;
 	/** End the wait under way now, said in the run that ends it. */
 	end?: () => void;
-	/** The records read so far, so a wait says only what is new. */
-	seen?: Seen;
 	/**
 	 * The ids of the senses the conversation said itself, as its last
 	 * call found them: a wait tells of these alone. Unset, as for a wait
@@ -155,7 +169,7 @@ export interface Sensing extends Waiting {
 	readonly judgedWithin?: number;
 }
 
-/** A wait as a move, or a seat's start again, writes it down. */
+/** A wait as a move, or a start again, writes it down. */
 interface CarriedWait extends CarriedWork {
 	readonly kind: typeof SENSE_WAIT_WORK;
 	/** When it ends, or its hour does, in milliseconds since the epoch. */
@@ -166,6 +180,8 @@ interface CarriedWait extends CarriedWork {
 	readonly cell: string;
 	/** How each record it had read stood; none in work for another machine. */
 	readonly seen?: Seen;
+	/** What each unit of each want it had read held, which any node can say. */
+	readonly stood?: Stood;
 	/** The ids of the senses its conversation said itself. */
 	readonly own?: readonly string[];
 }
@@ -176,10 +192,7 @@ interface CarriedWait extends CarriedWork {
  */
 const ASKS_MOST = 64;
 
-/** How long a wait leaves a node that stopped answering before it asks again. */
-const AWAY_MS = 60_000;
-
-/** The most times one wait asks again of a node that stopped answering. */
+/** The most reads running that may fail of a wait made by reading. */
 const AWAY_MOST = 5;
 
 /** The most reads one wait makes in a node's place: an hour's, and the failed ones. */
@@ -237,17 +250,6 @@ function held(senses: readonly Sense[]): string {
 			? `This cell holds: ${own.map((one) => `${one.id} (${one.said})`).join("; ")}.`
 			: "This cell wants word of nothing."
 	}${watchesHeld(senses)}`;
-}
-
-/** Keep `records` as read; `whole` when they are every record standing. */
-function see(
-	state: SenseState,
-	records: readonly Sensed[],
-	whole: boolean,
-): void {
-	const seen: Seen = whole ? {} : { ...state.seen };
-	for (const one of records) seen[one.want] = markOf(one);
-	state.seen = seen;
 }
 
 /** Whether a wait of this session's is still under way. */
@@ -310,7 +312,7 @@ async function want(
 		// The node took it when its watch said it, and a wait under way
 		// has asked past its record: said now, so no word of it is lost.
 		const stood = tray.records.filter((one) => one.want === made.id);
-		see(sensing.state, stood, true);
+		readNow(sensing.state, stood, true);
 		return answer(
 			`${said} A watch of this harness already held it, so it is this conversation's own from now and stands when that watch ends. As it stands:\n${sensedText([made], stood, READ_CHARS)}\nAction wait hands this session the word when it changes.`,
 			{ sense: made, records: stood },
@@ -380,7 +382,7 @@ function drop(at: Local, params: SenseParams, sensing: Sensing): Answer {
 	else at.peer.unsense(named.id);
 	const { state } = sensing;
 	keepOwn(at, state);
-	if (state.seen) Reflect.deleteProperty(state.seen, named.id);
+	forget(state, named.id);
 	// The node says no last word of a want its cell lowered, so a wait
 	// left on nothing would run out its time and take a turn to say so.
 	// Ended now, its end is said in this run instead.
@@ -411,7 +413,7 @@ async function read(
 		);
 	}
 	const records = ofOwn(sensing.state, tray.records);
-	see(sensing.state, records, true);
+	readNow(sensing.state, records, true);
 	const passed = passedOver(tray.passed ?? 0);
 	return answer(
 		`${sensedText(senses, records, READ_CHARS)}${passed ? `\n\n${passed.trim()}` : ""}${heldBackWords(tray, sensing.state)}${beside}${refusedWayOn(records, at.peer.stewardedBy)}`,
@@ -430,9 +432,12 @@ interface Armed {
  * What a move carries of `at`'s wait ending at `until`, or standing
  * where it is `still`, written then with an hour's end from the move
  * for a version that knows no such wait; nothing once it ended. For
- * another machine it carries nothing of what was read: a node counts
- * its records by numbers of its own, and the first word of a want it
- * newly took, how its unit stands, must end the wait where it lands.
+ * another machine, or a plain pi its park watch starts again, whose
+ * node takes its senses anew, it carries no mark of the records read:
+ * a node counts its records by numbers of its own. What each unit
+ * held goes wherever the wait does, so the first word of a want newly
+ * taken, how its unit stands, ends the wait there only where a unit
+ * holds something else.
  */
 function carryOf(
 	at: Waiting,
@@ -451,10 +456,11 @@ function carryOf(
 					...(still ? { still } : {}),
 					cell,
 					...(here ? { seen: { ...state.seen } } : {}),
+					...stoodOf(state),
 					...(state.own ? { own: [...state.own] } : {}),
 				} satisfies CarriedWait);
 	return {
-		what: () => work(true),
+		what: () => work(!startsAnew()),
 		handed: () => under()?.stop(),
 		anywhere: () => work(false),
 	};
@@ -526,9 +532,7 @@ async function wordByReading(
 		} else {
 			failed = 0;
 			passed = read.passed ?? 0;
-			const records = ofOwn(state, read.records);
-			const fresh = news(state.seen, records);
-			see(state, records, true);
+			const fresh = readNow(state, ofOwn(state, read.records), true);
 			if (fresh.length > 0) return told(wordOf(fresh, passed));
 			if (by.left() < 1) break;
 		}
@@ -568,8 +572,7 @@ async function wordBy(
 	if (first !== undefined) return { summary: first };
 	let passed = standing.passed ?? 0;
 	const stood = ofOwn(state, standing.records);
-	const fresh = news(state.seen, stood);
-	see(state, stood, true);
+	const fresh = readNow(state, stood, true);
 	if (fresh.length > 0) return wordOf(fresh, passed);
 	if (stood.length > 0 && stood.every((one) => one.state !== "taken")) {
 		// Refused or ended, a want is told nothing more.
@@ -578,7 +581,8 @@ async function wordBy(
 		};
 	}
 	let after = standing.last ?? 0;
-	let away = 0;
+	const cuts = cutWaits(tray);
+	const by = { left, seconds, pause, signal, still };
 	// Asks answered with records that say nothing of the cell's wants
 	// are counted; one answered only with watches' records is not, since
 	// those move as often as their changes do, and the wait's time and
@@ -592,27 +596,21 @@ async function wordBy(
 			signal,
 		);
 		if (signal.aborted) return undefined;
-		if ("unanswered" in changed && changed.noTray) {
-			// A wait refused beside a read that answers is a node that keeps
-			// the tray and can't wait on it yet, not one that keeps none.
-			const read = await tray.read(undefined, signal);
-			if (signal.aborted) return undefined;
-			if (!("unanswered" in read)) {
-				const by = { left, seconds, pause, signal, still };
-				return wordByReading(waiting, read, by);
-			}
-		}
 		if ("unanswered" in changed) {
-			// A node restarting answers nothing for a moment; that is no
-			// reason to tell a cell its machine keeps no tray.
-			if (changed.noTray && away < AWAY_MOST && left() * 1000 > AWAY_MS) {
-				away++;
-				await pause(AWAY_MS, signal);
-				if (signal.aborted) return undefined;
-				continue;
-			}
-			return unread(changed);
+			if (!changed.noTray) return unread(changed);
+			// The node stopped answering under the wait, as one restarting
+			// does: the wait is laid again from what the node then holds.
+			const back = await cuts.after(now() - from, by);
+			if (back === undefined) return undefined;
+			if ("gone" in back) return back.gone;
+			if ("cantWait" in back) return wordByReading(waiting, back.cantWait, by);
+			const held = ofOwn(state, back.stands.records);
+			const word = readNow(state, held, true);
+			if (word.length > 0) return wordOf(word, back.stands.passed ?? 0);
+			after = back.stands.last ?? 0;
+			continue;
 		}
+		cuts.answered();
 		passed += changed.passed ?? 0;
 		if (still && changed.last === undefined && changed.records.length === 0) {
 			// A tray that says the hour passed before it did is asked again
@@ -625,8 +623,7 @@ async function wordBy(
 		// A record of a watch's sense is that watch's to tell: asked past.
 		const records = ofOwn(state, changed.records);
 		if (records.length > 0 || changed.records.length === 0) spent++;
-		const word = news(state.seen, records);
-		see(state, records, false);
+		const word = readNow(state, records, false);
 		if (word.length > 0) return wordOf(word, passed);
 		// Nothing printed is the time passing, as the tray's command says.
 		if (changed.last === undefined) return noWord(seconds, passed);
@@ -767,6 +764,7 @@ export function takeUpWait(
 	// What the wait itself had read, not what this process last kept for
 	// whichever session it ran before.
 	waiting.state.seen = seenIn(work.seen);
+	waiting.state.stood = stoodIn(work.stood);
 	waiting.state.own = ownIn(work.own);
 	const still = work.still === true;
 	let armed: Armed | undefined;

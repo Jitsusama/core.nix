@@ -86,7 +86,7 @@ impl<S: Store> Shared<S> {
                 said!(
                     "no cell that orchestrates {} is told that its carry to {to} failed and \
                      left a session of it closed here: this node's record of orchestrations \
-                     names none, as of a quest the person alone heads or one whose \
+                     names none, as of a hypha the person alone heads or one whose \
                      orchestrator runs on another machine",
                     quest.escape_debug()
                 );

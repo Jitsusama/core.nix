@@ -7,8 +7,8 @@ use crate::band::{BtrfsSpace, Space};
 use crate::pace::Settling;
 pub use pool::{
     HeldDisk, Rooted, btrfs_sysfs, filesystem_read_only, held_disk, held_read_only, held_to_search,
-    is_btrfs, lies_on_btrfs, nearest_unlinked, placed, pool, pool_held, rooted, subvolume_beneath,
-    subvolume_on_the_mount, subvolume_within,
+    held_unlinked, is_btrfs, lies_where_counted, nearest_unlinked, placed, pool, pool_held, rooted,
+    subvolume_beneath, subvolume_on_the_mount, subvolume_within,
 };
 use pool::{btrfs_fsid, btrfs_generation};
 pub use procs::{hands, named, processes, started};
@@ -19,7 +19,7 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 /// Where sysfs keeps each Btrfs filesystem's directory.
-const BTRFS_SYSFS: &str = "/sys/fs/btrfs";
+pub const BTRFS_SYSFS: &str = "/sys/fs/btrfs";
 
 /// When the machine booted, in wall seconds, and how many clock ticks a
 /// second process start times count in.

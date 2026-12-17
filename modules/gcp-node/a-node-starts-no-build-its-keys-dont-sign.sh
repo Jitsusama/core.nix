@@ -35,7 +35,8 @@ echo '{}' >said/declared.json
 echo work >said/realm
 echo made-test >said/name
 echo home >said/from
-sed "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=${here}/links|" "${source}" >start.sh
+sed -e "s|^home=/home/mycelium\$|home=${here}/no-home|" \
+  -e "s|^links=/home/mycelium/.local/state/mycelium/links\$|links=${here}/links|" "${source}" >start.sh
 cmp -s "${source}" start.sh && fail "no longer keeps its links at mycelium's own folder"
 
 store=${here}/store

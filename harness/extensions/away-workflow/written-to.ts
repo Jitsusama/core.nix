@@ -89,6 +89,16 @@ export interface WrittenOutcome {
 	readonly over?: string;
 	/** What left the ask standing, or ended it. */
 	readonly cause?: KeptCause | OverCause;
+	/**
+	 * Set where the reply kept the ask by asking it in other words,
+	 * after a run that changed nothing: `asked` is the line it stood
+	 * on and `askedAs` the line the reply asked it on, each whole, so
+	 * every one kept so can be read for a new question taken as the
+	 * old (VV0WMB, 17 December 2026).
+	 */
+	readonly reworded?: true;
+	/** The line the reply asked it on, where that is `reworded`. */
+	readonly askedAs?: string;
 }
 
 /** What a session's log says became of an ask their line was written to. */
@@ -101,12 +111,14 @@ interface WrittenRecord extends WrittenOutcome {
 
 /**
  * The log's record of what became of `wrote` at `now`, by `cause`, or
- * none where no line of theirs was written to it.
+ * none where no line of theirs was written to it. `askedAs` is the
+ * line a reply asked it on in other words, where it kept it so.
  */
 export function outcomeOf(
 	wrote: KeptWant,
 	cause: KeptCause | OverCause,
 	now: Date,
+	askedAs?: string,
 ): WrittenRecord | undefined {
 	const { said, since, writtenTo: at, firstSince } = wrote;
 	if (at === undefined) return undefined;
@@ -114,5 +126,7 @@ export function outcomeOf(
 	const taken: TakenAsk = { said, since, at, ...stood, by: "word" };
 	const when = now.toISOString();
 	const ended = keeps(cause) ? { kept: when } : { over: when };
-	return { asked: said, taken, ...ended, cause };
+	const other =
+		askedAs === undefined ? {} : { reworded: true as const, askedAs };
+	return { asked: said, taken, ...ended, cause, ...other };
 }

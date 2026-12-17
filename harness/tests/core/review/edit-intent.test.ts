@@ -39,10 +39,10 @@ const STACKED: AuthoringCapabilities = {
 describe("the edit intent", () => {
 	it("is permitted where retargeting is not", () => {
 		// The bug, stated as a test: these two must not answer alike.
-		expect(offerable({ kind: "edit" }, STACKED, "meteorite")).toMatchObject({
+		expect(offerable({ kind: "edit" }, STACKED, "elsewhere")).toMatchObject({
 			ok: true,
 		});
-		expect(offerable({ kind: "retarget" }, STACKED, "meteorite")).toMatchObject(
+		expect(offerable({ kind: "retarget" }, STACKED, "elsewhere")).toMatchObject(
 			{ ok: false },
 		);
 	});
@@ -53,7 +53,7 @@ describe("the edit intent", () => {
 		const answer = offerable(
 			{ kind: "edit", queue: { posture: "queued", solo: false } },
 			STACKED,
-			"meteorite",
+			"elsewhere",
 		);
 
 		expect(answer).toMatchObject({ ok: false });
@@ -76,7 +76,7 @@ describe("the edit intent", () => {
 		// provider can have a queue and be unable to see it. Refusing would
 		// make that backend read-only; permitting silently hands somebody an
 		// ejection with no warning.
-		const answer = offerable({ kind: "edit" }, STACKED, "meteorite");
+		const answer = offerable({ kind: "edit" }, STACKED, "elsewhere");
 
 		expect(answer).toMatchObject({ ok: true });
 		expect(answer.ok && answer.caution).toContain("merge queue");
@@ -96,7 +96,7 @@ describe("the edit intent", () => {
 		const answer = offerable(
 			{ kind: "edit", queue: { posture: "unqueued" } },
 			STACKED,
-			"meteorite",
+			"elsewhere",
 		);
 
 		expect(answer.ok && answer.caution).toBeUndefined();
@@ -106,7 +106,7 @@ describe("the edit intent", () => {
 		// The regression this arm caused on its first attempt: returning the
 		// caution directly skipped every per-intent question, so a backend
 		// that had just said it cannot retarget was permitted to.
-		const answer = offerable({ kind: "retarget" }, STACKED, "meteorite");
+		const answer = offerable({ kind: "retarget" }, STACKED, "elsewhere");
 
 		expect(answer).toMatchObject({ ok: false });
 		expect(!answer.ok && answer.reason).toMatch(/stack/i);
@@ -114,7 +114,7 @@ describe("the edit intent", () => {
 
 	it("does not let an unknown queue talk over a draft refusal either", () => {
 		expect(
-			offerable({ kind: "set-draft" }, STACKED, "meteorite"),
+			offerable({ kind: "set-draft" }, STACKED, "elsewhere"),
 		).toMatchObject({ ok: false });
 	});
 
@@ -124,7 +124,7 @@ describe("the edit intent", () => {
 		const answer = offerable(
 			{ kind: "edit", queue: { posture: "queued" } },
 			STACKED,
-			"meteorite",
+			"elsewhere",
 		);
 
 		expect(!answer.ok && answer.reason).not.toMatch(/stack/i);

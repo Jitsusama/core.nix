@@ -28,40 +28,63 @@
  * where another machine's build holds the repository, the change is
  * named with the unanswered machine too: one machine's answer never
  * stands for the one that gave none.
+ *
+ * A machine whose build is kept as not holding a change's repository
+ * is left out of the deciding, and so a quest can read as delivered
+ * on the one machine that was read. What was read on and what was
+ * not is kept beside the changes (reach-read.ts), so the seal says it
+ * in the words a session's own reading does.
+ *
+ * A change is held against a ground by what it moved (grounds.ts):
+ * the machine's system, the harness code its living sessions run, or
+ * both. On each a machine holds it, is behind, gave no answer or has
+ * no point at all, as above; a change is not on a machine that is
+ * behind on any ground it is held against, and one a ground of whose
+ * no machine holds a point of is not known, and could not be read.
+ *
+ * One want of a point ends by itself: a machine on which no living
+ * session says the code it runs, as with their laptop shut or every
+ * session there parked. MJ1XJC found on 17 December that a conclude
+ * then went on, and dropped a row of theirs, over a change nobody
+ * could say was live, and XL4N3E ruled that day that the seal holds
+ * there as it holds on a merge not delivered. So a change not known
+ * only for want of that code is named with those machines, marked
+ * `unsaid`, and never counted as one that could not be read.
  */
 
 import { count } from "../../ui/count.ts";
 import type { BuiltFrom } from "../built-from.ts";
+import { machinesRunAt } from "../code-run.ts";
+import { groundsOf, isCodeGround } from "./grounds.ts";
+import { machineAsked } from "./machine-held.ts";
 import {
 	landingsOf,
 	type OwnChange,
 	ownChanges,
 	repositoryOf,
 } from "./own-landed.ts";
-import type { TrunkHeld } from "./reach.ts";
 import {
-	type RunGh,
-	type Trunk,
-	trunkHeldBy,
-	unansweredOf,
-} from "./trunk-held.ts";
+	type MachineHeld,
+	machinesReadOn,
+	type ReachRead,
+} from "./reach-read.ts";
+import { type RunGh, type Trunk, trunkHeldDir } from "./trunk-held.ts";
 import { refOf } from "./untold.ts";
 
 /** The most changes named in the one phrase; the rest are counted. */
 export const MOST_UNDELIVERED_NAMED = 8;
 
-/** What one machine's build holds of each trunk asked of it. */
-export interface MachineHeld {
-	readonly machine: string;
-	readonly held: readonly TrunkHeld[];
-	/** The repositories asked of whose host gave no answer for its build. */
-	readonly unanswered: readonly string[];
-}
-
 /** A change on trunk and the machines it is not known to be on. */
 export interface NotOn {
 	readonly url: string;
 	readonly machines: readonly string[];
+	/** That it is on none of the machines whose build holds its repository. */
+	readonly nowhere: boolean;
+	/**
+	 * That it is not known on them only because no living session there
+	 * says the code it runs: not behind, and told once one does.
+	 */
+	readonly unsaid?: true;
 }
 
 /** What of a quest's landings is undelivered, and what could not be read. */
@@ -70,17 +93,37 @@ export interface Undelivered {
 	readonly notOn: readonly NotOn[];
 	/** Changes on trunk in a repository no machine says it is built from. */
 	readonly unread: number;
+	/** Every change on trunk that was looked at, those two among them. */
+	readonly landed: number;
+	/**
+	 * The machines those changes were held against and those they could
+	 * not be: nothing where no change was looked at or no machine says
+	 * its build.
+	 */
+	readonly machines?: ReachRead;
 }
 
 /** What is asked, and of whom, to learn what each machine holds. */
 export interface ReachAsks {
 	/** The folder of what each commit holds of each trunk (trunk-held.ts). */
 	readonly trunkHeld: string;
-	/** The machines that say what they are built from; nothing where no node answers. */
+	/**
+	 * The machines that say what they are built from, each with the
+	 * code its living sessions run; nothing where no node answers.
+	 */
 	readonly built: () => Promise<readonly BuiltFrom[] | undefined>;
 	/** Runs `gh`; one that answers nothing asks no host. */
 	readonly gh: RunGh;
 	readonly now: number;
+}
+
+/**
+ * What is asked on this machine: its own node and the presences it
+ * keeps, the folder it keeps what each commit holds in, and the host
+ * through `gh`.
+ */
+export function reachAsksHere(gh: RunGh, now: number): ReachAsks {
+	return { trunkHeld: trunkHeldDir(), built: () => machinesRunAt(), gh, now };
 }
 
 /** The trunks the landings among `changes` are on, each repository once. */
@@ -111,18 +154,24 @@ export async function machinesHeld(
 	const built = await asks.built().catch(() => undefined);
 	if (built === undefined) return undefined;
 	return Promise.all(
-		built.map(async ({ machine, commit }) => ({
-			machine,
-			held: await trunkHeldBy(
-				asks.trunkHeld,
-				commit,
-				trunks,
-				asks.gh,
-				asks.now,
-			),
-			unanswered: unansweredOf(asks.trunkHeld, commit, trunks),
-		})),
+		built.map((one) =>
+			machineAsked(asks.trunkHeld, one, trunks, asks.gh, asks.now),
+		),
 	);
+}
+
+/** The machines that hold a point on `ground`, each with the oldest it holds. */
+function holdersOf(
+	machines: readonly MachineHeld[],
+	ground: string,
+): { machine: string; made: number }[] {
+	return machines.flatMap(({ machine, held }) => {
+		const made = held
+			.filter((one) => one.repository === ground)
+			.map((one) => one.made)
+			.filter(Number.isFinite);
+		return made.length === 0 ? [] : [{ machine, made: Math.min(...made) }];
+	});
 }
 
 /**
@@ -133,52 +182,90 @@ export async function machinesHeld(
  * holds; one whose time is only when it was read as merged, after
  * that point, is not known to be, and is named with the rest. So is
  * it with each machine that gave no answer of its repository, where
- * another machine's build holds it.
+ * another machine's build holds it. Only those that reached trunk at
+ * or after `since` are looked at, where one is given.
  */
 export function undeliveredOf(
 	changes: readonly OwnChange[],
 	machines: readonly MachineHeld[] | undefined,
+	since = Number.NEGATIVE_INFINITY,
 ): Undelivered {
 	const notOn: NotOn[] = [];
 	let unread = 0;
-	for (const landing of landingsOf(changes)) {
-		const repository = repositoryOf(landing.change.url);
-		const holders = (machines ?? []).flatMap(({ machine, held }) => {
-			const made = held
-				.filter((one) => one.repository === repository)
-				.map((one) => one.made)
-				.filter(Number.isFinite);
-			return made.length === 0 ? [] : [{ machine, made: Math.min(...made) }];
+	const landings = landingsOf(changes).filter(({ at }) => at >= since);
+	const all = machines ?? [];
+	const silent = all
+		.filter((one) => one.noCodeSaid === true)
+		.map((one) => one.machine);
+	const grounds = (landing: (typeof landings)[number]) =>
+		groundsOf(repositoryOf(landing.change.url), landing.change.stands?.moves);
+	for (const landing of landings) {
+		const on = grounds(landing).map((ground) => {
+			const holders = holdersOf(all, ground);
+			return {
+				ground,
+				holders: holders.map(({ machine }) => machine),
+				behind: holders
+					.filter(({ made }) => landing.at > made)
+					.map(({ machine }) => machine),
+				waiting: all
+					.filter(({ unanswered }) => unanswered.includes(ground))
+					.map(({ machine }) => machine),
+			};
 		});
-		if (holders.length === 0) {
-			unread += 1;
+		const behind = new Set(on.flatMap((one) => one.behind));
+		const lacking = on.filter((one) => one.holders.length === 0);
+		if (behind.size === 0 && lacking.length > 0) {
+			// Only the code is not known, and a machine waits on a session
+			// to say it: a later look can tell, so it holds as one behind.
+			if (
+				silent.length > 0 &&
+				lacking.every((one) => isCodeGround(one.ground))
+			) {
+				notOn.push({
+					url: landing.change.url,
+					machines: silent,
+					nowhere: true,
+					unsaid: true,
+				});
+			} else {
+				unread += 1;
+			}
 			continue;
 		}
 		const without = [
-			...holders
-				.filter(({ made }) => landing.at > made)
-				.map(({ machine }) => machine),
-			...(machines ?? [])
-				.filter(({ unanswered }) => unanswered.includes(repository))
-				.map(({ machine }) => machine),
+			...new Set([...behind, ...on.flatMap((one) => one.waiting)]),
 		];
 		if (without.length > 0) {
-			notOn.push({ url: landing.change.url, machines: without });
+			const holders = new Set(on.flatMap((one) => one.holders));
+			notOn.push({
+				url: landing.change.url,
+				machines: without,
+				nowhere: behind.size === holders.size,
+			});
 		}
 	}
-	return { notOn, unread };
+	const machinesRead = machinesReadOn(all, new Set(landings.flatMap(grounds)));
+	return {
+		notOn,
+		unread,
+		landed: landings.length,
+		...(machinesRead ? { machines: machinesRead } : {}),
+	};
 }
 
 /**
  * What of the changes kept as proposed under `quest` in `dir` is
  * undelivered, asking the node and the changes' host as `asks` say.
  * Nothing where their record is there and can't be read, which the
- * count of open changes already says (own-open.ts).
+ * count of open changes already says (own-open.ts). Only what
+ * reached trunk at or after `since` is looked at, where one is given.
  */
 export async function undeliveredAsked(
 	dir: string,
 	quest: string,
 	asks: ReachAsks,
+	since?: number,
 ): Promise<Undelivered | undefined> {
 	let changes: OwnChange[];
 	try {
@@ -186,7 +273,7 @@ export async function undeliveredAsked(
 	} catch {
 		return undefined;
 	}
-	return undeliveredOf(changes, await machinesHeld(changes, asks));
+	return undeliveredOf(changes, await machinesHeld(changes, asks), since);
 }
 
 /** Names said as one phrase: one, one and another, or a list. */
@@ -204,32 +291,56 @@ function inOrder(urls: readonly string[]): string[] {
  * landing is on every machine. A change is named short, and no more
  * than {@link MOST_UNDELIVERED_NAMED} unless the caller says, since
  * the phrase is read on a row, which is cut; a session told what
- * holds its hypha open is told every one.
+ * holds its hypha open is told every one. Those not known there only
+ * for want of a living session's code are said apart, as not known
+ * yet, after the rest.
  */
 export function notOnSaid(
-	notOn: readonly NotOn[],
+	notOn: readonly Pick<NotOn, "url" | "machines" | "unsaid">[],
 	most = MOST_UNDELIVERED_NAMED,
 ): string[] {
-	const byMachines = new Map<string, string[]>();
-	for (const { url, machines } of notOn) {
-		const named = SAID_TOGETHER.format(inOrder(machines));
-		byMachines.set(named, [...(byMachines.get(named) ?? []), url]);
-	}
-	return [...byMachines].map(([machines, urls]) => {
-		const shown = inOrder(urls)
-			.slice(0, most)
-			.map((url) => refOf({ url }, undefined));
-		const more = urls.length - shown.length;
-		const list = `${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
-		return `${count(urls.length, "change")} merged and not yet on ${machines} (${list})`;
-	});
+	const phrases = (unsaid: boolean) => {
+		const byMachines = new Map<string, string[]>();
+		for (const one of notOn) {
+			if ((one.unsaid === true) !== unsaid) continue;
+			const named = SAID_TOGETHER.format(inOrder(one.machines));
+			byMachines.set(named, [...(byMachines.get(named) ?? []), one.url]);
+		}
+		return [...byMachines].map(([machines, urls]) => {
+			const shown = inOrder(urls)
+				.slice(0, most)
+				.map((url) => refOf({ url }, undefined));
+			const more = urls.length - shown.length;
+			const list = `${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+			return `${count(urls.length, "change")} merged and not ${unsaid ? "known yet" : "yet"} on ${machines} (${list})`;
+		});
+	};
+	return [...phrases(false), ...phrases(true)];
+}
+
+/**
+ * The one line for the changes among `notOn` that are not known only
+ * because no living session on their machines says the code it runs:
+ * the machines first, then the cause, then the way on. Nothing where
+ * there are none.
+ */
+export function unsaidSaid(
+	notOn: readonly Pick<NotOn, "machines" | "unsaid">[],
+): string | undefined {
+	const unsaid = notOn.filter((one) => one.unsaid === true);
+	if (unsaid.length === 0) return undefined;
+	const machines = SAID_TOGETHER.format(
+		inOrder([...new Set(unsaid.flatMap((one) => one.machines))]),
+	);
+	return `On ${machines} no living session says the code it runs, so whether ${count(unsaid.length, "change")} to the harness ${unsaid.length === 1 ? "is" : "are"} live there is not known yet: ask again once a session runs there.`;
 }
 
 /**
  * The one line for `unread` changes on trunk that no machine could be
- * held against: nothing where there are none.
+ * held against, by its build or by the code its living sessions run:
+ * nothing where there are none.
  */
 export function unreadSaid(unread: number): string | undefined {
 	if (!(unread > 0)) return undefined;
-	return `Whether ${count(unread, "change")} it merged ${unread === 1 ? "is" : "are"} on a machine of the person's could not be read here: no machine of theirs says a build that holds ${unread === 1 ? "its" : "their"} repository, so a merge is all that is known of ${unread === 1 ? "it" : "them"}.`;
+	return `Whether ${count(unread, "change")} it merged ${unread === 1 ? "is" : "are"} on a machine of the person's could not be read here: no machine of theirs says a build, and no living session there says code, that holds ${unread === 1 ? "its" : "their"} repository, so a merge is all that is known of ${unread === 1 ? "it" : "them"}.`;
 }

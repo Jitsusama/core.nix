@@ -42,6 +42,7 @@ import {
 	readSamples,
 	useByQuest,
 } from "./resources.ts";
+import { withShed } from "./shed-said.ts";
 
 /** What the spend tool's answers carry beside their text. */
 export interface CostDetails {
@@ -158,7 +159,11 @@ async function reportFor(
 			ledgerScope(toldLedgerTools().retrievals),
 		);
 		return listed(from, {
-			view: formatRepeats(repeats, limit),
+			view: withShed(
+				formatRepeats(repeats, limit),
+				await opened.shedMarks(),
+				"calls",
+			),
 			records: repeats,
 			unit: "repeats",
 			narrowing: "Ask for a larger limit to see more.",
@@ -170,7 +175,7 @@ async function reportFor(
 			ledgerScope(toldLedgerTools().retrievals),
 		);
 		return listed(from, {
-			view: formatRegret(regret),
+			view: withShed(formatRegret(regret), await opened.shedMarks(), "calls"),
 			records: regret.reAsked,
 			unit: "regrets",
 			narrowing: "Query the stored result for the full list.",
@@ -179,12 +184,20 @@ async function reportFor(
 
 	if (asked.verify) {
 		const outcomes = await opened.verifierOutcomes();
-		return said(formatVerifierOutcomes(outcomes));
+		return said(
+			withShed(
+				formatVerifierOutcomes(outcomes),
+				await opened.shedMarks(),
+				"calls",
+			),
+		);
 	}
 
 	if (asked.payback) {
 		const replay = await opened.paybackReplay();
-		return said(formatPaybackReplay(replay));
+		return said(
+			withShed(formatPaybackReplay(replay), await opened.shedMarks(), "turns"),
+		);
 	}
 	return undefined;
 }

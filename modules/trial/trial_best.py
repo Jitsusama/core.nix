@@ -38,7 +38,7 @@ def _marks(trial: Trial, where: Where, measure: Measure) -> dict[str, dict[Which
     for reading in cell.readings:
         for arm in where.arms:
             overall = records.number_in(reading.marks.get(arm, {}), "overall")
-            if overall is not None and cell.judges(reading, arm):
+            if overall is not None and cell.marks(reading, arm):
                 said[arm].setdefault((reading.item, reading.repeat), []).append(overall)
     return {
         arm: {which: statistics.mean(marks) for which, marks in held.items()}
@@ -103,6 +103,8 @@ def good_enough(trial: Trial, where: Where) -> Drawn | None:
     if good is None:
         return None
     measure = trial.measures[good.measure]
+    if not trial.covers(measure, where.items[0], where.group):
+        return None
     columns = (
         Column("arm", "arm"),
         Column("pieces", "pieces judged"),
@@ -223,7 +225,7 @@ def _lead_by_share(trial: Trial, where: Where, measure: Measure) -> dict[str, ob
     return {**row, "settled": "no" if because else "yes", "because": "; ".join(because)}
 
 
-def best(trial: Trial) -> Drawn | None:
+def best(trial: Trial, only: report.Narrowed | None = None) -> Drawn | None:
     """Draw one row for each scenario and group: who leads on the primary measure, how surely."""
     measure = trial.measures[trial.primary]
     if measure.kind not in {"panel", "quiz", "tests"}:
@@ -251,7 +253,9 @@ def best(trial: Trial) -> Drawn | None:
         ),
     )
     drawn = Drawn("best in each scenario", measure.name, columns, [])
-    for where in report.cells(trial):
+    for where in report.cells(trial, only):
+        if not trial.covers(measure, where.items[0], where.group):
+            continue
         lead = _lead_of_panel if measure.kind == "panel" else _lead_by_share
         row: dict[str, object] = {
             "scenario": where.scenario,
@@ -273,8 +277,18 @@ def best(trial: Trial) -> Drawn | None:
     return drawn
 
 
-def tables(trial: Trial) -> list[Drawn]:
-    """Draw what good enough costs in each cell, where the trial says it, and who leads each."""
-    costed = [good_enough(trial, where) for where in report.cells(trial)]
-    led = best(trial)
-    return [*(one for one in costed if one), *([led] if led else [])]
+def tables(trial: Trial, only: report.Narrowed | None = None) -> list[Drawn]:
+    """Draw what good enough costs in each cell, where the trial says it, and who leads each.
+
+    A report narrowed to a measure other than the one these rest on draws neither, and one
+    narrowed to cells the primary measure doesn't read draws no table of who leads.
+    """
+    only = only or report.Narrowed()
+    good = trial.good.measure if trial.good else ""
+    costed = (
+        [good_enough(trial, where) for where in report.cells(trial, only)]
+        if only.measure in {"", good}
+        else []
+    )
+    led = best(trial, only) if only.measure in {"", trial.primary} else None
+    return [*(one for one in costed if one), *([led] if led and led.rows else [])]

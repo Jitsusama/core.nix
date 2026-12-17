@@ -21,7 +21,12 @@ import {
 	sizeOf,
 	sizeSaid,
 } from "../../../lib/core/review/diff.ts";
-import type { Change, ChangesFacet } from "../../../lib/core/review/index.ts";
+import type {
+	BoundTarget,
+	Change,
+	ChangeRef,
+	ChangesFacet,
+} from "../../../lib/core/review/index.ts";
 import type { ChangeSize } from "../../../lib/core/sections/shape.ts";
 
 const INSERTIONS = /(\d+) insertions?\(\+\)/;
@@ -127,12 +132,35 @@ export interface WhyKept {
 	readonly remarks: () => Promise<readonly string[]>;
 }
 
+/**
+ * Where the why of `change` is kept on `bound`'s host: its remarks,
+ * where the host keeps any. `head` is its head's commit where the
+ * caller already holds it, as the answer to a propose may.
+ */
+export function whyKeptOn(
+	bound: BoundTarget,
+	change: ChangeRef,
+	head?: string,
+): WhyKept | undefined {
+	const remarks = bound.provider.conversation;
+	return (
+		remarks && {
+			head: async () =>
+				head ?? (await bound.provider.changes?.fetch(change))?.headCommit,
+			remarks: async () =>
+				(await remarks.messages(change)).map((said) => said.body),
+		}
+	);
+}
+
 /** What marking a change ready reads of its size. */
 export interface ReadySize {
 	/** The line its size is said in. */
 	readonly line: string;
 	/** What its writer is asked before it is marked, when asked. */
 	readonly asks?: string;
+	/** How the remark that answers it opens, when asked. */
+	readonly opens?: string;
 }
 
 /**
@@ -164,7 +192,43 @@ export async function readySize(
 	if (remarks.some((remark) => remark.startsWith(opens))) return { line };
 	return {
 		line,
+		opens,
 		asks: `${said}. Say why its tests, comments and documents must outweigh its program so, in one line, as a remark on the change that opens "${opens}" (review_say comment), then mark it ready again; or cut them down first: a row in a standing table over a new test.`,
+	};
+}
+
+/** What a draft is told of its size as it goes up. */
+export interface DraftSize {
+	/** The line its size is said in. */
+	readonly line: string;
+	/** What marking it ready will ask of its writer, when it will. */
+	readonly ahead?: string;
+}
+
+/**
+ * A draft's size as it goes up, and what marking it ready will ask of
+ * it, by the judge ready uses ({@link readySize}): five refusals in
+ * three sessions in a day on one machine were ready asking for a
+ * remark nothing had said was wanted. The change is up by now, so a
+ * head or remarks its host can't read leave its size said and nothing
+ * asked, rather than failing a proposal that went through.
+ */
+export async function draftSize(
+	read: () => Promise<DiffModel | string>,
+	kept?: WhyKept,
+): Promise<DraftSize> {
+	let sized: ReadySize;
+	try {
+		sized = await readySize(read, kept);
+	} catch {
+		// Its host couldn't say the head or the remarks. Ready asks them
+		// again and says so there; here only the size is owed.
+		return { line: await sizeLine(read) };
+	}
+	if (sized.opens === undefined) return { line: sized.line };
+	return {
+		line: sized.line,
+		ahead: `Marking it ready is refused at this size until a remark on the change (review_say comment) opens "${sized.opens}" and says in one line why its tests, comments and documents need to outweigh its program; or cut them down first. The commit named is its head now, and a later head wants the remark at its own.`,
 	};
 }
 

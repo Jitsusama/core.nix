@@ -266,7 +266,12 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::own_carry`], judged once from its beginning under the
     /// lock carries are made under, as [`Self::ordered_carry_judged`]
-    /// is.
+    /// is. On a machine that keeps a machine as having made it, one
+    /// to a worker machine beside is held to what the worker socket
+    /// holds a session's own carry to ([`Self::own_socket_judged`]):
+    /// the word of the machine that made both, or this machine's
+    /// own of a quest shown to be its realm's, with that machine
+    /// asked first.
     async fn own_carry_judged(
         &self,
         address: &str,
@@ -288,6 +293,9 @@ impl<S: Store> Shared<S> {
             ));
         }
         let carried = self.own_carrys_quest(target, &address)?;
+        let to = said.get("to").and_then(serde_json::Value::as_str);
+        let going = (to.unwrap_or_default(), carried.1.as_str());
+        self.own_socket_judged(&carried.0, going, (&address, &asker), first)?;
         // Judged now, while it runs: by the time the node starts it
         // there, it and the command that asked have ended.
         let (by, _, charged) = self.judged_charging().await?;
@@ -343,7 +351,7 @@ impl<S: Store> Shared<S> {
                     .filter(|quest| plain_quest(quest))
                     .ok_or_else(|| {
                         format!(
-                            "no open quest holds {asker} in the quests' record, and it says \
+                            "no open hypha holds {asker} in the harness's list of hyphae, and it says \
                              none that is a plain name, so {address} isn't carried"
                         )
                     })?,

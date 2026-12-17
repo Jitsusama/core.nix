@@ -17,11 +17,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	type FeedEvents,
-	folderMirrors,
-	type MirroredFiles,
-} from "../../../../lib/internal/files/folder-mirror.ts";
+import { folderMirrors } from "../../../../lib/internal/files/folder-mirror.ts";
+import type {
+	FeedEvents,
+	MirroredFiles,
+} from "../../../../lib/internal/files/mirrored-files.ts";
 import { restMirrors } from "../../../../lib/internal/files/mirrors-running.ts";
 
 // Counted by folder, so a test sees whether a mirror still watches one.

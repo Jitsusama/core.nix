@@ -16,8 +16,9 @@
  * node names in it as changed. For a watch begun afresh that word is
  * the node saying it reads the thread, and only then is word
  * promised: a node that takes the want and never reads it, as one
- * does for a direct message or in a realm it reads no Slack for,
- * tells nothing, and the watch lets go in silence. A reload and a
+ * does in a realm it reads no Slack for, tells nothing, and one that
+ * tells only that the conversation is a direct message, which no node
+ * reads, is held to the same: the watch lets go in silence. A reload and a
  * move say the sense again, and that first word is held against how
  * the watch last knew the thread stood: the same, it says nothing;
  * another newest message or count, a reply arrived while nothing
@@ -115,7 +116,10 @@ function subjectOf(read: SlackRead): WordSubject<Stand> {
 		rested: "moved",
 		standIn: (record, known) => {
 			const told = record.told.find((one) => one.unit === unit);
-			if (told === undefined) return undefined;
+			// A direct message is read for no cell: told only that it is
+			// one, the watch stands as one the node tells nothing of.
+			if (told === undefined || (told.fields.sort ?? []).includes("direct"))
+				return undefined;
 			const stand: Stand = {
 				latest: field(told.fields, "latest"),
 				...(thread ? { replies: field(told.fields, "replies") } : {}),

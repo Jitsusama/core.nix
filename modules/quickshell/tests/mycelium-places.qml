@@ -345,6 +345,15 @@ ShellRoot {
     function asked(ask, address) {
         return said.some(one => one.ask === ask && one.address === address);
     }
+    // Each `shown` asked, in turn: the place and the drawer it named, null for one left
+    // out; and whether the last asked named this pair.
+    function shownSaid() {
+        return said.filter(one => one.ask === "shown")
+            .map(one => [one.place ?? null, one.drawer ?? null]);
+    }
+    function shownIs(pair) {
+        return JSON.stringify(shownSaid().slice(-1)[0] ?? []) === JSON.stringify(pair);
+    }
     // The line each place's watch was asked on, and a change told on it as the daemon
     // tells one: the records of `keys` as they're now said.
     readonly property var linesBy: ({})
@@ -755,6 +764,30 @@ ShellRoot {
             restedAtHome();
         else if (waiting === "opened on a row")
             openedOn();
+        else
+            nextShown();
+    }
+    function nextShown() {
+        if (waiting === "the drawer rested on, said")
+            shownRested();
+        else if (waiting === "a selection moving")
+            shownMoving();
+        else if (waiting === "a rest there and back")
+            shownThere();
+        else if (waiting === "the next drawer rested on")
+            shownNext();
+        else if (waiting === "a step back, said")
+            shownBack();
+        else if (waiting === "a part rested on, said")
+            shownPart();
+        else if (waiting === "shut, said")
+            shownShut();
+        else if (waiting === "rested on while shut")
+            shownHome();
+        else if (waiting === "a drawer out at home")
+            shownAlone();
+        else if (waiting === "a new connection")
+            shownAgain();
     }
 
     function named(rows, name) {
@@ -2206,6 +2239,114 @@ ShellRoot {
             [rested, places.ahead, page in places.watched, places.steppedInto[page],
                 places.heldLately.includes(page)],
             [page, String(skiff?.watches ?? ""), true, true, true]);
+        root.waiting = "the drawer rested on, said";
+    }
+
+    // What the launcher shows is said to the daemon whole, as the place or the drawer out
+    // changes and never as the selection only moves (the seam's `shown`). Each case here
+    // waits on the stand-in hearing what it is owed and on no clock, so one never said
+    // fails by name, and one said too often is found in what came before the next.
+    property int shownBefore: 0
+    property var shownOn: null
+    readonly property string skiffOut: "drawer:cell:SKIF01"
+    readonly property string kelpOut: "drawer:cell:KELP01"
+    function shownRested() {
+        if (!shownIs(["cells", skiffOut]))
+            return;
+        Expect.same("a new connection is told what the launcher shows, no place while no step"
+            + " holds Agents, then Agents' top and the drawer of the part rested on, and in"
+            + " Cells its place and the drawer of the cell rested on",
+            shownSaid().slice(0, 2).concat(shownSaid().slice(-1)),
+            [[null, null], ["mycelium", "drawer:mycelium:cells"], ["cells", skiffOut]]);
+        root.shownBefore = shownSaid().length;
+        root.shownOn = theLauncher.restsOn;
+        // The selection moves off the row, resting nowhere yet.
+        theLauncher.selected = null;
+        theLauncher.restsOn = null;
+        root.waiting = "a selection moving";
+    }
+    // Then, in one turn of the shell, it rests on a row with no drawer and on the cell's
+    // again, which comes to what was said last.
+    function shownMoving() {
+        theLauncher.restsOn = named(places.rowsOf("cells"), "Moving");
+        theLauncher.selected = root.shownOn;
+        theLauncher.restsOn = root.shownOn;
+        root.waiting = "a rest there and back";
+    }
+    // And then on another cell's row.
+    function shownThere() {
+        theLauncher.selected = named(places.rowsOf("cells"), "Kelp Count");
+        theLauncher.restsOn = theLauncher.selected;
+        root.waiting = "the next drawer rested on";
+    }
+    // The drawer stands while the selection moves, as the place watched ahead does, so an
+    // arrow held down a list says one pair, as it rests; and what a turn comes to is said
+    // only where it differs from what was said last.
+    function shownNext() {
+        if (!shownIs(["cells", kelpOut]))
+            return;
+        Expect.same("a selection that moves says nothing, nor does a turn that comes to what"
+            + " was said last, and the next rest says the drawer out there, once",
+            shownSaid().slice(root.shownBefore), [["cells", kelpOut]]);
+        root.shownBefore = shownSaid().length;
+        // A step back to Agents' top, the selection moving as it's taken.
+        theLauncher.selected = null;
+        theLauncher.restsOn = null;
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        root.waiting = "a step back, said";
+    }
+    // The row the drawer was out on is no longer under the selection once a step is taken
+    // or left. Then it rests on Cells' row at the top, whose drawer is served apart too.
+    function shownBack() {
+        if (!shownIs(["mycelium", null]))
+            return;
+        Expect.same("a step back says its place and takes back the drawer that was out, once",
+            shownSaid().slice(root.shownBefore), [["mycelium", null]]);
+        theLauncher.selected = named(places.rows(), "Cells");
+        theLauncher.restsOn = theLauncher.selected;
+        root.waiting = "a part rested on, said";
+    }
+    // The launcher is shut with that drawer out.
+    function shownPart() {
+        if (!shownIs(["mycelium", "drawer:mycelium:cells"]))
+            return;
+        root.shownBefore = shownSaid().length;
+        theLauncher.open = false;
+        root.waiting = "shut, said";
+    }
+    // Shut, it shows nothing; and the launcher goes on saying it rests on a cell's row.
+    function shownShut() {
+        if (!shownIs([null, null]))
+            return;
+        theLauncher.restsOn = root.shownOn;
+        root.waiting = "rested on while shut";
+    }
+    // Opened at home on that row, as on a cell his typing found there, no step holding
+    // Agents.
+    function shownHome() {
+        theLauncher.held = [];
+        theLauncher.open = true;
+        root.waiting = "a drawer out at home";
+    }
+    // Its drawer is out beside no place. Then the link to the daemon is made anew, as it is
+    // when the daemon starts again.
+    function shownAlone() {
+        if (!shownIs([null, skiffOut]))
+            return;
+        Expect.same("shut, it says it shows nothing whatever is said to rest; opened at home,"
+            + " the drawer of a row rested on is said beside no place",
+            shownSaid().slice(root.shownBefore), [[null, null], [null, skiffOut]]);
+        root.shownBefore = shownSaid().length;
+        places.home.connectAgain();
+        root.waiting = "a new connection";
+    }
+    // A daemon that started again holds nothing of what was shown, so each new connection
+    // is told it whole.
+    function shownAgain() {
+        if (shownSaid().length === root.shownBefore)
+            return;
+        Expect.same("a new connection is told again what the launcher shows, as it stands",
+            shownSaid().slice(root.shownBefore), [[null, skiffOut]]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

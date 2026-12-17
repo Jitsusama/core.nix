@@ -55,7 +55,9 @@
 //! all else there as his editor's line has them, how much is
 //! selected or which match the cursor is on, then how many cells
 //! need him and how many are stuck, each a mark and a number as his
-//! editor's line counts what's wrong in a buffer ([`counted`]). The
+//! editor's line counts what's wrong in a buffer ([`counted`]), and
+//! after the two how many looks that ask nothing wait in the looks
+//! list, which the key to the next cell that needs him passes. The
 //! right side says the same of the cells whoever has
 //! the keys, as the right of his editor's line reads alike in every
 //! mode: in Insert it counted the cell shown among them and said
@@ -82,7 +84,7 @@
 //! trace: that a newer portal is installed, then pi's parts one at a
 //! time by the rank pi gives each, then
 //! the chord to Normal and how far back the cell is scrolled,
-//! then the stuck count. The count that needs
+//! then the stuck count and the looks'. The count that needs
 //! him goes last of the counts, then which match or how much is
 //! selected, which outlasts them as it's what he asked for last, and
 //! the mode never: where he is goes whole, and no count is said in
@@ -242,6 +244,10 @@ pub struct Says<'a> {
     /// while the node isn't answering, since a count last heard is no
     /// count now.
     pub wanting: Option<(usize, usize)>,
+    /// How many looks that ask nothing of him wait to be opened from
+    /// the looks list, each all its cell wants him for: counted after
+    /// the cells that need him, which leave those cells out.
+    pub looks: usize,
     /// How many buffers' sessions ended that he hasn't looked at
     /// since, counted last where the cells are.
     pub ended: usize,
@@ -278,12 +284,12 @@ pub(crate) fn marked(theme: &Theme, names: &[&str], role: &str) -> Option<Span> 
     (!mark.is_empty()).then(|| (format!("{mark} "), Style::inked(theme.ink(role))))
 }
 
-/// The mark a standing wears and the role it's drawn in: what needs Joel
-/// in the alert's, as everything waiting on him is, a stuck cell in the
-/// warning's, and one quiet, dormant or out of reach muted.
+/// The mark a standing wears and its role: what needs Joel in the alert's, a stuck cell in
+/// the warning's, and one that shows a look, is quiet, dormant or out of reach muted.
 pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'static str) {
     match standing {
         Standing::NeedsYou => (&["waitsOnJoel", "on"], "alert"),
+        Standing::Shows => (&["look"], "muted"),
         Standing::Stuck => (&["caution"], "warning"),
         Standing::Moving => (&["running"], "program"),
         Standing::Quiet | Standing::Unsaid => (&["pending"], "muted"),
@@ -781,6 +787,7 @@ mod tests {
             found: None,
             picked: None,
             wanting: Some((7, 2)),
+            looks: 0,
             ended: 0,
             note: None,
             whole: false,

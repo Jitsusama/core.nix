@@ -918,7 +918,7 @@ def test_new_work_from_a_link_opens_its_session_focused(desktop: Desktop) -> Non
         # The stand-in writes the first words before pi-opened, so they're there by now.
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
         assert f"sprouted this session from {link}" in told, f"pi wasn't told the link: {told!r}"
-        assert "quest create" in told, f"pi wasn't told to make a quest: {told!r}"
+        assert "hypha germinate" in told, f"pi wasn't told to make a hypha: {told!r}"
         # Its session says its record once it's up, as pi does, and the node, finding its
         # holder by the process, names the holder's id on it, which the shell opens it by.
         machine.wait_until_succeeds(
@@ -1455,7 +1455,7 @@ def start_ended_once(desktop: Desktop, since: str, how: str) -> str:
     """
     # A line of the shell's opens with its level and category, so the line isn't anchored.
     ended = re.compile(
-        rf"launcher: new work asked \d+ s before is SPROUT on \S+: {re.escape(how)}$",
+        rf'launcher: new work asked \d+ s before is SPROUT on "[^"\s]+": {re.escape(how)}$',
         re.MULTILINE,
     )
     read: list[str] = [""]

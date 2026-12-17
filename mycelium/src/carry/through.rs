@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use self::mark_named::{controls, names_a_mark};
 use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
 use super::{
@@ -27,12 +28,17 @@ use crate::placement::Placement;
 use crate::record::Session;
 use crate::share::exchange::Places;
 use crate::share::tree::content;
-use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
+use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Tell};
 
-mod may_be_given;
+mod bulk_asked;
+mod looks;
+mod mark_named;
+pub(crate) mod may_be_given;
+mod named_in;
 mod pi_carry_said;
 
-/// How long between looks at what a carry waits for.
+/// How long between looks at what a carry waits for, once a wait
+/// has run a while ([`looks::Looks`]).
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 
 /// How long the node may take to list its ties.
@@ -106,6 +112,8 @@ pub struct Through {
     /// them.
     handover: PathBuf,
     until: Instant,
+    /// How long the next look of the wait in hand is slept for.
+    looks: looks::Looks,
     /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
     /// from the first, and none until then.
     afresh_by: Option<Instant>,
@@ -209,6 +217,7 @@ impl Through {
             quest: quest.to_owned(),
             handover,
             until: Instant::now() + patience,
+            looks: looks::Looks::default(),
             afresh_by: None,
             held: None,
             first: None,
@@ -497,7 +506,7 @@ pub fn session_for_asked(
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
+    let read = shares.given(to, quest);
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
         _ if read => false,
@@ -529,11 +538,6 @@ pub fn session_for_asked(
              carry again once it can be: {error}"
         )
     })?;
-    let less = if whole {
-        ", and is sent its attachments whole no more"
-    } else {
-        ""
-    };
     let ungated = if begun {
         ", as one that began it too, a worker having begun it, so no gate it asks of it \
          is answered"
@@ -542,7 +546,7 @@ pub fn session_for_asked(
     };
     said!(
         "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
-         {}{less}; it stays so{}, until the quest ends or \
+         {}; it stays so{}, until the hypha ends or \
          `mycelium unshare {quest} --from {to}`",
         crate::declared::controls_escaped(from),
         if read {
@@ -666,7 +670,7 @@ pub fn asked_as_stopped(shares: &Places) {
             said!(
                 "mycelium: {to} stays marked as one that began {quest} too, by a carry \
                  asked of {from} which this node has no answer to: no gate it asks of \
-                 the quest is answered, and taking its seat back by hand leaves that \
+                 the hypha is answered, and taking its seat back by hand leaves that \
                  mark"
             );
         }
@@ -728,8 +732,8 @@ pub fn takes_home(
             Ok(Some(secret)) => {
                 return Err(format!(
                     "{quest} isn't asked back from {asked}: {} names a secret, and taking \
-                     what {asked} hands over shares the quest's handover here, of which a \
-                     worker given the quest to write may then be sent any file. {runs_on}; \
+                     what {asked} hands over shares the hypha's handover here, of which a \
+                     worker given the hypha to write may then be sent any file. {runs_on}; \
                      take the secret out and ask again",
                     secret.display()
                 ));
@@ -764,7 +768,7 @@ pub fn takes_home(
     said!(
         "mycelium: {quest}'s handover isn't marked as taken from {from} for the carry back \
          asked of it: {error}; where {from} is served as no worker here, it crosses as the \
-         rest of the quest does"
+         rest of the hypha does"
     );
     Ok(())
 }
@@ -1216,8 +1220,9 @@ impl Hands for Through {
     }
 
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
-        debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
+        debug_assert_eq!(quest, self.quest, "a carry shares its own hypha");
         self.gave = Gave::Nothing;
+        self.looks.anew();
         let scratch = ["handover".to_owned()];
         // Asked again, since the node may have opened again since the
         // carry found `to` in reach, and knows no worker till it is back.
@@ -1304,14 +1309,14 @@ impl Hands for Through {
                 if given.is_ok() {
                     self.gave = if own { Gave::Own } else { Gave::Stood };
                     let unless = if own {
-                        "this carry takes it back if it can't share the quest there, and \
+                        "this carry takes it back if it can't share the hypha there, and \
                          otherwise it"
                     } else {
                         "it"
                     };
                     said!(
                         "mycelium: {quest} given to {to}, {what}, to write, for a carry; \
-                         {unless} stays so until the quest ends or `mycelium unshare {quest} \
+                         {unless} stays so until the hypha ends or `mycelium unshare {quest} \
                          --from {to}`"
                     );
                     // A person's word took it back and none gave it
@@ -1337,6 +1342,7 @@ impl Hands for Through {
     }
 
     fn start(&mut self, start: Start) -> Result<Started, String> {
+        self.looks.anew();
         match self.ask(&Request::Start(start))? {
             Response::Started(started) => Ok(*started),
             other => Err(format!("the node answered {other:?} for a start")),
@@ -1362,12 +1368,17 @@ impl Hands for Through {
         if Instant::now() >= self.until || self.stopped() {
             return false;
         }
-        thread::sleep(LOOK_EVERY);
+        self.looks.sleep();
         true
     }
 
     fn wait_afresh(&mut self) {
         let now = Instant::now();
+        // The first is the answer's wait beginning; each after it is
+        // that same wait going on, whose looks stay as far apart.
+        if self.afresh_by.is_none() {
+            self.looks.anew();
+        }
         let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
         self.until = (now + ANSWERED_WITHIN).min(most);
     }
@@ -1401,10 +1412,9 @@ impl Hands for Through {
         if ended || self.stopped() {
             return false;
         }
-        thread::sleep(LOOK_EVERY);
         // What the other machine took to hold them is none of the
         // time the sessions here have to carry and to end.
-        self.until += LOOK_EVERY;
+        self.until += self.looks.sleep();
         true
     }
 
@@ -1491,6 +1501,23 @@ impl Hands for Through {
             .map(|(session, hash)| (*session, hash.as_deref()))
             .collect();
         crate::share::crossing::done_looked(&self.shares, quest, here, &read).unwrap_or(false)
+    }
+
+    fn parts_named(&mut self, session: &str) -> usize {
+        self.parts_in_done(session)
+    }
+
+    fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String> {
+        (self.bulk_asked(Request::BulkSend, quest, session, to)).map(|parts| parts.len())
+    }
+
+    fn bulk_fared(
+        &mut self,
+        quest: &str,
+        session: &str,
+        to: &str,
+    ) -> Result<Vec<BulkPart>, String> {
+        self.bulk_asked(Request::BulkFared, quest, session, to)
     }
 
     fn note(&mut self, line: &str) {
@@ -1624,7 +1651,7 @@ fn asked_of_its_node(
 fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
     format!(
         "the node was asked to carry {quest} to {to}, and {how}; the carry may still be \
-         under way in the node: `mycelium sessions` says where the quest's sessions run"
+         under way in the node: `mycelium sessions` says where the hypha's sessions run"
     )
 }
 
@@ -2323,7 +2350,7 @@ const DONE_LARGEST: u64 = 1 << 20;
 /// grows as it is read ([`Plain::whole`]), so nothing left at a done
 /// file's name, a pipe or a link to what never ends included, holds a
 /// carry or floods it.
-fn done_read(path: &Path) -> Result<String, String> {
+pub(crate) fn done_read(path: &Path) -> Result<String, String> {
     let read = plain(path)?.whole().map_err(|unwhole| unwhole.why())?;
     String::from_utf8(read).map_err(|_| "it holds no carry's done file".to_owned())
 }
@@ -2784,34 +2811,6 @@ impl Holder {
     }
 }
 
-/// How the system's list of locks says the kind of lock a done file
-/// is held by ([`held`]).
-const HELD_AS: &str = "FLOCK";
-
-/// The process `locks`, the system's list of locks as Linux says it
-/// in `/proc/locks`, names as holding the file at the device and
-/// inode `stands` by the kind of lock a done file is held by
-/// ([`HELD_AS`]): the first such, as only one can hold it. A line
-/// reads `1: FLOCK  ADVISORY  WRITE 4242 fd:01:5767 0 EOF`, the
-/// device's two numbers in hex; one that only waits for a lock has
-/// `->` after its number and is passed over, as is one of another
-/// kind, of another file, or that says no process or no place.
-fn named_in(locks: &str, stands: (u32, u32, u64)) -> Option<u32> {
-    locks.lines().find_map(|line| {
-        let mut words = line.split_whitespace().skip(1);
-        if words.next() != Some(HELD_AS) {
-            return None;
-        }
-        // Past whether it is advised and what it bars.
-        let process = words.nth(2)?.parse().ok()?;
-        let mut place = words.next()?.split(':');
-        let major = u32::from_str_radix(place.next()?, 16).ok()?;
-        let minor = u32::from_str_radix(place.next()?, 16).ok()?;
-        let inode = place.next()?.parse().ok()?;
-        ((major, minor, inode) == stands).then_some(process)
-    })
-}
-
 /// Who holds `session`'s done file in `handover` where another has
 /// it ([`held`]), as the system's list of locks in `procs`, Linux's
 /// `/proc` or a stand-in for it, names the process ([`named_in`]),
@@ -2838,7 +2837,7 @@ pub fn holder(procs: &Path, handover: &Path, session: &str) -> Option<Holder> {
         hold.st_ino,
     );
     let locks = fs::read_to_string(procs.join("locks")).ok()?;
-    let pid = named_in(&locks, stands)?;
+    let pid = named_in::named_in(&locks, stands)?;
     let program = fs::read_to_string(procs.join(pid.to_string()).join("comm"))
         .ok()
         .map(|name| name.trim_end().to_owned());
@@ -2913,7 +2912,7 @@ fn back_marked(done: &Path, mark: &Path) -> bool {
 /// too, so whatever stands at the aside name, a link planted there
 /// included, is taken away and the file made new rather than written
 /// through it.
-fn laid_whole(handover: &Path, named: &str, said: &[u8]) -> Result<(), String> {
+pub(crate) fn laid_whole(handover: &Path, named: &str, said: &[u8]) -> Result<(), String> {
     let aside = handover.join(format!(".{named}.part"));
     let _ = fs::remove_file(&aside);
     fs::OpenOptions::new()
@@ -3045,18 +3044,6 @@ pub fn left_since(handover: &Path, since: jiff::Timestamp) -> Vec<String> {
         .collect();
     gone.sort();
     gone
-}
-
-/// Whether a mark can be named for `session` and hold it as its first
-/// line: one name in a folder, with no control character.
-fn names_a_mark(session: &str) -> bool {
-    Path::new(session).file_name() == Some(OsStr::new(session)) && !controls(session)
-}
-
-/// Whether `line` holds a control character, a line's end among them,
-/// so it would read as more or other than the one line it is to be.
-fn controls(line: &str) -> bool {
-    line.chars().any(char::is_control)
 }
 
 /// Puts what `brought` says of its session's cell in `handover`, beside
@@ -3347,6 +3334,8 @@ fn untaken(answer: Reply) -> Result<(), Untaken> {
 
 #[cfg(test)]
 mod tests {
+    mod bulk_asked;
+    mod looks;
     mod unanswered;
     use std::collections::BTreeSet;
     use std::fs;
@@ -5324,7 +5313,7 @@ mod tests {
         session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", quest),
-            "a room is served only what it was given, so it is given a seat on the quest \
+            "a room is served only what it was given, so it is given a seat on the hypha \
              a carry asked of another node brings it, and what its session writes comes back"
         );
 
@@ -5352,7 +5341,7 @@ mod tests {
         session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("heron", quest),
-            "a room given the quest only to read is given the seat too"
+            "a room given the hypha only to read is given the seat too"
         );
 
         places
@@ -6080,7 +6069,7 @@ mod tests {
         };
         assert!(
             says([anchor, "a person stopped sharing it here"])
-                && says([beacon, "only for the quests under it"])
+                && says([beacon, "only for the hyphae under it"])
                 && says([
                     harbour,
                     "id_ed25519 in its handover here names a secret, which a machine given a \
@@ -8153,7 +8142,7 @@ mod tests {
             Err(format!(
                 "the node was asked to carry {QUEST} to skiff, and hung up before it \
                  answered; the carry may still be under way in the node: `mycelium \
-                 sessions` says where the quest's sessions run"
+                 sessions` says where the hypha's sessions run"
             )),
             "and a node that hangs up is said to have, with the carry maybe still going"
         );
@@ -8578,75 +8567,6 @@ mod tests {
         hands.held = Some((until, most));
     }
 
-    // The second council on the wait for done files (000002 of 8
-    // December 2026): nothing ran the hands' own wait, where its
-    // bounds and what it gives back to the carry's live. It found
-    // too that four hours of it could put a carry back's starts past
-    // the hour the machine that asked lets them in, by the link's
-    // `CARRIES_BACK_WITHIN`, read there and tied to it by this test
-    // alone; and that five minutes of it failed a carry whose done
-    // file an arrival would have waited ten for.
-    #[test]
-    fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
-        use std::time::Instant;
-        let (within, most) = held_spans();
-        assert_eq!(
-            within,
-            Duration::from_secs(10 * 60),
-            "as long as an arrival waits for its done file"
-        );
-        assert!(
-            most > within && super::PATIENCE + most < Duration::from_secs(60 * 60),
-            "with the sessions' time to carry, inside the hour a carry back's starts \
-             are let in: {most:?}"
-        );
-        let (_dir, _at, mut hands) = hands_at("QEST-20261208-HELD02");
-        assert_eq!(held_of(&hands), None, "no wait until it first waits");
-        let before = Instant::now();
-        hold_afresh(&mut hands);
-        let after = Instant::now();
-        let (until, by) = held_of(&hands).expect("begun");
-        assert!(
-            until >= before + within && until <= after + within,
-            "it lasts its span from when it began"
-        );
-        assert!(
-            by >= before + most && by <= after + most,
-            "and none begun afresh ends later than its most from the first"
-        );
-        let near = Instant::now() + Duration::from_secs(1);
-        held_set(&mut hands, near, near);
-        hold_afresh(&mut hands);
-        assert_eq!(
-            held_of(&hands),
-            Some((near, near)),
-            "one begun afresh near its most ends at it, and the most stays"
-        );
-        let carrys = hands.until;
-        let slept = Instant::now();
-        assert!(hold_wait(&mut hands), "a look within the wait");
-        assert!(slept.elapsed() >= super::LOOK_EVERY, "which waits a look");
-        assert_eq!(
-            hands.until,
-            carrys + super::LOOK_EVERY,
-            "and gives the carry's own wait back what it slept"
-        );
-        let past = Instant::now();
-        held_set(&mut hands, past, past);
-        let asked = Instant::now();
-        assert!(!hold_wait(&mut hands), "none once it has ended");
-        assert!(asked.elapsed() < super::LOOK_EVERY, "nor is a look slept");
-
-        let (_dir, _at, hands) = hands_at("QEST-20261208-HELD03");
-        let stopped = Arc::new(std::sync::atomic::AtomicBool::new(true));
-        let mut hands = hands.stopping(stopped);
-        let asked = Instant::now();
-        assert!(
-            !hold_wait(&mut hands) && asked.elapsed() < super::LOOK_EVERY,
-            "and none, slept for no look, once whoever carries has stopped"
-        );
-    }
-
     /// What `hands` took back of the gift its share made `to`
     /// ([`super::Hands::gift_back`]).
     fn gift_back(hands: &mut super::Through, quest: &str, to: &str) -> Result<bool, String> {
@@ -8841,8 +8761,8 @@ mod tests {
                 .cloned()
                 .collect()
         };
-        let takes = "this carry takes it back if it can't share the quest there, and otherwise \
-                     it stays so until the quest ends or";
+        let takes = "this carry takes it back if it can't share the hypha there, and otherwise \
+                     it stays so until the hypha ends or";
         let before = crate::lines::said().len();
         hands.share(quest, "tern").expect("given");
         let said = lines(before);
@@ -8857,7 +8777,7 @@ mod tests {
         assert!(
             said.len() == 1
                 && !said[0].contains("takes it back if")
-                && said[0].contains("; it stays so until the quest ends or"),
+                && said[0].contains("; it stays so until the hypha ends or"),
             "of one a person made, only that it stays: {said:?}"
         );
     }

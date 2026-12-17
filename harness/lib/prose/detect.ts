@@ -6,6 +6,8 @@
  * leaves the nuanced repair to the author.
  */
 
+import { count, noun } from "../ui/count.ts";
+
 /** A single prose convention violation. */
 export interface ProseViolation {
 	/** Which rule was broken. */
@@ -156,6 +158,8 @@ const EMDASH_REGEX = /\u2014/g;
 const EMDASH_ESCAPE_REGEX = /\\u2014/gi;
 const CURLY_QUOTE_REGEX = /[\u2018\u2019\u201C\u201D]/g;
 const ELLIPSIS_REGEX = /\u2026/g;
+/** A curly quote or a Unicode ellipsis: what has one plain spelling. */
+const PLAIN_REGEX = /[\u2018\u2019\u201C\u201D\u2026]/g;
 const FENCE_REGEX = /```[\s\S]*?```/g;
 
 /** Map a curly quote to its straight ASCII equivalent. */
@@ -224,18 +228,7 @@ function matchCase(found: string, suggestion: string): string {
  * URLs, paths, and names such as branches, flags and handles).
  */
 export function detectProseViolations(text: string): ProseViolation[] {
-	// Mask non-prose regions first so their contents never match.
-	let prose = blankOut(text, FENCE_REGEX);
-	prose = blankOut(prose, INLINE_CODE_REGEX);
-	prose = blankOut(prose, URL_REGEX);
-	prose = blankOut(prose, PATH_REGEX);
-	prose = blankOut(prose, COMMIT_SCOPE_REGEX);
-	prose = blankOut(prose, HANDLE_REGEX);
-	prose = blankOut(prose, FLAG_REGEX);
-	prose = prose.replace(JOINED_REGEX, (token) =>
-		isName(token) ? " ".repeat(token.length) : token,
-	);
-
+	const prose = proseOf(text);
 	const violations: ProseViolation[] = [];
 
 	for (const match of prose.matchAll(EMDASH_REGEX)) {
@@ -277,4 +270,72 @@ export function detectProseViolations(text: string): ProseViolation[] {
 	}
 
 	return violations;
+}
+
+/**
+ * `text` with every region that is not prose blanked to spaces of the
+ * same length, so what is found in it stands at the same place in
+ * `text`.
+ */
+function proseOf(text: string): string {
+	// Mask non-prose regions first so their contents never match.
+	let prose = blankOut(text, FENCE_REGEX);
+	prose = blankOut(prose, INLINE_CODE_REGEX);
+	prose = blankOut(prose, URL_REGEX);
+	prose = blankOut(prose, PATH_REGEX);
+	prose = blankOut(prose, COMMIT_SCOPE_REGEX);
+	prose = blankOut(prose, HANDLE_REGEX);
+	prose = blankOut(prose, FLAG_REGEX);
+	return prose.replace(JOINED_REGEX, (token) =>
+		isName(token) ? " ".repeat(token.length) : token,
+	);
+}
+
+/** A text mended of its plain spellings, and the line saying what changed. */
+export interface PlainMend {
+	/** The text as it goes on. */
+	readonly text: string;
+	/** What was changed in it and how many of each, for the answer. */
+	readonly said: string;
+}
+
+/**
+ * `text` with each Unicode ellipsis spelled as three periods and each
+ * curly quote made straight, where those are all that is found in its
+ * prose; nothing where there is none of them or anything else beside
+ * them. They have one plain spelling, so no writer's judgement is
+ * taken: one ellipsis in a quoted line refused a whole description,
+ * which passed reworded at the cost of a second call (17 December).
+ * An emdash or a spelling asks a writer to reword, so a text holding
+ * one is left as written, to be refused whole. What stands in code is
+ * never touched.
+ */
+export function mendPlainSpellings(text: string): PlainMend | undefined {
+	const found = detectProseViolations(text);
+	const ellipses = found.filter((one) => one.kind === "ellipsis").length;
+	const quotes = found.filter((one) => one.kind === "curly-quote").length;
+	if (ellipses + quotes === 0 || ellipses + quotes < found.length) {
+		return undefined;
+	}
+	let mended = "";
+	let from = 0;
+	for (const match of proseOf(text).matchAll(PLAIN_REGEX)) {
+		mended +=
+			text.slice(from, match.index) + (STRAIGHT_QUOTE[match[0]] ?? "...");
+		from = match.index + match[0].length;
+	}
+	const changed = [
+		...(ellipses === 0
+			? []
+			: [`${count(ellipses, "Unicode ellipsis character")} to three periods`]),
+		...(quotes === 0
+			? []
+			: [
+					`${count(quotes, "curly quote")} to ${noun(quotes, "a straight one", "straight ones")}`,
+				]),
+	];
+	return {
+		text: mended + text.slice(from),
+		said: `Mended in its description as sent: ${changed.join(", ")}.`,
+	};
 }

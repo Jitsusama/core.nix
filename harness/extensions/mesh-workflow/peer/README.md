@@ -6,6 +6,11 @@ loads, then hands it to each part in turn; a part reads and changes
 that state and calls only the parts made before it, so none imports
 another in a circle.
 
+Many entries because each file is one thing the peer answers for that
+changes for its own reason (its runs, its looks, its waits, its start),
+and `index.ts` hands the one state to each by name; folders would only
+add a level every import then names.
+
 - `mesh.ts`: the paths and settings a peer runs with, its shared
   state (`MeshState`), and the shapes its parts pass along.
 - `state.ts`: the state as the extension loads, before any session
@@ -40,6 +45,9 @@ another in a circle.
   inbox's first look.
 - `runs.ts`: the session through its runs, and letting go as it
   shuts down.
+- `stuck.ts`: the session's own stuck word, weighed from its runs,
+  its guards' refusals, its questions, its jobs and the calls held
+  for its person, and said in its presence.
 - `bus.ts`: what other extensions say over pi's bus that the peer
   keeps, and what will wake it. A sealer asking that what is parked
   on a hypha it sealed be woken to end is answered there by
@@ -58,6 +66,9 @@ another in a circle.
 - `local.ts`: what the mesh tools see of the peer.
 - `need-cell.ts`: the spend bound of a session a need started,
   held at its own tool calls and the start of its runs.
+- `overlaps.ts`: what a session is told, at each prompt, of the
+  other live sessions on its quest, and the line its quest's
+  record keeps of the telling.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or quest ended.
 - `looks-again.ts`: the looks a rollover's handing on left
@@ -69,6 +80,9 @@ another in a circle.
   a note in its own conversation before that is carried.
 - `refusal-kept.ts`: how a session keeps an ordered carry it
   refused, in its log at once and, idle, in its conversation.
+- `order-stands.ts`: how an ordered carry that says how long it
+  stands is kept through its refusal, looked at again at each tick
+  of the looks' clock, and let go at its time or once withdrawn.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
   each, and which are named as stopped.

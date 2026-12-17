@@ -17,6 +17,7 @@
 
 import * as path from "node:path";
 import { stripHeredocBodies } from "../../../shell/index.ts";
+import { DOCUMENT_PREFIXES } from "../creation/id.ts";
 
 /** The document a call reads, by id, and how it reads it. */
 export interface DocumentRead {
@@ -25,7 +26,7 @@ export interface DocumentRead {
 }
 
 const DOCUMENT_DIRS = "(?:plans|research|briefs|reports)";
-const DOCUMENT_ID = "((?:PLAN|RSCH|BRIF|RPRT)-\\d{8}-[0-9A-Z]{6})";
+const DOCUMENT_ID = `((?:${DOCUMENT_PREFIXES.join("|")})-\\d{8}-[0-9A-Z]{6})`;
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

@@ -26,6 +26,7 @@ use crate::cells::Cell;
 mod carried;
 mod hung_up;
 mod outside;
+mod pained;
 mod recorded;
 pub mod sprouted;
 mod unsaid;
@@ -227,10 +228,12 @@ impl Journal {
     /// the window showed having ended by itself: that it waits and
     /// how long, that the session began again, that it didn't, or
     /// that it was waited for too often of late to be waited for.
-    /// How long a session takes to begin again is read here.
+    /// How long a session takes to begin again is read here, and
+    /// a wait that ended with no join is a pain (`pained`).
     pub fn rejoined(&self, cell: &Cell, how: &str) {
         let message = format!("over {} its join {how}", named(cell));
-        let fields = [of(cell).as_slice(), &[("PORTAL_REJOINED", kept(how))]].concat();
+        let said = [("PORTAL_REJOINED", kept(how))];
+        let fields = [of(cell).as_slice(), &said, &pained::of_a_wait(how)].concat();
         self.send(Weight::Said, &message, &fields);
     }
 
@@ -279,9 +282,10 @@ impl Journal {
     /// Says that something the portal keeps of him couldn't be read
     /// or written, as `why` puts it. No line of the window's showed
     /// him so, since it goes on with what it holds, and this is
-    /// where a thing found missing later is looked for.
+    /// where a thing found missing later is looked for. It is a
+    /// pain (`pained`).
     pub fn failed(&self, why: &str) {
-        self.send(Weight::Failed, &kept(why), &[]);
+        self.send(Weight::Failed, &kept(why), &pained::of_a_failure());
     }
 
     /// Says the window ended, over the cell at `address`, and `how`.

@@ -81,7 +81,7 @@ describe("inventoryWorktrees", () => {
 	it("flags whether each tree still exists on disk", () => {
 		const live = join(tmpRoot, "live-tree");
 		mkdirSync(live, { recursive: true });
-		scaffold("QEST-20260604-DDD444", "Delta", [
+		scaffold("QEST-20260604-DDD444", "Ridge", [
 			{ path: live },
 			{ path: join(tmpRoot, "vanished-tree") },
 		]);

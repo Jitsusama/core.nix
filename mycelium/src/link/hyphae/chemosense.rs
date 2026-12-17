@@ -7,14 +7,22 @@
 //! worker or a machine its node made, its node says the hold the
 //! session runs in, this end takes that word of it, and this
 //! machine's node says of its own book of starts that the hold reads
-//! as here. Who asks, and the ask's own bounds, are judged before
+//! as here. A worker beside this one, its name proved by its link,
+//! is answered the same way for a hold its node says, since a worker
+//! asks those beside it while the machine that made them all says
+//! nothing. Any other end its link proves is answered for a hold
+//! its node says too, and this machine gave such an end nothing: its
+//! node is asked of the quests whose README names this machine's
+//! realm and of no other (`of_realm`), whatever the ask itself said
+//! of that. Who asks, and the ask's own bounds, are judged before
 //! the node hears of it, in words that are the same whatever this
 //! machine holds. The node then answers as its own socket does: it
 //! matches no quest that keeps its documents home, for anybody.
 //!
-//! One is answered at a time, and it takes one of the turns quests
+//! One is answered at a time, one asked meanwhile waiting for its
+//! turn ([`TURN_WITHIN`]), and it takes one of the turns quests
 //! are answered in ([`super::AT_ONCE`]), so a quest asked meanwhile
-//! still has a turn; so many a minute are handed to the node and no
+//! still has a turn; so many a minute are taken for the node and no
 //! more ([`A_MINUTE`]); and the answer crosses whole inside
 //! [`MOST_WRITTEN`] or not at all. The log says which quests an
 //! answer named, by their ids, and no line of it says a word asked.
@@ -38,10 +46,17 @@ use crate::wire::{
     Chemosense, Chemosensed, OneMachine, ReadsAs, ReadsAsHere, Reply, Request, Response,
 };
 
-/// How many chemosenses a minute a link hands its node: the other
-/// end chooses how often it asks, and each costs the node a reading
-/// of its records.
+/// How many chemosenses a minute a link takes for its node: the
+/// other end chooses how often it asks, and each costs the node a
+/// reading of its records, or waits here for its turn at one.
 pub(in crate::link) const A_MINUTE: usize = 30;
+
+/// How long a chemosense waits for the one turn they are answered
+/// in, as one waits at the node's own socket, and no longer than
+/// its node is waited on: two a session asks together are answered
+/// one after the other, and one behind a node that hangs is told to
+/// ask again.
+const TURN_WITHIN: Duration = Duration::from_secs(10);
 
 /// The minute [`A_MINUTE`] is counted over.
 const MINUTE: Duration = Duration::from_secs(60);
@@ -80,14 +95,34 @@ impl Default for Sensing {
 
 /// How the end that asks stands to this one, as its link knows it.
 pub(in crate::link) struct Stands {
-    /// Whether it is this machine's worker or a machine its node
-    /// made.
-    pub(in crate::link) given: bool,
+    /// Why it is answered none by what it is, where it is neither
+    /// this machine's worker, a machine its node made, nor a worker
+    /// beside it whose link proved its name.
+    pub(in crate::link) unanswered: Option<String>,
     /// Why this end takes no word of its node's of where a session
-    /// runs, where it takes none.
+    /// runs, where it takes none; none of a worker beside it, whose
+    /// hold this machine's node judges by its own book.
     pub(in crate::link) untaken: Option<String>,
+    /// Whether it is answered only of the quests whose README names
+    /// this machine's realm: an end its link proves that this
+    /// machine gave nothing.
+    pub(in crate::link) of_realm: bool,
     /// This machine's node's socket, where this link reaches one.
     pub(in crate::link) node: Option<PathBuf>,
+}
+
+#[cfg(test)]
+impl Stands {
+    /// As a worker of this machine stands whose word of a hold is
+    /// taken, over a link that reaches its node at `node`.
+    pub(in crate::link) const fn of_a_worker(node: PathBuf) -> Self {
+        Self {
+            unanswered: None,
+            untaken: None,
+            of_realm: false,
+            node: Some(node),
+        }
+    }
 }
 
 /// Whether a link's answer `reply` held a turn that is let go as its
@@ -119,24 +154,28 @@ impl Answering {
 
     /// Answers `sought` through `reply`, away from the link's own
     /// work: refused at once where `stands` or the ask's own bounds
-    /// say why, where one is being answered, where the turns quests
-    /// are answered in are taken, or past [`A_MINUTE`]; and else by
-    /// this machine's node, asked first whether the hold reads as
-    /// here and then the ask its own socket takes. One from an end
+    /// say why, or past [`A_MINUTE`]; refused where its turn doesn't
+    /// come in time ([`Self::turn`]); and else by this machine's
+    /// node, asked first whether the hold reads as here and then
+    /// the ask its own socket takes, which reads the quests that
+    /// name this machine's realm alone where `stands` says so and
+    /// only there. One from an end
     /// that never said it reads the answer is dropped unanswered: it
     /// couldn't have asked, and an answer it can't read would end
     /// its link. The log says which end asked, how many words and for
-    /// whom, how it went and which quests an answer named, never a
-    /// word, a title or a passage. An
+    /// whom, how it went, why where it was refused here, and which
+    /// quests an answer named, never a word, a title or a passage. An
     /// answer the node gave keeps its turn until the link says its
     /// line is written ([`Self::crossed`]).
     pub(in crate::link) fn chemosense(
         &self,
         stands: &Stands,
         between: Between,
-        sought: Sought,
+        mut sought: Sought,
         reply: impl FnOnce(Reply) + Send + 'static,
     ) {
+        // By how the end stands, never by what its frame said.
+        sought.asked.of_realm = stands.of_realm;
         if !self.sensing.said {
             let Between { here, other } = &between;
             let dropped = format!(
@@ -145,17 +184,24 @@ impl Answering {
             );
             return self.tell(dropped, &Went::Refused);
         }
-        let held =
-            lets(stands, &between, &sought).and_then(|node| Ok((node, self.turn(&between)?)));
-        let (node, turn) = match held {
-            Ok(held) => held,
+        let taken =
+            lets(stands, &between, &sought).and_then(|node| self.paced(&between).map(|()| node));
+        let node = match taken {
+            Ok(node) => node,
             Err((why, went)) => {
-                self.tell(said(&between, &sought, &went), &went);
+                self.tell(unanswered(&between, &sought, &went, &why), &went);
                 return reply(Err(why));
             }
         };
         let telling = self.clone();
         tokio::spawn(async move {
+            let turn = match telling.turn(&between).await {
+                Ok(turn) => turn,
+                Err((why, went)) => {
+                    telling.tell(unanswered(&between, &sought, &went, &why), &went);
+                    return reply(Err(why));
+                }
+            };
             let (ends, asked) = (between.clone(), sought.clone());
             let mut read = tokio::task::spawn_blocking(move || of_node(&node, &ends, &asked));
             let (answer, went) =
@@ -201,23 +247,36 @@ impl Answering {
         drop(last.map(|last| crossing.remove(last)));
     }
 
-    /// The turn of one more chemosense handed to the node now, or
-    /// why it has none.
-    fn turn(&self, between: &Between) -> Result<Turn, (String, Went)> {
+    /// The turn of one more chemosense handed to the node, waited
+    /// on while another holds it for [`TURN_WITHIN`] at the most,
+    /// or why it has none: the one turn didn't come in that time,
+    /// or the turns quests are answered in are taken as it does.
+    async fn turn(&self, between: &Between) -> Result<Turn, (String, Went)> {
         let Between { here, other } = between;
         let refused = |why: String| (why, Went::Refused);
-        let one = (Arc::clone(&self.sensing.one).try_acquire_owned()).map_err(|_| {
-            refused(format!(
+        let one = Arc::clone(&self.sensing.one).acquire_owned();
+        let within = self.within.min(TURN_WITHIN);
+        let Ok(Ok(one)) = tokio::time::timeout(within, one).await else {
+            return Err(refused(format!(
                 "{here} answers {other} one chemosense at a time; ask again"
-            ))
-        })?;
+            )));
+        };
         let quests = super::AT_ONCE;
         let turn = Arc::clone(&self.turns).try_acquire_owned().map_err(|_| {
             refused(format!(
-                "{here} answers {other} {quests} quests at a time, a chemosense among them; ask \
+                "{here} answers {other} {quests} hyphae at a time, a chemosense among them; ask \
                  again"
             ))
         })?;
+        Ok((turn, Some(one)))
+    }
+
+    /// Counts one more chemosense taken for the node in this
+    /// minute, before it waits for its turn, so no more than
+    /// [`A_MINUTE`] wait at once; or why it is one too many.
+    fn paced(&self, between: &Between) -> Result<(), (String, Went)> {
+        let Between { here, other } = between;
+        let refused = |why: String| (why, Went::Refused);
         let mut handed = (self.sensing.handed.lock()).unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
         while (handed.front()).is_some_and(|at| now.duration_since(*at) >= MINUTE) {
@@ -232,7 +291,7 @@ impl Answering {
             )));
         }
         handed.push_back(now);
-        Ok((turn, Some(one)))
+        Ok(())
     }
 }
 
@@ -243,11 +302,8 @@ impl Answering {
 fn lets(stands: &Stands, between: &Between, sought: &Sought) -> Result<PathBuf, (String, Went)> {
     let Between { here, other } = between;
     let refused = |why: String| (why, Went::Refused);
-    if !stands.given {
-        return Err(refused(format!(
-            "{here} answers a chemosense only for its workers and the machines it made, and \
-             {other} is neither"
-        )));
+    if let Some(why) = &stands.unanswered {
+        return Err(refused(why.clone()));
     }
     if sought.reader.hold().is_none() {
         return Err(refused(format!(
@@ -401,11 +457,23 @@ fn naming(answer: &Reply) -> String {
         .take(most)
         .collect();
     match (named.len(), rows().count().saturating_sub(named.len())) {
-        (0, 0) => ", naming no quest".to_owned(),
-        (0, more) => format!(", naming no quest by an id in its {more} rows"),
+        (0, 0) => ", naming no hypha".to_owned(),
+        (0, more) => format!(", naming no hypha by an id in its {more} rows"),
         (_, 0) => format!(", naming {}", named.join(", ")),
         (_, more) => format!(", naming {} and {more} rows more", named.join(", ")),
     }
+}
+
+/// The log's line for `sought`, answered nothing here for `why`
+/// and so gone as `went`: [`said`]'s line, and after it the why its
+/// asker is told, where the line holds none. A refusal said with
+/// no why can't be told from a fault by whoever reads this log.
+fn unanswered(between: &Between, sought: &Sought, went: &Went, why: &str) -> String {
+    let line = said(between, sought, went);
+    if matches!(went, Went::NotAsHere(_)) {
+        return line;
+    }
+    format!("{line}: {}", forage::one_line(why))
 }
 
 /// The log's line for `sought`, which went as `went`: how many words

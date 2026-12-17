@@ -1,6 +1,8 @@
 # What a Far End Can Use: More of Its Tests
 
-`held.rs` holds the tests of whom an answer follows where a session
-on another machine lists the address that signed it, and holds it or
-doesn't, a module of `../tests.rs`, kept apart so that file stays
-under eight hundred lines.
+The tests of what a far end can use that `../tests.rs` keeps apart
+so that file stays under eight hundred lines, each a module of it.
+
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

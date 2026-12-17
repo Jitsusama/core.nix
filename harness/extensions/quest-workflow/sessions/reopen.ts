@@ -133,7 +133,7 @@ export async function reopenLostSessions(
 		readonly writeWake?: WakeWriter;
 		/** Where each session's window goes under niri. */
 		readonly placeOf?: (record: SessionRecord) => WindowPlace | undefined;
-		/** The orchestrator, workspace and title each window is placed by. */
+		/** The title each window is placed by. */
 		readonly handedPlaceOf?: (record: SessionRecord) => HandedPlace;
 	} = {},
 ): Promise<ReopenOutcome> {

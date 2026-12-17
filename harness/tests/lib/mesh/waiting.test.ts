@@ -517,7 +517,7 @@ describe("a sweep of what waits", () => {
 
 		expect(
 			sweptItems(QUEST, [putOff], ready, judge({ carried: false })),
-		).toEqual({ items: [putOff], changed: false });
+		).toEqual({ items: [putOff], changed: false, aside: [] });
 	});
 
 	it("makes it ready again once a session runs on its quest", () => {

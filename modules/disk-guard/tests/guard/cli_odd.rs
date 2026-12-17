@@ -755,14 +755,14 @@ fn the_journal_says_what_a_carrys_marks_hold_and_how_many_are_old_or_unread() {
         rows.iter()
             .any(|row| row.ends_with(said) && !row.contains('?'))
     };
-    let all = "3 quests, 2 not yet sized, the oldest mark written 20 d ago, by a mark in any \
+    let all = "3 hyphae, 2 not yet sized, the oldest mark written 20 d ago, by a mark in any \
                machine's folder";
     let counted = "2 of a carry's marks over fourteen days old, 1 unread of a carry's handovers";
     assert!(
         code == 0
             && row(counted)
             && row(all)
-            && row("1 quest")
+            && row("1 hypha")
             && rows
                 .iter()
                 .any(|row| row.contains("carried") && row.contains("3.0 GiB")),

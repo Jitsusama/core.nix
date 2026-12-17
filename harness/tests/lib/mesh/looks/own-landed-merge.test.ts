@@ -36,6 +36,7 @@ const BY_TOOL: Stands = {
 	mergeCommit: true,
 	byTool: true,
 	mergeRead: true,
+	moves: "both",
 };
 
 let dir: string;
@@ -140,6 +141,7 @@ describe("another host's word of a change found merged", () => {
 			title: "Count the Widgets Twice",
 			commit: OID,
 			mergeRead: true,
+			moves: "both",
 		});
 	});
 

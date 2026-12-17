@@ -551,7 +551,7 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
     };
     let sized = Line::Sized {
         at: THEN,
-        path: PathBuf::from("/home/u/world/git"),
+        path: PathBuf::from("/home/u/wharf/git"),
         walk: LastWalk {
             at: THEN,
             bytes: 156 << 30,
@@ -576,7 +576,7 @@ fn the_journal_says_how_many_places_a_measure_rested_and_each_costly_walk() {
                 "read": 7u64 << 30, "spared": 821, "rested": 14, "short": 2,
             }),
             serde_json::json!({
-                "event": "sized", "at": THEN, "path": "/home/u/world/git",
+                "event": "sized", "at": THEN, "path": "/home/u/wharf/git",
                 "bytes": 156u64 << 30, "seconds": 120.5, "read": 5u64 << 30,
                 "unkept": "unsettled",
             }),
@@ -628,7 +628,7 @@ pub(super) mod on_a_machine {
                 "read": 9u64 << 30, "spared": 821, "rested": 14,
             }),
             serde_json::json!({
-                "event": "sized", "at": at, "path": "/home/u/world/git",
+                "event": "sized", "at": at, "path": "/home/u/wharf/git",
                 "bytes": 156u64 << 30, "seconds": 95.0, "read": 5u64 << 30,
                 "unkept": "unsettled",
             }),
@@ -651,13 +651,13 @@ pub(super) mod on_a_machine {
                 .find(|row| row.contains(place))
                 .unwrap_or_else(|| panic!("no row names {place}: {out}"))
         };
-        let unkept = row("/home/u/world/git");
+        let unkept = row("/home/u/wharf/git");
         assert!(
             unkept.contains("sized")
                 && unkept.contains("holders")
                 && unkept.contains("5.0 GiB")
                 && unkept.ends_with(&format!(
-                    "/home/u/world/git in {span}, holding 156.0 GiB, kept by no stamp: its \
+                    "/home/u/wharf/git in {span}, holding 156.0 GiB, kept by no stamp: its \
                      subvolume had just changed"
                 ))
                 && !unkept.contains('?'),

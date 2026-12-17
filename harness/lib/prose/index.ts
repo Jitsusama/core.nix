@@ -1,5 +1,5 @@
 export { formatProseBlock } from "./block.ts";
-export { detectProseViolations } from "./detect.ts";
+export { detectProseViolations, mendPlainSpellings } from "./detect.ts";
 export {
 	proseGateDecision,
 	violationSignature,

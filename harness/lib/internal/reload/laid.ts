@@ -396,6 +396,25 @@ export async function endOwn(
 	return answer.ok ? { ok: true } : answer;
 }
 
+/**
+ * Ask the node at `socket` to mark the hold this process runs in
+ * parked and to wake it at `wakesAt`, an RFC 3339 time, where nothing
+ * woke it before: the time a session names as its quiet will have run
+ * its mission's stretch (lib/mesh/own-wake.ts), which only its node
+ * can act on where the session may write no wake file. It answers
+ * `{"Ok": "Parked"}`. A node from before the time parks the hold and
+ * passes the time over; one from before the ask refuses it.
+ */
+export async function parkOwn(
+	socket: string,
+	wakesAt: string,
+	withinMs: number = ANSWERS_WITHIN_MS,
+): Promise<EndAnswer> {
+	const ask = { ParkOwn: { wakes_at: wakesAt } };
+	const answer = await asked(socket, ask, "Parked", withinMs);
+	return answer.ok ? { ok: true } : answer;
+}
+
 /** What the node answered an ask of who started the hold a process runs in. */
 export type StartedAnswer =
 	| { readonly ok: true; readonly said: unknown }
@@ -547,13 +566,14 @@ function oneLine(why: string): string {
 
 /**
  * One ask on a connection of its own, its only line, answered in one:
- * the hold's id under `{"Ok": {<ok>: {"held": id}}}`, an ending as
- * `{"Ok": "Ending"}` with no id, or why not.
+ * the hold's id under `{"Ok": {<ok>: {"held": id}}}`, an ending or a
+ * park as `{"Ok": "Ending"}` or `{"Ok": "Parked"}` with no id, or why
+ * not.
  */
 function asked(
 	socket: string,
 	ask: Record<string, unknown>,
-	ok: "Named" | "Unnamed" | "Ending",
+	ok: Done,
 	withinMs: number,
 ): Promise<AgainAnswer> {
 	return said<AgainAnswer>(socket, ask, withinMs, (line) => answered(line, ok));
@@ -610,11 +630,11 @@ function said<T>(
 	});
 }
 
+/** The word a node answers an ask done with. */
+type Done = "Named" | "Unnamed" | "Ending" | "Parked";
+
 /** One line of the node's, read as an answer to the ask. */
-function answered(
-	line: string,
-	ok: "Named" | "Unnamed" | "Ending",
-): AgainAnswer {
+function answered(line: string, ok: Done): AgainAnswer {
 	let said: unknown;
 	try {
 		said = JSON.parse(line);
@@ -622,8 +642,9 @@ function answered(
 		return { ok: false, why: "its node answered what doesn't read" };
 	}
 	const done = field(said, "Ok");
-	if (ok === "Ending" && done === ok) return { ok: true, held: "" };
-	const held = ok === "Ending" ? undefined : field(field(done, ok), "held");
+	const bare = ok === "Ending" || ok === "Parked";
+	if (bare && done === ok) return { ok: true, held: "" };
+	const held = bare ? undefined : field(field(done, ok), "held");
 	if (typeof held === "string") return { ok: true, held };
 	const why = field(said, "Err");
 	return {

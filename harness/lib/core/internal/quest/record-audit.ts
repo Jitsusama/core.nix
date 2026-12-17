@@ -27,6 +27,7 @@ import {
 	attachmentCitations,
 	attachmentProblem,
 	LOOK_COPY_ATTACHMENT,
+	OVERLAPS_ATTACHMENT,
 	questRecordPath,
 	SEAT_SESSIONS_ATTACHMENT,
 	SHARED_CHANGES_ATTACHMENT,
@@ -132,6 +133,7 @@ export function auditQuestRecord(questDir: string): RecordAudit {
 					!SHARED_RUNS_ATTACHMENT.test(rel) &&
 					!SHARED_CHANGES_ATTACHMENT.test(rel) &&
 					!SEAT_SESSIONS_ATTACHMENT.test(rel) &&
+					!OVERLAPS_ATTACHMENT.test(rel) &&
 					!LOOK_COPY_ATTACHMENT.test(rel),
 			)
 			.sort(),

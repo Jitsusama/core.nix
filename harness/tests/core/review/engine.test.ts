@@ -25,7 +25,7 @@ const pullJson = JSON.stringify({
 	user: { login: "someone" },
 	base: { ref: "main" },
 	head: { ref: "topic", sha: "abc" },
-	html_url: "https://github.com/Harbour/world/pull/123",
+	html_url: "https://github.com/Harbour/wharf/pull/123",
 });
 
 /** What a checkout of the GitHub mirror answers. */
@@ -33,11 +33,11 @@ const inCheckout: Reply[] = [
 	{ when: ["--show-toplevel"], stdout: "/src/world\n" },
 	{
 		when: ["remote.origin.url"],
-		stdout: "git@github.com:Harbour/world.git\n",
+		stdout: "git@github.com:Harbour/wharf.git\n",
 	},
 	{
 		when: ["--get-regexp"],
-		stdout: "remote.origin.url git@github.com:Harbour/world.git\n",
+		stdout: "remote.origin.url git@github.com:Harbour/wharf.git\n",
 	},
 ];
 
@@ -70,10 +70,10 @@ afterEach(async () => {
 describe("probing a checkout", () => {
 	it("reads the repo root and its remotes", async () => {
 		const { engine } = engineWith(inCheckout);
-		const probe = await engine.probe("/src/world/sub/dir");
+		const probe = await engine.probe("/src/wharf/sub/dir");
 		expect(probe.repoRoot).toBe("/src/world");
-		expect(probe.remoteUrls).toContain("git@github.com:Harbour/world.git");
-		expect(probe.origin).toBe("git@github.com:Harbour/world.git");
+		expect(probe.remoteUrls).toContain("git@github.com:Harbour/wharf.git");
+		expect(probe.origin).toBe("git@github.com:Harbour/wharf.git");
 	});
 
 	it("reports nothing when the directory is not a repo", async () => {
@@ -141,7 +141,7 @@ describe("resolving a reference", () => {
 	it("binds a pull request URL to the GitHub provider", async () => {
 		const { engine } = engineWith([{ when: ["pulls/123"], stdout: pullJson }]);
 		const bound = await engine.resolve(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		expect(bound.provider.id).toBe("github");
 		expect(bound.target.kind).toBe("change");
@@ -205,7 +205,7 @@ describe("a bound hosted change", () => {
 			{ when: ["pr", "diff"], stdout: diff },
 		]);
 		const bound = await engine.resolve(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		expect((await bound.proposal())?.title).toBe("A change");
 		expect(await bound.diff()).toBe(diff);
@@ -225,7 +225,7 @@ index 1111111..2222222 100644
 			{ when: ["pr", "diff"], stdout: diff },
 		]);
 		const bound = await engine.resolve(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		const model = await bound.diffModel();
 		expect(model.files[0]?.newPath).toBe("x.ts");
@@ -234,7 +234,7 @@ index 1111111..2222222 100644
 	it("offers the provider's conversation", async () => {
 		const { engine } = engineWith([{ when: ["pulls/123"], stdout: pullJson }]);
 		const bound = await engine.resolve(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		expect(
 			bound.conversation,
@@ -301,12 +301,12 @@ describe("binding a change already known", () => {
 
 		await expect(
 			engine.bound({
-				provider: "meteorite",
-				repo: { key: "meteorite:quay/world" },
+				provider: "elsewhere",
+				repo: { key: "elsewhere:quay/world" },
 				id: "7",
 				label: "quay/world#7",
 			}),
-		).rejects.toThrow(/meteorite/);
+		).rejects.toThrow(/elsewhere/);
 	});
 
 	it("reads the change through the provider it bound", async () => {
@@ -490,7 +490,7 @@ describe("opening a draft on a bound target", () => {
 	it("hands back a draft about that target", async () => {
 		const { engine } = engineWith([{ when: ["pulls/123"], stdout: pullJson }]);
 		const bound = await engine.resolve(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		const draft = await engine.openDraft(bound.target);
 		expect(draft.state.target).toEqual(bound.target);
@@ -499,7 +499,7 @@ describe("opening a draft on a bound target", () => {
 	it("plans against the bound provider's capabilities without being told", async () => {
 		const { engine } = engineWith([{ when: ["pulls/123"], stdout: pullJson }]);
 		const bound = await engine.resolve(
-			"https://github.com/Harbour/world/pull/123",
+			"https://github.com/Harbour/wharf/pull/123",
 		);
 		const draft = await engine.openDraft(bound.target);
 		await draft.addFinding({

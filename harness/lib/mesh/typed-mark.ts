@@ -29,6 +29,21 @@
  * holds a line to its mark's session and takes a mark made at or after
  * the line as that line's, never one of the sum alone, since the same
  * few words are typed again and to other sessions.
+ *
+ * A start's first words are no typed line: nothing types them at the
+ * session's terminal, and a mark of them is laid before the session is,
+ * so `WasTyped`'s reader would refuse it as older than the line. They
+ * have a word of their own. A node lays a mark of a start's first text
+ * only where it saw the person's own login ask that start at its own
+ * socket, by the sha256 of the text whole as the start hands it, before
+ * any header a session lays on it, and holds it to the session it
+ * started. The session asks `{"WasStarted": {"session", "sha"}}`,
+ * answered the mark (`surface`, `at`, `typed`) or `null`, once: at the
+ * node's own socket on a connection of its own, at a worker socket on
+ * the connection that holds the session's presence. The words are the
+ * person's only where the mark says `typed`, that the ask said they
+ * typed them there; `null`, silence, a refusal, a node from before the
+ * word and a mark that says no `typed` all leave them a start's.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -75,6 +90,21 @@ export type WasTypedAnswer =
 	| { readonly kind: "unmarked" }
 	| NoWord;
 
+/**
+ * `asking`, or no node reached once a node's patience has run out: an
+ * ask on a worker link is answered by its node's next line or its
+ * drop, and a node that takes one and says nothing does neither.
+ */
+export function withinPatience<Answer>(
+	asking: Promise<Answer | NoWord>,
+): Promise<Answer | NoWord> {
+	let timer: NodeJS.Timeout | undefined;
+	const late = new Promise<NoWord>((resolve) => {
+		timer = setTimeout(() => resolve({ kind: "unreached" }), NODE_PATIENCE_MS);
+	});
+	return Promise.race([asking, late]).finally(() => clearTimeout(timer));
+}
+
 /** How a node from before marks opens its answer, at its own socket and a worker's. */
 const FROM_BEFORE = ["not a request", "not an ask of the worker socket"];
 
@@ -99,6 +129,98 @@ function okIn(line: string | undefined): { readonly ok: unknown } | NoWord {
 			: { kind: "refused", why };
 	}
 	return "Ok" in read ? { ok: read.Ok } : { kind: "refused", why: UNREAD };
+}
+
+/** What a node keeps of a start's first words, as it answers for them. */
+export interface StartMark {
+	/** Which of the person's programs asked the start; null where only their login is proved. */
+	readonly surface: string | null;
+	/** When the node saw the ask, in milliseconds since 1970, by its clock. */
+	readonly at: number;
+	/** Whether the ask said the person typed the words there. */
+	readonly typed: boolean;
+}
+
+/** What asking whether a start's first words were the person's came to. */
+export type WasStartedAnswer =
+	| { readonly kind: "marked"; readonly mark: StartMark }
+	/** The node holds no such mark, or has answered for it already. */
+	| { readonly kind: "unmarked" }
+	| NoWord;
+
+/** A start as its node is asked of it: its session and its first text's sum. */
+export interface StartAsked {
+	readonly session: string;
+	/** The sha256 of the first text whole, as 64 lowercase hex digits. */
+	readonly sha: string;
+}
+
+/** Asks a node of a start, wherever the ask goes. */
+export type StartedAsker = (asked: StartAsked) => Promise<WasStartedAnswer>;
+
+/** What a node's reply to `WasStarted` says, or `undefined` where none came. */
+export function wasStartedAnswered(line: string | undefined): WasStartedAnswer {
+	const said = okIn(line);
+	if (!("ok" in said)) return said;
+	if (!isRecord(said.ok) || !("WasStarted" in said.ok)) {
+		return { kind: "refused", why: UNREAD };
+	}
+	const mark = said.ok.WasStarted;
+	if (mark === null) return { kind: "unmarked" };
+	if (!isRecord(mark)) return { kind: "refused", why: UNREAD };
+	const { surface, at, typed } = mark;
+	if (
+		(surface !== null && typeof surface !== "string") ||
+		typeof at !== "number" ||
+		!Number.isSafeInteger(at) ||
+		typeof typed !== "boolean"
+	) {
+		return { kind: "refused", why: UNREAD };
+	}
+	return { kind: "marked", mark: { surface, at, typed } };
+}
+
+/**
+ * Ask the node serving `socket`, its own, whether it holds `asked`'s
+ * mark of a start's first words, on a connection of its own. A worker
+ * socket answers only on the connection that holds the session's
+ * presence, where the worker link asks (worker-link.ts).
+ */
+export async function askWasStartedAt(
+	socket: string | undefined,
+	asked: StartAsked,
+	patience: number = NODE_PATIENCE_MS,
+): Promise<WasStartedAnswer> {
+	const heard = await hearAt(
+		socket,
+		{ WasStarted: { session: asked.session, sha: asked.sha } },
+		patience,
+	);
+	return wasStartedAnswered(heard.kind === "answered" ? heard.line : undefined);
+}
+
+/**
+ * A node's word of a start, asked at most twice: a node answers only
+ * the process it proves holds the session, by a presence it has taken,
+ * so an ask that came before that is refused, or reaches no node on a
+ * link not yet held, and drops no mark. Asked once more after `wait`,
+ * and never after a node answered, marked or not: it answers once.
+ */
+export async function startAsked(
+	ask: () => Promise<WasStartedAnswer>,
+	wait: () => Promise<void>,
+): Promise<WasStartedAnswer> {
+	const first = await ask();
+	if (first.kind !== "refused" && first.kind !== "unreached") return first;
+	await wait();
+	return ask();
+}
+
+/** The mark that makes a start's first words the person's, or nothing where `answer` is none. */
+export function startTheirs(answer: WasStartedAnswer): StartMark | undefined {
+	return answer.kind === "marked" && answer.mark.typed
+		? answer.mark
+		: undefined;
 }
 
 /** What a node's reply to `Typed` says, or `undefined` where none came. */
