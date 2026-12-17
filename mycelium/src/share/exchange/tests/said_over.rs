@@ -139,6 +139,72 @@ fn a_reader_behind_a_copy_sent_it_takes_what_is_written_next() {
     );
 }
 
+/// What tern holds of the README once skiff and tern talk over a
+/// link begun again, and whom skiff's end of it told of anything.
+fn held_once_begun_again(skiff: &Machine, tern: &Machine) -> (Option<String>, Vec<String>) {
+    let mut near = skiff.exchange(tern).for_worker();
+    let mut far = tern.exchange(skiff);
+    talked_out(&mut near, &mut far);
+    (tern.read("README.md"), told_since(&mut near))
+}
+
+/// `text`, a README of skiff's, as tern holds it: each place under
+/// tern's own home.
+fn as_tern_holds(skiff: &Machine, tern: &Machine, text: &str) -> String {
+    let skiffs = skiff.places.home.display().to_string();
+    text.replace(&skiffs, &tern.places.home.display().to_string())
+}
+
+// A link holds the version it says its copies over, and no longer
+// than it stands. A reader that held home's copy under a count of
+// its own as its link ended read whatever home wrote meanwhile as
+// written apart from its own, once a link began again, and stayed
+// on its copy with nothing said: a cloud machine's README of the
+// hypha that keeps every cell's standing rules was hours old.
+#[test]
+fn a_reader_behind_as_its_link_begins_again_takes_what_home_wrote_meanwhile() {
+    let (skiff, tern, near, far) = held_under_a_count_of_its_own();
+    drop((near, far));
+    let last = readme_under(&skiff, &["one", "two", "three"]);
+    skiff.write("README.md", &last);
+    let (held, told) = held_once_begun_again(&skiff, &tern);
+    assert_eq!(
+        held,
+        Some(as_tern_holds(&skiff, &tern, &last)),
+        "tern holds the README skiff wrote while no link stood"
+    );
+    assert!(
+        told.is_empty(),
+        "and nobody is told it changed one: {told:?}"
+    );
+}
+
+// So did one whose link ended as a copy crossed: it holds a copy home
+// sent it and never heard it took, behind the one home holds.
+#[test]
+fn a_reader_holding_a_copy_sent_it_unheard_takes_homes_as_its_link_begins_again() {
+    let (skiff, tern, mut near, mut far, to_tern) = sent_a_third_copy();
+    let last = readme_under(&skiff, &["one", "two", "three", "four"]);
+    skiff.write("README.md", &last);
+    says_at_a_look(&mut near);
+    let unheard = answers(&mut far, to_tern);
+    assert!(
+        !unheard.is_empty(),
+        "tern says what it took, to a link gone"
+    );
+    drop((near, far));
+    let (held, told) = held_once_begun_again(&skiff, &tern);
+    assert_eq!(
+        held,
+        Some(as_tern_holds(&skiff, &tern, &last)),
+        "tern holds the README skiff wrote as its third copy crossed"
+    );
+    assert!(
+        told.is_empty(),
+        "and nobody is told it changed one: {told:?}"
+    );
+}
+
 // What a reader wrote itself is no copy of home's: it stands as its
 // link begins again, whatever home wrote meanwhile.
 #[test]
