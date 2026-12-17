@@ -14,16 +14,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type CommitStatus,
@@ -35,12 +28,12 @@ import { restoreSessionModes } from "../../../../lib/guardian/policy.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 // For the time it gives a case that drives real git on a busy machine.
 import "../../../support/git-fixture.ts";
-import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
 import {
-	activate,
-	HEADLESS,
-	toolNamed,
-} from "../../support/review-extension.ts";
+	mergeAsked,
+	mergingBackend,
+	panelChange,
+	reviewIs,
+} from "../../support/merging-backend.ts";
 
 const KEY = "delta:quay/world";
 
@@ -113,10 +106,7 @@ function mainMovesTo(branch: string): void {
 
 /** Each head the gate was run with, in order. */
 function gateRan(): string[] {
-	const kept = join(root, "ran");
-	return existsSync(kept)
-		? readFileSync(kept, "utf8").split("\n").filter(Boolean)
-		: [];
+	return readFileSync(join(root, "ran"), "utf8").split("\n").filter(Boolean);
 }
 
 /**
@@ -204,36 +194,8 @@ function host(
 	return { merges, asked };
 }
 
-/**
- * Merge 438 from the checkout, answering what the tool said, or what
- * it threw where the host's merge failed, and the details beside it.
- */
-async function merged(): Promise<{ text: string; details: unknown }> {
-	const stub = activate();
-	try {
-		const answer = (await toolNamed(stub, "review_offer").execute(
-			"1",
-			{
-				action: "merge",
-				person: "The bar keeps its branch.",
-				change: "438",
-				repo: checkout,
-			},
-			undefined,
-			undefined,
-			HEADLESS,
-		)) as { content: { text: string }[]; details?: unknown };
-		return {
-			text: answer.content.map((part) => part.text).join(""),
-			details: answer.details,
-		};
-	} catch (error) {
-		return {
-			text: error instanceof Error ? error.message : String(error),
-			details: undefined,
-		};
-	}
-}
+/** Merge 438 from the checkout: what was said, and the details beside it. */
+const merged = () => mergeAsked(checkout);
 
 /** That the gate ran with the topic and the merge went on its pass, as before. */
 function ranAsBefore(merges: unknown[], text: string): void {
@@ -250,9 +212,10 @@ function ranAsBefore(merges: unknown[], text: string): void {
 
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "gate-yes-"));
+	// What the gate keeps each head it is run with in, empty until it runs.
+	writeFileSync(join(root, "ran"), "");
 	// The origin's folder ends as the repository is named, so the
-	// checkout reads as one of quay/world.
-	mkdirSync(join(root, "quay"));
+	// checkout reads as one of quay/world; git makes the folder above it.
 	origin = join(root, "quay", "world.git");
 	checkout = join(root, "checkout");
 });
@@ -479,22 +442,13 @@ describe("a merge whose gate's yes doesn't stand on the head runs the gate as be
 	it("where this machine's config names the gate, whose word wins, and asks the host for none", async () => {
 		repository();
 		const { merges, asked } = host([yesSaid()]);
-		mkdirSync(dirname(packageConfigPath()), { recursive: true });
-		writeFileSync(
-			packageConfigPath(),
-			JSON.stringify({
-				version: 1,
-				sections: {
-					review: {
-						merge: {
-							gates: {
-								[KEY]: { command: `sh ${join(root, "gate.sh")}`, minutes: 1 },
-							},
-						},
-					},
+		reviewIs({
+			merge: {
+				gates: {
+					[KEY]: { command: `sh ${join(root, "gate.sh")}`, minutes: 1 },
 				},
-			}),
-		);
+			},
+		});
 
 		const { text } = await merged();
 

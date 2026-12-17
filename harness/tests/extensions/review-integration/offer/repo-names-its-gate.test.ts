@@ -20,7 +20,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearReviewProviders,
@@ -30,12 +30,12 @@ import {
 import { restoreSessionModes } from "../../../../lib/guardian/policy.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
-import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
 import {
-	activate,
-	HEADLESS,
-	toolNamed,
-} from "../../support/review-extension.ts";
+	mergeAsked,
+	mergingBackend,
+	panelChange,
+	reviewIs,
+} from "../../support/merging-backend.ts";
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
@@ -119,38 +119,12 @@ async function standsAt(): Promise<string> {
 	return (await git(repo, "rev-parse", "HEAD")).trim().slice(0, 12);
 }
 
-/** Write `review` as the package config's review section. */
-function reviewIs(review: unknown): void {
-	mkdirSync(dirname(packageConfigPath()), { recursive: true });
-	writeFileSync(
-		packageConfigPath(),
-		JSON.stringify({ version: 1, sections: { review } }),
-	);
-}
-
 /**
  * Merge 438 from the checkout, answering what the tool said, or what
  * it threw where the host's merge failed.
  */
 async function merged(checkout = repo): Promise<string> {
-	const stub = activate();
-	try {
-		const answer = (await toolNamed(stub, "review_offer").execute(
-			"1",
-			{
-				action: "merge",
-				person: "The bar keeps its branch.",
-				change: "438",
-				repo: checkout,
-			},
-			undefined,
-			undefined,
-			HEADLESS,
-		)) as { content: { text: string }[] };
-		return answer.content.map((part) => part.text).join("");
-	} catch (error) {
-		return error instanceof Error ? error.message : String(error);
-	}
+	return (await mergeAsked(checkout)).text;
 }
 
 describe("a merge where the machine's config names no gate and the repository says its own", () => {
