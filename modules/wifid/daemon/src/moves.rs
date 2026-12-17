@@ -874,6 +874,19 @@ fn tried(
         (None, _) => format!("is untried, heard at {} dBm", to.signal),
     };
     let room = match (busy, to.busy) {
+        // Carried to another room, the card goes by loudness first, which
+        // is what the line must say, as what was known of the faint point
+        // it passed over was quicker.
+        _ if measured
+            .signal
+            .is_some_and(|own| choose::strayed_to((own, frequency), to)) =>
+        {
+            format!(
+                ", where {} is heard at {} dBm",
+                on.point,
+                measured.signal.unwrap_or_default()
+            )
+        }
         _ if choose::wider(to.frequency, frequency) => ", on a wider band".to_owned(),
         _ if choose::wider(frequency, to.frequency)
             && choose::resting(measured)
@@ -1765,6 +1778,29 @@ mod tests {
             tried(&on, (&carried(30), 2437, None), &other(HALL, None), None),
             format!("{why} is untried, heard at -50 dBm"),
             "a move made on signal alone says so"
+        );
+    }
+
+    #[test]
+    fn a_move_to_another_room_says_how_faint_the_point_left_is() {
+        let on = joined(DESK);
+        let faint = Measured {
+            signal: Some(-78),
+            ..carried(117)
+        };
+        let loud = Other {
+            signal: -34,
+            frequency: 5745,
+            ..other(HALL, None)
+        };
+
+        let why = tried(&on, (&faint, 5260, None), &loud, None);
+
+        assert!(
+            why.ends_with(
+                "is untried, heard at -34 dBm, where 02:00:00:00:a4:00 is heard at -78 dBm"
+            ),
+            "a move for loudness says so: {why}"
         );
     }
 

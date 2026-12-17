@@ -36,6 +36,7 @@ import {
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
 import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
+import { TAKEN } from "../../lib/internal/session/took.ts";
 import {
 	choiceOfLook,
 	type WantChoice,
@@ -622,8 +623,7 @@ function raised(
 
 /**
  * Raise `look` as a new ask of the session's approval, and answer
- * what lowers it. Its answer is told of the look kept for the raising
- * as it comes, which is the newest said on it.
+ * what lowers it. Its answer is told of the newest look said on it.
  */
 function raisedAnew(
 	look: Look,
@@ -648,8 +648,7 @@ function raisedAnew(
 			...(isLay(look.lay) ? { lay: look.lay } : {}),
 			take(given) {
 				const now = asked();
-				// Told before it is lowered, so a pick that can't be told leaves
-				// the want standing to be answered again.
+				// Told before it is lowered: a pick that can't be told stays asked.
 				const live = sessionCell<(text: string) => void>(TELLER).get() ?? tell;
 				live(pickedText(now, given));
 				// Word that he only saw it answers nothing a look asked.
@@ -664,6 +663,7 @@ function raisedAnew(
 					// The pick is told and the want lowered: the look's record
 					// stands until the clock or he ends it.
 				}
+				return TAKEN;
 			},
 		},
 		askedOf(look),

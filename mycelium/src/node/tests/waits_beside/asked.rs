@@ -19,12 +19,12 @@ async fn a_start_tolerating_the_lack_is_asked_at_once_beside_a_machine_in_its_wa
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
     );
-    let second = skiff.placed((start_minding_no_delta(), at), None, Screen::Ground, false);
+    let second = skiff.placed((start_minding_no_atoll(), at), None, Screen::Ground, false);
     let asked = tokio::time::timeout(PATIENCE, second)
         .await
         .expect("a start that tolerates the lack waits for no feed")
@@ -43,7 +43,7 @@ async fn a_start_a_need_keeps_off_too_is_refused_at_once_beside_a_machine_in_its
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -74,7 +74,7 @@ async fn a_start_a_lack_alone_keeps_off_a_machine_in_its_wait_waits_beside_it() 
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -115,7 +115,7 @@ async fn a_start_asked_once_the_start_a_machine_linked_for_was_answered_waits_be
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -129,14 +129,14 @@ async fn a_start_asked_once_the_start_a_machine_linked_for_was_answered_waits_be
         asked.contains(ASKED_OF_OSPREY),
         "fed, it was asked there: {asked}"
     );
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
     let refused = tokio::time::timeout(PATIENCE, second)
         .await
         .expect("no start waits for osprey to be fed, so it waits beside none")
         .expect_err("a machine that lacks what the start minds takes no start");
     assert!(
-        refused.contains("would lack delta") && !told(WAITS_BESIDE),
+        refused.contains("would lack atoll") && !told(WAITS_BESIDE),
         "it is judged as the machine stands, with no wait: {refused}"
     );
 }
@@ -149,7 +149,7 @@ async fn a_start_asked_once_the_start_a_machine_linked_for_was_dropped_waits_bes
     let mut first =
         Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first.as_mut(), &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first.as_mut()).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -161,7 +161,7 @@ async fn a_start_asked_once_the_start_a_machine_linked_for_was_dropped_waits_bes
         .expect("no start waits for osprey to be fed, so it waits beside none")
         .expect_err("a machine that lacks what the start minds takes no start");
     assert!(
-        refused.contains("would lack delta") && !told(WAITS_BESIDE),
+        refused.contains("would lack atoll") && !told(WAITS_BESIDE),
         "it is judged as the machine stands, with no wait: {refused}"
     );
 }
@@ -174,7 +174,7 @@ async fn a_reopening_waits_beside_no_start() {
     let mut first =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut first, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     assert!(
         turn(&mut first).await.is_none(),
         "the start osprey linked for waits for it to be fed"
@@ -185,7 +185,7 @@ async fn a_reopening_waits_beside_no_start() {
         .expect("a reopening waits for no feed")
         .expect_err("a machine that lacks what the reopening minds takes no reopening");
     assert!(
-        refused.contains("would lack delta") && !told(WAITS_BESIDE),
+        refused.contains("would lack atoll") && !told(WAITS_BESIDE),
         "it is refused as the machine stands, with no wait: {refused}"
     );
 }

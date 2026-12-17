@@ -11,6 +11,7 @@ use crate::band::Space;
 use crate::filesystem::Measure;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 mod kept;
@@ -143,7 +144,11 @@ impl Beaten {
         match by {
             By::Step => (true, self.steps((path, Asking::Room), now)),
             By::Heartbeat => {
-                self.out.push(Out::asked(path, now, by));
+                // Its measure says itself answered with no hold of
+                // the status (`Asked::answered`), as its keepers
+                // say themselves done.
+                let out = Out::asked(path, now, by);
+                self.out.push(out.ended_by(&Arc::default()));
                 (true, None)
             }
         }
@@ -261,8 +266,47 @@ impl Beaten {
 /// A disk a measure is out on, which is held as out no longer
 /// where its measure unwinds: left so, no beat after measured it,
 /// and the step's own left the status unstamped for good. An answer
-/// is taken by the asker itself, with the status held.
-pub(super) struct Asked<'a>(pub &'a Mutex<Beaten>, pub &'a Path, pub By);
+/// is taken by the asker itself, with the status held. Its last
+/// field is what a measure of the heartbeat's thread says itself
+/// answered by (`Asked::answered`).
+pub(super) struct Asked<'a>(&'a Mutex<Beaten>, &'a Path, By, Option<Arc<AtomicBool>>);
+
+impl<'a> Asked<'a> {
+    /// Holds the disk at `path` as out to a beat's measure made
+    /// `by`, from now, or answers nothing where the beat isn't to
+    /// measure it (`Beaten::begins`).
+    pub(super) fn by_beat(beaten: &'a Mutex<Beaten>, path: &'a Path, by: By) -> Option<Self> {
+        let mut held = beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        if !held.begins(path, wall_now(), by) {
+            return None;
+        }
+        // What `begins` listed, last and in this hold of the
+        // status, so nothing has moved it.
+        let done = held.out.last().and_then(Out::done);
+        Some(Asked(beaten, path, by, done))
+    }
+
+    /// Says the measure answered, and answers its moment, with no
+    /// hold of the status: the heartbeat's thread waits for the status
+    /// to take its answer in, behind a step that holds it through
+    /// its own write and may take it again first. Found out on
+    /// the disk all that while, a measure that had returned was
+    /// warned of as unanswered by the step that went out after
+    /// it, said answered after no time at all, and kept a pacer's
+    /// beat from the disk (`Out::is_out`). A pacer's beat says
+    /// nothing so: it is the step's own thread, which the
+    /// heartbeat's waits on while it is listed. The measure is
+    /// numbered before it is said answered: said first, a
+    /// pacer's measure let in by it could be numbered the
+    /// earlier, and its newer word lost to this one.
+    pub(super) fn answered(&self) -> Moment {
+        let at = Moment::now(wall_now());
+        if let Some(done) = &self.3 {
+            done.store(true, Ordering::Release);
+        }
+        at
+    }
+}
 
 impl Drop for Asked<'_> {
     fn drop(&mut self) {
@@ -320,7 +364,7 @@ fn held_saying<T>(
     if let Some(follows) = held().steps(asked, wall_now()) {
         say!("{follows}");
     }
-    let _unwound = Asked(beaten, asked.0, By::Step);
+    let _unwound = Asked(beaten, asked.0, By::Step, None);
     let found = ask();
     let (mut beaten, now) = (held(), wall_now());
     let out = beaten.returned(asked.0, By::Step);

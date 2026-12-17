@@ -7,9 +7,10 @@
 //! A cgroup keeps the cache its work read after the work ends, charged
 //! against the slice's ceiling for as long as the cgroup stays. On 5
 //! December one quest's work slice under jobs.slice held 5.18 GB with no
-//! process in it, 4.90 GB of it inactive cache from git over World trees,
-//! while jobs.slice sat at 9.92 GB of its 11.84 GB ceiling and had waited on
-//! memory 1.6% of the last five minutes. Given back, it left 49 MB.
+//! process in it, 4.90 GB of it inactive cache from git over the trees of
+//! a heavy checkout, while jobs.slice sat at 9.92 GB of its 11.84 GB
+//! ceiling and had waited on memory 1.6% of the last five minutes. Given
+//! back, it left 49 MB.
 //!
 //! Reclaim at the ceiling doesn't take the oldest cache first across the
 //! slice: mm/vmscan.c's `shrink_node_memcgs` walks every cgroup under it

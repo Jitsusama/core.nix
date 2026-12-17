@@ -106,7 +106,36 @@ still reaches the person only by its steward's line or a
 look; what a session that ended or put its hypha down had
 waiting is said by nobody until one takes its hypha up;
 `mesh_wait` does not say when an item is left out for its
-shape. Its `heldAsks` are the asks it holds for its person's
+shape. Its `toDosHeld` is which to-dos it still holds: the
+key, `<quest>:<id>`, of each of its own, of any quest, that
+its waiting folder keeps unsettled, and no word of any; none
+of a quest kept home, whose to-dos no presence says. It is
+read from that folder as the peer is made, before its first
+presence, each time the session says its to-dos, as it
+parks and afresh as it ends, so its last presence, the one
+stamped `ended`, says what it left standing and lacks what
+was settled just before, by itself or by another hand, as
+the person's yes to its end. A reader that kept a to-do of
+its and missed the settling lets go one whose key the list
+lacks, and keeps all where the list is missing. It is
+missing where the folder or a file in it can't be read;
+where it holds more than 64; where it was told no folder;
+and from a harness before 17 December 2026. Empty, it holds
+none. It is said whole or not at all, and read so: a list
+past 64 or with a key out of shape reads as missing, since
+a key dropped would read as a to-do settled. A parked
+session's stands as the folder stood at the park. Known
+wrong: nothing reads the list yet; a to-do the desktop's
+daemon found done, whose file the session has not yet
+settled, is still listed; a session whose quest's file
+can't be read keeps the list it last said until its next
+saying, park or end; where another session takes an item
+up while the one that raised it still runs (a start on its
+quest after a sweep judged the raiser gone, or a second
+session saying the same id), the taker says the key at
+once and the raiser's list drops it within a minute, and
+nothing orders the two presences for a reader across a
+link. Its `heldAsks` are the asks it holds for its person's
 word and says no more (`lib/internal/session/held-asks.ts`):
 a row that holds an act for their yes is an approval of its
 session, lowered as the session parks since a parked process
