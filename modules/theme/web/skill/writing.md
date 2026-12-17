@@ -16,7 +16,7 @@ there and won't work at it. He reads once, mid-task, often tired, and so do
 the people he shares a page with. On 15 December 2026 a proposal with a
 world, drawings and clean probes left him with "no clue what it is trying to
 say", and he asked that this skill hold "effective communication in writing,
-hierarchy, flow and so forth". These eight come before every other line
+hierarchy, flow and so forth". These nine come before every other line
 here, and the cold read tests them (`cold-read.md`):
 
 - **The message is written first**, three sentences in `message.md`
@@ -33,6 +33,16 @@ here, and the cold read tests them (`cold-read.md`):
 - **One idea a part, and its first sentence is its point.** A reader who
   reads only first sentences still follows. A part that opens on its method,
   its history or a name has opened on the wrong thing.
+- **The glance and the skim are written before the paragraphs.** First
+  the twenty words a reader gets in five seconds, the title and whatever
+  else is largest on the first screen: alone they say the claim and
+  what's asked. Then the list a skimmer reads: the title, the lede, each
+  heading, each part's first sentence and each caption, which alone tell
+  the case in order. Fix both, then write under them. Tried on six kinds
+  of page, two pages each, it lifted what readers took from the largest
+  words in five seconds, from 31 to 45 in a hundred at a desk and 33 to
+  41 on a phone, and moved nothing else. It's an order of work and no
+  gate.
 - **The order is the reader's.** What's wrong today, what changes, what it
   costs, what's asked: each part answers the question the one before left,
   and none leans on a part still to come.
@@ -103,7 +113,11 @@ novel mode and lost its pithy title. this is not what i meant" (2026-11-06).
 - **One idea a sentence.** Colons, semicolons and stacked clauses that pack
   three facts into a line get split.
 - **Cut, don't add.** A rewrite longer than what it replaced is probably wrong.
-  Figures carry the explanation; words caption them.
+  Figures carry the explanation; words caption them. A cut takes a whole
+  point and never half of one: not the exception that keeps a rule true,
+  nor the cost that goes with a gain. Pages held to 1,200 words in one
+  trial lost those first, and their readers got both of two questions
+  set on them right in 28 readings of a hundred, against 90 uncut.
 - **Every term is explained in plain words where it first appears, or isn't
   used.** A domain word with character may stay when its meaning is a hover,
   focus or tap away.
