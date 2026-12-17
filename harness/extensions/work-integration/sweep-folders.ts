@@ -99,3 +99,26 @@ export async function listFolders(asked: {
 		withinMs: asked.withinMs,
 	});
 }
+
+/**
+ * The listing `--folders` asks for, written whole to `out`, and the
+ * code to exit with: 2 where the seconds it was given name no time,
+ * which `tell` is told. `claimedBy` reads the quests' claims, and a
+ * store it can't read is said in the listing's last line.
+ */
+export async function foldersWritten(
+	asked: Exclude<ReturnType<typeof foldersAsked>, undefined>,
+	claimedBy: () => Promise<ReadonlyMap<string, readonly string[]>>,
+	tell: (line: string) => void,
+	out: NodeJS.WritableStream = process.stdout,
+): Promise<number> {
+	if (typeof asked === "string") {
+		tell(asked);
+		return 2;
+	}
+	const listed = await listFolders({ ...asked, claimedBy });
+	const text = `${[...listed.lines, listed.ending].join("\n")}\n`;
+	// Waited on, since an exit cuts off what a pipe hasn't taken yet.
+	await new Promise<void>((done) => out.write(text, () => done()));
+	return 0;
+}
