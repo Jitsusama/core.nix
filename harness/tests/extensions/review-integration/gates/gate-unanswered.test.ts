@@ -112,12 +112,12 @@ describe("a review gate nobody answers", () => {
 		},
 	);
 
-	it("is taken back the same where its caller names no guard, reporting nothing", async () => {
+	it("is taken back the same where its caller names no guard, its report only counted", async () => {
 		const deciding = confirmBatch(unanswered, "Post Remarks", items(2));
 		await vi.advanceTimersByTimeAsync(TAKEN_BACK_AFTER_MS);
 
 		expect(await deciding).toMatchObject({ proceed: false, accepted: [] });
-		expect(reports).toEqual([]);
+		expect(reports.map((one) => one.counted)).toEqual([true]);
 	});
 
 	it("still stands a minute before that", async () => {

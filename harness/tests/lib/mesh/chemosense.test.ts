@@ -96,6 +96,20 @@ describe("reading a node's answer to a chemosense", () => {
 		});
 	});
 
+	it("takes a row of a hypha whose id opens with either prefix", () => {
+		const minted = "HYPH-20261218-KESTR1";
+		const read = chemosenseFrom(
+			answered({
+				machine: "tern",
+				said: said({ rows: [row({ quest: minted }), row({ quest: SECOND })] }),
+			}),
+		);
+
+		expect(read).toMatchObject({
+			machines: [{ said: { rows: [{ quest: minted }, { quest: SECOND }] } }],
+		});
+	});
+
 	it("says why a machine was silent, on one line and bounded", () => {
 		const read = chemosenseFrom(
 			answered(

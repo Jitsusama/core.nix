@@ -119,7 +119,7 @@ describe("a review gate under the policy", () => {
 		await confirmWrite(context(), "Reply", "Thanks, fixed.", GUARD);
 
 		expect(panels).toBe(1);
-		expect(reports).toEqual([]);
+		expect(reports.map((one) => one.counted)).toEqual([true]);
 	});
 
 	it("asks when no guard is named", async () => {

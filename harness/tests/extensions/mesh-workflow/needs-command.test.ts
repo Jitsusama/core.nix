@@ -80,6 +80,11 @@ async function run(
 			if (command === "mycelium" && failing.said && args[0] === "said") {
 				return { stdout: "", stderr: "no said", code: 3, killed: false };
 			}
+			// No session says a to-do here (needs-to-dos.test.ts has those).
+			if (command === "mycelium" && args[0] === "sessions") {
+				const none = '{"Ok":{"Sessions":[]}}';
+				return { stdout: none, stderr: "", code: 0, killed: false };
+			}
 			if (command === "mycelium") {
 				return refusal === undefined
 					? {

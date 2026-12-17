@@ -95,6 +95,7 @@ import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
+	toDosHere,
 	waitingRecords,
 	waitsTrailer,
 	whatWaits,
@@ -755,7 +756,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
+			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; the to-dos sessions on any machine have waiting on them, with whose each is and since when; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
 		parameters: Type.Object({}),
 		execute: async (_id, _params, signal, _onUpdate, ctx) => {
 			const now = Date.now();
@@ -766,6 +767,8 @@ export function registerTools(
 					now,
 					signal,
 					asksFrom(),
+					undefined,
+					toDosHere(),
 				),
 			);
 			return answer(
@@ -773,14 +776,15 @@ export function registerTools(
 					view: whatWaitsText(waits, now),
 					trailer: waitsTrailer(waits),
 					records: waitingRecords(waits),
-					unit: "cells needing the person, their looks, what they said, then what the hyphae have waiting",
+					unit: "cells needing the person, their looks, what they said, sessions' to-dos, then what the hyphae have waiting",
 					narrowing:
-						"Query the cited records by type (need, look, said or ask), then a need by name or machine, a look by kind or state, a said row by address or standing, and an ask by quest or ready.",
+						"Query the cited records by type (need, look, said, to-do or ask), then a need by name or machine, a look by kind or state, a said row by address or standing, a to-do by saidBy, saidOn or since, and an ask by quest or ready.",
 				}),
 				{
 					needs: waits.needs.ok ? waits.needs.needs.length : undefined,
 					looks: waits.looks.ok ? waits.looks.looks.length : undefined,
 					said: waits.said.ok ? waits.said.said.length : undefined,
+					toDos: waits.toDos?.ok ? waits.toDos.toDos.length : undefined,
 					asks: waits.asks?.ok ? waits.asks.asks.length : undefined,
 				},
 			);

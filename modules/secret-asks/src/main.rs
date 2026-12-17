@@ -333,6 +333,7 @@ fn ask(context: &Context, args: &[String], out: &mut dyn std::io::Write) -> Resu
         given: first(&given[4]).unwrap_or_else(|| "RELEASED".to_owned()),
         minutes: 1,
         from: None,
+        sealed_to: None,
     });
     let id = made
         .and_then(|ask| {

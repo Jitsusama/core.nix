@@ -1,13 +1,16 @@
 /**
  * A session asks its node whether it laid a steer, says in its log
- * each steer not read on the node's vouch, and is given an unvouched
- * steer's words under the harness's header.
+ * each steer not read on the node's vouch and each answer that is,
+ * and is given an unvouched steer's words under the harness's header.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { STEER_UNVOUCHED } from "../../../extensions/mesh-workflow/delivery.ts";
+import {
+	ANSWER_VOUCHED,
+	STEER_UNVOUCHED,
+} from "../../../extensions/mesh-workflow/delivery.ts";
 import { steerVouches } from "../../../extensions/mesh-workflow/peer/steer-vouched.ts";
 import { steerText } from "../../../extensions/mesh-workflow/steer.ts";
 import { automatedReasonOf } from "../../../lib/internal/automated.ts";
@@ -96,6 +99,25 @@ describe("asking the node whether it laid a steer", () => {
 		const one = session({ kind: "vouched", vouch });
 		expect(await one.vouches(ASKED)).toEqual({ kind: "vouched", vouch });
 		expect(one.entries).toEqual([]);
+	});
+
+	it("says each answer taken on the node's vouch, with its proof and its talk", async () => {
+		const vouch = { surface: "launcher", at: 5, typed: false };
+		const one = session({ kind: "vouched", vouch });
+
+		await one.vouches(ASKED, { talk: "answer-7-1" });
+
+		expect(one.entries).toEqual([
+			{
+				type: ANSWER_VOUCHED,
+				address: "AB12CD",
+				name: "1-a.json",
+				node: "socket",
+				at: 5,
+				surface: "launcher",
+				talk: "answer-7-1",
+			},
+		]);
 	});
 
 	it("says each steer no node vouched for, once a file", async () => {
@@ -307,6 +329,28 @@ describe("asking a worker's node whether it laid a steer", () => {
 		]);
 	});
 
+	it("says an answer its node vouched for, and nothing of what it answered or of a talk", async () => {
+		const one = onAWorker({ kind: "vouched", vouch: VOUCH });
+		const done = { act: "answer", from: "joel", want: "to-do:Q:a" };
+
+		const taken = await takenWith(one.vouches, {
+			"1-a.json": { ...done, value: "done", id: "answer-1-1" },
+			"2-b.json": { ...done, value: "done" },
+			"3-c.json": { text: "post the review", from: "joel" },
+		});
+
+		expect(taken.steers.map((steer) => steer.from)).toEqual([
+			"joel",
+			"joel",
+			"joel",
+		]);
+		const said = { type: ANSWER_VOUCHED, address: "AB12CD", node: "link" };
+		expect(one.entries, "his own login, so no surface").toEqual([
+			{ ...said, name: "1-a.json", at: 5, talk: "answer-1-1" },
+			{ ...said, name: "2-b.json", at: 5 },
+		]);
+	});
+
 	it("reads an answer that names no talk by its name, logged under a read of its own", async () => {
 		const one = onAWorker({ kind: "nothing" }, { kind: "nothing" });
 		const done = { act: "answer", from: "joel", want: "to-do:Q:a" };
@@ -334,7 +378,7 @@ describe("asking a worker's node whether it laid a steer", () => {
 
 	it("still takes no such answer at home, where it was never read by name", async () => {
 		const home = session({ kind: "nothing" });
-		expect(await home.vouches(ASKED, true)).toEqual({ kind: "nothing" });
+		expect(await home.vouches(ASKED, {})).toEqual({ kind: "nothing" });
 		expect(home.entries.map(({ read }) => read)).toEqual(["unvouched"]);
 	});
 });

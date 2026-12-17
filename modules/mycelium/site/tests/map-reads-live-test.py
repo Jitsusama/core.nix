@@ -4504,8 +4504,11 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # (dots.ts), the layers kept and laid (layer.ts, painted.ts), what is lit (lit.ts), a pointer
 # answered by where the marks stand (pointed.ts), the names and an element's making in modules of
 # their own, the stage having no line to spare (labels.ts, made.ts), and five elements the inks
-# are read from. A page of fewer marks is sent them too, and uses none of it.
-BUDGET = Budget(files=97, kilobytes=718, elements=277)
+# are read from. A page of fewer marks is sent them too, and uses none of it. Two chevrons on each
+# tie into a cell overloaded took it to 96 files, 721.1 KB and 266 elements: what is read and drawn
+# of a strain (strains.ts), its chevrons in the painters, and its words in the modules that
+# describe a mark and open a cell.
+BUDGET = Budget(files=98, kilobytes=724, elements=277)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

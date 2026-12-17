@@ -11,11 +11,14 @@
 # would have wrapped. The change's standard comes last because it was
 # tried there, after the one for writing, on 23 merged changes built
 # again: read blind beside the same model without it on 18 of them, the
-# patch with it was better on 11, worse on 5 and level on 2.
+# patch with it was better on 11, worse on 5 and level on 2. A
+# machine's notes that name a store path keep it as something the text
+# needs, which trimming alone would drop, so what lays the text as a
+# file of the store holds the path too.
 { lib }:
 own:
 let
-  said = lib.trim own;
+  said = lib.addContextFrom own (lib.trim own);
 in
 lib.optionalString (said != "") (said + "\n\n")
 + builtins.readFile ./speaking-to-joel.txt

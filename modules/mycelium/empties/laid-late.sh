@@ -7,8 +7,17 @@
 # kept of that scratch, whole or as its archive, bars the machine
 # left until a later row ends it, so here each such row that stands,
 # of whatever machine, has its session's arrival read again and is
-# ended where that says so. A part of a-machine.sh, which reads it
-# from its own folder once it knows what it was asked.
+# ended where that says so.
+#
+# The same is made of a session's whole log. A session leaves with
+# its file rolled down to what it still reads, and the log that file
+# was rolled from, its whole log, follows it (`parent`, with its
+# `file`), laid where the session landed once it has landed whole.
+# Until then its arrival's file names that log's file among what
+# stayed and is needed, so a row is kept of it, and once it is laid
+# the file says when (`parentLaid`, a time) and names it there no
+# more. The row of that file is ended here on that word. A part of a-machine.sh,
+# which reads it from its own folder once it knows what it was asked.
 
 # As a-machine.sh sets them, said here too so that this file read
 # alone says how a failure inside it ends.
@@ -27,10 +36,11 @@ clocks_differ=60
 one_name='^[A-Za-z0-9][A-Za-z0-9._-]*$'
 a_time='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$'
 
-# The rows of the file of what stayed that stand, of a scratch whole
-# or of an archive, less their why, in the order they were kept: a
-# row stands until a later row of the same machine, address and path
-# says it was laid or isn't needed.
+# The rows of the file of what stayed that stand, of a scratch
+# whole, of an archive or of a session's whole log, less their
+# why, in the order they were kept: a row stands until a later row
+# of the same machine, address and path says it was laid or isn't
+# needed.
 stood_whole() {
 	awk -F '\t' '
 		NF < 6 || $1 == "" || $2 == "" || $3 == "" || $4 == "" || $5 == "" { next }
@@ -48,7 +58,8 @@ stood_whole() {
 		END {
 			for (n = 1; n <= NR; n++) {
 				if (!(n in row) || last[of[n]] != n) continue
-				if (path[n] == "all of it" || path[n] ~ /\.scratch\.tar$/) print row[n]
+				if (path[n] == "all of it" || path[n] ~ /\.scratch\.tar$/ ||
+					path[n] ~ /\.jsonl\.parent(\.gz)?$/) print row[n]
 			}
 		}' "$state/stayed-needed.tsv"
 }
@@ -75,8 +86,32 @@ laid_late() {
 		end' "$1" 2>/dev/null || true
 }
 
+# When an arrival's file says its session's whole log, the file a
+# row names, was laid where the session landed, for a row
+# kept at a second: nothing unless the file says it came whole, that
+# the log it names (`parent.file`) is the row's, and a time it was
+# laid (`parentLaid`), held to the row as a late laying's time is
+# (`laid_late`). When the session arrived (`at`) stays the arrival's
+# own time in a file said again once the log is laid.
+log_laid() {
+	jq -r --arg time "$a_time" --argjson kept "$2" --argjson differ "$clocks_differ" \
+		--arg path "$3" '
+		def second: if type == "string" and test($time)
+			then (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null)
+			else null end;
+		if type != "object" then empty else
+			(.at | second) as $arrived | (.parentLaid | second) as $laid
+			| select(.whole == true and (.parent | type) == "object"
+				and .parent.file == $path and $arrived != null and $laid != null
+				and $arrived <= $kept + $differ and $laid >= $kept - $differ
+				and $laid <= now + $differ)
+			| .parentLaid
+		end' "$1" 2>/dev/null || true
+}
+
 # Ends each row that stands of a scratch whole or of an archive whose
-# session's pi laid it since, by the list of sessions read on its
+# session's pi laid it since, and of a session's whole log laid
+# since where the session landed, by the list of sessions read on its
 # input: the session of the row's address and quest, where the list
 # holds one alone, and its arrival's file from the machine it stands
 # on. A row of an archive is ended only where the archive is that
@@ -88,6 +123,7 @@ laid_late() {
 # every run starts.
 ends_late() {
 	local rows sessions at left address quest path id machine file late kept came count
+	local log why
 	local most=$1 full=0 one now
 	local -A stands_at=()
 	[[ -n "$arrivals" && -s "$state/stayed-needed.tsv" ]] || return 0
@@ -112,16 +148,28 @@ ends_late() {
 			! "$machine" =~ $one_name ]]; then
 			continue
 		fi
-		if [[ "$path" != "all of it" && "$path" != "$id.scratch.tar" ]]; then
+		log=0
+		if [[ "$path" == *.jsonl.parent || "$path" == *.jsonl.parent.gz ]]; then
+			log=1
+		elif [[ "$path" != "all of it" && "$path" != "$id.scratch.tar" ]]; then
 			continue
 		fi
 		file="$arrivals/$quest/outbox.from-$machine/$id.arrival.json"
 		kept=$(date -u -d "$at" +%s 2>/dev/null) || continue
 		[[ -f "$file" ]] || continue
-		late=$(laid_late "$file" "$kept")
-		[[ "$late" =~ $a_time ]] || continue
-		said="of $address's scratch that stayed on $left ($path): its arrival on $machine"
-		said+=" says the session's pi laid it at $late"
+		if ((log == 1)); then
+			late=$(log_laid "$file" "$kept" "$path")
+			[[ "$late" =~ $a_time ]] || continue
+			said="of $address's whole log that stayed on $left ($path): its arrival on"
+			said+=" $machine says it was laid there at $late"
+			why="laid: beside its session's file on $machine at $late"
+		else
+			late=$(laid_late "$file" "$kept")
+			[[ "$late" =~ $a_time ]] || continue
+			said="of $address's scratch that stayed on $left ($path): its arrival on $machine"
+			said+=" says the session's pi laid it at $late"
+			why="laid: by the session's pi at $late"
+		fi
 		if [[ "$path" == "all of it" ]]; then
 			came=$(scratch_came "$quest" "$id" "$machine")
 			count=$(sed -n "s/^count$tab//p" <<<"$came")
@@ -151,7 +199,7 @@ ends_late() {
 		fi
 		now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 		printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$now" "$left" \
-			"$address" "$quest" "$path" "laid: by the session's pi at $late" \
+			"$address" "$quest" "$path" "$why" \
 			>>"$state/stayed-needed.tsv"
 		say "ends the row $said"
 	done <<<"$rows"

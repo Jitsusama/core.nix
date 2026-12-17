@@ -131,6 +131,14 @@ impl OfASprout {
         }
     }
 
+    /// Whether it proved its asker the program this machine
+    /// declares as proving its surfaces, in the unit declared for
+    /// it: not so of the command's own word, which any process of
+    /// the person's says.
+    pub(in crate::node) const fn by_the_declared(&self) -> bool {
+        matches!(self, Self::Read(Read::Proved { .. }))
+    }
+
     /// The surface it proved asks, where it proved one.
     pub(in crate::node) fn proved(self) -> Option<String> {
         match self {

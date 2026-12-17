@@ -25,6 +25,7 @@ import {
 import { holdsFocus, keysWatched, lastSeenAt } from "./dock.ts";
 import { chord, frameRule, frameTitle } from "./frame.ts";
 import { mountPanel, type PanelFactory } from "./mount.ts";
+import { answering, neverAsked } from "./panel/panel-answered.ts";
 import { pickedOf, promptSaid, UNTITLED_WANT } from "./panel/panel-said.ts";
 import { standingBy } from "./panel/panel-standing.ts";
 import { elsewhereVerdict, showSinglePrompt } from "./prompt/prompt-single.ts";
@@ -95,16 +96,24 @@ function wantAfter(): number {
  * (`panel/panel-said.ts`). It is its call's: asked for a call already
  * stopped it asks nobody, and it comes down, answering as cancelled,
  * the second its call is stopped or its session takes it back
- * (`panel/panel-standing.ts`).
+ * (`panel/panel-standing.ts`). An approval shown writes one entry in
+ * its session's file as it settles (`panel/panel-answered.ts`).
  */
 export async function promptSingle(
 	ctx: ExtensionContext,
 	asked: SinglePromptConfig,
 ): Promise<PromptResult | null> {
 	const standing = standingBy(asked);
-	if (!standing) return null;
+	if (!standing) {
+		if (ctx.hasUI) neverAsked(asked);
+		return null;
+	}
+	const answer = answering(asked, standing, ctx.signal);
 	try {
-		return await singleAsked(ctx, { ...asked, closer: standing.closer });
+		const config = { ...asked, closer: answer.closer };
+		const result = await singleAsked(ctx, config, answer.elsewhere);
+		if (ctx.hasUI) answer.settled(result);
+		return result;
 	} finally {
 		standing.leave();
 	}
@@ -114,6 +123,7 @@ export async function promptSingle(
 async function singleAsked(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
+	elsewhere: () => void,
 ): Promise<PromptResult | null> {
 	const ask = config.want?.ask;
 	if (!ctx.hasUI) {
@@ -134,13 +144,14 @@ async function singleAsked(
 			asked,
 		);
 	}
-	return askedElsewhereToo(ctx, config, kind, said, ask);
+	return askedElsewhereToo(ctx, config, kind, said, ask, elsewhere);
 }
 
 /**
  * A single prompt whose want carries its choices, so an answer given
  * from outside the window, as the launcher gives one, is taken as if
- * picked here: the prompt comes down and its record says where.
+ * picked here: the prompt comes down and its record says where, and
+ * `elsewhere` is told, for the entry that says the road.
  */
 async function askedElsewhereToo(
 	ctx: ExtensionContext,
@@ -148,6 +159,7 @@ async function askedElsewhereToo(
 	kind: "question" | "approval",
 	said: string,
 	ask: WantAsk,
+	elsewhere: () => void,
 ): Promise<PromptResult | null> {
 	const away = new AbortController();
 	let given: PromptResult | undefined;
@@ -166,8 +178,10 @@ async function askedElsewhereToo(
 			take: (answer) => {
 				if (given) return GONE;
 				given = pickedOf(config, answer);
-				if (given) away.abort();
-				return given ? TAKEN : UNREAD;
+				if (!given) return UNREAD;
+				elsewhere();
+				away.abort();
+				return TAKEN;
 			},
 		},
 		config.want?.asked,
@@ -186,10 +200,14 @@ export async function promptTabbed(
 ): Promise<TabbedResult | null> {
 	if (!ctx.hasUI) return null;
 	const standing = standingBy(asked);
-	if (!standing) return null;
-	const config: TabbedPromptConfig = { ...asked, closer: standing.closer };
+	if (!standing) {
+		neverAsked(asked);
+		return null;
+	}
+	const answer = answering(asked, standing, ctx.signal);
+	const config: TabbedPromptConfig = { ...asked, closer: answer.closer };
 	try {
-		return await waitedOn(
+		const result = await waitedOn(
 			config.want?.kind ?? "approval",
 			config.want?.said ?? config.title ?? UNTITLED_WANT,
 			showTabbedPrompt(ctx, config),
@@ -198,6 +216,8 @@ export async function promptTabbed(
 			undefined,
 			config.want?.asked,
 		);
+		answer.settled(result);
+		return result;
 	} finally {
 		standing.leave();
 	}

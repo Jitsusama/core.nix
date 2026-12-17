@@ -21,6 +21,8 @@
 //!   one repository, held in the daemon alone.
 //! - `releaser`: what a daemon decides of its own, and the value it
 //!   reads, zeroed once let go.
+//! - `seal`: a value sealed to the session that asked for it on
+//!   another machine, where its command runs.
 //! - `engine`: the folder watched, the asks held as rows, and the yes,
 //!   whatever a daemon may release.
 //! - `daemon`: the experiment's engine, served over its own socket.
@@ -35,6 +37,7 @@ pub mod mask;
 pub mod reading;
 pub mod releaser;
 pub mod row;
+pub mod seal;
 pub mod shut;
 pub mod told;
 pub mod tree;

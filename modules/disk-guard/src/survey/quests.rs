@@ -109,7 +109,9 @@ impl Worked {
     /// `parks`, where the source names them, counting in `world` what
     /// they held and which told less. A source that names markers and no
     /// records still holds the quests the markers name, and those its
-    /// hosts' rosters do, as one whose records' folder isn't there.
+    /// hosts' rosters do, as one whose records' folder isn't there;
+    /// and any quest where the markers' listing was short, as
+    /// `workspaces::worked_on` holds any.
     pub(super) fn read(
         sessions: Option<&Path>,
         (rosters, parks): (Option<&Path>, Option<&Parks>),
@@ -122,8 +124,10 @@ impl Worked {
         world.parked.1.extend(parks.untold.iter().cloned());
         let Some(sessions) = sessions else {
             return if named {
-                // A roster unread may hold a conversation on any.
-                let Ok(hosted) = rosters.map(workspaces::hosted).transpose() else {
+                // A roster unread may hold a conversation on any, and
+                // a marker the listing didn't reach may name any.
+                let hosted = rosters.map(workspaces::hosted).transpose();
+                let (Ok(hosted), None) = (hosted, &parks.short) else {
                     return Worked::Any;
                 };
                 let mut live = hosted.unwrap_or_default();

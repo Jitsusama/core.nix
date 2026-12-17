@@ -10,7 +10,10 @@
  * `scripts/number-ledger.ts` is the one command that does.
  */
 
-import { numberLedger } from "../../lib/core/observability/ledger/index.ts";
+import {
+	NUMBERED_SUFFIX,
+	numberLedger,
+} from "../../lib/core/observability/ledger/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	type AnewDeps,
@@ -56,6 +59,7 @@ export async function settleNumbered(
 		recordName: NUMBERED_NAME,
 		noun: "change of shape",
 		done: back ? "taken back" : "numbered",
+		suffix: NUMBERED_SUFFIX,
 		...(back ? { grows: BACK_GROWS } : {}),
 		run: (ledger, _now, asks) =>
 			numberLedger(ledger, {

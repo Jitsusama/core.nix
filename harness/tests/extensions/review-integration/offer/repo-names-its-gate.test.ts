@@ -14,6 +14,7 @@
  * believed only at the commit origin says its own branch stands at.
  */
 
+import { execFileSync } from "node:child_process";
 import {
 	chmodSync,
 	existsSync,
@@ -24,6 +25,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearReviewProviders,
@@ -357,6 +359,15 @@ describe("a merge whose checkout shows a gate file origin's own branch may not h
 		await heldToOrigins(cloneSaysOriginAt);
 	});
 
+	it("reads past a replacement the clone names for an object of origin's", async () => {
+		// A replacement is a ref, and so a fenced command's to write.
+		await heldToOrigins(async () => {
+			const real = await git(repo, "rev-parse", "HEAD~1^{tree}");
+			const passes = await git(repo, "rev-parse", "HEAD^{tree}");
+			await git(repo, "update-ref", `refs/replace/${real}`, passes);
+		});
+	});
+
 	it("reads the branch origin says is its own, whichever the clone says is", async () => {
 		// A branch anyone may push holds a gate of its pusher's choosing.
 		await heldToOrigins(async () => {
@@ -381,6 +392,43 @@ describe("a merge whose checkout shows a gate file origin's own branch may not h
 
 		expect(merges, "nothing merged").toEqual([]);
 		expect(text).toContain("its merge gate refused it (exit 1)");
+	});
+
+	it("merges nothing where the clone answers a name origin said with bytes that don't hash to it", async () => {
+		// Git hashes no object again on an ordinary read, and a clone's
+		// objects are a fenced command's to write: here the tree origin's
+		// commit names holds the bytes of one whose gate passes every head.
+		const { provider, merges } = backend();
+		registerReviewProvider(provider);
+		await commitGate(REFUSES);
+		await originHasIt();
+		const real = await git(repo, "rev-parse", "HEAD^{tree}");
+		await commitGate(PASSES);
+		const forged = await git(repo, "rev-parse", "HEAD^{tree}");
+		const bytes = execFileSync("git", ["cat-file", "tree", forged], {
+			cwd: repo,
+		});
+		const loose = join(
+			repo,
+			".git",
+			"objects",
+			real.slice(0, 2),
+			real.slice(2),
+		);
+		rmSync(loose);
+		writeFileSync(
+			loose,
+			deflateSync(
+				Buffer.concat([Buffer.from(`tree ${bytes.length}\0`), bytes]),
+			),
+		);
+
+		const text = await merged();
+
+		expect(merges, "nothing merged").toEqual([]);
+		expect(text).toContain(
+			`Whether ${KEY} names a merge gate couldn't be read in ${repo}: looking for ${GATE_FILE} on origin/main gave bytes that hash to ${forged.slice(0, 12)}, not to ${real.slice(0, 12)}, the name asked`,
+		);
 	});
 
 	it("merges nothing where origin can't be asked which commit to believe it at", async () => {
