@@ -148,9 +148,10 @@ holds in memory. `fed` outlasts a start within a UTC day: the node
 keeps how many feedings each source's receptor counted, and no cell's
 name, in `fed.json` in a folder `sensed` beside the receptors' folder,
 written as `sensed.json` is, as a feeding counts and once a minute at
-the most, and as the node stops, whatever the minute. A node that starts on the UTC day that file names adds what
-it holds to what its own ties count, a feeding of the file's last hour
-from its minute and an older one from its hour. A node that starts on
+the most, and as the node stops, whatever the minute. A node that
+starts on the UTC day that file names adds what it holds to what its
+own ties count, a feeding of the file's last hour from its minute and
+an older one from its hour. A node that starts on
 another day counts from none, and one that falls over within a minute
 of its last write loses what it counted since. Like `wanted`, neither is
 a field of a receptor's file, so a file that says one is malformed and
