@@ -25,6 +25,15 @@ Each lands behind a seam above, or as a seam of its own:
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.
+- **The bulk road's sending end:** a machine lands the parts of a
+  carried session's scratch that another sends it over a stream of
+  their own ([The Bulk Road](the-bulk-road.md#the-bulk-road)); next,
+  a node sends them, asked by a carry at its socket once the handover
+  is held where the session goes, dialling the machine by the way it
+  keeps to it and going on from what is staged after a stream drops.
+  Then a provider's program carries the stream too: until it does, no
+  part crosses between a machine and one it reaches only by such a
+  program, as a laptop reaches the workers a provider lent it.
 - **Ending an idle cell:** a node tells the cells that started and own
   a session when it has sat idle half an hour, and ends none; next, a
   rule that writes which cells it would end and why, and ends none,

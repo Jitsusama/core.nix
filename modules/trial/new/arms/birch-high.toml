@@ -1,0 +1,8 @@
+model = "birch"
+effort = "high"
+# Text this arm alone is given: `system_add` after what every arm holds, `ask_add` before
+# the person's line.
+ask_add = ["texts/standard.txt"]
+# Settings passed to the model's endpoint as they stand, over what a call sends by itself.
+[request.text]
+verbosity = "low"

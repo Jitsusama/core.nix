@@ -3,7 +3,7 @@
 //! couldn't be read said and never counted as nothing.
 
 use disk_guard::config::Class;
-use disk_guard::walked::{Entry, Folders, Kind, ONCE, Walked, count, records};
+use disk_guard::walked::{Entry, Folders, Kind, MOST, Most, ONCE, Walked, count, records};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
@@ -31,6 +31,8 @@ pub(super) struct Made {
     /// The paths that name another folder from their second opening
     /// on, as where one is put in another's place, and which.
     put: RefCell<BTreeMap<PathBuf, (bool, PathBuf)>>,
+    /// How much a walk of these keeps at once, where a case says.
+    most: Option<Most>,
 }
 
 impl Made {
@@ -55,6 +57,12 @@ impl Made {
         if within.is_some_and(|within| self.folders.contains_key(&within)) {
             self.entry(path, named(path, Kind::Folder, 0));
         }
+        self
+    }
+
+    /// A walk of these keeps `most` at once.
+    pub(super) fn keeping(&mut self, most: Most) -> &mut Self {
+        self.most = Some(most);
         self
     }
 
@@ -89,7 +97,7 @@ impl Made {
     }
 
     /// A folder that opens and refuses its listing with `error`.
-    fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
+    pub(super) fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
         self.unlisted.insert(PathBuf::from(path), error);
         self.folder(path, 1)
     }
@@ -101,7 +109,13 @@ impl Made {
 
     /// A copy of the clone `clone` that holds `private` of its bytes
     /// alone.
-    fn copy(&mut self, path: &str, allocated: u64, private: u64, clone: u64) -> &mut Self {
+    pub(super) fn copy(
+        &mut self,
+        path: &str,
+        allocated: u64,
+        private: u64,
+        clone: u64,
+    ) -> &mut Self {
         let entry = Entry {
             private: Some(private),
             clone: Some(clone),
@@ -123,7 +137,7 @@ impl Made {
     }
 
     /// One name of the two the file numbered `id` has.
-    fn name_of(&mut self, path: &str, allocated: u64, id: u64) -> &mut Self {
+    pub(super) fn name_of(&mut self, path: &str, allocated: u64, id: u64) -> &mut Self {
         let entry = Entry {
             id,
             links: 2,
@@ -196,11 +210,19 @@ impl Folders for Made {
         Ok(*self.volumes.get(&device).unwrap_or(&device))
     }
 
-    fn list(&self, folder: &PathBuf) -> io::Result<Vec<Entry>> {
+    fn list(&self, folder: &PathBuf, room: usize) -> io::Result<Vec<Entry>> {
         if let Some(error) = self.unlisted.get(folder) {
             return Err(io::Error::from_raw_os_error(*error));
         }
-        Ok(self.folders[folder].as_ref().unwrap().1.clone())
+        let entries = &self.folders[folder].as_ref().unwrap().1;
+        if entries.len() > room {
+            return Err(disk_guard::walked::wide(room));
+        }
+        Ok(entries.clone())
+    }
+
+    fn most(&self) -> Most {
+        self.most.unwrap_or(MOST)
     }
 }
 

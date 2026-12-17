@@ -125,10 +125,12 @@ describe("a strict command's grants", () => {
 		expect(text, "the write").toContain(`--rwx '${granted.write[0]}'`);
 	});
 
-	it("are none for a served command, its reader never asked", () => {
+	// A served command's grants are read only for what they close: the
+	// network (strict-network.test.ts).
+	it("are none for a served command, its reader asked once", () => {
 		const grants = reading(() => granted);
 		const text = wrapped(strict(grants, true));
-		expect(grants.asked, "never asked").toEqual([]);
+		expect(grants.asked, "asked once").toHaveLength(1);
 		expect(text, "no read granted").not.toContain(granted.read[0]);
 		expect(text, "no write granted").not.toContain(granted.write[0]);
 	});

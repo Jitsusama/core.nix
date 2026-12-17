@@ -1,0 +1,7 @@
+{
+	"name": "READ_MS",
+	"where": "extensions/review-integration/repo-gate.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How long each read of a checkout may take while a merge looks for the gate its repository names: git reading its own objects, at most one small file fetched where a clone keeps none, and the look for a program of a wanted status's name. A read past it ends, and the merge says the gate file couldn't be read in that time."
+}

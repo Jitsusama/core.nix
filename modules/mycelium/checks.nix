@@ -13906,6 +13906,22 @@ onLinux {
         # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
         # lock it is named with.
         "ask attach-on"
+        # Another machine sending parts of a carried session's scratch,
+        # raw bytes over a stream of its own that carries nothing else.
+        # The ask holds no word but the realm, and a part's line names a
+        # quest, a session and a file's bare name, never a path: this
+        # machine alone chooses where a part lies, under that quest's
+        # scratch in a folder by the asker's name, opened through no
+        # link. It takes a part only as a done file names it, with those
+        # bytes and that sum, which this machine already holds in the
+        # handover of the machine its key's line names with --from; so a
+        # key drops here no file a share of that quest didn't say first,
+        # and no more of one than its done file says. It reads its disk
+        # before it takes a byte and refuses what would fill it, lands
+        # two such streams at once and one from any machine, and what it
+        # lays is its group's to read. Read at mycelium/src/bulk, where it
+        # came in; mycelium/protocol/the-bulk-road.md says the whole.
+        "ask bulk"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's

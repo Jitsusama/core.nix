@@ -2,7 +2,8 @@
 //! on (daemon-serve's `peered`), so what only the shell may ask is told
 //! apart from what any program of the account sends the socket, and a
 //! press of a row's the shell says a key of the person's made is said
-//! to the node as the launcher's.
+//! to the node as the launcher's, and words the sites' server sends as
+//! a page's (`by_page.rs`).
 
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::acts;
 use crate::asker;
+use crate::by_page;
 use crate::clock;
 use crate::named;
 use crate::offers;
@@ -28,26 +30,32 @@ use crate::starts_stopped;
 /// made on ([`pressed_on`]), none where none is or the ask is no press.
 pub type Answers = Arc<dyn Fn(&Value, Option<&'static str>) -> Option<Value> + Send + Sync>;
 
-/// What says whether a connection is the shell's, and why it isn't.
-pub type Shell = fn(&UnixStream) -> Result<(), String>;
+/// What says whether a connection is one program's, the shell's or the
+/// sites' server's, and why it isn't.
+pub type Proof = fn(&UnixStream) -> Result<(), String>;
 
 /// What a press of a row's is answered by, and what says whether the
-/// connection it came on is the shell's.
+/// connection it came on is the shell's, or the sites' server's.
 pub struct Presses {
     /// What answers the press, told the surface it was made on.
     pub answers: Answers,
     /// Whether a connection is the shell's: asker.rs's `the_shell`, and
     /// a stand-in's word in a case, which is no shell.
-    pub shell: Shell,
+    pub shell: Proof,
+    /// Whether a connection is the sites' server's: asker.rs's
+    /// `the_sites`, and a stand-in's word in a case.
+    pub sites: Proof,
 }
 
 impl Presses {
-    /// Presses `answers` answers, proved the shell's as the daemon
-    /// proves every ask of the shell's (asker.rs).
+    /// Presses `answers` answers, proved the shell's, or the sites'
+    /// server's, as the daemon proves every ask of the shell's
+    /// (asker.rs).
     pub fn by_the_shell(answers: Answers) -> Self {
         Self {
             answers,
             shell: asker::the_shell,
+            sites: asker::the_sites,
         }
     }
 }
@@ -233,8 +241,9 @@ struct Told {
     unsaid: u64,
 }
 
-/// What the journal was last told of keyed presses from no shell, each
-/// reason paced by itself, so the reason any program can cause at will
+/// What the journal was last told of keyed presses from no shell, and
+/// of words whose sender couldn't be told (`by_page.rs`), each reason
+/// paced by itself, so the reason any program can cause at will
 /// doesn't hold back the line that says the manager kept the person's
 /// own press from being marked. Whatever is sent, no more than
 /// [`PACED_MOST`] lines are said in [`UNMARKED_EVERY_MS`]: the reasons
@@ -245,13 +254,12 @@ pub struct Pace {
 }
 
 impl Pace {
-    /// The line for a press `ask` unmarked for `why`, as the journal is
+    /// The `line` of a press unmarked for `why`, as the journal is
     /// told it at `now_ms`, with how many more went unsaid for that
     /// reason since one was last said; or none, counted, where one was
     /// said less than [`UNMARKED_EVERY_MS`] ago. A clock set back says
     /// it at once.
-    pub fn said(&mut self, ask: &str, why: &str, now_ms: u128) -> Option<String> {
-        let line = unmarked(ask, why);
+    pub fn said(&mut self, line: String, why: &str, now_ms: u128) -> Option<String> {
         let Some(told) = self.paced_as(why) else {
             self.told.push(Told {
                 why: why.to_owned(),
@@ -297,8 +305,9 @@ impl Pace {
 /// loop is told each change, to serve the starts' records anew. A press
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
-/// says a key of his made it ([`pressed_on`]). Whether the screen is
-/// shared is held as [`Sharing`] says, and the loop told.
+/// says a key of his made it ([`pressed_on`]), and as a page's where
+/// the sites' server sent it and it says words (`by_page.rs`). Whether
+/// the screen is shared is held as [`Sharing`] says, and the loop told.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
@@ -313,21 +322,28 @@ pub fn sprouts_for_the_shell(
         &PEERED,
         Box::new(move |said, stream| {
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                let surface = pressed_on(
-                    said,
-                    || (presses.shell)(stream),
-                    |ask, why| {
-                        // A pace nothing can read says every line.
-                        let paced = match pace.lock() {
-                            Ok(mut pace) => pace.said(ask, why, clock::now_ms()),
-                            Err(_) => Some(unmarked(ask, why)),
-                        };
-                        if let Some(line) = paced {
-                            eprintln!("{line}");
-                        }
-                    },
-                );
-                return (presses.answers)(said, surface);
+                let journal = |line: String, why: &str| {
+                    // A pace nothing can read says every line.
+                    let paced = match pace.lock() {
+                        Ok(mut pace) => pace.said(line, why, clock::now_ms()),
+                        Err(_) => Some(line),
+                    };
+                    if let Some(line) = paced {
+                        eprintln!("{line}");
+                    }
+                };
+                // A page's words first, whatever they say of a key: the
+                // sites' server is never the shell.
+                let paged = by_page::on(said, || (presses.sites)(stream), journal);
+                let surface = paged.or_else(|| {
+                    pressed_on(
+                        said,
+                        || (presses.shell)(stream),
+                        |ask, why| journal(unmarked(ask, why), why),
+                    )
+                });
+                let answer = (presses.answers)(said, surface);
+                return answer.map(|answer| by_page::answered(answer, surface));
             }
             if said["ask"] == SHARING {
                 let who = asker::Process::of(stream).ok();
@@ -492,12 +508,17 @@ mod tests {
         let mut pace = Pace::default();
         let stranger = unmarked("talk", "it wasn't the shell");
         let silent = unmarked("stop", "the manager was silent");
-        let strangers = |pace: &mut Pace, at| pace.said("talk", "it wasn't the shell", at);
-        let silents = |pace: &mut Pace, at| pace.said("stop", "the manager was silent", at);
+        let strangers =
+            |pace: &mut Pace, at| pace.said(stranger.clone(), "it wasn't the shell", at);
+        let silents = |pace: &mut Pace, at| pace.said(silent.clone(), "the manager was silent", at);
         assert_eq!(strangers(&mut pace, 5), Some(stranger.clone()), "the first");
         assert_eq!(strangers(&mut pace, 6), None, "one a moment later");
         assert_eq!(
-            pace.said("pause", "it wasn't the shell", 7),
+            pace.said(
+                unmarked("pause", "it wasn't the shell"),
+                "it wasn't the shell",
+                7
+            ),
             None,
             "nor another ask for the same reason"
         );
@@ -557,7 +578,7 @@ mod tests {
             let why = format!("reason {at}");
             let now = u128::try_from(at).expect("a small count");
             assert_eq!(
-                pace.said("talk", &why, now),
+                pace.said(unmarked("talk", &why), &why, now),
                 Some(unmarked("talk", &why)),
                 "each of the first is new"
             );
@@ -565,13 +586,13 @@ mod tests {
         for at in PACED_MOST..PACED_MOST * 3 {
             let why = format!("reason {at}");
             assert_eq!(
-                pace.said("talk", &why, 30),
+                pace.said(unmarked("talk", &why), &why, 30),
                 None,
                 "one past them shares the last one's pace, so none is said in its minute"
             );
         }
         assert_eq!(
-            pace.said("talk", "reason 0", 31),
+            pace.said(unmarked("talk", "reason 0"), "reason 0", 31),
             None,
             "the first still held is paced"
         );

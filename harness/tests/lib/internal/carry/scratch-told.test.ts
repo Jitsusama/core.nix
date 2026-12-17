@@ -102,11 +102,17 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 		handed.ended(whole);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told()).toEqual([
+		// The arrival says the size its done file gave, which is the
+		// packing's to choose, so only the words either side are held.
+		const heard = told();
+		expect(heard).toEqual([
 			expect.stringContaining(
-				`What wasn't laid, in the arrival's words, where a name is the archive's own and nothing checked it: "${ARCHIVE}", because "the archive isn't here".`,
+				`What wasn't laid, in the arrival's words, where a name is the archive's own and nothing checked it: "${ARCHIVE}", because "the archive isn't here, `,
 			),
 		]);
+		expect(heard[0]).toContain(
+			`by its done file, and nothing lays one that comes later".`,
+		);
 	});
 
 	it("tells it of what stayed as it stood here, not written over, under its own opening", () => {

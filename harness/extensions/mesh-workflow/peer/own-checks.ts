@@ -40,24 +40,16 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { sessionEnv } from "../../../lib/core/session/env.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
-import { commandWrapFor } from "../../../lib/internal/fence/fence-mac-command.ts";
-import { placedCommand } from "../../../lib/internal/priority/place.ts";
 import { processGlobal } from "../../../lib/internal/process/process-global.ts";
 import type { Sandbox } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	FENCE_TEXT,
 	RUN_FENCE_TEXT,
 } from "../../../lib/internal/sandbox/sandbox-shell.ts";
-import {
-	offeredShellEnvironment,
-	WITHOUT_INTERACTION,
-} from "../../../lib/internal/shell/environment.ts";
+import { sessionCommand } from "../../../lib/internal/shell/session-command.ts";
 import { shellHere } from "../../../lib/internal/shell/shell-here.ts";
 import {
-	guardedEnvironment,
 	readSshGuard,
 	SSH_GUARD_OFF,
 	type SshGuard,
@@ -310,22 +302,9 @@ export function sessionCheck(
 	}: { guard: () => Promise<SshGuard>; clockMs?: number },
 ): RunsCheck {
 	const run = async (check: string, ending?: AbortSignal) => {
-		const drawn = sandbox();
-		if (drawn.kind === "refused") return false;
-		const read = await guard().catch(() => undefined);
-		if (!read) return false;
-		const env = guardedEnvironment(
-			{
-				...sessionEnv(place.session).snapshot(),
-				...offeredShellEnvironment(place.session),
-				...WITHOUT_INTERACTION,
-				PI_SESSION_ID: place.session,
-			},
-			read,
-			drawn.kind === "seatbelt" ? drawn.asked : drawn.kind,
-		);
-		const wrap = commandWrapFor(drawn, { cwd: place.cwd, env }, homedir());
-		return succeeds(placedCommand(check, place.cwd, wrap), env, {
+		const started = await sessionCommand(place, sandbox(), guard);
+		if (!started) return false;
+		return succeeds(started.text(check), started.env, {
 			cwd: place.cwd,
 			clockMs,
 			ending,

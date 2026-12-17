@@ -81,6 +81,25 @@ export function unreadBehind(
 	return lagOf(root, now).unread;
 }
 
+/**
+ * When the install `root` is a version of left it for another commit,
+ * as epoch milliseconds: the time the first lay a session on `root`
+ * lacks was laid, which its follower counts a session at rest's hour
+ * from (lib/internal/reload/rest.ts). Its installer's own record of
+ * the move where it kept one, else the time of its `current` link,
+ * which moved no earlier. Nothing where the install still names that
+ * commit, the version at `root` is gone, neither can be read, or
+ * `root` is no version of an install.
+ */
+export function leftForAnotherAt(root: string): number | undefined {
+	const install = installOfVersion(root);
+	const moved = install === undefined ? undefined : movedOff(install, root);
+	if (install === undefined || moved === undefined || moved === "gone") {
+		return undefined;
+	}
+	return leftAt(install, moved.running)?.at;
+}
+
 /** Said after why how far behind a session is couldn't be read. */
 const UNREAD = "so how far behind it is can't be read";
 

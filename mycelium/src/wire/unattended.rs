@@ -46,7 +46,7 @@ impl<'de> Deserialize<'de> for Unattended {
     /// is, never by what it holds, ending with what a start says
     /// there instead.
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let other = match serde_json::Value::deserialize(said)? {
+        let other = match crate::heard::word(said)? {
             serde_json::Value::Bool(said) => return Ok(said.into()),
             serde_json::Value::Null => "null",
             serde_json::Value::Number(_) => "a number",

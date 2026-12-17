@@ -10,6 +10,7 @@ use super::{Cells, Open};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hypha {
     /// The quest's record, as the node's index holds it: its hypha.
+    #[serde(deserialize_with = "super::words::word")]
     pub record: serde_json::Value,
     /// The document asked for, or why it stays where it is; none where
     /// the record alone was asked for.
@@ -110,7 +111,7 @@ impl<'de> Deserialize<'de> for Document {
             Cells(Box<Cells>),
             Piece(Piece),
         }
-        let said = serde_json::Value::deserialize(said)?;
+        let said = crate::heard::word(said)?;
         // A kind is written as its name alone, or as its name over
         // what it holds.
         let kind = match &said {

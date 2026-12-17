@@ -12,6 +12,14 @@ fn code_keeps_what_a_string_interpolates_and_nothing_a_comment_says() {
     );
 }
 
+/// Each path `paths` finds in a file's `text`, as written.
+fn written(text: &str) -> Vec<String> {
+    paths(&code(text))
+        .into_iter()
+        .map(|named| named.path)
+        .collect()
+}
+
 #[test]
 fn paths_are_the_literals_that_copy_or_read() {
     let text = "src = ../..; f = ./x.nix; g = lib.fileset.toSource {\n  root = ../.;\n  \
@@ -19,7 +27,7 @@ fn paths_are_the_literals_that_copy_or_read() {
                 j = ./${name}.nix;";
 
     assert_eq!(
-        paths(&code(text)),
+        written(text),
         ["../..", "./x.nix", "./.", "./"],
         "a fileset's root, a path taken from, or a name with a slash counted as a path"
     );
@@ -33,7 +41,7 @@ fn a_folder_filtered_for_files_of_another_kind_than_nix_names_none() {
                 d = fileFilter (f: f.hasExt \"q${x}\") ../w; e = toString ../.;";
 
     assert_eq!(
-        paths(&code(text)),
+        written(text),
         ["../y", "../z", "../w", "../."],
         "a folder filtered for QML counted, or one filtered for Nix, for another's \
          kind, for a kind said by interpolation or used otherwise did not"
@@ -45,7 +53,7 @@ fn a_path_after_any_text_is_found() {
     let text = format!("a = [ {} ]; b = ../x;", "é ".repeat(300));
 
     assert_eq!(
-        paths(&code(&text)),
+        written(&text),
         ["../x"],
         "a path after other letters went unseen"
     );
@@ -522,5 +530,189 @@ fn a_check_whose_files_use_the_whole_source_or_cant_be_read_keeps_them_all() {
     assert_eq!(
         each["c"], all,
         "a check of which checks exist lost a gathered file"
+    );
+}
+
+/// The files each check of the folder tests reads: every gathered file.
+const READ_OF_THREE: [&str; 5] = [
+    "flake.nix",
+    "checks.nix",
+    "x/checks.nix",
+    "y/checks.nix",
+    "z/checks.nix",
+];
+
+/// `READ_OF_THREE`, in the order a check's reads are kept.
+const READ_OF_THREE_SORTED: [&str; 5] = [
+    "checks.nix",
+    "flake.nix",
+    "x/checks.nix",
+    "y/checks.nix",
+    "z/checks.nix",
+];
+
+/// What the three folders' checks keep when `x/checks.nix` holds `own`,
+/// `y/checks.nix` imports `z/checks.nix` and every check reads all five.
+fn three_folders(test: &str, own: &str) -> BTreeMap<String, Vec<String>> {
+    let at = source(
+        test,
+        &[
+            ("flake.nix", "{ }"),
+            (
+                "checks.nix",
+                "folders = [ ./x/checks.nix ./y/checks.nix ./z/checks.nix ];",
+            ),
+            ("x/checks.nix", own),
+            ("y/checks.nix", "{ }: { b = import ../z/checks.nix { }; }"),
+            ("z/checks.nix", "{ }: { c = 1; }"),
+        ],
+    );
+    let each = narrowed(
+        &at,
+        &[
+            ("a", "x/checks.nix"),
+            ("b", "y/checks.nix"),
+            ("c", "z/checks.nix"),
+        ],
+        &READ_OF_THREE,
+    );
+    let _ = fs::remove_dir_all(&at);
+    each
+}
+
+#[test]
+fn a_gathered_file_under_a_folder_a_check_copies_is_kept_and_not_followed() {
+    // On 16 December 781 of 1639 checks kept all 303 gathered files: the
+    // shell's home.nix names its own folder, a file of whose checks names
+    // modules/, a file under which uses the whole source. A folder gives
+    // its files' text, and none of what they would name if evaluated.
+    let each = three_folders("folder-copied", "{ }: { a = \"${../y}\"; }");
+
+    assert_eq!(
+        each["a"],
+        ["checks.nix", "flake.nix", "x/checks.nix", "y/checks.nix"],
+        "a lost the file under the folder it copies, or kept what that file imports"
+    );
+    assert_eq!(
+        each["b"],
+        ["checks.nix", "flake.nix", "y/checks.nix", "z/checks.nix"],
+        "b lost the file its own imports"
+    );
+}
+
+#[test]
+fn a_gathered_file_a_check_may_evaluate_is_followed() {
+    // A file named whole, a path a string or a name is added to, and the
+    // default.nix of a folder imported may each be evaluated, so what
+    // they name is kept too.
+    for own in [
+        "{ }: { a = import ../y/checks.nix { }; }",
+        "{ }: { a = import (../y + \"/checks.nix\") { }; }",
+        "{ }: { a = import ../y/${name}.nix { }; }",
+    ] {
+        let each = three_folders("folder-evaluated", own);
+
+        assert_eq!(
+            each["a"], READ_OF_THREE_SORTED,
+            "a lost what a file it may evaluate names: {own}"
+        );
+    }
+}
+
+#[test]
+fn a_path_more_is_added_to_is_told_from_one_that_ends() {
+    let text = "a = ./x + \"/y\"; b = ./${name}.nix; c = ./z; d = [ ./v ./w ]; e = ./u\n  + f;";
+
+    let added_to: Vec<(String, bool)> = paths(&code(text))
+        .into_iter()
+        .map(|named| (named.path, named.added_to))
+        .collect();
+
+    let told = [
+        ("./x", true),
+        ("./", true),
+        ("./z", false),
+        ("./v", false),
+        ("./w", false),
+        ("./u", true),
+    ];
+    assert_eq!(
+        added_to,
+        told.map(|(path, added_to)| (path.to_owned(), added_to)),
+        "a path a string, a name or an interpolation is added to read as one that \
+         ends, or one that ends as added to"
+    );
+}
+
+#[test]
+fn a_folders_default_file_is_followed_as_one_imported() {
+    // `import ./lib` evaluates lib/default.nix, so where that is a file
+    // every check read, which a gathered file names, what it names counts.
+    let at = source(
+        "default-imported",
+        &[
+            ("flake.nix", "{ }"),
+            (
+                "checks.nix",
+                "folders = [ ./x/checks.nix ./y/checks.nix ./z/checks.nix ];",
+            ),
+            ("x/checks.nix", "{ }: { a = import ../lib; }"),
+            ("y/checks.nix", "{ }: { b = import ../lib/default.nix; }"),
+            ("z/checks.nix", "{ }: { c = 1; }"),
+            ("lib/default.nix", "import ../z/checks.nix"),
+        ],
+    );
+    let read = [
+        "checks.nix",
+        "flake.nix",
+        "lib/default.nix",
+        "x/checks.nix",
+        "y/checks.nix",
+        "z/checks.nix",
+    ];
+
+    let each = narrowed(
+        &at,
+        &[
+            ("a", "x/checks.nix"),
+            ("b", "y/checks.nix"),
+            ("c", "z/checks.nix"),
+        ],
+        &read,
+    );
+
+    let _ = fs::remove_dir_all(&at);
+    assert_eq!(
+        each["a"],
+        [
+            "checks.nix",
+            "flake.nix",
+            "lib/default.nix",
+            "x/checks.nix",
+            "z/checks.nix"
+        ],
+        "a lost what the default file of the folder it imports names"
+    );
+    assert_eq!(
+        each["c"],
+        ["checks.nix", "flake.nix", "z/checks.nix"],
+        "c kept a default file its own never names"
+    );
+}
+
+#[test]
+fn a_folder_filtered_for_several_kinds_other_than_nix_names_none() {
+    // The shell's Qt checks take QML and JavaScript from modules/ in one
+    // filter, which named every folder's checks.nix under it.
+    let text = "a = fileFilter (file: file.hasExt \"qml\" || file.hasExt \"js\") ../.; \
+                b = fileFilter (f: f.hasExt \"qml\" || f.hasExt \"nix\") ../y; \
+                c = fileFilter (f: f.hasExt \"qml\" || g.hasExt \"js\") ../z; \
+                d = fileFilter (f: f.hasExt \"qml\" && f.hasExt \"js\") ../w;";
+
+    assert_eq!(
+        written(text),
+        ["../y", "../z", "../w"],
+        "a folder filtered for QML or JavaScript counted, or one whose filter may \
+         take Nix's did not"
     );
 }

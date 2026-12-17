@@ -93,12 +93,27 @@ long it had run so and, where the kernel says, that its program
 had used no processor or was working still, and this word alone
 says `weight`, what hangs
 on the session as the node read it then, so a reader weighs it and
-guesses nothing: `started`, how many living sessions the node's book
-of starts says it started; `orchestrates`, how many living sessions
-name it as their orchestrator; `quest`, its quest's priority, such
+guesses nothing: `started`, how many sessions the node's book of
+starts says it started; `orchestrates`, how many sessions name it
+as their orchestrator; `quest`, its quest's priority, such
 as `driving`, where the node's index of quests holds that quest;
 and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
+A session is counted where it lives, and where it is parked, as
+its node says how it stands, with its hypha standing open: the
+quest it names has a status that is neither `concluded` nor
+`retired`, by the node's index of quests where that holds the
+quest and says one, else by the `questInfo` its own presence last
+said of that quest. A parked session that names no quest, or of
+whose quest neither says a status, is not counted, and none parked
+is told of the judgement, which would wake it. Nothing says
+whether an open hypha has anything undelivered, so one that rests
+unsealed is counted too. A word that only parked sessions gave a
+count is weighed again at each look the node makes: once no
+session hangs on its session any more, living or parked, it is
+said again with both counts 0 and no `first`, and stays so until
+the session is judged anew. Any other word keeps the weight it
+was said with.
 The judgement says and ends nothing: the session's presence stands
 as it did. Apart from it, the node asks the regrow of a session it
 judged so (`"Regrow"`, in The Socket) of itself, once a judgement:
@@ -202,11 +217,11 @@ was refused is on a record only where something else made one. A refusal
 a build from before the word kept is dated too, by the writing of the
 file that keeps it, and a state folder copied without its files' times
 dates each by the copy. Only a file a refusal is read from is dated, so
-the record says `refused` of no machine `mycelium health` could say no
-why of. It is each node's own count: two nodes may say different numbers
-of one machine, each right of what it keeps; no link carries it, and
-this machine's own record says none. A node from before the word says
-none either, and a reader that finds no `link` on another machine's
+the record says `refused` only of a machine `mycelium health` has a why
+to say of. It is each node's own count: two nodes may say different
+numbers of one machine, each right of what it keeps; no link carries it,
+and this machine's own record says none. A node from before the word
+says none either, and a reader that finds no `link` on another machine's
 record is on such a node: it knows nothing of that link by this record.
 No change of `link` tells a watch by itself, not a refusal kept, a link
 admitted, a drop marked, nor the count falling by the clock as a drop
@@ -2130,8 +2145,10 @@ JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
 `road` (`entries` for this one, `carry` for a session carried off
 the machine: Carrying a Quest; `typed-line` for a message that
-bears a line the person typed: The Socket), the `session` by its
-id and the `answer`, `may-leave` or why its words stayed:
+bears a line the person typed, and `run` for a run sent on to
+another machine, which names an empty `session` where no session
+is proved to ask it: The Socket), the `session` by its id and the
+`answer`, `may-leave` or why its words stayed:
 `no-quest`, `no-store`, `not-shown` or `kept-home`, and of the
 road `entries` `another-realm` or `kept-home` alone. A line of the
 road `typed-line` says the `message` too, by its id, is kept for

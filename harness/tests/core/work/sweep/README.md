@@ -27,5 +27,7 @@ pi's git wouldn't run in, as the log's line says them, is in
 a paced runner puts aside whole and takes, and the ones it keeps all
 the same, are in `sweep-put-aside.test.ts`. A tree whose holder's
 record names no pid namespace, kept and counted by a sweep outside the
-machine's first, is in `sweep-untold-holder.test.ts`. What they stand on is in
+machine's first, is in `sweep-untold-holder.test.ts`. A tree whose
+record names no holder at all, which the idle rules judge all the
+same, is in `sweep-no-holder.test.ts`. What they stand on is in
 `../support/`.
