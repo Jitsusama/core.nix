@@ -92,17 +92,21 @@ pub enum Rooted {
     Unsaid,
 }
 
-/// A handle on `path` taken without following a link or opening it to
-/// read, and the kind of thing it is on: None for a path that is a link
-/// or passes through one, which the kernel shows by saying the handle's
-/// real path, another than `path`.
-fn held_unlinked(path: &Path) -> io::Result<Option<(rustix::fd::OwnedFd, rustix::fs::FileType)>> {
-    use rustix::fs::{FileType, Mode, OFlags};
+/// A handle on `path` taken without opening it to read, and its kind:
+/// None for a link and for a path through one, at which the kernel
+/// stops with nothing beyond it asked after, or one named otherwise.
+pub fn held_unlinked(
+    path: &Path,
+) -> io::Result<Option<(rustix::fd::OwnedFd, rustix::fs::FileType)>> {
+    use rustix::fs::{CWD, FileType, Mode, OFlags, ResolveFlags};
     let flags = OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-    let held = rustix::fs::open(path, flags, Mode::empty())?;
+    let no_link = ResolveFlags::NO_SYMLINKS;
+    let held = match rustix::fs::openat2(CWD, path, flags, Mode::empty(), no_link) {
+        Err(rustix::io::Errno::LOOP) => return Ok(None),
+        held => held?,
+    };
     let resolved = std::fs::read_link(format!("/proc/self/fd/{}", held.as_raw_fd()))?;
     let kind = FileType::from_raw_mode(rustix::fs::fstat(&held)?.st_mode);
-    // Compared part by part, so a closing slash is no difference.
     let linked = kind == FileType::Symlink || !resolved.components().eq(path.components());
     Ok((!linked).then_some((held, kind)))
 }
@@ -244,20 +248,23 @@ pub fn placed(path: &Path) -> io::Result<Option<u64>> {
     pool_of_held(&held, path, true).map(Some)
 }
 
-/// Whether `root`, a path on no disk or a link, lies on Btrfs, the one
-/// kind of disk a count reads: by the nearest folder above it that is
-/// there and reached through no link. Where a link leads is its
-/// owner's to say, as where a folder above a root is aimed is, and a
-/// count follows neither, so a root lies where the machine declared
-/// it and not where either leads. True where no folder above answers,
-/// or the one that does won't say its kind: a guard that can look at
-/// nothing takes each root as lost, so its night isn't a silent one.
+/// Whether `root`, a path on no disk or a link, lies where a count
+/// reads: on a Btrfs disk whose trees are in reach, which is `sysfs`
+/// being there, and on a disk of another kind where the night `walks`
+/// one, by the nearest folder above it that is there and reached
+/// through no link. Where a link leads is its owner's to say, as where
+/// a folder above a root is aimed is, and a count follows neither, so
+/// a root lies where the machine declared it and not where either
+/// leads. True where no folder above answers, or the one that does
+/// won't say its kind: a guard that can look at nothing takes each
+/// root as lost, so its night isn't a silent one.
 #[must_use]
-pub fn lies_on_btrfs(root: &Path) -> bool {
+pub fn lies_where_counted(root: &Path, sysfs: &Path, walks: bool) -> bool {
     let Some(held) = nearest_unlinked(root) else {
         return true;
     };
-    rustix::fs::fstatfs(&held).map_or(true, |stats| is_btrfs(&stats))
+    let reads = |btrfs| if btrfs { sysfs.exists() } else { walks };
+    rustix::fs::fstatfs(&held).map_or(true, |stats| reads(is_btrfs(&stats)))
 }
 
 /// The nearest folder above `root`, or `root` itself, that is there

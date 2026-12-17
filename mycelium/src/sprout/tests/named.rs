@@ -11,10 +11,10 @@ const MANIFEST: &str = "/home/kestrel/basin/trees/root/src/.meta/manifest.json";
 /// Four zones, two of them wrens and two of them harbours,
 /// for a name to be near.
 const WRENS_AND_HARBOURS: [&str; 4] = [
-    "//areas/kit/wren",
-    "//areas/tools/wren",
-    "//system/port/harbour",
-    "//system/port/harbours",
+    "//banks/kit/wren",
+    "//banks/tools/wren",
+    "//shoals/port/harbour",
+    "//shoals/port/harbours",
 ];
 
 /// A manifest naming `zones`, each saying nothing of itself.
@@ -94,17 +94,17 @@ fn a_zones_path_no_one_checkout_of_zones_has_names_no_place() {
     )
     .holding(
         "/home/kestrel/src/skiff/.meta/manifest.json",
-        &manifest(&["//system/reef"]),
+        &manifest(&["//shoals/reef"]),
     )
     .holding(
         "/home/kestrel/src/tern/.meta/manifest.json",
-        &manifest(&["//areas/reef"]),
+        &manifest(&["//banks/reef"]),
     );
-    let short = basin(&["//areas/nesting/osprey/api"], &[]);
+    let short = basin(&["//banks/nesting/osprey/api"], &[]);
     for (disk, place, why) in [
         (&plain, "//docs", "its checkout names no zone"),
         (&two, "//docs", "two checkouts naming zones have it"),
-        (&short, "//areas/nesting/ospr", "no zone lies under it"),
+        (&short, "//banks/nesting/ospr", "no zone lies under it"),
     ] {
         let refused = into(disk, place).err().map(|refused| refused.code);
         assert_eq!(
@@ -126,7 +126,7 @@ fn a_name_past_the_bound_from_every_place_is_told_no_place() {
         ("//gone/our", "three letters, which harbour holds"),
         ("//gone/wr", "two edits from wren, a name of four letters"),
         ("//gone/wxyn", "two edits from wren, both of four letters"),
-        ("//system/port/herbuor", "three edits from harbour"),
+        ("//shoals/port/herbuor", "three edits from harbour"),
         ("//gone/far", "near nothing"),
     ] {
         let (_, nearest) = refused(&disk, place);
@@ -147,14 +147,14 @@ fn a_name_past_the_bound_from_every_place_is_told_no_place() {
 #[test]
 fn a_zones_path_that_holds_zones_begins_there_as_a_zone_does() {
     let zones = [
-        "//areas/nesting/osprey/api",
-        "//areas/nesting/osprey/cli",
-        "//areas/tools/osprey",
+        "//banks/nesting/osprey/api",
+        "//banks/nesting/osprey/cli",
+        "//banks/tools/osprey",
     ];
-    let place = "//areas/nesting/osprey";
-    let within = Path::new("areas/nesting/osprey");
+    let place = "//banks/nesting/osprey";
+    let within = Path::new("banks/nesting/osprey");
 
-    let began = begun(&basin(&zones, &["areas/nesting/osprey"]), place);
+    let began = begun(&basin(&zones, &["banks/nesting/osprey"]), place);
     assert_eq!(
         began.folder,
         Path::new(BASIN).join(within),
@@ -179,7 +179,7 @@ fn a_zones_path_that_holds_zones_begins_there_as_a_zone_does() {
     );
     let told = began.note.unwrap_or_default();
     assert!(
-        told.contains("//areas/nesting/osprey, which isn't checked out in"),
+        told.contains("//banks/nesting/osprey, which isn't checked out in"),
         "and its session is told why it begins at the top: {told}"
     );
 }
@@ -190,10 +190,10 @@ fn a_zones_path_that_holds_zones_begins_there_as_a_zone_does() {
 // place that happens to end as it does.
 #[test]
 fn a_zones_path_standing_in_the_one_checkout_naming_zones_begins_in_that_folder() {
-    let disk = basin(&["//areas/tools/wren"], &["docs", "system/tools/wren"]);
+    let disk = basin(&["//banks/tools/wren"], &["docs", "shoals/tools/wren"]);
     for (place, stands) in [
         ("//docs", "docs"),
-        ("//system/tools/wren", "system/tools/wren"),
+        ("//shoals/tools/wren", "shoals/tools/wren"),
     ] {
         let began = begun(&disk, place);
         assert_eq!(
@@ -218,22 +218,22 @@ fn a_zones_path_standing_in_the_one_checkout_naming_zones_begins_in_that_folder(
 fn a_name_no_place_ends_as_is_told_those_whose_last_step_holds_it_or_is_held() {
     let disk = basin(&WRENS_AND_HARBOURS, &[]);
     for (place, near) in [
-        ("//system/port/oldharbour", vec!["//system/port/harbour"]),
-        ("OldHarbour", vec!["//system/port/harbour"]),
-        ("//gone/harb", vec!["//system/port/harbour"]),
-        ("//gone/harbours-kit", vec!["//system/port/harbours"]),
-        ("//areas/tools/wrens", vec!["//areas/tools/wren"]),
+        ("//shoals/port/oldharbour", vec!["//shoals/port/harbour"]),
+        ("OldHarbour", vec!["//shoals/port/harbour"]),
+        ("//gone/harb", vec!["//shoals/port/harbour"]),
+        ("//gone/harbours-kit", vec!["//shoals/port/harbours"]),
+        ("//banks/tools/wrens", vec!["//banks/tools/wren"]),
         (
             "//gone/wrens",
-            vec!["//areas/kit/wren", "//areas/tools/wren"],
+            vec!["//banks/kit/wren", "//banks/tools/wren"],
         ),
         (
             "//gone/Wren",
-            vec!["//areas/kit/wren", "//areas/tools/wren"],
+            vec!["//banks/kit/wren", "//banks/tools/wren"],
         ),
         (
             "//gone/wren-kit",
-            vec!["//areas/kit/wren", "//areas/tools/wren"],
+            vec!["//banks/kit/wren", "//banks/tools/wren"],
         ),
     ] {
         let (_, nearest) = refused(&disk, place);
@@ -253,12 +253,12 @@ fn a_name_no_place_ends_as_is_told_those_whose_last_step_holds_it_or_is_held() {
 fn a_name_an_edit_or_two_from_a_places_last_step_is_told_that_place() {
     let disk = basin(&WRENS_AND_HARBOURS, &[]);
     for (place, near) in [
-        ("//system/port/habrour", vec!["//system/port/harbour"]),
-        ("//system/port/harboor", vec!["//system/port/harbour"]),
-        ("//gone/wre", vec!["//areas/kit/wren", "//areas/tools/wren"]),
+        ("//shoals/port/habrour", vec!["//shoals/port/harbour"]),
+        ("//shoals/port/harboor", vec!["//shoals/port/harbour"]),
+        ("//gone/wre", vec!["//banks/kit/wren", "//banks/tools/wren"]),
         (
             "//gone/harbourz",
-            vec!["//system/port/harbour", "//system/port/harbours"],
+            vec!["//shoals/port/harbour", "//shoals/port/harbours"],
         ),
     ] {
         let (_, nearest) = refused(&disk, place);
@@ -267,10 +267,10 @@ fn a_name_an_edit_or_two_from_a_places_last_step_is_told_that_place() {
             "{place} is told the places the fewest edits from its last step"
         );
     }
-    let (_, nearest) = refused(&basin(&["//areas/kit/heron"], &[]), "//gone/herno");
+    let (_, nearest) = refused(&basin(&["//banks/kit/heron"], &[]), "//gone/herno");
     assert_eq!(
         nearest,
-        ["//areas/kit/heron"],
+        ["//banks/kit/heron"],
         "five letters are not short, so a name two edits from heron is told it"
     );
 }
@@ -286,19 +286,19 @@ fn a_refusal_of_a_name_that_names_no_place_ends_on_names_and_never_on_a_command(
             "no checkout or zone here is named //gone/far, and none here is named near it",
         ),
         (
-            "//system/port/oldharbour",
-            "no checkout or zone here is named //system/port/oldharbour: the nearest is \
-             //system/port/harbour",
+            "//shoals/port/oldharbour",
+            "no checkout or zone here is named //shoals/port/oldharbour: the nearest is \
+             //shoals/port/harbour",
         ),
         (
             "//gone/wrens",
             "no checkout or zone here is named //gone/wrens; the nearest are \
-             //areas/kit/wren, //areas/tools/wren, so say which",
+             //banks/kit/wren, //banks/tools/wren, so say which",
         ),
         (
             "//gone/wren",
             "no checkout or zone here is named //gone/wren, and several end as it does, so \
-             say which: //areas/kit/wren, //areas/tools/wren",
+             say which: //banks/kit/wren, //banks/tools/wren",
         ),
     ] {
         let (why, _) = refused(&disk, place);
@@ -322,7 +322,7 @@ fn a_name_several_places_share_lists_them_beside_its_words() {
     );
     assert_eq!(
         refused.nearest,
-        ["//areas/reef", "//system/reef"],
+        ["//banks/reef", "//shoals/reef"],
         "each place it names is listed, by its whole name"
     );
 }

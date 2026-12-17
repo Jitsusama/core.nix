@@ -7,14 +7,19 @@
 //! now; then what another stopped ([`to_start`]), a machine whose
 //! record reads stopped on its provider's word for twenty minutes
 //! or more, so a node that stopped nothing, or that forgot what it
-//! stopped, starts a machine too.
+//! stopped, starts a machine too. Neither is started while it is
+//! cordoned outright ([`set_aside`]): a hand that sets a machine
+//! aside and stops it says so, and it would come up taking none.
 //!
-//! A start is one of the node's askings ([`Acting`]): one at a time
-//! with those to stop, and none of a machine inside twenty minutes
-//! of its last, so a machine just stopped isn't started and one
-//! just started isn't stopped. After a start that ended well none
-//! more begins for [`SETTLES_WITHIN`], so the machine started is
-//! weighed by the watch before another is asked for.
+//! A start a look begins is one of the node's askings ([`Acting`]):
+//! one at a time with those to stop, and none of a machine inside
+//! twenty minutes of its last, so one just started isn't stopped.
+//! After such a start that ended well none more begins for
+//! [`SETTLES_WITHIN`], so the machine started is weighed by the
+//! watch before another is asked for. A look's start is the slow
+//! road, taken once the watch holds one more: the starts a reading
+//! between two looks begins come first ([`super::needs`]), and a
+//! look begins none while one of those is out.
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -27,14 +32,18 @@ use rustix::fs::{Mode, OFlags};
 use serde::Serialize;
 use tokio::time::Instant;
 
-use super::super::demand::names_a_machine;
+use super::super::demand::{UNREAD, names_a_machine};
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
+use super::needs::{Asks, Need};
+use super::timed::{self, Timed};
 use super::{Line, keep_as};
 use crate::balance::Act;
+use crate::declared::Effect;
 use crate::facts::{self, Readiness};
 use crate::made::{self, Made};
+use crate::placement::CORDONED;
 use crate::store::Store;
 
 /// The file, in the folder a node's looks are kept in, of the
@@ -187,26 +196,64 @@ pub(super) enum By {
 /// stopped itself, `kept`, as its file holds them. So no machine is
 /// started inside twenty minutes of its stop, whoever stopped it.
 /// One that reads stopped and runs still, its link at rest or
-/// holding the node off, is none to start.
+/// holding the node off, is none to start, nor is one of either
+/// kind that is cordoned outright ([`set_aside`]). And none is
+/// while the node's taints file was never read ([`UNREAD`]): it
+/// can't tell which machines a line of it sets aside, and one
+/// started would be kept from work as every machine is, which is
+/// why none is made then either.
 pub(super) fn to_start(
     may: &May,
     others: &[facts::Machine],
     kept: &[String],
     now: Timestamp,
 ) -> Vec<String> {
+    if others.iter().any(|one| never(one, UNREAD)) {
+        return Vec::new();
+    }
     let long = i64::try_from(ASKED_AGAIN_AFTER.as_secs()).unwrap_or(i64::MAX);
+    let aside: Vec<&str> = (others.iter().filter(|one| set_aside(one)))
+        .map(|one| one.name.as_str())
+        .collect();
     let mut elsewhere: Vec<(i64, &str)> = (others.iter())
         .filter(|one| one.state == Readiness::Stopped && may.contains_key(&one.name))
-        .filter(|one| !kept.contains(&one.name))
+        .filter(|one| !kept.contains(&one.name) && !aside.contains(&one.name.as_str()))
         .filter_map(|one| Some((one.stopped.as_ref()?, one.name.as_str())))
         .filter(|(said, _)| !said.runs_still())
         .filter(|(said, _)| now.as_second().saturating_sub(said.since) >= long)
         .map(|(said, name)| (said.since, name))
         .collect();
     elsewhere.sort_unstable();
+    let own = kept.iter().filter(|one| !aside.contains(&one.as_str()));
     (elsewhere.into_iter().map(|(_, name)| name.to_owned()))
-        .chain(kept.iter().cloned())
+        .chain(own.cloned())
         .collect()
+}
+
+/// Whether `machine`, as the node holds it, is cordoned outright:
+/// the mark [`CORDONED`] on it says never ([`Effect::Never`]), as
+/// a hand lays it to set a machine aside, where the node's own
+/// cordon only prefers not. It reads so by the last record the
+/// machine said, which stands while it is stopped and lifts only
+/// once a person starts the machine and it says itself without
+/// the mark; by its maker's marks, for as long as the make stands;
+/// or by a line of the node's taints file, which a person takes
+/// out again while the machine is stopped, and which bars only a
+/// machine whose record declares anything at all. No other key
+/// that says never bars a machine: the node lays `world` so on
+/// each machine its ways mark as reaching it, and work that names
+/// that lands there all the same.
+fn set_aside(machine: &facts::Machine) -> bool {
+    never(machine, CORDONED)
+}
+
+/// Whether `machine`, as the node holds it, carries a taint of
+/// `key` that says never.
+fn never(machine: &facts::Machine, key: &str) -> bool {
+    let says = |its: &crate::declared::Declared| {
+        (its.taints.iter()).any(|one| one.key == key && one.effect == Effect::Never)
+    };
+    machine.declared.as_ref().is_some_and(says)
 }
 
 /// When an armed node's last start ended well, in memory alone.
@@ -230,8 +277,12 @@ impl Started {
 /// What an armed node keeps of its starts between its looks.
 #[derive(Debug, Default)]
 pub(super) struct Starting {
-    /// When its last start ended well.
+    /// When its last start by a look ended well.
     pub(super) started: Started,
+    /// How many readings between its looks said one more together.
+    pub(super) need: Need,
+    /// The starts it asked at need that are out.
+    pub(super) asks: Asks,
     /// Why the file of machines it stopped wasn't read, as its log
     /// was last told, so it is told once as that changes.
     unread: Option<String>,
@@ -297,6 +348,19 @@ impl Begun {
             ),
         }
     }
+
+    /// What the node's log is told of `machine`'s asking where a
+    /// reading between two looks began it.
+    pub(super) fn said_at_need(&self, machine: &str) -> String {
+        match self {
+            Self::Started => format!(
+                "started {machine} at need: its readings said one more machine was needed, \
+                 the machine was stopped, root armed the node for it, and its provider \
+                 started it"
+            ),
+            Self::NotOurs(_) | Self::Refused(_) => self.said(machine),
+        }
+    }
 }
 
 /// Keeps `machine` in the file in `folder` as one this node stopped
@@ -338,39 +402,15 @@ impl<S: Store> Shared<S> {
             return;
         }
         let now = Instant::now();
-        if !starting.started.settled(now) {
+        if !starting.started.settled(now) || starting.asks.out(now, |_| false) > 0 {
             return;
         }
-        let within = folder.to_owned();
-        let read = tokio::task::spawn_blocking(move || stopped(&within))
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(|read| read.map_err(|error| error.to_string()));
-        if let Some(said) = starting.read(&read) {
-            said!("{said}");
-        }
-        let Ok(names) = read else {
-            return;
-        };
         let said_at = Timestamp::now();
         let others = self.others();
-        let up: Vec<String> = (names.iter())
-            .filter(|name| {
-                (others.iter()).any(|one| one.name == **name && acts::said_now(one, said_at))
-            })
-            .cloned()
-            .collect();
-        if !up.is_empty() {
-            let (within, gone) = (folder.to_owned(), up.clone());
-            let forgot = tokio::task::spawn_blocking(move || forget_stopped(&within, &gone));
-            if matches!(forgot.await, Ok(Ok(true))) {
-                said!(
-                    "keeps {} as stopped no longer: each says itself now, started by \
-                     another",
-                    up.join(", ")
-                );
-            }
-        }
+        let heard = (others.as_slice(), said_at);
+        let Some((names, up)) = self.stopped_and_up(starting, folder, heard).await else {
+            return;
+        };
         let begins = |one: &str| asking.begin(one, now);
         let all = to_start(may, &others, &names, said_at);
         let Some(machine) = due_start(line, may, &all, &up, begins) else {
@@ -389,6 +429,46 @@ impl<S: Store> Shared<S> {
         let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
         let held = (asking.clone(), starting.started.clone());
         tokio::spawn((self.clone()).asks_start(asked, held, folder.to_owned()));
+    }
+
+    /// The machines this node keeps as stopped, as the file in
+    /// `folder` names them, and those of them that say themselves
+    /// as of `said_at` among `others`: each of those was started by
+    /// another and is kept as stopped no longer. None where the
+    /// file can't be read, of which the node's log is told once.
+    pub(super) async fn stopped_and_up(
+        &self,
+        starting: &mut Starting,
+        folder: &Path,
+        (others, said_at): (&[facts::Machine], Timestamp),
+    ) -> Option<(Vec<String>, Vec<String>)> {
+        let within = folder.to_owned();
+        let read = tokio::task::spawn_blocking(move || stopped(&within))
+            .await
+            .map_err(|error| error.to_string())
+            .and_then(|read| read.map_err(|error| error.to_string()));
+        if let Some(said) = starting.read(&read) {
+            said!("{said}");
+        }
+        let names = read.ok()?;
+        let up: Vec<String> = (names.iter())
+            .filter(|name| {
+                (others.iter()).any(|one| one.name == **name && acts::said_now(one, said_at))
+            })
+            .cloned()
+            .collect();
+        if !up.is_empty() {
+            let (within, gone) = (folder.to_owned(), up.clone());
+            let forgot = tokio::task::spawn_blocking(move || forget_stopped(&within, &gone));
+            if matches!(forgot.await, Ok(Ok(true))) {
+                said!(
+                    "keeps {} as stopped no longer: each says itself now, started by \
+                     another",
+                    up.join(", ")
+                );
+            }
+        }
+        Some((names, up))
     }
 
     /// How `machine` is started again, or why it isn't this node's
@@ -500,17 +580,73 @@ impl<S: Store> Shared<S> {
     /// end told the node's log and kept as a line of the day's file
     /// in `folder`, laid in `asking` so the next may begin, and,
     /// where it ended well, kept in `started` and the machine kept
-    /// as stopped no longer.
+    /// as stopped no longer. How long it took is a line of the
+    /// node's timings: kept here where its provider refused, and by
+    /// a watch of the machine begun here where its provider started
+    /// it ([`Self::times_start`]).
     pub(super) async fn asks_start(
         self,
-        (machine, outside, by): (String, Option<Outside>, By),
+        asked: (String, Option<Outside>, By),
         (asking, started): (Acting, Started),
         folder: PathBuf,
     ) {
+        let machine = asked.0.clone();
+        let (began, now) = self.start_kept(asked, Begun::said, folder).await;
+        asking.end(&machine, now);
+        if began {
+            started.at(now);
+        }
+    }
+
+    /// One asking to start `machine`, begun by a reading between
+    /// two looks: made and kept as a look's is, and laid in `asks`
+    /// as it ends, out until its machine is weighed where it ended
+    /// well.
+    pub(super) async fn asks_start_at_need(
+        self,
+        asked: (String, Option<Outside>, By),
+        asks: Asks,
+        folder: PathBuf,
+    ) {
+        let machine = asked.0.clone();
+        let (began, now) = self.start_kept(asked, Begun::said_at_need, folder).await;
+        asks.end(&machine, now, began);
+    }
+
+    /// Asks a start of `machine` and keeps how it ended: its end
+    /// told the node's log as `said` words it and kept as a line of
+    /// the day's file in `folder`, and, where it ended well, the
+    /// machine kept as stopped no longer and its filling begun
+    /// ([`Self::fills_started`]). How long it took is a line of the
+    /// node's timings: kept here where its provider refused, and by
+    /// a watch of the machine begun here where its provider started
+    /// it ([`Self::times_start`]). Answers whether it ended well,
+    /// and when its provider answered.
+    async fn start_kept(
+        &self,
+        (machine, outside, by): (String, Option<Outside>, By),
+        said: fn(&Begun, &str) -> String,
+        folder: PathBuf,
+    ) -> (bool, Instant) {
+        let mut timed = Timed::asked(self.held_of(&machine).as_ref(), Instant::now());
+        let since = Timestamp::now().as_millisecond();
         let ended = self.starts(&machine, outside.as_ref(), by).await;
         let now = Instant::now();
-        asking.end(&machine, now);
-        said!("{}", ended.said(&machine));
+        said!("{}", said(&ended, &machine));
+        match &ended {
+            Begun::Started => {
+                timed.provider(now);
+                let watch = (self.clone()).times_start(machine.clone(), timed, timed::HEARD_EVERY);
+                tokio::spawn(watch);
+            }
+            Begun::Refused(_) => {
+                timed.provider(now);
+                let at = Timestamp::now();
+                let line = timed.record((&machine, &self.machine), Some(timed::PROVIDER), at);
+                self.keeps_timed(line).await;
+            }
+            Begun::NotOurs(_) => {}
+        }
         let at = Timestamp::now().to_string();
         let line = serde_json::json!({
             "at": at,
@@ -520,6 +656,10 @@ impl<S: Store> Shared<S> {
             "ended": ended,
         });
         let began = ended == Begun::Started;
+        if began {
+            let fills = (self.clone()).fills_started(machine.clone(), since, folder.clone());
+            tokio::spawn(fills);
+        }
         let kept = tokio::task::spawn_blocking(move || {
             let forgot = if began {
                 forget_stopped(&folder, &[machine]).map(|_| ())
@@ -529,9 +669,6 @@ impl<S: Store> Shared<S> {
             (keep_as(&folder, &at, &line), forgot)
         })
         .await;
-        if began {
-            started.at(now);
-        }
         match kept {
             Ok((Ok(true), Ok(()))) => {}
             Ok((Ok(false), _)) => {
@@ -542,5 +679,6 @@ impl<S: Store> Shared<S> {
             }
             Err(error) => said!("how its asking to start a machine ended isn't kept: {error}"),
         }
+        (began, now)
     }
 }

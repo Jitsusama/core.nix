@@ -5,8 +5,9 @@
 //! and the checks a merge waits for run these files beside those tests
 //! (nix/checks.nix), where the library's own tests are left for main.
 //!
-//! The cases go by subject, a module each (README.md names them), and
-//! the helpers more than one module reads stand here.
+//! The cases go by subject, a module each, which says its subject in
+//! its opening comment, and the helpers more than one module reads
+//! stand here.
 
 use std::path::{Path, PathBuf};
 
@@ -18,6 +19,7 @@ mod holds;
 mod leaves;
 mod links;
 mod modes;
+mod notes;
 mod old;
 mod opens;
 mod reads;

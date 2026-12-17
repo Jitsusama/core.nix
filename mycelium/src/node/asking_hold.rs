@@ -641,6 +641,7 @@ pub(super) fn said_asking(
         words: crate::sprout::seed_hash(command),
         surface: asking.and_then(|read| read.surface.clone()),
         asking_session: session.map(|(id, _)| id.clone()),
+        gives: None,
         asker,
     }
     .fit()
@@ -679,7 +680,9 @@ fn handed_hash(command: &[String]) -> Option<String> {
 /// its command hands its session nothing this node hashes. The
 /// node that counted the start proved which of its sessions asked,
 /// and this one goes by its word: worth what that machine's node
-/// is, and never a proof here. How the asking hold stood and which
+/// is, and never a proof here, so the node holds it to the sessions
+/// it lists before it keeps it ([`Shared::listed_as_asking`]). How
+/// the asking hold stood and which
 /// surface asked are told to the session a start begins, so of a
 /// relay that is no maker's neither is kept; and a line keeps none
 /// that says no session ([`Asked::kept_by_its_counter`]).
@@ -700,6 +703,7 @@ pub(super) fn relayed_asking(
         words: handed_hash(&asked.command),
         surface: None,
         asking_session: said.and_then(|said| said.asking_session.clone()),
+        gives: None,
         asker: None,
     }
     .fit()
@@ -710,7 +714,8 @@ impl<S: Store> Shared<S> {
     /// whatever the ask itself said: a sprout this node itself asks
     /// as [`Self::sprout_asked`] says it, any other start asked
     /// here as [`said_asking`] does, and one a machine beside
-    /// relayed as [`relayed_asking`] does.
+    /// relayed as [`relayed_asking`] does, where this node lists
+    /// the session that names ([`Self::listed_as_asking`]).
     pub(super) fn says_asked(
         &self,
         asked: &mut Start,
@@ -719,10 +724,43 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) {
         let said = asked.asked.take();
-        let afar = relayed_asking(said.as_ref(), asked, at, relayed);
+        let afar = relayed_asking(said.as_ref(), asked, at, relayed)
+            .filter(|afar| self.listed_as_asking(afar, relayed));
         let sprouted = self.sprout_asked(said, who, at);
         let asking = self.sprout_asking.as_deref();
         let here = || said_asking(who, at, &asked.command, relayed, asking);
         asked.asked = sprouted.or_else(here).or(afar);
+    }
+
+    /// Whether this node lists the session `afar` names as asking a
+    /// start the machine `relayed` names relayed here: one on that
+    /// machine, by that id, answering to the cell `afar` says asked.
+    /// The session the start begins is told that cell asked it, so
+    /// the relaying node's word for which of its sessions asked is
+    /// kept only of a session that machine's own link has shown this
+    /// node, and one nothing lists so keeps nothing of who asked,
+    /// said once in the log; the start begins all the same. Holds
+    /// of what names no session, which no line keeps.
+    fn listed_as_asking(&self, afar: &Asked, relayed: Option<(&str, bool)>) -> bool {
+        let (Some(asker), Some((from, _)), Maker::Cell(cell)) =
+            (afar.asking_session.as_deref(), relayed, &afar.by)
+        else {
+            return true;
+        };
+        let asks = |one: &crate::record::Session| {
+            one.machine == from && one.id == asker && one.address == *cell
+        };
+        let listed = self.lock().state.each_session().any(asks);
+        if !listed {
+            // Quoted, since the relaying node names them.
+            let line = format!(
+                "who a start relayed from {from:?} names as asking it isn't kept: this node \
+                 lists no session {asker:?} there answering to {cell:?}"
+            );
+            if self.untold.first(&line) {
+                said!("{line}");
+            }
+        }
+        listed
     }
 }

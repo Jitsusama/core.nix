@@ -751,11 +751,14 @@ impl Guard {
         // The state's disk is noted where the guard watches it,
         // for what a step says of a write into it as it goes out
         // behind the heartbeat's thread, and of what it asks
-        // behind that thread's own write there.
-        if let Some(watched) = self.watched.get(&on) {
-            let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
-            beaten.lay.lies_on(state, &watched.path);
-        }
+        // behind that thread's own write there. Found on a disk
+        // the guard watches nowhere, it is noted on none: left as
+        // noted, a state since mounted over was said on the disk
+        // it had left.
+        let disk = self.watched.get(&on).map(|watched| watched.path.as_path());
+        let mut beaten = self.beaten.lock().unwrap_or_else(PoisonError::into_inner);
+        beaten.lay.lies_on(state, disk);
+        drop(beaten);
         if on != self.lies(path).ok()? {
             return None;
         }

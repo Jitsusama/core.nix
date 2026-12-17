@@ -40,7 +40,10 @@
  * extensions/mesh-workflow/ordered-carry.ts). A carry mycelium's node
  * chose itself, to ease a machine whose kernel says it is stalling, comes
  * the same way with `node@<machine>` as `by` and `from`, kept as written,
- * so it reads as that node's, never an orchestrator's. Two acts are
+ * so it reads as that node's, never an orchestrator's. Either may name
+ * a time it stands until (`"standsUntil"`), and is taken back by
+ * `{"act": "ordered-carry-withdrawn", "to", "by"}`, read as `ordered`
+ * too (extensions/mesh-workflow/peer/order-stands.ts). Two acts are
  * taken from the machine: an `answer` in words to a want that is a
  * secret ask sent home (`secret-ask@…`), since how such an ask ended
  * is the home node's to say (one naming the person or nobody is not
@@ -170,6 +173,13 @@ export const RESUMED_TEXT =
 
 /** What follows the asker in the words a session is given for a steer from outside its window. */
 export const ASKING_FROM_OUTSIDE = " is asking from outside this window";
+
+/**
+ * What follows {@link ASKING_FROM_OUTSIDE} or {@link ANSWERED_A_LOOK}
+ * in the words a session is given for a steer a page said, which
+ * whatever reads who is behind a session knows it by (steer-whose.ts).
+ */
+export const FROM_A_PAGE = ", from a page";
 
 /** What follows the asker in the words a session is given for an answer to a look. */
 export const ANSWERED_A_LOOK =
@@ -325,6 +335,13 @@ export interface Steer {
 	 * vouched for it. Its `from` is then `FROM_UNVOUCHED`.
 	 */
 	readonly unvouched?: string;
+	/**
+	 * Whether a page said it: its node vouched that surface, or, read
+	 * by its name, its own file says so (steer-vouch.ts). Its words
+	 * are the person's to the session, and nothing is done in their
+	 * name on them alone.
+	 */
+	readonly page?: true;
 	/** The file it came in, for what is said about it on screen. */
 	readonly file: string;
 }
@@ -648,9 +665,9 @@ export async function takenSteers(
 			),
 		),
 	);
-	held.forEach(({ name, taking, steer }, at) => {
+	held.forEach(({ name, raw, taking, steer }, at) => {
 		const vouching = judged[at] ?? { kind: "unreached" };
-		settle(inbox, name, taking, steerJudged(steer, vouching), taken);
+		settle(inbox, name, taking, steerJudged(steer, vouching, raw), taken);
 	});
 	return { ...taken, steers: inWrittenOrder(taken.steers) };
 }

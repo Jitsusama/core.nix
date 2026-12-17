@@ -278,7 +278,8 @@ impl Out {
     /// pacer's second beat has named
     /// too: that line says no beat measures the disk, and nothing
     /// of a step held beside it. A writer's open file is under no
-    /// disk by its name and is noted on none, so every writer's
+    /// disk by its name, whatever a watch noted of that name, so
+    /// every writer's
     /// file asked while this is out shares a plain line and a
     /// warning, each naming the first asked then: the last word
     /// may name a file that answered, or another writer's.
@@ -305,7 +306,7 @@ impl Out {
             Some(_) if self.path == path => format!("{asked} itself"),
             Some(disk) if disk == self.path => format!("{asked} on it"),
             Some(disk) if disk == path => format!("{asked}, the disk it lies on"),
-            Some(_) => format!("{asked} on its disk"),
+            Some(_) => format!("{asked} on the same disk"),
         };
         let told = |&(asked, of_it, warned): &(Asking, bool, bool)| {
             (warned && !warns) || (asked == asking && warned == warns && (of_it || !onto))

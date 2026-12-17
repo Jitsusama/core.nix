@@ -1,0 +1,7 @@
+{
+	"name": "STAND_DOWN_MS",
+	"where": "lib/internal/cache/neighbours.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long a session stops warming its parked neighbours after one of its warms wrote the whole prompt to the cache again, and how long such a miss counts toward standing every session of its budget down, which three do. A miss costs about three dollars where a good warm costs cents, and may mean the sessions' keys read no common cache, so nothing more is sent for the life of an entry; a miss from a warm that only ran late costs that one session's look-out for the hour."
+}

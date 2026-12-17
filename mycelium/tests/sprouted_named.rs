@@ -49,7 +49,7 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
     ];
     let (ran, said) = worker_sprouts(home.path(), &rows, worker, &named);
     assert!(ran, "below its own hold, each is asked: {said}");
-    let beside = [&["--on", "wren", "--in", "areas/rows"][..], &named].concat();
+    let beside = [&["--on", "wren", "--in", "banks/rows"][..], &named].concat();
     let (ran, said) = worker_sprouts(home.path(), &rows, worker, &beside);
     assert!(ran, "and on a room beside: {said}");
     // The worker socket answers no words to join a lane by, so a join
@@ -112,8 +112,8 @@ fn a_sprout_below_says_what_it_names_besides_to_the_worker_socket() {
 
 // The lead's rule of 11 December 2026 (ce089263): a refusal ends on
 // the call that works from where its asker stands. The worker
-// socket's refusals of a sprout's words and of the folder it names
-// end on `mycelium --realm REALM sprout -- WORDS`, so that call is
+// socket's refusal of a sprout's words past the most ends on
+// `mycelium --realm REALM sprout -- WORDS`, so that call is
 // held by a run: told a worker socket and naming its words alone,
 // after the two dashes that let them open with one, it asks that
 // socket once, for a lane of those words in no folder named, which is
@@ -300,7 +300,7 @@ fn a_zones_path_that_names_none_is_asked_as_the_one_place_that_ends_as_it_does()
     std::fs::create_dir(rows.join(".meta")).expect("the checkout's records");
     std::fs::write(
         rows.join(".meta/manifest.json"),
-        r#"{"//areas/tools/wren": {}}"#,
+        r#"{"//banks/tools/wren": {}}"#,
     )
     .expect("its zones");
     let socket = home.path().join("now.sock");
@@ -309,21 +309,21 @@ fn a_zones_path_that_names_none_is_asked_as_the_one_place_that_ends_as_it_does()
     });
     let started = always(serde_json::json!({"Ok": {"Started": held}}));
     let asked = node_answering(&socket, vec![started]);
-    let named = ["--need=cloud", "--in=//system/tools/wren", "make", "tea"];
+    let named = ["--need=cloud", "--in=//shoals/tools/wren", "make", "tea"];
 
     let ran = sprout_said(home.path(), &socket, &serde_json::json!([]), &named);
 
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "it started: {said}");
     assert!(
-        said.contains("no place is named //system/tools/wren, so it begins in //areas/tools/wren"),
+        said.contains("no place is named //shoals/tools/wren, so it begins in //banks/tools/wren"),
         "its asker is told which place was taken, and for what: {said}"
     );
     let asks = asked.lock().expect("the asks kept");
     let ask: serde_json::Value =
         serde_json::from_str(asks.first().expect("one ask")).expect("an ask is JSON");
     assert_eq!(
-        ask["Sprout"]["folder"], "//areas/tools/wren",
+        ask["Sprout"]["folder"], "//banks/tools/wren",
         "and the node is asked for that place by its own name"
     );
 }
@@ -341,7 +341,7 @@ fn a_zone_not_checked_out_that_a_rule_moves_is_asked_as_its_own_folder() {
     std::fs::create_dir(rows.join(".meta")).expect("the checkout's records");
     std::fs::write(
         rows.join(".meta/manifest.json"),
-        r#"{"//areas/tools/wren": {}}"#,
+        r#"{"//banks/tools/wren": {}}"#,
     )
     .expect("its zones");
     let socket = home.path().join("now.sock");
@@ -352,7 +352,7 @@ fn a_zone_not_checked_out_that_a_rule_moves_is_asked_as_its_own_folder() {
         always(serde_json::json!({"Ok": {"Started": held}}))
     };
     let asked = node_answering(&socket, vec![started(), started()]);
-    let named = ["--need=cloud", "--in=//areas/tools/wren", "make", "tea"];
+    let named = ["--need=cloud", "--in=//banks/tools/wren", "make", "tea"];
 
     let moving = serde_json::json!([
         {"folders": ["src"], "prefers": ["cloud"], "begins_in": "trees"}
@@ -374,8 +374,8 @@ fn a_zone_not_checked_out_that_a_rule_moves_is_asked_as_its_own_folder() {
     assert_eq!(
         folders,
         [
-            serde_json::json!(rows.join("areas/tools/wren")),
-            serde_json::json!("//areas/tools/wren")
+            serde_json::json!(rows.join("banks/tools/wren")),
+            serde_json::json!("//banks/tools/wren")
         ],
         "moved by a rule here, it is asked as its folder; unmoved, by its name"
     );
@@ -556,8 +556,8 @@ fn a_sprout_into_a_place_nothing_names_is_refused_by_the_command_in_names_and_no
             "no checkout or zone here is named gone, and none here is named near it",
         ),
         (
-            "//areas/rows",
-            "no checkout or zone here is named //areas/rows: the nearest is ~/src/rows",
+            "//banks/rows",
+            "no checkout or zone here is named //banks/rows: the nearest is ~/src/rows",
         ),
     ] {
         let ran = the_person_says(home.path(), &["sprout", "--in", named, "make", "tea"]);

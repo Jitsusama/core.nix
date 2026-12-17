@@ -132,6 +132,12 @@ describe("what an ask of a session with no person is sent back with", () => {
 		);
 	});
 
+	it("says an earlier reply asked it, where one did", () => {
+		expect(askedOfNobody("may I merge it.", true)).toBe(
+			`An earlier reply of yours asks the person: "may I merge it.". ${noPersonSaid("asked")}`,
+		);
+	});
+
 	it("promises no reader for the line said again", () => {
 		const text = askedOfNobody("may I merge it.");
 

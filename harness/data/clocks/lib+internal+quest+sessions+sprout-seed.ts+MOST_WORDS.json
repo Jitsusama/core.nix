@@ -1,0 +1,7 @@
+{
+	"name": "MOST_WORDS",
+	"where": "lib/internal/quest/sessions/sprout-seed.ts",
+	"number": 16384,
+	"unit": "characters",
+	"why": "The most characters of a sprout's words, or of what its start tells, a seed is read with: past the 8,192 bytes a worker's node takes as a sprout's words, so a cell's whole brief keeps its seed and the id its hypha is made under. A node sends no seed past the most it holds a session to read, so this rises before the node's number does."
+}

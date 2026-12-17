@@ -639,7 +639,9 @@ mod tests {
     // state does: what a step that goes out behind the
     // heartbeat's thread says a folder's disk by. Noted by
     // neither, a folder was on a silent disk by its path alone,
-    // as every folder is on one mounted at the root.
+    // as every folder is on one mounted at the root. A probe
+    // that finds the state on a disk the guard watches nowhere
+    // notes it on none.
     #[test]
     fn a_watch_and_a_probe_note_which_disk_a_folder_and_the_state_lie_on() {
         let home = tempfile::tempdir().unwrap();
@@ -665,14 +667,22 @@ mod tests {
         let probed = on_its_disk(&guard, written);
         guard.watch(&tick);
         let kept = on_its_disk(&guard, written);
+        let disk = guard.watched.values().next().map(|disk| disk.path.clone());
+        guard.watched.clear();
+        drop(guard.probe(home.path()));
+        let let_go = disk.is_some_and(|disk| {
+            let beaten = guard.beaten.lock().unwrap();
+            beaten.lay.shared((&disk, Asking::Room), written).is_none()
+        });
         let linux = cfg!(target_os = "linux");
         assert_eq!(
-            (watched, probed, kept),
-            ([true, false], linux, linux),
+            (watched, probed, kept, let_go),
+            ([true, false], linux, linux, true),
             "a watch didn't note its folder as on the disk it watches there, or \
              noted the guard's state, no folder of a source's; or a pass's probe \
              didn't note the state on that disk, where one is made; or the watch \
-             after let it go"
+             after let it go; or a probe that found the state on a disk watched \
+             nowhere left it noted"
         );
     }
 

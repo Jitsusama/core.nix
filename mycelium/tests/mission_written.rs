@@ -5,7 +5,8 @@
 //! judging a node holds a presence to: either moved alone, every other
 //! test passing, has a harness written to the page say a mission its
 //! node keeps none of. So the node is asked what it keeps, each side
-//! of each bound, and the page is held to say those numbers. It calls
+//! of each bound, and the page is held to say those numbers. The most
+//! a sprout's seed holds is read here too, of the same page. It calls
 //! only what the crate makes public, as `written.rs` does, and is a
 //! program of its own since that file is full: one more case takes
 //! it past the most lines a code file holds.
@@ -266,4 +267,47 @@ fn what_is_written_of_where_a_line_keeps_a_variation_selector_is_where_the_node_
         keeps("Mend the sail \u{2764}\u{fe0f} and \u{1f6f6}", "dusk", 0),
         "while an emoji drawn by itself, or by its selector, is kept"
     );
+}
+
+/// The socket's page of a worker socket, which says the most a seed
+/// holds beside what that socket takes of a sprout's words.
+const WORKERS: &str = "protocol/the-socket/the-worker-socket.md";
+
+/// The most UTF-16 units of words a sprout's seed holds, as the crate
+/// sends one: each bit from the top that a seed sent may have, kept.
+fn seed_most() -> usize {
+    (0..=20).rev().fold(0, |most, bit| {
+        let more = most | (1_usize << bit);
+        let seed = mycelium::sprout::Seed::Words("a".repeat(more));
+        let sent = mycelium::sprout::seeded(&seed, None, None, "sprout-1").data;
+        if sent.is_some() { more } else { most }
+    })
+}
+
+// The node's log makes its sentence of a seed left out from the most
+// a seed holds, and the socket's pages say that number by hand: one
+// moved alone has a page say a seed holds what it doesn't, every
+// other test passing. So the crate is asked the longest words it
+// sends a seed for, and each page is held to write that number, and
+// no other, before every «UTF-16 units» it says. It is of no mission,
+// and stands here since it is of this page and `written.rs` is full.
+#[test]
+fn what_is_written_of_the_most_a_sprouts_seed_holds_is_what_the_node_sends() {
+    let most = seed_most().to_string();
+    for (written, times) in [(PAGE, 2), (WORKERS, 1)] {
+        let read = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(written))
+            .unwrap_or_else(|error| panic!("{written} can't be read: {error}"));
+        let words: Vec<&str> = read.split_whitespace().collect();
+        let said: Vec<&str> = words
+            .windows(3)
+            .filter(|run| run[1] == "UTF-16" && run[2].starts_with("units"))
+            .map(|run| run[0])
+            .collect();
+
+        assert_eq!(
+            said,
+            vec![most.as_str(); times],
+            "{written} says {most} UTF-16 units {times} times, and no other number of them"
+        );
+    }
 }

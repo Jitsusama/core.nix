@@ -316,7 +316,7 @@ export interface HostSpawn {
 	readonly note?: string;
 	/**
 	 * The first words as a spawn already left them, in place of the note's,
-	 * for a launched spawn handing itself on (launched-spawn.ts).
+	 * for a launched spawn handing itself on (starts/launched-spawn.ts).
 	 */
 	readonly first?: string;
 	/**
@@ -324,8 +324,6 @@ export interface HostSpawn {
 	 * launcher's own start is.
 	 */
 	readonly untold?: boolean;
-	/** Whether a fresh session orchestrates its quest. */
-	readonly orchestrate?: boolean;
 	/** How a fresh session runs its commands, as the pi it stands for did. */
 	readonly carried?: CarriedEnvironment;
 	/**
@@ -724,7 +722,6 @@ function requestFor(
 			...(spawn.untold
 				? {}
 				: { first: spawn.first ?? spawnedWords(spawn.questId, spawn.note) }),
-			...(spawn.orchestrate ? { orchestrate: true } : {}),
 			...(spawn.carried ? { env: spawn.carried } : {}),
 			...(spawn.model
 				? { model: { provider: spawn.model.provider, id: spawn.model.id } }

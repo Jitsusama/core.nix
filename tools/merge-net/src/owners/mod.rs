@@ -19,26 +19,32 @@ use std::path::Path;
 use crate::rules::matches;
 
 mod given;
+mod listed;
 
 use given::{called, given_by, importing};
+use listed::folders;
 
-/// What owns a change's files: the VM tests that do, and those of them
-/// the reading couldn't find in the tree, named for any change.
+/// What owns a change's files: the VM tests that do, those of them
+/// the reading couldn't find in the tree, named for any change, and
+/// the modules one of them names that no list read gave a folder, for
+/// which it is named for any change too.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Owning {
     pub tests: Vec<String>,
     pub unread: Vec<String>,
+    pub unplaced: Vec<String>,
 }
 
 /// The VM tests that own one of `files`, read from the checkout at `root`,
-/// or nothing when its `checks.nix` or `flake.nix` can't be read. A test
+/// or nothing when its `checks.nix` or its `flake.nix` can't be read. A test
 /// bound to an import in a `checks.nix` that the reading didn't find owns
 /// every file, so a shape it can't read runs a test too often rather than
 /// never.
 pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
     let checks = fs::read_to_string(root.join("checks.nix")).ok()?;
-    let folders = folders(&fs::read_to_string(root.join("flake.nix")).ok()?);
     let read = |file: &str| fs::read_to_string(root.join(file)).ok();
+    let folders = folders(&read("flake.nix")?, read);
+    let mut unplaced: Vec<(String, String)> = Vec::new();
     let sources: Vec<(String, String)> = gathered(&checks)
         .into_iter()
         .filter_map(|file| Some((read(&file)?, file)))
@@ -66,6 +72,10 @@ pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
             // A file it can't read still owns itself.
             let text = fs::read_to_string(root.join(&test.file)).unwrap_or_default();
             let mut paths = owned(&test.file, &text, &test.given, &folders, read);
+            let lacking = names(&text)
+                .into_iter()
+                .filter(|name| !folders.contains_key(name));
+            unplaced.extend(lacking.map(|name| (test.name.clone(), name)));
             if let Some(caller) = called_from(&test.name) {
                 named(&caller, &test.call, &BTreeMap::new(), &read, &mut paths);
                 paths.push(caller);
@@ -90,7 +100,25 @@ pub fn in_tree(root: &Path, files: &[String]) -> Option<Owning> {
         .into_iter()
         .filter(|name| tests.contains(name))
         .collect();
-    Some(Owning { tests, unread })
+    let mut unplaced: Vec<String> = unplaced
+        .into_iter()
+        .filter(|(test, _)| tests.contains(test))
+        .map(|(_, name)| name)
+        .collect();
+    unplaced.sort();
+    unplaced.dedup();
+    Some(Owning {
+        tests,
+        unread,
+        unplaced,
+    })
+}
+
+/// Which of the files `in_tree` needs can't be read from the checkout at
+/// `root`, for saying why it named nothing.
+pub fn unread(root: &Path) -> Vec<String> {
+    // A file that can't be read is the answer here, given by its name.
+    listed::unread(|file| fs::read_to_string(root.join(file)).ok())
 }
 
 /// What the root `checks.nix`, holding `checks`, builds every VM test's
@@ -255,36 +283,6 @@ pub fn vm_tests(checks: &str) -> Vec<VmTest> {
     found
 }
 
-/// The folder each module, role or hardware lives in, by its module
-/// system and name (`nixosModules.slices`), as `flake.nix` lists them.
-pub fn folders(flake: &str) -> BTreeMap<String, String> {
-    let mut system = None;
-    let mut found = BTreeMap::new();
-    for line in flake.lines().map(str::trim) {
-        if let Some(name) = line.strip_suffix(" = {")
-            && name.ends_with("Modules")
-        {
-            system = Some(name.to_owned());
-            continue;
-        }
-        let Some(system) = &system else { continue };
-        let Some((name, rest)) = line.split_once(" = ") else {
-            continue;
-        };
-        let path = rest.trim_start_matches("moduleFrom ");
-        let Some(path) = path.strip_prefix("./") else {
-            continue;
-        };
-        let mut parts = path.split('/');
-        if let (Some(kind @ ("modules" | "roles" | "hardware")), Some(folder)) =
-            (parts.next(), parts.next())
-        {
-            found.insert(format!("{system}.{name}"), format!("{kind}/{folder}"));
-        }
-    }
-    found
-}
-
 /// The paths a test whose file is `file`, holding `text`, owns, as the
 /// patterns `rules::matches` reads. A value its import gives it, in
 /// `given`, is read as itself where `text` builds a path from it.
@@ -307,10 +305,14 @@ pub fn owned(
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
     named(file, text, &given, &read, &mut paths);
-    let imported: Vec<&String> = names(text)
-        .iter()
-        .filter_map(|name| folders.get(name))
-        .collect();
+    let names = names(text);
+    // 17 December: a module it names that no list gave a folder owns
+    // every file, so a list this reading takes as empty, spelled as it
+    // doesn't read one, names its tests too often rather than never.
+    if names.iter().any(|name| !folders.contains_key(name)) {
+        paths.push("*".to_owned());
+    }
+    let imported: Vec<&String> = names.iter().filter_map(|name| folders.get(name)).collect();
     let roles = imported.iter().any(|folder| folder.starts_with("roles/"));
     paths.extend(
         imported
@@ -665,6 +667,11 @@ mod tests {
       helpers = ../daemon-serve/package.nix;
     ";
 
+    /// The folders the stand-in flake lists, which reads no file.
+    fn folders(flake: &str) -> BTreeMap<String, String> {
+        super::folders(flake, |_| None)
+    }
+
     /// The files the stand-in tests name, by their paths from the root.
     fn read_named(file: &str) -> Option<String> {
         match file {
@@ -807,16 +814,6 @@ mod tests {
             owners(&tests, &words("tests/lib/pytest-vm-test.nix")),
             words("vm-apps-come-first vm-commits-are-signed")
         );
-    }
-
-    #[test]
-    fn the_flake_names_each_folder_by_its_module_system() {
-        let folders = folders(FLAKE);
-        assert_eq!(folders["nixosModules.slices"], "modules/slices");
-        assert_eq!(folders["homeModules.slices"], "modules/slices");
-        assert_eq!(folders["nixosModules.graphical"], "roles/graphical");
-        assert_eq!(folders["homeModules.base"], "roles/base");
-        assert_eq!(folders.len(), 5, "checks.nix is no module: {folders:?}");
     }
 
     #[test]

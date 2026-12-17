@@ -6,31 +6,175 @@
  */
 
 import { join } from "node:path";
+import type { ExecResult } from "../../core/exec/index.ts";
 import type { HandedTree } from "./handover.ts";
 import type { ViewGit } from "./origin-view.ts";
 
 /**
  * Takes the bundle's own commits, once what it left out is here; answers
  * why not, or nothing once the tree's head is here.
+ *
+ * The bundle is unpacked, not fetched from. A fetch ends by walking
+ * every file of the commits the tree already holds, to be sure what
+ * came joins them: five seconds for a bundle of one commit in a tree
+ * of a very large repository's store, where unpacking it takes less
+ * than a tenth of one. Unpacking still refuses a bundle that stands
+ * on a commit the tree lacks, and one whose bytes aren't the pack
+ * they say they are; the head is looked for after, as it was; and
+ * what that walk alone refused, a bundle that left out a folder or a
+ * file its commits name, is looked for among what they changed
+ * ({@link lacking}). Unpacking takes a bundle whatever branch it
+ * names and only lists the one asked for, so one that lists none is
+ * refused here, as a fetch refused it. It also opens the handover's
+ * file only as a bundle, where a fetch took a folder of that name
+ * for a repository and ran git in it.
+ *
+ * `whole` is what the tree already holds whole, as `rev-list` reads
+ * it after `--not`, and the check stops there. In a room that is the
+ * needs, each of which the store was asked of and holds whole. Any
+ * other tree knows a need only by its commit being here, which a
+ * bundle refused before may have left with a hole, so unsaid it is
+ * `--all`: what the tree's own names reach, as the fetch's walk
+ * stopped at.
+ *
+ * A tree that keeps only part of its repository rightly lacks files
+ * its commits name, and asking for one would fetch it from origin or
+ * call a whole bundle short, so there the bundle is fetched from, as
+ * before.
+ *
+ * Not held: a person's `transfer.fsckObjects` or `fetch.fsckObjects`,
+ * which a fetch from a bundle honours and unpacking one doesn't.
  */
 export async function takeBundle(
 	git: ViewGit,
 	tree: HandedTree,
 	from: string,
+	whole: readonly string[] = ["--all"],
 ): Promise<string | undefined> {
-	if (tree.bundle !== undefined) {
-		const fetched = await git.run(
-			"fetch",
-			"-q",
-			join(from, tree.bundle),
-			`refs/heads/${tree.branch}`,
-		);
-		if (fetched.code !== 0)
-			return `git couldn't take its bundle: ${fetched.stderr.trim()}`;
+	const came = async () =>
+		(await git.ok("cat-file", "-e", `${tree.head}^{commit}`))
+			? undefined
+			: `Its head ${tree.head} didn't come.`;
+	if (tree.bundle === undefined) return came();
+	const bundle = join(from, tree.bundle);
+	const branch = `refs/heads/${tree.branch}`;
+	const inPart = await keepsPart(git);
+	const taken = inPart
+		? await git.run("fetch", "-q", bundle, branch)
+		: await git.run("bundle", "unbundle", bundle, branch);
+	if (taken.code !== 0) {
+		return `git couldn't take its bundle: ${taken.stderr.trim()}`;
 	}
-	return (await git.ok("cat-file", "-e", `${tree.head}^{commit}`))
-		? undefined
-		: `Its head ${tree.head} didn't come.`;
+	const listed = taken.stdout
+		.split("\n")
+		.some((line) => line.endsWith(` ${branch}`));
+	if (!inPart && !listed) {
+		return `git couldn't take its bundle: it holds no branch ${tree.branch}.`;
+	}
+	return (await came()) ?? (inPart ? undefined : lacking(git, tree, whole));
+}
+
+/**
+ * Whether the tree keeps only part of its repository, with a remote
+ * that promises the rest; so too where git couldn't say.
+ */
+async function keepsPart(git: ViewGit): Promise<boolean> {
+	const said = await git.run(
+		"config",
+		"--get-regexp",
+		"^(extensions\\.partialclone|remote\\..+\\.(promisor|partialclonefilter))$",
+	);
+	// git answers 1 where no setting has such a name.
+	return said.code !== 1;
+}
+
+/**
+ * How many seconds each git of {@link lacking} is given. A done file
+ * is one a command may have written, and one that says its bundle
+ * stands on nothing has every commit behind its head read.
+ */
+const READING = 60;
+
+/** How git writes the side of a change where nothing is; so too no name at all. */
+const NOTHING = /^0*$/;
+
+/** How git writes the kind of a folder's entry that is another repository's commit. */
+const ANOTHERS_COMMIT = "160000";
+
+/**
+ * Why the tree doesn't hold all its bundle was to bring; nothing where
+ * it does.
+ *
+ * A bundle holds whatever its commits reach that the commits it
+ * stands on don't, so one made wrongly, or written by a command, may
+ * leave out a folder or a file, and its pack's own sum says nothing
+ * of that. Its head would then be put under a branch, and in a room
+ * that name is one every tree of the store trusts to be whole, while
+ * the checkout after reads only the files inside the tree's cones.
+ * So each commit the bundle brought is set against its parents, which
+ * reads only the folders that differ and fails on one that isn't
+ * there, and every folder and file a change put in place is asked
+ * for. A commit with several parents is asked only for what differs
+ * from every one of them: what it took from a parent, that parent
+ * holds. So the files asked for follow what the commits changed,
+ * never the size of what they stand on, nor how far a branch merged
+ * into them had moved. A commit of another repository named by a
+ * folder is in no pack of this one, and isn't asked for.
+ *
+ * What the bundle brought is its head less `whole`
+ * ({@link takeBundle}).
+ */
+async function lacking(
+	git: ViewGit,
+	tree: HandedTree,
+	whole: readonly string[],
+): Promise<string | undefined> {
+	const said = (asked: ExecResult) =>
+		asked.stderr.trim() || `git exited ${asked.code}`;
+	const timed = git.within(READING);
+	const own = await timed.run("rev-list", tree.head, "--not", ...whole);
+	if (own.code !== 0) {
+		return `git couldn't list the commits its bundle brought: ${said(own)}`;
+	}
+	const commits = own.stdout.split("\n").filter((line) => line !== "");
+	if (commits.length === 0) return undefined;
+	const changed = await timed.fed(
+		commits,
+		"diff-tree",
+		"--stdin",
+		"-r",
+		"-t",
+		"-c",
+		"--root",
+		"--no-abbrev",
+	);
+	if (changed.code !== 0) {
+		return `git couldn't set the commits its bundle brought against what they stand on, as it can't where a folder they name didn't come: ${said(changed)}`;
+	}
+	// Each change opens with a colon for each parent it is set against,
+	// then a kind for each and the kind it has now, then a name for each
+	// and the name it has now: ":<kind> <kind now> <name> <name now> M".
+	const put = changed.stdout.split("\n").flatMap((line) => {
+		const parents = /^:+/.exec(line)?.[0].length ?? 0;
+		const words = line.split("\t")[0]?.split(" ") ?? [];
+		const kind = words[parents] ?? "";
+		const after = words[2 * parents + 1] ?? "";
+		return parents === 0 || kind === ANOTHERS_COMMIT || NOTHING.test(after)
+			? []
+			: [after];
+	});
+	if (put.length === 0) return undefined;
+	const held = await timed.fed([...new Set(put)], "cat-file", "--batch-check");
+	if (held.code !== 0) {
+		return `git couldn't say whether all its bundle was to bring came: ${said(held)}`;
+	}
+	const missing = held.stdout
+		.split("\n")
+		.filter((line) => line.endsWith(" missing"))
+		.map((line) => line.split(" ")[0]);
+	if (missing.length === 0) return undefined;
+	const more = missing.length === 1 ? "" : ` and ${missing.length - 1} more`;
+	return `Its bundle didn't bring ${missing[0]}${more}, which its commits name.`;
 }
 
 /**

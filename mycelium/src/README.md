@@ -12,7 +12,7 @@ reader finds the file before reading any.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
 - `state.rs`, `state/`: what a node holds in memory for its clients.
-- `idle_bounds.rs`: seven numbers the page of ending an idle cell says
+- `idle_bounds.rs`: nine numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.
 - `client.rs`, `client/`: one ask of a node's socket, or a watch.
@@ -33,8 +33,8 @@ reader finds the file before reading any.
   it.
 - `guarded.rs`, `guarded/`: the networks a node guards, as its judges
   are handed them.
-- `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
-  `own_health.rs`: one measured fact each.
+- `busy.rs`, `disk.rs`, `room.rs`, `room/`, `within.rs`,
+  `reach.rs`, `own_health.rs`: one measured fact each.
 - `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
 - `unlike.rs`, `unlike/`: what a machine refused a session because it runs on a
@@ -66,7 +66,11 @@ reader finds the file before reading any.
   that name, and how far apart the runs of one are held.
 - `repositories.rs`: the repositories a machine declares by name,
   each with the words that lay one of its commits in a folder.
-- `timings.rs`: how long each act on a session took.
+- `timings.rs`: how long each act on a session took, and each
+  start and stop of a machine a node asked.
+- `moves.rs`, `moves/`: the moves of the last hours, read from the
+  carries' lines this machine keeps and those the machines it made
+  laid for it, as one line and a line a move.
 
 ## Sessions
 
@@ -76,7 +80,8 @@ reader finds the file before reading any.
   again.
 - `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
-- `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
+- `fork.rs`, `wake.rs`, `wake/`: a session forked, and a parked one
+  woken.
 - `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
   stops on a worker machine.

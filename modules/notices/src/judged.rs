@@ -3,8 +3,8 @@
 //! whether Quiet holds it back, and whether it waits to be seen. The
 //! levels are Levels.js's, and the senders that only answer what Joel
 //! just did are those Notices.qml never counts as missed, read from
-//! senders.json beside this crate. A chat program the machine says who's
-//! Joel in (`addressed`) sounds only for what's to him, keeps a reply in
+//! senders.json beside this crate. A chat program judged by who Joel is
+//! in it (`addressed`) sounds only for what's to him, keeps a reply in
 //! a thread he follows as it keeps one to him but without the sound, and
 //! counts the rest without a card ([`crate::addressed`]). The machine may
 //! keep every sender to a level too (`jitsusama.quickshell.notices.reach`),
@@ -170,8 +170,8 @@ impl Judge {
         })
     }
 
-    /// The same, saying what's to Joel as home.nix writes it,
-    /// `{ "<sender>": { names, bots, everyMessage } }`.
+    /// The same, naming the senders judged by who Joel is in them as
+    /// home.nix writes them, `{ "<sender>": { posted } }`.
     pub fn addressing(self, addressed: &str) -> Result<Judge, serde_json::Error> {
         Ok(Judge {
             addressed: serde_json::from_str(addressed)?,
@@ -183,14 +183,16 @@ impl Judge {
     /// held back, kept from the screen by its level or by Quiet, which an
     /// urgent one passes, and whether it waits to be seen. One sent at low
     /// urgency, or saying it answers with the `x-answers` hint, never does.
-    /// From a sender the machine says who's Joel in, one of the many is
+    /// From a chat program judged by who Joel is in it, one of the many is
     /// counted at most, and one to him that's shown `chimes`, so the shell
     /// sounds it. A reply in a thread he follows reaches as far as one to
     /// him and is `followed` where that one would chime, so it lies for
     /// him the same way, and never chimes: nobody is stuck until he reads
     /// it. The calendar's telling that a meeting he's in with others has
     /// begun `chimes` where shown too, since the people in it are
-    /// waiting on him. One the safe word sends, critical, `alarms`, so
+    /// waiting on him. A critical one saying the machine is about to
+    /// stop `chimes` where shown as well ([`Judge::stopping`]). One the
+    /// safe word sends, critical, `alarms`, so
     /// the shell sounds it even while notices are held or a call is on.
     /// Where the machine keeps every sender to a level, the notice is
     /// held and counted by that level, and sounds as it would have
@@ -202,8 +204,8 @@ impl Judge {
         self.judge_as(notice, quiet, to);
     }
 
-    /// How a notice stands to Joel by its words, where its sender is one
-    /// the machine says who he is in.
+    /// How a notice stands to Joel by its words, where its sender is a
+    /// chat program judged by who he is in it.
     fn to(&self, notice: &Notice) -> Option<To> {
         self.addressed
             .get(&notice.app.to_lowercase())
@@ -218,7 +220,7 @@ impl Judge {
     }
 
     /// Which of his four kinds a notice is, as it stands `to` Joel where
-    /// its sender is one the machine says who he is in: one to him needs
+    /// its sender is a chat program judged so: one to him needs
     /// him, a reply in a thread he follows is important, and one of the
     /// many might interest him, whether or not Quiet or a level kept it
     /// from the screen. Any other program's needs him only where it's
@@ -331,19 +333,39 @@ impl Judge {
         self.senders.meetings.contains(&notice.app.to_lowercase())
     }
 
-    /// Whether a meeting's notice said again in place knocks as it's
-    /// raised: where it now tells that the people in it are waiting on
-    /// him and its card would show, so a reminder still open knocks at
-    /// the meeting's start and the next meeting's reminder said over it
+    /// Whether its sender is one whose critical notice says the machine
+    /// is about to stop, as senders.json says them.
+    pub fn of_stopping(&self, notice: &Notice) -> bool {
+        self.senders.stopping.contains(&notice.app.to_lowercase())
+    }
+
+    /// Whether a notice says the machine is about to stop: a critical
+    /// one from the battery or the disk guard. Joel was told another
+    /// program sounds only then, and it was built as his kind needs with
+    /// no sound, so his battery ran out in silence (E6N55C, 2026-12-17).
+    /// It knocks as a message to him does, under the same holds.
+    pub fn stopping(&self, notice: &Notice) -> bool {
+        notice.urgency == Urgency::Critical && self.of_stopping(notice)
+    }
+
+    /// Whether a notice said again in place knocks as it's raised, for
+    /// the two senders whose telling changes in place. A meeting's does
+    /// where it now tells that the people in it are waiting on him and
+    /// its card would show, so a reminder still open knocks at the
+    /// meeting's start and the next meeting's reminder said over it
     /// doesn't; that a start knocks once is the daemon's to hold
-    /// (daemon.rs's `once`). None for any other sender's, whose judging
-    /// stays as it was.
+    /// (daemon.rs's `once`). One from a sender that says the machine is
+    /// about to stop does where it's now critical and its card would
+    /// show, and no more once it isn't, as a battery charging again:
+    /// the battery says it's low and then, in place, that it's critical.
+    /// None for any other sender's, whose judging stays as it was.
     pub fn knocks(&self, notice: &Notice, quiet: bool) -> Option<bool> {
-        if !self.of_meetings(notice) {
+        if !self.of_meetings(notice) && !self.of_stopping(notice) {
             return None;
         }
         let asked = self.asked(notice, None);
-        Some(self.awaited(notice) && reach(asked).shows(quiet))
+        let knocks = self.awaited(notice) || self.stopping(notice);
+        Some(knocks && reach(asked).shows(quiet))
     }
 
     /// The level a notice asks for and its sender is let reach, as it
@@ -375,8 +397,10 @@ impl Judge {
         notice.urgent = reach.urgent;
         notice.held = !reach.shows(quiet);
         // A meeting he's in with others knocks as it starts, as a
-        // message to him does: the people in it are waiting on him.
-        notice.chimes = (to == Some(To::Him) || self.awaited(notice)) && shown;
+        // message to him does: the people in it are waiting on him. So
+        // does one saying the machine is about to stop.
+        let knocks = to == Some(To::Him) || self.awaited(notice) || self.stopping(notice);
+        notice.chimes = knocks && shown;
         notice.followed = to == Some(To::Followed) && shown;
         notice.notice_kind = self.kind_as(notice, to);
         // Someone stopping Joel's agents with his safe word is heard
@@ -449,10 +473,7 @@ mod tests {
     fn kind_said(summary: &str, body: &str, quiet: bool) -> Option<Kind> {
         let chat = r#"{"names": ["ada"], "bots": ["Deploys"], "everyMessage": ["busy"]}"#;
         let mut one = said(summary, body);
-        let judge = judge()
-            .addressing(&format!(r#"{{"slack": {chat}}}"#))
-            .expect("it reads");
-        judge.judge(&mut one, quiet);
+        set_as(chat).judge(&mut one, quiet);
         one.notice_kind
     }
 
@@ -613,6 +634,46 @@ mod tests {
     }
 
     #[test]
+    fn one_saying_the_machine_is_about_to_stop_knocks_where_its_card_would_show() {
+        let chimes = |judge: &Judge, app: &str, urgency: Urgency, quiet: bool| {
+            let mut one = from(app, urgency);
+            let knocks = judge.knocks(&one, quiet);
+            judge.judge(&mut one, quiet);
+            (one.chimes, knocks, one.alarms)
+        };
+        let judge = addressing();
+        let knocks = (true, Some(true), false);
+        assert_eq!(chimes(&judge, "Battery", Urgency::Critical, false), knocks);
+        assert_eq!(
+            chimes(&judge, "Disk guard", Urgency::Critical, false),
+            knocks
+        );
+        // A critical one's card shows through Quiet, so it's said to
+        // knock there too, and the shell holds the knock as it holds any.
+        assert_eq!(chimes(&judge, "Battery", Urgency::Critical, true), knocks);
+        // Only low, it knocks for nothing, and is said so in place.
+        let silent = (false, Some(false), false);
+        assert_eq!(chimes(&judge, "Battery", Urgency::Normal, false), silent);
+        // Kept to a count by its sender's level, it's silent.
+        let mut counted = addressing();
+        counted.levels.insert("battery".into(), "count".into());
+        assert_eq!(
+            chimes(&counted, "Battery", Urgency::Critical, false),
+            silent
+        );
+        // Where the machine draws no card, it knocks as one that does.
+        let mut cardless = addressing();
+        cardless.most = Some("count".into());
+        assert_eq!(
+            chimes(&cardless, "Battery", Urgency::Critical, false),
+            knocks
+        );
+        // No other program knocks by being critical.
+        let other = (false, None, false);
+        assert_eq!(chimes(&judge, "mail", Urgency::Critical, false), other);
+    }
+
+    #[test]
     fn one_said_again_is_the_kind_its_new_words_say() {
         let mut low = from("Battery", Urgency::Normal);
         let judge = addressing();
@@ -687,10 +748,17 @@ mod tests {
         }
     }
 
+    /// A judge whose Slack is judged by who Joel is in it, its daemon
+    /// having said this of what he set there.
+    fn set_as(set: &str) -> Judge {
+        let mut judge = judge().addressing(r#"{"slack": {}}"#).expect("it reads");
+        let slack = judge.addressed.get_mut("slack").expect("it's named");
+        slack.set = serde_json::from_str(set).expect("it reads");
+        judge
+    }
+
     fn addressing() -> Judge {
-        judge()
-            .addressing(r#"{"slack": {"names": ["ada"], "everyMessage": ["busy"]}}"#)
-            .expect("it reads")
+        set_as(r#"{"names": ["ada"], "everyMessage": ["busy"]}"#)
     }
 
     #[test]
@@ -804,10 +872,10 @@ mod tests {
     }
 
     #[test]
-    fn with_no_name_given_a_busy_channels_reply_cant_be_told_a_mention_so_chimes() {
-        let nameless = judge()
-            .addressing(r#"{"slack": {"everyMessage": ["busy"]}}"#)
-            .expect("it reads");
+    fn with_only_a_name_that_holds_nothing_a_busy_channels_reply_is_to_him_and_chimes() {
+        // A reading with none of his names is refused (posted.rs), so
+        // the one that knows no name is one whose names hold nothing.
+        let nameless = set_as(r#"{"names": ["@"], "everyMessage": ["busy"]}"#);
         let mut busy = said("[work] in #busy", "Grace: @ada on it?");
         nameless.judge(&mut busy, false);
         assert_eq!(stands(&busy), ("count", true, true, false, false));

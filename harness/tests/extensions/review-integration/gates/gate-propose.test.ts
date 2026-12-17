@@ -48,7 +48,7 @@ const BODY = [
 const proposal = {
 	head: "topic",
 	base: "main",
-	repo: "meteorite:quay/world",
+	repo: "elsewhere:quay/world",
 	title: "Draw the Propose Gate Like Its Neighbours",
 	body: BODY,
 	draft: true,
@@ -88,7 +88,7 @@ describe("the propose gate", () => {
 	it("names where the change is going, since the checkout cannot say", () => {
 		const shown = drawn(proposePanel(proposal));
 
-		expect(shown).toContain("meteorite:quay/world");
+		expect(shown).toContain("elsewhere:quay/world");
 		expect(shown).toContain("topic");
 		expect(shown).toContain("main");
 	});

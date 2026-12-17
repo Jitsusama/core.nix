@@ -28,6 +28,16 @@ export const ALL = "#all";
 export const MACHINE = "#machine";
 
 /**
+ * How the groups of a hypha's work open, without their #: as they are
+ * kept in what is written, which every harness and node reads, and as
+ * a session may type them. Only the typed word is read as the kept
+ * one, never the other way, so nothing a peer on an older harness
+ * reads changes.
+ */
+const KEPT_HYPHA = "quest/";
+const SAID_HYPHA = "hypha/";
+
+/**
  * Whether the machine's group takes a message: a hold, or an answer to
  * one, which is how a hold ends for everyone it parked.
  */
@@ -43,14 +53,18 @@ export function machineTakes(
  * when it cannot be one.
  *
  * `machine`, `all` and `global`, with or without a #, are the machine. `#harness` and
- * `harness/x` with a # are named groups, lower-cased. Anything else is
- * a peer's address, upper-cased, with or without its @, standing for
- * that peer's home group.
+ * `harness/x` with a # are named groups, lower-cased, and a hypha's
+ * group typed as `#hypha/x` is the `#quest/x` it is kept as. Anything
+ * else is a peer's address, upper-cased, with or without its @,
+ * standing for that peer's home group.
  */
 export function groupNamed(written: string): string | undefined {
 	const one = written.trim();
-	const bare = one.replace(/^[#@]/, "").toLowerCase();
-	if (bare === "machine" || bare === "all" || bare === "global") return ALL;
+	const typed = one.replace(/^[#@]/, "").toLowerCase();
+	if (typed === "machine" || typed === "all" || typed === "global") return ALL;
+	const bare = typed.startsWith(SAID_HYPHA)
+		? `${KEPT_HYPHA}${typed.slice(SAID_HYPHA.length)}`
+		: typed;
 	if (one.startsWith("#")) return isPath(bare) ? `#${bare}` : undefined;
 	const address = one.replace(/^@/, "").toUpperCase();
 	return /^[A-Z0-9]+$/.test(address) ? `@${address}` : undefined;
@@ -71,59 +85,57 @@ export function groupsNamed(written: string): string[] {
 }
 
 /**
- * What `to` says once the word `orchestrator` in it is read as the
- * address of the orchestrator above the sender's quest, from its own
- * presence (see internal/quest/fields/orchestration.ts), so a session asks its
- * orchestrator without knowing which session that is. With none above
- * it, the word is dropped and `missing` says so.
+ * What `to` says with the word `orchestrator` left out, and whether it
+ * was there. Until 16 December the word was read as the address of the
+ * session a mark on a quest above the sender's named, so a session
+ * took its questions to a cell above it without knowing which. No
+ * session answers to one above it, so the word names nobody: it is
+ * left out, however it is written, and the sender is told what to name
+ * in its place. A `to` that never names it comes back as written.
  */
-export function orchestratorNamed(
-	written: string,
-	orchestratedBy: string | undefined,
-): { readonly to: string; readonly missing: boolean } {
+export function orchestratorLeftOut(written: string): {
+	readonly to: string;
+	readonly named: boolean;
+} {
 	const parts = written.split(",").map((one) => one.trim());
 	const word = (one: string) =>
 		one.replace(/^[#@]/, "").toLowerCase() === ORCHESTRATOR;
-	if (!parts.some(word)) return { to: written, missing: false };
-	const to = parts
-		.flatMap((one) =>
-			word(one) ? (orchestratedBy ? [orchestratedBy] : []) : [one],
-		)
-		.filter((one) => one !== "")
-		.join(", ");
-	return { to, missing: orchestratedBy === undefined };
+	if (!parts.some(word)) return { to: written, named: false };
+	const to = parts.filter((one) => one !== "" && !word(one)).join(", ");
+	return { to, named: true };
 }
 
-/** Whether `to` names the word `orchestrator` among its groups. */
-export function namesOrchestrator(written: string): boolean {
-	return orchestratorNamed(written, undefined).missing;
-}
-
-/** The word in `to` that names the sender's orchestrator. */
-export const ORCHESTRATOR = "orchestrator";
+/** The word in `to` that once named a cell above the sender. */
+const ORCHESTRATOR = "orchestrator";
 
 /** The word in `to` that names whoever carries what needs the person. */
-export const PERSON = "person";
+const PERSON = "person";
 
 /**
  * What `to` says once the word `person` in it is read as the address of
- * the person's steward above the sender's quest. With no steward set,
- * it is read as `orchestrator`, which reaches the person as it did
- * before stewards, so the word works the same on every quest. Only the
+ * the person's steward. With no steward the word is left out and
+ * `missing` says so, for the sender to tell the person in its reply:
+ * until 16 December it was then read as `orchestrator`, so what needed
+ * the person went to whichever cell sat above the sender. Only the
  * bare word, as with `need`, so a group called `#person` and a quest
  * whose address is PERSON are still reached as themselves.
  */
 export function personNamed(
 	written: string,
 	stewardedBy: string | undefined,
-): string {
+): { readonly to: string; readonly missing: boolean } {
 	const parts = written.split(",").map((one) => one.trim());
-	if (!parts.some(isPerson)) return written;
-	return [
+	if (!parts.some(isPerson)) return { to: written, missing: false };
+	const to = [
 		...new Set(
-			parts.map((one) => (isPerson(one) ? (stewardedBy ?? ORCHESTRATOR) : one)),
+			parts.flatMap((one) =>
+				isPerson(one) ? (stewardedBy ? [stewardedBy] : []) : [one],
+			),
 		),
-	].join(", ");
+	]
+		.filter((one) => one !== "")
+		.join(", ");
+	return { to, missing: stewardedBy === undefined };
 }
 
 /**

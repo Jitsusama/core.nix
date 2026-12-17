@@ -264,6 +264,7 @@ pub fn checked_out(source: Source) -> (String, Option<PathBuf>) {
          [ -d {mirror} ] || git init -q --bare {mirror}; \
          git -C {mirror} fetch -q https://github.com/{github} \
          +refs/heads/main:refs/heads/main {base}; \
+         {folded}\
          git -C {mirror} symbolic-ref HEAD refs/heads/main; \
          git clone -q --shared {mirror} {into}/tree; \
          }} 9> {mirror}.lock; \
@@ -271,8 +272,20 @@ pub fn checked_out(source: Source) -> (String, Option<PathBuf>) {
          git -C {into}/tree checkout -q -B nix-offload-changed {commit}; \
          cd {into}/tree/{}; ",
         dir.as_deref().unwrap_or("."),
+        folded = folded(&mirror),
     );
     (command, bundle.map(|(bundle, _)| bundle))
+}
+
+/// What the far side's shell runs, holding the mirror's lock, once it has
+/// fetched into `mirror`: its packs folded together, wherever one isn't
+/// twice the size of the next. Each fetch leaves a pack, about 50 a day
+/// in a mirror kept for a busy repository, and every git that reads it,
+/// or a checkout sharing its objects, looks through each of them. It
+/// says nothing and fails nothing, since a mirror left as it was still
+/// serves the run.
+fn folded(mirror: &str) -> String {
+    format!("git -C {mirror} repack -q -d --geometric=2 >/dev/null 2>&1 || :; ")
 }
 
 /// What a run there asked for, read from changed-checks' own arguments:
@@ -336,13 +349,16 @@ pub struct Held {
 /// The quarantine list as origin's main holds it in the tree at `folder`,
 /// read from main rather than the tree, so a branch can't quarantine its
 /// own failure. A tree without one quarantines nothing, and so does a list
-/// that doesn't read, said so, so every failure still blocks.
+/// that doesn't read, said so, so every failure still blocks. A main the
+/// tree lacks isn't fetched: the promisor remote a fenced session's tree
+/// names would run its transport as the person.
 pub fn held_on_main(folder: &Path) -> Vec<Held> {
     let git = |arguments: &[&str]| {
         let shown = Command::new("git")
             .arg("-C")
             .arg(folder)
             .args(arguments)
+            .env("GIT_NO_LAZY_FETCH", "1")
             .stderr(Stdio::null())
             .output()
             .map_err(|error| format!("running git: {error}"))?;
@@ -563,24 +579,16 @@ pub fn theirs(arguments: &[String]) -> &str {
 /// given, else with origin's main, here in `folder`, or none when git
 /// can't say.
 pub fn base_of(arguments: &[String], folder: &Path, commit: &str) -> Option<String> {
-    let theirs = theirs(arguments);
-    // A fenced session's tree may name programs for git to start, as
-    // there.rs's git says, and finding a merge base needs none.
-    let found = Command::new("git")
-        .args([
-            "-c",
-            "core.hooksPath=/dev/null",
-            "-c",
-            "core.fsmonitor=false",
-        ])
-        .arg("-C")
-        .arg(folder)
-        .args(["merge-base", commit, theirs])
-        .stderr(Stdio::null())
-        .output()
-        .ok()
-        .filter(|found| found.status.success())?;
-    Some(String::from_utf8_lossy(&found.stdout).trim().to_owned())
+    // Asked as there.rs asks git of a fenced session's tree: a name that
+    // stands for an object the tree lacks would have its promisor remote
+    // fetch it, by the transport its config names, and a commit it
+    // replaces or grafts would move the base.
+    there::git_with(
+        folder,
+        &["merge-base", commit, theirs(arguments)],
+        None,
+        &[],
+    )
 }
 
 /// Waits for `host`'s turn to evaluate, had while what this gives is

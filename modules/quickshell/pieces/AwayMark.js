@@ -387,10 +387,12 @@ function pressed(code, out, err, signalled) {
 // words of its own, so the journal tells which took a mark off, and a
 // door that refused his keys is never said as a press he didn't make.
 // How the ask was made, where that wants saying (`how`, AwayKeys.js's
-// bare), stands before the line.
+// bare), stands before the line. The line is the door's, a program's
+// words and none of the shell's, so it is quoted whole, as JSON: plain
+// already (`worded`), it may still hold a quote or a backslash.
 function written(code, became, keys, how) {
     const none = became.unsaid === true ? WORDLESS : LINELESS;
-    const told = became.line === "" ? none : became.line;
+    const told = became.line === "" ? none : JSON.stringify(became.line);
     const its = how ? ` (${how}): ${told}` : `: ${told}`;
     if (became.kind === "back") {
         const by = keys === true ? "by keys in use ten minutes" : "at the desk";

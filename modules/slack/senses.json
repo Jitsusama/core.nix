@@ -3,6 +3,7 @@
   "fields": {
     "latest": "stamp",
     "replies": "count",
+    "sort": ["direct"],
     "waiting": "count",
     "where": "id"
   }

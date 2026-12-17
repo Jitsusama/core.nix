@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 49] = [
+const KINDS: [(&str, Bears); 52] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -58,6 +58,9 @@ const KINDS: [(&str, Bears); 49] = [
     // The person's own words, by a surface the taking node proved.
     ("Bidding", Bears::Nothing),
     ("Arrangement", Bears::Nothing),
+    // How holds ended: each one's id, how long it ran, and the code
+    // or signal it left with, as a node's book of starts keeps them.
+    ("EndedHere", Bears::Nothing),
     // A quest's documents, never those of a quest kept home.
     ("Share", Bears::Judged("share/exchange.rs", "kept_home(")),
     ("Machine", Bears::Nothing),
@@ -78,6 +81,8 @@ const KINDS: [(&str, Bears); 49] = [
     ),
     ("Unentries", Bears::Nothing),
     ("Unbegun", Bears::Nothing),
+    // A session by its id or address, and who asked by theirs.
+    ("Regrow", Bears::Nothing),
     ("Weigh", Bears::Unjudged),
     ("Stands", Bears::Nothing),
     // The person's own, released at their own login.
@@ -105,6 +110,8 @@ const KINDS: [(&str, Bears); 49] = [
     ("Hands", Bears::Nothing),
     ("Ways", Bears::Nothing),
     ("Watched", Bears::Nothing),
+    // The ids of lines a worker kept, and nothing a line says.
+    ("Got", Bears::Nothing),
     // The units a machine's cells wrote in their own wants.
     ("Senses", Bears::Unjudged),
     // A need's words, who asked them and where its session runs.

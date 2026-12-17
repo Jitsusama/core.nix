@@ -70,9 +70,8 @@ Pieces, so a change to one piece touches that piece's note.
   A message to `#quest/5gv2ah`
   reaches every peer on that quest or under it. Scopes follow
   the work and are not left while it is there.
-- **Orchestration:** a quest marked `orchestrator: true`, played
-  by the session with it loaded, which orchestrates every quest
-  below it up to the next marked one
+- **Orchestration:** none. No session answers to one above it,
+  and a mark a hypha's README still carries is read by nothing
   ([Orchestration](notes/orchestration.md)).
 - **Steward:** a quest marked `steward: true` carries what needs
   the person from every quest below it, up to the next steward
@@ -221,6 +220,15 @@ Pieces, so a change to one piece touches that piece's note.
   record says, and the records named, never a passage. Only
   quests kept on this machine are read: on a room, those shared
   with it.
+
+- `mesh_settle`: say what this session holds of work it shares
+  with another cell, or read how that stands
+  (`lib/mesh/overlap.ts`). A session is told by its own harness
+  of the other live sessions on its quest, with a rule the cells
+  apply themselves, and each one's saying is a line in the
+  quest's record and an entry in its Journey. Loaded on demand.
+  [Overlaps](notes/overlaps.md) has the rule, the record and
+  what a session is told.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
 - `mesh_end`: a session ends itself, by its own address
@@ -251,8 +259,33 @@ Pieces, so a change to one piece touches that piece's note.
     (`ends-unfinished-<address>`, a name mesh_wait refuses), and
     their say is their own answer to it, kept as it is taken
     (`wait.ts`): a row gone by any other hand is no say and is
-    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
-    steward's relay reached. Then its remains (what its quest holds open by
+    laid anew, and one say stands for one end. A row they did not
+    settle, laid while the record named nobody, is the session's
+    own to take back once the record names a cell's address as who
+    asked for the work, by an `asker` line written since or the
+    cell its work split from, and nothing says the work may be
+    theirs: the call says so, the hypha's Journey keeps a line of
+    it where it can be written, and the end goes on as a cell's
+    ask does. What says it may be theirs is read as a hypha's seal
+    reads it: a line of their own in the session's log, a log
+    that can't be read, and on a machine with a node, a node that
+    names no cell as who asked the session's start. Such a session
+    holds on its row whatever its record has come to say, as does
+    one whose row was laid while the record named the person.
+    Nothing tells a held session its record changed, so whoever
+    writes the line asks it to call mesh_end again. No other row
+    is in its reach, a row it can't take back still holds it, and
+    word of the taking back goes to a steward as any settled row's
+    does, unawaited.
+    On a worker machine the row is written and said in the
+    session's presence, and the steward is told as a courtesy:
+    nothing confirms it is at the person's side, so the call says
+    so, says neither kept nor that it holds the session, and ends
+    nothing. The session puts the ask to them on its own
+    `Needs you:` line and rests until the row is answered or taken
+    back. Such a row is not taken back where no steward was told,
+    so their own answer by the presence still finds it. Then its
+    remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)
     go as one question to the cells live on its mission, three at
@@ -376,7 +409,11 @@ Pieces, so a change to one piece touches that piece's note.
 - **finding:** for whoever owns what it is about, saying what
   the sender checked it against; the owner checks it against
   the source, then notes it in their plan or journal. No reply.
-  It wakes nobody: the owner reads it with its next turn.
+  It wakes nobody: the owner reads it with its next turn. The
+  one finding that starts a turn is a line the person typed,
+  carried as a need by the harness to one cell's address: idle,
+  that cell acts on it once the mesh settles, and parked it is
+  woken for it (`lib/mesh/attention.ts`).
 - **fyi:** context only, read with the next turn and waking
   nobody. No reply and no action.
 
@@ -616,6 +653,17 @@ its allowance.
   unfenced session there can lay a bearing: the node's log and
   the sum each session is told say that one was laid, not whose
   hand laid it.
+- An overlap is sensed only between sessions on one quest. Two
+  quests after one outcome, and two cells whose unmerged work
+  changes the same files, are still found by the cells in talk
+  or at a merge; `mesh_settle` records what they then settle. A
+  session at rest that holds a quest is not named to a newcomer,
+  nor is one past a link that is down. A session hears of a
+  joiner at its next prompt, never mid-run, and a saying reaches
+  another machine only as fast as the node shares the quest's
+  folder. The quest workflow still says, at a load, that another
+  session on the same machine has the quest
+  (`extensions/quest-workflow/peers.ts`), beside this.
 - A group's bearing is kept only on machines where a peer laid
   it or heard it laid: a peer joining on a machine where nobody
   was in the group is handed none, and nothing asks the keeper

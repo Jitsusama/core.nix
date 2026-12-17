@@ -1,0 +1,4 @@
+# Gemini 4 Neon at high effort, under the written standard for replies.
+model = "neon"
+effort = "high"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]

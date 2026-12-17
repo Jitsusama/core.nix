@@ -2,7 +2,8 @@
  * The fence's binds over the clones programs keep in a home folder's
  * state and data, on a real disk through a real bubblewrap: ten clones
  * laid as a laptop's were found, six in its state and four in its data,
- * two of them bare and each at the depth its own lay at. A fenced
+ * two of them bare and each at the depth its own lay at, and Nix's
+ * store of fetched sources, bare, in the home folder's cache. A fenced
  * command writes none's settings, hooks or info, moves none aside, and
  * still writes and commits in the two a session works in. It skips only
  * where no bubblewrap can make a namespace, as inside another sandbox.
@@ -36,8 +37,15 @@ const WORKING = [
 	".local/share/bottle",
 ];
 
+/** Nix's store of fetched sources, kept by its name. */
+const NIX_STORE = ".cache/nix/tarball-cache-v2";
+
 /** The bare ones. */
-const BARE = [".local/state/behind/core.git", ".local/share/backup/quests.git"];
+const BARE = [
+	".local/state/behind/core.git",
+	".local/share/backup/quests.git",
+	NIX_STORE,
+];
 
 /** The two a session writes the tree of. */
 const SITES = WORKING.filter((clone) => clone.includes("/sites/"));
@@ -158,6 +166,16 @@ describe.skipIf(bwrap === undefined)(
 				),
 				"a fetch and a checkout",
 			).toBe(true);
+		});
+
+		it("still fetches a pack and a ref into Nix's store, as a fenced nix command does", () => {
+			const from = join(home, SITES[0] ?? "");
+			const store = join(home, NIX_STORE);
+			expect(
+				fenced(`${GIT} -C ${store} fetch -q ${from} HEAD:refs/heads/fetched`),
+				"a fetch into the store",
+			).toBe(true);
+			expect(readdirSync(join(store, "refs/heads"))).toContain("fetched");
 		});
 
 		it("keeps a clone made by one command from the next, and not from the one that made it", () => {

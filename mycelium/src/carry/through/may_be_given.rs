@@ -1,6 +1,6 @@
 //! Whether a worker may be given a session on a quest for a carry this
-//! node asks, judged apart from the giving for the length of
-//! `../through.rs`.
+//! node asks, or one a worker it made told it of, judged apart from
+//! the giving for the length of `../through.rs`.
 
 use crate::carry::secrets;
 use crate::share::exchange::Places;
@@ -29,7 +29,7 @@ use crate::share::ledger::{self, Held};
 /// held while all that is read, and handed back held, so it stands
 /// until the session is marked; no lock is made for a quest that has
 /// no ledger.
-pub(super) fn a_session(shares: &Places, quest: &str) -> Result<Held, String> {
+pub(crate) fn a_session(shares: &Places, quest: &str) -> Result<Held, String> {
     let unshared = || "this machine doesn't share it".to_owned();
     let ledgers = shares.ledgers();
     if !ledger::is_quest(quest) || !ledgers.shares(quest) {
@@ -44,7 +44,7 @@ pub(super) fn a_session(shares: &Places, quest: &str) -> Result<Held, String> {
         return Err("a person stopped sharing it here".to_owned());
     }
     if held.ledger.above {
-        return Err("it is shared here only for the quests under it".to_owned());
+        return Err("it is shared here only for the hyphae under it".to_owned());
     }
     let handover = shares.scratch.join(quest).join("handover");
     match secrets::first_in(&handover) {

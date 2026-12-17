@@ -577,26 +577,52 @@ fn with_google_long_unheard_whether_one_is_near_is_unknown() {
 #[test]
 fn a_round_that_cant_read_says_unknown_only_where_nothing_else_is_asked() {
     let near = NEAR.to_owned();
+    let untold = |units: &[String]| untold(units, "work", &Marks::default(), NOON);
     assert_eq!(
-        untold(&[near.clone(), "slack/work/mentions/U1".to_owned()], "work"),
+        untold(&[near.clone(), "slack/work/mentions/U1".to_owned()]),
         Some(vec![json!({"unit": NEAR, "fields": {"near": "unknown"}})]),
         "asked only whether one is near, of what is read here"
     );
     assert_eq!(
-        untold(&[near.clone(), "calendar/work/events".to_owned()], "work"),
+        untold(&[near.clone(), "calendar/work/events".to_owned()]),
         None,
         "asked the calendar too, the round fails whole"
     );
     assert_eq!(
-        untold(&[near, "calendar/work/events/ABC".to_owned()], "work"),
+        untold(&[near, "calendar/work/events/ABC".to_owned()]),
         None,
         "and asked a meeting too"
     );
-    assert_eq!(untold(&[], "work"), None, "asked nothing, it says nothing");
+    assert_eq!(untold(&[]), None, "asked nothing, it says nothing");
     assert_eq!(
-        untold(&["calendar/home-near".to_owned()], "work"),
+        untold(&["calendar/home-near".to_owned()]),
         None,
         "nor of another word's"
+    );
+}
+
+// A daemon that is starting can't be read for a round, at each update
+// of the machine: said unknown then, every cell holding off for a
+// meeting is woken to stand off, and woken again a minute later.
+#[test]
+fn a_round_that_cant_read_leaves_the_last_word_standing_while_it_still_tells() {
+    let units = [NEAR.to_owned()];
+    let mut marks = Marks::default();
+    near_read(&[], &mut marks);
+    assert_eq!(
+        marks.heard,
+        Some(NOON),
+        "a round that reads marks when Google was heard"
+    );
+    assert_eq!(
+        untold(&units, "work", &marks, NOON + 15 * MINUTE),
+        None,
+        "heard fifteen minutes before, what was said still stands"
+    );
+    assert_eq!(
+        untold(&units, "work", &marks, NOON + 15 * MINUTE + 1),
+        Some(vec![json!({"unit": NEAR, "fields": {"near": "unknown"}})]),
+        "past that it is unknown, as a calendar long unheard is"
     );
 }
 

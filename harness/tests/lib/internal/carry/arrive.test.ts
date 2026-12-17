@@ -79,6 +79,22 @@ function arriveTakingNotes(
 	});
 }
 
+/**
+ * A tree carried from a sparse checkout set as `set` says, with a file
+ * in `zone` and one in `elsewhere`, and the home it is to arrive at.
+ */
+async function carriedSparse(...set: string[]) {
+	const { from } = await carried(undefined, {}, async (tree) => {
+		mkdirSync(join(tree, "zone"));
+		mkdirSync(join(tree, "elsewhere"));
+		await commit(tree, "zone/kept.txt", "kept\n");
+		await commit(tree, "elsewhere/left.txt", "left\n");
+		await git(tree, "sparse-checkout", "set", ...set);
+	});
+	const home = folder(made, "arriving");
+	return { from, home, tree: join(home, "src", "app") };
+}
+
 describe("arriving with a carried session", () => {
 	it("clones a tree that isn't here, with its commits and changes, and places its session", async () => {
 		const { from, head } = await carried();
@@ -133,9 +149,9 @@ describe("arriving with a carried session", () => {
 		).toBe(false);
 		expect(
 			await git(tree, "branch", "-a", "--format=%(refname)"),
-			"the twin's own branch doesn't come as the origin's",
+			"the twin's own branch comes as nobody's, and the trunk it left with as its own",
 		).toBe(
-			"refs/heads/topic\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/main",
+			"refs/heads/main\nrefs/heads/topic\nrefs/remotes/origin/HEAD\nrefs/remotes/origin/main",
 		);
 		expect(
 			await git(twin, "status", "--porcelain"),
@@ -380,15 +396,7 @@ describe("arriving with a carried session", () => {
 	});
 
 	it("stands a tree it clones in the sparse checkout it left in", async () => {
-		const { from } = await carried(undefined, {}, async (tree) => {
-			mkdirSync(join(tree, "zone"));
-			mkdirSync(join(tree, "elsewhere"));
-			await commit(tree, "zone/kept.txt", "kept\n");
-			await commit(tree, "elsewhere/left.txt", "left\n");
-			await git(tree, "sparse-checkout", "set", "--cone", "zone");
-		});
-		const home = folder(made, "arriving");
-		const tree = join(home, "src", "app");
+		const { from, home, tree } = await carriedSparse("--cone", "zone");
 
 		const { whole } = await arriveAt(home, from);
 
@@ -405,6 +413,35 @@ describe("arriving with a carried session", () => {
 			await git(tree, "status", "--porcelain"),
 			"its changes came as they were left",
 		).toBe("M README.md\n?? draft.txt");
+	});
+
+	// An index naming every file a checkout leaves out is written whole
+	// at the checkout: on a repository of 3.5 million files that was
+	// 650 MB and 19.5 s of an arrival, against 0.4 MB and 0.3 s closed.
+	it("keeps a folder its cones leave out as one entry of the index it clones with", async () => {
+		const { from, home, tree } = await carriedSparse("--cone", "zone");
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			(await git(tree, "ls-files", "--sparse")).split("\n"),
+			"the folder is one entry, its file not named",
+		).toEqual(["README.md", "elsewhere/", "work.txt", "zone/kept.txt"]);
+	});
+
+	// Git keeps no folder closed for patterns that are no cones.
+	it("names each file in the index of a tree whose patterns are no cones", async () => {
+		const files = ["/zone/", "/*.txt", "/*.md"];
+		const { from, home, tree } = await carriedSparse("--no-cone", ...files);
+
+		const { whole } = await arriveAt(home, from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(
+			(await git(tree, "ls-files", "--sparse")).split("\n"),
+			"every file is named",
+		).toEqual(["README.md", "elsewhere/left.txt", "work.txt", "zone/kept.txt"]);
 	});
 
 	it("unzips a session file carried gzipped and places it, leaving nothing in the scratch's tmp", async () => {

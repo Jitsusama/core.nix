@@ -15,10 +15,15 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::meeting::{Known, asked, meetings, on_tuple, speaker};
-use crate::presence::Present;
+use crate::presence::{Present, UNNAMED};
 
 /// Where the google program's daemon answers, in the runtime folder.
 const GOOGLE: &str = "daemons/google.sock";
+
+/// The most people the google daemon's count of those unnamed in a Meet
+/// is taken to say: more than a Meet lets in is a count gone wrong, and
+/// each is a line of the call's record.
+const MOST_UNNAMED: u64 = 1000;
 
 /// Which followed call is the one Joel is on.
 #[derive(Debug, PartialEq, Eq)]
@@ -137,9 +142,18 @@ fn code(link: &str) -> Option<String> {
 /// Joel is still in, so a Meet he's left isn't the call he's on. Two
 /// people of his name, or none, leave it untold, since then a voice of
 /// his could be counted as theirs, or theirs as his; and so does nobody
-/// else in it yet, which would say less than the invitation. Beside them,
+/// else named in it yet, which would say less than the invitation.
+/// Someone in it with no name a transcript can write, or whom the google
+/// daemon counts as `unnamed`, is someone all the same and is listed
+/// after the others as `UNNAMED`, so a Meet of three is never taken for
+/// a call of two, whose far side is written under the one name; one who
+/// took those very words for a name is quoted, and so never taken for
+/// it. Once listed they stay on the call's record as anyone who joined
+/// does (meeting.rs's `joined`), so someone nameless at one look costs
+/// the call its sure names and never gains it a wrong one. Beside them,
 /// when each of them first joined and last left, leaving out one Meet
-/// gives no time for.
+/// gives no time for and those unnamed, who then count as in throughout
+/// (hear.rs).
 fn in_meet(said: &Value, which: &Which, me: &str) -> Option<(Vec<String>, Vec<Present>)> {
     let calls: Vec<&Value> = said["records"]
         .as_array()?
@@ -156,17 +170,24 @@ fn in_meet(said: &Value, which: &Which, me: &str) -> Option<(Vec<String>, Vec<Pr
         },
     };
     let (mut joels, mut still_in, mut others, mut present) = (0, false, Vec::new(), Vec::new());
+    let mut unnamed = call["unnamed"].as_u64().unwrap_or(0).min(MOST_UNNAMED);
     for person in call["people"].as_array()? {
         let Some((said, name)) = person["name"]
             .as_str()
             .and_then(|said| Some((said, speaker(said)?)))
         else {
+            unnamed += 1;
             continue;
         };
         if is_named(said, me) {
             joels += 1;
             still_in = person["left"].is_null();
         } else {
+            let name = if name == UNNAMED {
+                format!("\"{name}\"")
+            } else {
+                name
+            };
             if let Some(joined) = person["joined"].as_u64() {
                 let left = person["left"].as_u64();
                 let name = name.clone();
@@ -175,7 +196,9 @@ fn in_meet(said: &Value, which: &Which, me: &str) -> Option<(Vec<String>, Vec<Pr
             others.push(name);
         }
     }
-    (joels == 1 && still_in && !others.is_empty()).then_some((others, present))
+    let named = !others.is_empty();
+    others.extend((0..unnamed).map(|_| UNNAMED.to_owned()));
+    (joels == 1 && still_in && named).then_some((others, present))
 }
 
 /// Whether `said` is the name `me`, word for word, in any case.
@@ -322,6 +345,63 @@ mod tests {
             who_in(&namesake, &Which::Only, JOEL),
             Some(vec!["Joel Smith".to_owned()]),
             "someone of Joel's first name was taken for him"
+        );
+    }
+
+    #[test]
+    fn someone_meet_gives_no_name_for_still_counts_as_someone_in_the_meet() {
+        let mut counted = call("abc-defg-hij", &[JOEL, "Ada"]);
+        counted["unnamed"] = json!(2);
+        let (people, present) = in_meet(&listed(&[counted]), &Which::Only, JOEL).unwrap();
+        assert_eq!(
+            people,
+            ["Ada", UNNAMED, UNNAMED],
+            "a Meet of Joel, Ada and two the google daemon counted unnamed was taken for \
+             a call with Ada alone, whose name their every word would be written under"
+        );
+        assert_eq!(
+            present.len(),
+            1,
+            "someone unnamed was given a time in the Meet, where none is known"
+        );
+        let starred = listed(&[call("abc-defg-hij", &[JOEL, "Ada", "**"])]);
+        assert_eq!(
+            who_in(&starred, &Which::Only, JOEL),
+            Some(vec!["Ada".to_owned(), UNNAMED.to_owned()]),
+            "someone whose name is asterisks alone wasn't counted in the Meet"
+        );
+        let mut alone = call("abc-defg-hij", &[JOEL]);
+        alone["unnamed"] = json!(1);
+        assert_eq!(
+            who_in(&listed(&[alone]), &Which::Only, JOEL),
+            None,
+            "a Meet whose only other is unnamed was told, though it says less than the \
+             invitation, and someone nameless for one look would stay on a call of two"
+        );
+        let taken = listed(&[call("abc-defg-hij", &[JOEL, "Ada", UNNAMED])]);
+        assert_eq!(
+            who_in(&taken, &Which::Only, JOEL),
+            Some(vec!["Ada".to_owned(), format!("\"{UNNAMED}\"")]),
+            "someone who took the stand-in's words for a name was taken for it"
+        );
+    }
+
+    #[test]
+    fn a_count_of_the_unnamed_gone_wrong_is_bounded_and_one_unread_is_none() {
+        let others = |unnamed: Value| {
+            let mut said = call("abc-defg-hij", &[JOEL, "Ada", "**"]);
+            said["unnamed"] = unnamed;
+            who_in(&listed(&[said]), &Which::Only, JOEL).map(|people| people.len())
+        };
+        assert_eq!(
+            [
+                others(json!(u64::MAX)),
+                others(json!("two")),
+                others(json!(-1))
+            ],
+            [Some(1002), Some(2), Some(2)],
+            "a count past what a Meet holds wasn't bounded, or one that is no count \
+             wasn't read as none"
         );
     }
 

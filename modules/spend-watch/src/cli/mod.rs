@@ -732,7 +732,7 @@ fn import(context: &Context, config: &Config) -> Result<(), Failure> {
         None => History::open(&path).map_err(unread)?,
     };
     let began = std::time::Instant::now();
-    crate::daemon::harness(&history, config);
+    crate::daemon::harness(&history, config, &mut crate::runs::Kept::default());
     let read = crate::daemon::catch_up(&history, config);
     let turns: i64 = history
         .db

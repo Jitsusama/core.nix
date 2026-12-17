@@ -576,7 +576,7 @@ impl Judged {
                      rules than are taken here, as an older node noted it or one that \
                      didn't watch that session (see {from}{more}): no other machine's \
                      record of that session is held here, and what removes the tree reads \
-                     its quest's handover first"
+                     its hypha's handover first"
                 )
             }
             Why::Shared => "another claim keeps it, a tree it is within or one within it, \

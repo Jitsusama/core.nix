@@ -47,8 +47,8 @@
 //! - `passes/first-weighed/`: the same of a gate's pass that may stand
 //!   at the merge with none of its checks built, kept apart so it
 //!   begins no VM test's count (`ready/weighed/pass.rs`).
-//! - `through.jsonl`: a line for each weighing or pass heard through
-//!   what main moved that reaches the change (`ready/weighed.rs`).
+//! - `through.jsonl`: a line for each weighing, pass or yes that held past a
+//!   move of main, and each move that stopped a yes (`ready/weighed/through.rs`).
 //! - `left.jsonl`: a line for each yes `ready` said on a pass that
 //!   main's moves left stale, where git merges the two with no
 //!   conflict, with the main, what it moved and how many paths the

@@ -126,7 +126,7 @@ describe("a done file that says its scratch went in parts", () => {
 		expect(again.told).toEqual(first.told);
 	});
 
-	it("is told as a scratch that didn't come where none was brought, and stops no arrival", async () => {
+	it("is told as a scratch whose parts follow where none was brought yet, and stops no arrival", async () => {
 		const { whole, told } = await toldOf(() => IN_PARTS);
 
 		expect(whole, "the arrival ended whole").toBe(true);
@@ -138,7 +138,7 @@ describe("a done file that says its scratch went in parts", () => {
 				stayed: [
 					{
 						path: "bulk/kestrel/",
-						why: "the folder its parts lie in here is no folder of the scratch's own",
+						why: "its parts aren't all here yet, 2 of them and 5722.0 MiB by its done file: kestrel's node sends them once the session has started here, and `pi-carry lays` lays them once all have landed",
 						needed: true,
 					},
 				],

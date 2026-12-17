@@ -2,12 +2,12 @@
 # Holds empties/a-machine.sh to how it asks the sessions of one quest
 # that stand on the machine left: the node carries them in one carry,
 # so they are given once, asked once and each read back by itself;
-# one that isn't at rest has them all wait, one passed over has them
-# all passed over, and none goes that nobody named; each is judged
+# one in a turn goes with the others, one passed over has them all
+# passed over, and none goes that nobody named; each is judged
 # again before the giving and before the asking; they count one each
 # toward the carries out at once, and a quest of more than that goes
-# with none other out; those asked after the others wait for the
-# others' carries to come in; a carry the node made in part has those
+# with none other out; those asked after the others wait for no
+# carry of the others to come in; a carry the node made in part has those
 # it took read back and the rest asked as the run next goes round;
 # and a carry whose answer names an address nobody asked stops the
 # asking. How one session is moved is held in empties-a-machine.sh.
@@ -60,18 +60,19 @@ closes "would give Q-ONE to osprey, then carry skiff, tern and wren there togeth
 said_times "would give Q-ONE" 1 "$case"
 asked_nothing "$case"
 
-# One that isn't at rest has each of its quest wait, said of each by
-# what keeps it, and nothing is asked.
+# One in a turn, or with a command out, goes with the others of its
+# quest in their one carry, asked at once.
 case="one of a quest in a turn"
 fresh
-busy=$(session tern kestrel Q-ONE '{"state":"busy"}')
+busy=$(session tern kestrel Q-ONE \
+	'{"state":"busy","presence":{"busy":true,"waits":[{"label":"a long build"}]}}')
 listing "$skiff" "$busy"
 run --all
 ends 0 "$case"
-says "passes over skiff: its quest goes whole, and tern of it isn't at rest: it is in a turn" \
-	"$case"
-says "passes over tern: it is in a turn" "$case"
-asked_nothing "$case"
+ordered "share Q-ONE carry Q-ONE" "$case"
+closes "asks the carry of skiff and tern to osprey" "$case"
+closes "moved 2, 2 $moved_all" "$case"
+never_says "passes over" "$case"
 
 # One passed over for the whole run has each of its quest passed over.
 case="one of a quest a terminal is joined to"
@@ -173,16 +174,17 @@ closes "moved 2, 2 $moved_all" "$case"
 
 # One of a quest fit no more once its quest was given: none of them
 # is asked, each said by what keeps it.
-case="one of a quest in a turn once given"
+case="one of a quest a terminal is joined to once given"
 fresh
 listing "$skiff" "$tern"
-later tern '{"state":"busy"}' >"$WORK/after-share.Q-ONE"
+later tern '{"window":"w1"}' >"$WORK/after-share.Q-ONE"
 run --all
 ends 0 "$case"
 ordered "share Q-ONE" "$case"
-says "passes over tern: it is in a turn, read again once its quest was given" "$case"
-says "passes over skiff: its quest goes whole, and tern of it isn't at rest: it is in a turn, \
-read again once its quest was given" "$case"
+says "passes over tern: a terminal is joined to it, read again once its quest was given" \
+	"$case"
+says "passes over skiff: its quest goes whole, and tern of it is passed over: a terminal is \
+joined to it, read again once its quest was given" "$case"
 never_says "asks the carry of" "$case"
 
 # One of a quest gone from the list once its quest was given: the
@@ -213,8 +215,8 @@ before its asking" "$case"
 says "passes over tern: its quest has other sessions on kestrel than it had, read again \
 before its asking" "$case"
 
-# Those asked after the others, as one of them is, are asked once the
-# others' carries came in.
+# Those asked after the others, as one of them is, are asked while a
+# carry of the others is out, where no more are out than may be.
 case="a quest asked after the others"
 fresh
 lately=$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -226,7 +228,7 @@ ends 0 "$case"
 ordered "share Q-A carry Q-A share Q-ONE carry Q-ONE" "$case"
 closes "asks skiff and tern after the others, as one of them is: the person spoke to it \
 inside a day" "$case"
-before "moved auk to osprey" "gives Q-ONE to osprey for skiff and tern" "$case"
+before "asks the carry of skiff and tern to osprey" "moved auk to osprey" "$case"
 closes "moved 3, 3 $moved_all" "$case"
 
 # Each session counts toward the carries out at once: two of a quest

@@ -1536,6 +1536,15 @@ The check reads names and never evaluates, so a wrapper says its own:
 `commands-agree-refuses-an-unlisted-unit-option` shows both go red on
 planted wrappers, and a family's programs held by name once given.
 
+The check is given only the files it reads: each `Cargo.toml`, the Rust
+under a crate's `src`, and, outside the tests and checks, each Nix file
+and each script, since a wrapper's text reads scripts by their paths
+(`tests/rules/commands-agree-reads.nix`). A change to any other file, and
+to no command, leaves it as built. A wrapper that reads a file the check
+wasn't given fails it by the file's name, so a wrapper that reads its text
+from a tests folder, or from a file that isn't a script, is let through
+there first.
+
 Commands written before this page wait in
 [`tests/rules/commands-agree-waiting/`][waiting], each with the points
 it still breaks. The list only shrinks: a command that keeps a point takes

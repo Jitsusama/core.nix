@@ -133,7 +133,13 @@ impl<S: Store> Shared<S> {
                 Ok(Response::WasTyped(mark))
             }
             Request::WasSteered(said) => self.was_steered(said.0?).await,
-            Request::SteerCrossed(said) => self.steer_crossed(said.0?).await,
+            Request::SteerCrossed(said) => match said.0 {
+                // The one refusal of a shape that says its machine.
+                Err(marked::SURFACE) => {
+                    Err(format!("{} {}", named(&self.machine), marked::SURFACE))
+                }
+                said => self.steer_crossed(said?).await,
+            },
             _ => Err("only an ask to lay a mark or of one is answered so".to_owned()),
         }
     }
@@ -254,8 +260,9 @@ impl<S: Store> Shared<S> {
     /// it a secret is ([`Self::relays_as_end_of`]), and only where
     /// that machine is the one this node's record says made this
     /// one: a session's process can say a link's words at this
-    /// socket. The mark bears no surface, since this node proved
-    /// none.
+    /// socket. The mark bears the surface the end says, which the
+    /// node of that machine proved and its link carried, and none
+    /// where it says none: this node proves no surface of it.
     async fn steer_crossed(&self, asked: SteerCrossed) -> Reply {
         let refused = || {
             format!(
@@ -275,7 +282,7 @@ impl<S: Store> Shared<S> {
             return Err(refused());
         }
         let mark = SteerMark {
-            surface: None,
+            surface: asked.surface,
             at: jiff::Timestamp::now().as_millisecond(),
             typed: asked.typed,
         };
