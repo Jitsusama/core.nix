@@ -37,7 +37,6 @@ import { sayDid, stageTitle } from "../../../lib/internal/session/events.ts";
 import { asText, drawInto, renderToolCall } from "../../../lib/ui/tool-call.ts";
 import { firstText } from "../../../lib/ui/tool-result.ts";
 import { spawnedBy, watchFirstTurn } from "../first-turn-watch.ts";
-import { withRenamedAction, withTagsNamed } from "../renames.ts";
 import {
 	collapseListingPreview,
 	collapseText,
@@ -49,6 +48,7 @@ import { handle, type QuestToolParams } from "../transitions.ts";
 import { cutReadAdvice } from "../verbs/document.ts";
 import { currentSessionId } from "../verbs/shared.ts";
 import { KEPT_PARAMETERS, QUEST_PARAMETERS } from "./parameters.ts";
+import { withRenamedAction, withTagsNamed } from "./renames.ts";
 import { updateScoreboard } from "./scoreboard.ts";
 
 /** The actions that take a hypha's kind, where others take a document's. */
