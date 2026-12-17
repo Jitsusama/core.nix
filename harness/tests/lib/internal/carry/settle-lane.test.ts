@@ -62,6 +62,16 @@ describe("a settle and the folder its session began in", () => {
 		expect(lines.filter((line) => line.kind === "lane")).toEqual([]);
 	});
 
+	it("never asks after it at a settle asked of one tree", async () => {
+		const { at, tree, asked, lane } = await carried();
+
+		const { whole, lines } = await settledSaid(at, { tree, lane });
+
+		expect(whole, "the tree named is let go").toBe(true);
+		expect(asked, "the folder is the whole carry's to settle").toEqual([]);
+		expect(lines.filter((line) => line.kind === "lane")).toEqual([]);
+	});
+
 	it("never asks after it at a settle that failed", async () => {
 		const { at, asked, lane } = await carried();
 
