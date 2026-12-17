@@ -33,10 +33,24 @@
  * shape in thirteen days were refused by this guard, none for a `gh`
  * that asked anybody, each for a `cd`, a `git` or a variable beside a
  * `gh` that only read. A refusal for a line's shape says where the `gh`
- * it can't read stands. Not
- * read: `gh api` calls that request reviewers, which name an endpoint
- * rather than a move; a command inside a quoted string handed to
- * another shell (`bash -c '...'`); and gh aliases.
+ * it can't read stands.
+ *
+ * What a command substitution holds is read as a line of its own, in a
+ * double-quoted word as outside one (lib/shell/unfold.ts): the shell
+ * runs it either way, and read as data, `url="$(gh pr create --fill)"`
+ * was never detected and `gh pr view "$(gh pr ready 2)"` was read as a
+ * view. So a `gh pr ready` in a substitution is refused by name, and a
+ * `gh` that only reads there runs beside a `cd` or a `git`, where the
+ * line was refused for its shape: taking a pull request's head into a
+ * variable is the commonest such line. The words a heredoc's opening
+ * line holds after its delimiter are read too.
+ *
+ * Not read: `gh api` calls that request reviewers, which name an
+ * endpoint rather than a move; a command inside a quoted string handed
+ * to another shell (`bash -c '...'`); gh aliases; a substitution in a
+ * heredoc's body; one in a double-quoted word holding a `case` whose
+ * pattern closes a bracket it never opened, which the unfolding cuts
+ * short; and bash 5.3's `${ ...; }`.
  */
 
 import {
@@ -51,6 +65,7 @@ import type {
 } from "../../lib/guardian/types.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { unquote } from "../../lib/shell/index.ts";
+import { CUT, unfold, withoutHeredocs } from "../../lib/shell/unfold.ts";
 
 /** One `gh pr` flag: its long name, its short letter, and whether it takes a value. */
 interface GhFlag {
@@ -330,14 +345,17 @@ function pastOpeners(words: readonly string[]): readonly string[] {
 /**
  * The first `gh pr` in a command line that asks people to look. A
  * command behind a loop's or a test's word (`do gh pr ready`) is read
- * as the command it is.
+ * as the command it is, and so is one a substitution holds, or one
+ * after a heredoc's delimiter on the line that opens it.
  */
 export function peopleAsked(command: string): PeopleAsked | null {
-	const line = tokenize(command);
-	for (const one of line.commands) {
-		const written = line.source.slice(one.span.start, one.span.end);
-		const asked = asks(pastOpeners(wordsOf(one)), written);
-		if (asked) return asked;
+	for (const text of unfold(withoutHeredocs(command)).lines) {
+		const line = tokenize(text);
+		for (const one of line.commands) {
+			const written = line.source.slice(one.span.start, one.span.end);
+			const asked = asks(pastOpeners(wordsOf(one)), written);
+			if (asked) return asked;
+		}
 	}
 	return null;
 }
@@ -383,11 +401,19 @@ const REPO_JOINED = new RegExp(`^(?:-R|--repo=)${REPO}$`);
 const opened = (text: string) => text.split(/\$\(|`/).length;
 
 /**
- * Whether a quoted word may hold what the stripping doesn't show: a
+ * Whether `command` holds a substitution the unfolding didn't read: one
+ * in a heredoc's body, one whose end it can't find, or what only looks
+ * like one, in a single-quoted word or a comment.
+ */
+const leavesUnread = (command: string) =>
+	opened(command) - 1 !== unfold(withoutHeredocs(command)).read;
+
+/**
+ * Whether the line may hold what its skeleton doesn't show: such a
  * substitution, or a dollar-quoted word's escapes.
  */
-const quotesHide = (stripped: string, command: string) =>
-	command.includes("$'") || opened(command) !== opened(stripped);
+const hides = (command: string) =>
+	command.includes("$'") || leavesUnread(command);
 
 /** How many times `text` names gh. */
 const named = (text: string) => text.split(/(?<![\w.-])gh(?![\w.-])/).length;
@@ -404,8 +430,10 @@ const WRITES = new Set(["create", "edit"]);
 /**
  * Whether one command of a stripped line that names gh is one the
  * reading reads: gh is its program, past a loop's word or a wrapper,
- * with nothing set ahead of it, no group or substitution among its
- * words, and its command and a `gh pr`'s verb written out.
+ * with nothing set ahead of it, no group among its words, and its
+ * command and a `gh pr`'s verb written out. A substitution may stand
+ * unquoted among the words of a `gh pr` that only reads; under any
+ * other verb what it gives is split into words gh may read as flags.
  */
 function standsPlain(one: SimpleCommand, text: string): boolean {
 	if (STRUCTURE.test(text) || one.assignments.length > 0) return false;
@@ -413,7 +441,9 @@ function standsPlain(one: SimpleCommand, text: string): boolean {
 	const start = ghStart(words);
 	const kind = words[start] ?? "";
 	if (start < 0 || !WRITTEN_OUT.test(kind)) return false;
-	return kind !== "pr" || WRITTEN_OUT.test(subcommandOf(words)?.sub ?? "");
+	if (kind !== "pr") return true;
+	const verb = subcommandOf(words)?.sub ?? "";
+	return WRITTEN_OUT.test(verb) && (READS.has(verb) || !text.includes(CUT));
 }
 
 /** Each command of a stripped line, with its words as written. */
@@ -424,10 +454,15 @@ function commandsOf(stripped: string): { one: SimpleCommand; text: string }[] {
 	}));
 }
 
-/** Whether a line as written holds a comment, which the reading may misread. */
+/**
+ * Whether a line as written, or a substitution's own line, holds a
+ * comment, which the reading may misread.
+ */
 function hasComment(command: string): boolean {
-	return tokenize(command).commands.some((one) =>
-		one.argv.some((word) => word.text.startsWith("#")),
+	return [command, ...unfold(withoutHeredocs(command)).lines].some((text) =>
+		tokenize(text).commands.some((one) =>
+			one.argv.some((word) => word.text.startsWith("#")),
+		),
 	);
 }
 
@@ -484,20 +519,21 @@ function quoted(text: string): string {
  * the line's `;`, `&&`, `||`, `|` and line ends, inside a loop or out
  * of one, so the reading that splits a line there finds each and reads
  * it as it reads a line in a simple form. What stands beside them is
- * then held to no more than it is on such a line. Not read so, and
- * left to `asksNobodyUnread`:
+ * then held to no more than it is on such a line. A substitution's own
+ * line is one of the line's, so a gh where a command starts in one is
+ * read. Not read so, and left to `asksNobodyUnread`:
  *
- * - a gh inside a group or a substitution, behind a variable, an
- *   assignment or a program that is no wrapper, or with its command or
- *   verb not written out;
+ * - a gh inside a group, behind a variable, an assignment or a program
+ *   that is no wrapper, or with its command or verb not written out;
+ * - a `gh pr` that may ask with a substitution among its words;
  * - a `gh pr create` or `gh pr edit`, since the pr guard reads a title
  *   and a description only in a simple form, and under its default
  *   mode lets one it can't read run;
  * - a line with a dollar-quoted word, a backslash outside its quotes
  *   or a line joined by one, which may spell gh in two parts;
- * - a quoted word or a heredoc holding a substitution, on a line whose
- *   quoted words or heredocs name gh, since the substitution may be
- *   what names it;
+ * - a substitution the unfolding left unread, as in a heredoc's body,
+ *   on a line whose quoted words, heredocs or comments name gh, since
+ *   the substitution may be what names it;
  * - a line with a comment, where a quote in the comment makes the
  *   reading and the stripping split the line differently;
  * - a line that defines a function, which may take a wrapper's name;
@@ -511,11 +547,8 @@ function ghHeldUnread(stripped: string, command: string): string | undefined {
 	if (stripped.includes("$'")) return line("a dollar-quoted word");
 	if (stripped.includes("\\") || command.includes("\\\n"))
 		return line("a backslash outside its quotes");
-	if (
-		opened(command) !== opened(stripped) &&
-		named(command) !== named(stripped)
-	)
-		return line("a quoted substitution beside quoted words that name gh");
+	if (leavesUnread(command) && named(command) !== named(stripped))
+		return line("a substitution it can't read beside words that name gh");
 	if (FUNCTION.test(stripped)) return line("a function");
 	if (hasComment(command)) return line("a comment");
 	for (const { one, text } of commandsOf(stripped)) {
@@ -546,15 +579,15 @@ function readsEveryGh(stripped: string, command: string): boolean {
  * own words, so a quoted word is data wherever it stands, and anything
  * that could run one (a shell, eval, xargs, a variable where a word
  * should be) still has to be asked for in a simple form. Not read: a
- * quoted word holding a substitution, and a dollar-quoted word, whose
- * escapes the stripping doesn't follow. An escape outside quotes needs
+ * line holding a substitution the unfolding left unread, and a
+ * dollar-quoted word, whose escapes the stripping doesn't follow. An escape outside quotes needs
  * no rule: the word holding it is on none of the lists. A line that
  * builds a command out of data and has the shell read it again, as by
  * arithmetic on a variable, is no more read than one quoted for
  * another shell.
  */
 export function asksNobodyUnread(stripped: string, command: string): boolean {
-	if (quotesHide(stripped, command)) return false;
+	if (hides(command)) return false;
 	return (
 		stripped
 			// A redirect to a descriptor, where the digits end the word: with

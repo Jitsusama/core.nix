@@ -31,6 +31,7 @@ export default function prGuardianExtension(pi: ExtensionAPI) {
 	registerGuardian(pi, councilFirstGuardian, {
 		declaration: GUARDS.councilFirst,
 		enforceWithoutUI: true,
+		readsSubstitutions: true,
 	});
 	registerGuardian(pi, createPrGuardian(pi), {
 		declaration: GUARDS.pr,
