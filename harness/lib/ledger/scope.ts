@@ -13,6 +13,8 @@ import type { CallScope } from "../core/observability/index.ts";
  *
  * Drawn from the tool names actually present in the ledger, not from
  * what is registered today, because the ledger reaches back months.
+ * These are the package's own; the tools a machine's place of work
+ * brings are told by its config and added by `ledgerScope`.
  * Deliberately left out:
  *
  * - `bash`, the largest tool by far, because it declares no path and a
@@ -37,27 +39,25 @@ export const RETRIEVAL_TOOLS: readonly string[] = [
 	"web_search",
 	"web_read",
 	"result_query",
-	"tool_gateway_query_result",
-	"tool_gateway_describe",
-	"tool_gateway_search_tools",
 	"review_see",
 	"lsp",
 	"memory_recall",
 	"memory_reflect",
-	"vault",
 	"slack",
 	"google",
-	"grokt_search_code",
-	"grokt_bulk_search",
-	"mastery_lookup_sources",
-	"mastery_deep_read",
 ];
 
 /** Tools that change the file a call declares. */
 export const WRITER_TOOLS: readonly string[] = ["edit", "write"];
 
-/** The scope repeats and regret are reported in. */
-export const LEDGER_SCOPE: CallScope = {
-	retrieval: RETRIEVAL_TOOLS,
-	writers: WRITER_TOOLS,
-};
+/**
+ * The scope repeats and regret are reported in: the package's own
+ * retrieval tools and `more`, the ones a machine's place of work adds
+ * (`../internal/workplace/ledger-tools.ts`).
+ */
+export function ledgerScope(more: readonly string[] = []): CallScope {
+	return {
+		retrieval: [...new Set([...RETRIEVAL_TOOLS, ...more])],
+		writers: WRITER_TOOLS,
+	};
+}

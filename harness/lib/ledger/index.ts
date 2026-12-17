@@ -12,6 +12,7 @@
  * that holds them, and the summaries computed over them.
  */
 
+export { toldLedgerTools } from "../internal/workplace/ledger-tools.ts";
 export { CARRY_VERSION, readCarry, writeCarry } from "./carry.ts";
 export {
 	readTurns,
@@ -19,5 +20,5 @@ export {
 	type ScanState,
 	startScan,
 } from "./scan.ts";
-export { LEDGER_SCOPE } from "./scope.ts";
+export { ledgerScope } from "./scope.ts";
 export { repoOf } from "./session.ts";

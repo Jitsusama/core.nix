@@ -105,7 +105,7 @@ function compaction(id: string, parentId: string, firstKept: string): string {
  * A log with every kind of state a scan carries from one line to the
  * next: thinking levels and bookings inherited through parents, a
  * branch taken from an old entry, calls answered after a compaction,
- * a gateway call's target, declarations, a side call, and compactions
+ * a relay's target, declarations, a side call, and compactions
  * whose resumption the next message settles.
  */
 function richLog(): string[] {
@@ -137,7 +137,7 @@ function richLog(): string[] {
 		]),
 		result("r1", "a1", "t1"),
 		assistant("a2", "r1", [
-			{ id: "g1", name: "tool_gateway_run_tool", arguments: { name: "x" } },
+			{ id: "g1", name: "relay_run", arguments: { name: "x" } },
 		]),
 		result("r2", "a2", "g1"),
 		assistant("a3", "r2", [
@@ -198,7 +198,13 @@ function place(name: string): Place {
 async function pass(where: Place) {
 	const store = await openTurnStore(where.db);
 	try {
-		return await indexSessionLogs(store, where.watermarks, where.root);
+		return await indexSessionLogs(
+			store,
+			where.watermarks,
+			where.root,
+			undefined,
+			[{ tool: "relay_run", by: ["name"] }],
+		);
 	} finally {
 		await store.close();
 	}

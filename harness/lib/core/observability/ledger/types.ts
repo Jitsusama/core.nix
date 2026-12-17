@@ -240,8 +240,11 @@ export interface DeclarationRecord {
 	readonly chars: number;
 }
 
-/** What carried a call one tool made to another. */
-export type InnerCallVia = "codemode" | "tool_gateway_run_tool";
+/**
+ * What carried a call one tool made to another, by its own name: the
+ * script tool, or a relay the machine tells, which runs a tool by name.
+ */
+export type InnerCallVia = string;
 
 /**
  * A call one tool made to another: a codemode script's, which pi keeps

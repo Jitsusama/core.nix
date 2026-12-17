@@ -319,28 +319,20 @@ describe("tools declared against tools called", () => {
 		).toEqual([[[1, 2, 0, 0]], [[0, 0, 0, 0.0005]]]);
 	});
 
-	it("counts a gateway call once, from a script or not", async () => {
+	it("counts a relay's call once, from a script or not", async () => {
 		const report = await reportOf(
 			[
-				started("a", { codemode: 400, tool_gateway_run_tool: 400 }),
-				started("b", { tool_gateway_run_tool: 400 }),
+				started("a", { codemode: 400, relay_run: 400 }),
+				started("b", { relay_run: 400 }),
 			],
 			[
-				through(step("a", 1, ["codemode"]), "tool_gateway_run_tool", [
-					"slack_search",
-				]),
-				through(
-					step("b", 1, ["tool_gateway_run_tool"]),
-					"tool_gateway_run_tool",
-					["incident_list"],
-				),
+				through(step("a", 1, ["codemode"]), "relay_run", ["slack_search"]),
+				through(step("b", 1, ["relay_run"]), "relay_run", ["incident_list"]),
 			],
 		);
-		const gateway = report.tools.find(
-			({ tool }) => tool === "tool_gateway_run_tool",
-		);
+		const relay = report.tools.find(({ tool }) => tool === "relay_run");
 		expect(
-			[gateway?.sessions, gateway?.calledIn, gateway?.calls],
+			[relay?.sessions, relay?.calledIn, relay?.calls],
 			"called in both, once each",
 		).toEqual([2, 2, 2]);
 	});

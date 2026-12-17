@@ -10,9 +10,10 @@
 --
 -- What a session held comes from `declarations`, a fold of its system
 -- messages: each row starts a span that the tool's next row ends. A
--- script's calls count under the tools they ran, and the gateway's
--- runner by the larger of its own calls and the gateway calls held,
--- since one made outside a script is in both tables.
+-- script's calls count under the tools they ran, and a relay (a tool
+-- that ran another by name, which a held call says it went through)
+-- by the larger of its own calls and the calls held through it, since
+-- one made outside a script is in both tables.
 WITH bounds AS (
 	SELECT
 		strftime('%Y-%m-%dT%H:%M:%fZ', :since_ms / 1000.0, 'unixepoch') AS since,
@@ -92,26 +93,31 @@ nested AS (
 	WHERE timestamp >= bounds.since AND timestamp < bounds.until
 	GROUP BY session_id, name, via
 ),
-gateway AS (
-	SELECT session_id, max(n) AS n
+relayed AS (
+	SELECT session_id, via AS name, sum(n) AS n
+	FROM nested
+	WHERE via <> 'codemode'
+	GROUP BY session_id, via
+),
+relays AS (
+	SELECT session_id, name, max(n) AS n
 	FROM (
-		SELECT session_id, n FROM own WHERE name = 'tool_gateway_run_tool'
+		SELECT session_id, name, n FROM own
+		WHERE name IN (SELECT name FROM relayed)
 		UNION ALL
-		SELECT session_id, sum(n) FROM nested
-		WHERE via = 'tool_gateway_run_tool'
-		GROUP BY session_id
+		SELECT session_id, name, n FROM relayed
 	)
-	GROUP BY session_id
+	GROUP BY session_id, name
 ),
 calls AS (
 	SELECT session_id, name, sum(n) AS n
 	FROM (
 		SELECT session_id, name, n FROM own
-		WHERE name <> 'tool_gateway_run_tool'
+		WHERE name NOT IN (SELECT name FROM relayed)
 		UNION ALL
 		SELECT session_id, name, n FROM nested
 		UNION ALL
-		SELECT session_id, 'tool_gateway_run_tool', n FROM gateway
+		SELECT session_id, name, n FROM relays
 	)
 	GROUP BY session_id, name
 ),

@@ -208,8 +208,10 @@ no caller reads by.
   machine, by its node's short name, the projects whose runs the
   queue times, the build tools and the large repositories whose work
   the queue orders (`heavy.ts`), the host its changes live on, the
-  launcher's command that prints a host's key and the programs a
-  fence's nest runs outside its Landlock. The package holds no place's
+  launcher's command that prints a host's key, the programs a
+  fence's nest runs outside its Landlock, and the tools the ledger
+  counts by name: those that run another tool by name and those
+  that retrieve (`ledger-tools.ts`). The package holds no place's
   names, so a machine told nothing does without. The host, the
   command and the programs are read from the home folder's own
   config alone

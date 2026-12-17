@@ -102,6 +102,7 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { toldLedgerTools } from "../lib/ledger/index.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
@@ -179,6 +180,7 @@ export async function measure(opts: {
 						join(ledgerDir, "ledger-watermarks.json"),
 						undefined,
 						lost.signal,
+						toldLedgerTools().relays,
 					),
 				);
 				passed = true;

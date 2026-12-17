@@ -2,6 +2,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { TurnStore } from "../../lib/core/observability/index.ts";
+import type { RelayTool } from "../../lib/internal/workplace/ledger-tools.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { SCAN_VERSION, startScan } from "../../lib/ledger/index.ts";
 import {
@@ -149,12 +150,16 @@ function stopIfAsked(signal: AbortSignal | undefined): void {
  * Logs are streamed a line at a time rather than read whole: the largest
  * here is 1.2 GB, well past the ceiling on a JavaScript string, so
  * anything that reads a file in one piece cannot open it at all.
+ *
+ * `relays` are the tools the machine tells that run another by name,
+ * so a call of one is counted under the tool it ran as well.
  */
 export async function indexSessionLogs(
 	store: TurnStore,
 	watermarkPath: string,
 	root = sessionsDir(),
 	signal?: AbortSignal,
+	relays: readonly RelayTool[] = [],
 ): Promise<IndexOutcome> {
 	const started = Date.now();
 	const marks = loadWatermarks(watermarkPath);
@@ -229,7 +234,7 @@ export async function indexSessionLogs(
 			});
 		}
 		bytesRead += Math.max(0, size - (from?.offset ?? 0));
-		const reading = startScan(name, from?.state);
+		const reading = startScan(name, from?.state, relays);
 		const offset = await readLines(
 			path,
 			from?.offset ?? 0,
