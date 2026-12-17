@@ -6,6 +6,7 @@
 
 use tokio::time::Instant;
 
+use super::shared_once::made_anew;
 use super::told_lost::started;
 use super::*;
 
@@ -134,5 +135,149 @@ async fn an_asker_that_waited_to_no_moment_reads_the_machines_anew() {
         named(&skiff, None),
         ["machine:osprey", "machine:tern"],
         "of a reading of its own"
+    );
+}
+
+/// What tern says it is as it measures itself at `at`, some work
+/// having waited on a processor for `busy` percent of the ten
+/// seconds before, or with no word of its room where none is
+/// given. What it has free on disk, which no cell and no network
+/// reads, differs with each time.
+fn tern_at(at: jiff::Timestamp, busy: Option<f64>) -> facts::Machine {
+    let mut said = facts::measure("tern", &facts::Sources::nowhere());
+    said.measured_at = at.to_string();
+    said.disk_free = Some(at.as_second().unsigned_abs());
+    said.room = busy.map(|cpu| {
+        let room = json!({"said_at": said.measured_at, "memory_available": 0,
+            "pressure": {"cpu": cpu, "memory": 0.0, "io": 0.0},
+            "takes": {"builds": 1, "vm_tests": 0}, "over": []});
+        serde_json::from_value(room).expect("a room said")
+    });
+    said
+}
+
+/// Has `skiff`'s store keep what `machine` says it is, as a link
+/// that brought its minute's measure would.
+fn measured(skiff: &Shared<Memory>, machine: &facts::Machine) {
+    let kept = skiff.store.put_machine(machine);
+    kept.expect("what it said is kept");
+}
+
+/// Skiff's node over `dir`, which knows tern as it measured itself
+/// at `at`, `busy` percent busy, with its cells and its networks
+/// asked for and how many models this thread had made by then.
+fn tern_asked_of(dir: &Path, at: jiff::Timestamp, busy: Option<f64>) -> (Shared<Memory>, u32) {
+    let skiff = knows_tern(dir);
+    measured(&skiff, &tern_at(at, busy));
+    cells_and_networks(&skiff, 0);
+    cells_and_networks(&skiff, 0);
+    (skiff, MODELS_MADE.get())
+}
+
+/// A minute after `at`, when a machine measures itself next.
+fn next_measure(at: jiff::Timestamp) -> jiff::Timestamp {
+    at + jiff::SignedDuration::from_mins(1)
+}
+
+// A machine whose measure says no room says nothing of how busy it
+// is, and its cell says nothing of it either, whatever it said
+// before.
+#[tokio::test]
+async fn a_machine_that_says_how_busy_it_is_no_longer_has_it_taken_from_its_cell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let (skiff, models) = tern_asked_of(dir.path(), first, Some(12.5));
+    measured(&skiff, &tern_at(next_measure(first), None));
+    let (cells, networks, _) = cells_and_networks(&skiff, models);
+    let tern = cells["cell:tern"].value();
+    assert_eq!(tern.get("busy"), None, "its cell says none: {tern}");
+    assert_eq!(
+        (cells, networks),
+        made_anew(&skiff),
+        "and every record says what a making would"
+    );
+}
+
+// What a machine is called is its cell's title, which the networks
+// read: one called otherwise as how busy it is moves is said as a
+// making says it, both words of it.
+#[tokio::test]
+async fn a_machine_called_otherwise_as_its_measure_moves_is_said_as_a_making_says_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let (skiff, models) = tern_asked_of(dir.path(), first, Some(12.5));
+    let mut said = tern_at(next_measure(first), Some(40.0));
+    said.model_name = Some("A Tern of Another Feather".to_owned());
+    measured(&skiff, &said);
+    let (cells, networks, _) = cells_and_networks(&skiff, models);
+    let tern = cells["cell:tern"].value();
+    assert_eq!(
+        (&tern["title"], &tern["busy"]),
+        (&json!("A Tern of Another Feather"), &json!(40.0)),
+        "its cell says what it is called and how busy it is now: {tern}"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&skiff),
+        "and every record says what a making would"
+    );
+}
+
+// A machine come as another's measure moves is a cell and is named
+// in the machines' network, beside the other said as it is now.
+#[tokio::test]
+async fn a_machine_come_as_anothers_measure_moves_is_in_the_cells_and_the_network() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let (skiff, models) = tern_asked_of(dir.path(), first, Some(12.5));
+    measured(&skiff, &tern_at(next_measure(first), Some(40.0)));
+    comes_untold(&skiff, "osprey");
+    let (cells, networks, _) = cells_and_networks(&skiff, models);
+    let machines = networks["network:machines"].value();
+    assert_eq!(
+        (cells.contains_key("cell:osprey"), &machines["cells"]),
+        (true, &json!(["osprey", "tern"])),
+        "it is a cell, and the machines' network names it: {machines}"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&skiff),
+        "and every record says what a making would"
+    );
+}
+
+// A session that says a word only its own cell reads as a machine's
+// measure moves has its cell said again too, and each of the two
+// says what a making would.
+#[tokio::test]
+async fn a_sessions_own_word_said_as_a_machines_measure_moves_is_in_its_cell() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let skiff = knows_tern(dir.path());
+    let oar_says = |step: Option<&str>, at: jiff::Timestamp| {
+        let mut said = json!({"session": "s-oar", "addresses": ["OAR001"], "groups": [],
+            "busy": true, "state": "working", "title": "Rowing", "at": at.to_string()});
+        said["step"] = step.into();
+        skiff.store.start_here("s-oar", said, true);
+        skiff.read_sessions();
+    };
+    oar_says(None, first);
+    measured(&skiff, &tern_at(first, Some(12.5)));
+    cells_and_networks(&skiff, 0);
+    cells_and_networks(&skiff, 0);
+    let again = next_measure(first);
+    oar_says(Some("reading"), again);
+    measured(&skiff, &tern_at(again, Some(40.0)));
+    let (cells, networks, _) = cells_and_networks(&skiff, 0);
+    let (oar, tern) = (cells["cell:OAR001"].value(), cells["cell:tern"].value());
+    assert_eq!(
+        (&oar["doing"], &tern["busy"]),
+        (&json!("reading"), &json!(40.0)),
+        "the session's cell says its step and the machine's how busy it is: {oar} {tern}"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&skiff),
+        "and every record says what a making would"
     );
 }
