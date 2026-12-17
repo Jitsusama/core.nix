@@ -976,7 +976,11 @@ refusal like any other. Once the gate passes, the head and where
 the base is on origin (`git ls-remote` in the checkout) are read
 again, and a merge whose head or base moved while the gate ran is
 refused: two gated merges overlapping would otherwise land a pair
-nothing built. A backend that doesn't report the head can't be
+nothing built. One move of the base goes on to the merge, since a
+busy base moves under nearly every read: a base that still holds
+the commit the gate read it at and has moved no path the change
+moves, asked of the checkout's own objects as a standing yes's base
+is, and the answer says the move. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend
