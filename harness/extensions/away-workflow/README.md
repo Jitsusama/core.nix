@@ -167,6 +167,20 @@ only where it cannot be sent back: with `PI_SETTLE_FIRST=off`, or
 while a move waits for the session. A line you wrote after it
 leaves it to the reply to that line.
 
+The absence keeps such an ask in memory alone, and a start of the
+session holds none of it: a lay of the harness restarts every host,
+and lays go on while you are away. So a session somebody reads
+looks in its log as it starts (`forgotten-ask.ts`) for the newest
+ask a send-back named, an `away` entry, that nothing since judged
+or ended: no `raised`, `stood`, `told`, `sent-back`,
+`weighed-at-return` or `at-return` entry and no taking-back after
+it, no return the session saw, and no later reply that ended or
+replaced it. While you are away it is listed as the session starts,
+from when its reply ended, and the session is told it rests with a
+question for you. Where you are back nothing is listed at a start:
+the ask waits for the session's next run and is judged as that run
+settles.
+
 A session that a host is releasing, or that is moving to a terminal,
 is not sent back while the move waits for it. A move takes a session
 only between runs, and each send-back started the next run as the

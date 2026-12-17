@@ -20,31 +20,120 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { AbsentJudge, HereWants } from "./here.ts";
-import type { EarlierAsk, RunSummary } from "./keep-going.ts";
+import { isAway } from "../../lib/internal/away/state.ts";
+import { isRecord } from "../../lib/internal/record.ts";
+import { askIn } from "./asking.ts";
+import { TAKEN_BACK_ENTRY } from "./carry-on.ts";
+import { type AbsentJudge, type HereWants, judgeAbsent } from "./here.ts";
+import {
+	combine,
+	type EarlierAsk,
+	earlierAskOf,
+	NOTHING_RUN,
+	type RunSummary,
+	summarize,
+} from "./keep-going.ts";
+import { AWAY_ENTRY, isAwaySnapshot } from "./lifecycle.ts";
+import {
+	type CarriedAsk,
+	EARLIER_ASK_ENTRY,
+	restsAskingText,
+} from "./settle-first.ts";
+
+/** What the log says of a kept ask once it was judged. */
+const JUDGED: readonly string[] = [
+	"raised",
+	"stood",
+	"told",
+	"sent-back",
+	"weighed-at-return",
+	"at-return",
+] satisfies readonly CarriedAsk["did"][];
+
+/** What `entry` holds where it is a log entry named `name`. */
+function custom(entry: unknown, name: string): unknown {
+	const named =
+		isRecord(entry) && entry.type === "custom" && entry.customType === name;
+	return named ? entry.data : undefined;
+}
+
+/** What `entry` says was done with an ask, where it says so. */
+function didOf(entry: unknown): string | undefined {
+	const data = custom(entry, EARLIER_ASK_ENTRY);
+	return isRecord(data) && typeof data.did === "string" ? data.did : undefined;
+}
+
+/** Whether `entry` says a kept ask was judged, taken back, or its absence over. */
+function closes(entry: unknown): boolean {
+	const did = didOf(entry);
+	if (did !== undefined && JUDGED.includes(did)) return true;
+	if (custom(entry, TAKEN_BACK_ENTRY) !== undefined) return true;
+	// The session saw them return, and judged what it kept then.
+	const state = custom(entry, AWAY_ENTRY);
+	return isAwaySnapshot(state) && state.since === undefined;
+}
+
+/** The replies among `entries`, as pi's messages hold them. */
+function replies(entries: readonly unknown[]): unknown[] {
+	return entries.flatMap((entry) =>
+		isRecord(entry) && entry.type === "message" ? [entry.message] : [],
+	);
+}
 
 /**
  * The ask `entries`, a session's log, say an absence kept that
- * nothing since judged or ended.
+ * nothing since judged or ended: the newest a send-back named, with
+ * no entry after it that {@link closes} it and no reply after it
+ * that ended or replaced it, as a settling reads its replies
+ * (keep-going.ts). Its reply is the one in the log that asks on its
+ * line, and its line alone where the log holds that reply no more.
  */
 export function forgottenAsk(
-	_entries: readonly unknown[],
+	entries: readonly unknown[],
 ): EarlierAsk | undefined {
-	return undefined;
+	let at = entries.length - 1;
+	while (at >= 0 && didOf(entries[at]) !== "away") at -= 1;
+	const kept = custom(entries[at], EARLIER_ASK_ENTRY);
+	if (!isRecord(kept) || typeof kept.asked !== "string") return undefined;
+	const endedAt = Date.parse(String(kept.endedAt));
+	const after = entries.slice(at + 1);
+	if (!Number.isFinite(endedAt) || after.some(closes)) return undefined;
+	const asked = replies(entries.slice(0, at))
+		.map((message) => summarize([message], endedAt).lastText)
+		.reverse()
+		.find((text) => askIn(text) === kept.asked);
+	const lastText = asked ?? `Needs you: ${kept.asked}`;
+	const since = { ...NOTHING_RUN, earlierAsk: { lastText, endedAt } };
+	return earlierAskOf(summarize(replies(after), endedAt, since));
 }
 
 /**
  * A session somebody reads starts: take up what its file says still
- * stands, and the ask its log says an absence kept. Answers `run`,
- * holding that ask where it waits for the session's next run.
+ * stands, and the ask its log says an absence kept. With its person
+ * away it is listed, as a session resting on it in their absence
+ * is, and the session told. With them back, nothing is listed: it
+ * rides `run` as an earlier reply's ask, to be judged as the
+ * session's next run settles. Answers `run`.
  */
 export function takeUpAtStart(
 	here: Pick<HereWants, "restore" | "earlier" | "earlierBlocked" | "settled">,
 	ctx: ExtensionContext,
 	run: RunSummary,
-	_by: AbsentJudge,
+	by: AbsentJudge,
 ): RunSummary {
 	here.restore();
-	forgottenAsk(ctx.sessionManager.getBranch());
+	let ask: EarlierAsk | undefined;
+	try {
+		ask = forgottenAsk(ctx.sessionManager.getBranch());
+	} catch {
+		// No history to read: it kept no ask.
+	}
+	if (ask === undefined) return run;
+	if (!isAway()) {
+		const kept: EarlierAsk = { ...ask, absent: true };
+		return combine({ ...NOTHING_RUN, earlierAsk: kept }, run);
+	}
+	judgeAbsent(here, ctx, { kind: "quiet", ask }, by);
+	by.tell(restsAskingText(askIn(ask.lastText) ?? ""));
 	return run;
 }

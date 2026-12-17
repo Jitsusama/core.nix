@@ -7,19 +7,31 @@
  * that named none, and rested on an ask no list held.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	createEventBus,
+	type ExtensionAPI,
+	type ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	forgottenAsk,
 	takeUpAtStart,
 } from "../../../extensions/away-workflow/forgotten-ask.ts";
 import type { AbsentJudge } from "../../../extensions/away-workflow/here.ts";
+import awayWorkflow from "../../../extensions/away-workflow/index.ts";
 import {
 	NOTHING_RUN,
 	type RunSummary,
 } from "../../../extensions/away-workflow/keep-going.ts";
 import type { CarriedAsk } from "../../../extensions/away-workflow/settle-first.ts";
 import { resetAway, restore } from "../../../lib/internal/away/state.ts";
+import { forgetWants, onWants } from "../../../lib/internal/session/wants.ts";
+
+/** Nothing reaches a desktop from here. */
+vi.mock("../../../lib/internal/away/notify.ts", () => ({
+	notify: async () => ({ id: 1 }),
+	withdrawNotice: async () => true,
+}));
 
 const T0 = Date.parse("2026-12-17T02:10:00.000Z");
 const AT = new Date(T0).toISOString();
@@ -193,5 +205,47 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 			expect(start.run).toBe(NOTHING_RUN);
 			expect(start.restored()).toBe(1);
 		}
+	});
+
+	it("is read by the session's own start, which lists it and says so in the log", async () => {
+		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
+		forgetWants();
+		const entries: unknown[] = log();
+		const events = createEventBus();
+		const said: unknown[] = [];
+		const unbind = onWants(events, (want) => said.push([want.kind, want.said]));
+		type Handler = (event: unknown, ctx: unknown) => unknown;
+		const handlers = new Map<string, Handler>();
+		const pi = {
+			events,
+			on: (name: string, handler: Handler) => {
+				handlers.set(name, handler);
+			},
+			registerCommand: () => {},
+			registerTool: () => {},
+			sendMessage: () => {},
+			appendEntry: (customType: string, data: unknown) =>
+				entries.push(custom(customType, data)),
+		};
+		const ctx = {
+			hasUI: true,
+			cwd: "/work/live",
+			isIdle: () => true,
+			sessionManager: {
+				getBranch: () => entries,
+				getEntries: () => entries,
+				getSessionId: () => "live",
+			},
+			ui: { setStatus: () => {}, notify: () => {}, theme: { fg: () => "" } },
+		};
+		awayWorkflow(pi as unknown as ExtensionAPI);
+
+		await handlers.get("session_start")?.({ reason: "startup" }, ctx);
+		await handlers.get("session_shutdown")?.({ reason: "quit" }, ctx);
+		unbind();
+		vi.unstubAllEnvs();
+
+		expect(said).toContainEqual(["question", LINE]);
+		expect(entries).toContainEqual(carried("raised"));
 	});
 });
