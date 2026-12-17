@@ -559,15 +559,14 @@ everywhere(
 			lines.slice(0, -1).map((line) => line.split("\t").slice(0, 3)),
 			"a line a folder: its path, its holder and a sweep's word",
 		).toEqual([
-			[
-				loose,
-				"nothing",
-				"unjudged: the last sweep named it among no tree it kept",
-			],
+			[loose, "nothing", "unjudged"],
 			[kept, "nothing", "stays: it has uncommitted changes"],
 		]);
+		const counted = /by holder: no holder, 2 folders, \d+ bytes\. /.exec(
+			lines.at(-1) ?? "",
+		)?.[0];
 		expect(lines.at(-1), "the line it ends on").toBe(
-			`Listed 2 folders under ${join(work, "trees")} and took nothing: 2 sized whole. Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". It reached everything it reads.`,
+			`Listed 2 folders under ${join(work, "trees")} and took nothing: 2 sized whole. The bytes counted, ${counted}Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". 1 folder reads unjudged: the last sweep named it among no tree it kept. It reached everything it reads.`,
 		);
 		expect(
 			namesUnder(work),
