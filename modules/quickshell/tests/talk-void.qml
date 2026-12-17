@@ -1,12 +1,16 @@
 // A line of Super+S's done by a program at his Return, run in Qt's own JavaScript engine,
 // the one the shell runs it in: what the agents daemon's `void` is asked, what its answer
-// makes of the line said here, which road a line takes where the program isn't there,
+// makes of the line said here, who the foot says hears such a line and on which realm,
+// which road a line takes where the program isn't there,
 // how a start's standing is told, and the lines read back from the void's record, with
 // what the list and the thread then say of them. The
 // `the-talk-line-says-what-became-of-its-words` check copies modules/quickshell/TalkVoid.js,
-// the TalkLine.js and TalkThread.js it's read with and tests/lib/Expect.js beside this
-// file and runs `qml -platform offscreen talk-void.qml` after talk-where.qml.
+// the TalkLine.js and TalkThread.js it's read with, tests/lib/Expect.js and
+// tests/lib/Beside.js, Agents' own words as words.json and the line's view as
+// talk-line-view.txt beside this file and runs `qml -platform offscreen talk-void.qml`
+// after talk-where.qml.
 import QtQuick
+import "Beside.js" as Beside
 import "Expect.js" as Expect
 import "TalkLine.js" as Said
 import "TalkThread.js" as Thread
@@ -30,6 +34,52 @@ QtObject {
         Expect.same("the daemon is asked by its void ask, with what the line does",
             Void.asked("say", { text: "hi", at: 5, hears: "VOIDAA" }),
             { ask: "void", does: "say", text: "hi", at: 5, hears: "VOIDAA" });
+
+        // Who hears a line said to no session, as the foot names it: the void, and on
+        // which realm wherever the shell's record names one, so nothing that isn't that
+        // realm's is said there by surprise (Y2YBTS, 2026-12-17 [4c2abebf]).
+        const hearing = { hearer: "to the void", hearerOn: "to the void on {realm}" };
+        Expect.same("a line to no session says the realm it goes to: the one the record "
+                + "names, as written, and never a word of the shell's own",
+            [Void.hearer(hearing, "harbour"), Void.hearer(hearing, "cove"),
+                Void.hearer(hearing, "$&")],
+            ["to the void on harbour", "to the void on cove", "to the void on $&"]);
+        Expect.same("where the record names no realm the foot says the void alone",
+            [Void.hearer(hearing, ""), Void.hearer(hearing, undefined),
+                Void.hearer(hearing, null)],
+            ["to the void", "to the void", "to the void"]);
+        Expect.same("words with no place for a realm say the void alone, never half a line, "
+                + "and no words say nothing",
+            [Void.hearer({ hearer: "to the void" }, "harbour"),
+                Void.hearer({ hearer: "to the void", hearerOn: "to the void on" }, "harbour"),
+                Void.hearer(null, "harbour")],
+            ["to the void", "to the void", ""]);
+        // The words shipped, which the check copies beside this file as words.json: held
+        // to a made-up table alone, a key mistyped in them said no realm on the foot and
+        // passed.
+        const shipped = Beside.json(Qt.resolvedUrl("words.json")).things
+            .find(one => one.id === "agents:line") ?? {};
+        const alone = Void.hearer(shipped.said, "");
+        Expect.same("the words shipped name the realm on the foot, and the void alone where "
+                + "none is named",
+            [Void.hearer(shipped.said, "harbour").includes("harbour"), alone !== "",
+                alone.includes("harbour") || alone.includes("{realm}")],
+            [true, true, false]);
+        Expect.same("the empty field's hint shipped says a line may go to a new cell, and "
+                + "that the cell is in the cloud",
+            ["new", "cell", "cloud"].filter(word => !String(shipped.ask ?? "").includes(word)),
+            []);
+        // The foot and what the line reports of who hears it read one hearer, of the
+        // realm Sessions says a line speaks to, so neither names a realm of its own nor
+        // draws it only where two are linked, as a start's row does.
+        const view = Beside.viewed(Qt.resolvedUrl("talk-line-view.txt"));
+        const heardBy = "readonly property string hearer: "
+            + "Void.hearer(said, Sessions.realmSpokenTo)";
+        Expect.same("the line's hearer is the realm Sessions says it speaks to, read by its "
+                + "foot and by its report alike",
+            [view.includes(heardBy), view.split(": root.hearer").length - 1,
+                view.includes("said.hearer")],
+            [true, 2, false]);
 
         // What became of an ask: the program's own word, or which road is left.
         const went = { went: "held", line: key, address: "TERN01", who: "Reef fix",
