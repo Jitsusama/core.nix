@@ -23,6 +23,14 @@
 //! by a copy of that rule, which the launcher also mints them by
 //! (launcher/AnswerIds.js's `names` and `minted`), and which no check
 //! holds to this one: change the two together.
+//!
+//! The daemon mints such an id too, for an answer it kept and hands
+//! its session later (`minted`, wants/kept/turned.rs), so the rule
+//! stands in three places: `is_answers` here, the launcher's
+//! AnswerIds.js and that mint. One of the daemon's counts from
+//! `OURS_FROM`, past any count the launcher reaches, so the two never
+//! mint one id, and it is served to no shell (`by_address`), which
+//! sent none of them.
 
 use std::collections::HashMap;
 
@@ -34,6 +42,12 @@ const BEGINS: &str = "answer-";
 /// How many receipts a session is served, the newest: as many as the
 /// answers the launcher keeps of one (TalkAnswers.js's `KEPT`).
 pub const KEPT: usize = 3;
+
+/// The least second number of an id this daemon mints, two to the
+/// sixty-third: the launcher's is how many answers one shell has
+/// named, counted up from one in a QML int (Agents.qml's
+/// `answersNamed`), which ends thirty-two doublings short of this.
+const OURS_FROM: u64 = 1 << 63;
 
 /// An answer named a talk whose id isn't an answer's as the launcher
 /// mints one (`is_answers`).
@@ -75,10 +89,19 @@ pub fn is_answers(id: &str) -> bool {
 }
 
 /// The id of the talk an answer kept names as it is handed the node at
-/// `at_ms` (wants/kept/turned.rs).
+/// `at_ms` (wants/kept/turned.rs): an answer's, as `is_answers` knows
+/// one, by the moment of that handing, so each handing names a talk
+/// of its own, a talk being read failed for good by any line
+/// (`receipt_of`). The daemon hands one session one answer at a time,
+/// so the moment tells its handings apart, and the count is
+/// `OURS_FROM`, which the launcher never mints.
 pub fn minted(at_ms: i64) -> String {
-    let _ = at_ms;
-    format!("{BEGINS}0-0")
+    format!("{BEGINS}{}-{OURS_FROM}", u64::try_from(at_ms).unwrap_or(0))
+}
+
+/// Whether `id`, an answer's, is one this daemon minted.
+fn is_ours(id: &str) -> bool {
+    sent(id).1 >= OURS_FROM
 }
 
 /// How one answer went, as its session said it on its talk's lines.
@@ -92,10 +115,20 @@ pub struct Went {
     pub why: Option<String>,
 }
 
-/// How each answer among the node's talk `records` went, whole.
+/// How each answer among the node's talk `records` went, whole and
+/// in their order: every one its session said something of, the
+/// daemon's own too, where `by_address` gives a shell its newest.
 pub fn each<'a>(records: impl Iterator<Item = &'a Value>) -> Vec<Went> {
-    let _ = records;
-    Vec::new()
+    let went = |record: &Value| {
+        let receipt = receipt_of(record)?;
+        let failed = receipt["stage"] == "failed";
+        Some(Went {
+            address: record["address"].as_str()?.to_uppercase(),
+            id: receipt["id"].as_str()?.to_owned(),
+            why: failed.then(|| receipt["why"].as_str().unwrap_or("").to_owned()),
+        })
+    };
+    records.filter_map(went).collect()
 }
 
 /// When an answer was sent and which of that moment's it was, from its
@@ -124,7 +157,9 @@ fn receipt_of(record: &Value) -> Option<Value> {
 }
 
 /// Each session's receipts among the node's talk `records`, by its
-/// address in capitals, the newest `KEPT`, newest first.
+/// address in capitals, the newest `KEPT`, newest first. One of the
+/// daemon's own minting is none of them: no shell sent it, and it
+/// would take the place of one a shell did.
 pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<String, Vec<Value>> {
     let mut by: HashMap<String, Vec<Value>> = HashMap::new();
     for record in records {
@@ -132,6 +167,9 @@ pub fn by_address<'a>(records: impl Iterator<Item = &'a Value>) -> HashMap<Strin
         else {
             continue;
         };
+        if receipt["id"].as_str().is_some_and(is_ours) {
+            continue;
+        }
         by.entry(address.to_uppercase()).or_default().push(receipt);
     }
     for receipts in by.values_mut() {

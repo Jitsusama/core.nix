@@ -102,6 +102,14 @@ impl Steered {
         if self.holds(one) { TAKEN } else { unanswered }
     }
 
+    /// Holds his answer to `one` no more: its session turned that
+    /// answer back (turned.rs), so the ask is not one he answered
+    /// and it took.
+    pub(super) fn forget(&mut self, one: &Stood) {
+        self.0
+            .retain(|(address, asked)| *address != one.address || !same(asked, &one.record));
+    }
+
     /// Lets go each that is to none of `asks` as it stands now, so
     /// what is held is bounded by what is kept.
     pub(super) fn kept(&mut self, asks: &[Stood]) {

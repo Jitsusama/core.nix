@@ -1,26 +1,273 @@
 //! An answer of the person's that its session turned back: the mark
 //! an ask bears of it.
+//!
+//! The node says an answer was put the moment its steer is written,
+//! and its session may still take nothing of it: one to an ask it
+//! raised again since, say. The session says so on the lines of the
+//! talk the answer named (receipts.rs), and until this only the
+//! launcher read that, into a memory it lost at a restart, so a row
+//! the person had answered stood there as if they never had. The ask
+//! bears it instead: when the first answer to it was turned back, why
+//! the newest was and how many were, kept in the file and served on
+//! its row as `turnedBack` (DM2UB0, 2026-12-17).
+//!
+//! An ask is tied to an answer by the talk that answer named
+//! (`Tie`). One steered at once names the launcher's, which the
+//! keep is told with the node's taking (`Kept::took`). One kept and
+//! handed later named none, so its session wrote no receipt and a
+//! turning back of it could not be known: each handing names a talk
+//! of the daemon's own minting (`receipts::minted`). Handed twice,
+//! the second refused because its session had the first, is no
+//! turning back, so the talks of one answer's handings are kept
+//! together and a refusal counts only where none before it was
+//! taken.
+//!
+//! The mark is the ask's and not one raising's, since raised again
+//! is the very reason an answer is turned back. It goes with the
+//! ask, where the ask says otherwise or goes by another id
+//! (`Stood::said_again`), and once a later answer to it is taken.
+//! It rings nothing and lets nothing go. What a session gives as
+//! its why is that session's own text, so the journal says how many
+//! letters it was, as the to-do daemon does of a far session's, and
+//! never the letters.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::Kept;
+use super::{Kept, Out, Stood, address, id, left, quoted};
+use crate::receipts::{self, Went};
+
+/// The most talks kept of one answer's handings, the newest.
+const HANDED_AT_MOST: usize = 8;
+
+/// The most letters kept and served of why a session turned an
+/// answer back.
+const WHY_AT_MOST: usize = 600;
 
 /// What ties an ask kept to the answers handed for it, and the mark
 /// of one turned back.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Tie;
+pub(super) struct Tie {
+    /// The talks his answer to it was handed under, the node taking
+    /// each, oldest first: its session is read by the last.
+    handed: Vec<String>,
+    /// When he gave the answer those handings are of, where it was
+    /// kept; none for one steered at once, which is handed once.
+    of: Option<i64>,
+    /// That an answer to it was turned back.
+    mark: Option<Mark>,
+}
+
+/// That a session turned back an answer to an ask.
+#[derive(Clone, Debug, PartialEq)]
+struct Mark {
+    /// When the first was read as turned back.
+    at: i64,
+    /// Why the newest was, as its session said, cut at `WHY_AT_MOST`.
+    why: String,
+    /// How many were.
+    times: u64,
+    /// The talk of the one counted last, so none is counted twice.
+    last: String,
+}
+
+/// What its session said of the answer last handed for an ask.
+enum Read {
+    /// Nothing that moves its mark.
+    Nothing,
+    /// It took the answer.
+    Took,
+    /// It took nothing of it, and why.
+    Back(String),
+}
 
 impl Tie {
     /// Takes that the node took an answer steered at once, which
-    /// named `talk`.
+    /// named `talk`: an answer of its own, whatever was handed
+    /// before. One naming no talk is tied to nothing, its session
+    /// writing no receipt.
     pub(super) fn answered(&mut self, talk: Option<&str>) {
-        let _ = (self, talk);
+        self.handed = talk.map(str::to_owned).into_iter().collect();
+        self.of = None;
+    }
+
+    /// Takes that the node took the answer he gave at `gave_at`,
+    /// kept and handed under `talk`: one more handing of that
+    /// answer, or the first of another.
+    fn handed(&mut self, talk: String, gave_at: Option<i64>) {
+        if gave_at.is_none() || self.of != gave_at {
+            self.handed.clear();
+        }
+        self.of = gave_at;
+        self.handed.push(talk);
+        let over = self.handed.len().saturating_sub(HANDED_AT_MOST);
+        drop(self.handed.drain(..over));
+    }
+
+    /// How an ask whose answer the node took leaves: as `taken`
+    /// says, unless its session turned that very answer back, which
+    /// then asks it no more and took nothing.
+    pub(super) fn left_as(&self, taken: &'static str) -> &'static str {
+        let last = self.handed.last();
+        let back = |mark: &Mark| last == Some(&mark.last);
+        if self.mark.as_ref().is_some_and(back) {
+            left::NO_MORE
+        } else {
+            taken
+        }
+    }
+
+    /// Writes itself into an ask's `entry` of the file: the talk
+    /// last handed, those before it of the same answer and when
+    /// that answer was given, and the mark with the talk it last
+    /// counted.
+    pub(super) fn written(&self, entry: &mut Value) {
+        if let Some((talk, earlier)) = self.handed.split_last() {
+            entry["talk"] = json!(talk);
+            if !earlier.is_empty() {
+                entry["talkEarlier"] = json!(earlier);
+            }
+            if let Some(of) = self.of {
+                entry["talkOf"] = json!(of);
+            }
+        }
+        if let Some(mark) = &self.mark {
+            entry["turned"] = json!({"at": mark.at, "why": mark.why, "times": mark.times,
+                "last": mark.last});
+        }
+    }
+
+    /// What an ask's entry of the file, `said`, keeps of it. Only a
+    /// talk that is an answer's is one, and a mark is whole or none,
+    /// the file being one another hand may write.
+    pub(super) fn read(said: &Value) -> Self {
+        let answers = |talk: &&str| receipts::is_answers(talk);
+        let last = said["talk"].as_str().filter(answers);
+        let earlier = said["talkEarlier"].as_array().filter(|_| last.is_some());
+        let earlier = earlier.into_iter().flatten().filter_map(Value::as_str);
+        let turned = &said["turned"];
+        let mark = || {
+            Some(Mark {
+                at: turned["at"].as_i64()?,
+                why: cut(turned["why"].as_str()?),
+                times: turned["times"].as_u64().filter(|times| *times > 0)?,
+                last: turned["last"].as_str().filter(answers)?.to_owned(),
+            })
+        };
+        Self {
+            handed: earlier
+                .filter(answers)
+                .chain(last)
+                .map(str::to_owned)
+                .collect(),
+            of: said["talkOf"].as_i64(),
+            mark: mark(),
+        }
+    }
+
+    /// Says on a `record` served that an answer to it was turned
+    /// back: when the first was, in milliseconds as `answeredAt` is,
+    /// why the newest was and how many were.
+    fn says(&self, record: &mut Value) {
+        if let Some(mark) = &self.mark {
+            record["turnedBack"] = json!({"at": mark.at, "why": mark.why, "times": mark.times});
+        }
+    }
+
+    /// What `went` says of the answer last handed, for a session at
+    /// `address`: taken, or turned back where that talk was not
+    /// counted already and no handing of the same answer before it
+    /// was taken.
+    fn read_of(&self, address: &str, went: &[Went]) -> Read {
+        let Some((talk, earlier)) = self.handed.split_last() else {
+            return Read::Nothing;
+        };
+        let how = |talk: &String| {
+            let one = went
+                .iter()
+                .find(|one| one.address == address && one.id == *talk);
+            one.map(|one| one.why.as_ref())
+        };
+        match how(talk) {
+            None => Read::Nothing,
+            Some(None) => Read::Took,
+            Some(Some(why)) => {
+                let counted = |mark: &Mark| mark.last == *talk;
+                let before = earlier.iter().any(|talk| how(talk) == Some(None));
+                if before || self.mark.as_ref().is_some_and(counted) {
+                    Read::Nothing
+                } else {
+                    Read::Back(why.clone())
+                }
+            }
+        }
+    }
+
+    /// Counts one more answer turned back at `now_ms` for `why`,
+    /// the one handed last, and gives how many that makes.
+    fn counted(&mut self, why: &str, now_ms: i64) -> u64 {
+        let last = self.handed.last().cloned().unwrap_or_default();
+        let mark = self.mark.get_or_insert(Mark {
+            at: now_ms,
+            why: String::new(),
+            times: 0,
+            last: String::new(),
+        });
+        mark.why = cut(why);
+        mark.times += 1;
+        mark.last = last;
+        mark.times
     }
 }
 
-/// The turnings back read at this making and not said yet.
+/// `why` as it is kept and served: without the space around it, and
+/// `WHY_AT_MOST` letters of it at the most.
+fn cut(why: &str) -> String {
+    why.trim().chars().take(WHY_AT_MOST).collect()
+}
+
+/// What the journal says of a session's `why`: how many letters it
+/// was as it came, never the letters, which are that session's own.
+fn letters(why: &str) -> String {
+    if why.trim().is_empty() {
+        return "no why given".to_owned();
+    }
+    format!("{} letters of why", why.chars().count())
+}
+
+impl Stood {
+    /// Takes that the node took his answer, handed at `tried_ms` as
+    /// `out` says: handed as an answer, it went under the talk
+    /// minted for that moment (`Kept::to_give`), which is tied to
+    /// the ask. His words alone and words under the header are
+    /// talks, which answer no ask and say nothing back.
+    pub(super) fn tied(&mut self, out: Out, tried_ms: i64) {
+        if out == Out::Answer {
+            let gave = self
+                .answer
+                .as_ref()
+                .and_then(|answer| answer["at"].as_i64());
+            self.turned.handed(receipts::minted(tried_ms), gave);
+        }
+    }
+}
+
+/// One answer read as turned back and not said yet: whose ask it
+/// was to and which, and the line for each way it is said.
+#[derive(Clone, Debug)]
+struct Turn {
+    address: String,
+    want: String,
+    /// The line where the ask stands, which names it.
+    stands: String,
+    /// The line where it stands no more, which names its session
+    /// alone.
+    lowered: String,
+}
+
+/// The answers read as turned back at this making and not said yet.
+/// Held in memory alone, and for one making.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Unsaid;
+pub(super) struct Unsaid(Vec<Turn>);
 
 impl PartialEq for Unsaid {
     fn eq(&self, _: &Self) -> bool {
@@ -29,16 +276,94 @@ impl PartialEq for Unsaid {
 }
 
 impl Kept {
-    /// Reads how each answer went among the node's talk `records`
-    /// at `now_ms`.
+    /// Reads among the node's talk `records`, whole, how its session
+    /// took the answer last handed for each ask, at `now_ms`. One
+    /// turned back marks its ask, or counts once more on its mark,
+    /// and is held to be said (`turned_said`); the ask is no longer
+    /// one he answered and the node took (`Steered`), so it leaves
+    /// as one its session asks no more. One taken ends the mark.
+    ///
+    /// Read before the asks are heard at a making (`heard`), so a
+    /// leaving said there is said knowing it. A receipt that comes
+    /// after its ask left is tied to nothing, and is not read.
     pub fn turned_back<'a>(&mut self, records: impl Iterator<Item = &'a Value>, now_ms: i64) {
-        let _ = (records.count(), now_ms, &self.unsaid);
+        if self.asks.iter().all(|one| one.turned.handed.is_empty()) {
+            return;
+        }
+        let went = receipts::each(records);
+        for at in 0..self.asks.len() {
+            let one = &mut self.asks[at];
+            let why = match one.turned.read_of(&one.address, &went) {
+                Read::Nothing => continue,
+                Read::Took => {
+                    self.unwritten |= one.turned.mark.take().is_some();
+                    continue;
+                }
+                Read::Back(why) => why,
+            };
+            let times = one.turned.counted(&why, now_ms);
+            let whose = format!(
+                "agents: {}'s {} at {}",
+                one.address,
+                quoted(left::kind(&one.record)),
+                quoted(one.record["since"].as_str().unwrap_or(""))
+            );
+            let again = if times > 1 {
+                format!(" again, {times} times")
+            } else {
+                String::new()
+            };
+            let said = letters(&why);
+            self.unsaid.0.push(Turn {
+                address: one.address.clone(),
+                want: id(&one.record),
+                stands: format!("{whose} had the person's answer turned back{again}: {said}"),
+                lowered: format!(
+                    "agents: {} turned back an answer of the person's to an ask it asks no \
+                     more: {said}",
+                    one.address
+                ),
+            });
+            self.steered.forget(&self.asks[at]);
+            self.unwritten = true;
+        }
     }
 
-    /// The journal's lines of what `turned_back` read.
+    /// The journal's line of each answer `turned_back` read as
+    /// turned back, once the asks were heard: by its ask where that
+    /// stands marked still, and else by its session alone, the ask
+    /// being one it asks no more, which has no row to bear a mark.
     #[must_use = "its lines are the journal's"]
     pub fn turned_said(&mut self) -> Vec<String> {
-        Vec::new()
+        let unsaid = std::mem::take(&mut self.unsaid.0);
+        let stands = |turn: &Turn| {
+            let marked = |one: &Stood| {
+                one.address == turn.address
+                    && id(&one.record) == turn.want
+                    && one.turned.mark.is_some()
+            };
+            self.asks.iter().any(marked)
+        };
+        let line = |turn: Turn| {
+            if stands(&turn) {
+                turn.stands
+            } else {
+                turn.lowered
+            }
+        };
+        unsaid.into_iter().map(line).collect()
+    }
+
+    /// Says on a `record` served that an answer to the ask it is of
+    /// was turned back (`Tie::says`), where the ask kept under its
+    /// session and its id bears the mark.
+    pub(super) fn says_turned(&self, record: &mut Value) {
+        let at = address(record);
+        let stood =
+            |one: &&Stood| one.address == at && !one.beside() && id(&one.record) == id(record);
+        if let Some(one) = self.asks.iter().find(stood) {
+            one.turned.says(record);
+        }
     }
 }
 

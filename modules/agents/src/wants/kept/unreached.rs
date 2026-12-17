@@ -218,7 +218,8 @@ mod tests {
         assert_eq!(
             give.iter().map(|one| &one.ask).collect::<Vec<_>>(),
             vec![&json!({"ask": "answer", "address": "SKIFF", "value": "yes",
-                "want": format!("question@{AT}")})],
+                "want": format!("question@{AT}"),
+                "talk": crate::receipts::minted(NOON + 2_000)})],
             "his answer wasn't handed the node as its session said the ask again, bare"
         );
         let missed = kept.given("SKIFF", &Gave::Missed(OUT.to_owned()));

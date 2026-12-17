@@ -655,6 +655,10 @@ impl Stood {
         let anew = !reworded && (another || id(&self.record) != id(record));
         let raised_anew =
             (anew && self.yes_for_reach()).then(|| self.yes_let_go(unreached::ANEW, now_ms));
+        if reworded || id(&self.record) != id(record) {
+            // Another ask, which no answer of his was turned back from.
+            self.turned = turned::Tie::default();
+        }
         self.record = record.clone();
         self.unheard = false;
         self.back_at = None;
@@ -937,6 +941,7 @@ impl Kept {
                 if let Listing::Unnamed { since, .. } = one.listing {
                     entry["unlistedAt"] = json!(since);
                 }
+                one.turned.written(&mut entry);
                 entry
             })
             .collect();
@@ -1032,7 +1037,7 @@ impl Kept {
                 one.taken = false;
             }
             match (one.unheard, one.answer.is_some()) {
-                (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
+                (_, true) if one.taken => one.leaves(one.turned.left_as(left::TAKEN), &mut lines),
                 (_, true) if one.yes_is_old(now_ms) => {
                     lines.push(format!(
                         "agents: his answer kept for {} is let go, never given: his yes to \
@@ -1286,6 +1291,7 @@ impl Kept {
                 if let Some(lost) = self.lost(&address(&record), &record) {
                     lost.says_lost(&mut record);
                 }
+                self.says_turned(&mut record);
                 if quiet(&record) {
                     record["rings"] = json!(false);
                 }
@@ -1318,6 +1324,7 @@ impl Kept {
                 if let Some(lost) = lost {
                     lost.says_lost(&mut record);
                 }
+                self.says_turned(&mut record);
                 if let Listing::Unnamed { since, long: true } = one.listing {
                     record["unlistedSince"] = json!(clock::text_of(since));
                 }
@@ -1577,6 +1584,10 @@ impl Kept {
                         ask[field] = answer[field].clone();
                     }
                 }
+                // A talk of the daemon's own minting, by this handing's
+                // moment, so its session says how the answer went and
+                // `given` knows which talk that is (turned.rs).
+                ask["talk"] = json!(crate::receipts::minted(now_ms));
                 if one.out == Out::Words {
                     let text = worded(&one.record, answer, one.reach == Reach::Beyond);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
@@ -1618,13 +1629,15 @@ impl Kept {
         let at = (0..self.asks.len())
             .filter(|at| self.asks[*at].address == address && self.asks[*at].tried_at.is_some())
             .max_by_key(|at| (self.asks[*at].out != Out::No, self.asks[*at].tried_at))?;
-        if std::mem::take(&mut self.asks[at].out) == Out::Words {
+        let out = std::mem::take(&mut self.asks[at].out);
+        if out == Out::Words {
             return self.worded_to(at, gave);
         }
         let one = &mut self.asks[at];
         let tried = one.tried_at.unwrap_or(0);
         let (ends, why) = match gave {
             Gave::Took => {
+                one.tied(out, tried);
                 one.taken = true;
                 one.tried_at = None;
                 one.missed = false;
@@ -1879,6 +1892,7 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
         } else {
             Park::Never
         },
+        turned: turned::Tie::read(said),
         listing: said["unlistedAt"]
             .as_i64()
             .map_or(Listing::Named, |since| Listing::Unnamed {
@@ -2102,7 +2116,8 @@ mod tests {
             .map(|give| give.ask)
             .collect();
         let pick = json!({"ask": "answer", "address": "SKIFF",
-            "want": format!("question@{AT}"), "value": "yes"});
+            "want": format!("question@{AT}"), "value": "yes",
+            "talk": crate::receipts::minted(NOON + 2_001)});
         assert_eq!(
             (left, handed),
             (Vec::new(), vec![pick]),
@@ -2913,8 +2928,8 @@ mod tests {
         assert_eq!(
             give[0].ask,
             json!({"ask": "answer", "address": "SKIFF", "want": format!("question@{AT}"),
-                "value": "yes"}),
-            "the answer given wasn't the one he pressed"
+                "value": "yes", "talk": crate::receipts::minted(NOON + 5)}),
+            "the answer given wasn't the one he pressed, under a talk of its own"
         );
         assert_eq!(
             give[0].record, asked[0],
@@ -4144,7 +4159,8 @@ mod tests {
         let _ = served(&mut kept, &made, Heard::Without, NOON + 1_000);
         let give = kept.to_give(NOON + 1_000);
         let named = json!({"ask": "answer", "address": "SKIFF",
-            "want": format!("question@{AT}"), "other": "the blue key"});
+            "want": format!("question@{AT}"), "other": "the blue key",
+            "talk": crate::receipts::minted(NOON + 1_000)});
         assert_eq!(
             give.iter().map(|give| &give.ask).collect::<Vec<_>>(),
             vec![&named],

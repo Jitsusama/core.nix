@@ -519,11 +519,25 @@ impl Inputs {
         if moved {
             // What the sessions ask is kept before the rows are made of
             // it, so a making serves what stands while one is unheard.
-            self.keep_wants(ms, paths);
+            self.keep_wants_read(ms, paths);
             self.made_on = clock::date_of(ms);
             self.made_at = ms;
         }
         (moved, lift)
+    }
+
+    /// Keeps what the sessions ask at `ms` (`keep_wants`), how each
+    /// session took his answers read first from the node's talks,
+    /// whole (wants/kept/turned.rs): an answer turned back marks its
+    /// ask before any ask is said to leave, and is said once those
+    /// that left have, so one to an ask lowered is said as that.
+    fn keep_wants_read(&mut self, ms: i64, paths: &Paths) {
+        let talks = self.talks.records().map(|(_, one)| one);
+        self.kept_wants.turned_back(talks, ms);
+        self.keep_wants(ms, paths);
+        for line in self.kept_wants.turned_said() {
+            eprintln!("{line}");
+        }
     }
 
     /// Keeps what the sessions ask Joel as they stand at `ms`, the
@@ -4141,7 +4155,8 @@ pub(crate) mod tests {
             assert_eq!(
                 give.iter().map(|one| &one.ask).collect::<Vec<_>>(),
                 vec![&json!({"ask": "answer", "address": "SKIFF", "value": "ebb",
-                    "want": "question@2026-12-15T12:00:00.000Z"})],
+                    "want": "question@2026-12-15T12:00:00.000Z",
+                    "talk": crate::receipts::minted(at)})],
                 "{stood}: his answer wasn't handed the node, once, as he gave it"
             );
             let _ = heard(
@@ -4161,6 +4176,48 @@ pub(crate) mod tests {
             inputs.kept_wants.to_give(at),
             Vec::new(),
             "an answer the node took was handed it again"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// An answer the node took and its session then turned back marks
+    /// its ask through the loop (wants/kept/turned.rs): the node's
+    /// taking tells the keep which talk the answer named, the talk's
+    /// failed line is read as the rows are next made, and the ask is
+    /// served saying so, the journal's line said by the same making.
+    #[test]
+    fn an_answer_its_session_turned_back_marks_the_ask_served() {
+        let folder = std::env::temp_dir().join(format!("agents-turned-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
+        let mut inputs = Inputs::default();
+        let asking = |changed: i64| {
+            let mut record = skiff_asking();
+            record["changed"] = json!(changed);
+            Heard::Sessions(json!({"records": [record]}))
+        };
+        let _ = heard(&mut inputs, asking(1), NOON);
+        let want = "question@2026-12-15T12:00:00.000Z";
+        let talk = "answer-1797336001000-1";
+        let took = Heard::WantTaken("SKIFF".to_owned(), want.to_owned(), Some(talk.to_owned()));
+        let _ = heard(&mut inputs, took, NOON + 1_000);
+        assert_eq!(
+            skiff_want(&inputs, NOON + 1_000).map(|one| one["turnedBack"].clone()),
+            Some(Value::Null),
+            "an ask whose answer the node took, with no word of its session, says it was \
+             turned back, or is served no more"
+        );
+        let why = "raised again since";
+        let talks = Heard::Talks(json!({"records": [{"key": format!("talk:SKIFF/{talk}"),
+            "address": "SKIFF", "id": talk, "lines": [{"stage": "failed", "why": why}]}]}));
+        let _ = heard(&mut inputs, talks, NOON + 2_000);
+        let _ = heard(&mut inputs, asking(2), NOON + 3_000);
+        let marked = skiff_want(&inputs, NOON + 3_000).map(|one| one["turnedBack"].clone());
+        assert_eq!(
+            marked.as_ref().map(|mark| (&mark["why"], &mark["times"])),
+            Some((&json!(why), &json!(1))),
+            "an answer its session turned back didn't mark the ask served: {marked:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }

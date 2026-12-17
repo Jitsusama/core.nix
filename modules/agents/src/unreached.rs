@@ -126,9 +126,10 @@ pub fn said(asked: &Value, answered: Value) -> Value {
 /// Where the node took it, the loop is told which want of which
 /// session he answered (`Heard::WantTaken`), so the keep says that
 /// want's leaving as answered and not as its session's taking back
-/// (wants/kept/left.rs). Only the node's taking tells it, never a
-/// send alone: one the node never answered may have gone, which is
-/// no word that it did.
+/// (wants/kept/left.rs), and under which talk, so what its session
+/// then says of that talk marks the want (wants/kept/turned.rs).
+/// Only the node's taking tells it, never a send alone: one the
+/// node never answered may have gone, which is no word that it did.
 #[must_use]
 pub fn kept(
     wants: &Wants,
@@ -145,7 +146,11 @@ pub fn kept(
         if let Some((address, answer)) = told_of
             && let Some(want) = answer["want"].as_str()
         {
-            let _ = told.send(Heard::WantTaken(address, want.to_owned(), None));
+            // The talk it named, where its shell named one: what its
+            // session says of that talk is said of this want.
+            let talk = crate::receipts::id_of(&asked["talk"]).ok().flatten();
+            let talk = talk.map(str::to_owned);
+            let _ = told.send(Heard::WantTaken(address, want.to_owned(), talk));
         }
         return said(asked, answered);
     };
