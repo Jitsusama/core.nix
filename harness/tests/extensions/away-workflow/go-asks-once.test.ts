@@ -14,6 +14,11 @@
  * its own where that reply is still the session's last and nothing
  * of the session is to run; a run or a command under way, whose end
  * is a run, lets it go to that run's own closing line.
+ *
+ * A host that ends takes the approval with it, and a line held in
+ * memory alone went too: before any of this that line was a question
+ * in the session's file, said again at its start. So it is held in
+ * that file, and a start says it.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -77,6 +82,8 @@ interface Session {
 	ends(text: string, at: number, ended?: number): void;
 	/** A run of the session ends at `at` on no words of its own. */
 	passes(at: number): void;
+	/** The session starts, as after its host ended: what its file holds is taken up. */
+	starts(): void;
 	/** A run of the session begins, and is under way from now. */
 	begins(): void;
 	/** A command of the session runs in the background from now. */
@@ -158,6 +165,9 @@ function session<T>(name: string, body: (at: Session) => T): T {
 					vi.setSystemTime(at);
 					running = false;
 					here.passed(at);
+				},
+				starts: () => {
+					here.restore(ctx as never);
 				},
 				begins: () => {
 					running = true;
@@ -281,6 +291,66 @@ describe("a line left to a go that leaves their list", () => {
 			at.ends(reply(NEEDS), SAID_AGAIN);
 			lower();
 			expect(at.rang()).toEqual([`approval: ${GO}`]);
+		});
+	});
+});
+
+describe("a line held as its host ends", () => {
+	const later = minutes(30);
+
+	it("is said at the session's start as a question of its own, once", () => {
+		session("restart", (at) => {
+			at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+		});
+		session("restart", (at) => {
+			vi.setSystemTime(later);
+			at.starts();
+			expect(at.rang()).toEqual([`question: ${OTHER}`]);
+			expect(at.asksSince()).toBe(new Date(later).toISOString());
+		});
+		session("restart", (at) => {
+			at.starts();
+			expect(at.rang()).toEqual([]);
+		});
+	});
+
+	it("stays held where an approval stands again at the start, and is said as that leaves", () => {
+		session("restart-go", (at) => {
+			at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+		});
+		session("restart-go", (at) => {
+			const lower = at.gates(later);
+			at.starts();
+			expect(at.rang()).toEqual([`approval: ${GO}`]);
+			lower();
+			expect(at.rang()).toEqual([`approval: ${GO}`, `question: ${OTHER}`]);
+		});
+	});
+
+	it("is not said where a later reply had ended before the host did", () => {
+		session("restart-moved-on", (at) => {
+			at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			at.ends("Told a peer where the write stands.", minutes(1));
+		});
+		session("restart-moved-on", (at) => {
+			at.starts();
+			expect(at.rang()).toEqual([]);
+		});
+	});
+
+	it("is not said where the go had left and the line had risen or been let go", () => {
+		session("restart-left", (at) => {
+			at.commands();
+			const lower = at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			lower();
+		});
+		session("restart-left", (at) => {
+			at.starts();
+			expect(at.rang()).toEqual([]);
 		});
 	});
 });

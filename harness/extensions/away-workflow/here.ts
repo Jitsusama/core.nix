@@ -287,8 +287,8 @@ export interface HereWants {
 	asksStill(): boolean;
 	/** A key, a click or focus came in its window. */
 	present(): void;
-	/** Take up what the session's file says still stands. */
-	restore(): void;
+	/** Take up what the session's file says still stands, and holds for `ctx`'s. */
+	restore(ctx?: ExtensionContext): void;
 }
 
 /** How a run ended, as far as settling a line of theirs asks. */
@@ -783,7 +783,7 @@ export function hereWants(
 		present() {
 			if (wanting.standing("question")?.answered) wanting.settle("question");
 		},
-		restore() {
+		restore(_ctx) {
 			wanting.restore((kind) => sessionWants().stands?.(kind) ?? false);
 			// A start that raised its looks before this file was read: a
 			// question whose look is not among them is said now.
