@@ -70,8 +70,9 @@ fn the_most_asked_counts_the_runs_that_ask_for_one_more_alone() {
     let short_of_none = [minute(1, vec![]), listed];
     assert_eq!(
         weighed(&short_of_none)["asked"],
-        json!({"at": short_of_none[0].at, "cores": 21.0, "unplaced": 0}),
-        "runs held long on a list short of no machine ask for none, as in the verdict"
+        json!({"at": short_of_none[1].at, "cores": 21.0, "unplaced": 0}),
+        "runs held long on a list short of no machine ask for none, as in the verdict, \
+         and of two readings that tie the later is said"
     );
 }
 
