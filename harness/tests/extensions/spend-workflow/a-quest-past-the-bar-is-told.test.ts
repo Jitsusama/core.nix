@@ -183,7 +183,7 @@ describe("a session whose quest spent past the bar with nothing live", () => {
 			{ session: SESSION, quest: QUEST, said: line },
 		]);
 		expect(await one.hears()).toBe(
-			`[Quest spend] Now: ${line} A reading of the ledger and the machine's node that nobody wrote; it asks nothing. This supersedes what was said of the quest's spend earlier.`,
+			`[Hypha spend] Now: ${line} A reading of the ledger and the machine's node that nobody wrote; it asks nothing. This supersedes what was said of the hypha's spend earlier.`,
 		);
 		expect(await one.hears(), "the line was said twice").toBeUndefined();
 	});
