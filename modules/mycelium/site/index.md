@@ -50,6 +50,10 @@ on it acts on the network.
   reached its branch has fruited. Opened, it says how many changes it
   landed today and when the last landed. A cap stays until midnight, by
   his clock, and says nothing of what landed or where.
+- **A bud on a cell** is a cell just made: a new tip of the mycelium, a
+  short curved hypha out of its mark's lower right edge that ends
+  round. It stays for the first ten minutes after the cell began, and
+  opened, where nothing names its maker, the cell says how long ago.
 - **The map can be opened on one network,** at `#network=` and the
   network's name, as the launcher opens it: the view is fitted to that
   network's cells, every other cell and tie is dimmed, the keys stand on
@@ -242,7 +246,7 @@ plans, whole.
 
 ## Not Drawn Yet
 
-Ember on an overloaded tie and a bud for a cell just made; and a line
+Ember on an overloaded tie; and a line
 from a receptor to each cell that holds a sense on what it reads, which
 waits on the node saying which cell does: until then a receptor's lines
 run to the cells on its network and to those it fed.

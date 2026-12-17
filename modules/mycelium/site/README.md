@@ -23,6 +23,7 @@ that day, in the look he took for Code (the web-design skill's
 | `talks.ts`     | the newest thing he said to each session, and how it stands |
 | `waits.ts`     | each question waiting between two cells, and its ring       |
 | `landed.ts`    | the work each cell landed today, and the cap it wears       |
+| `buds.ts`      | which cells were just made, and the bud each one grows      |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -173,6 +174,14 @@ thing that has stopped.
   from the rings by its shape. A husk and a receptor have none. To a
   screen reader a cell says "landed 3 changes today"; opened, its facts
   say how many and when the last landed.
+- A bud, a short curved hypha out of a mark's lower right edge ending in
+  a round tip past every ring it may wear, on each cell the map can see
+  that began less than ten minutes before the reading (`buds.ts`), by
+  its own record's `since`, receptors too; none on a husk or a cell out
+  of reach. It is drawn in the mark's strong ink, told from a tie by its
+  curl and its round end, and the page draws again as the first falls.
+  To a screen reader a cell says "just made"; opened, where no line
+  names its maker and when, its facts say how long ago it was made.
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks

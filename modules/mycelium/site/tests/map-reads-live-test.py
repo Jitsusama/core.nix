@@ -4416,8 +4416,10 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # and its words in the modules that open a cell, describe a mark and lay a row's asides. A cap on
 # each cell that landed work on the reading's day, on a main grown since, took it to 87 files,
 # 686.5 KB and 261 elements: what is counted and capped of its landings (landed.ts), the cap's ink,
-# and its words in the modules that describe a mark and open a cell.
-BUDGET = Budget(files=89, kilobytes=688, elements=277)
+# and its words in the modules that describe a mark and open a cell. A bud on each cell made in
+# the last ten minutes took it to 88 files, 689.5 KB and 261 elements: what is grown and worn of a
+# mark (buds.ts), the bud's ink, and its words in the modules that describe a mark and open a cell.
+BUDGET = Budget(files=90, kilobytes=691, elements=277)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:

@@ -5,8 +5,8 @@
    faint where it talks with no one, a dashed gold ring for a maker that
    has ended and a square for a receptor; ringed where it needs him, is
    stuck, or the keys are on it; capped on the map where it landed work
-   today. Loaded after outline.css, which sets a group's marks out on its
-   line. */
+   today, and budded there where it was just made. Loaded after
+   outline.css, which sets a group's marks out on its line. */
 
 /* ---- On the map, and on a row. ---- */
 
@@ -90,6 +90,22 @@
    every ring: in the mark's own strong ink, since it is the cell's own
    doing, and told from the rings by its shape, never by its colour. */
 .mark .cap {
+  fill: var(--strong);
+  pointer-events: none;
+}
+
+/* A cell just made grows a bud, a hypha's new tip, out of its lower right
+   edge: in the same strong ink, its own doing too, and told from a tie by
+   its curl and its round end, never by its colour. */
+.mark .bud {
+  fill: none;
+  stroke: var(--strong);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.mark .bud-tip {
   fill: var(--strong);
   pointer-events: none;
 }

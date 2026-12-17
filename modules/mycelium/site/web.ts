@@ -6,10 +6,12 @@
 // pair's line is as wide as the pair is strong and as bright as the two
 // heard each other lately; a maker that has ended is still a mark, a husk,
 // so its making has somewhere to start. A question waiting between two
-// cells on the map is kept for its ring (waits.ts), and a living cell that
-// landed work today for its cap (landed.ts).
+// cells on the map is kept for its ring (waits.ts), a living cell that
+// landed work today for its cap (landed.ts), and a cell just made for its
+// bud (buds.ts).
 
 import { type Fields, text, texts } from "../../local-sites/kit/records.ts";
+import { budded } from "./buds.ts";
 import { cellsOf } from "./cells.ts";
 import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
@@ -36,6 +38,8 @@ interface Mark {
   readonly owing?: Owing;
   /** On a cell's mark alone, where it landed work today: how much, and when the last landed. */
   readonly landed?: Landed;
+  /** On a cell's mark alone, for its first ten minutes: that it was just made. */
+  readonly budded?: true;
 }
 
 /** Two marks that talk: how strong the pair is, from 0 to 1, and how fresh. */
@@ -263,7 +267,11 @@ function webOf(now: Now): Web | undefined {
     const degree = degrees.get(id) ?? 0;
     const mine = (all: readonly Want[]): number => all.filter((it) => it.receptor === id).length;
     const audience = cell.receptor ? { listens: mine(hears), fed: mine(wants) } : undefined;
-    const mark = { id, drawn: drawnAs(cell, degree), degree, cell };
+    const shape = drawnAs(cell, degree);
+    // A bud grows on a cell the map can see: of one out of reach, nothing is known now.
+    const bud =
+      shape !== "unreached" && budded(cell.since, now.at) ? { budded: true as const } : {};
+    const mark = { id, drawn: shape, degree, cell, ...bud };
     marks.set(id, audience === undefined ? mark : { ...mark, audience });
   }
   for (const id of husks) {
