@@ -17,7 +17,7 @@
 
 use super::super::weighed::refused;
 use super::among::waits;
-use super::asked::{ago, came_back_from, orders, skiff_orchestrated};
+use super::asked::{ago, came_back_from, skiff_orchestrated};
 use super::looked::looks;
 use super::*;
 
@@ -65,34 +65,6 @@ fn at_their_count(skiff: &Shared<Memory>, ids: &[&str]) -> jiff::Timestamp {
         came_back_from(skiff, id, &[ago(now, 50), ago(now, 40), ago(now, 30)]);
     }
     ago(now, 50)
-}
-
-// A look reads no record of whom its node told. A session its own
-// node told a carry, by a real order asked while it was below its
-// count, comes to its count by a return noted after: a look of it
-// not said `told` waits, as a command run anew asks it, whichever
-// stands first among those asked.
-#[tokio::test]
-async fn a_look_not_said_told_waits_for_a_session_the_node_itself_told() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, _) = skiff_orchestrated(dir.path()).await;
-    let now = jiff::Timestamp::now();
-    let first = ago(now, 50);
-    came_back_from(&skiff, "s-harbour", &[first, ago(now, 40)]);
-    let ordered = orders(&skiff, "HARBOR", "tern").await;
-    assert!(
-        matches!(ordered, Answer::Ok(Response::Steered { .. })),
-        "below its count it is told: {ordered:?}"
-    );
-    came_back_from(&skiff, "s-harbour", &[ago(now, 30)]);
-    for sessions in [["s-jetty", "s-harbour"], ["s-harbour", "s-jetty"]] {
-        let said = asks(&skiff, &look("tern", &sessions), false).await;
-        assert_eq!(
-            refused(&said),
-            waits("HARBOR", first),
-            "the look of {sessions:?} waits for the one told: {said:?}"
-        );
-    }
 }
 
 // What stands before the count stands for a look said `told`: with

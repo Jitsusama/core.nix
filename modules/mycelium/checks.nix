@@ -17680,6 +17680,34 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and
         # the files named here. Not read: the tests.
         "frame Uses"
+        # Another machine's node asking of this machine's own sessions,
+        # each as this machine's node says it: its id, address, quest
+        # and state, whether a terminal is joined to it, and of its
+        # presence the kinds and instants a judge of what may be moved
+        # off a machine reads (when the person spoke, what stands to
+        # them by kind, its to-dos by quest, id and how each is done,
+        # what it says of a carry but its why), each a word within 128
+        # bytes, a boolean or an instant the node spells, 512 sessions
+        # at most, and none of a session's words. The end hands the ask
+        # to its node only where something proved which machine the
+        # other end is, as for `frame Stands`; refuses an end it hears
+        # as a worker unless its own machine declares itself one, so a
+        # machine that is no worker says this to no worker; and keeps
+        # one ask with its node at a time a link, for the thirty
+        # seconds its asker waits at the most. A refusal is in the
+        # end's own words, said once a reason in its log while the
+        # link stands. The node is asked as any asker at its own
+        # socket asks it of its own machine (`Request::SessionsOn`),
+        # and by the frame's comment it changes nothing here. So a
+        # proved machine this end hears as no worker, and a proved
+        # worker where this machine declares itself one, learns which
+        # sessions run here, on which quests, and whether each has
+        # something standing to the person, a terminal joined or a
+        # carry asked.
+        # Read: src/link/stands/sessions_here.rs whole, `own_sessions`
+        # and `cut` of src/node/ended/asked_there/own_sessions.rs and
+        # src/wire/sessions_on.rs. Not read: the tests.
+        "frame Sessions"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at

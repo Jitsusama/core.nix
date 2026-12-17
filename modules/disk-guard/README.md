@@ -1496,7 +1496,23 @@ name.
   leaves the next one a record: a minute on, one its scope calls frozen
   is taken as frozen, and thawed as a writer found with no record is,
   once every disk it has a file open on has room, rather than
-  left stopped with nothing ever thawing it. A freeze's or a thaw's
+  left stopped with nothing ever thawing it. A guard out of open files
+  can't list such a writer's files, or say which disk one lies on:
+  where a fault of the moment keeps it from them, none it read is on
+  a disk still short and a disk watched is short, the writer stays
+  frozen where it is until they read, which the log warns of as it
+  begins and a day on (`unrecorded::holds_on`), and its files are
+  asked for again a minute on, not at each step; read as having none
+  open, it was thawed onto the disk it was frozen for. With room on
+  every disk watched it is thawed, wherever the file lies. Known and
+  left: a file whose own filesystem answers so for good holds its
+  writer for as long as a watched disk is short, until its owner
+  thaws it; and the line keeps the fault the hold began with for its
+  day. Known and left: a freeze asks the
+  same of a writer that runs, takes one whose files won't read as on
+  no disk for that step, and asks again at the next; and a pass told
+  which other disks a thaw waits on is told those that read. A freeze's
+  or a thaw's
   journal line the disk refuses goes in the log instead and the step
   goes on, as a pass's lines do, so a thaw keeps every writer it left
   frozen. A step that changes what's frozen saves at once, and any save

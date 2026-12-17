@@ -204,6 +204,21 @@ describe("several readings of other cells' branches as one", () => {
 		]);
 	});
 
+	it("keeps the change a branch was proposed as beside the cells another reading names", () => {
+		const heads = joinedHeads(
+			[{ branch: "two", cells: [{ address: "A" }] }],
+			[
+				{ branch: "two", cells: [], change: 7 },
+				{ branch: "one", cells: [], change: 9 },
+			],
+		);
+
+		expect(heads).toEqual([
+			{ branch: "one", cells: [], change: 9 },
+			{ branch: "two", cells: [{ address: "A" }], change: 7 },
+		]);
+	});
+
 	it("weighs no more branches than one asking may, an earlier reading's first", () => {
 		const many = Array.from({ length: MOST_HEADS + 5 }, (_, at) => ({
 			branch: `b${String(at).padStart(4, "0")}`,

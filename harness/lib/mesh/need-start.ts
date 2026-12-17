@@ -461,13 +461,27 @@ const NEED_CELL =
 	/^The cell ([A-Za-z0-9]{2,32}) sprouted this session(?:, naming [A-Za-z0-9-]{1,64} as the cell the work comes from,)? from its words: "A need no live cell holds started this session \(need ([A-Za-z0-9]{2,32}\/[A-Za-z0-9.]{1,64})\), /u;
 
 /**
+ * How they read where the cell's harness made its hypha from the
+ * node's seed before its first turn, so its model copies no words out
+ * (sproutedWords in lib/internal/quest/sessions/sprout-seed.ts): that
+ * start's opening, the hypha it made or joined, the need's words as a
+ * JSON string, and after them the cell its seed says asked. The first
+ * quote not escaped ends a JSON string, so nothing in the words can
+ * say that cell. A cell so started spends as any need's cell does, and
+ * read only in the node's prose it ran with no bound.
+ */
+const NEED_CELL_SEEDED =
+	/^This session was sprouted, and hypha [^\s"]{1,64}(?:, which already holds this work,)? is (?:germinated and )?extended for it from the words it was asked with: "A need no live cell holds started this session \(need ([A-Za-z0-9]{2,32}\/[A-Za-z0-9.]{1,64})\), (?:[^"\\]|\\.)*"\. Those words say the work, [^"]{0,200}? Cell ([A-Za-z0-9]{2,32}) asked for it\./u;
+
+/**
  * A need's opening where it is what a session's first words open
  * with: bare, or as the words a node's one sentence quotes, whoever
- * that sentence says sprouted the session. A need quoted after other
+ * that sentence says sprouted the session, or as the words a start
+ * that made its hypha from a seed quotes. A need quoted after other
  * words isn't this.
  */
 const NEED_OPENS =
-	/^(?:The [^"]{0,250}")?A need no live cell holds started this session \(need ([^\s)]{1,100})\)/u;
+	/^(?:The [^"]{0,250}"|This session was sprouted, and hypha [^"]{0,250}")?A need no live cell holds started this session \(need ([^\s)]{1,100})\)/u;
 
 /** Who asked, where a session's first words name a need and not its asker. */
 const ASKER_UNSAID = "its asker";
@@ -485,7 +499,8 @@ export interface NeedCell {
  * The need a session was started for, read from the `first` words its
  * log holds, bare or under the header a start's words are given under
  * (automated.ts), or nothing where no need started it. Words that open
- * as a node tells a cell's name the asker. Words that open with a
+ * as a node tells a cell's name the asker, as do those of a start that
+ * made its hypha from a seed naming one. Words that open with a
  * need's opening any other way ({@link NEED_OPENS}), as a node that
  * says its sentence differently would leave them, still make the
  * session a need's cell, its asker unsaid: a cell nobody chose must
@@ -497,6 +512,10 @@ export function needCellIn(first: string | undefined): NeedCell | undefined {
 	const said = (startWordsOf(first) ?? first).trimStart();
 	const [, asker, need] = NEED_CELL.exec(said) ?? [];
 	if (asker !== undefined && need !== undefined) return { need, asker };
+	const [, seeded, from] = NEED_CELL_SEEDED.exec(said) ?? [];
+	if (seeded !== undefined && from !== undefined) {
+		return { need: seeded, asker: from };
+	}
 	const [, id] = NEED_OPENS.exec(said) ?? [];
 	return id === undefined ? undefined : { need: id, asker: ASKER_UNSAID };
 }

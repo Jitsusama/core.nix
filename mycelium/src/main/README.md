@@ -103,7 +103,9 @@ than fewer, longer ones.
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the
   sessions it names stand as the node asked answers, on its own
-  machine or on the machine `--on` names.
+  machine or on the machine `--on` names; and what `mycelium
+  sessions` takes, the node's list or, with `--on`, a machine's own
+  sessions as its own node says them.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.

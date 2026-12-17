@@ -123,8 +123,9 @@ async function started(entries: readonly unknown[] = []) {
 	/** What a request of `messages` sends, once the extension has had them. */
 	const sends = async (messages: readonly unknown[]) => {
 		let sent = messages;
-		for (const handler of handlers.get("context") ?? []) {
-			const result = await handler({ type: "context", messages: sent }, ctx);
+		const hears = "context_with_system";
+		for (const handler of handlers.get(hears) ?? []) {
+			const result = await handler({ type: hears, messages: sent }, ctx);
 			if (isRecord(result) && Array.isArray(result.messages))
 				sent = result.messages;
 		}

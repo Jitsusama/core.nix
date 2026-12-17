@@ -175,6 +175,22 @@ onLinux {
         && !(unnamed.systemd.user.timers ? quest-backup)
       );
 
+  # The hourly run holds a high mark of 512 MiB, so the records and the
+  # repository it reads give their pages back there, rather than out of
+  # what Joel's apps hold, and no hard limit, whose kill would end a run
+  # with no chance for git to take its lock files away. On 17 December a
+  # run's reads grew background.slice's file pages by 895 MiB in a minute
+  # and his apps waited 5.9 ms on memory in it (home.nix). That the mark
+  # takes hold, and what a run costs under it, only a run on a machine
+  # shows.
+  the-hypha-backup-gives-back-the-pages-it-reads =
+    let
+      unit = watched.systemd.user.services.quest-backup.Service;
+    in
+    holds "the-hypha-backup-gives-back-the-pages-it-reads"
+      "The hypha backup has no high mark at 512 MiB, so an hourly run's reads grow the page cache out of everyone's free memory, or it has a hard limit, whose kill would end a run with git's lock files left behind."
+      ((unit.MemoryHigh or null) == "512M" && !(unit ? MemoryMax));
+
   # The unit, the program, the notice and a Mac's hourly script agree on
   # the two statuses that are neither a backup nor a failure. The unit
   # counts as no failure the status the program exits with when a heavy

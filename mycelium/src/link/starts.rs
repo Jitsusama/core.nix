@@ -247,6 +247,8 @@ pub(super) enum Asked {
     Stands { sessions: Vec<String> },
     /// Say what each of `sessions` uses there, by its id.
     Uses { sessions: Vec<String> },
+    /// Say its own sessions, as its node says them to another's.
+    Sessions,
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -2189,30 +2191,6 @@ pub(super) async fn starts_of(
         },
     };
     Ok(Response::StartsOf(Answered { machine, ended }))
-}
-
-/// Hands the other end's ask how each of `sessions` stands here to
-/// this machine's node at `node`, as any asker at its socket asks
-/// it, and answers what the node says. A node that couldn't be
-/// reached, or went before it answered, is said so: neither says
-/// how a session stands.
-pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Stands(sessions))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             how the sessions stand: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of how the sessions stand: \
-             {error}"
-        )),
-    }
 }
 
 /// Hands a take the other end, `from`, asks of `here` to this machine's

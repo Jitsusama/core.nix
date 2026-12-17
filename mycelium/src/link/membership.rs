@@ -208,6 +208,10 @@ pub struct Hello {
     /// one it can't read, so none is asked of it.
     #[serde(default)]
     pub uses: bool,
+    /// Whether it answers [`Frame::Sessions`](super::Frame::Sessions),
+    /// which an end older than this skips, so none is asked of it.
+    #[serde(default)]
+    pub sessions: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -574,6 +578,7 @@ impl Membership for Realm {
             weighs: true,
             stands: true,
             uses: true,
+            sessions: true,
             secrets: true,
             stops: true,
             starts_of: true,

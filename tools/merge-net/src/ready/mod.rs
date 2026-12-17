@@ -8,6 +8,8 @@
 //! is waited for while it goes (`turn.rs`), a head main already holds is told
 //! so, one that meets main at more than one commit is refused (`pull/crosses.rs`),
 //! as is one whose pull request someone holds (`pull/held.rs`),
+//! a yes GitHub holds on the head stands where main has since
+//! moved no path of the head's but pages (`pull/still.rs`),
 //! and then the merge-net asked is the one
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
