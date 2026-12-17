@@ -495,7 +495,8 @@ whole (lint, the type check, knip, every test under
 merged TREE`, whose second, `rules ID`, is the id git gives main's
 copy of those rules, and whose last is `rc=0`. That is no pass, and nothing
 that reads a pass reads it: it runs none of the tests a change on
-one side reaches through a file the other moved, and whether a
+one side reaches through a file of the source the other moved, and
+whether a
 repository's gate lets a head merge on it, beside the head's own
 pass, is that gate's to say. A gate that does holds the line to the
 main it would merge into, since the run reads main once, and reads
@@ -509,9 +510,34 @@ under `tests/package`, a rule there that holds its rows itself,
 and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
 package, and one that could name a path outside it leaves the whole
 list unread. Git must still join the two, and the result
-names each path passed so on a line opening `by-rules `. Any other
-path both moved ends the run 96, and the head is gated again at a
-join.
+names each path passed so on a line opening `by-rules `.
+
+A path both moved is passed over too where main's second list,
+`scripts/both-moved-by-tests.txt`, names it: a file among the tests
+that a test loads by an import, a helper or a test itself. The list
+is read as the first is, and gives nothing a path the first names
+or one under `tests/package`. Once the rules have passed, the run
+runs over the join every test that reaches such a path, and the path
+itself where it is a test, by `vitest related` in the unit and
+process lanes, what they said in `out/related.log`. The result
+names each such path on a line opening `by-tests `. A test that
+fails ends the run as vitest ended, each such file on a line
+opening `related-failed `. The run ends 90 where the tests judged
+less than they were given: where vitest left no report or found no
+test, where a test it found ran no case (`related-unrun `: a
+host's, which a merged run has no runtime for), where a path
+both moved is itself a test it didn't find (`by-tests-unreached `:
+one of the browser's lane), and where both took every such path
+away. Each of those leaves no line, and the
+head is gated again at a join, as it is at any other path both
+moved, where the run ends 96. So a helper that a host's test
+reaches never passes this way. Where the tests passed, the line
+holds one more before its last, `tests N rc=0`, N being the test
+files that passed, and a gate that reads the line asks it wherever
+a path both moved is the tests': a run that ran none lets no such
+head by. Where both moved two helpers and
+only one is imported by a test, the run doesn't tell them apart:
+vitest says which tests ran, and not which path led to each.
 
 A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head

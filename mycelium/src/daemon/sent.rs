@@ -18,10 +18,11 @@
 //! What that saves is counted for the one process a node is, and the
 //! node's count of itself says it each minute ([`held_back_said`]).
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::records::{Build, Change, Shared};
+use super::records::{Build, Change, Record, Shared};
 
 /// How many changes this process's watches worked out and held back
 /// since [`held_back_said`] last took the count.
@@ -63,6 +64,18 @@ fn count(held: usize, passed: u64) {
     }
 }
 
+/// What a watch answers: the records changed it sends, each beside the
+/// record as it last sent it, none for one it sends new, and the keys
+/// gone.
+pub(super) struct Answered {
+    /// The records changed.
+    pub changed: Vec<Arc<Change>>,
+    /// Each of those as the watch last sent it, in the same order.
+    pub was: Vec<Option<Arc<Record>>>,
+    /// The keys gone.
+    pub gone: Vec<String>,
+}
+
 /// What a watch has sent, and what it holds back.
 pub(super) struct Sent {
     /// Each record as the watch last sent it, by key.
@@ -100,24 +113,52 @@ impl Sent {
     /// same fields; asked of others, every record is held against them
     /// anew, so what they let through goes at once. A record sent, or
     /// gone, is held back no more.
+    #[cfg(test)]
     pub(super) fn answer(
+        &mut self,
+        asked: (Option<&[String]>, Option<&[String]>),
+        deep: &[String],
+        now: &Build,
+    ) -> Option<(Vec<Arc<Change>>, Vec<String>)> {
+        let answered = self.answer_within(asked, deep, now, None)?;
+        Some((answered.changed, answered.gone))
+    }
+
+    /// The same, of only the records whose keys `within` holds, where
+    /// it holds some, as a watch of a limit holds the first so many: a
+    /// record outside them is passed over unread, and one sent that is
+    /// outside them now is gone for the watch, though its kind holds it.
+    pub(super) fn answer_within(
         &mut self,
         (when, keys): (Option<&[String]>, Option<&[String]>),
         deep: &[String],
         now: &Build,
-    ) -> Option<(Vec<Arc<Change>>, Vec<String>)> {
+        within: Option<&BTreeSet<String>>,
+    ) -> Option<Answered> {
         if self.when.as_deref() != when {
             self.held.clear();
             self.when = when.map(<[String]>::to_vec);
         }
         let (held, mut passed) = (&self.held, 0_u64);
-        let (changed, gone) = now.changes(&self.records, keys, deep, |key, record| {
+        let outside = |key: &str| within.is_some_and(|within| !within.contains(key));
+        // The keys a watch of a limit holds were found among those asked.
+        let keys = keys.filter(|_| within.is_none());
+        let (changed, mut gone) = now.changes(&self.records, keys, deep, |key, record| {
+            if outside(key) {
+                return true;
+            }
             let stands = held
                 .get(key)
                 .is_some_and(|was| Arc::ptr_eq(was, record) || was == record);
             passed += u64::from(stands);
             stands
         });
+        let pushed_out = self.records.keys().filter(|key| outside(key));
+        let pushed_out: Vec<String> = pushed_out
+            .filter(|key| now.records().contains_key(*key))
+            .cloned()
+            .collect();
+        gone.extend(pushed_out);
         let (changed, back) = parted(when, &self.records, changed);
         count(back.len(), passed);
         let now = now.records();
@@ -126,20 +167,23 @@ impl Sent {
                 self.held.insert(key.clone(), Arc::clone(record));
             }
         }
-        if changed.is_empty() && gone.is_empty() {
-            return None;
-        }
-        for change in &changed {
-            if let Some((key, record)) = now.get_key_value(change.key()) {
-                self.records.insert(key.clone(), Arc::clone(record));
-                self.held.remove(key);
-            }
-        }
         for key in &gone {
             self.records.remove(key);
             self.held.remove(key);
         }
-        Some((changed, gone))
+        if changed.is_empty() && gone.is_empty() {
+            return None;
+        }
+        let mut was = Vec::with_capacity(changed.len());
+        for change in &changed {
+            let Some((key, record)) = now.get_key_value(change.key()) else {
+                was.push(None);
+                continue;
+            };
+            was.push(self.records.insert(key.clone(), Arc::clone(record)));
+            self.held.remove(key);
+        }
+        Some(Answered { changed, was, gone })
     }
 }
 

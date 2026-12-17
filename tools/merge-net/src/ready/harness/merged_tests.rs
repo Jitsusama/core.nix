@@ -123,7 +123,8 @@ fn a_merged_runs_file_is_read_only_as_the_three_lines_an_end_of_zero_leaves() {
             head: &head,
             main: &main,
             made: &made,
-            rules: &rules
+            rules: &rules,
+            tests: None
         }),
         "the three lines a run leaves at an end of 0 weren't read as what they name"
     );
@@ -165,6 +166,48 @@ fn a_merged_runs_file_is_read_only_as_the_three_lines_an_end_of_zero_leaves() {
             "a file that {how} was read as a merged run's: {wrong:?}"
         );
     }
+}
+
+#[test]
+fn a_merged_runs_file_is_read_with_one_line_counting_the_tests_that_ended_zero() {
+    let (head, main, made, rules) = (name("a"), name("b"), name("c"), name("d"));
+    let around = |third: &str| {
+        format!("head {head} main {main} merged {made}\nrules {rules}\n{third}rc=0\n")
+    };
+    for (third, count) in [("tests 1 rc=0\n", 1), ("tests 315 rc=0\n", 315)] {
+        assert_eq!(
+            read(&around(third)).map(|weighed| weighed.tests),
+            Some(Some(count)),
+            "a file whose third line is {third:?} wasn't read as counting {count} test(s)"
+        );
+    }
+    assert_eq!(
+        read(&around("")).map(|weighed| weighed.tests),
+        Some(None),
+        "the three lines of a run that ran no test were read as counting some"
+    );
+    for (third, how) in [
+        ("tests 0 rc=0\n", "counts no test"),
+        ("tests rc=0\n", "counts nothing"),
+        ("tests 03 rc=0\n", "counts with a nought before"),
+        ("tests +3 rc=0\n", "counts with a sign"),
+        ("tests 3 rc=1\n", "says the tests ended other than 0"),
+        ("tests 3\n", "says no end of the tests"),
+        ("tests 3 rc=0 more\n", "says more after the tests' end"),
+        ("tests 3 rc=0\ntests 3 rc=0\n", "counts the tests twice"),
+        ("ran 3 rc=0\n", "holds a third line of another kind"),
+    ] {
+        assert_eq!(
+            read(&around(third)),
+            None,
+            "a file that {how} was read as a merged run's: {third:?}"
+        );
+    }
+    assert_eq!(
+        read(&format!("{}tests 3 rc=0\n", around(""))),
+        None,
+        "a file that counts its tests after its end was read as a merged run's"
+    );
 }
 
 #[test]

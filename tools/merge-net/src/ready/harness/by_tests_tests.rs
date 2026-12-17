@@ -1,11 +1,12 @@
 //! The cases of main's list of what the tests that reach a path
 //! speak for: which paths both moved it lets a merged run weigh,
-//! whose copy is read, and what a head let by is told.
+//! whose copy is read, which line of the run's file is asked for
+//! them, and what a head let by is told.
 
 use std::fs;
 use std::path::Path;
 
-use super::super::merged::tests::{Listed, Two, crossed_at, kept, laid, past};
+use super::super::merged::tests::{Listed, Two, crossed_at, kept, laid};
 use super::super::merged::{Unweighed, lets};
 
 /// The list of what main gives to the rules alone, by its name among
@@ -26,10 +27,20 @@ const TOLD: &str = "origin's main has moved harness/ since the head left it, 1 p
                     harness/scripts/both-moved-by-tests.txt to the tests that reach it, and no \
                     other, and main's rules passed over the folder git makes of the two, ";
 
-/// What a run that weighed `two`'s head with its main says, its file
-/// laid in a folder named for `case`, the repository taken away.
-fn weighed(two: &Two, case: &str) -> Result<String, Unweighed> {
-    let folder = laid(case, &two.head, &two.line(&two.main));
+/// The lines a run that weighed `two`'s head with `main` leaves
+/// where `tests` test files ended 0 over what git made, and the
+/// three of a run that ran none.
+fn left(two: &Two, main: &str, tests: Option<usize>) -> String {
+    let ended = tests.map_or_else(String::new, |count| format!("tests {count} rc=0\n"));
+    two.line(main)
+        .replace("\nrc=0\n", &format!("\n{ended}rc=0\n"))
+}
+
+/// What a run that weighed `two`'s head with its main says, `tests`
+/// test files having ended 0 there, its file laid in a folder named
+/// for `case`, the repository taken away.
+fn weighed(two: &Two, case: &str, tests: Option<usize>) -> Result<String, Unweighed> {
+    let folder = laid(case, &two.head, &left(two, &two.main, tests));
     let said = lets(&two.repo, &two.head, &two.main, Some(&folder));
     fs::remove_dir_all(&folder).unwrap();
     fs::remove_dir_all(&two.repo).unwrap();
@@ -44,15 +55,16 @@ fn a_test_file_both_moved_is_weighed_where_mains_own_list_gives_it_to_the_tests(
         ("tests-single", "tests/support/node.ts\n"),
     ] {
         let two = crossed_at(case, &[HELPER], &[(BY_TESTS, list)], &[]);
-        let told = weighed(&two, case).expect("a path main gives to its tests kept a run back");
+        let told =
+            weighed(&two, case, Some(3)).expect("a path main gives to its tests kept a run back");
         assert!(
             told.starts_with(TOLD)
                 && told.contains(
-                    "; that main's copies ran, of the gate and of the rules, and that the run \
-                     ran each test that reaches a path so given, is its writer's word, and"
+                    "; that main's copies ran, of the gate and of the rules, and that 3 test \
+                     file(s) reaching a path so given ended 0 there, is its writer's word, and"
                 ),
             "{case}: a head let by over a test file both moved isn't told how many the \
-             tests hold, or whose word it is that they ran: {told}"
+             tests hold, how many tests ended 0, or whose word it is that they ran: {told}"
         );
     }
 }
@@ -72,7 +84,7 @@ fn a_path_mains_list_gives_to_no_test_is_weighed_by_no_run() {
         ("tests-rule", rule, &[(BY_TESTS, NAMED)], &[]),
     ];
     for (case, file, mains, heads) in cases {
-        let said = weighed(&crossed_at(case, &[file], mains, heads), case);
+        let said = weighed(&crossed_at(case, &[file], mains, heads), case, None);
         let of = format!(
             "both moved 1 path(s) of harness/ since the head left main, such as harness/{file}"
         );
@@ -92,6 +104,7 @@ fn a_path_both_lists_name_is_the_rules_and_each_list_is_counted_apart() {
     let told = weighed(
         &crossed_at("tests-both", &[HELPER], both, &[]),
         "tests-both",
+        None,
     )
     .expect("a path both lists name kept a run back");
     assert!(
@@ -103,7 +116,7 @@ fn a_path_both_lists_name_is_the_rules_and_each_list_is_counted_apart() {
     // One path of each kind, both moved.
     let each: Listed<'_> = &[(BY_RULES, "data/*.txt\n"), (BY_TESTS, NAMED)];
     let two = crossed_at("tests-each", &["data/list.txt", HELPER], each, &[]);
-    let told = weighed(&two, "tests-each").expect("a path of each list kept a run back");
+    let told = weighed(&two, "tests-each", Some(1)).expect("a path of each list kept a run back");
     assert!(
         told.starts_with(&format!(
             "{rules}1 more, each given by main's harness/scripts/both-moved-by-tests.txt to \
@@ -123,7 +136,7 @@ fn a_tests_list_naming_a_path_beside_the_harness_is_read_by_nothing() {
             &[(BY_TESTS, list.as_str())],
             &[],
         );
-        let said = weighed(&two, "tests-outside");
+        let said = weighed(&two, "tests-outside", None);
         let of = format!(
             "origin's main's harness/scripts/both-moved-by-tests.txt holds the pattern \
              {pattern}, which is no path under harness/, so the list is read by nothing"
@@ -133,6 +146,40 @@ fn a_tests_list_naming_a_path_beside_the_harness_is_read_by_nothing() {
             "a tests list holding the pattern {pattern} wasn't refused whole: {said:?}"
         );
     }
+}
+
+#[test]
+fn a_runs_file_counts_the_tests_that_ended_zero_only_where_a_path_both_moved_is_theirs() {
+    // A run that ran no test says nothing of the path the tests hold.
+    let two = crossed_at("tests-unsaid", &[HELPER], &[(BY_TESTS, NAMED)], &[]);
+    let file = format!("merged-{}.log", two.head.get(..8).unwrap());
+    let unsaid = weighed(&two, "tests-unsaid", None);
+    let of = format!(
+        "its {file} says of no test that it ended 0, and both moved 1 path(s) main's \
+         harness/scripts/both-moved-by-tests.txt gives to the tests that reach them, such \
+         as harness/{HELPER}: lay the run again on a main whose run leaves the line \
+         `tests N rc=0`"
+    );
+    assert!(
+        matches!(&unsaid, Err(Unweighed::Not(why)) if why.ends_with(&of)),
+        "a run whose file counts no test let a head by over a path the tests hold: \
+         {unsaid:?}"
+    );
+    // A run counts tests where both moved only a path the rules hold.
+    let rules: Listed<'_> = &[(BY_RULES, "data/*.txt\n"), (BY_TESTS, NAMED)];
+    let two = crossed_at("tests-unasked", &["data/list.txt"], rules, &[]);
+    let file = format!("merged-{}.log", two.head.get(..8).unwrap());
+    let unasked = weighed(&two, "tests-unasked", Some(2));
+    let of = format!(
+        "its {file} says 2 test file(s) ended 0, and both moved no path main's \
+         harness/scripts/both-moved-by-tests.txt gives to the tests that reach it, so no \
+         run of main's leaves that line: lay the run again"
+    );
+    assert!(
+        matches!(&unasked, Err(Unweighed::Not(why)) if why.ends_with(&of)),
+        "a run whose file counts tests none of which a path both moved asks for let a \
+         head by: {unasked:?}"
+    );
 }
 
 /// Writes `text` to the helper in `repo` and commits it: the commit.
@@ -146,7 +193,9 @@ fn a_file_the_tests_speak_for_that_git_cant_join_or_main_moved_since_lets_no_hea
     // Main moves the helper again after the run weighed it.
     let two = crossed_at("tests-past", &[HELPER], &[(BY_TESTS, NAMED)], &[]);
     let later = rewrote(&two.repo, "one\ntwo\nthree\nmain's again\nfive\nmain's\n");
-    let since = past(&two, "tests-past", (&two.main, &later));
+    let folder = laid("tests-past", &two.head, &left(&two, &two.main, Some(2)));
+    let since = lets(&two.repo, &two.head, &later, Some(&folder));
+    fs::remove_dir_all(&folder).unwrap();
     fs::remove_dir_all(&two.repo).unwrap();
     let of = format!(
         "origin's main has since moved 1 path(s) of harness/ that the head moved too, such \

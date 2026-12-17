@@ -16,12 +16,18 @@
 //! says every key, as it always did: a build that knows nothing of
 //! this reads it by itself, as it was when it was last written whole.
 //!
+//! A key that moved once is said again at each keep after, moved or
+//! not. Once the file of what moved is past its bound the record is
+//! written whole with only the keys that moved in its last [`RESTS`]
+//! keeps written last ([`Folders::rest_measured`]), so what is said
+//! of it from there says those alone.
+//!
 //! What a store last wrote whole is kept in memory, by machine. A
 //! store that wrote none, as one just opened, writes the record whole,
 //! and so does one that finds another file at the record's name than
 //! the one it wrote.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -31,6 +37,12 @@ use serde_json::{Map, Value};
 use super::together::{Since, named};
 use super::{Folders, SAID, rows, safe, write_staged, write_whole};
 use crate::facts::Machine;
+
+/// How many keeps running a key written last says what the keep
+/// before said before it rests: a machine is kept each minute, so
+/// one that hasn't moved in five. A key that rests and is written
+/// into the record costs a whole when it next moves.
+const RESTS: u32 = 5;
 
 /// What a store last wrote whole of one machine's record.
 #[derive(Debug)]
@@ -47,6 +59,38 @@ struct Whole {
     /// The keys written last in it, which had moved since the whole
     /// before it: what is said of it since says these anew.
     moves: BTreeSet<String>,
+    /// What the last keep had it say, whole or since.
+    now: Map<String, Value>,
+    /// For each of `moves` that has, how many keeps running it has
+    /// said what the keep before said.
+    rested: BTreeMap<String, u32>,
+}
+
+impl Whole {
+    /// Notes `said` as what a keep now has the record say, and of
+    /// each key written last whether that is what the keep before
+    /// had it say.
+    fn kept(&mut self, said: &Map<String, Value>) {
+        for key in &self.moves {
+            if self.now.get(key) == said.get(key) {
+                let rested = self.rested.entry(key.clone()).or_default();
+                *rested = rested.saturating_add(1);
+            } else {
+                self.rested.remove(key);
+            }
+        }
+        self.now.clone_from(said);
+    }
+
+    /// The keys written last that moved in the last [`RESTS`] keeps.
+    fn lately(&self) -> BTreeSet<String> {
+        let rests = |key: &&String| self.rested.get(*key).is_some_and(|rested| *rested >= RESTS);
+        self.moves
+            .iter()
+            .filter(|key| !rests(key))
+            .cloned()
+            .collect()
+    }
 }
 
 /// What a store and its clones last wrote whole of each machine's
@@ -154,35 +198,79 @@ impl Folders {
         // another's: the whole written over it says why, where it can't.
         let found = rows::written_at(&self.claims.join(&file)).ok();
         let stands = (wholes.remove(name)).filter(|whole| Some(whole.written) == found);
-        let mut moves =
-            (stands.as_ref()).map_or_else(BTreeSet::new, |whole| moved(&whole.said, &said));
-        if let Some(whole) = stands {
-            if moves.is_subset(&whole.moves) {
-                let is = closing(&said, &whole.moves, whole.keeps > 1)?;
-                let (follows, keeps) = (whole.named.clone(), Some(whole.keeps));
-                wholes.insert(name.to_owned(), whole);
-                return Ok(self.together.say(&file, Since { follows, keeps, is }));
-            }
-            // A key that moved before is taken to move again, so one
-            // that reads now as that whole said it costs no whole
-            // when it next moves.
-            moves.extend(whole.moves);
+        let Some(mut whole) = stands else {
+            let whole = self.write_said(name, said, BTreeSet::new(), BTreeMap::new())?;
+            wholes.insert(name.to_owned(), whole);
+            return Ok(false);
+        };
+        whole.kept(&said);
+        let mut moves = moved(&whole.said, &said);
+        if moves.is_subset(&whole.moves) {
+            let is = closing(&said, &whole.moves, whole.keeps > 1)?;
+            let (follows, keeps) = (whole.named.clone(), Some(whole.keeps));
+            wholes.insert(name.to_owned(), whole);
+            return Ok(self.together.say(&file, Since { follows, keeps, is }));
         }
+        // A key that moved before is taken to move again, so one
+        // that reads now as that whole said it costs no whole when
+        // it next moves.
+        moves.extend(whole.moves);
+        let whole = self.write_said(name, said, moves, whole.rested)?;
+        wholes.insert(name.to_owned(), whole);
+        Ok(false)
+    }
+
+    /// Writes the record kept under `name` whole as saying `said`,
+    /// the keys `moves` last, and says nothing of it since: answers
+    /// what was written, with `rested` as how long each of those
+    /// keys has rested.
+    fn write_said(
+        &self,
+        name: &str,
+        said: Map<String, Value>,
+        moves: BTreeSet<String>,
+        mut rested: BTreeMap<String, u32>,
+    ) -> io::Result<Whole> {
+        let file = format!("{name}{SAID}");
         let mut text = opening(&said, &moves)?;
         let keeps = text.len();
         text.push_str(&closing(&said, &moves, keeps > 1)?);
         let written = write_staged(&self.claims, &file, text.as_bytes(), rows::written_at)?;
         self.together.unsay(&file);
-        let named = named(text.as_bytes());
-        let whole = Whole {
+        rested.retain(|key, _| moves.contains(key));
+        Ok(Whole {
             written,
-            named,
+            named: named(text.as_bytes()),
             keeps,
+            now: said.clone(),
             said,
             moves,
+            rested,
+        })
+    }
+
+    /// Writes the record kept under `name` whole as the last keep
+    /// had it say, with only the keys that moved in its last
+    /// [`RESTS`] keeps written last, and says nothing of it since:
+    /// where this store holds that machine's claim, the whole it
+    /// wrote still stands and a key written last in it has rested.
+    /// Else the record and what is said of it stay as they are.
+    pub(super) fn rest_measured(&self, name: &str) -> io::Result<()> {
+        if !self.under_claim(name) {
+            return Ok(());
+        }
+        let mut wholes = self.wholes();
+        let Some(whole) = wholes.get(name) else {
+            return Ok(());
         };
+        let found = rows::written_at(&self.claims.join(format!("{name}{SAID}"))).ok();
+        let lately = whole.lately();
+        if lately.len() == whole.moves.len() || Some(whole.written) != found {
+            return Ok(());
+        }
+        let whole = self.write_said(name, whole.now.clone(), lately, whole.rested.clone())?;
         wholes.insert(name.to_owned(), whole);
-        Ok(false)
+        Ok(())
     }
 
     /// Takes `machine`'s record away, as

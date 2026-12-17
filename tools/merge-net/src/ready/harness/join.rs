@@ -161,8 +161,12 @@ fn evenly(repo: &Path) -> std::process::Command {
 
 /// The tree git makes of `main` and `head` by the run's own words, in
 /// the repository at `repo`: none where the two conflict, and what
-/// git said where it made none at all.
+/// git said where it made none at all. Those words leave the
+/// repository's own config and its list of attributes read, so where
+/// either names a driver the merge would start, none is made
+/// (`earlier/unpinned.rs`).
 fn made_of(repo: &Path, main: &str, head: &str) -> Result<Option<String>, String> {
+    crate::earlier::unpinned::unjoined(repo)?;
     let failed = |why: &str| format!("git merge-tree --write-tree {main} {head} failed: {why}");
     let ran = evenly(repo)
         .args(["merge-tree", "--write-tree", main, head])
