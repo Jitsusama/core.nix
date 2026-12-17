@@ -7842,7 +7842,9 @@ leave `typed_here` out ``; one an agent asks is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and an agent asks
 this one, so nothing was started: leave `typed_here` out ``; and one
-whose asker the node can't see as the person's own login is refused
+whose asker the node can't see as the person's own login, asking
+from a session signed in to at the machine's own screen and keys
+(The Person's Marks), is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave
