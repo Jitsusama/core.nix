@@ -7,7 +7,8 @@ tells it to hang (deaf to the watchdog's abort or not), crash, refuse or run a c
 it. A host left down starts the
 notice that says so, whose words the journal keeps too, which is what the tests read: the machine
 shows no notices. It also starts the unit that says its pain into the harness's count, a stand-in
-here that keeps the words it was given. Each test starts the background host afresh, its start
+here that keeps the words it was given, as does the unit that follows alice's journal for the pains
+her programs write there. Each test starts the background host afresh, its start
 limit cleared, so any test runs alone with `-k`. The tests need no value from Nix.
 """
 
@@ -64,6 +65,19 @@ SAYING_DONE = (
     "! systemctl --user list-jobs --no-legend | grep -q pi-unit-pain@"
     " && ! systemctl --user list-units --no-legend --state=activating 'pi-unit-pain@*' | grep -q ."
 )
+# What follows alice's journal for the pains her programs write there.
+FOLLOWER = "pi-journal-pain.service"
+# A line a program writes to the journal with a pain in it, and one with none.
+PAINED = (
+    "printf '%s\\n' 'MESSAGE=over 0AB12C its join failed after 61 s' SYSLOG_IDENTIFIER=portal"
+    " OWN_PAIN=failed 'OWN_PAIN_WORDS=A join did not begin again' | logger --journald"
+)
+PAINLESS = (
+    "printf '%s\\n' 'MESSAGE=over 0AB12C its join began again after 3 s' SYSLOG_IDENTIFIER=portal"
+    " | logger --journald"
+)
+# What the count is given of the line with a pain in it.
+SAID_OF_LINE = "met|failed|portal|A join did not begin again"
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -330,3 +344,18 @@ def test_only_a_unit_left_failed_is_said_into_the_harness_s_count(host: Host) ->
     assert host.run(f"cat {SAID}").splitlines() == [SAID_OF_HOST]
     assert host.run(f"systemctl --user show -p OnFailure --value {PAIN}").strip() == ""
     assert PAIN in host.show("OnFailure").split(), host.show("OnFailure")
+
+
+def test_a_journal_line_with_a_pain_in_it_is_said_into_the_harness_s_count(booted: Host) -> None:
+    """A line a program of alice's writes to the journal with a pain in it is said into the count.
+
+    The follower begins at now, so a line written before it reads is not for it: the line is
+    written until one is said. A line without the fields is never said, whatever its words.
+    """
+    booted.until(SAYING_DONE)
+    booted.run(f"rm -f {SAID}")
+    booted.run(f"systemctl --user restart {FOLLOWER}")
+    booted.until(f"systemctl --user is-active {FOLLOWER}")
+    booted.run(PAINLESS)
+    booted.until(f"{PAINED} && sleep 1 && test -s {SAID}")
+    assert set(booted.run(f"cat {SAID}").splitlines()) == {SAID_OF_LINE}
