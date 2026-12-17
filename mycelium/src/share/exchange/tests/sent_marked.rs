@@ -51,6 +51,66 @@ fn marked_sent(skiff: &Machine, keys: &[String]) -> usize {
     keys.iter().filter(marked).count()
 }
 
+/// How many lines the journal of skiff's node holds.
+fn journal_lines_of(skiff: &Machine) -> usize {
+    let journal = skiff.places.state.join("shared").join("ledgers.since");
+    // A node that has yet to keep a line has no journal: none.
+    let text = fs::read_to_string(journal).unwrap_or_default();
+    text.lines().filter(|line| !line.is_empty()).count()
+}
+
+// A copy sent is read by the node that sent it alone, so a ledger
+// holding back nothing else waits for its next line and takes none
+// of its own: on a node in use two fifths of the lines its journal
+// took said a copy sent and nothing more. A worker's word, which a
+// share waiting in a process of its own reads the file for, is due
+// here at once, as it is a quarter of a second on.
+#[test]
+fn a_copy_sent_that_stands_alone_waits_for_its_ledgers_next_line() {
+    let (skiff, _tern, mut near, keys) = notes_entered(1);
+    unwritten_for_here(Duration::ZERO);
+    for key in &keys {
+        sent_on_asking(&mut near, key);
+    }
+    // A look leaves a ledger it finds held to the next, so it looks
+    // more than once.
+    for _ in 0..20 {
+        near.look().expect("skiff looks");
+    }
+    assert_eq!(
+        marked_sent(&skiff, &keys),
+        0,
+        "a look wrote the copy tern was sent, which stood alone, as soon as a worker's \
+         word is due"
+    );
+    let lines = journal_lines_of(&skiff);
+    let holds = State {
+        hash: Some(content(b"a note\n").hash),
+        ..State::default()
+    };
+    for key in &keys {
+        let files = BTreeMap::from([(key.clone(), holds.clone())]);
+        let said = Say::Holds {
+            quest: QUEST.to_owned(),
+            files,
+        };
+        near.hear(said).expect("heard");
+    }
+    let kept = on_disk(&skiff.places.state, QUEST);
+    let read = kept.read.get("tern");
+    let held = |key: &String| read.is_some_and(|read| read.contains_key(key.as_str()));
+    assert!(
+        keys.iter().all(held) && marked_sent(&skiff, &keys) == 1,
+        "tern's word that it holds the note is written as it comes, and the copy it was \
+         sent with it"
+    );
+    assert_eq!(
+        journal_lines_of(&skiff),
+        lines + 1,
+        "the two took more than one line of the journal between them"
+    );
+}
+
 // A link's end has no later look of its own, and a link that is a
 // process of its own takes what it held back with it: a copy sent
 // that stood alone, which no look had yet found due, among it.
