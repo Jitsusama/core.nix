@@ -661,6 +661,10 @@ gather {
     ./modules/gcloud-broker/checks.nix
     ./modules/gcp-image/checks.nix
     ./modules/gcp-node/checks.nix
+    ./modules/gcp-node/health/checks.nix
+    ./modules/gcp-node/runs/checks.nix
+    ./modules/gcp-node/taken/checks.nix
+    ./modules/gcp-node/ways/checks.nix
     ./modules/gcp-provider/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
