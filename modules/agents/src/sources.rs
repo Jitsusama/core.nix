@@ -430,7 +430,11 @@ impl Inputs {
         at: (Instant, i64),
     ) -> Option<bool> {
         let (moved, lift) = self.heard_all(said, still, paths, at);
-        floor.makes(Moved::of(&self.weighing, moved), lift, at.0)
+        let found = Moved::of(&self.weighing, moved);
+        let made = floor.makes(found, lift, at.0);
+        // Said for the loop, which makes the places for it all the same.
+        self.weighing.left = found == Moved::Paced && made.is_none();
+        made
     }
 
     /// Takes everything said at `at` (now, and the wall's milliseconds)
@@ -742,7 +746,7 @@ impl Inputs {
     /// reading of now, which Health's Cells waits for (health.rs).
     /// With it, whether one may have moved by more than the sessions'
     /// fields: a landing seen, a shut session placed or the list read,
-    /// which the floor makes every record for (floor.rs's `Moved`).
+    /// which the floor makes every record for (weighed.rs's `Moved`).
     fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> (bool, bool) {
         let read = reads("sessions", answer);
         // A verdict of now ends the word kept as the watch last went:
@@ -2101,7 +2105,8 @@ pub(crate) mod tests {
     // record new to a watch is told at once whatever its pace
     // (daemon-serve's change.rs), so only how sessions held do is made
     // light, and where that brings a row the rows are made with it;
-    // the rest waits for the whole making owed, ahead of the telling.
+    // the rest waits for the whole making owed, ahead of the telling,
+    // and what no record told at once reads is left to that alone.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
         use crate::served::Tier;
@@ -2119,12 +2124,16 @@ pub(crate) mod tests {
                 "here": true, "presence": presence})
         };
         // How much the making a batch calls for makes, a watch next
-        // told so long on, and the rows and drawers it moved.
+        // told so long on, and the rows and drawers it moved; and
+        // whether each batch was left to the watch's pace.
+        let mut left = Vec::new();
         let mut turn = |sessions: Vec<Value>, (after, told_in): (u64, u64)| {
             let at = (start + Duration::from_millis(after), ms);
             let said = vec![Heard::Sessions(json!({"changed": sessions}))];
             floor.paced(Some(Duration::from_millis(told_in)));
-            inputs.weighed(said, (&mut still, &mut floor), &paths, at)?;
+            let made = inputs.weighed(said, (&mut still, &mut floor), &paths, at);
+            left.push(inputs.weighing.left);
+            made?;
             let moved = served.take(inputs.made_by(&mut floor, &served));
             let keys = moved.changed.iter().filter_map(|one| one["key"].as_str());
             let rows = keys
@@ -2151,9 +2160,9 @@ pub(crate) mod tests {
             (4000, 6000),
         );
         let begun = turn(vec![session("Q", json!({"busy": true}))], (6000, 4000));
-        let after = turn(vec![session("P", listens("waiting"))], (8000, 2000));
+        let after = turn(vec![session("O", json!({}))], (8000, 2000));
         // Its machine lost, which says which sessions are offered again.
-        let mut lost = session("P", listens("waiting"));
+        let mut lost = session("P", listens("writing"));
         lost["state"] = json!("unreachable");
         let away = turn(vec![lost], (9300, 700));
         // The watch's telling half a second off, with nothing heard.
@@ -2178,18 +2187,24 @@ pub(crate) mod tests {
             ),
             (
                 (Tier::Whole, true),
-                Some((Tier::Light, Vec::new())),
+                None,
                 (Tier::Rows, true),
                 (Tier::Rows, true),
                 Some((Tier::Light, Vec::new())),
                 (Tier::Rows, true),
                 (Tier::Whole, true)
             ),
-            "the first making whole; a step made light, no row moved; two that stop \
-             working fold, a row to come, so the rows are made; a session begun is \
-             made with the rows; a step after is light again; one out of reach is \
-             made with the rows; and the whole making owed is made ahead of the \
-             telling, the begun session's drawer with it"
+            "the first making whole; a step makes nothing; two that stop working \
+             fold, a row to come, so the rows are made; a session begun is made \
+             with the rows; one that stops working and folds nothing is made \
+             light, no row moved; one out of reach is made with the rows; and the \
+             whole making owed is made ahead of the telling, the begun session's \
+             drawer with it"
+        );
+        assert_eq!(
+            left,
+            [false, true, false, false, false, false, false],
+            "and only the step is said left to the watch's pace"
         );
         assert_eq!(
             [&folded, &begun, &away].map(drawn),

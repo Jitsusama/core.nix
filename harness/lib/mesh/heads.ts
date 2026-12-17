@@ -69,14 +69,26 @@ export interface HeadClash extends OtherHead {
 	readonly paths: readonly string[];
 }
 
+/** Another branch that changes paths this session's does, joined or not. */
+export interface SharedHead extends OtherHead {
+	/** Its head, as a commit's id. */
+	readonly head: string;
+	/** The paths both changed since each left the trunk. */
+	readonly paths: readonly string[];
+}
+
 /** What one asking found for a session's branch. */
 export interface HeadsFound {
 	readonly branch: string;
 	/** The session's head, as a commit's id. */
 	readonly head: string;
+	/** The remote trunk's commit, where the remote was asked for it. */
+	readonly trunk?: string;
 	/** Paths of its own where the trunk has moved and git can't join. */
 	readonly behind: readonly string[];
 	readonly clashes: readonly HeadClash[];
+	/** Every other branch that changes a path this one does. */
+	readonly shared: readonly SharedHead[];
 }
 
 /** A branch as git and a note may name it: no space, no control, no option. */
@@ -168,7 +180,8 @@ const linesOf = (text: string) =>
 
 /**
  * What a pair of heads was found to clash on, kept by the two commits'
- * ids, so an asking weighs again only a head that moved.
+ * ids with a colon between, so an asking weighs again only a head that
+ * moved; and, with a plus between, the paths the two both changed.
  */
 export type KeptClashes = Map<string, readonly string[]>;
 
@@ -196,7 +209,13 @@ export async function headsFound(
 	if (!/^[0-9a-f]{40,64}$/.test(mine)) return undefined;
 	// Nothing unmerged by what this checkout last heard of the trunk:
 	// the remote is asked nothing.
-	const joins: HeadsFound = { branch, head: mine, behind: [], clashes: [] };
+	const joins: HeadsFound = {
+		branch,
+		head: mine,
+		behind: [],
+		clashes: [],
+		shared: [],
+	};
 	const ahead = await git("rev-list", "--count", `${trunkRef}..${mine}`);
 	if (ahead.code !== 0) return undefined;
 	if (ahead.stdout.trim() === "0") return joins;
@@ -267,20 +286,28 @@ export async function headsFound(
 	if (own.size === 0) return joins;
 	const behind = await unjoined(trunk, own);
 	const clashes: HeadClash[] = [];
+	const shared: SharedHead[] = [];
 	for (const other of others) {
 		const head = heads.get(other.branch);
 		if (head === undefined || head === mine) continue;
+		const alike = `${mine}+${head}`;
+		let both = kept.get(alike);
+		if (both === undefined) {
+			const theirs = await changedBy(head);
+			both = [...own].filter((path) => theirs.has(path)).sort();
+			kept.set(alike, both);
+		}
+		if (both.length === 0) continue;
+		shared.push({ ...other, head, paths: both });
 		const pair = `${mine}:${head}`;
 		let paths = kept.get(pair);
 		if (paths === undefined) {
-			const theirs = await changedBy(head);
-			const both = new Set([...own].filter((path) => theirs.has(path)));
-			paths = both.size === 0 ? [] : await unjoined(head, both);
+			paths = await unjoined(head, new Set(both));
 			kept.set(pair, paths);
 		}
 		if (paths.length > 0) clashes.push({ ...other, paths });
 	}
-	return { ...joins, behind, clashes };
+	return { ...joins, trunk, behind, clashes, shared };
 }
 
 /**
