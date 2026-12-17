@@ -809,7 +809,7 @@ describe("spawn through the desktop's launcher", () => {
 		});
 		if (!result.ok) throw new Error(result.guidance);
 		const words = wordsFor(back);
-		expect(words).toContain(`quest spawn resumed this session on ${id}.]`);
+		expect(words).toContain(`hypha inoculate resumed this session on ${id}.]`);
 		expect(startWordsOf(words ?? "")).toBe(undefined);
 	});
 
