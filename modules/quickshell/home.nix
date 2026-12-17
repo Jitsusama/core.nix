@@ -1002,8 +1002,9 @@ let
     # never holds the secrets beside it (asker-says/src/main.rs).
     "POLKIT_ASKER_SAYS=${lib.getExe (pkgs.callPackage ./asker-says/package.nix { })}"
     # How many realms the account joins, by which a start of Joel's from
-    # the launcher says he chose its realm only where one is linked, so
-    # his press could have meant no other (Sessions.qml's chose).
+    # the launcher says he chose its realm where one is linked, so his
+    # press could have meant no other, and where two or more are only if
+    # the row he pressed drew that realm (Sessions.qml's chose).
     "REALMS_LINKED=${toString (lib.length realmsLinked)}"
   ]
   # The pi the machine's account names (modules/pi's program), which every
