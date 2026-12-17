@@ -2500,7 +2500,13 @@ The lines are:
     And one way back: the machine told tells the end it keeps as
     having made it of the carries its own node tells of that left
     its machine, each whole as any is told, and only where they
-    differ from what it last told over that link. That end keeps
+    differ from what it last told over that link. After them it
+    tells of those its node lays apart as owed that end past their
+    day (Carrying a Quest), which it reads again at each keep of
+    the link, all of them within what crosses at once, the oldest
+    left out; and it keeps for its node each it told as left, the
+    time its link was let in at and when it first told it over
+    that link, by which the node reads a carry as heard. That end keeps
     them under the machine's name, in place of what it kept of it
     before, only where the link's way in is a worker's and a make
     of its own node booked that name: no hello chooses whose
@@ -6880,8 +6886,13 @@ Three seams shape a link:
   that drops such a word whole where they are more than eight, so a
   worker cuts its list; a maker since keeps eight of it, so a
   session shows there whichever end is the older. It ends one as any
-  session it told, and tells them anew at once as the maker's
-  `links` move.
+  session it told, at once as the maker's `links` come to name its
+  machine. Those of a machine the maker's `links` name no longer it
+  tells anew only 122 seconds after: the maker may hold that
+  machine's sessions itself, out of reach, for as long as a stub
+  told of one stands (Stubs, above), and drops a worker's word of a
+  session it holds. Of a machine the maker names again meanwhile it
+  tells none.
   Where a
   machine is told a stub of a session and links that session's own
   machine too, that machine's own word is the one kept, whichever

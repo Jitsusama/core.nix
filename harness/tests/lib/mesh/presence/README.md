@@ -19,6 +19,7 @@ move is tested beside that step, pause or move.
 | `moves.test.ts`         | what a node needs to move it                            |
 | `leaves.test.ts`        | what it says its carry leaves where it lies             |
 | `kept.test.ts`          | the groups, stops and landings it keeps across a reload |
+| `landings-withdrawn.test.ts` | the landings it took back from its person's list   |
 | `trees.test.ts`         | the trees its session holds, named by repository        |
 | `subjects.test.ts`      | the subjects it says it works on, owned and declared    |
 | `serves.test.ts`        | the needs its hypha took, as the node reads them        |

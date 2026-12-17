@@ -55,6 +55,44 @@ in
       clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
       lint = self.lib.qmllintCounted pkgs;
       lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      # Each file the flake gives for its text, by where it lies in core
+      # and a line its reader looks for, so a file that moves or loses
+      # the line fails here and not in a machine's check.
+      writtenIn = {
+        builderRoomWrittenIn = {
+          lies = "modules/linux-builder/room.sh";
+          holds = "<offered> <state folder> <floor %> <hold s> <log>";
+        };
+        staleListMeasureWrittenIn = {
+          lies = "modules/cadence/src/hour/measures/listed.rs";
+          holds = "pub const KEY: &str = \"";
+        };
+        shaperLanesWrittenIn = {
+          lies = "modules/shaper/src/lanes.rs";
+          holds = "pub const NODE_CLASS: &str = \"1:";
+        };
+      };
+      # A row for each of those. The line is found by a split, since
+      # hasInfix runs a pattern over the whole file and the shaper's
+      # lanes are long enough to overflow the evaluator's stack.
+      writtenRow =
+        name:
+        let
+          inherit (writtenIn.${name}) holds lies;
+          file = ../.. + "/${lies}";
+          given = (self.lib.${name} or null) == file && builtins.pathExists file;
+          found = builtins.split (pkgs.lib.escapeRegex holds) (builtins.readFile file);
+        in
+        {
+          name = "lib.${name} is ${lies}, which holds `${holds}`";
+          value = given && builtins.length found > 1;
+        };
+      heldLies = self.lib.heldCountsLieIn;
+      heldRead = import ../rules/held-counts-name-their-days.nix (import (../.. + "/${heldLies}"));
+      spend = self.lib.spendWatch pkgs;
+      spendBuilt = pkgs.callPackage ../../modules/spend-watch/package.nix { };
+      empties = self.lib.emptiesAMachine pkgs;
+      emptiesBuilt = pkgs.callPackage ../../modules/mycelium/empties/package.nix { };
       # Each name of the shell's source the flake gives, by where it lies in
       # core, so a file that moves fails here and not in a machine's check.
       shellLies = {
@@ -117,6 +155,8 @@ in
           builtins.attrNames shell == builtins.attrNames shellLies;
         "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
+        "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
+          heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
         "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =
           builtins.attrNames brings == [
             "ends"
@@ -126,13 +166,20 @@ in
             "says"
           ];
       }
-      # The key clock builds on Linux alone, and its derivation can't be so
-      # much as read for another system, so only Linux holds its row.
+      # The key clock, spend-watch and the program that empties a machine
+      # build on Linux alone, and such a derivation can't be so much as
+      # read for another system, so only Linux holds their rows.
       // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         "lib.keyTimes of a package set is the shell's key clock built on that set's Qt" =
           clock.drvPath == clockBuilt.drvPath;
+        "lib.spendWatch of a package set is modules/spend-watch's package and command" =
+          spend.drvPath == spendBuilt.drvPath && hasSuffix "/bin/spend-watch" (getExe spend);
+        "lib.emptiesAMachine of a package set is modules/mycelium/empties' package and command" =
+          empties.drvPath == emptiesBuilt.drvPath
+          && hasSuffix "/bin/mycelium-empties-a-machine" (getExe empties);
       }
       // builtins.listToAttrs (map shellRow (builtins.attrNames shellLies))
+      // builtins.listToAttrs (map writtenRow (builtins.attrNames writtenIn))
       // builtins.listToAttrs [
         (believed "says" "brings its checkout, ")
         (believed "says" "leaves nothing of it behind. ")

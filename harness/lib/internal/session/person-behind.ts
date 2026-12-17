@@ -256,23 +256,24 @@ const NODE_WITHIN_MS = 3_000;
  * Ask the node at `socket` once who is behind this process's start,
  * giving a start it says is still going no time.
  */
-const askedOnce = (socket: string): Promise<BehindSaid> =>
+export const askedOnce = (socket: string): Promise<BehindSaid> =>
 	behindStart(socket, NODE_WITHIN_MS, 1, 0);
 
 /** What a session keeps of its node's word, for its life in this process. */
-interface Kept {
+export interface Kept {
 	/** The node's word of who is behind the start, once it said one. */
 	start?: PersonAsked | SaidBehind;
 	/** When a reading first found the node saying the start still goes. */
 	goingSince?: number;
 }
 
-function kept(session: SessionRef): Kept {
+/** What `session` keeps of its node's word, made empty where it keeps none. */
+export function kept(session: SessionRef): Kept {
 	return sessionSlot<Kept>("pi:person-behind", session, () => ({}));
 }
 
 /** The socket of the node that can say who asked this pi's start. */
-function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
+export function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
 	return hosted() ? undefined : workerSocket(env);
 }
 
@@ -281,12 +282,12 @@ function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
  * command line is the host's own launch line and no conversation's
  * words, so a hosted process was handed none.
  */
-function commandLine(): readonly string[] {
+export function commandLine(): readonly string[] {
 	return hosted() ? [] : process.argv.slice(2);
 }
 
 /** What a start kept of the words it was handed, and by which road. */
-interface Handed extends StartWords {
+export interface Handed extends StartWords {
 	/**
 	 * They are the first words a pi host's open handed a conversation,
 	 * and not a command line's: words nobody vouched, which may be the
@@ -296,7 +297,7 @@ interface Handed extends StartWords {
 }
 
 /** What each {@link START_HANDED} entry of `branch` keeps, oldest first. */
-function handedIn(branch: readonly unknown[]): Handed[] {
+export function handedIn(branch: readonly unknown[]): Handed[] {
 	return branch.flatMap((entry) => {
 		if (
 			!isRecord(entry) ||
@@ -411,7 +412,7 @@ export function startHandedFor(
 }
 
 /** A log entry that is a line of the person's own, with its words. */
-interface OwnLine {
+export interface OwnLine {
 	readonly entry: unknown;
 	readonly text: string;
 }
@@ -434,7 +435,7 @@ interface OwnLine {
  * account can lay a pause and a resume in a session's inbox, so a
  * session they never typed in would read as theirs by it.
  */
-function ownLines(
+export function ownLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
