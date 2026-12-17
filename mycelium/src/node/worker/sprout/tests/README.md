@@ -218,6 +218,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   that lane alone, and none sprouted from another. An
   end asked under a name that is a path takes away nothing beside
   the held sessions, at that call and at the two below it.
+- `realm_said.rs`: what a node tells its own starter of a sprout
+  asked at its own socket, by what the asking session's presence
+  says of who chose its realm. Where that says a starter's word in
+  shape, the launcher's, a sprout's or another's, the sprout's
+  command sets the one word by which its own session says a sprout
+  chose its realm: last before pi, once, after the word that leaves
+  it no screen and before any model. Where it says nothing, or a
+  word out of shape, the command says none. Held to Linux.
 - `refused.rs`: what a hosted session's sprout keeps of its asking
   once its node refused a join of its conversation. The view
   refused may stand and tells nothing more, so the node keeps the
