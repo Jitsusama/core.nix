@@ -480,6 +480,50 @@ describe("proposing through the tool", () => {
 	});
 });
 
+describe("a description whose only fault is a character with one plain spelling", () => {
+	/** The standing body with `problem` in place of its own. */
+	const bodyWith = (problem: string) =>
+		composePrBody({
+			tldr: "A bound target now keeps everything it was bound to.",
+			problem,
+			solution: "It remembers the whole resolution now, so a retry finds it.",
+			validation: "This test.",
+		});
+
+	// One Unicode ellipsis in a quoted line refused a whole description,
+	// which passed once reworded, at the cost of a second call.
+	it("goes up mended, and the answer says what was changed", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offer({
+			...proposal,
+			body: bodyWith("The binding remembered too little\u2026"),
+		});
+
+		expect(asked.map((request) => request.body)).toEqual([
+			bodyWith("The binding remembered too little..."),
+		]);
+		expect(JSON.stringify(answer)).toContain(
+			"Mended in its description as sent: 1 Unicode ellipsis character to three periods.",
+		);
+	});
+
+	it("is refused whole, and mended nowhere, beside a fault its writer must judge", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offer({
+			...proposal,
+			body: bodyWith("The binding \u2014 remembered too little\u2026"),
+		});
+
+		expect(asked).toHaveLength(0);
+		expect(JSON.stringify(answer)).toContain("1 Unicode ellipsis character");
+		expect(JSON.stringify(answer)).not.toContain("Mended in its description");
+	});
+});
+
 describe("proposing before our own council has read it", () => {
 	/** Offer as `offer` does, with councils judged by `read` instead. */
 	async function offerJudged(params: Record<string, unknown>, read: boolean) {
