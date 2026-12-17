@@ -1051,7 +1051,9 @@ cost over the span (`own_cost.rs`), nothing where the span has ended:
 the sum stays short of it, so a floor, about, and its fact says how
 many of the rest say so ("2 of the rest say what their own calls cost
 at list price, counted here as a floor"). A page's own AI Spend says
-the same fact where its today is a floor or "…". A sum over a
+the same fact where its today is a floor or "…", and lists such a
+cell among its costliest by that floor, "about $194+", never on a
+shared screen. A sum over a
 cell whose span is a floor on its own page, an earlier id having held
 its address, is a floor too, and its fact ends by saying that what a
 cell spent before its session began isn't counted; where every cell is

@@ -193,6 +193,11 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
         [[const { Value::Null }; 6], [const { Value::Null }; 6]],
         "while the screen is shared no amount is said, a floor and a turn neither"
     );
+    let harbour = contract::made_of(&shared, "machine/harbour", &[]);
+    assert!(
+        !harbour.contains_key("row:machine/harbour:spend:cell:SKIF01"),
+        "nor is the cell listed among its machine's costliest by that floor"
+    );
     // A usage that counts no cost is of a harness older than a turn's.
     let costless = using("s-skif01", json!({"context": {"used": 1, "limit": 2}}));
     assert_eq!(
@@ -258,6 +263,11 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
             row("spend:month"),
             before[&format!("row:{place}:spend:month")]["row"],
             "{place}: and a span the cell says nothing of is as it was"
+        );
+        assert_eq!(
+            said("spend:cell:SKIF01"),
+            ["about $194+"],
+            "{place}: the cell is among its costliest by the floor the sum counts"
         );
         contract::page_caused(&running, place);
     }

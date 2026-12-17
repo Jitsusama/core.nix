@@ -18,6 +18,7 @@ use serde_json::Value;
 use crate::address;
 use crate::clock;
 use crate::health::Signs;
+use crate::own_cost::{self, Own};
 use crate::rent::Rent;
 use crate::said::Said;
 use crate::spoken::Spoken;
@@ -214,16 +215,33 @@ impl<'a> Survey<'a> {
     /// What each of `cells` spent today, the costliest first, with
     /// whether that is an estimate; one that spent nothing is left out,
     /// as is each session after the first of a quest read by that
-    /// quest, whose figure is all of theirs.
+    /// quest, whose figure is all of theirs. A cell the book says no
+    /// figure of is listed by what its own harness says its calls cost
+    /// (`own_cost.rs`), an estimate and a floor, as the page's sum
+    /// counts it: never on a shared screen, nor of a cell the book is
+    /// trusted to have left out for spending nothing.
     #[must_use]
     pub fn costliest(&self, cells: &[&'a Cell<'a>]) -> Vec<(&'a Cell<'a>, f64, bool)> {
         let mut said = std::collections::HashSet::new();
+        let own = |cell: &Cell| {
+            let book = &self.spans;
+            let none = book
+                .spend
+                .is_some_and(|watch| book.nothing(watch, cell.session));
+            match own_cost::over(cell.usage, own_cost::TODAY, self.now) {
+                Own::Floor(cost) if !none && self.spend_seen != SpendSeen::Hidden => {
+                    Some((cost, true))
+                }
+                _ => None,
+            }
+        };
         let spent = cells.iter().filter_map(|cell| {
             let quest = self.spans.quest(cell.session);
             if quest.is_some_and(|quest| !said.insert(quest)) {
                 return None;
             }
-            let (dollars, estimated) = self.spans.figure(cell.session, "today")?;
+            let figure = self.spans.figure(cell.session, "today");
+            let (dollars, estimated) = figure.or_else(|| own(cell))?;
             (dollars >= 0.005).then_some((*cell, dollars, estimated))
         });
         let mut spent: Vec<(&Cell, f64, bool)> = spent.collect();
