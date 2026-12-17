@@ -320,9 +320,9 @@ QtObject {
             + "never a press",
             [written(0, "back", "marked here"), written(0, "back", ""),
                 written(20, "refused", "nobody is there"), written(9, "fault", "x")],
-            ["false | launcher: said back by keys in use ten minutes: marked here",
+            ["false | launcher: said back by keys in use ten minutes: \"marked here\"",
                 "false | launcher: said back by keys in use ten minutes: it said no line",
-                `true | ${ended} 20: nobody is there`, `true | ${ended} 9 by a fault: x`]);
+                `true | ${ended} 20: "nobody is there"`, `true | ${ended} 9 by a fault: "x"`]);
         // say-back says under its name that a door took no mark's time
         // and was asked as a press asks (../say-back.sh): the journal's
         // line for a mark taken off so read as one a weighed ask left,
@@ -350,17 +350,17 @@ QtObject {
                 barely(0, "pi-here: marked here", bare.replace("time,", "timetable,")),
                 barely(0, "pi-here: marked here", `pi-here: it said ${bare}`),
                 barely(0, "pi-here: marked here", undefined)],
-            [`launcher: said back by keys in use ten minutes ${noted}: marked here`,
-                `${ended} 20 ${noted}: nobody is there`,
-                `${ended} 1 by a fault ${noted}: ${bare} | Node.js v22`,
-                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
-                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
-                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
-                "launcher: said back by keys in use ten minutes: marked here",
-                "launcher: said back by keys in use ten minutes: marked here",
-                "launcher: said back by keys in use ten minutes: marked here",
-                "launcher: said back by keys in use ten minutes: marked here",
-                "launcher: said back by keys in use ten minutes: marked here"]);
+            [`launcher: said back by keys in use ten minutes ${noted}: "marked here"`,
+                `${ended} 20 ${noted}: "nobody is there"`,
+                `${ended} 1 by a fault ${noted}: "${bare} | Node.js v22"`,
+                `launcher: said back by keys in use ten minutes ${noted}: "marked here"`,
+                `launcher: said back by keys in use ten minutes ${noted}: "marked here"`,
+                `launcher: said back by keys in use ten minutes ${noted}: "marked here"`,
+                "launcher: said back by keys in use ten minutes: \"marked here\"",
+                "launcher: said back by keys in use ten minutes: \"marked here\"",
+                "launcher: said back by keys in use ten minutes: \"marked here\"",
+                "launcher: said back by keys in use ten minutes: \"marked here\"",
+                "launcher: said back by keys in use ten minutes: \"marked here\""]);
     }
 
     // What a tick's time is weighed as, which press ends his keys'

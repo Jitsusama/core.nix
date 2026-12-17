@@ -1127,6 +1127,30 @@ in
       touch $out
     '';
 
+  # A journal sentence that opens `launcher: ` says a text the shell was
+  # handed, as a session's title, a daemon's why or a machine's name, only
+  # quoted whole, since the hourly copy of those lines off the machine keeps
+  # a line's bare words as the launcher's own
+  # (every-launcher-sentence-quotes-what-it-was-given.py), its cases shown
+  # failing first
+  # (tests/every-launcher-sentence-quotes-what-it-was-given-cases.sh). What
+  # a sentence may say bare, a number or a word of the launcher's own, is
+  # listed in launcher-sentences-said-bare.txt with its kind and how many
+  # times its file says it, which the check holds to what is said now.
+  every-launcher-sentence-quotes-what-it-was-given =
+    let
+      shell = lib.fileset.toSource {
+        root = ../.;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "qml" || file.hasExt "js") ../.;
+      };
+    in
+    pkgs.runCommandLocal "every-launcher-sentence-quotes-what-it-was-given" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/every-launcher-sentence-quotes-what-it-was-given-cases.sh} \
+        ${lib.getExe pkgs.python3} ${../every-launcher-sentence-quotes-what-it-was-given.py} \
+        ${shell} ${../launcher-sentences-said-bare.txt}
+      touch $out
+    '';
+
   # A thing's drawer says each of its parts as a fact, leaving out its
   # acts and opening a holder of figures in place, as
   # modules/quickshell/tests/plate.qml holds launcher/Plate.js to it in
