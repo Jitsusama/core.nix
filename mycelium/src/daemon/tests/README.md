@@ -10,4 +10,8 @@ a module of it that shares its imports:
   Kinds whose words fall apart are built at one moment, and a
   watch woken while another kind's waits is sent its change at
   that one's moment, not a wait of its own later. Each kind built
-  at such a moment is asked of its daemon as of it.
+  at such a moment is asked of its daemon as of it. And the kinds
+  stay at one moment while they keep moving: where each build takes
+  its time, where the kind built last at one moment is asked first
+  at the next, and where a page's new watch built a kind between
+  two moments.
