@@ -36,6 +36,9 @@ const SHOWN_WAIT_MS = 20_000;
 /** What the row's choice that bids a post is labelled. */
 export const POST_IT = "Post It";
 
+/** The label of the press that leaves it a draft for them alone. */
+export const LEAVE_IT = "Don't Post It";
+
 /** What is answered where nothing on the bus lays rows. */
 const NOBODY_LAYS = "nothing keeps a look list here";
 

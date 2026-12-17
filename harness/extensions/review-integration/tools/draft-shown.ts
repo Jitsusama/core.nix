@@ -25,7 +25,10 @@
  * mesh says, since it keeps the list.
  *
  * A press the session was told of, where their node holds none, is
- * kept as a line of its own (`../bidden/press-unkept.ts`).
+ * kept as a line of its own (`../bidden/press-unkept.ts`). A row they
+ * pressed on is never said to have gone unanswered: after a press to
+ * post it comes back as one that could not be matched, and after a
+ * press not to post no row is laid for that review again.
  *
  * The document says first what posting sends, each thread resolved
  * or reopened and each reaction with it, since the press lets all of
@@ -55,10 +58,12 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import {
 	askShown,
 	type HeldReview,
+	LEAVE_IT,
+	POST_IT,
 } from "../../../lib/internal/session/held-review.ts";
 import { writtenAt } from "../../../lib/internal/session/person-said-since.ts";
 import type { HeldRow } from "../bidden/held-row.ts";
-import { UNKEPT_ENTRY, unkeptPress } from "../bidden/press-unkept.ts";
+import { toldPick, UNKEPT_ENTRY, unkeptPress } from "../bidden/press-unkept.ts";
 import type { Says } from "./draft-approved.ts";
 
 /**
@@ -128,19 +133,31 @@ async function written(draft: ReviewDraft): Promise<string | undefined> {
 }
 
 /**
+ * What a session is told where the person pressed, on the review's
+ * row, not to post it, and it tries the same review again.
+ */
+const LEFT_A_DRAFT =
+	"The person pressed not to post it on its row, so it is not shown to them again: leave it a draft, and say so in your reply.";
+
+/**
  * Why a row is laid again: for a press to post that could not be
  * matched to the review, whatever was shown before; else, where one
- * was `shown` before, for a review that is the `same` and whose row
- * has left their list, or for one that changed. Nothing for a first.
+ * was `shown` before, for one that changed, or for a review that is
+ * the `same` and whose row has left their list. Of the same review,
+ * `picked` says how its row left: by their press to post, which the
+ * session was told of and their node holds none of, or unanswered.
+ * Nothing for a first.
  */
 function backFor(
 	row: HeldRow,
 	shown: boolean,
 	same: boolean,
+	picked: string | undefined,
 ): HeldReview["again"] {
 	if (row.pressed !== undefined) return "pressed";
 	if (!shown) return undefined;
-	return same ? "unanswered" : "changed";
+	if (!same) return "changed";
+	return picked === POST_IT ? "pressed" : "unanswered";
 }
 
 /**
@@ -169,6 +186,16 @@ export async function shownOnRow(
 			: undefined;
 	if (unkept !== undefined) pi.appendEntry(UNKEPT_ENTRY, unkept);
 	const same = stood !== undefined && sameShowing(stood.showing, showing);
+	// What they pressed on its row since, as the session was told it,
+	// whether or not their node kept it.
+	const picked =
+		stood === undefined
+			? undefined
+			: toldPick(branch, documentOf(draft), stood.at, writtenAt);
+	// A review they pressed not to post is theirs alone: no row again.
+	if (same && picked === LEAVE_IT && row.pressed === undefined) {
+		return `${row.why} ${LEFT_A_DRAFT}`;
+	}
 	// The same review on a fresh row is not shown twice, unless they
 	// pressed to post and it could not be read as the one they pressed
 	// on; and then once for that press, not at every try.
@@ -180,7 +207,7 @@ export async function shownOnRow(
 	) {
 		return row.why;
 	}
-	const again = backFor(row, stood !== undefined, same);
+	const again = backFor(row, stood !== undefined, same, picked);
 	const file = await written(draft);
 	if (file === undefined) return undefined;
 	const remarks = draft.state.items.filter(

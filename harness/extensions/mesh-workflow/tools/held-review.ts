@@ -24,6 +24,7 @@ import type {
 import {
 	answerShown,
 	type HeldReview,
+	LEAVE_IT,
 	POST_IT,
 } from "../../../lib/internal/session/held-review.ts";
 import {
@@ -105,7 +106,7 @@ export function heldReviewLook(review: HeldReview): Pointing {
 		happened: `A review of ${author}'s change is written and waits on you before it is posted.`,
 		matters: `${waits(review)} ${does(review)}`,
 		act: "Read the Review",
-		choices: [POST_IT, "Don't Post It"],
+		choices: [POST_IT, LEAVE_IT],
 		follows: [
 			"It is posted in your name as it stands.",
 			"Nothing is posted, and it stays a draft for you alone.",

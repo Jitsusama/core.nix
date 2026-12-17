@@ -45,6 +45,31 @@ function keptFor(
 }
 
 /**
+ * What the person last picked on the row that opens `file`, as the log
+ * `branch` tells it after `since`, each entry dated by `writtenAt`:
+ * the label of their press, kept at their node or not. Nothing where
+ * the session was told of no pick on that row since.
+ */
+export function toldPick(
+	branch: readonly unknown[],
+	file: string,
+	since: number,
+	writtenAt: (entry: unknown) => number | undefined,
+): string | undefined {
+	for (let place = branch.length - 1; place >= 0; place -= 1) {
+		const entry = branch[place];
+		const pick = pickedIn(entry);
+		if (pick?.target !== file) continue;
+		const told = writtenAt(entry);
+		if (told === undefined) continue;
+		// The newest telling decides: one from before the showing was
+		// for a row that stood then.
+		return told > since ? pick.label : undefined;
+	}
+	return undefined;
+}
+
+/**
  * The newest telling in the log `branch`, written after `since`, that
  * the person pressed to post on the row that opens `file`, a review
  * of `change`, each entry dated by `writtenAt`. Nothing where the

@@ -257,7 +257,12 @@ keep. A session told they pressed to post, whose own node holds no
 such press when it publishes, is held as before, says so once, and
 keeps a `review-press-unkept` entry in its log naming the change
 (`bidden/press-unkept.ts`), once for each telling: an answer of
-theirs the session did not get.
+theirs the session did not get. A row they pressed on is never said
+to have gone unanswered. Tried again a day on, the same review comes
+back after such a press to post as one whose press could not be
+matched; after a press not to post that the session was told of, no
+row is laid for that review again and the session is told to leave
+it a draft.
 
 Known wrong, 17 December. A worker machine's node serves a session
 neither kind until it runs the node's change of 16 December, so a
