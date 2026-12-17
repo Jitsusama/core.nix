@@ -160,7 +160,8 @@ async fn the_views_link_keys_asked_are_bounded_in_all() {
     let store = Memory::default();
     let (stop, node) = keeping(dir.path(), &socket, &store, None).await;
     hosted_here(dir.path(), &socket, &store).await;
-    crate::open_files::raise().expect("this process may open all the files it may have");
+    crate::open_files::raise_keeping_nothing()
+        .expect("this process may open all the files it may have");
     let mut standing = Vec::new();
     for machine in ["kestrel", "osprey", "heron", "wren"] {
         standing.push(full_from(dir.path(), &socket, machine).await);

@@ -209,9 +209,11 @@ export interface WaitParams {
 export interface WaitOutcome {
 	readonly text: string;
 	/**
-	 * What it answers instead on a machine no launcher reads: where the
-	 * person's steward was told of the item as it stands, and where
-	 * nobody was.
+	 * What it answers instead on a worker machine, where the item is
+	 * written and nothing confirms it is at the person's side: where
+	 * their steward was told of the item as it stands, and where nobody
+	 * was. Neither says it is kept, which is said only of what is
+	 * confirmed there.
 	 */
 	readonly far?: { readonly relayed: string; readonly unreached: string };
 	readonly items: readonly WaitingItem[];
@@ -247,18 +249,25 @@ export function markOwnerRunning(waiting: Waiting, running: boolean): void {
 }
 
 /**
- * What an item's answer says where it reached nobody. On 13 December a
- * session heading its own quest on a worker machine laid two that no
- * launcher read and no steward was told of, for six hours, each
- * answered "The launcher shows it in Needs You now".
+ * What an item's answer says on a worker machine where its steward was
+ * told nothing of it. On 13 December a session heading its own quest
+ * on a worker machine laid two that no launcher read and no steward
+ * was told of, for six hours, each answered "The launcher shows it in
+ * Needs You now".
  */
 function unreachedSaid(ready: boolean): string {
-	return `It is kept on this machine alone, where no launcher reads it, and the person's steward was told nothing of it as it now stands, so it has reached nobody: ${ready ? "" : "once it is ready, "}lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
+	return `The person's steward was told nothing of it as it now stands, and nothing confirms it is at the person's side: ${ready ? "" : "once it is ready, "}lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open, since their list shows one look of a session at a time. Settle this one with done: true.`;
 }
 
-/** What an item's answer says where its steward's line is its one road. */
+/**
+ * What an item's answer says on a worker machine where its steward was
+ * told of it. The steward's line is a courtesy and confirms nothing: on
+ * 17 December two sessions on worker machines were each answered that
+ * a row reached the person through their steward, and none stood at
+ * the person's side.
+ */
 const RELAYED =
-	"No launcher reads this machine, so it reaches the person only through their steward, who was told of it. Settle it with done: true once it no longer waits.";
+	"The person's steward was told of it, and nothing confirms it is at the person's side. Settle it with done: true once it no longer waits.";
 
 /** The number `was` was last said under: none where its file has none. */
 function sayings(was: WaitingItem | undefined): number {
@@ -548,12 +557,15 @@ export function waitOnPerson(
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
 		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
-	const head = `${replaced ? "Replaced" : "Kept"} ${id} as waiting on the person: ${item.title} (${item.minutes} min).`;
+	const what = `as waiting on the person: ${item.title} (${item.minutes} min).`;
+	const head = `${replaced ? "Replaced" : "Kept"} ${id} ${what}`;
+	// Written is all that is known of it where no launcher reads the file.
+	const wrote = `Wrote ${id}${replaced ? " anew" : ""} on this machine ${what}`;
 	return {
 		text: `${head} The launcher shows it${item.ready ? " in Needs You now, since it is ready" : " under Later until it is ready"}, and it clears itself once ${saidOf(doneWhen)}. Settle it sooner with done: true.${unjudged}`,
 		far: {
-			relayed: `${head} ${RELAYED}${unjudged}`,
-			unreached: `${head} ${unreachedSaid(item.ready)}`,
+			relayed: `${wrote} ${RELAYED}${unjudged}`,
+			unreached: `${wrote} ${unreachedSaid(item.ready)}`,
 		},
 		items,
 		written: true,

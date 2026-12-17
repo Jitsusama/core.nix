@@ -15,9 +15,10 @@ use crate::carry::ordered;
 /// list, by its `look` id, with a choice's `value` only; park puts a
 /// session to sleep until something wakes it, saying when it was asked
 /// as `at` and nothing else. An again asks a session to begin again on
-/// its own conversation ([`AGAIN`]). An ordered carry is an
-/// orchestrator's, never the person's (`carry::ordered`).
-pub(super) const ACTS: [&str; 11] = [
+/// its own conversation ([`AGAIN`]), and a laid tells one that an ask
+/// it raised lies at the person's side ([`LAID`]). An ordered carry is
+/// an orchestrator's, never the person's (`carry::ordered`).
+pub(super) const ACTS: [&str; 12] = [
     "pause",
     "resume",
     "fill",
@@ -28,6 +29,7 @@ pub(super) const ACTS: [&str; 11] = [
     "answer",
     PARK,
     AGAIN,
+    LAID,
     ordered::ACT,
 ];
 
@@ -52,6 +54,16 @@ pub(super) const PARK: &str = "park";
 /// which a node brings back, under a new hold, a session whose program
 /// no longer presents: an again is taken only by a program that runs.
 pub(super) const AGAIN: &str = "again";
+
+/// The act that tells a session the ask it raised lies at the person's
+/// side, said once by whatever lays it there: `{"act": "laid", "want":
+/// <the ask>, "raised": <which showing>}`. It answers nothing, so it
+/// names no look, choice or words ([`super::answering::laid`]), and
+/// it asks nothing of its session: a node wakes no parked session for
+/// one and counts it as no steer that waits, yet writes it where a
+/// park that asks what is already so is written nowhere, since the
+/// session reads it as it next wakes.
+pub(super) const LAID: &str = "laid";
 
 /// The `from` of a steer a program of the machine's wrote, as the
 /// harness reads it: in these letters and no others. Only such a steer
