@@ -222,6 +222,7 @@ pub mod tree;
 pub mod turns;
 pub mod typed;
 pub mod unjoined;
+pub mod unreached;
 pub mod uses;
 pub mod void;
 pub mod wants;

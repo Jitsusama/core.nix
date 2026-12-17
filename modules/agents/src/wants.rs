@@ -157,6 +157,28 @@ impl Wants {
         })
     }
 
+    /// His answer `said` to what a session that is heard asks, as
+    /// [`Self::kept_answer`] gives one to a session unheard: that
+    /// session's address and the `{ want, value | other }` to keep.
+    /// For one the node wouldn't hand its session (unreached.rs),
+    /// which `answer_by` had steered, so it is held to its ask as
+    /// that steer was (`answer_of`); none where it answers nothing
+    /// held so.
+    #[must_use]
+    pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let ask = answer_of(said, &held.records, now_ms)?.ok()?;
+        drop(held);
+        let address = ask["address"].as_str()?.to_owned();
+        let mut answer = json!({});
+        for field in ["want", "value", "other"] {
+            if ask["steer"][field].is_string() {
+                answer[field] = ask["steer"][field].clone();
+            }
+        }
+        Some((address, answer))
+    }
+
     /// His answer to what a session asks while it is unheard, as
     /// `{ want, value | other }`, with that session's address: kept
     /// for when it says the ask again (kept.rs), never steered at a
