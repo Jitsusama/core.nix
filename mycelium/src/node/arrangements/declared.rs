@@ -352,4 +352,19 @@ mod tests {
             "the log doesn't name the five left out by their places: {logged:?}"
         );
     }
+
+    // A build with no sandbox, as a Mac's is, runs these cases on a
+    // machine whose root may have laid a list. A node a case starts
+    // would keep it and say so, and the case would fail by what the
+    // machine holds: three did, on a Mac whose list declared eight.
+    // So the list a case's node reads lies where no machine's does.
+    #[test]
+    fn the_list_a_cases_node_reads_lies_where_no_machine_keeps_one() {
+        let file = file_of("work");
+        assert!(
+            !file.starts_with("/etc"),
+            "a case's node reads the list of the machine that runs it, at {}",
+            file.display()
+        );
+    }
 }
