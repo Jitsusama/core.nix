@@ -457,6 +457,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
@@ -585,6 +586,11 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };
         firmware-settings = pkgs.callPackage ../../modules/firmware-settings/package.nix { };
         gcloud-broker = pkgs.callPackage ../../modules/gcloud-broker/package.nix { };
+        gcp-image = pkgs.callPackage ../../modules/gcp-image/package.nix { };
+        # On the settings its own checks make up, since it has none of its own.
+        gcp-provider = pkgs.callPackage ../../modules/gcp-provider/package.nix (
+          import ../../modules/gcp-provider/made-up.nix { inherit pkgs; }
+        );
         git-engine = pkgs.callPackage ../../modules/git-engine/package.nix { };
         github-broker = pkgs.callPackage ../../modules/github-broker/package.nix { };
         inherit google;
@@ -621,6 +627,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
         node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
+        node-maker = script "node-maker" ../../modules/gcp-node/node-maker.sh { };
+        node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
@@ -1119,7 +1127,12 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # pass. A level it can't reach is said as well, where neither its options
   # nor a line that starts it would be held: a stand-in command lists, under
   # a name, a word that answers no help, or its level's, and a level that
-  # lists itself without end, and with no name another that does.
+  # lists itself without end, and with no name another that does. And a
+  # wrapper whose programs' names Nix works out, which the tree's own are
+  # too few to show: over commands-agree-planted.nix, the programs of one
+  # given to it are held by name, whatever file it reads first, to what
+  # they exit with as built, one given none of and two that spell no name
+  # fail it, and all three pass once the programs agree and the rest wait.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1252,6 +1265,43 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
         "stand-in far far far far far far far far far lists commands deeper than the check walks"
       ];
+      # The planted wrappers' own programs, each ending with `text`, and
+      # the check over a tree that holds their file and the script it reads.
+      planted =
+        text:
+        (import ./commands-agree-planted.nix {
+          inherit (pkgs) lib writeShellApplication writeShellScriptBin;
+          inherit text;
+        }).acts;
+      wrapped =
+        name: given:
+        self.lib.commandsAgree pkgs (
+          {
+            inherit name;
+            src = pkgs.runCommandLocal "planted-wrappers" { } ''
+              mkdir $out
+              cp ${./commands-agree-planted.nix} $out/planted.nix
+              cp ${./commands-agree-planted-act.sh} $out/commands-agree-planted-act.sh
+            '';
+          }
+          // given
+        );
+      named = wrapped "named-wrappers-agree" {
+        commands = planted "exit 64";
+        waiting = {
+          planted-door-NAME = [ "helps" ];
+          "planted.nix" = [ "helps" ];
+        };
+      };
+      unnamed = pkgs.testers.testBuildFailure (
+        wrapped "unnamed-wrappers-agree" { commands = planted "exit 3"; }
+      );
+      unseen = [
+        "planted-act-one (planted.nix) breaks exits; it exits 3"
+        "planted-act-two (planted.nix) breaks exits; it exits 3"
+        "planted-door-NAME (planted.nix) breaks helps; it's each program its wrapper builds"
+        "planted.nix breaks helps; it's what a wrapper builds at lines"
+      ];
       # The lines that have each of these words in a failed build's log.
       says = failed: words: ''
         log=${failed}/testBuildFailure.log
@@ -1298,6 +1348,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       test -e ${sound}
       ${says failed said}
       ${says unreached lost}
+      test -e ${named}
+      ${says unnamed unseen}
       ${says noUnits [ (none "a machine's units" "machine") ]}
       ${says noJobs [ (none "a Mac's jobs" "mac") ]}
       ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}

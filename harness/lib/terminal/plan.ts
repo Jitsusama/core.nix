@@ -389,7 +389,7 @@ export function describeLayer(from: TerminalLayer | "discovery"): string {
 		case "call":
 			return "the call";
 		case "quest":
-			return "the quest's terminal setting";
+			return "the hypha's terminal setting";
 		case "project":
 			return "the project's terminal setting";
 		case "defaults":

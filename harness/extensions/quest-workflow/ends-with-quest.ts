@@ -244,7 +244,7 @@ export function endedBy(state: QuestState, self?: string): string {
 		state.sealedHere === state.questId ||
 		(self !== undefined && sealer === self);
 	if (state.questId && itself) {
-		return `itself, having ${status} its quest ${hypha}`;
+		return `itself, having ${status} its hypha ${hypha}`;
 	}
 	const by = sealer
 		? ` by the session ${sessionAddress(sealer)}`
@@ -266,7 +266,7 @@ export function wakeWhy(questId: string): string {
 
 /** What the session says while its quest has ended, refusing to park. */
 export const ENDS_RATHER_THAN_PARKS =
-	"its quest has ended, so it ends rather than parks";
+	"its hypha has ended, so it ends rather than parks";
 
 /**
  * Whether the session's loaded quest has ended, read afresh, since

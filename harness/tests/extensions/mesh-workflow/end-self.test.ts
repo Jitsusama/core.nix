@@ -395,7 +395,7 @@ describe("a cell with no web ending itself", () => {
 		expect(seen.closed).toEqual([]);
 	});
 
-	it("ends at once on no quest, where no record holds anything of it", async () => {
+	it("ends at once on no hypha, where no record holds anything of it", async () => {
 		const { own, seen } = cell({
 			quest: undefined,
 			open: undefined,
@@ -504,7 +504,7 @@ describe("a cell on the person's own ask ending itself", () => {
 		const said = await ownEnd(own, {});
 
 		expect(said).toMatch(
-			/^Nothing ended: its quest's Journey could not be written/u,
+			/^Nothing ended: its hypha's Journey could not be written/u,
 		);
 		expect(seen.closed).toEqual([]);
 		// The record holds the end and that it was not made after all.

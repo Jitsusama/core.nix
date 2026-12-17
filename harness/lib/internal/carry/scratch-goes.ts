@@ -140,7 +140,7 @@ export interface StayedSaid extends StayedNames {
 
 /** Why each kind stays, as a record says it. */
 export const WHY = {
-	tmp: "the quest's temporary folder",
+	tmp: "the hypha's temporary folder",
 	built: "build output",
 	cache: "a cache its tag marks",
 	hidden: "a hidden name",

@@ -110,7 +110,7 @@ export default function memoryIntegration(pi: ExtensionAPI) {
 			if (facts.length > 0) {
 				const lines = facts.map((f) => `- ${f.text}`).join("\n");
 				blocks.push(
-					`Facts retained from earlier work on this quest or project, newest first:\n${lines}${olderKept(older, facts.length + older)}`,
+					`Facts retained from earlier work on this hypha or project, newest first:\n${lines}${olderKept(older, facts.length + older)}`,
 				);
 			}
 			const theirs = view === undefined ? undefined : residentNotes(view);
@@ -143,7 +143,7 @@ export default function memoryIntegration(pi: ExtensionAPI) {
 		name: "memory_retain",
 		label: "Retain Memory",
 		description:
-			"Remember a durable fact scoped to the loaded quest (or the " +
+			"Remember a durable fact scoped to the hypha this session extends (or the " +
 			"project). Use for decisions, where things live, and rationale " +
 			"worth keeping across sessions; not for transient detail.",
 		promptSnippet:
@@ -195,7 +195,7 @@ export default function memoryIntegration(pi: ExtensionAPI) {
 		name: "memory_recall",
 		label: "Recall Memory",
 		description:
-			"Recall durable facts for the loaded quest or project, optionally " +
+			"Recall durable facts for the hypha this session extends or project, optionally " +
 			"filtered by a keyword. Use before re-deriving context you may have " +
 			"already recorded.",
 		promptSnippet:

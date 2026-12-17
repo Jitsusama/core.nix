@@ -232,7 +232,7 @@ describe("a tree's provider as the quest is sealed, by what the machine says of 
 				{
 					path,
 					reason: untold(
-						`another live quest, ${other.questId}, tracks the tree`,
+						`another live hypha, ${other.questId}, tracks the tree`,
 					),
 				},
 			],
@@ -420,7 +420,7 @@ describe("a quest whose state names no way to ask, so the machine itself is aske
 				{
 					path,
 					reason:
-						"this machine says something else stands within it, whoever's quest it is: session sess-cell, whose folder lies in it (a pi here runs this session and writes its log by name). Once what runs there has ended, releasing the tree again asks afresh",
+						"this machine says something else stands within it, whoever's hypha it is: session sess-cell, whose folder lies in it (a pi here runs this session and writes its log by name). Once what runs there has ended, releasing the tree again asks afresh",
 				},
 			],
 		});

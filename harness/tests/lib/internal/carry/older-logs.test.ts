@@ -605,7 +605,7 @@ describe("the session told of the older logs an arrival left", () => {
 		});
 
 		expect(told(root)[0]?.text).toContain(
-			"/a/5.jsonl: the disk said no; and 1 more, which its arrival's record named as it was written, /scratch/arrivals/its record.json, a file its quest's own commands can write since. Until such a log",
+			"/a/5.jsonl: the disk said no; and 1 more, which its arrival's record named as it was written, /scratch/arrivals/its record.json, a file its hypha's own commands can write since. Until such a log",
 		);
 	});
 

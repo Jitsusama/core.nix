@@ -82,7 +82,7 @@ function changeNeeds(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; a quest's sessions need a machine, so name ${target.questId}.`,
+			`${target.documentId} is a document; a hypha's sessions need a machine, so name ${target.questId}.`,
 		);
 	}
 	let changed: string[] = [];
@@ -146,7 +146,7 @@ function changeFence(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; a quest's sessions declare a fence, so name ${target.questId}.`,
+			`${target.documentId} is a document; a hypha's sessions declare a fence, so name ${target.questId}.`,
 		);
 	}
 	let was: unknown;

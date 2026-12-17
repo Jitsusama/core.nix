@@ -229,7 +229,7 @@ describe("a steered session's carry and the trees its quest lists here", () => {
 
 		expect(carried("s-beside")).toEqual([]);
 		expect(told.join("\n")).toContain(
-			`- ${tree}: session s-stays of its quest isn't known to have left this machine`,
+			`- ${tree}: session s-stays of its hypha isn't known to have left this machine`,
 		);
 	});
 

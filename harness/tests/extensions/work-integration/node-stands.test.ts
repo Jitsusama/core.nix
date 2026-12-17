@@ -453,7 +453,7 @@ describe("a session of a tree the node says lesser, weighed by the handovers her
 
 	it("may have left where its quest never carried from here", () => {
 		expect(weighed("ended-here", "QEST-ONE")).toBe(
-			"a quest that lists it holds no handover here that reads",
+			"a hypha that lists it holds no handover here that reads",
 		);
 	});
 
