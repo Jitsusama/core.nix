@@ -178,6 +178,17 @@ async function lacking(
 }
 
 /**
+ * How many hands git writes a tree's files with as it checks it out.
+ * Left to itself git writes them one by one: a tree of 22,210 files
+ * took 1.42 and 1.53 s so on a cloud machine on 17 December, 0.45
+ * and 0.49 s with eight hands, and 0.34 s with one for each of its 96
+ * cores, which is 96 processes on a machine other sessions work on
+ * for a tenth of a second more. A git too old to know the word
+ * writes them one by one as before.
+ */
+const HANDS = 8;
+
+/**
  * Checks the tree out on its branch at its head and gives it its
  * changes; answers why not, or nothing once it stands as carried. A
  * branch here holding commits the carried one lacks is never moved.
@@ -200,6 +211,8 @@ export async function standOnBranch(
 		return `Its branch ${tree.branch} here has commits the carried one lacks.`;
 	}
 	const checkedOut = await git.run(
+		"-c",
+		`checkout.workers=${HANDS}`,
 		"checkout",
 		"-q",
 		"-B",

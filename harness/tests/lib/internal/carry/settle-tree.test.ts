@@ -9,7 +9,10 @@
  * own check of what it stands on is all git makes, so the cases here
  * keep how git is asked beside what the tree then holds, and that a
  * bundle which left out what its commits name is still refused,
- * wherever among them the hole lies.
+ * wherever among them the hole lies. And checking the tree out then:
+ * git writes a tree's files one by one unless told, a second and a
+ * half for a tree of 22,210 files on 17 December, so the last cases
+ * keep that it is told.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -20,7 +23,10 @@ import {
 	type HandedTree,
 } from "../../../../lib/internal/carry/handover.ts";
 import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
-import { takeBundle } from "../../../../lib/internal/carry/settle-tree.ts";
+import {
+	standOnBranch,
+	takeBundle,
+} from "../../../../lib/internal/carry/settle-tree.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { arrivals, SESSION } from "./support/arriving.ts";
 import {
@@ -36,20 +42,23 @@ import { cloneAt, exec, folder, removeAll } from "./support/machines.ts";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
+/** The tree's git here, each thing it is asked kept in `asks`. */
+const kept = ({ here, asks }: Machines) =>
+	gitIn((command, args) => {
+		asks.push(args);
+		return exec(command, args);
+	}, here);
+
 /**
  * Takes the tree's bundle here; with `whole` unsaid, as a room does,
  * whose store holds each need whole.
  */
 function take(
-	{ here, from, asks }: Machines,
+	there: Machines,
 	tree: HandedTree,
 	whole: readonly string[] = tree.needs.map((need) => need.commit),
 ): Promise<string | undefined> {
-	const kept = gitIn((command, args) => {
-		asks.push(args);
-		return exec(command, args);
-	}, here);
-	return takeBundle(kept, tree, from, whole);
+	return takeBundle(kept(there), tree, there.from, whole);
 }
 
 /** What git was asked after `word`, the first time it was. */
@@ -256,5 +265,27 @@ describe("a bundle that left out what its commits name", () => {
 
 		expect(again.whole, "it arrived whole").toBe(false);
 		expect(JSON.stringify(again.said), "what it said").toContain(refusal);
+	});
+});
+
+describe("checking a carried tree out on its branch", () => {
+	it("stands it on its branch at its head, git told to write its files with eight hands", async () => {
+		const there = await machines(made);
+		const tree = await bundled(there);
+		await take(there, tree);
+
+		const said = await standOnBranch(kept(there), tree, there.from);
+
+		expect(said, "said against it").toBeUndefined();
+		expect(
+			await git(there.here, "symbolic-ref", "--short", "HEAD"),
+			"the branch it stands on",
+		).toBe(tree.branch);
+		expect(await git(there.here, "rev-parse", "HEAD"), "where").toBe(tree.head);
+		const asked = there.asks.find((args) => args.includes("checkout")) ?? [];
+		expect(
+			asked.slice(asked.indexOf("-c"), asked.indexOf("checkout")),
+			"what git is told before it checks out",
+		).toEqual(["-c", "checkout.workers=8"]);
 	});
 });
