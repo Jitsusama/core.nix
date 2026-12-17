@@ -19,8 +19,8 @@ import { createGitTreeProvider } from "../../../lib/core/work/providers/git.ts";
 import type { TreeRequest } from "../../../lib/core/work/tree.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
 
-const KEY = "github:Harbour/world";
-const WORLD = "https://github.com/Harbour/world.git";
+const KEY = "github:Harbour/tide";
+const TIDE = "https://github.com/Harbour/tide.git";
 
 /** A repo where the branch asked for is on neither side yet. */
 const fresh = [
@@ -73,7 +73,7 @@ function provider(homes?: () => readonly RepositoryHome[]) {
 
 describe("a tree asked for by a repo key alone", () => {
 	it("is cut from the checkout the machine keeps of that repository", async () => {
-		const kept = checkout("elsewhere", WORLD);
+		const kept = checkout("elsewhere", TIDE);
 		const { provider: git, calls } = provider();
 
 		const { path } = await git.ensure(byKey());
@@ -89,31 +89,31 @@ describe("a tree asked for by a repo key alone", () => {
 		const cut = git.ensure(byKey());
 
 		await expect(cut).rejects.toThrow(
-			`Clone it once, with \`git clone ${WORLD} ${join(top, "world")}\`, then ask \`work tree\` with repo \`${KEY}\`, branch \`fix/thing\`, from \`origin/main\`, purpose \`fix-the-thing\` and checkout \`${join(top, "world")}\`.`,
+			`Clone it once, with \`git clone ${TIDE} ${join(top, "tide")}\`, then ask \`work tree\` with repo \`${KEY}\`, branch \`fix/thing\`, from \`origin/main\`, purpose \`fix-the-thing\` and checkout \`${join(top, "tide")}\`.`,
 		);
 		await expect(cut).rejects.toThrow(/^This machine keeps no checkout of /);
 		expect(calls, "nothing is cloned, or run at all").toHaveLength(0);
 	});
 
 	it("is refused with the call that works, where the key spells no remote", async () => {
-		checkout("world", WORLD);
+		checkout("tide", TIDE);
 		const { provider: git, calls } = provider();
 
-		const cut = git.ensure(byKey("meteorite:quay/world"));
+		const cut = git.ensure(byKey("ferry:quay/tide"));
 
 		await expect(cut).rejects.toThrow(
-			"Ask `work tree` with repo `meteorite:quay/world`, branch `fix/thing`, from `origin/main`, purpose `fix-the-thing` and checkout `FOLDER`, FOLDER being a checkout of it on this machine.",
+			"Ask `work tree` with repo `ferry:quay/tide`, branch `fix/thing`, from `origin/main`, purpose `fix-the-thing` and checkout `FOLDER`, FOLDER being a checkout of it on this machine.",
 		);
 		await expect(cut).rejects.toThrow(/^This machine can't tell where /);
 		expect(calls).toHaveLength(0);
 	});
 
 	it("is never cut from a folder of its name whose origin is another repository", async () => {
-		checkout("world", "https://github.com/Quay/world.git");
+		checkout("tide", "https://github.com/Quay/tide.git");
 		const { provider: git, calls } = provider();
 
 		await expect(git.ensure(byKey())).rejects.toThrow(
-			/^This machine keeps no checkout of github:Harbour\/world /,
+			/^This machine keeps no checkout of github:Harbour\/tide /,
 		);
 		expect(calls).toHaveLength(0);
 	});
@@ -123,24 +123,24 @@ describe("a tree asked for by a repo key alone", () => {
 		const git = createGitTreeProvider({ exec, stateDir: join(root, "state") });
 
 		await expect(git.ensure(byKey())).rejects.toThrow(
-			/^This machine keeps no checkout of github:Harbour\/world /,
+			/^This machine keeps no checkout of github:Harbour\/tide /,
 		);
 	});
 });
 
 describe("a tree asked for with its checkout named", () => {
 	it("is cut from that checkout, asking of no home", async () => {
-		checkout("elsewhere", WORLD);
+		checkout("elsewhere", TIDE);
 		const { provider: git, calls } = provider(() => {
 			throw new Error("the homes were asked for");
 		});
 
 		await git.ensure({
 			...byKey(),
-			repo: { key: KEY, localPath: "/src/world" },
+			repo: { key: KEY, localPath: "/src/tide" },
 		});
 
 		const add = calls.find((call) => call.args.includes("add"));
-		expect(add?.args.slice(0, 2)).toEqual(["-C", "/src/world"]);
+		expect(add?.args.slice(0, 2)).toEqual(["-C", "/src/tide"]);
 	});
 });

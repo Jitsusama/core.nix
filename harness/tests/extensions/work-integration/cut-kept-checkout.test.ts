@@ -143,13 +143,13 @@ describe("a tree asked for by a repo key alone", () => {
 	it("is refused with the call that works, where the key spells no remote", async () => {
 		const answer = await work({
 			action: "tree",
-			repo: "meteorite:quay/world",
+			repo: "ferry:quay/tide",
 			branch: "fix-410",
 			purpose: "fix-410",
 		});
 
 		expect(answer.text).toBe(
-			`${GLYPH.refused} This machine can't tell where meteorite:quay/world is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask \`work tree\` with repo \`meteorite:quay/world\`, branch \`fix-410\`, purpose \`fix-410\` and checkout \`FOLDER\`, FOLDER being a checkout of it on this machine.`,
+			`${GLYPH.refused} This machine can't tell where ferry:quay/tide is kept: its key spells no remote, as github:owner/repo does, and the ask named no checkout. Ask \`work tree\` with repo \`ferry:quay/tide\`, branch \`fix-410\`, purpose \`fix-410\` and checkout \`FOLDER\`, FOLDER being a checkout of it on this machine.`,
 		);
 	});
 });
