@@ -250,7 +250,7 @@ describe("a start on a session whose carry from here failed before it left", () 
 			expect(existsSync(join(real, `${SESSION}.done.json`)), "it stands").toBe(
 				true,
 			);
-			const line = `carried-away: ${SESSION}: its carry from here failed before it left, but its done file, ${doneFileIn(workspaces)}, couldn't be set aside, so a later carry of its quest would push it again: ${LOOK_BY_HAND}. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.`;
+			const line = `carried-away: ${SESSION}: its carry from here failed before it left, but its done file, ${doneFileIn(workspaces)}, couldn't be set aside, so a later carry of its hypha would push it again: ${LOOK_BY_HAND}. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.`;
 			expect(said).toEqual(mode === "tui" ? [{ line, kind: "warning" }] : []);
 			expect(written).toEqual(mode === "tui" && !under ? [] : [`${line}\n`]);
 		},
@@ -272,7 +272,7 @@ describe("a start on a session whose carry from here failed before it left", () 
 			expect(said.map(({ line }) => line)).toEqual([
 				expect.stringMatching(
 					new RegExp(
-						`^carried-away: ${SESSION}: its carry from here failed before it left, but its done file, ${doneFileIn(workspaces)}, couldn't be set aside, so a later carry of its quest would push it again: ${byHandTo(handover)}\\. What moving it said: EACCES: `,
+						`^carried-away: ${SESSION}: its carry from here failed before it left, but its done file, ${doneFileIn(workspaces)}, couldn't be set aside, so a later carry of its hypha would push it again: ${byHandTo(handover)}\\. What moving it said: EACCES: `,
 						"u",
 					),
 				),
@@ -375,7 +375,7 @@ describe("a start the person's variable opens on a session away by one carry, an
 		await start(loaded({ workspaces, process: naming }), ctx);
 
 		expect(said.map(({ line }) => line).slice(1)).toEqual([
-			`carried-away: ${SESSION}: its carry from here failed before it left, but its done file, ${doneFileIn(workspaces)}, couldn't be set aside, so a later carry of its quest would push it again: ${LOOK_BY_HAND}. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.`,
+			`carried-away: ${SESSION}: its carry from here failed before it left, but its done file, ${doneFileIn(workspaces)}, couldn't be set aside, so a later carry of its hypha would push it again: ${LOOK_BY_HAND}. What moving it said: ${handover} is a link or no folder, so the carry isn't placed through it.`,
 		]);
 	});
 });

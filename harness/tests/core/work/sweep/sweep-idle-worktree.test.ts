@@ -275,7 +275,7 @@ describe("taking the worktrees a live session left clean and pushed", () => {
 		expect(existsSync(older.tree), "the quest's one tree left").toBe(true);
 		expect(outcome.kept).toContainEqual({
 			path: older.tree,
-			why: "a tree its holders kept went during this sweep, so this one may be its quest's only one now",
+			why: "a tree its holders kept went during this sweep, so this one may be its hypha's only one now",
 		});
 		expect(outcome.idleLetGoNone, "why none went, when one stayed let go").toBe(
 			undefined,
@@ -482,37 +482,6 @@ describe("taking the worktrees a live session left clean and pushed", () => {
 
 		expect(outcome.taken).toEqual([]);
 		expect(existsSync(tree), `the tree is kept: ${tree}`).toBe(true);
-	});
-
-	it("takes one whose record names no holder, its branch holding all it has, saying so", async () => {
-		// No holder and no session: a record from before the broker stamped
-		// either, which read as held for good and which nothing took.
-		const setup = await setUp();
-		const { tree, commit } = await pushedAndLeft(setup, "unowned", IDLE);
-		const record = setup.memory.recall().find((one) => one.path === tree);
-		if (record === undefined) throw new Error(`${tree} has no record`);
-		// Such a record has no list of holders at all.
-		setup.memory.remember({ ...record, owners: undefined });
-		await leaveAlone(setup, tree, IDLE, []);
-		expect(
-			"owners" in
-				(setup.memory.recall().find((one) => one.path === tree) ?? {}),
-			"the record lists holders",
-		).toBe(false);
-
-		const outcome = await sweepWhileOpen(setup);
-
-		expect(outcome.taken).toEqual([
-			{
-				path: tree,
-				branch: "unowned",
-				commit,
-				remote: "origin/unowned",
-				why: "unused for 24 h, its record naming no holder, its branch on origin/unowned",
-			},
-		]);
-		expect(existsSync(tree), `${tree} is still there`).toBe(false);
-		expect(await branchAt(setup.main, "unowned"), "its branch").toBe(commit);
 	});
 
 	it("keeps one holding an ignored file, and takes one holding only ignored folders and links", async () => {

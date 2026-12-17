@@ -70,10 +70,12 @@ async fn a_refused_spawners_line_reads_plain_with_its_controls_escaped() {
     assert_eq!(
         refused,
         format!(
-            "process {} is no pi host proving the session, so it can't say its spawner",
+            "skiff takes no spawner from process {}: no owner this node proves names that \
+             process for the session. Say it again once its presence and its host's record \
+             name that process, which holds its log open.",
             std::process::id()
         ),
-        "the refusal whole, as this process below the host reads it"
+        "the refusal whole, its machine named first, as this process below the host reads it"
     );
     assert_eq!(
         said,

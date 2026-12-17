@@ -418,7 +418,7 @@ describe("a quest a session starts on, on a cloud room", () => {
 
 		expect(log.entries, "not heard shared, so the next start asks").toEqual([]);
 		expect(stderrSaid().split("\n").filter(Boolean)).toHaveLength(1);
-		expect(stderrSaid()).toContain("only as a quest above another");
+		expect(stderrSaid()).toContain("only as a hypha above another");
 	});
 
 	// A screen draws over standard error; a host's is its journal.
@@ -540,7 +540,10 @@ describe("a session's start, on a cloud room", () => {
 		const asked = join(root, "asked");
 		writeFileSync(
 			join(bin, "mycelium"),
-			`#!/bin/sh\necho "$@" >> "${asked}"\n${answers}\n`,
+			// Each start also asks the node which quests it took up from
+			// worker machines, for the desktop's list: no ask to share, so
+			// it is refused unrecorded, as a node from before it does.
+			`#!/bin/sh\n[ "$1" = taken-up ] && exit 2\necho "$@" >> "${asked}"\n${answers}\n`,
 		);
 		chmodSync(join(bin, "mycelium"), 0o755);
 		process.env.PATH = `${bin}:${path}`;

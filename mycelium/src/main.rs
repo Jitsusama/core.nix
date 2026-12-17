@@ -127,6 +127,9 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/running.rs"]
+mod running;
+use running::Running;
 #[path = "main/hyphae_asked.rs"]
 mod hyphae_asked;
 use hyphae_asked::{HyphaeAsked, hyphae};
@@ -165,12 +168,20 @@ use unit_said::{HOLDS_KEPT_SAID, started_with_what_its_unit_said};
 #[path = "main/harness_flags.rs"]
 mod harness_flags;
 use harness_flags::HarnessFlags;
+#[path = "main/held_own.rs"]
+mod held_own;
+use held_own::own_held;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
+#[path = "main/node_awaited.rs"]
+mod node_awaited;
+use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/bulk_landing.rs"]
+mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
 #[path = "main/reader.rs"]
@@ -199,8 +210,7 @@ struct Command {
     /// The node's socket, if not where the realm's goes.
     #[arg(long, global = true)]
     socket: Option<PathBuf>,
-    /// The command, which bare `mycelium` leaves out to say what it is
-    /// and where its help is.
+    /// The command, which bare `mycelium` leaves out to print its help.
     /// It is optional rather than clap's `arg_required_else_help`, which
     /// counts a realm set in the environment as an argument given, and a
     /// person's shell most often sets one.
@@ -306,9 +316,10 @@ enum Action {
     /// carry does, which only the person's own login may ask.
     /// With `--why`, the quest's orchestrator orders it, and each session
     /// arrives as carried by it for that reason; one that refuses stops
-    /// the carry with its own. With `--itself` too, the session asking
-    /// carries only itself, arriving as carried by itself, and the
-    /// quest's other sessions stay.
+    /// the carry with its own. Run so by no session, or of a quest on
+    /// another machine, it asks this machine's node, which judges who
+    /// asks. With `--itself` too, the session asking carries only
+    /// itself, as carried by itself, and the quest's others stay.
     #[command(
         after_help = "Example:\n  mycelium carry QEST-20261112-HARBOR --to tern --itself --why memory"
     )]
@@ -486,7 +497,7 @@ enum Action {
         after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL README.md"
     )]
     Hyphae(HyphaeAsked),
-    /// Says how a receptor stands, as the receptor.
+    /// Lists the receptors, or says how one stands as the receptor.
     ///
     /// A receptor senses one outside source, intake only, and says how it
     /// stands in a file the node serves: counts and times alone, never what
@@ -498,10 +509,7 @@ enum Action {
     /// live sessions on this machine whose quest, of the node's realm,
     /// claims it and lists them. A name refused refuses the whole say.
     /// `mycelium cells` lists each receptor beside the sessions.
-    #[command(
-        alias = "receptor",
-        after_help = "Example:\n  mycelium receptors say slack --state quiet \\\n    --every 300 --pid 4242"
-    )]
+    #[command(alias = "receptor", after_help = "Example:\n  mycelium receptors list")]
     Receptors(ReceptorsAsked),
     /// Prints what a cell is told of what it senses.
     ///
@@ -2658,32 +2666,6 @@ struct Shared<'a> {
 }
 
 #[derive(clap::Args)]
-struct Running {
-    /// What the machine must be, as for `place`.
-    #[command(flatten)]
-    work: Asked,
-    /// The folder it runs in, found as for `start`. An agent's run a
-    /// launcher there runs as another account is refused one that
-    /// machine hasn't.
-    #[arg(long)]
-    folder: Option<PathBuf>,
-    /// Feeds the command this command's own standard input, read
-    /// whole before anything is asked: 16777216 bytes at most, and a
-    /// longer one is refused with nothing asked. The command reads
-    /// its end once every byte came; a run sent fewer than its ask
-    /// said is stopped and says so, never left to read an early end.
-    /// It is asked once, and of no other machine after one turned it
-    /// away. A node from before the option starts nothing, and this
-    /// command says so. Nothing else of the run changes: its folder
-    /// is found as without it. Without it, a run reads nothing.
-    #[arg(long)]
-    input: bool,
-    /// The command and its arguments, after `--`.
-    #[arg(last = true, required = true)]
-    command: Vec<String>,
-}
-
-#[derive(clap::Args)]
 struct Acted {
     /// The act's name, as its machine declares it: small letters,
     /// digits and dashes.
@@ -2744,51 +2726,9 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
-/// This machine's own node at a socket, as a follower asks it.
-struct OwnNode<'a>(&'a Path);
-
-impl mycelium::follow::Node for OwnNode<'_> {
-    fn machine(&mut self) -> io::Result<(String, Option<mycelium::take::Taken>)> {
-        let within = mycelium::follow::ANSWERS_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&Request::Machine)? {
-            Ok(Response::Machine(machine)) => {
-                // A fact that isn't how a take ended says nothing of one.
-                let taken = machine
-                    .taken
-                    .and_then(|said| serde_json::from_value(said).ok());
-                Ok((machine.name, taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Err(io::Error::other(why)),
-        }
-    }
-
-    fn take(
-        &mut self,
-        machine: &str,
-        take: &mycelium::take::Take,
-    ) -> io::Result<mycelium::follow::Answered> {
-        use mycelium::follow::Answered;
-        let request = Request::Take {
-            machine: machine.to_owned(),
-            kind: take.kind,
-            path: take.path.clone(),
-            from: None,
-            passed: false,
-            vouched: None,
-            onward: take.onward.clone(),
-        };
-        let within = mycelium::follow::TAKES_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&request)? {
-            Ok(Response::Taken(said)) => {
-                let taken = serde_json::from_value(said).map_err(io::Error::other)?;
-                Ok(Answered::Taken(taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Ok(Answered::Refused(why)),
-        }
-    }
-}
+#[path = "main/own_node.rs"]
+mod own_node;
+use own_node::OwnNode;
 
 /// Follows the records in `records` with the node at `socket`
 /// ([`mycelium::follow`]), printing what it did with each kind as a
@@ -3570,9 +3510,9 @@ fn is_asked_wrongly(error: &io::Error) -> bool {
 /// what was asked, so clap prints them on stdout, styled as it styles
 /// them, and they end done; any other ask is a wrong one, ending 64 as
 /// the shared table has it, rather than clap's own 2. A group of
-/// commands asked with none of them gets its help on stderr, whether
-/// clap says so itself or, as it does where a realm is set in the
-/// environment and so counts as an argument given, says only that a
+/// commands asked with none of them gets its help ([`helped::group`]),
+/// whether clap says so itself or, as it does where a realm is set in
+/// the environment and so counts as an argument given, says only that a
 /// command is missing; a mistake is said as the kit says a failure. The
 /// environment is read only here, so a command line that reads costs
 /// nothing more.
@@ -3589,12 +3529,17 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
             let _ = error.print();
             ExitCode::SUCCESS
         }
-        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            let _ = error.print();
+        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand | ErrorKind::MissingSubcommand => {
+            let (_, mut group, alone) = reached(&words());
+            let environment = Environment::here();
+            if alone {
+                return helped::group(&mut group, &environment);
+            }
+            // Its line went on and named none of its commands. Said where
+            // nobody reads any more, it was still asked wrongly.
+            let said = helped::drawn(&mut group, environment.stderr, &environment);
+            let _ = io::stderr().lock().write_all(said.as_bytes());
             ExitCode::from(Exit::Usage.code())
-        }
-        ErrorKind::MissingSubcommand => {
-            group_helped(&mut reached(&words()).1, &Environment::here())
         }
         _ => {
             let words = words();
@@ -3615,25 +3560,6 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
     }
 }
 
-/// Ends with the help of `group`, a command asked with none of its own,
-/// on stderr, styled where the kit would ink stderr, ending 64.
-fn group_helped(group: &mut clap::Command, environment: &Environment) -> ExitCode {
-    let help = group.render_help();
-    let inks = Pen::new(
-        Ink::decide(environment.stderr, Colour::Auto, environment),
-        None,
-    )
-    .inks();
-    let said = if inks {
-        help.ansi().to_string()
-    } else {
-        help.to_string()
-    };
-    // Said where nobody reads any more, it was still asked wrongly.
-    let _ = io::stderr().lock().write_all(said.as_bytes());
-    ExitCode::from(Exit::Usage.code())
-}
-
 /// The command a command line was asking, such as `mycelium forge serve`,
 /// for an error of clap's that, as a wrong value's does, says no usage:
 /// its words walked against the definition, each taken only where it is a
@@ -3647,15 +3573,19 @@ fn asked_of(words: &[String]) -> String {
     reached(words).0.join(" ")
 }
 
-/// The names [`asked_of`] walks to, and the command it reaches.
-fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
+/// The names [`asked_of`] walks to, the command it reaches, and whether
+/// the line ended there, no word left that the walk stopped at.
+fn reached(words: &[String]) -> (Vec<String>, clap::Command, bool) {
     let mut command = helped::every_help_laid(Command::command());
     command.build();
     let mut asked = vec![command.get_name().to_owned()];
     let mut words = words.iter().skip(1);
-    while let Some(word) = words.next() {
+    let alone = loop {
+        let Some(word) = words.next() else {
+            break true;
+        };
         if word == "--" {
-            break;
+            break false;
         }
         if let Some(flag) = word.strip_prefix('-') {
             let takes = |arg: &clap::Arg| arg.get_action().takes_values();
@@ -3680,15 +3610,15 @@ fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
             continue;
         }
         if command.get_positionals().next().is_some() {
-            break;
+            break false;
         }
         let Some(sub) = command.find_subcommand(word).cloned() else {
-            break;
+            break false;
         };
         asked.push(sub.get_name().to_owned());
         command = sub;
-    }
-    (asked, command)
+    };
+    (asked, command, alone)
 }
 
 /// A mistake as the kit says one: clap's whole message, every line and
@@ -3827,7 +3757,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // A login that names no folder leaves the one every account shares,
     // so nothing is served there and nothing looked for.
     let node = matches!(action, Action::Node(_));
-    if let Some(why) = place::unplaced(&realm, node, named.is_some()) {
+    if let Some(why) = place::unplaced(&realm, node, named.as_deref()) {
         tell!("mycelium: {why}");
         return Ok(ExitCode::from(Exit::Refused.code()));
     }
@@ -3971,17 +3901,17 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             if why.is_none() && to == membership.machine {
                 return carry_home(&socket, &quest, &to).map(|()| ExitCode::SUCCESS);
             }
-            // A quest whose sessions run on another machine has no
-            // step to run here: said with a reason and not of itself,
-            // its carry is asked of this machine's node, which asks
-            // the machine its session runs on.
+            // Said with a reason and not of itself, a carry is its
+            // node's where its sessions run on another machine, which
+            // leaves no step to run here, and where no session runs
+            // this: the node judges who asks, as no step here can.
+            let session = std::env::var("PI_SESSION_ID").ok();
             if let (Some(why), false) = (why.as_deref(), itself)
-                && runs_elsewhere(&socket, &quest, &membership.machine)
+                && nodes_to_carry(&socket, (&quest, &membership.machine), session.is_some())
             {
                 return carry_for_a_reason(&socket, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
-            let session = std::env::var("PI_SESSION_ID").ok();
             let said = (why.as_deref(), itself, though_unshown);
             let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
@@ -4015,16 +3945,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
-        Action::Receptors(ReceptorsAsked { act, output }) => match act {
-            None => receptors_listed::listed(&socket, worker.as_deref(), &realm, &output),
-            Some(ReceptorAct::List { output }) => {
+        Action::Receptors(ReceptorsAsked { act }) => match act {
+            ReceptorAct::List { output } => {
                 receptors_listed::listed(&socket, worker.as_deref(), &realm, &output)
             }
-            Some(ReceptorAct::Say(said)) => receptor_said(said, realm, via_worker),
-            Some(ReceptorAct::Wants(asked)) => receptor_wants(&socket, via_worker, &asked.source),
-            Some(ReceptorAct::Found(found)) => {
-                receptor_found(reads, &found.source, io::stdin().lock())
-            }
+            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
+            ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
+            ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
@@ -5259,15 +5186,6 @@ fn kept_by_node(
     }
 }
 
-/// Whether `error` says no node serves at a socket yet: none stands
-/// there, or what stood there has gone.
-fn unserved(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
-
 /// Runs this machine's end of a link over this process's own input and
 /// output, as SSH carries it, handing the starts the other end asks of
 /// this machine to its node at `socket`, which runs in its person's login
@@ -5891,6 +5809,7 @@ fn run_as_asked(
             let keyed = Keyed::pinned(from, way, copies);
             run_link(here, realm, socket, &keyed, REALM_AWAITED, this).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::Bulk) => bulk_landing::run(here, &socket, &from, this),
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
@@ -6608,16 +6527,6 @@ fn copies_dialling_in<'told>(
     }
     Some(name)
 }
-
-/// How long a dialled link waits for this machine's node to settle its
-/// realm, and how often it looks: under the thirty seconds its dialler
-/// waits on a hello, which began before SSH connected, so a link that
-/// joins in time is heard.
-const REALM_AWAITED: (std::time::Duration, std::time::Duration) = (
-    std::time::Duration::from_secs(20),
-    std::time::Duration::from_millis(250),
-);
-const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_secs());
 
 /// Opens the realm's store for a dialled link. A link is let in under a
 /// key that pins its realm, so it joins only the realm this machine's node
@@ -7927,26 +7836,25 @@ fn carry_home(socket: &Path, quest: &str, here: &str) -> io::Result<()> {
     }
 }
 
-/// Whether the node at `socket` says every session of `quest` that
-/// runs or is parked is on one machine, and that one isn't `here`. A
-/// node that can't be asked, a quest nothing runs and one split
-/// across machines are all no: the carry's own steps then say why.
-fn runs_elsewhere(socket: &Path, quest: &str, here: &str) -> bool {
+/// Whether a carry of `quest` said with a reason is its node's, the
+/// one at `socket`: it says every session of the quest that runs or
+/// is parked is on one machine, and that isn't `here` or no `session`
+/// runs this. A node that can't be asked, a quest nothing runs and one
+/// split across machines are all no: the carry's own steps say why.
+fn nodes_to_carry(socket: &Path, (quest, here): (&str, &str), session: bool) -> bool {
     let sessions = Client::connect(socket).and_then(|mut client| client.ask(&Request::Sessions));
     let Ok(Ok(Response::Sessions(sessions))) = sessions else {
         return false;
     };
-    carry::runs_on(&sessions, quest).is_ok_and(|from| from != here)
+    carry::runs_on(&sessions, quest).is_ok_and(|from| from != here || !session)
 }
 
-/// Asks this machine's node at `socket` to have the one session of
-/// `quest` carried to the machine `to` by the machine it runs on, for the
-/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]):
-/// what a program on the machine that made both machines types, and
-/// from the person's own login the person's carry. A JSON line on
-/// standard output says so first, and that the carry is a node's,
-/// which ending this command doesn't stop. The last
-/// is the node's answer, or a `find` line that failed with why.
+/// Asks this machine's node at `socket` to have `quest`'s sessions
+/// carried to the machine `to` from the one they run on, for the
+/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]),
+/// and the node judges who asks. A JSON line on standard output
+/// says first that the carry is a node's, which ending this command
+/// doesn't stop; the last is its answer, or a `find` line that failed.
 fn carry_for_a_reason(socket: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<()> {
     print_line(&serde_json::json!({
         "step": "find",
@@ -8034,9 +7942,6 @@ fn sprout(
     if let Some(worker) = below {
         return sprout_below(worker, asked);
     }
-    if asked.once.is_some() {
-        return Err(sprouting::once_names_none());
-    }
     let _saying = sprout_drawn::begun(asked.output.json());
     let cwd = std::env::current_dir()?;
     let folder = match asked
@@ -8049,6 +7954,8 @@ fn sprout(
         named => named.and_then(Result::ok),
     };
     let mut sprouting = asked.asks(folder, &cwd);
+    // Under the name it was given, which the node joins a second ask by.
+    sprouting.once.clone_from(&asked.once);
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.
@@ -8083,7 +7990,7 @@ fn sprout(
     // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
     // ask without the word is another (`sprouting::before_a_word`).
-    if let Some(before) = sprouting::before_a_word(asked.unattended, &asked.tolerates, &answer) {
+    if let Some(before) = sprouting::before_a_word(&asked, &answer) {
         return quest_refused(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
@@ -8762,6 +8669,9 @@ fn run_where_taken(
 /// for the realm it is held in, `below` ([`run_below`]); any other asks
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(at) = asked.commit.clone() {
+        return running::run_at_commit(socket, below.is_some(), asked, &at);
+    }
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
     {
@@ -10849,8 +10759,8 @@ fn answered_below(
 }
 
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed or that the person is behind its asker, and
-/// that node is from before a sprout at its own socket said so, it
+/// says what was typed, that the person is behind its asker or which
+/// surface asks, and that node is from before a sprout said so, it
 /// refuses the ask as one it can't read, naming that key, so nothing
 /// of it began: it is asked once more without the key, and that is
 /// said ([`sprouting::before_word`]). No other refusal is asked
@@ -10999,27 +10909,6 @@ fn own_hold_unasked(socket_named: bool, held: bool) -> Option<&'static str> {
         "MYCELIUM_REALM doesn't name the realm asked, so the worker socket named to this \
          process wasn't asked"
     })
-}
-
-/// The record of the hold this process runs in, as the node at the
-/// worker socket `worker` answers `{"HeldOwn": {}}`, or why it gave
-/// none. It is read as the records of the folder of holds are, so it
-/// prints as they do.
-fn own_held(worker: &Path) -> io::Result<hold::Held> {
-    use std::io::BufRead as _;
-    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
-    stream.write_all(b"{\"HeldOwn\":{}}\n")?;
-    let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
-    let mut answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
-    if let Some(why) = answer.get("Err").and_then(serde_json::Value::as_str) {
-        return Err(io::Error::other(why.to_owned()));
-    }
-    answer
-        .pointer_mut("/Ok/HeldOwn")
-        .map(serde_json::Value::take)
-        .and_then(|record| serde_json::from_value(record).ok())
-        .ok_or_else(|| io::Error::other("its worker socket answered no record"))
 }
 
 /// Names `command` as what the hold this command runs in starts with
@@ -12981,6 +12870,9 @@ mod tests {
 
     // The cases of the flag a send is said for a program by.
     mod send_flags;
+
+    // The case of a session's own hold asked of a silent node.
+    mod held_own;
 
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {

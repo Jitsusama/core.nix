@@ -29,7 +29,10 @@ onLinux {
   # as it ends a plain failure, said those words further on than it
   # opens with them, or the reader isn't told how far apart its rounds
   # come or can't read or keep when the silence began, however long a
-  # round ran; a node that doesn't take
+  # round ran; a host whose programs each ended saying what they ask
+  # isn't answering is given the same time, as a daemon starting
+  # answers nothing, counted anew once some of it is read, and none
+  # where a program ended any other way; a node that doesn't take
   # what was found always ends its round short; told how often its
   # rounds are made, it says to each node how it stands as the source's
   # receptor, a refusal said once and the round no shorter for it; and

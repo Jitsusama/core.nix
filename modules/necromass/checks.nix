@@ -131,7 +131,14 @@ onLinux {
   # tolerating what it minds, by which such a machine is asked again. A
   # machine's
   # necromass is its image's, so this holds the two only as this
-  # repository has them together.
+  # repository has them together. And where the harness writes what it
+  # summed of a closed day's idle cells, the word such a file names itself
+  # by and the bytes it may be, by which a machine's sum is found, taken
+  # and kept: a harness that moved any of the three would write sums the
+  # gatherer passes over, saying nothing. And the words the harness's
+  # count of a machine's own pains takes one by, which the watch says its
+  # own in: a count that took others would keep none of them, and say so
+  # only to a program that reads nothing it says.
   necromass-gathers-by-words-still-said =
     let
       saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
@@ -146,7 +153,7 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
         && saying "${self.lib.mycelium}/src/link/runs.rs" [ "{here} refused the run: {why}" ]
@@ -167,13 +174,41 @@ onLinux {
           "--state \"$state\" --humus \"$humus\" --format json"
         ]
         && saying ./gather.py [ "asked += [\"--ended-by\", by] if by else []" ]
+        && saying ../../harness/scripts/idle-cells-day.ts [
+          "export const DAY_SCHEMA = \"idle-day.v1\";"
+          "export const DAY_MOST_BYTES = 2048;"
+        ]
+        && saying ../../harness/extensions/observability-workflow/idle-day.ts [
+          "folder: string = stateDir(\"idle-day\"),"
+          "return join(folder, `\${day}.json`);"
+        ]
+        && saying ./gather.py [
+          "SUM_SCHEMA = \"idle-day.v1\""
+          "SUM_AT_MOST = 2048"
+        ]
+        && saying ../../harness/scripts/own-pain.ts [
+          "if (argv[0] === \"met\") return said(argv.slice(1), say, now, uid);"
+          "const [kind, name, ...rest] = argv;"
+          "(kind !== \"refused\" && kind !== \"failed\") ||"
+          "const NAME = /^[A-Za-z0-9_.-]{1,60}$/u;"
+        ]
+        && saying ./gather.py [
+          "[runs, quiet, count, \"met\", \"failed\", PAINED, said]"
+          "PAINED = \"necromass-gather\""
+        ]
+        && saying ./far.sh [
+          "idle=\"$state/idle-day\""
+          "summed=2049"
+          "\"$idle\"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json"
+        ]
       );
 
   # A machine whose node may make others, by a provider of its realm,
   # watches that node and gathers as cells end on them, in the background
   # under a bound and a ceiling on its memory, what it reads and writes
   # counted, with the node's own command by its store
-  # path, started with the account and again where it
+  # path, told what runs the machine's count of its own pains and where
+  # the harness keeps it, started with the account and again where it
   # fails, more slowly each time, a stop it was asked for being no
   # failure and one it made itself, at what it is held to, being its
   # last, and with no fence of its own, which the
@@ -213,11 +248,13 @@ onLinux {
       ];
     in
     holds "necromass-is-gathered-as-cells-end-elsewhere"
-      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted or what it writes a second unheld, unstarted, restarted as fast each time or after it ended itself at what it is held to, by another exit than the gatherer ends itself with, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
+      "A machine whose node makes others doesn't watch that node for cells ending on them, or a further realm's node that does, runs its gatherer outside background.slice, with no bound or no ceiling on its memory, what it reads and writes uncounted or what it writes a second unheld, told of no count of the machine's own pains to say its own into, unstarted, restarted as fast each time or after it ended itself at what it is held to, by another exit than the gatherer ends itself with, failed by a stop it was asked for or in a fence of its own, which the node takes for an agent's, gives whatever lets a machine go no gatherer of such a realm with the node's command in place, or a machine whose node makes none, in a realm or in none, runs or gives one."
       (
         lib.hasInfix "/bin/necromass-gather watch --node %t/mycelium/harbour.sock" started
         && lib.hasInfix " --mycelium /nix/store/" started
         && !lib.hasInfix "--necromass" started
+        && lib.hasInfix " --says-pain /nix/store/" started
+        && lib.hasSuffix "/current/scripts/own-pain.ts" started
         && gatherer.Service.Environment == [ "MYCELIUM_REALM=harbour" ]
         && gatherer.Service.Slice == "background.slice"
         && gatherer.Service.MemoryHigh == "256M"

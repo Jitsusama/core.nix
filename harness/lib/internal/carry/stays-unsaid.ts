@@ -153,6 +153,15 @@ export interface Leaving {
 	readonly room?: RoomTrees | undefined;
 	readonly to: string;
 	readonly here: string;
+	/**
+	 * The checkout its session was started in, where its carry takes
+	 * it: one read only by runs inside the session's fence (`fenced`)
+	 * has no git started in it here, since a fenced command can write
+	 * its settings, and is said as one git listed nothing of.
+	 */
+	readonly start?:
+		| { readonly folder: string; readonly fenced?: unknown }
+		| undefined;
 	/** The folder its session works in. */
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
@@ -163,6 +172,10 @@ export interface Leaving {
 	 */
 	readonly scratch?: ScratchOf | undefined;
 }
+
+/** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
+const FENCED_UNLISTED =
+	"a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted";
 
 /** How a carry writes a note into its session's conversation. */
 type Note = (text: string) => void | Promise<void>;
@@ -282,7 +295,13 @@ export async function whatStaysUnsaid(
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
 	const ignored: (IgnoredThere | Unlisted)[] = [];
 	const offBranch: OffBranch[] = [];
+	const fenced =
+		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
 	for (const tree of leaving.trees) {
+		if (tree === fenced) {
+			ignored.push({ tree, unread: FENCED_UNLISTED });
+			continue;
+		}
 		const head = await headOf(exec, tree);
 		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
 		if (head.kind !== "branch") continue;
@@ -400,7 +419,7 @@ export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 	if (lines.length === 0) return undefined;
 	const here = oneLine(stays.here);
 	return [
-		`A carry to ${to} takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${here}:`,
+		`A carry to ${to} takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
@@ -508,12 +527,12 @@ function looseLine(loose: StaysUnsaid["loose"]): string[] {
 	const folder = codesShown(loose.folder);
 	if ("unread" in loose) {
 		return [
-			`- the facts remembered in ${folder} while no quest was loaded couldn't be counted: ${reasonSaid(loose.unread)}`,
+			`- the facts remembered in ${folder} while the session extended no hypha couldn't be counted: ${reasonSaid(loose.unread)}`,
 		];
 	}
 	return loose.facts > 0
 		? [
-				`- ${counted(loose.facts, "fact")} remembered in ${folder} while no quest was loaded`,
+				`- ${counted(loose.facts, "fact")} remembered in ${folder} while the session extended no hypha`,
 			]
 		: [];
 }

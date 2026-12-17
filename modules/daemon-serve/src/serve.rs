@@ -353,7 +353,7 @@ impl Shared {
             let now = Instant::now();
             let mut stuck = Vec::new();
             for watch in &mut held.watches {
-                if watch.due.is_some_and(|due| due <= now)
+                if watch.telling().is_some_and(|due| due <= now)
                     && let Some(line) = watch.held_back(&held.records)
                     && let Err(why) = queue(&watch.told, &line)
                 {
@@ -361,7 +361,7 @@ impl Shared {
                 }
             }
             self.hang_up(held, &stuck, "a paced watch was told what it held back");
-            let next = held.watches.iter().filter_map(|watch| watch.due).min();
+            let next = held.watches.iter().filter_map(Watch::telling).min();
             guard = match next {
                 Some(due) => {
                     let wait = due.saturating_duration_since(Instant::now());

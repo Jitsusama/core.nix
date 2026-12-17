@@ -86,6 +86,30 @@ second, so the wait was on something only a real session reaches.
   restart would drop), where the holder starts its own command. A
   command a hand-over, park or rollover named since this pi started
   stands.
+- Names that command while the pi runs too, at each start on a
+  record and at each run's end until it is named, so a pi killed
+  before it could quit, or whose machine was begun again, comes back
+  to the same conversation rather than saying its seed a second time.
+  Where its holder runs it itself, it writes the file the holder
+  names. On a worker machine it asks its node on the worker socket,
+  no sooner than a wake or an end nobody asked for, and only where
+  the hold's own record shows its command names this session, or
+  its node says beside that record that the hold's own session is
+  this one (`own_session`): a naming of any other marks the hold for
+  good. So a sprout's first pi, whose hold's command names no
+  session, is named once its node says so, and is named nothing
+  while its node says no such session, as a node from before that
+  word never does, or says another; it asks again ten minutes on, at
+  a run's end. Neither is a pi named that runs strictly fenced, one
+  whose wake would not come back as itself, or one whose machine
+  keeps no record across a start. Each says why
+  once in the system's log: `pi: session S is named no command to
+  carry its record on`, with `, a first pi` for one whose node says
+  no session its hold's own.
+  A start made again for a laid harness and a park each take a naming
+  back where they then stay, and say so on the bus, and it is named
+  again. See `carries-on.ts` and
+  `lib/internal/session/record-named.ts`.
 - Arms only in plain pi. A host runs many conversations in one
   process and installs what that process listens for itself.
 
@@ -97,5 +121,7 @@ the newer one's state. The work is in
 Find a crash with `journalctl --user -t pi -p err`, or the entry in
 the session's log, and the starts with
 `journalctl --user -t pi -g 'ready in'`, the slow ends with
-`journalctl --user -t pi -g 'still ending'`, and who asked each quit
-with `journalctl --user -t pi -g 'quitting session'`.
+`journalctl --user -t pi -g 'still ending'`, who asked each quit
+with `journalctl --user -t pi -g 'quitting session'`, and each pi
+named no command with `journalctl --user -t pi -g 'is named no
+command'`.

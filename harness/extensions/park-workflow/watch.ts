@@ -24,12 +24,19 @@ import {
 } from "../../lib/internal/reload/begins-asked.ts";
 import {
 	againCommand,
-	BEGINS_CARRIED_ENV,
+	BEGINS_CARRIED,
 	type BeginsCarried,
-	KEEPS_SESSIONS_ENV,
+	KEEPS_SESSIONS,
+	keepsUnsaid,
 	roomStartReads,
 	startMisses,
 } from "../../lib/internal/reload/laid.ts";
+import {
+	launcherFile,
+	launcherReadFrom,
+	launcherSays,
+	type ReadFrom,
+} from "../../lib/internal/reload/launcher-says.ts";
 import { type Holding, whatHolds } from "../../lib/internal/session/free.ts";
 import { whyWriting } from "../../lib/internal/session/hand-over.ts";
 import {
@@ -90,6 +97,7 @@ import {
 } from "../../lib/internal/session/park-window.ts";
 import { exitWith } from "../../lib/internal/session/parked-exit.ts";
 import { askQuit } from "../../lib/internal/session/quit-asker.ts";
+import { NAMING_TAKEN_BACK } from "../../lib/internal/session/record-named.ts";
 import {
 	restartCarried,
 	startsAgainOn,
@@ -102,6 +110,10 @@ import {
 	onTurnEnd,
 	type TurnOver,
 } from "../../lib/internal/session/turn-end.ts";
+import {
+	keptWhileHeld,
+	wakeAstray,
+} from "../../lib/internal/session/worker-clock.ts";
 import {
 	isCarriedShell,
 	withinWatch,
@@ -128,7 +140,7 @@ import {
 	ParkLeftHalfDone,
 	undoPark,
 } from "./undo.ts";
-import { keptWhileHeld, wakeAstray } from "./worker-clock.ts";
+import { parkAstray } from "./worker-asked.ts";
 
 /**
  * Why a hosted conversation whose host can't park it stays awake.
@@ -294,8 +306,16 @@ export const OWES_PARK =
  * conversation across a start (`PI_ROOM_KEEPS_SESSIONS`): the reload
  * path refuses the same naming there for the same reason.
  */
-export const ROOM_KEEPS_NONE =
-	"its room keeps no conversation across a start, so a wake would open an empty one";
+export const ROOM_KEEPS_NONE = keepsNone("began");
+
+/**
+ * That refusal by where the launcher's words were read `from`: the
+ * file its machine lays, read as the park is judged, or what the
+ * session began with where none is laid (launcher-says.ts).
+ */
+export function keepsNone(from: ReadFrom): string {
+	return `${keepsUnsaid(from)}, so a wake would open an empty one`;
+}
 
 /** How long a quit waits on its room's node to end a hold it marked. */
 const QUIT_ENDS_WITHIN_MS = 2_000;
@@ -464,6 +484,11 @@ export interface Watch {
 /** What a watch is given, beyond the session. */
 export interface WatchOptions {
 	readonly env?: NodeJS.ProcessEnv;
+	/**
+	 * The file this machine lays of what its launcher says, read at
+	 * each judgement; `env` says it only where no file is laid.
+	 */
+	readonly saysAt?: string;
 	readonly switchPath?: string;
 	readonly folder?: string;
 	/** The folder a room's start made again reads its conversation from. */
@@ -473,6 +498,11 @@ export interface WatchOptions {
 	 * begins a carried session, to the program the launcher asks.
 	 */
 	readonly asksBegins?: (session: string) => string | undefined;
+	/**
+	 * The folder a worker machine's node said this session's hold was
+	 * begun in, or nothing where it said none or has yet to answer.
+	 */
+	readonly heldIn?: () => string | undefined;
 	/**
 	 * Why a worker machine's node wouldn't wake this session for a
 	 * message once parked, or nothing where it would
@@ -614,9 +644,13 @@ export function watch(
 	// Only a launcher that says it begins a carried session's start
 	// where it arrived is asked where; a look keeps its answer a while.
 	const asksBegins = options.asksBegins ?? askBegins;
+	// Whether it says so is read at each judgement, as each of its
+	// words is: one laid since the session began may say another.
+	const saysAt = options.saysAt ?? launcherFile();
 	const begins = (asks: BeginsCarried["asks"]): BeginsCarried | undefined =>
-		env[BEGINS_CARRIED_ENV] === "1" ? { session, asks } : undefined;
-	const lookBegins = begins(askedWithin(asksBegins, BEGINS_KEPT_MS, now));
+		launcherSays(BEGINS_CARRIED, env, saysAt) ? { session, asks } : undefined;
+	const keptBegins = askedWithin(asksBegins, BEGINS_KEPT_MS, now);
+	const lookBegins = () => begins(keptBegins);
 	const nodeWakes = askedWithin(
 		options.nodeWakes ?? (() => nodeWakesNot(env)),
 		NODE_WAKES_KEPT_MS,
@@ -895,6 +929,9 @@ export function watch(
 			});
 		} catch (error) {
 			parked = false;
+			// What its node named for the park was taken back, and with it the
+			// command that carries this session's record on, to be named again.
+			bus.emit(NAMING_TAKEN_BACK, { session });
 			// A watch stopped meanwhile says nothing more of this session.
 			if (stopped) return;
 			// Held as any failed park is, so the clock asks its node again
@@ -962,6 +999,22 @@ export function watch(
 			return `${messageOf(thrown)}; ${owing.stands}`;
 		}
 	};
+	// Why a worker machine's session would not wake as itself: for its
+	// person's Park, `asked`, or for the clock's.
+	const wakesAstray = (
+		asked: boolean,
+		begins: BeginsCarried | undefined,
+	): string | undefined => {
+		const seat = {
+			folder: ctx.cwd,
+			record: ctx.sessionManager.getSessionFile(),
+			reads: options.startReads ?? roomStartReads(),
+			begins,
+		};
+		return asked
+			? parkAstray({ ...seat, heldIn: options.heldIn?.() }, env, saysAt)
+			: wakeAstray({ ...seat, args }, env, saysAt);
+	};
 	// A check answers what would refuse a park once the run settles, and
 	// parks nothing, writing nothing its holder would read.
 	const decide = (
@@ -972,14 +1025,17 @@ export function watch(
 		if (parked) return "parking already";
 		// Its hold is marked already: nothing is asked again, of anyone.
 		if (owed !== undefined) return check ? undefined : settle(asked, asked);
-		if (room && env[KEEPS_SESSIONS_ENV] !== "1") return ROOM_KEEPS_NONE;
+		if (room && !launcherSays(KEEPS_SESSIONS, env, saysAt)) {
+			return keepsNone(launcherReadFrom(saysAt));
+		}
 		// One a carry brought: its node would wake it as a bare id, which
 		// finds no conversation where its record lies (laid.ts).
+		const begun = room ? lookBegins() : undefined;
 		const misses = room
 			? startMisses(
 					ctx.sessionManager.getSessionFile(),
 					options.startReads,
-					lookBegins,
+					begun,
 				)
 			: undefined;
 		if (misses !== undefined) return misses;
@@ -991,20 +1047,11 @@ export function watch(
 		if (hosted() && !parkingHost()) return HOST_PARKS;
 		// The clock's own park of a worker machine's session, which nobody
 		// chose: only one whose wake would come back as itself
-		// (worker-clock.ts). Its person's Park is theirs, as it was.
+		// (worker-clock.ts). Its person's Park is theirs, but for a wake
+		// that would lose them the session (worker-asked.ts), weighed by
+		// what its node said as it started: nothing is asked of it yet.
 		const onClock = room && !asked;
-		const astray = onClock
-			? wakeAstray(
-					{
-						args,
-						folder: ctx.cwd,
-						record: ctx.sessionManager.getSessionFile(),
-						reads: options.startReads ?? roomStartReads(),
-						begins: lookBegins,
-					},
-					env,
-				)
-			: undefined;
+		const astray = room ? wakesAstray(asked, begun) : undefined;
 		if (astray !== undefined) return astray;
 		const ask: ParkAsk = {
 			session,

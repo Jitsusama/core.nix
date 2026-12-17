@@ -45,6 +45,7 @@ import {
 	type Presence,
 	roomToJoin,
 } from "../../../lib/mesh/presence.ts";
+import { putOff, putOffSaid } from "../../../lib/mesh/put-off.ts";
 import { type Route, routeOf } from "../../../lib/mesh/routing.ts";
 import { isAddress } from "../../../lib/mesh/steer-who.ts";
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
@@ -489,6 +490,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		at.peer.orchestrates !== undefined && intent.intent === "question"
 			? unaskedLimit(params.text)
 			: undefined;
+	// Work put off to a day or an hour is said to its sender the same
+	// way, and the message goes (lib/mesh/put-off.ts). A line the person
+	// typed is never read, since its dates are his, nor is the message
+	// that mends one of the sender's own, so it is said once.
+	const put =
+		params.bears === undefined && ownReplaced === undefined
+			? putOff(params.text, Date.now())
+			: undefined;
 	const ended = endedOnWord(at, params.endsHold, answersNamed);
 	const needed = await needRead(at, params);
 	if ("refused" in needed) return needed.refused;
@@ -505,7 +514,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const rest = stewarding ? personLeftOut(needed.to) : needed.to;
 	if (rest === undefined) {
 		return answer(
-			"Not sent: your quest is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
+			"Not sent: your hypha is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
 			{ sent: false } satisfies SendDetails,
 		);
 	}
@@ -542,7 +551,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	}
 	const said = [
 		rest !== needed.to
-			? "`person` was left out, since your quest is the person's steward: tell the person in your reply"
+			? "`person` was left out, since your hypha is the person's steward: tell the person in your reply"
 			: "",
 		steward !== undefined && written !== rest
 			? personRead(
@@ -559,7 +568,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		above !== undefined && "by" in above && above.by === "use"
 			? found?.kept === true
 				? `\`orchestrator\` was read as ${above.address}, the hub from use this peer last found: the node gave no answer it could use in time to find it afresh, and as only an address it grants nothing an orchestrator's mark does`
-				: `\`orchestrator\` was read as ${above.address}, this peer's hub from use: its quest has no orchestrator, and of the live cells on the quests above it, it talks with that one most, and as only an address it grants nothing an orchestrator's mark does`
+				: `\`orchestrator\` was read as ${above.address}, this peer's hub from use: its hypha has no orchestrator, and of the live cells on the hyphae above it, it talks with that one most, and as only an address it grants nothing an orchestrator's mark does`
 			: "",
 		params.re && !answersNamed
 			? `no message has the id ${params.re}, so it answers nothing`
@@ -585,6 +594,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	].filter(Boolean);
 	const notes: string[] = [
 		...(limits === undefined ? [] : [`It ${limitSaid(limits, "sent")}`]),
+		...(put === undefined ? [] : [`It ${putOffSaid(put)}`]),
 		...(needed.note ? [needed.note] : []),
 		...(said.length > 0
 			? [

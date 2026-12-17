@@ -99,6 +99,13 @@ export function handedPlaceFor(
 	};
 }
 
+/** What `session`'s presence on this machine says, where it has one. */
+export function presenceHere(session: string): Presence | undefined {
+	return createPresences(join(stateDir("mesh-workflow"), "presence")).of(
+		session,
+	);
+}
+
 /** Every peer's presence on this machine, as the mesh last wrote it. */
 export function presencesHere(): Presence[] {
 	return createPresences(join(stateDir("mesh-workflow"), "presence")).all();

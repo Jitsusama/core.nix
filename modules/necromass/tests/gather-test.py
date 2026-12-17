@@ -443,6 +443,27 @@ class Realm:
         script.chmod(0o755)
         self.reads_with(str(script))
 
+    def counts_pains(self, ends: str = "exit 0") -> tuple[str, str, str]:
+        """Stand a program in for what runs the machine's count of pains, and give how it's named.
+
+        It keeps each pain it is told as a line, and then ends as these words say.
+        """
+        runs, count = self.root / "bin/runs-the-count", self.root / "the-count"
+        kept = f'echo "$*" >> "{self.root}/pains"'
+        runs.write_text(f"#!{shutil.which('sh')}\n{kept}\n{ends}\n")
+        runs.chmod(0o755)
+        count.touch()
+        return "--says-pain", str(runs), str(count)
+
+    def pained(self) -> list[str]:
+        """Give each pain the count was told, in order, held to how the harness's takes one."""
+        kept = self.root / "pains"
+        opens = f"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON {self.root / 'the-count'} "
+        opens += "met failed necromass-gather "
+        told = kept.read_text().splitlines() if kept.exists() else []
+        assert all(line.startswith(opens) for line in told), told
+        return [line.removeprefix(opens) for line in told]
+
     def asked_of(self, machine: str) -> list[str]:
         """Give what was asked of a machine, in order."""
         ran = self.root / "ran"
@@ -1048,15 +1069,32 @@ class Watched:
         return machines
 
     def hears(self, *answers: Mapping[str, object]) -> socket.socket:
-        """Take the watch's call as the node, check what it asks, and answer it with these."""
+        """Take the watch's call as the node, check what it asks, and answer it with these.
+
+        As a node does, which speaks the interface a watch is asked in only on a connection
+        that opens with `hello`, and answers that first.
+        """
         node, _ = self.listener.accept()
         with node.makefile("rw") as told:
+            greeting = json.loads(told.readline())
+            assert greeting == {"id": 0, "ask": "hello"}, f"the watch opened with {greeting}"
+            kinds = {"session": {"live": ["state", "machine"]}}
+            hello = {"id": 0, "version": 1, "domain": "node", "state": "answering", "kinds": kinds}
             ask = json.loads(told.readline())
             asks = ("watch", "session", ["state", "machine"])
             assert (ask["ask"], ask["kind"], ask["when"]) == asks, ask
-            answered = [{"id": ask["id"], **answer} for answer in answers]
+            answered = [hello, *({"id": ask["id"], **answer} for answer in answers)]
             told.write("".join(json.dumps(answer) + "\n" for answer in answered))
             told.flush()
+        return node
+
+    def hears_as_another_ask(self, *said: str) -> socket.socket:
+        """Take the watch's call as a node that takes it for no watch, and say only these.
+
+        The line stays open after, as a node's does that refused an ask in its own words.
+        """
+        node, _ = self.listener.accept()
+        node.sendall("".join(f"{line}\n" for line in said).encode())
         return node
 
 
@@ -1156,9 +1194,11 @@ def the_watch_ends_itself_at_what_it_is_held_to(realm: Realm) -> None:
 
     # A machine whose asks took longer than a machine's may in one pass is asked no more,
     # though it had a log to read: what it listed and what it kept were the two asks.
-    with watched(realm, "--stops-after=0") as watching:
+    with watched(realm, "--stops-after=0", *realm.counts_pains()) as watching:
         seconds = r"took \d+\.\d seconds in 2 asks, past the 0 it may"
         ends(watching, rf"  far-one's part of a pass {seconds}")
+    # It says so into the machine's count of its own pains, in words that are always these.
+    assert realm.pained() == ["The gatherer ended itself at what it is held to"], realm.pained()
     assert realm.asked_of("far-one") == ["lists", "about"], realm.asked_of("far-one")
     assert realm.humus("far-one") == []
     # One whose answers came to more than a machine's may has its part said, and then why.
@@ -1188,6 +1228,36 @@ def the_watch_ends_itself_at_what_it_is_held_to(realm: Realm) -> None:
         refusal = {"code": "unknown-ask", "message": "no such ask"}
         with watching.hears({"error": refusal}):
             ends(watching, re.escape("  the node refused the watch: unknown-ask"))
+
+
+def a_node_that_hears_no_watch_is_said_and_dialled_again(realm: Realm) -> None:
+    realm.machine("far-one").log(1, written=LONG_QUIET)
+    unwatched = "the node isn't watched: "
+    unheard = "The gatherer's watch isn't heard by the node"
+    with watched(realm, "--json", f"--dials-again={PAUSE}", *realm.counts_pains()) as watching:
+        watching.passed()
+        # A node that takes the ask for one of its own protocol's refuses it in a line that
+        # bears no id, and hangs up on nothing.
+        refusal = '{"Err":"not a request: unknown variant `id`, expected one of `Sessions`"}'
+        with watching.hears_as_another_ask(refusal):
+            other = f"{unwatched}the node took the watch for another ask: {refusal}"
+            assert watching.said.line_with(unwatched) == other
+            # Which is a pain of the watch's own, said into the machine's count of them.
+            assert realm.pained() == [unheard], realm.pained()
+            # One that says nothing at all is given its time, and no longer.
+            with watching.hears_as_another_ask():
+                nothing = f"{unwatched}the node answered the watch nothing in {2 * PAUSE:g} seconds"
+                assert watching.said.line_with(unwatched) == nothing
+                assert realm.pained() == [unheard, unheard], realm.pained()
+                # And each time it is dialled again, until it answers as a node watched does.
+                with watching.hears({"records": []}):
+                    watching.said.line_with("the node is watched")
+                # A node that hangs up, as one does each time it is started again, is dialled
+                # again too, and is no pain of the watch's.
+                assert watching.said.line_with(unwatched) == f"{unwatched}the node hung up"
+                with watching.hears({"records": []}):
+                    watching.said.line_with("the node is watched")
+                    assert realm.pained() == [unheard, unheard], realm.pained()
 
 
 def a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end(realm: Realm) -> None:
@@ -1277,9 +1347,25 @@ def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None
     assert "x none of the" not in watching.said.rest(), "one machine was said as a pass of none"
     realm.machine("far-two", reached=False)
     none = "x none of the 2 machines this one made was reached"
-    with watched(realm, "--json", f"--daily-after={SOON}") as watching:
+    reached_none = "A gatherer's pass of every machine reached none"
+    # A count of the machine's pains that fails, and one that never ends, cost it nothing.
+    for ends in ("exit 1", f"exec sleep {LONG:.0f}"):
+        with watched(realm, "--json", *realm.counts_pains(ends)) as watching:
+            assert watching.said.line_with(none) == none
+            assert [one["reached"] for one in watching.passed()] == [False, False]
+    assert realm.pained() == [reached_none, reached_none], realm.pained()
+    (realm.root / "pains").unlink()
+    # Nor one that isn't there, which is asked nothing.
+    told = realm.counts_pains()
+    (realm.root / "the-count").unlink()
+    with watched(realm, "--json", *told) as watching:
+        assert watching.said.line_with(none) == none
+    assert realm.pained() == [], realm.pained()
+    with watched(realm, "--json", f"--daily-after={SOON}", *realm.counts_pains()) as watching:
         # Said as a failure is, with the first machine's own why, and the watch goes on.
         assert watching.said.line_with(none) == none
+        # And said into the machine's count of its own pains, once while it stands.
+        assert realm.pained() == [reached_none], realm.pained()
         why = watching.said.line_with("far-one")
         assert why == "  far-one: mycelium: no machine far-one is in reach", why
         for _ in ("as it starts", "a day on", "and another"):
@@ -1290,6 +1376,7 @@ def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None
             pass
         shutil.rmtree(realm.root / "far/far-two")
         assert watching.said.line_with(none) == none
+        assert realm.pained() == [reached_none, reached_none], realm.pained()
     assert none not in watching.said.rest(), "a pass that reached none was said while it stood"
 
 
@@ -1846,6 +1933,7 @@ def main() -> None:
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,
+        a_node_that_hears_no_watch_is_said_and_dialled_again,
         a_machine_slow_to_read_costs_the_watch_that_log_and_never_its_end,
         a_run_that_answered_is_left_to_end_by_itself,
         an_answer_held_open_past_its_run_costs_the_watch_that_machines_pass_alone,

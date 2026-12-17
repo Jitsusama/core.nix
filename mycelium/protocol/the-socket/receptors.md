@@ -386,7 +386,7 @@ no address and this one no login: an author is one receptor's alone
 to say, and nothing that keeps an author need keep which said it.
 
 GitHub's receptor may say how a change came to ask the person's
-review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
+review, as `--asked OWNER/NAME#N=directly`,
 asked of the person's own login, or `--asked
 OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in
 and not of the login, since it says `directly` where both are asked,
@@ -502,8 +502,9 @@ cell hears it once more each 30 days while it stands.
 
 Which cell owns a change is its quest's word, never a session's: the
 quest's README names the change as a `github-pr` alias, exactly
-`owner/name#N` and never by prefix, and lists the session as `active`,
-and the quest's `realm` is the node's. A call is owned the same way, by
+`owner/name#N` and never by prefix, the quest lists the session as
+`active`, as the next paragraph says, and the quest's `realm` is the
+node's. A call is owned the same way, by
 a `calendar-event` alias naming its event's id exactly, and a claim of
 one kind never draws an item of the other. A claim is a notice and
 grants no read: the cell hears that a summary is written, and of which
@@ -530,6 +531,26 @@ quest's README, and every 30 seconds. An items file that is there but
 can't be trusted (a link, too large, another realm's or source's, or
 malformed) leaves that source's feeding as it stood, rather than
 reading as no items.
+
+A quest lists a session as `active` in one of two places, each read
+as this machine holds the quest's record. Its README's `sessions`
+lists it so. Or the session's own machine does, in the file it keeps
+beside the README, `attachments/sessions-from-<machine>.json`, whose
+`sessions` lists it with `status` `active`: a worker machine writes
+that file in the README's place, since a README two machines wrote
+is kept apart, and the quest's share carries it with the record. Only
+the file named for the machine a session's presence says it runs on
+speaks for that session, so a machine a quest is shared with lists
+its own sessions and no other's. A session the README lists that its
+own machine's file names under `gone` is listed no more. The file is
+read never through a link, to 64 KiB, 500 entries of each list and
+the 64 machines' files of a quest that are least by name; one that
+is no JSON lists nobody, and one past its length lists nobody and is
+said in the node's log once, by its name and size. One reading serves
+a claim and a desk's cell alike. No watch hears such a file change,
+so it is read when its quest next is, within five minutes. A node
+from before this reads the README alone, so it finds a session on a
+worker machine listed by nothing.
 
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
@@ -575,8 +596,8 @@ cell whose quest claims the change is fed it whichever way it was
 asked. A change no desk holds is fed to nobody. The desk's cells are
 each session, of this machine or of another the node holds as in
 reach, running and not ended or out of reach, that says it works on
-the desk's quest and that the quest's README, as this machine holds
-it, lists as `active`, the README's `realm` the node's. So a desk
+the desk's quest and that the quest, as this machine holds its
+record, lists as `active`, the README's `realm` the node's. So a desk
 whose quest has no README on this machine has no cell, wherever one
 runs. A cell on this machine is fed as a claimant is. One on another
 machine is said the question that starts its turn and nothing else,
@@ -1352,7 +1373,7 @@ table of what speaks is where it is none or is longer.
 `fenced` or `unfenced` names it or one above it.
 
 A source may say `stays` beside its `units` and `fields`, a list of 1
-to 16 words, none twice (from 16 December 2026):
+to 16 words, none twice:
 
 ```json
 {"unfenced": ["typed/kestrel"],
@@ -1467,7 +1488,15 @@ other terms each name a value the change now holds. What a sense is
 told changed is cut to the fields it is shown, so a change of names it
 isn't shown is no word to it. A sense newly taken is told at once how
 each change beneath it stands, where its terms take what the change
-holds, with nothing marked as changed. A sense of one change is ended
+holds, with nothing marked as changed. Of a change nothing here sensed
+at some time since a receptor last said it, a sense is told nothing
+as it is taken: what the node holds of it was read for an earlier
+asker, no receptor reads what nothing senses, and the change may have
+moved since. Such a sense is told how that change stands, the same
+way, once a receptor next says it, moved or not, by a saying that may
+wake its cell as a move does; a sense told of the change before is
+told then only what moved. Every change that rested is such a one as
+a node starts. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 
@@ -1478,8 +1507,9 @@ record goes with its sense. A change that ended is kept as it ended,
 so said again it is no change, and a line of it that says no state
 opens nothing again: only a state that goes on does. What a change
 holds outlasts its senses, which come and go with each gathering, so
-one said again is told how the change stands and its receptor's next
-line is no change. It goes once no receptor has said it for a day, as
+its receptor's next line is no change, and a sense said again is told
+by that line how the change stands. It goes once no receptor has said
+it for a day, as
 where its receptor stopped reading it without saying it ended, judged
 at each gathering and each saying; and a node that holds as many
 changes as it may lets go those no sense is of before it refuses one.
@@ -1566,7 +1596,21 @@ its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
 receptors' folder, written whole beside it and moved over it, for the
-node's account alone, one rest at a time. It is written and read as a
+node's account alone, one rest at a time. It is written at most once
+a minute while the node runs: a saying or a gathering within a
+minute of the last rest leaves what moved yet to rest, and the first
+past the minute rests it, which the node's own saying of its cells
+and machines brings inside a second minute where nothing else does.
+A saying that moves nothing moves only when each unit it names was
+last said, and a file that holds the same but for those times is left
+unwritten until something else moves or an hour has passed since it
+was written, so a node at rest writes it once an hour and one that
+starts again reads those times under an hour behind, against the day
+a unit is kept.
+A node that stops rests it whole, whenever it last rested. So a node
+that falls over starts again from a file under two minutes behind
+what its cells were told, as where a rest failed, and one that stops
+from a file that is whole. It is written and read as a
 receptor's own record is: through the folder opened as itself, made
 new under the name it is written by, and read only where it is a file
 of its own, so a link or a pipe planted at either name is neither

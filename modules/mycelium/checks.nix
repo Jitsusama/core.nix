@@ -1123,8 +1123,10 @@ onLinux {
       '';
 
   # A line the person typed to a wanted session is said once, with when,
-  # how many characters, the sum of its words, how it came and its
-  # quest, and never a word of it; a line that came another way, one
+  # how many characters, a sum naming that one line, keyed by a secret
+  # the script keeps and held here to openssl's making of the same,
+  # how it came and its quest, and never a word of it or its plain
+  # sha256; a line that came another way, one
   # carried back, one typed too long ago or to a session nobody wanted is
   # passed by; and of two lines to one session the second waits for the
   # next round (readers/typed-lines.sh). The script is held to each case
@@ -1136,7 +1138,10 @@ onLinux {
   mycelium-typed-reader-hands-on-what-was-typed =
     pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
       {
-        nativeBuildInputs = [ pkgs.jq ];
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.openssl
+        ];
         reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
       }
       ''
@@ -13906,6 +13911,22 @@ onLinux {
         # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
         # lock it is named with.
         "ask attach-on"
+        # Another machine sending parts of a carried session's scratch,
+        # raw bytes over a stream of its own that carries nothing else.
+        # The ask holds no word but the realm, and a part's line names a
+        # quest, a session and a file's bare name, never a path: this
+        # machine alone chooses where a part lies, under that quest's
+        # scratch in a folder by the asker's name, opened through no
+        # link. It takes a part only as a done file names it, with those
+        # bytes and that sum, which this machine already holds in the
+        # handover of the machine its key's line names with --from; so a
+        # key drops here no file a share of that quest didn't say first,
+        # and no more of one than its done file says. It reads its disk
+        # before it takes a byte and refuses what would fill it, lands
+        # two such streams at once and one from any machine, and what it
+        # lays is its group's to read. Read at mycelium/src/bulk, where it
+        # came in; mycelium/protocol/the-bulk-road.md says the whole.
+        "ask bulk"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's
@@ -18280,6 +18301,48 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Arrangement"
+        # A linked end asking this machine's node which of its quests'
+        # records say a need's words, twelve words at the most, for a
+        # session of its own, and answered at most five rows: a
+        # quest's id, its title, a document's name and a passage of
+        # 360 characters, with how many quests the node read. Each end
+        # says `chemosense` in its hello (`Realm::hello` of
+        # src/link/membership.rs), and one from an end that never
+        # said it is dropped unanswered. It is answered only where
+        # the other end is this machine's worker or a machine its
+        # node made, its ask names the hold the session runs in, this
+        # end takes that word of it, and this machine's node says of
+        # its own book of starts that the hold reads as here, which
+        # one it started strict doesn't (`chemosense_here` of
+        # src/link/asks/chemosense.rs, `lets` and `of_node` of
+        # src/link/hyphae/chemosense.rs): a machine beside this one,
+        # and the machine that made it, are answered none, in words
+        # that are the same whatever this machine holds. A worker's
+        # is weighed there and nowhere ahead of it
+        # (`refused_of_worker` of src/link/mod.rs). The node then
+        # answers as its own socket does, of its own records alone
+        # and of no quest that keeps its documents home
+        # (`chemosensed` of src/node/document/chemosense.rs). One is
+        # answered at a time, in one of the turns quests are answered
+        # in, 30 a minute a link, and the answer crosses whole inside
+        # 32,768 bytes or is refused (`turn`, `A_MINUTE`,
+        # `MOST_WRITTEN` and `crossing` of
+        # src/link/hyphae/chemosense.rs). So by this frame a worker,
+        # or a machine this one made, can read out of every quest
+        # this machine's node would send a document of, given it or
+        # not, five passages an ask that say the words it chose, for
+        # a session this machine started and not strict: which is
+        # the frame's purpose, and more than a quest asked for by its
+        # id reaches. The log says who asked, how many words, how it
+        # went and the ids of the quests an answer named (`naming`
+        # there), never a word, a title or a passage. A machine of an
+        # answer that says both its rows and why it was silent is
+        # refused (`only_said` of src/wire/chemosense.rs). It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Chemosense"
         "share Shares"
         "share Holds"
         "share Want"

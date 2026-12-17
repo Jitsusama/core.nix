@@ -59,7 +59,11 @@
  * said of it here, unless its host says it merged after it arrived or
  * a session here kept a note of queueing it. A carried change's
  * landing is said by its name alone, never by the title its host
- * gives, so no done file chooses words on the person's list. The
+ * gives, so no done file puts another's words on the person's list;
+ * unless the account signed in to its host wrote the change in its
+ * own repository (written-by.ts), whose title then stands on the list
+ * as that of a change this machine's own tool put up does. The
+ * session reading the hosts is told its name alone either way. The
  * line a keeper's loop copied for its writer is said of it as of any
  * change: a read keeps one only of the signed-in account's own change
  * in its own repository (own-landed.ts), whoever named the change. What
@@ -271,7 +275,8 @@ export function refOf(
 
 /**
  * The landing of `change`, with what its host said of the merge: all
- * but its title where it is `carried`, which is then its name alone.
+ * but its title where it is `carried` and not the signed-in
+ * account's own, which is then its name alone.
  */
 function landingOf(
 	change: Landed,
@@ -280,9 +285,10 @@ function landingOf(
 ): SaidLanding {
 	const { stands } = change;
 	const ref = refOf(change, label);
+	const trusted = !carried || stands.own === true;
 	return {
 		ref,
-		what: (carried ? undefined : stands.title) ?? `${ref} merged`,
+		what: (trusted ? stands.title : undefined) ?? `${ref} merged`,
 		url: change.url,
 		...(stands.commit ? { commit: stands.commit } : {}),
 		...(stands.base ? { onto: stands.base } : {}),
@@ -350,10 +356,14 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 	};
 }
 
-/** What the session reading the hosts is told of a landing it said untold. */
-export function untoldTelling(landing: SaidLanding): string {
+/**
+ * What the session reading the hosts is told of a landing it said
+ * untold: a `carried` one by its name alone, whatever its row says.
+ */
+export function untoldTelling(landing: SaidLanding, carried = false): string {
+	const what = carried ? `${landing.ref} merged` : landing.what;
 	const undone = landing.undo
 		? ` What undoes it: ${landing.undo}.`
 		: " Its host named no commit, so work out what undoes it from the landed commit.";
-	return `${landing.ref}, ${landing.what}, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word.${undone} Ask them nothing over it.`;
+	return `${landing.ref}, ${what}, which this hypha put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word.${undone} Ask them nothing over it.`;
 }

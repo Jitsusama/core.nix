@@ -129,7 +129,7 @@ it("says the sprout's words once, never the node's prose, and leaves the session
 	expect(pi.recorded.sentAsUser, "said once").toHaveLength(1);
 	const said = String(pi.recorded.sentAsUser[0]);
 	expect(startWordsOf(said), "sent as its start's words").toMatch(
-		/is made and loaded for it/u,
+		/is germinated and extended for it/u,
 	);
 	expect(said).not.toContain("the node's prose");
 	const made = state.questId;
@@ -191,9 +191,10 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 	await vi.waitFor(() => expect(pi.recorded.sentAsUser).toHaveLength(1));
 	delete process.env.MYCELIUM_WORKER_SOCKET;
 
-	// Once for the ask the start keeps, and once as its quest is made,
-	// for the cell that started it.
+	// Once for the ask the start keeps, and twice as its quest is made:
+	// for the cell it split from, and for who asked for it.
 	expect(asks, "what its node was asked").toEqual([
+		{ StartedOwn: {} },
 		{ StartedOwn: {} },
 		{ StartedOwn: {} },
 	]);

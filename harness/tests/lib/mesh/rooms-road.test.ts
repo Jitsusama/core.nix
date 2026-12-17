@@ -4,10 +4,10 @@ import { startFromARoom, withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
 const ROOM = { MYCELIUM_WORKER_SOCKET: "/run/node/worker.sock" };
 
 const OPENS =
-	"This machine is a room: it runs no pi host, and quest spawn doesn't ask a room's node. From a room, start a cell with mesh_sprout";
+	"This machine is a room: it runs no pi host, and hypha inoculate doesn't ask a room's node. From a room, start a cell with mesh_sprout";
 
 const ENDS =
-	"its words naming the quest the work is for; the cell makes a quest of its own and is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
+	"its words naming the hypha the work is for; the cell makes a hypha of its own and is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
 
 describe("the call that starts a cell from a room", () => {
 	it("is mesh_sprout with no machine, where the spawn named none or this one", () => {

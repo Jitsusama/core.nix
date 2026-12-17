@@ -38,7 +38,7 @@ const BEFORE_UNATTENDED: &str = "the node here is older than --unattended, so no
 a_sprout_read_before!(
     /// At a node's own socket, before a sprout said nobody attends
     /// its session.
-    OwnBeforeUnattended { words, folder, from, on, needs, cwd, model, typed, quest }
+    OwnBeforeUnattended { words, folder, from, on, needs, cwd, model, typed, quest, surface }
 );
 a_sprout_read_before!(
     /// At a worker socket, before a sprout said nobody attends its

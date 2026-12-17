@@ -54,7 +54,7 @@ impl<Out: Write> Window<Out> {
                     self.finding.seen = session.map(|session| (id, session));
                 }
             }
-            Answered::Waited(wants, since) => self.waited(wants, since),
+            Answered::Waited(wants, since, shows) => self.waited(wants, since, shows),
             Answered::Lines(sessions) => self.gathered(sessions),
             Answered::States(sessions) => self.buffers_states(sessions),
             Answered::Wrote(written) => self.recalled(written),

@@ -93,6 +93,7 @@ describe("asking the node how sessions stand", () => {
 			],
 		]);
 		expect(said).toEqual({
+			askedAt: expect.any(Number),
 			stands: new Map([["away", "carried"]]),
 			unfreed:
 				"the node's reader wasn't the one the system's own profile holds",
@@ -141,12 +142,14 @@ describe("asking the node how sessions stand", () => {
 		}).nodeStands();
 
 		expect(late).toEqual({
+			askedAt: expect.any(Number),
 			stands: new Map(),
 			unread: "the node's reader at /run/a-node/home-worker.sock ran past 20 s",
 			unfreed:
 				"the node's reader at /run/a-node/home-worker.sock ran past 20 s",
 		});
 		expect(odd).toEqual({
+			askedAt: expect.any(Number),
 			stands: new Map(),
 			unread:
 				"the node's reader at /run/a-node/home-worker.sock answered what isn't read here: it ends with no count of its records",
@@ -168,6 +171,7 @@ describe("asking the node how sessions stand", () => {
 		}).nodeStands();
 
 		expect(said).toEqual({
+			askedAt: expect.any(Number),
 			stands: new Map(),
 			unread:
 				"the node's reader at /run/a-node/home-worker.sock couldn't be run: spawn failed",
@@ -190,6 +194,7 @@ describe("asking the node how sessions stand", () => {
 
 		expect(asked).toEqual([]);
 		expect(said).toEqual({
+			askedAt: expect.any(Number),
 			stands: new Map(),
 			unread: "no node's socket stands on this machine",
 			unfreed: "no node's socket stands on this machine",
@@ -220,6 +225,7 @@ describe("asking the node how sessions stand", () => {
 			"/run/a-node/work-worker.sock",
 		]);
 		expect(said).toEqual({
+			askedAt: expect.any(Number),
 			stands: new Map([["away", "carried"]]),
 			unread:
 				"the node's reader at /run/a-node/work-worker.sock failed (exit 1): no node answers",
@@ -253,6 +259,10 @@ describe("asking the node how sessions stand", () => {
 		expect(asked.length, "the reader ran twice").toBe(2);
 		expect(within).toBe(first);
 		expect(after.stands).toEqual(new Map([["away", "ended"]]));
+		expect(
+			[first.askedAt, after.askedAt],
+			"each answer says when its readers were started",
+		).toEqual([1_000_000, 1_030_000]);
 	});
 
 	it("counts the half minute from when the answer came, however long it took", async () => {
@@ -443,7 +453,7 @@ describe("a session of a tree the node says lesser, weighed by the handovers her
 
 	it("may have left where its quest never carried from here", () => {
 		expect(weighed("ended-here", "QEST-ONE")).toBe(
-			"a quest that lists it holds no handover here that reads",
+			"a hypha that lists it holds no handover here that reads",
 		);
 	});
 

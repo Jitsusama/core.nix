@@ -457,12 +457,10 @@ async fn what_a_presence_that_reads_as_no_sessions_lists_is_not_the_sessions_own
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.2wrkr6"], "the starter the book names");
+    let (_, text) = said.first().expect("the starter is told");
     assert!(
-        told(&shared)[0]
-            .1
-            .starts_with("A session on skiff is not presenting: "),
-        "in a notice that names it by no address, its presence unread: {}",
-        told(&shared)[0].1
+        text.starts_with("A session on skiff is not presenting: "),
+        "in a notice that names it by no address, its presence unread: {text}"
     );
 }
 

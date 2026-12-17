@@ -36,12 +36,17 @@
 //! the judge's: what presented in it is not known here. What is
 //! known of such a hold is the presence the node before this one
 //! left for it, counted from this node's start and taken up where
-//! nothing presents ([`super::before`]).
+//! nothing presents ([`super::before`]). Such a session may live
+//! and be late to this node, so whoever asks is answered that it is
+//! still on its way for [`RETURNS_WITHIN`] past its judgement
+//! ([`NotPresenting::Returning`]); the judgement itself waits on
+//! nothing.
 //!
 //! What the judge says of a session in a hold is asked by any part
 //! of the node ([`Shared::not_presenting`]), as its regrow asks it
 //! before it ends a hold, so nothing beside it counts a bound of its
-//! own.
+//! own. The node's own regrow of one it judged so is beside it
+//! ([`super::regrows`]), looked at by the judge's one look too.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -64,6 +69,13 @@ use crate::store::{Reading, Store};
 /// the fifteen seconds a start on a loaded worker machine takes to
 /// present.
 pub(in crate::node) const NOT_PRESENTING_AFTER: Duration = Duration::from_secs(45);
+
+/// How long past its judgement a presence the node before this one
+/// left is answered an asker as still on its way: the longest a
+/// session waits between two tries at a node's socket, so one that
+/// lives and whose first try at this node failed has its next before
+/// anything ends its hold on the judge's word.
+pub(in crate::node) const RETURNS_WITHIN: Duration = Duration::from_secs(30);
 
 /// How long after a finding told of a hold none more is, and how
 /// much longer than [`NOT_PRESENTING_AFTER`] a telling waits for a
@@ -119,17 +131,31 @@ impl Counted {
 
     /// What the judge answers of it now, `found` what it finds of
     /// it as it would judge it and `next` when it reads next what
-    /// its program uses.
-    fn answer(&self, found: Option<Found>, next: Instant) -> NotPresenting {
+    /// its program uses. Where it is `unseen`, the count of a
+    /// presence the node before this one left, one judged is
+    /// answered as returning until [`RETURNS_WITHIN`] past its
+    /// judgement's bound, and as any other from that instant on.
+    fn answer(&self, found: Option<Found>, next: Instant, unseen: bool) -> NotPresenting {
+        let returns = self.judged_at() + RETURNS_WITHIN;
+        if found.is_some() && unseen && Instant::now() < returns {
+            return NotPresenting::Returning {
+                until: self.by_the_clock(returns),
+            };
+        }
         if found.is_some() {
             return NotPresenting::For { since: self.at };
         }
-        let next = next.max(self.judged_at());
-        let left = next.saturating_duration_since(Instant::now());
-        let at = jiff::Timestamp::now()
-            .checked_add(jiff::SignedDuration::try_from(left).unwrap_or_default())
-            .unwrap_or(self.at);
+        let at = self.by_the_clock(next.max(self.judged_at()));
         NotPresenting::Until { at }
+    }
+
+    /// `then`, an instant of the node's own count of time, as the
+    /// clock says it.
+    fn by_the_clock(&self, then: Instant) -> jiff::Timestamp {
+        let left = then.saturating_duration_since(Instant::now());
+        jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::try_from(left).unwrap_or_default())
+            .unwrap_or(self.at)
     }
 }
 
@@ -228,6 +254,11 @@ pub(in crate::node) enum NotPresenting {
     /// at this time where it stands still by then; one that works
     /// still is read again then.
     Until { at: jiff::Timestamp },
+    /// The judge says it is not presenting, of a presence the node
+    /// before this one left: this node never saw its session, which
+    /// may live and be on its way here, so until this time whoever
+    /// asks is answered so, and [`Self::For`] from then.
+    Returning { until: jiff::Timestamp },
     /// A connection from it holds a session now, whichever session:
     /// one that presents there in another's place lets that one go
     /// at once.
@@ -275,6 +306,9 @@ pub(in crate::node::worker) struct Judge {
     /// The wake of each hold that lies here in which a connection
     /// held a session since this node began.
     named: HashSet<String>,
+    /// Each session judged not presenting whose regrow the node may
+    /// ask of itself.
+    pub(super) regrows: super::regrows::Regrows,
 }
 
 impl Held {
@@ -326,7 +360,8 @@ impl Holdings {
             // One already over waits on the looks the node makes:
             // a look armed for it would be made again at once.
             let now = Instant::now();
-            (said, waits.chain(unnamed).filter(|at| *at > now).min())
+            let next = waits.chain(unnamed).chain(held.judge.regrows.next());
+            (said, next.filter(|at| *at > now).min())
         };
         for session in shared.said_not_presenting() {
             if !said.contains(&session) {
@@ -477,7 +512,7 @@ impl Holdings {
         };
         let (counted, works) = (closed.counts(), &locked.judge.works);
         let found = closed.found().or_else(|| works.found(&wake, counted));
-        counted.answer(found, works.next(&wake, counted))
+        counted.answer(found, works.next(&wake, counted), closed.unseen)
     }
 }
 

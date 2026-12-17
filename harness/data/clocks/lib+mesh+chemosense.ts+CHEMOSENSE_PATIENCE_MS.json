@@ -1,0 +1,7 @@
+{
+	"name": "CHEMOSENSE_PATIENCE_MS",
+	"where": "lib/mesh/chemosense.ts",
+	"number": 50,
+	"unit": "s",
+	"why": "How long a recall waits on its node to say which records hold a need's words. The node reads its own records inside twenty seconds and waits forty-five on the machine it hangs from, at the same time, so a shorter wait would read a slow link as silence."
+}

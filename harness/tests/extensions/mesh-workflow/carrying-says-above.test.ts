@@ -7,8 +7,9 @@
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
+import { NOT_SHOWN } from "../../../lib/internal/carry/above-realm.ts";
 import {
 	doneFileOf,
 	handoverOf,
@@ -27,10 +28,13 @@ import { holdingTree, session } from "./support/carrying.ts";
 const QUEST = "QEST-20261210-ABOVE0";
 const HUB = "QEST-20261210-ABOVE1";
 const LEAD = "QEST-20261210-ABOVE2";
-const IDS = ["a-left", "a-none", "a-here", "a-thrown"];
+const IDS = ["a-left", "a-none", "a-here", "a-realm", "a-thrown"];
+/** The realm this machine's node is asked in, where a test names one. */
+const REALM = "harbour";
 
 const made: string[] = [];
 afterEach(() => {
+	vi.unstubAllEnvs();
 	// A carried hold stays until its session's close lands, so each
 	// test's lets go here rather than lingering in this process.
 	for (const id of IDS) closeLanded(id);
@@ -58,13 +62,13 @@ function put(quest: string, text: string): void {
 /** What the session is told of `lines`, each a quest left, by a carry to skiff. */
 const told = (lines: readonly string[]) =>
 	[
-		`[Automated message, no human input: a carry leaves these READMEs.] A carry to skiff takes the README of each quest above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 1 quest, and reads no further up from it:`,
+		`[Automated message, no human input: a carry leaves these READMEs.] A carry to skiff takes the README of each hypha above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 1 hypha, and reads no further up from it:`,
 		...lines,
-		"Where skiff holds a README of its own for it, that one is read there. Where it holds none, this session is told nothing there of that quest's standing rules or of any quest above it: ask its lead there for what it needs of them.",
+		"Where skiff holds a README of its own for it, that one is read there. Where it holds none, this session is told nothing there of that hypha's standing rules or of any hypha above it: ask its lead there for what it needs of them.",
 	].join("\n");
 
 describe("what a carry says in its conversation of the READMEs above it leaves", () => {
-	it("names each quest left and why, before its done file is written", async () => {
+	it("names each hypha left and why, before its done file is written", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "a-left", home);
 		const noted: { text: string; done: boolean }[] = [];
@@ -114,13 +118,16 @@ describe("what a carry says in its conversation of the READMEs above it leaves",
 	});
 
 	// Read from this machine's own quests, as a carry with nothing given
-	// reads them: the nearest README goes, the one kept home is named.
-	it("names a quest this machine's quests keep home, taking what is below it", async () => {
+	// reads them, each held to the realm its node is asked in: the
+	// nearest README goes, the one kept home is named.
+	it("names a hypha this machine's hyphae keep home, taking what is below it", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "a-here", home);
-		put(QUEST, readme(QUEST, HUB));
-		put(HUB, readme(HUB, LEAD));
-		put(LEAD, readme(LEAD, undefined, "documents: home\n"));
+		vi.stubEnv("MYCELIUM_REALM", REALM);
+		const own = `realm: ${REALM}\n`;
+		put(QUEST, readme(QUEST, HUB, own));
+		put(HUB, readme(HUB, LEAD, own));
+		put(LEAD, readme(LEAD, undefined, `${own}documents: home\n`));
 		const noted: string[] = [];
 
 		const done = await carryThisSession(
@@ -137,9 +144,36 @@ describe("what a carry says in its conversation of the READMEs above it leaves",
 		);
 
 		expect(readHandover(done)).toMatchObject({
-			above: [{ quest: HUB, readme: readme(HUB, LEAD) }],
+			above: [{ quest: HUB, readme: readme(HUB, LEAD, own) }],
 		});
 		expect(noted).toEqual([told([`- ${LEAD}: it keeps its documents home`])]);
+	});
+
+	// A person's machine keeps hyphae that are none of the realm's
+	// work, and any cell names what is above its own by one call.
+	it("names a hypha above it of another realm, whose README stays here", async () => {
+		const home = folder(made, "home");
+		const { tree, file } = await holdingTree(made, QUEST, "a-realm", home);
+		vi.stubEnv("MYCELIUM_REALM", REALM);
+		put(QUEST, readme(QUEST, undefined, `realm: ${REALM}\nworks-to: ${HUB}\n`));
+		put(HUB, readme(HUB, undefined, "realm: lighthouse\n"));
+		const noted: string[] = [];
+
+		const done = await carryThisSession(
+			session("a-realm", tree, file),
+			"skiff",
+			{
+				home,
+				notes: async () => [],
+				loose: async () => 0,
+				note: (text) => {
+					noted.push(text);
+				},
+			},
+		);
+
+		expect(readHandover(done)).toMatchObject({ above: [] });
+		expect(noted).toEqual([told([`- ${HUB}: ${NOT_SHOWN}`])]);
 	});
 
 	// A carry never stops for what it says: its work is what matters.

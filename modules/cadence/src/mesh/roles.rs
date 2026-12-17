@@ -142,7 +142,7 @@ mod tests {
         assert_eq!(
             read(&mesh, "besid1"),
             (true, None, Some("HEAD01".to_owned())),
-            "a session beside a head on the head's quest, hearing no group, wasn't read \
+            "a session beside a head on the head's hypha, hearing no group, wasn't read \
              as one that may help it"
         );
         assert_eq!(

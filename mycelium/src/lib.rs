@@ -82,6 +82,8 @@
 //! - [`open_files`]: raising its own limit on open files as far as it goes
 //! - [`install`]: whether the build a process runs is still installed
 //! - [`ssh`]: what another machine's link key may run on this one
+//! - [`bulk`]: a byte stream of its own between two machines, by which
+//!   the parts of a carried session's scratch cross at any size
 //! - [`stop`]: hearing it is asked to stop, and letting its lends end
 //!   first
 //! - [`update`]: its configuration's updater, asked to update it to main
@@ -105,6 +107,7 @@ pub mod acts;
 pub mod awake;
 pub mod balance;
 pub mod builders;
+pub mod bulk;
 pub mod busy;
 pub mod carry;
 pub mod claims;
@@ -157,6 +160,7 @@ pub mod receptor;
 pub mod record;
 pub mod rejoin;
 pub mod replay;
+pub mod repositories;
 pub mod room;
 pub mod run;
 pub mod sense;

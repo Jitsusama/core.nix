@@ -5,10 +5,16 @@
  * A quest sealed with a change of its still open left that change, and
  * its branch, with nobody: nothing closed it, the quest that would
  * have taken it up was gone, and a draft nobody owned stood on its
- * host for as long as nobody looked. The seal closes none of them
+ * host for as long as nobody looked. A conclude closes none of them
  * itself, since an open change may be waiting on its reviewer and is
  * not the quest's alone to end; it says which they are, once, where
- * the one sealing reads it.
+ * the one sealing reads it. A retire closes the drafts that are the
+ * quest's alone to end and says what became of each (own-drafts.ts).
+ *
+ * A change is the quest's whichever machine its session proposed it
+ * on, so one only another machine said the quest proposed
+ * (changes-shared.ts) is counted and named with this machine's own:
+ * sealed here, it would be left with nobody all the same.
  *
  * A conclude of a quest the person asked for is held for their word
  * while a change of its is open
@@ -79,7 +85,7 @@ export function openLeftSaid(dir: string, quest: string): string | undefined {
 	const stood = unread
 		? `stood open when last read or ${verb(many, "was", "were")} never read`
 		: "stood open when last read";
-	return `${count(many, "change")} it proposed ${stood}, and nothing closes ${verb(many, "it", "them")} with the quest: ${named}${more > 0 ? ` and ${more} more` : ""}. Close what is abandoned with review_offer close, which ends its branch too.`;
+	return `${count(many, "change")} it proposed ${stood}, and nothing closes ${verb(many, "it", "them")} with the hypha: ${named}${more > 0 ? ` and ${more} more` : ""}. Close what is abandoned with review_offer close, which ends its branch too.`;
 }
 
 /** The changes a quest proposed that hold its conclude, by why each does. */

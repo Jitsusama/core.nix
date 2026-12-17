@@ -60,7 +60,7 @@ type How = (typeof HOWS)[number];
 type HowSaid = How | "other";
 
 /** Why nothing was asked for a word that is no quest's id. */
-const NO_ID = "nothing was asked, since what was to be shared is no quest's id";
+const NO_ID = "nothing was asked, since what was to be shared is no hypha's id";
 
 /** What one ask of the node came to. */
 export type ShareAsked =

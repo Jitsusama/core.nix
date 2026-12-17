@@ -36,9 +36,10 @@ onLinux {
   # ../tests/empties-a-machine-again.sh (how it goes round its sessions
   # again), ../tests/empties-a-machine-at-once.sh (how many carries
   # it has out at once), ../tests/empties-a-machine-together.sh (how it
-  # moves the sessions of one quest together) and
+  # moves the sessions of one quest together),
   # ../tests/empties-a-machine-refused.sh (what it says of a carry
-  # that failed at a step), whose stand-in mycelium
+  # that failed at a step) and ../tests/empties-a-machine-laid-late.sh
+  # (what it makes of a scratch laid late), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them. The

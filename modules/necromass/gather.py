@@ -128,6 +128,19 @@ is judged by its own machine's logs alone, so a cell a log on another machine ca
 said to have ended as its record says, not as a septum. Nothing here starts a session or
 asks anything of a person.
 
+It greets the node before it asks for the watch, since a node speaks the interface a watch
+is asked in only on a connection that opens so, and takes any other for one in its own
+words, which it refuses and then holds open, silent. So silence is never taken for a watch:
+a node that answers the watch nothing within two of the waits before a dial, or in words
+that aren't a watch's, is said not to be watched, with what it said, and dialled again.
+
+Three things the watch also says into the machine's own count of pains, where it is told
+how (`--says-pain`): a node that doesn't hear the watch, a pass of every machine that
+reached none, and its ending itself. The count has a session on this machine told of one
+that recurs, so none of the three waits on someone reading the watch's journal. Each is
+fixed words, said as often as the journal says it, and whatever becomes of saying it
+changes nothing here: a count that isn't there, fails or takes too long is left.
+
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
 mebibyte, a run a machine's node or this one's refused, and a node that refuses the watch.
@@ -218,6 +231,9 @@ OPTIONS
   --by <who>                 --leaving: who lets them go,
                              which it must say
   --node <socket>            watch: the node's interface
+  --says-pain <node> <script>
+                             watch: the machine's count of
+                             its own pains, and what runs it
   --mycelium <program>       the node's command
   --format text|json         the form; --json is json
   -h, --help                 this
@@ -245,6 +261,15 @@ FAILED = 1
 USAGE = 64
 # How the watch ends where it ended itself, which its unit starts it no more after.
 OVER = 70
+# The watch's name in the machine's count of its own pains, and the three it says there:
+# fixed words, since the count tells one pain from another by its first six.
+PAINED = "necromass-gather"
+UNHEARD = "The gatherer's watch isn't heard by the node"
+REACHED_NONE = "A gatherer's pass of every machine reached none"
+ENDED_ITSELF = "The gatherer ended itself at what it is held to"
+# How long saying one may take before it is left unsaid, in seconds: what runs the count
+# starts in under one.
+PAIN_WITHIN = 20.0
 OWED = 75
 
 # A log as pi names one, beneath its sessions folder or one folder down: when it began, then
@@ -398,6 +423,9 @@ MINDS_AT_MOST = 8
 RUN_AT_MOST = 8192
 # How long the watch waits before it dials a node that hung up or wasn't there again.
 DIALS_AGAIN = 30.0
+# How many of those waits a node dialled has to answer the watch with what it holds, before
+# it is said not to be watched and dialled again: a node answers in the second it is asked.
+GREETED_WITHIN = 2
 # What begins a pass of every machine, as the watch says it.
 AS_IT_STARTS = "as the watch starts"
 A_DAY_ON = "a day after the last"
@@ -484,6 +512,21 @@ class FailedError(Exception):
 def fail(code: int, what: str, why: str, attempt: str | None = None) -> NoReturn:
     """End the pass, or the command asked wrongly, on what failed."""
     raise FailedError(code, what, why, attempt)
+
+
+def pains(ask: Ask, said: str) -> None:
+    """Say a pain of the watch's own into the machine's count of them, where told how.
+
+    By the harness's command for one, which keeps it where this account's sessions are told
+    of a pain that recurs. What becomes of saying it is nothing to the watch.
+    """
+    if not ask.pain or not Path(ask.pain[-1]).is_file():
+        return
+    runs, count = ask.pain
+    quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
+    asked = [runs, quiet, count, "met", "failed", PAINED, said]
+    with contextlib.suppress(FailedError):
+        outcome(asked, PAIN_WITHIN, "the count of pains")
 
 
 def within(value: object, *keys: str) -> object:
@@ -658,6 +701,8 @@ class Ask:
     as_it_goes: bool = False
     # What is told the machines of a pass once the node has named them, before any is asked.
     named: Callable[[list[str]], None] | None = None
+    # What runs the machine's count of its own pains, and the count: none where none is said.
+    pain: tuple[str, ...] = ()
 
     def spent(self, machine: str) -> float:
         """Give the seconds this pass's asks of a machine have taken so far."""
@@ -1661,6 +1706,23 @@ class RefusedError(ConnectionError):
         super().__init__(f"the node refused the watch: {plain(code)}")
 
 
+class UnansweredError(ConnectionError):
+    """A node that answered the watch nothing in the time one has."""
+
+    def __init__(self, seconds: float) -> None:
+        """Say it as why the node isn't watched."""
+        super().__init__(f"the node answered the watch nothing in {seconds:g} seconds")
+
+
+class OtherWordsError(ConnectionError):
+    """A node that answered the watch in words that aren't a watch's, and what it said."""
+
+    def __init__(self, line: bytes) -> None:
+        """Say it as why the node isn't watched."""
+        said = plain(line.decode(errors="replace"))
+        super().__init__(f"the node took the watch for another ask: {said}")
+
+
 @dataclass(frozen=True)
 class End:
     """An end the node told of: when its pass is due, where it was, and whose.
@@ -1708,13 +1770,21 @@ def begun_by(names: list[str], ripe: list[End]) -> str | None:
 class Node:
     """The node's interface, watched for sessions that end on other machines."""
 
-    def __init__(self, path: Path) -> None:
-        """Dial the node and ask it to tell each session's state and machine as they move."""
+    def __init__(self, path: Path, answers_within: float) -> None:
+        """Dial the node and ask it to tell each session's state and machine as they move.
+
+        It is greeted first: a node takes a connection that opens with any other ask for
+        one in its own words, refuses the watch in those and keeps the line open, saying
+        nothing after.
+        """
         self.where: dict[str, str] = {}
         # The sessions told as ended, so one that then goes is told once.
         self.told: set[str] = set()
         # Whether the node has answered the watch with what it holds.
         self.watched = False
+        # How long its first answer is waited for, and until when.
+        self.answers_within = answers_within
+        self.answers_by = time.monotonic() + answers_within
         self.unread = b""
         self.link = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         # A node that is there and takes no call is one that isn't there.
@@ -1722,7 +1792,8 @@ class Node:
         try:
             self.link.connect(str(path))
             watch = {"id": 1, "ask": "watch", "kind": "session", "when": ["state", "machine"]}
-            self.link.sendall(json.dumps(watch).encode() + b"\n")
+            asks = [{"id": 0, "ask": "hello"}, watch]
+            self.link.sendall(b"".join(json.dumps(ask).encode() + b"\n" for ask in asks))
         except OSError:
             self.link.close()
             raise
@@ -1734,10 +1805,17 @@ class Node:
     def ended_on(self, wait: float) -> set[tuple[str, str, bool]]:
         """Wait at most this long, and give each session that ended or went, by its machine.
 
-        It raises where the node hung up or refused the watch, so whoever watches dials again.
+        It raises where the node hung up or refused the watch, so whoever watches dials again,
+        and where it answered the watch nothing in the time one has, or in no words of a
+        watch's: a watch that hears nothing is told from one with nothing to hear.
         """
+        left = self.answers_by - time.monotonic()
+        if not self.watched:
+            wait = min(wait, max(left, 0.0))
         readable, _, _ = select.select([self.link], [], [], max(wait, 0.0))
         if not readable:
+            if not self.watched and left <= wait:
+                raise UnansweredError(self.answers_within)
             return set()
         heard = self.link.recv(1 << 16)
         if not heard:
@@ -1759,6 +1837,10 @@ class Node:
             return set()
         if (refused := within(answer, "error")) is not None:
             raise RefusedError(words(within(refused, "code")) or "with no code")
+        # Every answer of the interface bears the id it was asked with; one that bears none
+        # is the node's own protocol's, which took the ask for one of its own.
+        if isinstance(answer, dict) and "id" not in answer:
+            raise OtherWordsError(line)
         # The first answer holds every session as it stands, and each after it only what
         # moved: a session's machine is said once and when it moves.
         first = isinstance(within(answer, "records"), list)
@@ -1935,6 +2017,7 @@ class Watch:
         """
         dark = len(machines) > 1 and not any(one.reached or one.why == BARE for one in machines)
         if dark and not self.dark:
+            pains(self.ask, REACHED_NONE)
             none = f"x none of the {len(machines)} machines this one made was reached"
             print(
                 f"{none}\n  {machines[0].machine}: {machines[0].why}", file=sys.stderr, flush=True
@@ -2003,7 +2086,8 @@ class Watch:
     def hear(self, wait: float) -> None:
         """Wait at most this long for the node to tell of ends, dialling it where it's gone."""
         try:
-            self.node = self.node or Node(self.socket)
+            greeted = GREETED_WITHIN * self.ask.paces.dials
+            self.node = self.node or Node(self.socket, greeted)
             heard = self.node.ended_on(wait)
             if self.node.watched:
                 self.unwatched = None
@@ -2013,6 +2097,9 @@ class Watch:
         except OSError as why:
             if str(why) != self.unwatched:
                 self.unwatched = str(why)
+                # A node gone is dialled again and is no pain: every update restarts one.
+                if isinstance(why, UnansweredError | OtherWordsError):
+                    pains(self.ask, UNHEARD)
                 print(f"the node isn't watched: {why}", file=sys.stderr, flush=True)
             if self.node is not None:
                 self.node.close()
@@ -2027,8 +2114,12 @@ def watch(ask: Ask) -> NoReturn:
     if ask.node is None:
         fail(USAGE, "necromass-gather was asked wrongly", "watch takes --node, the node's socket")
     watching = Watch(ask, ask.node, time.monotonic())
-    while True:
-        watching.step()
+    try:
+        while True:
+            watching.step()
+    except StopsError:
+        pains(ask, ENDED_ITSELF)
+        raise
 
 
 class Asked(argparse.ArgumentParser):
@@ -2090,6 +2181,7 @@ def asked(arguments: list[str]) -> Ask:
     ask.add_argument("--by", type=a_who)
     ask.add_argument("--node", type=Path)
     ask.add_argument("--mycelium", default="mycelium")
+    ask.add_argument("--says-pain", nargs=2, default=())
     ask.add_argument("--format", choices=["text", "json"], default="text")
     ask.add_argument("--json", dest="format", action="store_const", const="json")
     ask.add_argument("--version", action="version", version=f"necromass-gather {VERSION}")
@@ -2132,6 +2224,7 @@ def asked(arguments: list[str]) -> Ask:
         within=read.gives_a_machine if read.command == "watch" else MACHINE_WITHIN,
         leaving=read.leaving,
         by=read.by,
+        pain=tuple(read.says_pain) if read.command == "watch" else (),
     )
 
 

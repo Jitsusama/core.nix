@@ -62,7 +62,7 @@ export function questWorkspace(
 	temps?: string,
 ): QuestWorkspace {
 	if (!isHyphaId(questId)) {
-		throw new Error(`"${questId}" is not a quest ID.`);
+		throw new Error(`"${questId}" is not a hypha ID.`);
 	}
 	const dir = join(root, questId);
 	return { dir, tmp: temps ? join(temps, questId) : join(dir, TMP) };

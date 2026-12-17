@@ -28,6 +28,8 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+pub mod asked_by;
+
 /// The most of a program's last output kept, in bytes, before it is
 /// read as lines.
 pub const TAIL_BYTES: usize = 8192;
@@ -358,6 +360,7 @@ fn cleaned(outcome: &mut Outcome) {
 pub fn forget(dir: &Path, id: &str) {
     // One never kept leaves nothing to take away.
     let _ = fs::remove_file(path(dir, id));
+    let _ = fs::remove_file(asked_by::path(dir, id));
     prune(dir, SystemTime::now());
 }
 
@@ -379,7 +382,8 @@ fn prune(dir: &Path, now: SystemTime) {
             .is_ok_and(|written| written < before);
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if old && (name.ends_with(".ended") || name.ends_with(".ended.part")) {
+        let kept = [".ended", ".ended.part", ".asker", ".asker.part"];
+        if old && kept.iter().any(|end| name.ends_with(end)) {
             // Another holder ending may take it away first.
             let _ = fs::remove_file(path);
         }

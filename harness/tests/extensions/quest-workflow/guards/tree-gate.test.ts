@@ -187,7 +187,7 @@ describe("the gate, with git asked off the loop", () => {
 			guard: "quest-plan-stage",
 			block: true,
 			reason:
-				"Quest workflow (plan draft): this edits already-tracked code. Move to build to implement, or keep planning notes in the plan, the quest's attachments/ or its scratch folder.",
+				"Hypha workflow (plan colonising): this edits already-tracked code. `fruit` to implement, or keep planning notes in the plan, the hypha's attachments/ or its scratch folder.",
 		});
 		expect(turned, "the loop turned while git answered").toBe(true);
 	});
@@ -209,7 +209,7 @@ describe("the gate, with git asked off the loop", () => {
 			guard: "quest-untracked-tree",
 			adopt: repoRoot,
 			block: true,
-			reason: `Quest workflow: this write lands in ${repoRoot}, a git tree this quest does not track yet. Register it so the quest accounts for it: run the quest tree-adopt action with cwd set to a path inside ${repoRoot}. You do not need to change your session's directory; the cwd parameter is the adoption target. Adopted trees are tracked and never auto-pruned. Do not unload the quest to bypass this.`,
+			reason: `Hypha workflow: this write lands in ${repoRoot}, a git tree this hypha does not track yet. Register it so the hypha accounts for it: run the hypha tool's tree-adopt with cwd set to a path inside ${repoRoot}. You do not need to change your session's directory; the cwd parameter is the adoption target. Adopted trees are tracked and never auto-pruned. Do not retract the hypha to bypass this.`,
 		});
 	});
 });

@@ -21,6 +21,9 @@ mod bears;
 mod crossed;
 pub mod mission;
 mod omni;
+pub mod words;
+
+pub use words::{HELD_AS, HELD_BEFORE_AS, JOINED_AS, RETURNING_AS, STARTED_BY_AS};
 
 pub use bears::{Bears, bears};
 pub use crossed::crossed;
@@ -495,12 +498,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         held_before: far
             .map(|_| held_before_as(&presence.body))
             .unwrap_or_default(),
-        // This machine's holders count the terminals joined to what
-        // they hold; a link writes what another machine's holder
-        // counts into its presence, beside the held id and only with
-        // one; one naming this machine, held by none, is counted by none.
+        // This machine's holders count the terminals joined to what they hold; a link writes what
+        // another machine's holder counts into its presence, beside the held id and only with one;
+        // one naming this machine, held by none, is counted by none.
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
+        uses: None,
         attach: None,
         host,
         conversation,
@@ -519,29 +522,6 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         },
     })
 }
-
-/// The field of a presence carried from another machine that a link writes
-/// the session's held id into, as that machine's holder keeps it.
-pub const HELD_AS: &str = "heldAs";
-
-/// The field of a presence carried from another machine that a link writes
-/// the session's starter into, as that machine's book of starts names it.
-pub const STARTED_BY_AS: &str = "startedByAs";
-
-/// The field of a presence carried from another machine that the link
-/// which sends it writes what the session's holder counts into: how many
-/// terminals are `joined` to it now and, while none is, its `unjoined_since`.
-pub const JOINED_AS: &str = "joinedAs";
-
-/// The field of a presence carried from another machine that a link
-/// writes the holds its session stood in before into, newest first,
-/// as that machine's node keeps them.
-pub const HELD_BEFORE_AS: &str = "heldBeforeAs";
-
-/// The field of a presence carried from another machine that a link
-/// writes what that machine's node says of its session's return
-/// after a boot into, without that node's own sentence.
-pub const RETURNING_AS: &str = "returningAs";
 
 /// The most holds a row says its session stood in before, and the
 /// most bytes of why its return stands as it does, as a session's

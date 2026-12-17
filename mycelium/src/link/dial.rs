@@ -19,7 +19,7 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::task::JoinHandle;
 
-pub use self::any::Way;
+pub use self::any::{Way, bulk};
 use crate::link::refused;
 use crate::rejoin;
 

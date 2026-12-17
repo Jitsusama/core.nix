@@ -561,7 +561,7 @@ describe("what a session says of rooms", () => {
 		const other = standing(join(here.home, "src", "other"));
 
 		expect(refusesRooms([cut], here, [cut, checkout, other])).toBe(
-			"its quest holds ~/src/app and 1 more, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/app and 1 more, which no room takes, and a carry takes its hypha's trees too",
 		);
 		expect(
 			refusesRooms([], here, [cut]),

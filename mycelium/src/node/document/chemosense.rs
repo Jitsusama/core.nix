@@ -1,13 +1,11 @@
 //! Which of this node's quests say an ask's words: a chemosense
 //! ([`crate::wire::Chemosense`]), answered of this machine's own
-//! records and of no other's. Joel, 7 December 2026: «a clean
-//! mechanism to grab these without having direct file access and
-//! instead some sort of distributed querying mechanism»; and 16
-//! November: «we need mycellium to be able to map this out so it is
-//! simple to find». So the node keeps a map, for each document it
-//! would send, of which words it says ([`words::keys`]) and none of
-//! its text, and an ask is answered from the map, with a passage cut
-//! from the few documents that say the most.
+//! records and of no other's. A cell that lacks context has no file
+//! of the quest that holds it, and a store sent whole to be searched
+//! is more than a network carries. So the node keeps a map, for each
+//! document it would send, of which words it says ([`words::keys`])
+//! and none of its text, and an ask is answered from the map, with a
+//! passage cut from the few documents that say the most.
 //!
 //! One judge, and no second: a document is matched, and a passage
 //! cut from it, only where an ask for it by name would be answered
@@ -155,25 +153,29 @@ impl Documents {
             .words
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (kept_home, pending) = map.look(&root, &records)?;
-        let mut said = map.read(&root, &records, asked);
+        let (kept_home, pending) = map.look((store, &root), &records)?;
+        let mut said = map.read((store, &root), &records, asked);
         said.kept_home = kept_home;
         said.unread += pending;
         Ok(said)
     }
 }
 
+/// The store opened and the path it was opened at, by which its
+/// node's realm is known ([`marked_home`]).
+type Root<'a> = (&'a Path, &'a fs::File);
+
 /// The folder of the quest `id` in `root` and whether it keeps its
 /// documents home, or none where the store holds no such quest now.
 /// A README that can't be read keeps them home.
-fn quest_in(root: &fs::File, id: &str) -> Result<Option<(fs::File, bool)>, Errno> {
+fn quest_in((store, root): Root<'_>, id: &str) -> Result<Option<(fs::File, bool)>, Errno> {
     let Some(folder) = folder_in(root, id)? else {
         return Ok(None);
     };
     let Some(readme) = file_in(&folder, "README.md")? else {
         return Ok(None);
     };
-    let home = marked_home(readme).unwrap_or(true);
+    let home = marked_home(store, readme).unwrap_or(true);
     Ok(Some((folder, home)))
 }
 
@@ -244,7 +246,7 @@ impl Map {
     /// and what the store holds no more is let go. How many quests
     /// keep their documents home, and how many documents wait to be
     /// read.
-    fn look(&mut self, root: &fs::File, records: &[Value]) -> Result<(u64, u64), Errno> {
+    fn look(&mut self, root: Root<'_>, records: &[Value]) -> Result<(u64, u64), Errno> {
         let (mut kept_home, mut pending, mut left) = (0, 0, READ_A_LOOK);
         let mut seen = BTreeSet::new();
         for record in records {
@@ -284,7 +286,7 @@ impl Map {
     /// What the map says of `asked`, with a passage cut from each of
     /// the quests whose documents say the most, read anew from the
     /// store in `root` as an ask for each by name would be.
-    fn read(&self, root: &fs::File, records: &[Value], asked: &Chemosense) -> OneSaid {
+    fn read(&self, root: Root<'_>, records: &[Value], asked: &Chemosense) -> OneSaid {
         let parts = asked.parts();
         let wanted: Vec<Vec<u32>> = (parts.iter())
             .map(|word| word.iter().map(|part| words::key(part)).collect())
@@ -375,9 +377,10 @@ impl Map {
     }
 }
 
-/// The title the hypha of the quest `id` says among `records`.
+/// The title the hypha of the quest `id` says among `records`, as a
+/// row says one: its first [`Row::TITLE`] characters on one line.
 fn title_of(records: &[Value], id: &str) -> Option<String> {
     let its = |record: &&Value| record["id"].as_str() == Some(id);
-    let record = records.iter().find(its)?;
-    record["title"].as_str().map(str::to_owned)
+    let title = records.iter().find(its)?["title"].as_str()?;
+    Some(words::on_one_line(title.chars().take(Row::TITLE)))
 }

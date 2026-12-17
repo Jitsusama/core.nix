@@ -59,11 +59,12 @@ const TOKEN = /^[\x21-\x7e]{1,8192}$/;
  * where the command can't be run, ends other than well, runs past
  * `wallMs`, or prints what no header could carry. It runs with no
  * terminal to ask on, in the person's home folder, and is stopped
- * with everything it started (`lib/core/exec/spawn.ts`). What it
- * started in a group of its own is not stopped, and where that
- * holds the command's output open its end never comes: the read
- * waits no longer than the wall and three seconds more, and has
- * no token.
+ * with everything it started (`lib/core/exec/spawn.ts`). The token
+ * is the command's at its own exit: what it started in a group of
+ * its own is not stopped, and may hold the command's output open
+ * long after, which keeps no read waiting. A read waits on a
+ * command no longer than the wall and three seconds more, and then
+ * has no token.
  */
 export async function minted(
 	command: readonly string[],
@@ -76,6 +77,7 @@ export async function minted(
 		...(signal === undefined ? {} : { signal }),
 		timeoutMs: wallMs,
 		maxOutputChars: MINT_MOST_CHARS,
+		endsAtExit: true,
 		cwd: homedir(),
 	});
 	let clock: NodeJS.Timeout | undefined;

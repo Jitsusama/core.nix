@@ -35,6 +35,7 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import type { PersonAsk } from "../../../lib/mesh/asks-ended.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
@@ -113,6 +114,8 @@ export interface OwnEnding {
 	readonly open: Remains["open"];
 	/** The cells live on its mission, nearest first, by address. */
 	readonly web: readonly string[];
+	/** What it asks the person now, which leaves their list as it ends. */
+	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
 	readonly dir: string;
 	now(): number;
@@ -174,6 +177,7 @@ function remainsOf(own: OwnEnding, params: OwnEndParams): Remains {
 		...(own.open === undefined ? {} : { open: own.open }),
 		learnt: params.learnt ?? [],
 		undone: params.undone ?? [],
+		...(own.asks === undefined ? {} : { asks: own.asks }),
 	};
 }
 
@@ -196,7 +200,7 @@ async function hisSay(
 		return { had: false };
 	}
 	let why =
-		"this quest's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
+		"this hypha's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
 	if (laid !== undefined) {
 		const state = own.row.state(Date.parse(laid), own.now());
 		if (state === "settled") return { had: true };
@@ -280,12 +284,12 @@ function keptStanding(
 /** Where a session's remains went, said in a sentence of its end. */
 function whereSaid(went: Exclude<Went, { waits: string }>): string {
 	const { kept, taker, silent = [] } = went;
-	if (kept === undefined) return "It is on no quest, so it left no remains.";
+	if (kept === undefined) return "It is on no hypha, so it left no remains.";
 	const id = `[${kept.id.slice(-8)}]`;
 	if (taker !== undefined) {
 		return `${taker} answered its remains ${id} and holds them.`;
 	}
-	const left = "its quest stands open with them in its Journey";
+	const left = "its hypha stands open with them in its Journey";
 	const why =
 		silent.length > 0
 			? `Its remains were put to ${named(silent)}, and none answered in two hours`
@@ -441,8 +445,8 @@ export async function ownEnd(
 		);
 		// Remains no cell took and no Journey holds would be nowhere.
 		if (!journaled && taker === undefined) {
-			carriedOn(own, "its quest's Journey could not be written");
-			return "Nothing ended: its quest's Journey could not be written and no cell holds its remains, so they would be nowhere.";
+			carriedOn(own, "its hypha's Journey could not be written");
+			return "Nothing ended: its hypha's Journey could not be written and no cell holds its remains, so they would be nowhere.";
 		}
 	}
 	dropRemains(own.dir, own.session);
@@ -599,6 +603,7 @@ export async function endingOf(
 		reading,
 		open: left?.open,
 		web,
+		asks: at.peer.asks,
 		dir: flowFolder(),
 		now: () => Date.now(),
 		messagesSince: (since) =>

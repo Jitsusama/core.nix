@@ -9,6 +9,8 @@ use super::*;
 use crate::record::arrangement::Mode;
 
 mod brought;
+mod declared;
+mod started;
 
 const TIDE: &str = "harbour/tide";
 const OARS: &str = "harbour/oars";
@@ -441,6 +443,18 @@ fn an_arrangements_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_k
         refused.contains("couldn't read its file of arrangements when it started"),
         "the refusal doesn't say the file wasn't read: {refused}"
     );
+    let logged = crate::lines::said_holding("no arrangement is held from it");
+    assert_eq!(logged.len(), 1, "the log doesn't say so once: {logged:?}");
+    let line = logged.first().map_or("", String::as_str);
+    let file = dir.path().join("arrangements.json");
+    assert!(
+        line.starts_with(&format!("{} can't be read (", file.display())),
+        "the log doesn't name the file and why it wasn't read: {line}"
+    );
+    assert!(
+        line.ends_with("no arrangement is kept until it is put right and the node starts again"),
+        "the log doesn't say what follows: {line}"
+    );
     assert!(
         all(&kept).is_empty(),
         "the node holds an arrangement no start of it would read"
@@ -449,10 +463,17 @@ fn an_arrangements_file_that_cant_be_opened_is_left_where_it_is_and_nothing_is_k
         dir.path().join("arrangements.json").is_dir(),
         "what stood there was moved"
     );
-    assert!(
-        !dir.path().join("arrangements.json.new").exists(),
-        "something was written"
+    let beside: Vec<_> = fs::read_dir(dir.path())
+        .expect("the folder lists")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(
+        beside,
+        ["arrangements.json"],
+        "something was written beside what stood there"
     );
+    let inside = fs::read_dir(&file).expect("what stood there lists").count();
+    assert_eq!(inside, 0, "something was written into what stood there");
 }
 
 #[test]
@@ -532,6 +553,36 @@ fn where_a_file_lists_more_than_1024_one_of_them_is_ended_all_the_same() {
                 .to_owned()
         ),
         "one more than the file listed is kept"
+    );
+}
+
+// The most a node keeps past 1024 is how many it held as it started,
+// never how many entries its file listed: two by one key are one
+// held, so a file of 1025 with two such holds 1024, and the next is
+// refused there.
+#[test]
+fn the_most_kept_follows_what_a_start_held_and_not_how_many_entries_its_file_listed() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let first = at("2026-12-01T00:00:00Z");
+    let now = at("2026-12-14T15:00:00Z");
+    let mut said: Vec<Arrangement> = (0..MOST)
+        .map(|nth| arranged(&format!("harbour/{nth}"), State::Stands, first))
+        .collect();
+    said.push(arranged("harbour/0", State::Stands, now));
+    let kept = holding(dir.path(), &said);
+    assert_eq!(
+        all(&kept).len(),
+        MOST,
+        "what 1025 entries, two by one key, hold"
+    );
+    assert_eq!(
+        kept.arranged_here(arranged(TIDE, State::Stands, now), now),
+        Err(
+            "1024 are kept and none of them is ended; end one this node keeps, then ask \
+             again"
+                .to_owned()
+        ),
+        "one more than the node held is kept, as many as its file listed"
     );
 }
 

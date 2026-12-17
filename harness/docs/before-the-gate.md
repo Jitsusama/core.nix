@@ -1,0 +1,138 @@
+# Who Has the Say Before the Gate
+
+What a writer owes, and to whom, before a head in this package goes
+to its merge gate. The rule in short:
+
+- No head asks this folder's owner for a yes.
+- A head on the fence, a guard, the secret scrub or where a token
+  may go waits on no yes, and its writer tells the risk desk at the
+  push. One that loosens the production cloud guard waits for the
+  desk's read.
+- A head that changes what happens to an ask of the person's asks
+  the cell that holds the say on an ask of the person's.
+- A sweep or shed that takes from disk what it kept asks the disk's
+  owner only where what it takes can't be put back.
+- A head that lets a post in the person's name go where it was
+  held, or makes a stop the person would notice, asks the person's
+  steward.
+- A head that only narrows asks nobody.
+
+The sections below say what each holder is sent, its terms and the
+reasons.
+
+## Why the Folder's Owner Has No Say
+
+Until 16 December 2026 every head here that touched the fence, a
+guard, a token's reach, a post in the person's name, a closing or a
+sweep waited on a yes from the cell that owns this folder. That made
+one session a hub for outcomes it didn't own. The say now sits with the cell that owns the outcome a
+head touches, and no head asks the folder's owner for a yes. The
+owner still answers, as any owner does, how the mesh, the machine's
+queue, park and reload, the pi host and the gate scripts work.
+
+Most heads touch none of the four kinds below and ask nobody. So
+does a head of any kind that only narrows: one that lets less
+through, takes less or reaches less than the code did before it.
+
+## The Fence, the Guards and Tokens
+
+A head that loosens the fence, opens a new road out of it, changes
+a guard or the secret scrub, or lets a token go more widely waits on
+no yes. The person's word is that machine security never blocks
+work, so the risk is recorded and the work goes on.
+
+- **At the push** the writer sends the risk desk the whole sha, what
+  the head opens and a count of where it bites.
+- **The desk reads it beside the gate,** records the risk as a row
+  and says its findings with a follow-up. Its read gates nothing: it
+  gives no yes, no or pass, and no head waits on it.
+
+One class is the exception: a head that loosens the production
+cloud guard goes to the gate only after the risk desk's read is
+said to its writer. The five terms that bound that wait are in
+[the note beside the guard's source](../lib/core/internal/guardian/README.md),
+where a writer changing the guard meets them.
+
+## An Ask of the Person's
+
+A head has this kind when it changes what happens to an ask of the
+person's: when a row rises, rings, is held, kept, returns or is
+taken back. That covers the rows `lib/guardian/wanted.ts` lays, kept
+wants, looks with choices, the row a seal holds for the person's
+word, and the rows of a session that has ended.
+
+- **Before the gate** the writer asks the cell that holds the say
+  on an ask of the person's, by question, with the whole sha, one
+  sentence of what changes at the person's side, and a count read
+  on the person's laptop of the rows it would change.
+- **The holder answers yes or no at that sha,** once it has read
+  the diff there itself, and names the written ruling the answer
+  rests on. A yes says its terms and is withdrawn when the head
+  moves; the writer names it as the head goes to the gate.
+- **The rulings are words of the person's,** or of the cell that
+  keeps what reaches the person. Five of them: absence alone never
+  ends an ask; no session rejects the person's row; nothing puts a
+  row back unless what it says changed; no bell rings for a row that
+  needs no word of the person's; and the person's answer ends an ask
+  everywhere and reaches a session. Where none covers a head, the
+  holder asks that cell and the head waits on its ruling.
+- **Not this holder's:** the design of when an ask rises, stays
+  and ends, the order such heads are laid in, and the hourly counts
+  of asks lost unanswered and of answers no session got, which stay
+  with the cell that holds an ask's life; the holder asks it where
+  a head touches them. Nor the code's soundness, the fence, the
+  guards, a token's reach, posts in the person's name and sweeps:
+  each goes to its own outcome's holder, or to nobody.
+
+## A Sweep or Shed
+
+A head has this kind when its rule takes from disk what the package
+kept before: trees, ledger rows, logs, state folders.
+
+- **Where what it takes can be put back** (a copy kept first, an
+  undo, a remote that holds it) the head waits on no yes. Its
+  landing line says the count it takes on a first run, where the
+  copy or undo lies and for how long, and goes to the disk's owner
+  beside its other readers.
+- **Where it cannot be put back** the writer asks the disk's owner
+  by question before the gate, with the whole sha, the count and
+  bytes of its first run, read on a real machine or a like item, and
+  what a second reader of the removing lines said. The yes is by
+  sha, given once the owner has read every changed line of the
+  removing path, and is withdrawn when the head moves.
+- **Either kind:** the first run lists before it takes, writes down
+  each thing before it goes, and fails toward keeping on any read
+  that fails. A thing kept for the person's say (work of the
+  person's own hand, unsaved edits, a folder kept by a ruling) is
+  never in its reach.
+- **Not the disk owner's:** whether a head moves the fence, a
+  secret or a grant is the risk desk's to be told, and a post or a
+  closing in the person's name is not a disk matter.
+
+## A Post in the Person's Name, or a Stop
+
+A head that lets a post in the person's name go where it was held
+before, or that makes a stop the person would notice, asks the
+person's steward by question before the gate. The steward holds
+that say by its standing role.
+
+## Finding a Holder
+
+Each holder is a cell, and a cell's address ends with it, so no
+address is written here. The four are named by what they own:
+
+- **The risk desk:** reads each head on the fence, the guards, the
+  secret scrub and where a token may go, and records its risk.
+- **The cell that holds the say on an ask of the person's:**
+  answers yes or no, at its sha, each head that changes when a row
+  of the person's rises, rings, is held, kept, returns or is taken
+  back. It builds none of them.
+- **The disk's owner:** accounts for what the machines keep on disk
+  and what takes it away.
+- **The person's steward:** keeps the person's work system and
+  speaks for it.
+
+`mesh_send` with `to` set to `need`, and `about` saying what the
+holder owns in a few words, finds the live cell and says its
+address. A question then goes to that address alone, since a
+question starts a turn in every cell it names.

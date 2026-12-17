@@ -25,7 +25,7 @@ import { atomicWriteFile, withQuestLock } from "../io.ts";
  * no quest's, so no lock is made in it for another account to see. One
  * made and removed there would move the stamp the root is judged by.
  */
-const THE_ROOT = "not a quest's";
+const THE_ROOT = "not a hypha's";
 
 /**
  * A field a mutation can change, journal and reverse. Widened past
@@ -150,6 +150,32 @@ export function ownNewestStructuralOp(
 	for (let at = entries.length - 1; at >= 0; at--) {
 		const entry = entries[at];
 		if (entry?.session === session && entry.entry) return entry;
+	}
+	return undefined;
+}
+
+/**
+ * The session this machine's journal says put the quest `id` in the
+ * `status` it has: that of the newest entry that changed its status,
+ * where the change is to that one. None where no entry changed it, as
+ * a seal made on another machine leaves none here; where its newest
+ * change is to another status, so the one it has was written past the
+ * journal; or where the entry names no session.
+ */
+export function sessionThatSet(
+	questsRoot: string,
+	id: string,
+	status: string,
+): string | undefined {
+	const entries = readEntries(questsRoot);
+	for (let at = entries.length - 1; at >= 0; at--) {
+		const entry = entries[at];
+		// A line that parses but is no entry holds no changes to read.
+		if (!Array.isArray(entry?.changes)) continue;
+		const change = entry.changes.find(
+			(one) => one.id === id && one.field === "status",
+		);
+		if (change) return change.new === status ? entry.session : undefined;
 	}
 	return undefined;
 }

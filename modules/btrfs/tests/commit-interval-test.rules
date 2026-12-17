@@ -1,0 +1,111 @@
+// The cases of commit-interval.rules, run by duktape, polkit's own engine,
+// after modules/slices/agents-ask-polkit.rules, which stands in for
+// polkitd, polkit's init.js and the example laptop's 10-nixos.rules as
+// polkitd reads it (modules/btrfs/checks.nix). Each is asked from a
+// terminal of the account's and from a pi session, since the trials are
+// run by an agent and the slices' rules refuse an agent what nothing
+// grants. They run inside a function, so no name here takes the place of
+// one a rule keeps for itself, as memory-tune.rules keeps its list.
+(function () {
+  var account = "/user.slice/user-1000.slice/user@1000.service/";
+  var where = {
+    terminal: account + "jobs.slice/jobs-awaited.slice/awaited-40-5.scope",
+    session: account + "agents.slice/mycelium-pi-3f2a.scope",
+  };
+  var pids = { terminal: 10, session: 11 };
+  for (var place in where) {
+    processes[pids[place]] = where[place];
+    commands[pids[place]] = "/run/current-system/sw/bin/systemctl start a-unit";
+  }
+
+  function asker(from, groups) {
+    var subject = new Subject();
+    subject.pid = pids[from];
+    subject.user = "someone";
+    subject.groups = groups;
+    subject.seat = "seat0";
+    subject.session = "2";
+    subject.local = true;
+    subject.active = true;
+    return subject;
+  }
+
+  function asking(verb, unit) {
+    var action = new Action();
+    action.id = "org.freedesktop.systemd1.manage-units";
+    action._detail_verb = verb;
+    action._detail_unit = unit;
+    return action;
+  }
+
+  var failed = 0;
+  // A rule that throws is a case failing, said as one, not the run stopping.
+  function expect(what, action, subject, said) {
+    var answer;
+    try {
+      answer = polkit._runRules(action, subject);
+    } catch (thrown) {
+      answer = "a throw (" + thrown + ")";
+    }
+    if (answer !== said) {
+      failed += 1;
+      print("FAIL " + what + ": " + answer + ", not " + said);
+    }
+  }
+
+  var intervals = ["30", "60", "120", "300"];
+  // An interval not listed, one a listed one begins or ends, none, and a
+  // unit that only holds the name.
+  var unlisted = [
+    "btrfs-commit@45.service",
+    "btrfs-commit@3000.service",
+    "btrfs-commit@1200.service",
+    "btrfs-commit@0.service",
+    "btrfs-commit@.service",
+    "btrfs-commit@120.service.service",
+    "xbtrfs-commit@120.service",
+    "btrfs-commit@120Xservice",
+  ];
+  // Nothing else of the unit: it can't be stopped, masked or changed.
+  var otherVerbs = ["stop", "disable-unit-files", "set-property", "restarted"];
+  var two = "btrfs-commit@120.service";
+
+  function casesFrom(from, start, kept) {
+    var said = " from a " + from;
+    var administrator = asker(from, ["users", "wheel"]);
+    for (var i = 0; i < intervals.length; i += 1) {
+      var unit = "btrfs-commit@" + intervals[i] + ".service";
+      expect("starting " + unit + said, asking("start", unit), administrator, "yes");
+      expect("restarting " + unit + said, asking("restart", unit), administrator, "yes");
+    }
+    for (var u = 0; u < unlisted.length; u += 1) {
+      expect("starting " + unlisted[u] + said, asking("start", unlisted[u]), administrator, start);
+    }
+    for (var v = 0; v < otherVerbs.length; v += 1) {
+      expect(
+        otherVerbs[v] + " of " + two + said,
+        asking(otherVerbs[v], two),
+        administrator,
+        kept
+      );
+    }
+    expect(
+      "an account outside wheel starting " + two + said,
+      asking("start", two),
+      asker(from, ["users"]),
+      start
+    );
+  }
+
+  // What the rule doesn't grant keeps the answer it had: polkit's own for a
+  // terminal, which asks for a password, and for an agent the slices'
+  // rules', which put a start to the person at the screen, for a password,
+  // and refuse the rest.
+  casesFrom("terminal", null, null);
+  casesFrom("session", "auth_admin", "no");
+
+  if (failed > 0) {
+    throw new Error(failed + " cases failed");
+  }
+  print("every case held");
+})();

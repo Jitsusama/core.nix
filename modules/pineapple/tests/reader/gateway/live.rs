@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use super::cut::{a_gap, nothing, result, stop};
 use super::{
-    OWN, PATIENCE, an_alert_waits, decisions_in, each, gateway, home, journal, kept_stops, reading,
-    said, serving, sign_in, stand_in, tools, until_a_line, until_decided_in,
+    OWN, PATIENCE, an_alert_waits, decisions_in, each, gateway, home, journal, kept_stops, quoted,
+    reading, said, serving, sign_in, stand_in, tools, until_a_line, until_decided_in,
 };
 use crate::live::torn_first;
 
@@ -140,7 +140,9 @@ fn a_reader_over_a_gateway_live_stops_agents_and_tells_joel_alone() {
 
 /// The fake gateway's answer, but with its search also finding the alert
 /// the reader sent Joel, in his own messages to himself, as the gateway's
-/// search does once Slack has indexed it.
+/// search does once Slack has indexed it, each worded as the gateway
+/// words a message, behind a quote: read as given, the alert would open
+/// with the quote's mark and pass for no alert of the reader's.
 fn echoing(tool: &str, asked: &Value, now: u64) -> String {
     if tool != "slack_search_public_and_private" {
         return said(tool, now);
@@ -149,8 +151,8 @@ fn echoing(tool: &str, asked: &Value, now: u64) -> String {
         Said: \"pineapple override\"\n\
         Where: https://example.slack.com/archives/C1/p1";
     let found = [
-        (now - 30, crate::JOEL, alert.to_owned()),
-        (now - 60, "U0OTHER001", stop()),
+        (now - 30, crate::JOEL, quoted(alert)),
+        (now - 60, "U0OTHER001", quoted(&stop())),
     ];
     let limit = asked["limit"]
         .as_u64()

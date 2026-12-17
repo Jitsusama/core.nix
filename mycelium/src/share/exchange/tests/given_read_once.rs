@@ -40,6 +40,16 @@ fn marked(skiff: &Machine, machine: &str, id: &str, word: &[u8]) -> PathBuf {
     folder.join(id)
 }
 
+/// The machines given [`QUEST`] to write or as a session, in the
+/// order of their names: the gifts' folder listed, and each
+/// machine's mark of the quest asked of.
+fn writers(skiff: &Machine) -> Vec<String> {
+    let places = &skiff.places;
+    let writes =
+        |name: &String| places.given_to_write(name, QUEST) || places.given_a_session(name, QUEST);
+    places.given_machines().into_iter().filter(writes).collect()
+}
+
 /// The one quest, as the names of a machine's marks.
 fn the_one() -> BTreeSet<String> {
     BTreeSet::from([QUEST.to_owned()])
@@ -143,8 +153,7 @@ fn a_hundred_asks_who_writes_a_quest_list_the_gifts_once_and_open_each_mark_once
     settled();
     let (opened, listed) = read();
     for _ in 0..100 {
-        let writers = skiff.places.writers_of(QUEST, "");
-        assert_eq!(writers, ["gull", "tern"], "the two that write it");
+        assert_eq!(writers(&skiff), ["gull", "tern"], "the two that write it");
     }
     assert_eq!(LISTED.get() - listed, 1, "the gifts are listed once");
     assert_eq!(OPENED.get() - opened, 3, "and each mark opened once");
@@ -157,11 +166,11 @@ fn a_machine_first_given_a_quest_is_named_at_the_next_ask_with_one_listing_more(
     aged(&skiff.places.state.join("given"));
     settled();
     let tern = vec!["tern".to_owned()];
-    let one = thrice(|| skiff.places.writers_of(QUEST, ""), &tern);
+    let one = thrice(|| writers(&skiff), &tern);
     assert_eq!(one.1, 1, "the gifts are listed once while they stand");
     marked(&skiff, "gull", QUEST, WRITES);
     let two = vec!["gull".to_owned(), "tern".to_owned()];
-    let both = thrice(|| skiff.places.writers_of(QUEST, ""), &two);
+    let both = thrice(|| writers(&skiff), &two);
     assert_eq!(both.1, 1, "and once more as a machine is first given");
 }
 
@@ -218,6 +227,27 @@ fn two_states_keep_their_gifts_apart() {
     let ours = thrice(|| skiff.places.given_to_write("tern", QUEST), &true);
     let theirs = thrice(|| heron.places.given_to_write("tern", QUEST), &false);
     assert_eq!((ours.0, theirs.0), (1, 1), "each opens its own mark once");
+}
+
+// A mark is opened as any file is, so a pipe laid in its place holds
+// its reader until a writer comes, and reads as what that one wrote.
+#[test]
+fn a_mark_that_is_a_pipe_reads_as_what_is_written_into_it() {
+    let skiff = Machine::new("skiff");
+    let folder = marks_of(&skiff, "tern");
+    fs::create_dir_all(&folder).expect("its folder of marks");
+    let pipe = folder.join(QUEST);
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.expect("mkfifo runs").success(), "the pipe is laid");
+    // A pipe opens to be written only once it is open to be read, so
+    // this writes once the ask below has opened the mark.
+    let wrote = std::thread::spawn(move || fs::write(pipe, WRITES));
+    assert!(
+        skiff.places.given_to_write("tern", QUEST),
+        "the ask waits for the pipe's writer and reads what it wrote"
+    );
+    let wrote = wrote.join().expect("the writer ended");
+    assert!(wrote.is_ok(), "which wrote into the pipe: {wrote:?}");
 }
 
 // As many folders of marks as are kept at the most, and one more.

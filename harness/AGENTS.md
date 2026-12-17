@@ -34,8 +34,8 @@ a rule covers.
 - `scripts/`: programs run by hand, by `pnpm`, by a user
   service or by the machine: the load check, the sensors, the
   launcher's restore file, `pi-carry`, which mycelium runs to
-  carry a quest to another machine, `pi-room-ask`, which it
-  runs to file a secret ask a session on another machine sent,
+  carry a quest to another machine, `pi-machine-ask`, which it
+  runs to file a secret ask another machine's session sent,
   `pi-recall`, which it runs to answer what sessions on its
   machine wrote,
   `pi-record`, which says a session's record as data, a line
@@ -222,6 +222,13 @@ core's `tests/repository/stands-alone-waiting/`, and fails on a file
 that says more or fewer, so a change that takes such a line out
 lowers the file's row there.
 
+## Who Has the Say Before the Gate
+
+No head here asks this folder's owner for a yes. One on the fence,
+a guard, a token's reach, an ask of the person's, a disk sweep or
+a post in the person's name tells or asks its holder first:
+[`docs/before-the-gate.md`](./docs/before-the-gate.md).
+
 ## Bindings
 
 How this repository holds the `repo-quality-standard` skill's
@@ -311,8 +318,7 @@ rules, and where it doesn't yet.
 - **After pi upgrades, restart rather than reload.** Subagents are
   pinned to the install the session started from.
 - **A test that spawns node from node goes in the `process`
-  lane** listed in `vitest.config.ts`, which runs one file at a
-  time; keep its budget small enough that a starved run says so
+  lane**; keep its budget small enough that a starved run says so
   in seconds.
 
 ## What Not to Do
@@ -332,8 +338,7 @@ rules, and where it doesn't yet.
   `package.json`'s `dependencies`, not in extension-local
   package.json files. Library code lives in `lib/` and
   resolves dependencies from the root `node_modules`.
-- Do not create `.md` files directly in the `skills/` root
-  (other than inside subdirectories).
+- Do not create `.md` files directly in the `skills/` root.
 - Do not introduce class hierarchies for guardians or
   workflows. Use interfaces and composition.
 - Do not merge PR and issue guardians into a shared factory.
@@ -342,8 +347,3 @@ rules, and where it doesn't yet.
   contracts differ (quest-workflow intercepts writes,
   job-workflow hosts work that outlives its tool). File naming
   convention is the right level of shared structure.
-- Do not mutate `event.input.command` outside of the
-  guardian registration helper or interceptor extensions.
-  Those are the two sanctioned mutation sites.
-- Do not leave empty `catch {}` blocks without a comment
-  explaining why the error is safe to ignore.

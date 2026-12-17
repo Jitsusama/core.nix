@@ -5,7 +5,9 @@
  * A carry takes the README of each quest above the one it carries
  * (above.ts), and the chain stops at one that may not go: kept home,
  * longer than a carry takes, naming another quest, naming what is
- * above it by no quest's id, or not on this machine. Until this said
+ * above it by no quest's id, not on this machine, or, leaving a
+ * machine nothing made, not naming its node's realm as its own
+ * (above-realm.ts). Until this said
  * so, such a quest was left out in silence: the session arrived, read
  * no word of that lead's standing rules, and nothing had told it that
  * any were missing.
@@ -28,14 +30,24 @@ import {
 	type AboveLeft,
 	aboveGatheredHere,
 } from "./above.ts";
+import { aboveStaysHere } from "./above-realm.ts";
 
 /**
  * What a carry of `quest` takes and leaves of the quests above it, as
  * this machine's quests hold them, or as an earlier carry brought
- * them here.
+ * them here: each held to the realm of this machine's node where
+ * `env` shows the machine to be one nothing made.
  */
-export function aboveOnThisMachine(quest: string): AboveGathered {
-	return aboveGatheredHere(questsDir(), questWorkspacesRoot(), quest);
+export function aboveOnThisMachine(
+	quest: string,
+	env: NodeJS.ProcessEnv = process.env,
+): AboveGathered {
+	return aboveGatheredHere(
+		questsDir(),
+		questWorkspacesRoot(),
+		quest,
+		aboveStaysHere(env),
+	);
 }
 
 /**
@@ -50,9 +62,9 @@ export function saidOfAboveLeft(
 	const there = oneLine(to);
 	const one = left.length === 1;
 	return [
-		`A carry to ${there} takes the README of each quest above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of ${count(left.length, "quest")}, and reads no further up from ${one ? "it" : "them"}:`,
+		`A carry to ${there} takes the README of each hypha above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of ${count(left.length, "hypha", "hyphae")}, and reads no further up from ${one ? "it" : "them"}:`,
 		...left.map((each) => `- ${oneLine(each.quest)}: ${oneLine(each.why)}`),
-		`Where ${there} holds a README of its own for ${one ? "it" : "one of them"}, that one is read there. Where it holds none, this session is told nothing there of that quest's standing rules or of any quest above it: ask its lead there for what it needs of them.`,
+		`Where ${there} holds a README of its own for ${one ? "it" : "one of them"}, that one is read there. Where it holds none, this session is told nothing there of that hypha's standing rules or of any hypha above it: ask its lead there for what it needs of them.`,
 	].join("\n");
 }
 

@@ -11,5 +11,10 @@ The parts of `../mesh.rs` kept apart from it:
 - `mission.rs`: what a presence may say as its `mission`, why its
   session exists and what ends it, judged into the one shape a record
   holds or none, and the way one that is not kept failed, in words.
+- `words.rs`: the words of a presence a session is made of, named
+  once: those `Said` reads, asked of the struct itself, and those
+  read by hand, what a link writes into a far session's presence
+  among them. A node asks them here to tell a presence that moved
+  what it judges by from one that moved a word for a viewer.
 - `omni.rs`: what a worker's message may say as its `omni`, and the
   bounds a node holds one to.

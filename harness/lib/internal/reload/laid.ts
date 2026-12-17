@@ -34,6 +34,7 @@ import { isGone } from "../files/errno.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { sitsInRemoved } from "../session/remade-folder.ts";
 import { socketName } from "../socket-name.ts";
+import type { LauncherWord, ReadFrom } from "./launcher-says.ts";
 
 /** The link a room's node lays its harness under, read as a session starts. */
 export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
@@ -47,6 +48,37 @@ export const LAID_HARNESS = "/nix/var/nix/profiles/node-harness";
 export const KEEPS_SESSIONS_ENV = "PI_ROOM_KEEPS_SESSIONS";
 
 /**
+ * Why a session stays where its launcher did not say so: what it is
+ * told is what was said as it began, since a launcher laid since may
+ * say it and this process still began without the word.
+ */
+export const LAUNCHER_UNSAID =
+	"this machine's launcher did not say, as this session began, that it keeps a conversation across a start";
+
+/**
+ * That it keeps a conversation across a start, as a launcher says it:
+ * in the file its machine lays, read as a session judges, and in the
+ * variable above only where no file is laid (launcher-says.ts).
+ */
+export const KEEPS_SESSIONS: LauncherWord = {
+	laid: "keeps-sessions",
+	began: KEEPS_SESSIONS_ENV,
+};
+
+/**
+ * Why a session stays where nothing says its launcher keeps a
+ * conversation across a start, by where its words were read `from`.
+ * Only one that read no file is told of how it began: where a file
+ * is laid, a launcher that says so later is read at the next look.
+ */
+export function keepsUnsaid(from: ReadFrom): string {
+	if (from === "began") return LAUNCHER_UNSAID;
+	return from === "file"
+		? "this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start"
+		: "the file this machine's launcher lays can't be read, which leaves unsaid that it keeps a conversation across a start";
+}
+
+/**
  * The variable a room's launcher sets to `1` where it begins a start
  * made again in the folder a carried session arrived in: it asks
  * `pi-carry begins` which folder the record of the id it is given
@@ -55,6 +87,12 @@ export const KEEPS_SESSIONS_ENV = "PI_ROOM_KEEPS_SESSIONS";
  * alone, so a carried seat that doesn't read it never asks.
  */
 export const BEGINS_CARRIED_ENV = "PI_ROOM_BEGINS_CARRIED";
+
+/** That, as a launcher says it in the file its machine lays too. */
+export const BEGINS_CARRIED: LauncherWord = {
+	laid: "begins-carried",
+	began: BEGINS_CARRIED_ENV,
+};
 
 /** What a seat on such a room puts the launcher's question with. */
 export interface BeginsCarried {
@@ -451,6 +489,63 @@ export function askHereMark(
 }
 
 /**
+ * What the node answered an ask for the record of the hold a process
+ * runs in: the command it starts with and, where the node says one,
+ * the session it holds as that hold's own (`own_session`). A node
+ * from before that word says none, as does one that holds none so.
+ */
+export type HeldAnswer =
+	| {
+			readonly ok: true;
+			readonly command: readonly string[];
+			readonly ownSession?: string;
+	  }
+	| { readonly ok: false; readonly why: string };
+
+/**
+ * Ask the node at `socket` for the record its holder keeps of the hold
+ * this process runs in (`HeldOwn`), which it answers to any process in
+ * that hold and writes nothing for. Answers the command that hold
+ * starts with, as the record says it, with the hold's own session
+ * where the node says it, or why none was read.
+ */
+export function askHeld(
+	socket: string,
+	withinMs: number = ANSWERS_WITHIN_MS,
+): Promise<HeldAnswer> {
+	return said<HeldAnswer>(socket, { HeldOwn: {} }, withinMs, (line) => {
+		const unread: HeldAnswer = {
+			ok: false,
+			why: "its node answered what doesn't read",
+		};
+		let heard: unknown;
+		try {
+			heard = JSON.parse(line);
+		} catch {
+			return unread;
+		}
+		const record = field(field(heard, "Ok"), "HeldOwn");
+		const command = field(record, "command");
+		if (
+			Array.isArray(command) &&
+			command.every((word) => typeof word === "string")
+		) {
+			const own = field(record, "own_session");
+			return typeof own === "string"
+				? { ok: true, command, ownSession: own }
+				: { ok: true, command };
+		}
+		const why = field(heard, "Err");
+		return typeof why === "string" ? { ok: false, why: oneLine(why) } : unread;
+	});
+}
+
+/** A node's refusal as one line, no longer than is kept. */
+function oneLine(why: string): string {
+	return why.replace(/\s+/g, " ").trim().slice(0, MOST_WHY);
+}
+
+/**
  * One ask on a connection of its own, its only line, answered in one:
  * the hold's id under `{"Ok": {<ok>: {"held": id}}}`, an ending as
  * `{"Ok": "Ending"}` with no id, or why not.
@@ -535,7 +630,7 @@ function answered(
 		ok: false,
 		why:
 			typeof why === "string"
-				? why.replace(/\s+/g, " ").trim().slice(0, MOST_WHY)
+				? oneLine(why)
 				: "its node answered what doesn't read",
 	};
 }

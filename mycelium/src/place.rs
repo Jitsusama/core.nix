@@ -15,6 +15,7 @@ mod records;
 mod unplaced;
 
 pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
+pub(crate) use records::recorded_realm;
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,
@@ -280,11 +281,10 @@ pub fn reached() -> PathBuf {
 /// folder `TMPDIR` names, as a fenced command's does. A login that
 /// names neither is told so before anything is served or looked for
 /// here ([`unplaced`]), since the folder left is one every account of
-/// the machine shares.
+/// the machine shares; a command it lets by, for the socket it names,
+/// has that socket's folder.
 pub fn runtime() -> PathBuf {
-    login_runtime()
-        .unwrap_or_else(env::temp_dir)
-        .join("mycelium")
+    login_runtime().map_or_else(unplaced::left, |dir| dir.join("mycelium"))
 }
 
 /// Mycelium's own folder on this machine: the realm it belongs to, and the

@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 pub(in crate::link) mod built;
+pub(in crate::link) mod going;
 pub(in crate::link) mod held_once;
 pub(in crate::link) mod interest;
 pub(in crate::link) mod left_out;
