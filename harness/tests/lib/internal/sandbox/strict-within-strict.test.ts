@@ -60,13 +60,22 @@ function handed(name: string): NodeJS.ProcessEnv {
 	return { TMPDIR: temporary, [STRICT_TMPDIR]: temporary };
 }
 
-/** The text a strict command of a pi started with `env` runs as. */
-function wrapped(env: NodeJS.ProcessEnv): string {
+/** What a home whose config reads says where its rows refuse the run. */
+const READ_AND_REFUSED: MachineHidden = {
+	refused: "a row of this machine lies above a place the fence lays",
+	read: [],
+};
+
+/**
+ * The text a strict command of a pi started with `env` runs as, where
+ * the machine says `rows` of what it hides.
+ */
+function wrapped(env: NodeJS.ProcessEnv, rows: MachineHidden = UNREAD): string {
 	const place = {
 		cwd: work,
 		env: { PATH: "/bin", MYCELIUM_WORKER_SOCKET: WORKER, ...env },
 	};
-	const wrap = wrapFor(STRICT, place, home, () => UNREAD);
+	const wrap = wrapFor(STRICT, place, home, () => rows);
 	if (!wrap) throw new Error("no wrap for a strict sandbox");
 	return wrap("true");
 }
@@ -121,6 +130,13 @@ describe("a strict command of a pi inside a strict run", () => {
 
 		expect(text).not.toContain("/run/mycelium");
 		expect(text).not.toContain("MYCELIUM_WORKER_SOCKET");
+	});
+
+	it("is judged by the machine's rows where it can read them, so their refusal holds", () => {
+		const text = wrapped(handed("s-1"), READ_AND_REFUSED);
+
+		expect(text).toContain(READ_AND_REFUSED.refused);
+		expect(text).not.toContain("'/bin/landrun'");
 	});
 
 	it("is refused outside one, where rows that can't be read may hide its folder", () => {

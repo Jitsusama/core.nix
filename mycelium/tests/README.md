@@ -734,6 +734,15 @@ reader.
   under that, the line to type alone and whole; the line that says
   it is asking giving way to what came of it, every word kept in its
   order, and the ending the same
+- `sprouted_fenced.rs`: `mycelium sprout --fence strict`, which asks
+  a worker's node for a lane declared strict whatever fence its
+  asker's session runs in. Said to a worker socket as its asker said
+  it, below its hold and on a machine beside, and only then; refused
+  by the command at the node's own socket, which takes no fence for
+  a sprout; refused for any fence but the strict one, the node
+  asked nothing either time; of a node from before the word, asked
+  once and nothing in its stead; and listed by the help asked at
+  length alone
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below

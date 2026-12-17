@@ -38,7 +38,7 @@ always has: in `$XDG_RUNTIME_DIR`, or on macOS the temporary folder.
 It speaks as niri's does: a client writes one request as a JSON line and
 reads one reply, `{"Ok": ...}` or `{"Err": "why"}`. A word an ask or an
 answer keeps as it was said, as a steer, a line a receptor found and a
-quest's record are, makes it no ask or answer where the word is or holds
+hypha's record are, makes it no ask or answer where the word is or holds
 an object keyed by `$serde_json::private::RawValue`, the name one library
 keeps for a word's own text, or where its lists and objects lie more than
 64 deep one inside another: a record passes such a word on to no reader,

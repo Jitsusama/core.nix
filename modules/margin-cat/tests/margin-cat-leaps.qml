@@ -171,10 +171,21 @@ QtObject {
                 Math.max(...bears.steps.filter(step => step.rest)
                     .map(step => Math.round(step.ms / Trots.TICK)))],
             [true, ["Veering", "About", "Veering"], 6]);
-        expect("with a letter in his jaws he sits holding it, and it never moves as he does",
-            [told(turned.slice(calm)).slice(0, 4), turned.slice(calm).every(on =>
-                on.held.x === turned[calm].held.x && on.held.y === turned[calm].held.y)],
-            [["Wag", "B", "SittingDown", "Sat"], true]);
+        // Where the letter is in his square: its top edge's row and the
+        // column it ends at, as glyphs.nix says of each drawing's jaws.
+        const jaws = (all, pose) => {
+            const on = all.find(one => one.pose === pose);
+            return [21 + on.held.y + on.up, 23 - on.faces * (on.held.x - on.x)];
+        };
+        const away = frames(shown(packed("over", 300, { side: 1, waited: true }), "under", 240,
+            { waits: true, faces: 1 }));
+        const drawn = ["B", "SittingDown", "Sat", "SatWag"];
+        expect("with a letter in his jaws he sits holding it, the letter in his jaws in each "
+            + "drawing: a row lower and two pixels on, sat, whichever way he's turned",
+            [told(turned.slice(calm)).slice(0, 4), drawn.map(pose => jaws(turned, pose)),
+                drawn.map(pose => jaws(away, pose))],
+            [["Wag", "B", "SittingDown", "Sat"], [[18, 10], [20, 9], [19, 8], [19, 8]],
+                [[18, 10], [20, 9], [19, 8], [19, 8]]]);
     }
 
     // Down and up a stack: the hop back off the end.

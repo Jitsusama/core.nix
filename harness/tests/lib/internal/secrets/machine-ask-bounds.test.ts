@@ -23,13 +23,13 @@ import { withFileLock } from "../../../../lib/core/internal/file-lock.ts";
 import { NEVER_THROUGH } from "../../../../lib/internal/fence/fence.ts";
 import {
 	type Filing,
-	fileRoomAsk,
+	fileMachineAsk,
 	NO_UNKEPT,
-} from "../../../../lib/internal/secrets/room-ask.ts";
+} from "../../../../lib/internal/secrets/machine-ask.ts";
 import {
 	keepNo,
 	NO_STANDS_MS,
-} from "../../../../lib/internal/secrets/room-ask-bounds.ts";
+} from "../../../../lib/internal/secrets/machine-ask-bounds.ts";
 import { LONGEST_MINUTES } from "../../../../lib/internal/secrets/secret-ask.ts";
 import { quietFor, until } from "../../../support/until.ts";
 
@@ -48,7 +48,7 @@ const asks = (): string => join(runtime, "secret-asks");
 const kept = (): string => join(runtime, "secret-asks-from");
 
 beforeEach(() => {
-	runtime = mkdtempSync(join(tmpdir(), "room-ask-bounds-"));
+	runtime = mkdtempSync(join(tmpdir(), "machine-ask-bounds-"));
 	clock = 1_800_000_000_000;
 	// A daemon that answers asks is known by its socket being there.
 	mkdirSync(join(runtime, "daemons"));
@@ -75,7 +75,7 @@ function body(over: Record<string, unknown> = {}): string {
 /** Where an ask is filed in these cases, with `over` laid on it. */
 function filing(over: Partial<Filing> = {}): Filing {
 	return {
-		machine: "room-8",
+		machine: "kestrel",
 		session: "ABC123",
 		runtimeDir: runtime,
 		signal: new AbortController().signal,
@@ -119,8 +119,8 @@ async function refusedByJoel(
 	sent = body(),
 	over: Partial<Filing> = {},
 ): Promise<void> {
-	const ended = fileRoomAsk(sent, filing(over));
-	await answer(over.machine ?? "room-8", {
+	const ended = fileMachineAsk(sent, filing(over));
+	await answer(over.machine ?? "kestrel", {
 		state: "refused",
 		why: "refused by Joel",
 	});
@@ -129,17 +129,17 @@ async function refusedByJoel(
 
 describe("one ask waiting for a machine at a time", () => {
 	it("refuses a machine's second ask while its first waits, and Joel sees one line", async () => {
-		const first = fileRoomAsk(body(), filing());
+		const first = fileMachineAsk(body(), filing());
 		await until("the first is filed", () => filed().length === 1);
 
-		const second = await fileRoomAsk(
+		const second = await fileMachineAsk(
 			body({ item: "op://Work/Other/token" }),
 			filing({ session: "XYZ789" }),
 		);
 
 		expect(second).toEqual({ state: "refused", why: ONE_WAITS });
 		expect(filed(), "one line waits on Joel").toHaveLength(1);
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 		await first;
 	});
 
@@ -148,13 +148,13 @@ describe("one ask waiting for a machine at a time", () => {
 	// case's, which fails with it removed (the round on #2730, G).
 	it("files one of two a machine sends in the same moment", async () => {
 		const both = [
-			fileRoomAsk(body(), filing()),
-			fileRoomAsk(body({ item: "op://Work/Other/token" }), filing()),
+			fileMachineAsk(body(), filing()),
+			fileMachineAsk(body({ item: "op://Work/Other/token" }), filing()),
 		];
 		// The one refused ends first, the other waiting on Joel; answered
 		// before both were judged, the first would no longer be waiting.
 		await Promise.race(both);
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 
 		const ended = await Promise.all(both);
 
@@ -171,9 +171,9 @@ describe("one ask waiting for a machine at a time", () => {
 	}, async () => {
 		mkdirSync(kept());
 		// Held by a process that lives: this one's parent.
-		writeFileSync(join(kept(), "room-8.lock"), String(process.ppid));
+		writeFileSync(join(kept(), "kestrel.lock"), String(process.ppid));
 
-		const ended = await fileRoomAsk(body(), filing());
+		const ended = await fileMachineAsk(body(), filing());
 
 		expect(ended).toEqual({
 			state: "refused",
@@ -183,35 +183,35 @@ describe("one ask waiting for a machine at a time", () => {
 	});
 
 	it("takes a machine's name in other capitals for the same machine", async () => {
-		const first = fileRoomAsk(body(), filing({ machine: "Room-8" }));
+		const first = fileMachineAsk(body(), filing({ machine: "Kestrel" }));
 		await until("the first is filed", () => filed().length === 1);
 
-		const second = await fileRoomAsk(body(), filing({ machine: "room-8" }));
+		const second = await fileMachineAsk(body(), filing({ machine: "kestrel" }));
 
 		expect(second).toEqual({ state: "refused", why: ONE_WAITS });
-		await answer("Room-8", { state: "ran", exit: 0, why: "" });
+		await answer("Kestrel", { state: "ran", exit: 0, why: "" });
 		await first;
 	});
 
 	it("lets another machine ask while the first's waits", async () => {
-		const first = fileRoomAsk(body(), filing());
+		const first = fileMachineAsk(body(), filing());
 		await until("the first is filed", () => filed().length === 1);
 
-		const other = fileRoomAsk(body(), filing({ machine: "room-9" }));
-		await answer("room-9", { state: "ran", exit: 0, why: "" });
+		const other = fileMachineAsk(body(), filing({ machine: "osprey" }));
+		await answer("osprey", { state: "ran", exit: 0, why: "" });
 
 		expect((await other).state).toBe("ran");
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 		await first;
 	});
 
 	it("lets the machine ask again once its ask is answered", async () => {
-		const first = fileRoomAsk(body(), filing());
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		const first = fileMachineAsk(body(), filing());
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 		await first;
 
-		const again = fileRoomAsk(body(), filing());
-		await answer("room-8", { state: "ran", exit: 1, why: "" });
+		const again = fileMachineAsk(body(), filing());
+		await answer("kestrel", { state: "ran", exit: 1, why: "" });
 
 		expect((await again).state).toBe("ran");
 	});
@@ -220,14 +220,14 @@ describe("one ask waiting for a machine at a time", () => {
 		mkdirSync(asks());
 		writeFileSync(
 			join(asks(), "left.ask.json"),
-			JSON.stringify({ id: "left", asked_ms: clock, from: "room-8" }),
+			JSON.stringify({ id: "left", asked_ms: clock, from: "kestrel" }),
 		);
 		writeFileSync(join(asks(), "left.answer.json"), "{}");
 
-		const ended = fileRoomAsk(body(), filing());
+		const ended = fileMachineAsk(body(), filing());
 		await until("it is filed", () => filed().length === 2);
 		rmSync(join(asks(), "left.ask.json"));
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 
 		expect((await ended).state).toBe("ran");
 	});
@@ -236,22 +236,22 @@ describe("one ask waiting for a machine at a time", () => {
 		mkdirSync(asks());
 		writeFileSync(
 			join(asks(), "left.ask.json"),
-			JSON.stringify({ id: "left", asked_ms: clock, from: "room-8" }),
+			JSON.stringify({ id: "left", asked_ms: clock, from: "kestrel" }),
 		);
 		// The cases' wait on Joel, the longest run and the grace after it.
 		const longest = 5_000 + 30 * 60_000 + 60_000;
 
 		clock += longest - 1;
-		expect(await fileRoomAsk(body(), filing())).toEqual({
+		expect(await fileMachineAsk(body(), filing())).toEqual({
 			state: "refused",
 			why: ONE_WAITS,
 		});
 
 		clock += 1;
-		const ended = fileRoomAsk(body(), filing());
+		const ended = fileMachineAsk(body(), filing());
 		await until("it is filed", () => filed().length === 2);
 		rmSync(join(asks(), "left.ask.json"));
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 		expect((await ended).state).toBe("ran");
 	});
 
@@ -263,8 +263,8 @@ describe("one ask waiting for a machine at a time", () => {
 		);
 		writeFileSync(join(asks(), "torn.ask.json"), "{");
 
-		const ended = fileRoomAsk(body(), filing());
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		const ended = fileMachineAsk(body(), filing());
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 
 		expect((await ended).state).toBe("ran");
 	});
@@ -274,7 +274,7 @@ describe("Joel's no, standing for the hour", () => {
 	it("refuses the same item and command from the machine, unseen, whoever there asks", async () => {
 		await refusedByJoel();
 
-		const again = await fileRoomAsk(
+		const again = await fileMachineAsk(
 			body({ why: "Please, it is needed.", given: "OTHER_TOKEN", minutes: 9 }),
 			filing({ session: "XYZ789" }),
 		);
@@ -287,14 +287,14 @@ describe("Joel's no, standing for the hour", () => {
 		[
 			"another command",
 			body({ argv: ["curl", "https://example.com/other"] }),
-			"room-8",
+			"kestrel",
 		],
-		["another item", body({ item: "op://Work/Other/token" }), "room-8"],
-		["the same from another machine", body(), "room-9"],
+		["another item", body({ item: "op://Work/Other/token" }), "kestrel"],
+		["the same from another machine", body(), "osprey"],
 	])("still asks Joel for %s", async (_what, sent, machine) => {
 		await refusedByJoel();
 
-		const ended = fileRoomAsk(sent, filing({ machine }));
+		const ended = fileMachineAsk(sent, filing({ machine }));
 		await answer(machine, { state: "ran", exit: 0, why: "" });
 
 		expect((await ended).state).toBe("ran");
@@ -304,14 +304,14 @@ describe("Joel's no, standing for the hour", () => {
 		await refusedByJoel();
 
 		clock += NO_STANDS_MS - 1;
-		expect(await fileRoomAsk(body(), filing())).toEqual({
+		expect(await fileMachineAsk(body(), filing())).toEqual({
 			state: "refused",
 			why: NO_STANDS,
 		});
 
 		clock += 1;
-		const ended = fileRoomAsk(body(), filing());
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		const ended = fileMachineAsk(body(), filing());
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 		expect((await ended).state).toBe("ran");
 	});
 
@@ -320,7 +320,7 @@ describe("Joel's no, standing for the hour", () => {
 
 		clock -= 3 * NO_STANDS_MS;
 
-		expect(await fileRoomAsk(body(), filing())).toEqual({
+		expect(await fileMachineAsk(body(), filing())).toEqual({
 			state: "refused",
 			why: NO_STANDS,
 		});
@@ -332,20 +332,20 @@ describe("Joel's no, standing for the hour", () => {
 		clock += 60_000;
 		await refusedByJoel(other);
 
-		expect((await fileRoomAsk(body(), filing())).why).toBe(NO_STANDS);
-		expect((await fileRoomAsk(other, filing())).why).toBe(NO_STANDS);
+		expect((await fileMachineAsk(body(), filing())).why).toBe(NO_STANDS);
+		expect((await fileMachineAsk(other, filing())).why).toBe(NO_STANDS);
 	});
 
 	it.each([
 		["ran", { state: "ran", exit: 1, why: "" }],
 		["ran out", { state: "expired", why: "nobody answered" }],
 	])("keeps no refusal for an ask that %s", async (_how, said) => {
-		const first = fileRoomAsk(body(), filing());
-		await answer("room-8", said);
+		const first = fileMachineAsk(body(), filing());
+		await answer("kestrel", said);
 		await first;
 
-		const again = fileRoomAsk(body(), filing());
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		const again = fileMachineAsk(body(), filing());
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 
 		expect((await again).state).toBe("ran");
 	});
@@ -353,7 +353,7 @@ describe("Joel's no, standing for the hour", () => {
 	it("keeps the no where the fence lets nothing through, naming neither item nor command", async () => {
 		await refusedByJoel();
 
-		const record = readFileSync(join(kept(), "room-8.no.json"), "utf8");
+		const record = readFileSync(join(kept(), "kestrel.no.json"), "utf8");
 
 		expect(statSync(kept()).mode & 0o777, "Joel's alone").toBe(0o700);
 		expect(
@@ -391,7 +391,7 @@ describe("Joel's no, standing for the hour", () => {
 			JSON.stringify({
 				id: "left",
 				asked_ms: asked,
-				from: over.machine ?? "room-8",
+				from: over.machine ?? "kestrel",
 				item: "op://Work/Registry/token",
 				argv: over.argv ?? ["curl", "https://example.com/list"],
 			}),
@@ -403,7 +403,7 @@ describe("Joel's no, standing for the hour", () => {
 
 	/** Files the cases' ask, has it run, and says how it ended. */
 	async function ran(): Promise<string> {
-		const ended = fileRoomAsk(body(), filing());
+		const ended = fileMachineAsk(body(), filing());
 		await until("it is filed", () => filed().some((ask) => ask.id !== "left"));
 		answered(String(filed().find((ask) => ask.id !== "left")?.id), {
 			state: "ran",
@@ -422,13 +422,13 @@ describe("Joel's no, standing for the hour", () => {
 	])(
 		"asks Joel after a refusal that %s, and keeps no no for it",
 		async (_what, why) => {
-			const ended = fileRoomAsk(body(), filing());
-			await answer("room-8", { state: "refused", why });
+			const ended = fileMachineAsk(body(), filing());
+			await answer("kestrel", { state: "refused", why });
 			expect(await ended).toEqual({ state: "refused", why });
 			expect(filed(), "the refused ask was left lying").toEqual([]);
 
-			const again = fileRoomAsk(body(), filing({ session: "XYZ789" }));
-			await answer("room-8", { state: "ran", exit: 0, why: "" });
+			const again = fileMachineAsk(body(), filing({ session: "XYZ789" }));
+			await answer("kestrel", { state: "ran", exit: 0, why: "" });
 
 			expect((await again).state).toBe("ran");
 		},
@@ -440,7 +440,7 @@ describe("Joel's no, standing for the hour", () => {
 	it("holds a re-ask to a no the filing that waited on it hasn't read yet, or never will", async () => {
 		leftAnswered("refused");
 
-		const ended = await fileRoomAsk(body(), filing({ session: "XYZ789" }));
+		const ended = await fileMachineAsk(body(), filing({ session: "XYZ789" }));
 
 		expect(ended).toEqual({ state: "refused", why: NO_STANDS });
 		expect(filed().map((ask) => ask.id)).toEqual(["left"]);
@@ -450,7 +450,7 @@ describe("Joel's no, standing for the hour", () => {
 		["one that ran", () => leftAnswered("ran")],
 		[
 			"a no to another machine",
-			() => leftAnswered("refused", { machine: "room-9" }),
+			() => leftAnswered("refused", { machine: "osprey" }),
 		],
 		[
 			"a no to another command",
@@ -486,7 +486,7 @@ describe("Joel's no, standing for the hour", () => {
 			answered: clock - NO_STANDS_MS + 1,
 		});
 
-		expect(await fileRoomAsk(body(), filing())).toEqual({
+		expect(await fileMachineAsk(body(), filing())).toEqual({
 			state: "refused",
 			why: NO_STANDS,
 		});
@@ -520,7 +520,7 @@ describe("Joel's no, standing for the hour", () => {
 			answered: clock - NO_STANDS_MS + 1,
 		});
 
-		expect(await fileRoomAsk(body(), filing())).toEqual({
+		expect(await fileMachineAsk(body(), filing())).toEqual({
 			state: "refused",
 			why: NO_STANDS,
 		});
@@ -528,7 +528,7 @@ describe("Joel's no, standing for the hour", () => {
 	});
 
 	it("takes away no answered ask of another machine's", async () => {
-		leftAnswered("refused", { machine: "room-9", asked: 0 });
+		leftAnswered("refused", { machine: "osprey", asked: 0 });
 
 		expect(await ran()).toBe("ran");
 
@@ -539,11 +539,11 @@ describe("Joel's no, standing for the hour", () => {
 	// other machine read as an ask that couldn't be filed, and the ask
 	// was taken back, so neither machine held itself to Joel's no.
 	it("says Joel's no and holds to it where the no can't be written, and tells this machine so", async () => {
-		mkdirSync(join(kept(), "room-8.no.json"), { recursive: true });
+		mkdirSync(join(kept(), "kestrel.no.json"), { recursive: true });
 		const said: string[] = [];
 
 		await refusedByJoel(body(), { says: (line) => said.push(line) });
-		const again = await fileRoomAsk(body(), filing());
+		const again = await fileMachineAsk(body(), filing());
 
 		expect(again).toEqual({ state: "refused", why: NO_STANDS });
 		expect(said).toEqual([NO_UNKEPT]);
@@ -565,10 +565,10 @@ describe("Joel's no, standing for the hour", () => {
 	// to keep, and each reads the record before it writes it.
 	it("keeps a no only once the machine's lock is free", async () => {
 		mkdirSync(kept(), { recursive: true });
-		const at = { runtime, machine: "Room-8", now: () => clock };
-		const record = join(kept(), "room-8.no.json");
+		const at = { runtime, machine: "Kestrel", now: () => clock };
+		const record = join(kept(), "kestrel.no.json");
 
-		const keeping = await withFileLock(join(kept(), "room-8"), async () => {
+		const keeping = await withFileLock(join(kept(), "kestrel"), async () => {
 			const keeping = keepNo(at, "what");
 			await quietFor(20);
 			expect(existsSync(record), "written under another's lock").toBe(false);
@@ -586,10 +586,10 @@ describe("Joel's no, standing for the hour", () => {
 
 	it("reads a record that isn't one as no refusal", async () => {
 		await refusedByJoel();
-		writeFileSync(join(kept(), "room-8.no.json"), '{"what": 1}');
+		writeFileSync(join(kept(), "kestrel.no.json"), '{"what": 1}');
 
-		const ended = fileRoomAsk(body(), filing());
-		await answer("room-8", { state: "ran", exit: 0, why: "" });
+		const ended = fileMachineAsk(body(), filing());
+		await answer("kestrel", { state: "ran", exit: 0, why: "" });
 
 		expect((await ended).state).toBe("ran");
 	});

@@ -69,7 +69,7 @@ beforeEach(async () => {
 	root = mkdtempSync(join(tmpdir(), "shared-notes-"));
 	questDir = join(root, QUEST);
 	mkdirSync(questDir);
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 	home = await openMemoryStore(":memory:");
 	room = await openMemoryStore(":memory:");
 });
@@ -175,8 +175,8 @@ function withheld(machine: string): SharedNotes {
 	return { ...written(machine, []), withheld: "too-much" };
 }
 
-describe("a machine's notes, written beside a quest's record", () => {
-	it("are the quest's own facts with their tags and source, in the machine's own file, and nothing of another scope", async () => {
+describe("a machine's notes, written beside a hypha's record", () => {
+	it("are the hypha's own facts with their tags and source, in the machine's own file, and nothing of another scope", async () => {
 		await home.retain({
 			scope: SCOPE,
 			text: "the gate is host-gate.sh",
@@ -216,7 +216,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 		});
 	});
 
-	it("are left as they are while the quest's facts are the same, and written anew once one goes", async () => {
+	it("are left as they are while the hypha's facts are the same, and written anew once one goes", async () => {
 		const kept = await home.retain({ scope: SCOPE, text: "stays" });
 		const gone = await home.retain({ scope: SCOPE, text: "goes" });
 		await share();
@@ -248,12 +248,12 @@ describe("a machine's notes, written beside a quest's record", () => {
 		expect(fileOf().notes).toEqual([{ text: "tagged later", tags: ["found"] }]);
 	});
 
-	it("write nothing for a quest that keeps nothing", async () => {
+	it("write nothing for a hypha that keeps nothing", async () => {
 		expect(await share()).toEqual({ kind: "nothing" });
 		expect(fileText()).toBeUndefined();
 	});
 
-	it("are emptied once the quest's last fact is forgotten, so no reader keeps what was", async () => {
+	it("are emptied once the hypha's last fact is forgotten, so no reader keeps what was", async () => {
 		const last = await home.retain({ scope: SCOPE, text: "the only one" });
 		await share();
 
@@ -421,7 +421,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 
 		expect(shared).toEqual({
 			kind: "too-much",
-			why: `the quest keeps ${SHARED_NOTES_MOST + 1} facts, past the ${SHARED_NOTES_MOST} a file may hold`,
+			why: `the hypha keeps ${SHARED_NOTES_MOST + 1} facts, past the ${SHARED_NOTES_MOST} a file may hold`,
 		});
 		expect(fileOf(), "the file says only that").toEqual(withheld("osprey"));
 	});
@@ -507,7 +507,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 		expect(fileOf()).toEqual(withheld("osprey"));
 	});
 
-	it("say a quest with no record here has nowhere to write", async () => {
+	it("say a hypha with no record here has nowhere to write", async () => {
 		rmSync(join(questDir, "README.md"));
 		await home.retain({ scope: SCOPE, text: "kept" });
 
@@ -737,7 +737,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 	});
 });
 
-describe("what a quest's other machines keep", () => {
+describe("what a hypha's other machines keep", () => {
 	it("is read from each machine's file but this one's, and nothing of it enters the store", async () => {
 		plant("osprey", written("osprey", ["the home's first", "its second"]));
 		plant("kestrel", written("kestrel", ["the Mac's"]));
@@ -864,9 +864,9 @@ describe("what a quest's other machines keep", () => {
 		["isn't JSON", "{ half a file", "it isn't JSON"],
 		["is a list", [good], "it isn't an object"],
 		[
-			"names another quest",
+			"names another hypha",
 			{ ...good, quest: OTHER },
-			"it names another quest, or none",
+			"it names another hypha, or none",
 		],
 		[
 			"names another machine than its own name does",
@@ -946,7 +946,7 @@ describe("what a quest's other machines keep", () => {
 			`one of its notes carries more than the ${SHARED_TAGS_MOST} tags a note may`,
 		],
 		[
-			"names more held facts than a quest may keep",
+			"names more held facts than a hypha may keep",
 			{
 				...written("osprey", []),
 				held: Array.from({ length: SHARED_NOTES_MOST + 1 }, (_, at) => at),
@@ -1020,7 +1020,7 @@ describe("what a quest's other machines keep", () => {
 		});
 	});
 
-	it("reads no more machines' files than a quest may have", async () => {
+	it("reads no more machines' files than a hypha may have", async () => {
 		for (let at = 0; at <= SHARED_FILES_MOST; at++) {
 			const machine = `room-${String(at).padStart(2, "0")}`;
 			plant(machine, written(machine, [`from ${machine}`]));

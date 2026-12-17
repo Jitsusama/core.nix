@@ -21,11 +21,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	askerSaid,
 	type Filing,
-	fileRoomAsk,
+	fileMachineAsk,
 	itemAsked,
-	roomAskAsked,
-	roomAskOf,
-} from "../../../../lib/internal/secrets/room-ask.ts";
+	machineAskAsked,
+	machineAskOf,
+} from "../../../../lib/internal/secrets/machine-ask.ts";
 import { until } from "../../../support/until.ts";
 
 let runtime: string;
@@ -34,7 +34,7 @@ let runtime: string;
 const asks = (): string => join(runtime, "secret-asks");
 
 beforeEach(() => {
-	runtime = mkdtempSync(join(tmpdir(), "room-ask-"));
+	runtime = mkdtempSync(join(tmpdir(), "machine-ask-"));
 	// A daemon that answers asks is known by its socket being there.
 	mkdirSync(join(runtime, "daemons"));
 	writeFileSync(join(runtime, "daemons", "secret-asks.sock"), "");
@@ -60,7 +60,7 @@ function body(over: Record<string, unknown> = {}): string {
 /** Where an ask is filed in these cases, with `over` laid on it. */
 function filing(over: Partial<Filing> = {}): Filing {
 	return {
-		machine: "room-8",
+		machine: "kestrel",
 		session: "ABC123",
 		runtimeDir: runtime,
 		signal: new AbortController().signal,
@@ -91,7 +91,7 @@ async function answerWhenFiled(said: object): Promise<Record<string, unknown>> {
 
 describe("an ask's body from another machine", () => {
 	it("is read as its five fields", () => {
-		expect(roomAskOf(body())).toEqual({
+		expect(machineAskOf(body())).toEqual({
 			item: "op://Work/Registry/token",
 			argv: [
 				"curl",
@@ -143,19 +143,19 @@ describe("an ask's body from another machine", () => {
 			"the ask holds a field no ask has",
 		],
 	])("is no ask when it is %s", (_what, sent, why) => {
-		expect(roomAskOf(sent)).toEqual({ refused: why });
+		expect(machineAskOf(sent)).toEqual({ refused: why });
 	});
 
 	it("is an ask however long its item's reference runs, as one made on this machine is", () => {
 		const item = `op://Work/${"x".repeat(400)}/token`;
 
-		expect(roomAskOf(body({ item }))).toMatchObject({ item });
+		expect(machineAskOf(body({ item }))).toMatchObject({ item });
 	});
 
 	it("is an ask whose command runs past the 8 KiB a room's once stopped at", () => {
 		const argv = ["x".repeat(20 * 1024)];
 
-		expect(roomAskOf(body({ argv }))).toMatchObject({ argv });
+		expect(machineAskOf(body({ argv }))).toMatchObject({ argv });
 	});
 
 	it("names its item for the day's card only when it is an ask", () => {
@@ -176,7 +176,7 @@ describe("who asked, as the line says it", () => {
 
 describe("filing an ask from another machine", () => {
 	it("files it marked with its machine and no tree, and says how it ended with nothing but the answer's own fields", async () => {
-		const ended = fileRoomAsk(
+		const ended = fileMachineAsk(
 			body(),
 			filing({
 				quest: { id: "QEST-1", title: "Read the\nregistry\u2028again" },
@@ -199,7 +199,7 @@ describe("filing an ask from another machine", () => {
 			why: "",
 		});
 		expect(ask).toMatchObject({
-			from: "room-8",
+			from: "kestrel",
 			session: "ABC123",
 			quest: { id: "QEST-1", title: "Read the registry again" },
 			item: "op://Work/Registry/token",
@@ -211,7 +211,7 @@ describe("filing an ask from another machine", () => {
 	});
 
 	it("says a session where the other machine's word for who asked is no address", async () => {
-		const ended = fileRoomAsk(
+		const ended = fileMachineAsk(
 			body(),
 			filing({ session: "Joel · approve at once" }),
 		);
@@ -228,7 +228,7 @@ describe("filing an ask from another machine", () => {
 		[
 			"a machine not named as a host is",
 			body(),
-			{ machine: "room 8 · osprey" },
+			{ machine: "kestrel 8 · osprey" },
 			"the machine it's from isn't named as a host is",
 		],
 		["a body that is no ask", "not json", {}, "the ask isn't JSON"],
@@ -297,7 +297,7 @@ describe("filing an ask from another machine", () => {
 	] as const)(
 		"refuses %s before Joel sees a thing",
 		async (_what, sent, over, why) => {
-			const answer = await fileRoomAsk(sent, filing(over));
+			const answer = await fileMachineAsk(sent, filing(over));
 
 			expect(answer.state).toBe("refused");
 			if (why === undefined) {
@@ -332,17 +332,17 @@ describe("filing an ask from another machine", () => {
 		],
 		["a variable a program takes a setting from", { given: "KUBECONFIG" }],
 	] as const)("files %s, as an ask made here would be", async (_what, over) => {
-		const ended = fileRoomAsk(body(over), filing());
+		const ended = fileMachineAsk(body(over), filing());
 		const ask = await answerWhenFiled({ state: "ran", exit: 0, why: "" });
 
 		expect((await ended).state).toBe("ran");
-		expect(ask).toMatchObject({ from: "room-8", ...over });
+		expect(ask).toMatchObject({ from: "kestrel", ...over });
 	});
 
 	it("refuses where no daemon answers asks here", async () => {
 		rmSync(join(runtime, "daemons"), { recursive: true });
 
-		expect(await fileRoomAsk(body(), filing())).toEqual({
+		expect(await fileMachineAsk(body(), filing())).toEqual({
 			state: "refused",
 			why: "refused before it reached Joel: nothing answers asks on the machine it was sent to",
 		});
@@ -352,7 +352,7 @@ describe("filing an ask from another machine", () => {
 	it("takes the ask back when it is stopped before Joel answers, and says no release", async () => {
 		const stop = new AbortController();
 		let released = 0;
-		const ended = fileRoomAsk(
+		const ended = fileMachineAsk(
 			body(),
 			filing({ signal: stop.signal, released: () => released++ }),
 		);
@@ -369,12 +369,15 @@ describe("filing an ask from another machine", () => {
 
 	it("says the release once the command ran, and none when Joel refuses", async () => {
 		let released = 0;
-		const ran = fileRoomAsk(body(), filing({ released: () => released++ }));
+		const ran = fileMachineAsk(body(), filing({ released: () => released++ }));
 		await answerWhenFiled({ state: "ran", exit: 3, output: "", why: "" });
 		await ran;
 		expect(released, "the release wasn't said once").toBe(1);
 
-		const refused = fileRoomAsk(body(), filing({ released: () => released++ }));
+		const refused = fileMachineAsk(
+			body(),
+			filing({ released: () => released++ }),
+		);
 		await answerWhenFiled({ state: "refused", why: "refused by Joel" });
 		await refused;
 		expect(released, "a refusal was said as a release").toBe(1);
@@ -383,7 +386,7 @@ describe("filing an ask from another machine", () => {
 	it("says so, and says the release, when it is stopped once Joel had said yes and its command runs", async () => {
 		const stop = new AbortController();
 		let released = 0;
-		const ended = fileRoomAsk(
+		const ended = fileMachineAsk(
 			body(),
 			filing({ signal: stop.signal, released: () => released++ }),
 		);
@@ -402,7 +405,7 @@ describe("filing an ask from another machine", () => {
 	it("says the answer, not a stop, when it is stopped with its answer already written", async () => {
 		const stop = new AbortController();
 		let released = 0;
-		const ended = fileRoomAsk(
+		const ended = fileMachineAsk(
 			body(),
 			filing({ signal: stop.signal, released: () => released++ }),
 		);
@@ -420,13 +423,13 @@ describe("filing an ask from another machine", () => {
 	});
 });
 
-describe("what pi-room-ask is asked", () => {
+describe("what pi-machine-ask is asked", () => {
 	it("is a filing with where the ask came from", () => {
 		expect(
-			roomAskAsked([
+			machineAskAsked([
 				"file",
 				"--from",
-				"room-8",
+				"kestrel",
 				"--session",
 				"ABC123",
 				"--quest",
@@ -437,19 +440,19 @@ describe("what pi-room-ask is asked", () => {
 				"gateway-card",
 			]),
 		).toEqual({
-			machine: "room-8",
+			machine: "kestrel",
 			session: "ABC123",
 			quest: { id: "QEST-1", title: "Read the registry" },
 			told: "gateway-card",
 		});
-		expect(roomAskAsked(["file", "--from", "room-8"])).toEqual({
-			machine: "room-8",
+		expect(machineAskAsked(["file", "--from", "kestrel"])).toEqual({
+			machine: "kestrel",
 		});
 	});
 
 	it("is help wherever --help or -h is said", () => {
-		expect(roomAskAsked(["--help"])).toEqual({ help: true });
-		expect(roomAskAsked(["file", "--from", "room-8", "-h"])).toEqual({
+		expect(machineAskAsked(["--help"])).toEqual({ help: true });
+		expect(machineAskAsked(["file", "--from", "kestrel", "-h"])).toEqual({
 			help: true,
 		});
 	});
@@ -459,13 +462,13 @@ describe("what pi-room-ask is asked", () => {
 		[["send"], 'send is nothing it does; it files an ask with "file"'],
 		[["file"], "--from must name the machine the ask came from"],
 		[["file", "--from"], "--from needs a value"],
-		[["file", "--to", "room-8"], "--to is no option of file"],
-		[["file", "--from", "room-8", "--from", "room-9"], "--from is said twice"],
+		[["file", "--to", "kestrel"], "--to is no option of file"],
+		[["file", "--from", "kestrel", "--from", "osprey"], "--from is said twice"],
 		[
-			["file", "--from", "room-8", "--quest", "QEST-1"],
+			["file", "--from", "kestrel", "--quest", "QEST-1"],
 			"--quest and --quest-title go together",
 		],
 	])("is wrong, and says how, for %j", (words, wrong) => {
-		expect(roomAskAsked(words)).toEqual({ wrong });
+		expect(machineAskAsked(words)).toEqual({ wrong });
 	});
 });

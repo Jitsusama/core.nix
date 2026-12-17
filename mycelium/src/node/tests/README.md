@@ -1083,6 +1083,13 @@ areas sharing one would hide one from a reader:
   the 10000 past which a trim is owed; one past that mark said so;
   one longer than the bytes a start counts lines in said by the
   lines those bytes hold; and one that can't be read said with why.
+  And the trim of a record past that mark, as its node starts and
+  at a look whose read finds it so: each line of a carry ordered
+  within the week kept whole and in order, a session's newest carry
+  and its newest from this machine, a failed carry owed a start and
+  a start left unanswered within the week; the rest let go, said in
+  the log; the record its own account's alone after; and one whose
+  new file can't be made left as it was, the log saying why.
 - `named_before.rs`: a carry's start asked under a name an earlier
   ask went out by and was never answered. The first ask may have
   begun where it went, so the name stays one to ask again under

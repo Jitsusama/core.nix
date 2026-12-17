@@ -1261,6 +1261,7 @@ def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path)
 SAID = "The copy to the second disk ran out of room on both nights."
 LONG = "Kubernetes deployment configuration references production credentials"
 ADDRESS = "https://example.invalid/sessions/0123456789abcdef?token=sesame"
+KEY = "sk-live-0123456789abcdefghijklmnopqrstuvwxyzABCD"
 QUOTED = 'She said "the résumé of the outage is overdue" twice that week.'
 
 
@@ -1273,7 +1274,7 @@ def made_private(program: str, here: Path) -> Path:
         # The sentence lies across a line's end, as a paragraph that was wrapped holds it.
         broken = SAID.replace(" out ", " out\n")
         context.write(f"\nIt went on for a week. {broken} Nobody saw it.\n{LONG}\n")
-        context.write(f"See {ADDRESS}\n{QUOTED}\n")
+        context.write(f"See {ADDRESS}\n{QUOTED}\nTOKEN={KEY}\n")
     return folder
 
 
@@ -1308,6 +1309,9 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     piece = "The backup failed because the second disk was full."
     private = [(SAID, "items/first/context.txt"), (piece, "records/pieces/")]
     private += [(LONG, "items/first/context.txt"), (ADDRESS, "items/first/context.txt")]
+    # Five words copied with another mark at their end, and a key written against a bracket.
+    ending = LONG.split(" ", 1)[1] + ","
+    private += [(ending, "items/first/context.txt"), (f"({KEY})", "items/first/context.txt")]
     # What the second item asks is private too, though its file is never laid.
     theirs = "which of the three disks was it that filled up on the night?"
     asks = 'ask = "where are we at overall?"'
@@ -1360,6 +1364,13 @@ def a_public_file_is_laid_as_it_is_or_not_at_all(program: str, here: Path) -> No
         unsound = trial(program, "check", str(folder))
         assert unsound.returncode == BAD_INPUT, unsound
         assert f"`public` names {behind}, which stays behind" in unsound.stdout, unsound
+        named = behind
+    # A second name for the models file is the models file, and a path that climbs is no file.
+    os.link(folder / "models.toml", folder / "copy.toml")
+    for behind, why in (("copy.toml", "stays behind"), ("texts/../copy.toml", "is no file")):
+        changed(folder / "trial.toml", named, behind)
+        unsound = trial(program, "check", str(folder))
+        assert f"`public` names {behind}, which {why}" in unsound.stdout, unsound
         named = behind
     changed(folder / "trial.toml", named, "./report.txt")
     (folder / "report.txt").write_text("a stray file of the trial's own\n")

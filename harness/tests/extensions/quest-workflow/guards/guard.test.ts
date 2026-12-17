@@ -140,7 +140,7 @@ describe("a quest document read from the shell", () => {
 		const again = applyQuestGuards(state, await verdicts(), undefined, call);
 
 		expect(first?.reason).toContain(
-			"`quest show` with id PLAN-20261025-QR647O",
+			"`hypha show` with id PLAN-20261025-QR647O",
 		);
 		expect(again).toBeUndefined();
 		expect(reports.map((r) => r.kind)).toEqual(["refused", "overridden"]);

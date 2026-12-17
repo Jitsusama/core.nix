@@ -6529,11 +6529,11 @@ impl<S: Store> End<S> {
                 .map(str::to_owned);
             let tied = (interest.as_ref(), started_by.as_deref());
             let body = self.as_read(&session, &body, tied, (stub, light));
-            // An end told as a worker is, or a session told as who it
-            // is alone, reads no step, and ticks as to a worker, which
-            // reads a far `at` up to ten minutes older for it.
+            // An end told as a worker is, or a session told as who it is alone, reads no
+            // step, and ticks as to a worker, which reads a far `at` ten minutes older.
             let lightly = light || self.sends_to_a_worker();
-            let read = self.pacing.read(&session, &body, lightly);
+            let read_as = self.read_as(lightly, held.as_deref());
+            let read = self.pacing.read(&session, &body, read_as);
             let leases = if stub || light {
                 Vec::new()
             } else {
@@ -6546,8 +6546,7 @@ impl<S: Store> End<S> {
             // or what its node says of its return or of the holds it
             // stood in before, goes at once; one whose far read moved,
             // or its node's word of it stuck, when its pace allows, and one that only ticked when
-            // a minute does, or ten
-            // to a worker, which reads a far `at` older by that much more
+            // a minute does, or ten to a worker, which reads a far `at` older by that much more
             // (`paced` says what by it), each as it then reads; one the
             // same as sent goes not.
             match said.after(self.sent.get(&session)) {
@@ -8023,6 +8022,7 @@ mod tests {
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod wants_over;
     mod watched;
     mod ways_counted;
     mod weighed;

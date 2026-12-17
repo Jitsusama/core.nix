@@ -311,7 +311,7 @@ describe("what a cell started for a need is told first", () => {
 
 	it("gives what it is about and then the need's words last, each between marks, with no mark of ours or the node's left in them", () => {
 		expect(seed).toMatch(
-			/conclude the quest and end\. ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?\nThe 'mono' face is \[\[wrong\]\]\.⟧$/,
+			/autolyse the hypha and end\. ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?\nThe 'mono' face is \[\[wrong\]\]\.⟧$/,
 		);
 		expect(seed.match(/⟧/g)?.length).toBe(3);
 		expect(seed).not.toContain('"');

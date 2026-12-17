@@ -292,7 +292,9 @@ and the puppy counted from there, `lifted` as far as its own top is
 over hers or under it; and it waits where it packed, turned the way
 she went: one wag, stood a second and a half, then sat with its bag
 on, since a dog that waits sits, still but for a wag about every three
-seconds (`Leaps.waits`). Every hold of its wait is one the script may
+seconds (`Leaps.waits`). It sits tall before its pack, and a letter
+in its jaws goes with them, a row lower and two pixels on as it sits
+(`Leaps.SAT`'s `jaws`, typed from the drawings). Every hold of its wait is one the script may
 stop at, and the want's key changes as her square is whole on her new
 top, so it's up and away within a tenth of a second (`Leaps.goes`).
 

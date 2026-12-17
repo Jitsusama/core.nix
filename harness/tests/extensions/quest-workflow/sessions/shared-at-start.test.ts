@@ -418,7 +418,7 @@ describe("a quest a session starts on, on a cloud room", () => {
 
 		expect(log.entries, "not heard shared, so the next start asks").toEqual([]);
 		expect(stderrSaid().split("\n").filter(Boolean)).toHaveLength(1);
-		expect(stderrSaid()).toContain("only as a quest above another");
+		expect(stderrSaid()).toContain("only as a hypha above another");
 	});
 
 	// A screen draws over standard error; a host's is its journal.
