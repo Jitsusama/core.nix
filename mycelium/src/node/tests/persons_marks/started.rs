@@ -5,7 +5,8 @@
 //! were typed there; told once, to a pi the node proves owns the
 //! session it asks for, and to no other asker. A sprout says its
 //! words were typed there only from a session the person signed in
-//! to at the machine's own screen and keys, in words and for no
+//! to at the machine's own screen and keys, or as the program the
+//! node proves asks for the surface it names, in words and for no
 //! cell.
 
 use super::super::sprout_said::surface::{UNIT, grouped, handed, skiff_proving};
@@ -322,10 +323,11 @@ async fn a_sprout_says_its_words_were_typed_only_as_the_persons_login_and_of_wor
 // So that the words were typed is taken only of an asker in the
 // scope the machine made for a session the person signed in to,
 // which no process of the account puts itself in: of no service of
-// theirs, the one that proves their surfaces among them, of no
-// scope below their manager, where their windows run, and of no
-// group the node can't read. Each is refused whole and starts
-// nothing, in the words an unseen login is refused in.
+// theirs, the one that proves their surfaces among them where the
+// sprout names no surface, of no scope below their manager, where
+// their windows run, and of no group the node can't read. Each is
+// refused whole and starts nothing, in the words an unseen login
+// is refused in.
 #[tokio::test]
 async fn a_sprout_says_its_words_were_typed_only_from_the_scope_of_a_session_signed_in_to() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -340,7 +342,7 @@ async fn a_sprout_says_its_words_were_typed_only_from_the_scope_of_a_session_sig
         .join("sessions")
         .join("3.ref");
     fs::write(beside, AT_ITS_KEYS).expect("what it keeps beside the session");
-    let managed = "/user.slice/user-1000.slice/user@1000.service";
+    let managed = MANAGED;
     let groups = [
         format!("{managed}/{UNIT}"),
         format!("{managed}/app.slice/app-niri-kitty-3069957.scope"),
@@ -447,6 +449,30 @@ async fn a_login_says_its_words_were_typed_only_where_the_machine_keeps_it_as_ma
     assert!(
         !dir.join("given").exists(),
         "wanted no holder started for a sprout refused"
+    );
+}
+
+// A surface of the person's asks through the one program its
+// machine declares as proving its surfaces, and no session signed
+// in to stands between its prompt and the node. So the word is
+// kept too where the node proves that program asks, in the unit
+// declared for it, as the person's login on a machine a person
+// works on: by the proof a typed steer is vouched by. The mark
+// bears it beside the surface proved.
+#[tokio::test]
+async fn a_sprout_the_program_proved_to_ask_says_was_typed_is_marked_typed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let typed = json!({"surface": "launcher", "typed_here": true});
+    let (sha, _held) = begun(&skiff, &dir, typed).await;
+    let answer = said(&its_pi(&skiff), &was_started(SESSION, &sha)).await;
+    let mark = answer.pointer("/Ok/WasStarted");
+    let kept = mark.map(|mark| (&mark["surface"], &mark["typed"]));
+    assert_eq!(
+        kept,
+        Some((&json!("launcher"), &json!(true))),
+        "wanted the start marked typed, at the surface proved: {answer}"
     );
 }
 
