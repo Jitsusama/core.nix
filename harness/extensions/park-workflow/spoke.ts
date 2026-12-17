@@ -24,17 +24,21 @@
  * one session. The host's own tests prove parking so, naming a
  * conversation they then type to as its person.
  *
- * The time is kept in the session's log, so a reload or a wake starts
- * its watch knowing it, and a log from before every session kept it
- * is read by their own last line in it. A park that judged the line
- * ends it, and the log says that too, so a message that wakes the
- * session afterwards doesn't find their earlier line still holding it
- * awake. Three judges are left: their own Park, an ask to ease,
- * which is the machine short of memory, and the switch naming the
- * session. The idle rule is one no longer, since inside the day it
- * parks nothing it wasn't named to. A park its host's
- * drain or roll made judged nothing and leaves the line standing, as
- * does a process that ended with no park at all.
+ * A reload or a wake starts its watch knowing the line from the
+ * session's log, which holds it already: their own last line there
+ * is read as whatever asks whether they are behind the session reads
+ * it. A background host's conversation keeps an entry of its time as
+ * well, as it did under the hour, and no other session does, since a
+ * host shows its extensions the log plain pi does and the host's own
+ * tests hold it to that, entry for entry. A park that judged the
+ * line ends it, and the log says that in an entry, so a message that
+ * wakes the session afterwards doesn't find their earlier line still
+ * holding it awake. Two judges are left: their own Park, and an ask
+ * to ease, which is the machine short of memory. The idle rule is one
+ * no longer, since inside the day it parks nothing. A park the switch
+ * naming it made weighed no line, so judged none, and one its host's
+ * drain or roll made judged nothing either: each leaves the line
+ * standing, as does a process that ended with no park at all.
  */
 
 import { isRecord } from "../../lib/internal/record.ts";
@@ -53,8 +57,9 @@ export const PERSON_HOLDS_MS = 24 * 60 * 60 * 1000;
 export const KEPT_BY_LINE = "its person wrote to it in the last day";
 
 /**
- * How far a line must be past the last one logged to be logged itself:
- * a person typing for an hour leaves a dozen entries, not one a line,
+ * How far a line must be past the last one logged to be logged itself,
+ * where it is logged, in a background host's conversation: a person
+ * typing for an hour leaves a dozen entries, not one a line,
  * since a roll carries every one into the fresh log. A watch started
  * from the log may so read their last line up to this much early.
  */
@@ -83,8 +88,8 @@ export function judgedEntry(at: number): { readonly ended: string } {
  * nothing when it says none. An entry whose own time can't be read
  * says nothing, since nothing bounds how old it is. `wrote`, when
  * their own last line in the log is dated, counts as an entry does
- * where no park judged it since: a log from before every session
- * kept an entry holds only the line.
+ * where no park judged it since: only a background host's
+ * conversation keeps an entry, so any other log holds only the line.
  */
 export function spokeAtIn(
 	entries: readonly unknown[],
@@ -148,28 +153,34 @@ export function wroteLately(spokeAt: number | undefined, now: number): boolean {
 }
 
 /**
+ * Whether `wait` is that of a session the switch names, which alone
+ * waits {@link NAMED_PARK_AFTER_MS} (park.ts): whoever named it chose
+ * its two minutes for that one session, so their line is not weighed
+ * against them, neither to keep it nor for its park to judge.
+ */
+export function namedWait(wait: IdleWait): boolean {
+	return wait.due(true) === NAMED_PARK_AFTER_MS;
+}
+
+/**
  * `wait` for a session whose person last wrote to it at `line()`, as
  * `now` reads the time: within the day their line counts for the idle
  * clock parks it not at all, and says so, after whatever else keeps it
  * from the clock. Their own Park is answered as `wait` answers it, and
  * where parking is off nothing keeps it. Nor does their line keep one
- * the switch names, which alone waits {@link NAMED_PARK_AFTER_MS}
- * (park.ts). `line` is asked each time, so a line written since, or
- * one a park judged, is read at the next look.
+ * the switch names ({@link namedWait}). `line` is asked each time, so
+ * a line written since, or one a park judged, is read at the next
+ * look.
  */
 export function keptByLine(
 	wait: IdleWait,
 	line: () => number | undefined,
 	now: () => number,
 ): IdleWait {
-	const held = () => {
-		const usual = wait.due(true);
-		return (
-			usual !== undefined &&
-			usual !== NAMED_PARK_AFTER_MS &&
-			wroteLately(line(), now())
-		);
-	};
+	const held = () =>
+		wait.due(true) !== undefined &&
+		!namedWait(wait) &&
+		wroteLately(line(), now());
 	const kept = () => wait.kept() ?? (held() ? KEPT_BY_LINE : undefined);
 	return {
 		due: (asked = false) =>

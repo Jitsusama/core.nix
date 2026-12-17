@@ -115,16 +115,18 @@ It is off until one of these turns it on:
   were, an ask to ease still parks a background conversation at two
   minutes, since that is the machine short of memory, and a session
   the switch names still parks at its two, which whoever named it
-  chose and the host's own tests prove parking by. The line's time is kept in the session's log
-  (`park-person-spoke`, at most one entry each five minutes), so a
-  reload or a wake starts its watch knowing it, and a log from before
-  every session kept one is read by their own last line in it. A
-  park that judged the line ends it, which their own Park, an ask
-  to ease and the switch naming it do and the idle rule otherwise no
-  longer can, and the log says so in
-  an entry of the same kind, so no wake, reload, drain or roll after
-  brings the line back; a park its host's drain or roll made, which
-  judged nothing, leaves it standing. Its awake note says `its
+  chose and the host's own tests prove parking by. A reload or a
+  wake starts its watch knowing the line from the session's log,
+  where their own last line is read; a background host's
+  conversation keeps its time in an entry as well
+  (`park-person-spoke`, at most one each five minutes), and no other
+  session does, since a host shows its extensions the log plain pi
+  does. A park that judged the line ends it, which their own Park
+  and an ask to ease do and the idle rule no longer can, and the log
+  says so in an entry of the same kind, so no wake, reload, drain or
+  roll after brings the line back; a park the switch naming it made,
+  or its host's drain or roll, judged nothing and leaves it
+  standing. Its awake note says `its
   person wrote to it in the last day`, whatever else runs in it. An
   answer picked in the launcher to a question it asked is not yet
   counted as a line.

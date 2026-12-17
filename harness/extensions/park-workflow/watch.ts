@@ -133,7 +133,7 @@ import { awakeNote } from "./awake.ts";
 import { type OutlivedAsks, sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
-import { keptByLine, lineIn, wroteLately } from "./spoke.ts";
+import { keptByLine, lineIn, namedWait, wroteLately } from "./spoke.ts";
 import {
 	type FailedPark,
 	heldByFailure,
@@ -420,9 +420,11 @@ export interface Watch {
 	/**
 	 * Its person wrote to it at `at`, typed to it or sent from the
 	 * launcher: for a day the idle clock parks it not at all, whatever
-	 * kind of session it is (spoke.ts). It counts idle from now.
+	 * kind of session it is (spoke.ts). It counts idle from now. Answers
+	 * whether its log keeps an entry of it, which only a background
+	 * host's conversation's does: their line is in the log either way.
 	 */
-	spoke(at: number): void;
+	spoke(at: number): boolean;
 	/** Look now whether it may park, and park it if so; answers why not. */
 	look(): string | undefined;
 	/**
@@ -1153,12 +1155,12 @@ export function watch(
 		}
 	};
 	// A park that judged it ends what its person's line gave it, said in
-	// its log so no later start reads the line back: their own Park, an
-	// ask to ease or the switch naming it. One its host's drain or roll
-	// made, waiting no idle time at all, judged nothing and leaves it.
+	// its log so no later start reads the line back: their own Park or
+	// an ask to ease. One its host's drain or roll made, waiting no idle
+	// time at all, or the switch naming it, judged nothing and leaves it.
 	const judge = (asked: boolean, afterMs: number | undefined): void => {
-		const moved = !asked && afterMs === 0 && moving();
-		if (moved || !wroteLately(spokeAt, now())) return;
+		const unweighed = (afterMs === 0 && moving()) || namedWait(waits);
+		if ((!asked && unweighed) || !wroteLately(spokeAt, now())) return;
 		spokeAt = undefined;
 		try {
 			options.judged?.(now());
@@ -1403,6 +1405,7 @@ export function watch(
 			last = now();
 			const said = Math.min(at, now());
 			spokeAt = Math.max(spokeAt ?? said, said);
+			return inBackgroundHost(options.platform);
 		},
 		look,
 		turnEnded,

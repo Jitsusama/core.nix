@@ -15,10 +15,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import parkWorkflow from "../../../extensions/park-workflow/index.ts";
-import { PERSON_SPOKE } from "../../../extensions/park-workflow/spoke.ts";
+import {
+	KEPT_BY_LINE,
+	PERSON_SPOKE,
+} from "../../../extensions/park-workflow/spoke.ts";
 import { LOOK_EVERY_MS } from "../../../extensions/park-workflow/watch.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
+	awakePath,
 	BACKGROUND_PARK_AFTER_MS,
 	PARK_AFTER_MS,
 	PARK_NOW_ASK,
@@ -90,7 +94,7 @@ describe("park workflow as it loads", () => {
 		await say("session_start");
 		return { pi, say };
 	};
-	/** A background host no window views, on Linux. */
+	/** A background host no window views, on Linux: where the log keeps an entry. */
 	const background = () => {
 		vi.spyOn(process, "platform", "get").mockReturnValue("linux");
 		const host = installTestHost("one-background");
@@ -151,20 +155,17 @@ describe("park workflow as it loads", () => {
 		}
 	});
 
-	it("keeps it in a plain pi's log as in a host's, since every session's parking weighs their line", async () => {
-		vi.useFakeTimers({ now: Date.parse("2026-12-05T04:53:00.000Z") });
+	// A host shows its extensions the log plain pi does, which the
+	// host's own tests hold it to entry for entry, and the line is in
+	// the log already for the watch a start makes (spoke.ts).
+	it("keeps no entry of its own outside a background host, where their line in the log is what a start reads", async () => {
 		const { pi, say } = await started();
-		try {
-			await say("input", { source: "extension", text: "a peer's message" });
-			expect(spoken(pi), "nothing a machine sent").toEqual([]);
 
-			await say("input", { source: "interactive", text: "where are we at?" });
-			pi.events.emit(PERSON_TALKED, { at: "2026-12-05T04:52:00.000Z" });
-			expect(spoken(pi)).toEqual([{ at: "2026-12-05T04:53:00.000Z" }]);
-		} finally {
-			await say("session_shutdown");
-			vi.useRealTimers();
-		}
+		await say("input", { source: "interactive", text: "where are we at?" });
+		pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() });
+		await say("session_shutdown");
+
+		expect(spoken(pi)).toEqual([]);
 	});
 
 	// Whoever started pi wrote its command line, a cell as often as the
@@ -174,15 +175,22 @@ describe("park workflow as it loads", () => {
 		vi.useFakeTimers({ now: Date.parse("2026-12-05T04:53:00.000Z") });
 		const argv = process.argv;
 		process.argv = [...argv.slice(0, 2), "carry this on"];
-		const { pi, say } = await started();
+		mkdirSync(dirname(parkSwitch()), { recursive: true });
+		writeFileSync(parkSwitch(), "on\n");
+		writeFileSync(join(folder, "session.jsonl"), "{}\n");
+		// Why it is awake, as its note says at each look: a plain pi's
+		// log keeps no entry to read it by.
+		const why = () => {
+			vi.advanceTimersByTime(LOOK_EVERY_MS);
+			return JSON.parse(readFileSync(awakePath(SESSION), "utf8")).why;
+		};
+		const { say } = await started();
 		try {
 			await say("input", { source: "interactive", text: "carry this on" });
-			expect(spoken(pi), "the start's own words").toEqual([]);
+			expect(why(), "the start's own words").not.toBe(KEPT_BY_LINE);
 
 			await say("input", { source: "interactive", text: "and the build?" });
-			expect(spoken(pi), "a line typed after").toEqual([
-				{ at: "2026-12-05T04:53:00.000Z" },
-			]);
+			expect(why(), "a line typed after").toBe(KEPT_BY_LINE);
 		} finally {
 			process.argv = argv;
 			await say("session_shutdown");

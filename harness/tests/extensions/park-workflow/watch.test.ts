@@ -2134,7 +2134,10 @@ describe("why a session stays awake", () => {
 				JSON.parse(readFileSync(awakePath(SESSION, folder), "utf8"));
 			clock = 0;
 			const plain = watching();
-			plain.spoke(0);
+			expect(
+				plain.spoke(0),
+				"its log needs no entry: the line in it is read at the next start",
+			).toBe(false);
 			clock = MINUTE;
 			expect(plain.look(), "a plain pi, a minute idle").toBe(KEPT_BY_LINE);
 			expect(noted()).toMatchObject({ why: KEPT_BY_LINE });
@@ -2153,7 +2156,7 @@ describe("why a session stays awake", () => {
 					session({ isIdle: () => false }),
 					conversation(),
 				);
-				watched.spoke(0);
+				expect(watched.spoke(0), "kept in its log, as it was").toBe(true);
 				clock = BACKGROUND_PARK_AFTER_MS;
 				expect(watched.look(), "a background conversation").toBe(KEPT_BY_LINE);
 				expect(noted()).toMatchObject({ why: KEPT_BY_LINE });
@@ -2274,14 +2277,7 @@ describe("why a session stays awake", () => {
 			}
 		};
 
-		it("is ended in its log by a park that judged it: its person's own, under a drain too, an ask to ease or the switch naming it", () => {
-			expect(
-				judgedBy(() => writeFileSync(parkSwitch(folder), `${SESSION}\n`)),
-				"the switch naming it",
-			).toEqual({
-				parkedAt: NAMED_PARK_AFTER_MS,
-				judged: [NAMED_PARK_AFTER_MS],
-			});
+		it("is ended in its log by a park that judged it: its person's own, under a drain too, or an ask to ease", () => {
 			expect(
 				judgedBy((_host, watched) => {
 					expect(watched.parkNow(), "their own Park").toBeUndefined();
@@ -2317,6 +2313,26 @@ describe("why a session stays awake", () => {
 				}),
 				"while a roll waits on its window",
 			).toEqual({ parkedAt: undefined, judged: [] });
+		});
+
+		// The host's soak names each conversation it parks, types to it as
+		// its person and holds its log to plain pi's, entry for entry.
+		it("stands through a park the switch naming it made, which weighed no line", () => {
+			expect(
+				judgedBy(() => writeFileSync(parkSwitch(folder), `${SESSION}\n`)),
+				"named alone",
+			).toEqual({ parkedAt: NAMED_PARK_AFTER_MS, judged: [] });
+			expect(
+				judgedBy(() => writeFileSync(parkSwitch(folder), `on\n${SESSION}\n`)),
+				"named under a switch that is on",
+			).toEqual({ parkedAt: NAMED_PARK_AFTER_MS, judged: [] });
+			expect(
+				judgedBy((_host, watched) => {
+					writeFileSync(parkSwitch(folder), `${SESSION}\n`);
+					expect(watched.parkNow(), "their own Park").toBeUndefined();
+				}),
+				"their own Park of one it names judges it all the same",
+			).toEqual({ parkedAt: MINUTE, judged: [MINUTE] });
 		});
 
 		it("stands through a park its host's drain or roll made, which judged nothing", () => {
