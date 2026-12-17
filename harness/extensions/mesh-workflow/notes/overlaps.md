@@ -83,6 +83,9 @@ and git whether its own head joins with each
 (`lib/mesh/heads.ts`). It is told of a cell only for a path both
 branches changed since they left the trunk and git can't join:
 two heads on one file where git joins them are said nothing of.
+A path either head can't join with main is left out too: that
+is the head's own to mend, and a head left far behind main would
+otherwise be named to every cell that touched its files.
 The same asking says where main itself has moved under the head.
 
 The asking runs beside the session, begun before a run and as
