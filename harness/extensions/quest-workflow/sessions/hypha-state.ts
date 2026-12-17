@@ -37,6 +37,7 @@
  * and no list or load waits on it.
  */
 
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -163,7 +164,8 @@ function saidStill(
 /** Write `ledger` whole at `path`, forgetting what is past saying again. */
 function keepLedger(path: string, ledger: Ledger, now: number): void {
 	mkdirSync(dirname(path), { recursive: true });
-	const staged = `${path}.${process.pid}.writing`;
+	// A name of its own each write, so two writers never share a staged file.
+	const staged = `${path}.${randomUUID()}.writing`;
 	writeFileSync(
 		staged,
 		JSON.stringify({

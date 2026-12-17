@@ -186,11 +186,21 @@ describe("a look for hyphae open with nobody alive", () => {
 
 describe("a hypha with a second live session", () => {
 	it("is said once a day a hypha", async () => {
-		expect(await saySecondLive(idOf(1), sight())).toBe(true);
-		expect(await saySecondLive(idOf(1), sight())).toBe(false);
-		expect(await saySecondLive(idOf(2), sight())).toBe(true);
+		expect(
+			await saySecondLive(idOf(1), sight()),
+			"a hypha's first second session is said",
+		).toBe(true);
+		expect(
+			await saySecondLive(idOf(1), sight()),
+			"the same hypha is not said again within the day",
+		).toBe(false);
+		expect(
+			await saySecondLive(idOf(2), sight()),
+			"another hypha is said for itself",
+		).toBe(true);
 		expect(
 			await saySecondLive(idOf(1), sight({ now: () => NOW + SAID_AGAIN_MS })),
+			"a day on, the first hypha is said again",
 		).toBe(true);
 		expect(said).toEqual([
 			SECOND_LIVE_SAID,
@@ -204,7 +214,10 @@ describe("a hypha with a second live session", () => {
 		await saySecondLive(idOf(2), sight());
 		await lookAtHyphaState(root, ME, sight());
 
-		expect(await saySecondLive(idOf(2), sight())).toBe(false);
+		expect(
+			await saySecondLive(idOf(2), sight()),
+			"the look's write kept what was said of the second session",
+		).toBe(false);
 		expect(
 			await lookAtHyphaState(
 				root,
