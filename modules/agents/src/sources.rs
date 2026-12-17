@@ -630,6 +630,11 @@ impl Inputs {
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
+        // What is kept under an address left out for reach is kept
+        // for reach, so a yes to its gate meets the raising the
+        // person answered and no other (wants/kept/unreached.rs).
+        let beyond: Vec<String> = beyond.into_iter().collect();
+        self.kept_wants.beyond(&beyond);
         self.want_askers = asking
             .into_iter()
             .filter_map(|address| {
