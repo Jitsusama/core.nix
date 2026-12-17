@@ -347,7 +347,7 @@ describe("registerGuardian pipeline", () => {
 		);
 
 		expect(result).toMatchObject({ block: true });
-		expect(parsed).toBe(false);
+		expect(parsed, "whether the refused line was parsed").toBe(false);
 	});
 
 	it("names the guard that refuses an unsupported shape, and what it says it holds", async () => {

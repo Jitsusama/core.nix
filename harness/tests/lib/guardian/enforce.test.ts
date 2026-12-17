@@ -38,6 +38,6 @@ describe("blockIfUnsupported", () => {
 		});
 
 		expect(result).toBeUndefined();
-		expect(asked).toBe(false);
+		expect(asked, "whether the guard was asked what it holds").toBe(false);
 	});
 });
