@@ -85,6 +85,9 @@ use starting::{Starting, start};
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
+#[path = "main/timed.rs"]
+mod timed;
+use timed::{TimingsAsked, timings};
 #[path = "main/vita.rs"]
 mod vita;
 use vita::{VitaAsked, unanswered, vita};
@@ -3268,15 +3271,6 @@ fn receptor_wants(socket: &Path, worker: Option<&Path>, source: &str) -> io::Res
         writeln!(lines, "{unit}")?;
     }
     io::stdout().lock().write_all(&lines)
-}
-
-#[derive(clap::Args)]
-struct TimingsAsked {
-    /// How many hours back to read.
-    #[arg(long, default_value_t = 24)]
-    hours: u16,
-    #[command(flatten)]
-    here: Here,
 }
 
 #[derive(clap::Args)]
@@ -6783,31 +6777,6 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         }
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
-}
-
-/// Prints how long the acts kept in this machine's timings over the last
-/// `hours` took, each act and each of its steps.
-fn timings(asked: &TimingsAsked) -> io::Result<()> {
-    let now = jiff::Zoned::now();
-    let since = now
-        .timestamp()
-        .checked_sub(jiff::SignedDuration::from_hours(i64::from(asked.hours)))
-        .map_err(io::Error::other)?;
-    let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let folder = timings_folder(&asked.here);
-    let records: Vec<mycelium::timings::Record> = kept_lines(&folder, since_day)?
-        .into_iter()
-        .filter(|record: &mycelium::timings::Record| {
-            record
-                .at
-                .parse()
-                .is_ok_and(|at: jiff::Timestamp| at >= since)
-        })
-        .collect();
-    print_line(&serde_json::json!({
-        "hours": asked.hours,
-        "acts": mycelium::timings::summary(&records),
-    }))
 }
 
 /// Every line of the day files in `folder` from `since` on that reads as

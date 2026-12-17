@@ -4,6 +4,11 @@ The files of `../main.rs`, the command, kept apart from it. Each
 file of code here is a module of the program alone, named there by
 its path, since the crate's own modules sit beside `../main.rs`.
 
+Many entries because `../main.rs` gives up one command's part to a
+file at a time and takes no new one itself: each file here is one
+command or one thing several share, and a file a part reads better
+than fewer, longer ones.
+
 - `acting.rs`: `mycelium act`, the act asked of this machine's node,
   or of the worker socket by a session that has no node's socket.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
@@ -109,6 +114,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the machine runs as another account.
 - `worker_reads.rs`: which socket a read of the realm goes through
   where a session has no node socket of its own.
+- `timed.rs`: what `mycelium timings` takes and prints: how long
+  the acts this machine kept took.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.
