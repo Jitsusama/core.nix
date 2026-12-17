@@ -711,7 +711,10 @@ mod tests {
                 tests: vec!["vm-rows"],
             }]
         );
-        assert!(found.by_area(&areas, &words("vm-looks vm-rows")).is_empty());
+        assert_eq!(
+            found.by_area(&areas, &words("vm-looks vm-rows")),
+            Vec::<ByArea>::new()
+        );
     }
 
     #[test]

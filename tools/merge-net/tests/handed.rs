@@ -500,6 +500,24 @@ fn a_needs_told_ready_asks_keeps_who_asked_and_starts_no_evaluation() {
     let _ = fs::remove_dir_all(&folder);
 }
 
+/// What `needs` says of the head of `tree`, and the line it keeps: a
+/// gate's run that passed there, brought to `folder`, names what moved
+/// from main, every desktop test, so none is evaluated.
+fn needs_after_its_gate(folder: &Path, tree: &Path, origin: &Path) -> (String, String) {
+    let brought = folder.join("state/passed-elsewhere");
+    fs::create_dir_all(&brought).expect("the folder of records brought");
+    let moved = "changed  vm-desktop-captures\\nchanged  vm-desktop-looks\\n\
+                 changed  vm-desktop-launcher-finds-sessions\\n";
+    let line = format!("{{\"dir\":null,\"printed\":\"{moved}\",\"run\":[]}}\n");
+    fs::write(brought.join(head_of(tree)), line).expect("the record");
+    let ran = needs(folder, tree, origin, false);
+    assert!(ran.status.success(), "needs couldn't answer: {ran:?}");
+    // None kept reads as no line, which each case then refuses.
+    let kept = fs::read_to_string(folder.join("state/needs.jsonl")).unwrap_or_default();
+    let kept = kept.lines().last().unwrap_or_default().to_owned();
+    (String::from_utf8_lossy(&ran.stdout).into_owned(), kept)
+}
+
 #[test]
 fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtests() {
     // On 16 December #13451 moved the agents daemon's source, was told
@@ -517,23 +535,7 @@ fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtest
         git(&tree, &["add", "."]);
         git(&tree, &["commit", "-qm", "the change"]);
     };
-    // What `needs` says of the tree's head, and the line it keeps: a
-    // gate's run that passed there names what moved from main, every
-    // desktop test, so none is evaluated.
-    let gated = || {
-        let brought = folder.join("state/passed-elsewhere");
-        fs::create_dir_all(&brought).expect("the folder of records brought");
-        let moved = "changed  vm-desktop-captures\\nchanged  vm-desktop-looks\\n\
-                     changed  vm-desktop-launcher-finds-sessions\\n";
-        let line = format!("{{\"dir\":null,\"printed\":\"{moved}\",\"run\":[]}}\n");
-        fs::write(brought.join(head_of(&tree)), line).expect("the record");
-        let ran = needs(&folder, &tree, &origin, false);
-        assert!(ran.status.success(), "needs couldn't answer: {ran:?}");
-        // None kept reads as no line, which each case then refuses.
-        let kept = fs::read_to_string(folder.join("state/needs.jsonl")).unwrap_or_default();
-        let kept = kept.lines().last().unwrap_or_default().to_owned();
-        (String::from_utf8_lossy(&ran.stdout).into_owned(), kept)
-    };
+    let gated = || needs_after_its_gate(&folder, &tree, &origin);
     change("modules/agents/src/networks_place.rs");
     let both = ["vm-desktop-launcher-finds-sessions", "vm-desktop-looks"];
     // Asked what it touched while its gate runs, with no run kept yet,
