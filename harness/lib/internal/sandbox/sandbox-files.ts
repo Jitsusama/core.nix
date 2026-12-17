@@ -28,11 +28,13 @@ import {
 	type ConfigHomeReader,
 	judgedConfigHome,
 } from "../fence/fence-config-home.ts";
+import { DISK } from "../fence/fence-disk.ts";
 import {
 	hiddenHome,
 	type MachineHidden,
 	machineHidden,
 } from "../fence/fence-hidden.ts";
+import { byHomeName, otherHomeNames } from "../fence/fence-home-names.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
 import {
 	MAC_PROGRAMS,
@@ -117,6 +119,9 @@ export function toolPaths(path: string, cwd: string, home: string): string[] {
 /** Why a path's way can't be followed, as leads-to.ts gives up on it. */
 const CANT_FOLLOW =
 	"a loop of links, more links than the system follows, a link it couldn't read or whose target isn't UTF-8, or a name it couldn't look at";
+
+/** The other names this machine's mount table gives the home folder `home`. */
+const homeNamesHere = (home: string) => otherHomeNames(home, DISK);
 
 /** Whether `path` is `folder` or lies inside it, both already resolved. */
 function inside(path: string, folder: string): boolean {
@@ -327,11 +332,20 @@ function fenceRefusal(
 			: [fence, { ...fence, home: led, cwd: pastLinks(place.cwd) }];
 	const spelling = mac ? listSpelling(place.home, machine.hides) : undefined;
 	const lists = mac ? macLists(place) : undefined;
-	for (const candidate of candidates) {
-		const reached = leadsTo(candidate);
-		if (reached === undefined) {
+	// A path by another name the mount table gives the home is judged as
+	// the home's own, named and where it leads: a command meets the same
+	// holds and hides by it (`fence-home-names.ts`).
+	const others = (place.homeNames ?? homeNamesHere)(place.home);
+	const homed = (at: string) => byHomeName(at, place.home, others);
+	// A walk from above such a name reaches what the fence hides by it.
+	const walked = [...fences, ...others.map((home) => ({ ...fence, home }))];
+	for (const given of candidates) {
+		const candidate = homed(given);
+		const ends = leadsTo(candidate);
+		if (ends === undefined) {
 			return `${SANDBOX_VARIABLE}=${FENCE} couldn't say where ${path} leads (${CANT_FOLLOW}), so ${toolName} didn't run.`;
 		}
+		const reached = homed(ends);
 		// On a Mac each is judged as the lists spell it too, since its
 		// volumes open ~/.NPMRC as ~/.npmrc.
 		// The path as named keeps its own links, so only its case is the
@@ -372,7 +386,7 @@ function fenceRefusal(
 		const walks = FILE_TOOLS.get(toolName)?.walks;
 		const hidden =
 			(walks === "contents"
-				? fences
+				? walked
 						.map((each) => fenceHidesBeneath(real, each))
 						.find((found) => found !== undefined)
 				: undefined) ??

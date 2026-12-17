@@ -73,8 +73,8 @@ would miss what another binds over it.
   made outside and bound over the person's, so a fenced `dev up` can
   write them and the person's stay read-only.
 - **`fence-disk.ts`**: the disk as the fence reads it, what a path
-  is and what a folder holds, which a test hands in a disk of its own
-  for.
+  is, what a folder holds and what the machine's mount table says,
+  which a test hands in a disk of its own for.
 - **`fence-cgroup.ts`**: the shell text that lays a fenced command's
   own cgroup alone under `/sys/fs/cgroup`, read-only, read as it
   starts, so it sees no other session's scope, count or memory.
@@ -289,6 +289,18 @@ would miss what another binds over it.
   files and programs' entries whose settings name a command, with
   the caches within them bound back and the programs given a home of
   their own in the sandbox's cache.
+- **`fence-home-names.ts`**: the home folder by every name the
+  machine's mount table gives it, as on a disk mounted whole at one
+  place with the home, a folder of it, mounted at another. Each mount
+  the fence lays in the home is laid again by each other name, after
+  all of its own, so a command meets the same holds and hides by it
+  and writes there what the home's name lets it write; pi's file
+  tools read a path by such a name as the home's own. The names are
+  read from the table as each fence is laid and taken only where
+  they are the home itself. Each folder bound is then a mount of its
+  own by that name too, so nothing links into the home by it from
+  outside. Not held: an entry the table names apart from the home,
+  the folders above another name, and a Mac's volumes.
 - **`fence-config-home.ts`**: the config home where it lies outside
   that: the folder `XDG_CONFIG_HOME` names, where the home's
   `.config` leads when it is a link out of the home folder, or where

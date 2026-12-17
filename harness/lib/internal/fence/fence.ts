@@ -110,6 +110,7 @@ import {
 	repositoryHomes,
 } from "./fence-home.ts";
 import { CLONE_PLACES, homeClones } from "./fence-home-clones.ts";
+import { heldByEachName, spellings } from "./fence-home-names.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
 import { NPMRC } from "./fence-npmrc.ts";
 import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
@@ -699,9 +700,12 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...named,
 		...configKept.filter((kept) => !within(kept, homeLed)),
 	]);
+	// The home's mounts again by each other name the mount table gives
+	// it, after all of them, so the whole disk's bind opens none by it.
+	const held = heldByEachName(pinned, place.home, disk);
 	// Last, so a folder the fence makes there for a mount of its own is
 	// made first; what is mounted inside stays as it was laid.
-	return [...pinned, ...loginRemountArgs(logins, pinned)];
+	return [...held, ...loginRemountArgs(logins, held)];
 }
 
 /**
@@ -1002,12 +1006,6 @@ function laidPlaces(args: readonly string[], disk: Disk): Laid[] {
 			(option === "--tmpfs" && remounted.has(to));
 		return spellings(to, disk).map((at) => ({ at, sealed }));
 	});
-}
-
-/** `path` as spelt and, where the disk resolves it otherwise, as resolved. */
-function spellings(path: string, disk: Disk): string[] {
-	const real = disk.real?.(path);
-	return real === undefined || real === path ? [path] : [path, real];
 }
 
 /**

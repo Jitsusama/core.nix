@@ -160,9 +160,11 @@ describe("the home by every name the mount table gives it", () => {
 	});
 
 	it("lays the other name's after all of the home's, so none lies over them", () => {
-		const mounts = mountsOf(fenceArgs(PLACE, twiceNamed()));
-		const last = mounts.findLastIndex(({ to }) => to?.startsWith(HOME));
-		const first = mounts.findIndex(({ to }) => to?.startsWith(OTHER));
+		const lands = mountsOf(fenceArgs(PLACE, twiceNamed())).map(
+			({ to }) => to ?? "",
+		);
+		const last = lands.map((to) => to.startsWith(HOME)).lastIndexOf(true);
+		const first = lands.findIndex((to) => to.startsWith(OTHER));
 		expect(first).toBeGreaterThan(last);
 	});
 
@@ -184,10 +186,11 @@ describe("the home by every name the mount table gives it", () => {
 	it("leaves out what the other name lacks, and its remount with it", () => {
 		const disk = twiceNamed({ lacking: [".keys/id"] });
 		const args = fenceArgs(PLACE, disk);
-		const other = laidIn(args, OTHER);
-		expect(other.filter(([, , to]) => to === "~/.keys")).toEqual([]);
-		expect(other).toContainEqual(["--ro-bind", "/dev/null", "~/.token"]);
-		expect(other.length).toBe(laidIn(args, HOME).length - 2);
+		const home = laidIn(args, HOME);
+		expect(home).toContainEqual(["--remount-ro", "", "~/.keys"]);
+		expect(laidIn(args, OTHER)).toEqual(
+			home.filter(([, , to]) => to !== "~/.keys"),
+		);
 	});
 
 	it("takes a mount's mode with it, and remounts only what it laid", () => {
@@ -212,6 +215,28 @@ describe("the home by every name the mount table gives it", () => {
 			`${OTHER}/.keys`,
 			"--remount-ro",
 			`${OTHER}/.keys`,
+		]);
+	});
+
+	it("lays a mount where a link leads it, and none a link leads out of the home", () => {
+		const out = `${HOME}/src/project/.git/config`;
+		const inside = `${HOME}/.profile/bin`;
+		const leads: Record<string, string> = {
+			[out]: "/volume/src/project/.git/config",
+			[inside]: `${HOME}/.local/share/other/bin`,
+		};
+		const disk: Disk = {
+			...twiceNamed(),
+			kind: () => "folder",
+			real: (path) => leads[path] ?? path,
+		};
+		const args = ["--ro-bind", out, out, "--ro-bind", inside, inside];
+		const landed = `${OTHER}/.local/share/other/bin`;
+		expect(heldByEachName(args, HOME, disk)).toEqual([
+			...args,
+			"--ro-bind",
+			landed,
+			landed,
 		]);
 	});
 

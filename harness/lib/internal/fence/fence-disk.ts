@@ -4,7 +4,13 @@
  * and a test hands in a disk of its own.
  */
 
-import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import {
+	lstatSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+} from "node:fs";
 import { questLockFolder } from "../quest/lock-folder.ts";
 
 /** What the fence needs to know of the disk: what a path is, and what a folder holds. */
@@ -60,6 +66,9 @@ export interface Disk {
  */
 const SETTLED_MS = 2000;
 
+/** Where Linux says what this process has mounted, a line a mount. */
+const MOUNT_TABLE = "/proc/self/mountinfo";
+
 /** The disk as it is. */
 export const DISK: Disk = {
 	kind(path) {
@@ -111,6 +120,23 @@ export const DISK: Disk = {
 			return realpathSync(path);
 		} catch {
 			// A link to nothing: there is no file to bind over.
+			return undefined;
+		}
+	},
+	mounts() {
+		try {
+			return readFileSync(MOUNT_TABLE, "utf8");
+		} catch {
+			// No table here, as on a Mac, so no folder has another name by it.
+			return undefined;
+		}
+	},
+	identity(path) {
+		try {
+			const stat = statSync(path, { throwIfNoEntry: false });
+			return stat && `${stat.dev}:${stat.ino}`;
+		} catch {
+			// Past a folder that can't be searched, so no file to tell apart.
 			return undefined;
 		}
 	},
