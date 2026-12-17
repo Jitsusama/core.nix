@@ -430,6 +430,12 @@ export interface FolderPlace {
 	 * refuses what its machine hides.
 	 */
 	readonly hides?: readonly string[];
+	/**
+	 * The other names the machine's mount table gives the home folder
+	 * (`otherHomeNames` in `fence-home-names.ts`), read from the table
+	 * where it is left out: a folder by one is judged as the home's own.
+	 */
+	readonly homeNames?: (home: string) => readonly string[];
 }
 
 /**
