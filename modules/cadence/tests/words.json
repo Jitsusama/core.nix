@@ -50,7 +50,7 @@
       "in": "spec:reading",
       "name": "Owner",
       "said": {
-        "untitled": "a session with no quest"
+        "untitled": "a session with no hypha"
       }
     },
     {
@@ -84,7 +84,7 @@
         "open": "{count} open",
         "off": "not on it",
         "unowned": "nobody yet",
-        "untitled": "{address}, a session with no quest",
+        "untitled": "{address}, a session with no hypha",
         "unreached": "no session to talk to"
       }
     },

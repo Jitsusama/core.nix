@@ -1,0 +1,47 @@
+# Pass On No Kept Word That Holds the Private Name: pull request 12078 of this repository, as a session is asked for it.
+from = "Pull request 12078 of Jitsusama/core.nix, merged as 387609e471; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `mycelium/` (Rust). From `mycelium/`, `cargo test --offline` works; the crate is large, so a first build takes three to six minutes, and `cargo test --offline --lib -- <module>::` or `--test <name>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Pass On No Kept Word That Holds the Private Name
+
+## Problem
+
+A machine's record keeps what the machine says of its update and of what it took as they were said, and says them again to whoever asks. core#12041, merged an hour before this, read both keys through the one reader. A word under either that is or holds an object keyed by `$serde_json::private::RawValue` was then kept as that object. Before, it cost the reader the record and went no further.
+
+Said again, such a word reaches a reader on an older build, or one that parses with the library's own reader of a value. That reader fails on it and loses the whole answer. Our own review of core#12041 found this; no update carried that merge.
+
+## Solution
+
+When a word under `updated` or `taken` is, or holds at any depth, an object with that key, `heard::kept` reads it as none said. The record then says no such key again, so the word stops at the first reader as it did before, and costs that reader the key alone rather than the record.
+
+The whole word is dropped rather than the one object inside it, because a kept word is said again exactly as heard or not at all.
+
+A word that holds no such object is kept and said again as before. The typed keys already read such an object as none said and are unchanged.
+
+The page gains one sentence saying this of the two keys.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change will be judged by tests you cannot see, written for the behaviour described below, and every test that passes now must still pass.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

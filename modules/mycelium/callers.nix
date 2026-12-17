@@ -86,6 +86,29 @@ in
       "group"
     ]
   ))
+  # The hourly tell of the hour's moves.
+  (holds ./tells/moved.sh [ "timings --moves --hours 1)" ] "timings" (
+    realm
+    ++ [
+      "timings"
+      "--moves"
+      "--hours"
+      "1"
+    ]
+  ))
+  (holds ./tells/moved.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "fyi"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
   # The hourly ask of the providers, and the finding it tells.
   (holds ./tells/unlisted.sh [ ''balance "''${asks[@]}" -o json)'' ] "balance" (
     realm
@@ -145,7 +168,7 @@ in
       "json"
     ]
   ))
-  (holds ./empties/reads-back.sh [ "sessions -o json </dev/null" ] "sessions" (
+  (holds ./empties/carries.sh [ "sessions -o json </dev/null" ] "sessions" (
     realm
     ++ [
       "sessions"

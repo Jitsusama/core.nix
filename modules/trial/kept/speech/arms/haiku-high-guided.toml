@@ -1,0 +1,6 @@
+# Claude Haiku 5.5 at high effort, under the written standard for replies.
+model = "haiku"
+effort = "high"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]
+# The status reply and its one line, which is where the four before it were first weighed.
+rungs = ["status", "line"]

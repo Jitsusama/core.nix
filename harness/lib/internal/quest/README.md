@@ -21,6 +21,8 @@ what changes together:
   and what each is doing and is told first.
 - `reopening/`: putting sessions and their windows back after a restart,
   a boot's end or another machine's.
+- `re-id/`: giving an ended hypha its new long id, `HYPH-` where it
+  was `QEST-`, with every mention of it in its own record.
 
 Eight files stay at the top. `io.ts` (atomic writes and the quest lock),
 `dates.ts` and `status.ts` serve most of the folders. `lock-folder.ts`

@@ -45,6 +45,17 @@ impl Words {
         )
     }
 
+    /// The word said for one a record keeps, as a `priority` of `driving`
+    /// is said `apical`: the vocabulary's word under `group-kept`, or the
+    /// kept word itself where it has none, so a word a record takes on
+    /// before the vocabulary does is still said.
+    #[must_use]
+    pub fn word<'a>(&'a self, group: &str, kept: &'a str) -> &'a str {
+        self.0
+            .get(&format!("{group}-{kept}"))
+            .map_or(kept, String::as_str)
+    }
+
     /// The words a key says with each `{part}` filled, or none for a key
     /// it lacks, as the launcher says nothing for a word it lacks. The
     /// words are read once, left to right, so a value holding a part's
@@ -110,6 +121,36 @@ mod tests {
     }
 
     #[test]
+    fn a_kept_word_is_said_as_the_vocabulary_says_it_or_as_it_is_kept() {
+        let words = Words::of(&[("priority-driving", "apical")]);
+        assert_eq!(words.word("priority", "driving"), "apical");
+        assert_eq!(words.word("priority", "urgent"), "urgent", "one it lacks");
+        assert_eq!(words.word("kind", "driving"), "driving", "another group's");
+    }
+
+    #[test]
+    fn the_core_vocabulary_says_every_kind_priority_and_ending_in_the_hypha_tools_words() {
+        let words = Words::from_vocabulary(include_str!("../../quickshell/launcher/words.json"))
+            .expect("core's vocabulary reads");
+        let said = [
+            ("kind", "quest", "hypha"),
+            ("kind", "subquest", "ramus"),
+            ("kind", "sidequest", "anastomosis"),
+            ("priority", "driving", "apical"),
+            ("priority", "active", "vegetative"),
+            ("priority", "queued", "primordial"),
+            ("priority", "bench", "sclerotial"),
+            ("priority", "someday", "latent"),
+            ("status", "active", "growing"),
+            ("status", "concluded", "autolysed"),
+            ("status", "retired", "regressed"),
+        ];
+        for (group, kept, word) in said {
+            assert_eq!(words.word(group, kept), word, "{group} {kept}");
+        }
+    }
+
+    #[test]
     fn the_core_vocabulary_names_every_word_quests_says() {
         let words = Words::from_vocabulary(include_str!("../../quickshell/launcher/words.json"))
             .expect("core's vocabulary reads");
@@ -130,7 +171,7 @@ mod tests {
             assert_ne!(
                 words.fill(key, &[]),
                 "",
-                "core's vocabulary lacks Quests' {key}"
+                "core's vocabulary lacks Hyphae's {key}"
             );
         }
     }

@@ -98,6 +98,13 @@ export interface OrderedCarry {
 	 */
 	readonly takes?: string;
 	/**
+	 * Set where this machine's node says its road for large files
+	 * reaches the machine it goes to, so the session's scratch may go
+	 * in parts (lib/internal/carry/scratch-parts-packed.ts). Only a
+	 * plain yes is one: a node that writes none says nothing of it.
+	 */
+	readonly bulk?: true;
+	/**
 	 * Set where the seat put the order back in its inbox as it left to
 	 * start again first, having ended a run to go: taken again and
 	 * refused, that run is taken up, as it is for the order that ended it.
@@ -189,6 +196,9 @@ export function orderedFrom(
 		why,
 		by,
 		...("takes" in parsed ? { takes: takesKept(parsed.takes) } : {}),
+		...("bulk" in parsed && parsed.bulk === true
+			? { bulk: true as const }
+			: {}),
 		...("endedRun" in parsed && parsed.endedRun === true
 			? { endedRun: true as const }
 			: {}),
@@ -203,6 +213,7 @@ export interface OrderedSteer {
 	readonly by: string;
 	readonly from: string;
 	readonly takes?: string;
+	readonly bulk?: true;
 	readonly endedRun?: true;
 }
 
@@ -222,7 +233,7 @@ export function orderedAsWritten(
 	ordered: OrderedCarry,
 	endedRun = false,
 ): OrderedSteer {
-	const { to, why, by, takes } = ordered;
+	const { to, why, by, takes, bulk } = ordered;
 	return {
 		act: ORDERED_CARRY,
 		to,
@@ -230,6 +241,7 @@ export function orderedAsWritten(
 		by,
 		from: by,
 		...(takes === undefined ? {} : { takes }),
+		...(bulk ? { bulk } : {}),
 		...(endedRun ? { endedRun: true as const } : {}),
 	};
 }

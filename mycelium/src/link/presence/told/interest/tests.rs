@@ -173,6 +173,31 @@ fn a_stub_keeps_what_routing_carries_and_wakes_read() {
     );
 }
 
+// What a session has standing to its person goes in its `wants`,
+// and the emptying judge (`stands`, in the core repository's
+// `modules/mycelium/empties/judges.sh`) reads that of a far session
+// to know a machine holds an ask of the person's before it is
+// emptied. On a worker such a session is told as a stub, so a stub
+// cut of the field would blind the judge there and say nothing.
+#[test]
+fn a_stub_keeps_what_its_session_wants_of_its_person_as_the_session_said_it() {
+    let wants = json!({
+        "id": "question@2026-01-02T03:04:05Z", "kind": "question",
+        "since": "2026-01-02T03:04:05Z", "said": "the near shore or the far?",
+        "asked": "Two ways lie open.\n\nThe near shore or the far?",
+        "ask": {"choices": [], "allowOther": true, "raised": 2},
+    });
+    let mut said = body();
+    said["wants"] = wants.clone();
+    for reads in [Reads::Stub, Reads::StubBeside] {
+        assert_eq!(
+            cut(&said, reads)["wants"],
+            wants,
+            "{reads:?} keeps it whole, each field as the session said it"
+        );
+    }
+}
+
 #[test]
 fn a_sessions_footer_goes_to_no_worker() {
     // The status line a session says in parts for a viewer to draw

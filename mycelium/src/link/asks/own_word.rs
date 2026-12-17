@@ -56,14 +56,14 @@ impl<S: Store> End<S> {
         );
         if let Some(at) = taken_back {
             return Err(format!(
-                "{unsaid}, and {machine}'s own word lets none of a quest taken back from it \
+                "{unsaid}, and {machine}'s own word lets none of a hypha taken back from it \
                  here, as that one was at {at}"
             ));
         }
         match places.takes_on_its_word(machine, quest) {
             Ok(()) => Ok(format!(
                 "its session's own, which it says {cell} ordered, on {machine}'s own word, \
-                 the machine that made this one having said nothing of that machine and quest"
+                 the machine that made this one having said nothing of that machine and hypha"
             )),
             Err(OnNoWord::Held(_)) => Err(unsaid),
             Err(OnNoWord::Kept(why)) => Err(format!(

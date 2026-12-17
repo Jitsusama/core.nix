@@ -1,0 +1,12 @@
+# Claude Haiku 5.5 at high effort: the one arm made through this tool from the start, on one
+# change, to show that a session is made, scored and read here as the rig did it.
+model = "haiku"
+effort = "high"
+way = "session"
+start = "scripts/start"
+
+# The most a session may take before it is stopped and kept as capped.
+[caps]
+turns = 80
+usd = 10.0
+minutes = 90.0

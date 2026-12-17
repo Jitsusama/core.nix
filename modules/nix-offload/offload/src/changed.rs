@@ -264,6 +264,7 @@ pub fn checked_out(source: Source) -> (String, Option<PathBuf>) {
          [ -d {mirror} ] || git init -q --bare {mirror}; \
          git -C {mirror} fetch -q https://github.com/{github} \
          +refs/heads/main:refs/heads/main {base}; \
+         {folded}\
          git -C {mirror} symbolic-ref HEAD refs/heads/main; \
          git clone -q --shared {mirror} {into}/tree; \
          }} 9> {mirror}.lock; \
@@ -271,8 +272,20 @@ pub fn checked_out(source: Source) -> (String, Option<PathBuf>) {
          git -C {into}/tree checkout -q -B nix-offload-changed {commit}; \
          cd {into}/tree/{}; ",
         dir.as_deref().unwrap_or("."),
+        folded = folded(&mirror),
     );
     (command, bundle.map(|(bundle, _)| bundle))
+}
+
+/// What the far side's shell runs, holding the mirror's lock, once it has
+/// fetched into `mirror`: its packs folded together, wherever one isn't
+/// twice the size of the next. Each fetch leaves a pack, about 50 a day
+/// in a mirror kept for a busy repository, and every git that reads it,
+/// or a checkout sharing its objects, looks through each of them. It
+/// says nothing and fails nothing, since a mirror left as it was still
+/// serves the run.
+fn folded(mirror: &str) -> String {
+    format!("git -C {mirror} repack -q -d --geometric=2 >/dev/null 2>&1 || :; ")
 }
 
 /// What a run there asked for, read from changed-checks' own arguments:

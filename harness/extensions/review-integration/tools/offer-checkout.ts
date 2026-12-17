@@ -55,7 +55,7 @@ async function parentOf(
  * What the checkout can tell us, for filling a proposal in.
  *
  * Every read is allowed to fail. A detached head has no branch, a repo
- * with no origin has no trunk, and a fresh repo has no commit; each of
+ * with no remote has no trunk, and a fresh repo has no commit; each of
  * those is a fact rather than an error, and `fillProposal` decides
  * which ones it can live without.
  */
@@ -92,13 +92,32 @@ export async function checkoutFacts(
 			? undefined
 			: await parentOf(host, cwd, branch);
 
+	// A tree fetched by name and never cloned keeps no HEAD of origin's,
+	// and its remote may be named anything. There the trunk is read as
+	// the review's own base is: main, else master, where a remote has it.
+	const views =
+		originHead === undefined
+			? await git(
+					"for-each-ref",
+					"--format=%(refname)",
+					"refs/remotes/*/main",
+					"refs/remotes/*/master",
+				)
+			: undefined;
+	const held = new Set(
+		(views ?? "")
+			.split("\n")
+			.map((view) => /^refs\/remotes\/[^/]+\/(main|master)$/.exec(view)?.[1]),
+	);
+	const trunk =
+		originHead?.replace(/^origin\//, "") ??
+		["main", "master"].find((name) => held.has(name));
+
 	return {
 		// A detached head reports the literal word HEAD, which is not a
 		// branch anybody can push.
 		...(branch !== undefined && branch !== "HEAD" ? { branch } : {}),
-		...(originHead === undefined
-			? {}
-			: { trunk: originHead.replace(/^origin\//, "") }),
+		...(trunk === undefined ? {} : { trunk }),
 		...(parent === undefined ? {} : { parent }),
 		...(subject === undefined ? {} : { subject }),
 		...(body === undefined ? {} : { bodyFromCommits: body }),
@@ -119,20 +138,34 @@ export async function checkoutFacts(
  *
  * An attachment still wins when no repo is named, since naming neither is
  * how a caller proposes to the change already in play.
+ *
+ * Where the checkout gives no head or no base, `unread` says so as a
+ * propose's own refusal: binding would refuse it in a review's words,
+ * which name a change and refs and never the two a propose takes.
  */
-export async function withCheckoutEnds(
+export async function checkoutEnds(
 	params: OfferParams,
 	cwd: string,
-): Promise<OfferParams> {
-	if (params.change !== undefined) return params;
-	if (params.base !== undefined && params.head !== undefined) return params;
+): Promise<{ readonly params: OfferParams; readonly unread?: string }> {
+	if (params.change !== undefined) return { params };
+	if (params.base !== undefined && params.head !== undefined) return { params };
 	if (params.repo === undefined && (await attachments().list()).length > 0)
-		return params;
-	const facts = await checkoutFacts(REVIEW_COMMANDS, params.repo ?? cwd);
+		return { params };
+	const root = params.repo ?? cwd;
+	const facts = await checkoutFacts(REVIEW_COMMANDS, root);
 	const head = params.head ?? facts.branch;
 	const base = params.base ?? facts.parent ?? facts.trunk;
-	if (head === undefined || base === undefined) return params;
-	return { ...params, head, base };
+	if (head !== undefined && base !== undefined) {
+		return { params: { ...params, head, base } };
+	}
+	const why =
+		head === undefined
+			? `${root} is no checkout with a branch checked out, so it gives no head`
+			: `no remote of the checkout at ${root} names a trunk or has a main or master, so it gives no base`;
+	return {
+		params,
+		unread: `Nothing was proposed: ${why}. Name \`head\`, the branch holding the work, and \`base\`, the branch it merges into.`,
+	};
 }
 
 /**
@@ -144,7 +177,7 @@ export async function proposalSize(
 	params: OfferParams,
 	cwd: string,
 ): Promise<ChangeSize> {
-	const ends = await withCheckoutEnds(params, cwd);
+	const { params: ends } = await checkoutEnds(params, cwd);
 	if (ends.base === undefined || ends.head === undefined) {
 		return {
 			unknown: "this checkout names no base and head to compare, so name both",

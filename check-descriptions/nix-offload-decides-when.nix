@@ -35,12 +35,14 @@
   included and untracked ones left, with the branch and index untouched; with
   --print-out-paths, what was built is copied into this store from the builder and only then
   printed, and a copy that fails fails the build;
-  `there --changed` runs a tree's own changed-checks on the lent builder, else only
+  `there --changed` runs a tree's own changed-checks on the lent builder, from a clone kept
+  there whose packs it folds after each fetch, saying and failing nothing, else only
   evaluates on the first evaluator that answers and takes the repository's owner, and
   builds what it names as `there` does, exiting 69 rather than handing it back when no builder
   takes it, else tells changed-checks to run here, and after a run gives the other lent
   builder the checks and reads its base kept, whole and never over its own; a change whose
   base no lent builder keeps is checked replayed onto the newest main one does, saying so,
+  with no program run that the tree's config or attributes name for a merge or a signature,
   never when it holds a merge, a commit doesn't apply or main moved a file beside it or one
   every check reads, though its own files may move onto a newer main, and onto an older
   where ready reads their lines apart, and runs again on its own base should the replay fail; and `relay`

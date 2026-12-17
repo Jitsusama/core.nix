@@ -116,6 +116,24 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(doneIn(from).sizes[ARCHIVE], "its own bytes are said").toBe(2560);
 	});
 
+	// A carry that may pack parts (scratch-parts-packed.ts) packs the
+	// one archive first, and a scratch it takes whole goes in it alone.
+	it("goes in the one archive still where its carry may pack parts and none is past it", async () => {
+		const scratch = left();
+
+		const { from } = await carried(undefined, { scratch, parts: "kestrel" });
+
+		expect(doneIn(from).scratch).toEqual({
+			file: ARCHIVE,
+			files: 1,
+			bytes: 4,
+			stayed: [{ path: ".env", why: "a hidden name", needed: true }],
+			stayedNeeded: 1,
+		});
+		expect(existsSync(join(from, ARCHIVE)), "the archive").toBe(true);
+		expect(existsSync(join(scratch, "bulk")), "a folder for parts").toBe(false);
+	});
+
 	it("is said nowhere, and no archive written, where the carry names none", async () => {
 		const { from } = await carried();
 

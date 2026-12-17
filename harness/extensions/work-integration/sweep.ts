@@ -677,6 +677,11 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		...(outcome.goneAside === undefined
 			? {}
 			: { goneAside: outcome.goneAside }),
+		// The same of those pi won't run git in, each kind under its own
+		// name, so the two are counted apart.
+		...(outcome.gitWouldntRunAside === undefined
+			? {}
+			: { gitWouldntRunAside: outcome.gitWouldntRunAside }),
 		dropped: outcome.dropped,
 		// Each named with its commit, so a wrong one can be put back; a
 		// sweep takes at most 500 a checkout, so a first one's line is long

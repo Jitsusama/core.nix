@@ -459,7 +459,7 @@ impl<S: Store> Shared<S> {
         // Last of all, so an asker that hung up while this start
         // waited for room or for its turn has no holder begun.
         self.asker_stands(&asked, &machine)?;
-        let told = (within, asked.command);
+        let told = (within, self.tells_its_realm(asked.command));
         let (held, holder) = (self.holds(starter, folder.clone(), told, how, tree)).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its

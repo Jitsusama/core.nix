@@ -85,6 +85,9 @@ use starting::{Starting, start};
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
+#[path = "main/timed.rs"]
+mod timed;
+use timed::{TimingsAsked, timings};
 #[path = "main/vita.rs"]
 mod vita;
 use vita::{VitaAsked, unanswered, vita};
@@ -360,8 +363,8 @@ enum Action {
     },
     /// Prints every session the node knows of.
     ///
-    /// Each is a JSON line, as the node holds it.
-    #[command(after_help = "Example:\n  mycelium sessions")]
+    /// At a terminal, a table; anywhere else, one line of JSON.
+    #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
     /// Prints the sessions machines told of on machines beside them.
     ///
@@ -648,6 +651,7 @@ enum Action {
     /// here, and says for each act how many there were, how many failed,
     /// how long they took at the middle, the ninetieth and the worst, the
     /// same for each of their steps, and the slowest, as a JSON line.
+    /// With `--moves` it says the moves of those hours instead.
     #[command(after_help = "Example:\n  mycelium timings --hours 24")]
     Timings(TimingsAsked),
     /// Speaks in a quest's web of murmurs and ties.
@@ -1011,11 +1015,11 @@ enum Action {
     Bearing(bearing::BearingAsked),
     /// Prints the latest messages on the mesh.
     ///
-    /// Each is a JSON line, the newest last.
+    /// At a terminal, a list, the newest last; else one line of JSON.
+    #[command(alias = "message")]
     #[command(after_help = "Example:\n  mycelium messages quest.* --limit 5")]
     Messages {
-        /// Which groups, such as `quest.*`, or as the mesh writes them:
-        /// `@4UHC5Q`, `#quest/*`.
+        /// Which groups, such as `quest.*` or the mesh's `@4UHC5Q`, `#quest/*`.
         #[arg(default_value = ">", value_parser = Pattern::said)]
         groups: Pattern,
         /// At most this many.
@@ -3282,15 +3286,6 @@ fn receptor_wants(socket: &Path, worker: Option<&Path>, source: &str) -> io::Res
         writeln!(lines, "{unit}")?;
     }
     io::stdout().lock().write_all(&lines)
-}
-
-#[derive(clap::Args)]
-struct TimingsAsked {
-    /// How many hours back to read.
-    #[arg(long, default_value_t = 24)]
-    hours: u16,
-    #[command(flatten)]
-    here: Here,
 }
 
 #[derive(clap::Args)]
@@ -6801,31 +6796,6 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
     }
 }
 
-/// Prints how long the acts kept in this machine's timings over the last
-/// `hours` took, each act and each of its steps.
-fn timings(asked: &TimingsAsked) -> io::Result<()> {
-    let now = jiff::Zoned::now();
-    let since = now
-        .timestamp()
-        .checked_sub(jiff::SignedDuration::from_hours(i64::from(asked.hours)))
-        .map_err(io::Error::other)?;
-    let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let folder = timings_folder(&asked.here);
-    let records: Vec<mycelium::timings::Record> = kept_lines(&folder, since_day)?
-        .into_iter()
-        .filter(|record: &mycelium::timings::Record| {
-            record
-                .at
-                .parse()
-                .is_ok_and(|at: jiff::Timestamp| at >= since)
-        })
-        .collect();
-    print_line(&serde_json::json!({
-        "hours": asked.hours,
-        "acts": mycelium::timings::summary(&records),
-    }))
-}
-
 /// Every line of the day files in `folder` from `since` on that reads as
 /// a `T`, in day order; a folder not yet made holds none, and a line that
 /// doesn't read is passed over, as one cut short by a crash would be.
@@ -7563,7 +7533,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         "--write sends a worker the scratch as well"
     } else {
         "--write sends a worker the scratch, and takes home what it writes of the \
-         quest's record"
+         hypha's record"
     };
     match worker {
         Some((true, _)) => tell!(
@@ -7574,7 +7544,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         Some((false, true)) => {}
         _ => tell!(
             "mycelium: {to} is given {how}, and whether it is a worker \
-             isn't known here: a worker given a quest so is sent nothing of its scratch \
+             isn't known here: a worker given a hypha so is sent nothing of its scratch \
              unasked, so what the answer lists as shared would stay on this machine: \
              {folders}. {writes}"
         ),
@@ -7657,7 +7627,7 @@ fn shared_within(
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
-                 machine's node to answer a look, or on the quest's ledger",
+                 machine's node to answer a look, or on the hypha's ledger",
                     SHARE_SAYS_PAST.as_secs()
                 )
             } else {
@@ -7665,7 +7635,7 @@ fn shared_within(
                     "{quest} wasn't yet shared whole with {to} {} seconds past the {secs} \
                  it was given: it still waited on this machine, as it does while \
                  another here holds its ledger, which the node's link does while it \
-                 reads the quest's files. What was done of it stands",
+                 reads the hypha's files. What was done of it stands",
                     SHARE_SAYS_PAST.as_secs()
                 )
             };
@@ -8132,7 +8102,7 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
 /// starts.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Whether `answer` is how a node from before a sprout named its
 /// quest refuses, at its own socket, the sprout that names one: as a
@@ -10863,7 +10833,7 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
 fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     if !sharing.scratch.is_empty() {
         return Err(io::Error::other(
-            "a seat's share of a quest made on its room names no folder of its scratch: \
+            "a seat's share of a hypha made on its room names no folder of its scratch: \
              its node shares the handover alone",
         ));
     }

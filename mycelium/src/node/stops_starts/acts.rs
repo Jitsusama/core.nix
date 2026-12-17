@@ -258,7 +258,7 @@ impl<S: Store> Shared<S> {
             .and_then(|read| read.map_err(|error| error.to_string()))
             .map_err(|error| format!("its book of makes can't be read: {error}"))?;
         if link::copies::says_its_name(&self.store, machine) {
-            return Err("it keeps copies of the quests this machine shares".to_owned());
+            return Err("it keeps copies of the hyphae this machine shares".to_owned());
         }
         let made = (standing.made.into_iter().rev()).find(|made| made.machine == machine);
         if let Some(made) = made {

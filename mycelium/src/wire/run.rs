@@ -1,0 +1,144 @@
+//! A command to run on a machine, and where, as it is asked of a
+//! node.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use super::{Acting, By, Laid, OfLaid};
+use crate::placement::Work;
+
+/// A command to run, and where. It never makes a machine, since a run
+/// is over long before one would link.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Run {
+    /// What the machine it runs on must be.
+    pub work: Work,
+    /// The folder it runs in there, as for [`super::Start`]. An agent's run
+    /// that machine's launcher runs as another account is refused one
+    /// that machine hasn't; any other begins in its home then, until
+    /// its caller names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<PathBuf>,
+    /// The command and its arguments, run through the login shell there,
+    /// or the plain one where `asked_by` says so, with nothing on its
+    /// standard input.
+    pub command: Vec<String>,
+    /// Who asks it, as the machine it was asked of judged them. A node
+    /// takes what is said here only as stricter than what it judges, and
+    /// a run from another machine that says nothing as a strictly fenced
+    /// agent's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<By>,
+    /// The machine it was asked of, for the record of runs, and so that a
+    /// run asked elsewhere is told no session here (`PI_SESSION_ID`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// The person, where they asked it and their node sent it to a room
+    /// made for agents as an agent's (`by`). It runs there through a
+    /// shell that reads no profile, since the home it runs in is the
+    /// agent's to write, and the record of runs there keeps who asked.
+    /// Only a node says it: one asking here has it cleared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_by: Option<By>,
+    /// The quest of the session the node it was asked of proved asks it,
+    /// so an agent's run is told that quest's scratch there as its
+    /// temporary folder, which is how pi-fence knows the one quest whose
+    /// scratch it may write. Only a node says it: one asking here has it
+    /// cleared, and set from the session it proves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
+    /// Whether a link's end, handing this run to its own node, let it
+    /// as one a room beside this machine asked: a pinned key proved
+    /// that room, and the machine that made this one said the room
+    /// was given the run's quest. Left out where false, so a node
+    /// from before it reads a run as it did. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard.
+    /// A node that keeps which machine made it believes it only of
+    /// a link's end, and runs what is so marked strictly fenced in
+    /// the scratch of its quest, counted apart and bounded.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
+    /// Whether a link's end, handing this run to its own node, says
+    /// the machine that made this one asked it: the link's key proved
+    /// that machine, and this machine's record of its maker names it,
+    /// as for a start it relays ([`super::Request::Relayed`]). Left out where
+    /// false, so a node from before it reads a run as it did. Only a
+    /// link's end says it: what a far end says of it is dropped as the
+    /// run is heard. A worker's node that keeps which machine made it
+    /// believes it, of the askers it believes a relayed start's word of, and
+    /// runs it as that machine's node judged it; a run any other
+    /// machine asks it runs strictly fenced where a person works,
+    /// and where none does only one its end marked a room beside's
+    /// ([`Self::proven`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
+    /// Whether a link's end, handing this run to its own node, let it
+    /// as one a room beside this machine asked on no word of the
+    /// quest it names: that room was proved as a sibling is, by a
+    /// pinned key or by this node's dial of its line, the machine
+    /// that made this one gave the room no part in that quest, or
+    /// one in a quest this machine doesn't share itself, and the
+    /// room said on that link that the same machine made it too.
+    /// Never said with [`Self::proven`]: a node from before it reads
+    /// a run so marked as one no end marked, and where no person
+    /// works refuses it, where one it read as `proven` would begin in
+    /// the scratch of the quest named, which the asking room was
+    /// given no part in. Left out where false. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard.
+    /// A node believes it as it believes [`Self::proven`], and only
+    /// where it reads for itself which machine made it; what is so
+    /// marked runs strictly fenced in a scratch kept for the asking
+    /// room alone, for no quest, counted apart and bounded.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made_alike: bool,
+    /// The act this run is, where it is one ([`super::Act`]): it names no
+    /// command then, and the machine it names runs the words it
+    /// declares for the act, as its node's own account, through no
+    /// launcher and no shell. Left out where none, so a run is read as
+    /// it was. A node or a link's end from before the word reads past
+    /// it and is left a run that names no command, which every node
+    /// refuses before anything runs: an act asked of an older machine
+    /// runs nothing. A node that knows the word refuses a run saying
+    /// it beside any command, whole.
+    /// Boxed, so a frame that carries a run is no larger for the word.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub act: Option<Box<Acting>>,
+    /// The command this run is fed its asker's input for, and how many
+    /// bytes follow the ask ([`crate::run::fed`]): it names none of its
+    /// own then. Left out where none, so an older node or end reads a
+    /// run that names no command, as for [`Self::act`], and runs nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fed: Option<Box<crate::run::fed::Fed>>,
+    /// The worker the node that hands this run on took it from, where
+    /// it hands on one a worker it dialled asked: that node's own
+    /// word, which the link that carries it proves nothing of. The
+    /// machine that hears it keeps it beside `from` in its record of
+    /// runs, only in a machine's name's shape, and steers nothing by
+    /// it. Left out where none, so a run is read as it was, and a
+    /// node or an end from before the word reads past it. Only a node
+    /// handing on its worker's run says it. Boxed to keep a frame small.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_on: Option<Box<Box<str>>>,
+    /// The commit this run runs at, where it runs at one, and the
+    /// command it runs there ([`crate::run::at_commit`]): it names
+    /// none of its own then. Left out where none, so an older node
+    /// or end reads a run that names no command, as for
+    /// [`Self::act`], and runs nothing with no commit laid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<Box<crate::run::at_commit::Commit>>,
+    /// Whether the code it runs is not the person's own
+    /// ([`crate::run::stranger`]). Written only where it is, and a
+    /// node from before the word reads past it, so it is asked only
+    /// of a machine that says the words such a run goes through.
+    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
+    pub stranger: crate::run::stranger::Whose,
+    /// The command this run lays, where it is laid ([`Laid`]): it
+    /// names none of its own then, as for [`Self::fed`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laid: Option<Box<Laid>>,
+    /// The run laid before that it asks of ([`OfLaid`]), naming no
+    /// command: an older node or end reads past it and runs nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ran: Option<Box<OfLaid>>,
+}

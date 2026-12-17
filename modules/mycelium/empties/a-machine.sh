@@ -14,6 +14,9 @@
 # It asks `mycelium`, the first of that name on its path, and runs on
 # the machine that made both machines, in the person's login or a unit
 # of theirs, since only there may a quest be given to a machine.
+# Asked of a worker's node, which is told some sessions without what
+# they hold for the person, it judges nothing: it says which machine
+# made the node's own and to run there, and ends 78 (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), the
@@ -90,7 +93,7 @@
 # A session is passed over, with a line saying why, and never forced:
 # one a terminal is joined to, one with a question, an approval or a
 # block standing to
-# the person (`wanting`) where the landing machine doesn't say a
+# the person (`wanting`, `wants`) where the landing machine doesn't say a
 # carry onto it lays that again (`wants`), which no word here asks
 # past, one whose presence the list doesn't hold, one with no quest,
 # one that ended and waits for no start, one whose quest has a
@@ -138,14 +141,14 @@
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
-# with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. It reads seven parts of itself from its own folder
-# (judges.sh, reads-back.sh, ends.sh, carries.sh, a-quest.sh,
-# laid-late.sh and cordons.sh), and one it can't
-# read ends it 69 with nothing asked. Its last lines count the sessions
-# moved, those read back whole by an arrival's file apart from those
-# read back by the list alone, and are said however a run that began
-# to read the node's lists ends.
+# with no list in it, 69, stopped short for a turn the node
+# keeps, 75, and asked of a worker's node, 78. It reads seven
+# parts of itself from its own folder (judges.sh, reads-back.sh,
+# ends.sh, carries.sh, a-quest.sh, laid-late.sh and cordons.sh),
+# and one it can't read ends it 69 with nothing asked. Its last
+# lines count the sessions moved, those read back whole by an
+# arrival's file apart from those read back by the list alone, and
+# are said however a run that began to read the node's lists ends.
 #
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
@@ -235,6 +238,9 @@ EXIT
         when to ask again
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
+  78    the node asked is a worker's, which is told some
+        sessions without what they hold for the person:
+        nothing is judged, and the line says where to run
 EOF
 }
 
@@ -438,11 +444,19 @@ fi
 # How many rows the file that keeps what stayed and may be needed
 # may hold, a session adding 65 at the most (RETRIES.md).
 kept_most=4096
-taken=$(unready)
-if [[ "$taken" == unlisted ]]; then
+# The list of machines is read once for the node asked and the
+# machine left.
+machines=$(listed machines)
+if [[ -z "$machines" ]]; then
 	unlisted=1
 	closes
 fi
+taken=$(judged_elsewhere <<<"$machines")
+if [[ -n "$taken" ]]; then
+	say "$taken"
+	exit 78
+fi
+taken=$(unready <<<"$machines")
 if [[ -n "$taken" ]]; then
 	say "nothing is moved, and $from is left as it is: $taken"
 	exit 77
@@ -571,14 +585,11 @@ while :; do
 			say "asks $those $after: ${late_why[$late]}"
 			told_late[$address]=1
 		fi
-		# Those asked after the others are asked once no carry of the
-		# others is out, and no more sessions are out at once than may
-		# be: a quest of more than that goes with none other out.
-		counts_early
-		while ((stopped == 0 && ${#out[@]} > 0)) &&
-			((${#out[@]} + many > at_once || (late != 0 && early > 0))); do
+		# No more sessions are out at once than may be: a quest of more
+		# than that goes with none other out. Those asked after the
+		# others wait for no carry of the others to come in.
+		while ((stopped == 0 && ${#out[@]} > 0 && ${#out[@]} + many > at_once)); do
 			looks
-			counts_early
 		done
 		# The landing machine is read first, since that may wait for a
 		# carry of this run to come in.
@@ -695,7 +706,7 @@ while :; do
 			refused=$(refusal_of "$answer")
 			in_part "$refused"
 			if [[ -n "$went_on" ]]; then
-				go_out "$quest" "$began" "$late" "$went_on"
+				go_out "$quest" "$began" "$went_on"
 			elif [[ "$said" == *" holds the turn of "* ]]; then
 				each later "$quest" "its carry was refused, and nothing moved: $said"
 				short="a turn the node keeps: ask again once the node lets it go,"
@@ -716,7 +727,7 @@ while :; do
 		# The node says whom it carried: one this run asked no carry of
 		# is read back by nothing here, so the asking stops on it.
 		unasked=$(handed_beside "$answer")
-		go_out "$quest" "$began" "$late"
+		go_out "$quest" "$began"
 		if [[ -n "$unasked" ]]; then
 			say "STOPS: the node carried $unasked with $those, and this run asked" \
 				"no carry of that address, so it reads none of it back"

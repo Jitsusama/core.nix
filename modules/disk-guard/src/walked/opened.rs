@@ -37,6 +37,8 @@ const LISTED: OFlags = OFlags::RDONLY
 
 fn held(fd: OwnedFd) -> io::Result<Folder> {
     let said = rustix::fs::fstat(&fd)?;
+    #[cfg(target_os = "macos")]
+    reader::here(&said)?;
     Ok(Folder {
         fd,
         device: reader::device(&said),
@@ -54,7 +56,7 @@ fn unopened(within: &OwnedFd, name: &OsStr, error: rustix::io::Errno) -> io::Err
     if linked {
         io::Error::from_raw_os_error(libc::ELOOP)
     } else {
-        error.into()
+        reader::told(error)
     }
 }
 
@@ -62,6 +64,8 @@ impl Folders for Here {
     type Folder = Folder;
 
     fn root(&self, path: &Path) -> io::Result<Folder> {
+        #[cfg(target_os = "macos")]
+        crate::pool::unserved(path)?;
         // A folder at a time from the top, so that no link on the way
         // is followed either.
         let mut at = rustix::fs::open("/", LISTED, Mode::empty())?;
@@ -75,7 +79,7 @@ impl Folders for Here {
     }
 
     fn open(&self, parent: &Folder, name: &OsStr) -> io::Result<Folder> {
-        held(rustix::fs::openat(&parent.fd, name, LISTED, Mode::empty())?)
+        held(rustix::fs::openat(&parent.fd, name, LISTED, Mode::empty()).map_err(reader::told)?)
     }
 
     fn device(&self, folder: &Folder) -> u64 {
@@ -115,7 +119,9 @@ impl Folders for Here {
 /// whatever `path` has come to name since. A class with no root on
 /// this disk is another disk's, and a disk no class has a root on isn't
 /// counted: a walk of nothing learns nothing, and kept it would read as
-/// a count made.
+/// a count made. On a Mac the thread that asks is left fetching
+/// nothing for good, since a walk reads what it meets by name: a count
+/// is asked from a thread that does nothing else after.
 pub fn disk(
     on: &OwnedFd,
     path: &Path,
@@ -126,6 +132,8 @@ pub fn disk(
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
+    #[cfg(target_os = "macos")]
+    crate::macos::fetching::never()?;
     let disk = crate::pool::pool_held(on)?;
     // Held until this returns.
     let _held = crate::counting::alone(&state.join("account"), disk)?;
