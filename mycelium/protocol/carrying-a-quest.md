@@ -1777,8 +1777,10 @@ session a carry brings up begins minutes after it. One whose id says
 nothing of when, or says it begins more than five minutes past this
 node's clock, or any session of a carry naming no quest, never counts.
 Where the session ran elsewhere and was let go, it ended there. A
-carry that settled stands `arrived` while its session runs nowhere,
-as settling took it, until it is seen back. An `ordered` or `carrying`
+carry with a line of `settles.jsonl`, of a settling or of an arrival
+its node saw, stands `arrived` while its session runs nowhere or on
+a third machine, as settling takes it, until it is seen back. An
+`ordered` or `carrying`
 carry kept half an hour ago or more stands `stuck` instead, with
 `stuck` saying why: still running here, running on a machine other
 than `to`, ended on `to`, its quest running on `to` under another
@@ -1805,11 +1807,14 @@ takes over a minute and waiting on it, never ending one part way
 itself. A service manager stopping the node ends it too, as it ends
 what the node started; a node stopped alone leaves it running. A
 carry whose session this node saw arrive stands `arrived` for
-settling while its session runs nowhere, as when it ended there or
-is on its way somewhere else, until it is seen back here. A node
+settling while its session runs nowhere or on a third machine, as
+when it ended there or was carried on from there, until it is seen
+back here. What a node saw goes with it as it stops, so the first
+look that finds a carry `arrived` with no line of it in
+`settles.jsonl` keeps one saying so (below). A node
 started afresh has seen none arrive, but takes one with a line in
 `settles.jsonl` as arrived until it sees its session back here, since
-it stood `arrived` when asked. It looks as presences
+it stood `arrived` when that line was kept. It looks as presences
 change and each minute, at the newest carry of each session kept
 within the week; never at one standing `refused`, `ordered`,
 `carrying` or `back`. Settling goes by the carried session
@@ -1832,12 +1837,26 @@ is `settled` with `let`, how many trees it let go, or `kept` with
 its `failed` line, an end saying nothing it settled, or any other
 exit, `why` says which, with `again`, `true`. Where its quest or
 session begins with `-` and would be read as a flag, or it names
-none, `pi-carry` isn't asked and the line has no `again`. Each carry's
+none, `pi-carry` isn't asked and the line has no `again`. A line
+whose `did` is `arrived` is no answer of `pi-carry`: it says that
+this node saw the carry's session on `to`, with `again`, `true`, and
+neither `let` nor `why`. The node keeps it at the first look that
+finds the carry `arrived` with no line of it, and only where the file
+holds none of that carry once the node has its lock, so never over
+an answer. Each carry's
 newest line stands, even for a node started afresh: one without
-`again` for good, so its trees stay, and one with `again` for a day,
+`again` for good, so its trees stay, and a `kept` one with `again`
+for a day,
 when `pi-carry` is asked again while the carry is within the week,
 since a shell or an editor standing in a tree may have left it since;
-past the week nobody asks. Once a `kept` line is kept, the node tells
+past the week nobody asks. An `arrived` line never stands: `pi-carry`
+is asked once the carry was kept more than a day ago, as it is of a
+carry with no line, and what it answers is the carry's newest line
+after. A node from before this word reads past `arrived`, so it takes
+the line as one of trees `pi-carry` kept: it asks `pi-carry` once
+the carry was kept more than a day ago and the line more than a day
+ago, saying in its log that it asks again and that `pi-carry` said
+not why. Once a `kept` line is kept, the node tells
 the carried session, at the address its carry names, wherever it runs
 now: a finding from `mycelium@<machine>` saying its trees stay, why,
 as `pi-carry` put it, and whether `pi-carry` is asked again, so the
@@ -1858,12 +1877,18 @@ clock stepped back by less than a week brings no carry back without
 its line. A node keeps one line at a time under a lock on
 `settles.jsonl.lock`, which holds too between two nodes given one
 state folder, writes the file aside and moves it into place: a reader
-sees the old lines or the new. Where it keeps a session seen back,
+sees the old lines or the new. Where it keeps a session seen back or
+an arrival,
 which it does on its loop, it asks for that lock for two seconds at
 most, and once it gave up each such keeping after asks once, until
 one has the lock or fails another way: a line not kept so is tried at
 the next look, as
-one whose file can't be written is. A settling keeps what it came to
+one whose file can't be written is, the log saying which carry and
+why. An arrival not kept is tried only while this run of the node
+holds that it saw it, so one never kept before the node stops is
+lost as every arrival was before this word, and that carry is
+settled only where its session is seen on `to` again. A settling
+keeps what it came to
 off the loop, and waits on the lock for as long as another holds it,
 saying so in the log each minute. The file aside is made anew,
 through no link left where it goes, and with the mode the file has.
@@ -1883,7 +1908,12 @@ afresh, which settling allows. Where the
 file can't be read, nothing is settled. The carry's record then holds
 `settle`, `{"did", "let" or "why", "again", "at"}`, its newest line,
 and is shown for a day after it settled as well as a day after it was
-kept, on every machine its `Carries` reach.
+kept, on every machine its `Carries` reach. Where that line is of an
+arrival, `did` is `arrived` with neither `let` nor `why`, and `at` is
+when the arrival was kept. Such a carry reads `arrived` from then on
+while its session runs nowhere or on a third machine, where it read
+`stuck` half an hour after it was kept, until it is seen back. A node
+from before this word shows the record as it is told it.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held
