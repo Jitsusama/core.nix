@@ -125,9 +125,10 @@ export function laid(name, madeIn, layout = "named") {
  * pi started in `cwd` with `words` and `env` over a home of its own, the
  * probe among its extensions, its terminal a pipe nobody writes to until
  * it says what matches `until`, when `answers` is written and the pipe
- * closed, or closed from the start where `closed` says so: what it said
- * on each stream and on both, how it ended, and whether it had to be
- * ended.
+ * closed, or closed from the start where `closed` says so; `answers` with
+ * nothing to wait for is written at once and the pipe left open, as to a
+ * pi that takes its commands from it. What it said on each stream and on
+ * both, how it ended, and whether it had to be ended.
  */
 export function started(at, words, env, { answers, until, closed } = {}) {
   return new Promise((done) => {
@@ -156,6 +157,8 @@ export function started(at, words, env, { answers, until, closed } = {}) {
     let answered = false;
     if (closed) {
       child.stdin.end();
+    } else if (until === undefined && answers !== undefined) {
+      child.stdin.write(answers);
     }
     // Once it has said what the case waits for, its terminal answers, or
     // closes: a pi with no terminal reads its prompt from there to the end.

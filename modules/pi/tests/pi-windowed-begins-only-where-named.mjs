@@ -7,13 +7,15 @@
 // before it loads any extension, where the session it would go on with
 // works in another: the folder its record names, or for a start that names
 // no session the folder pi was begun in. It does so with or without the
-// word that nobody watches, and goes on where the two are one folder as
-// the disk names them. Nothing pi starts inherits the word.
+// word that nobody watches, and goes on where the session works in the
+// folder the word names as the disk names it. Nothing pi starts inherits
+// the word, and pi keeps it: a session it is told to go over to later is
+// held as the first is.
 //
 // Every start here has a pipe for a terminal, so the question pi asks at
 // one for a session whose folder is gone, whose answer may move the
-// session, is never met; nothing here holds the read made after it.
-// The starts are made by the helper beside this file.
+// session, is never met. The starts are made by the helper beside this
+// file.
 // Run as: node THIS PI_ROOT [CLI]
 import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync } from "node:fs";
@@ -36,7 +38,7 @@ const REGEX_OWN = /[.*+?^${}()|[\]\\]/gu;
 /** `text` as a pattern that matches it and nothing else. */
 const exactly = (text) => text.replace(REGEX_OWN, "\\$&");
 
-/** What pi says after a session's id where it works in `folder`, its start let begin only in `only`. */
+/** What pi says after the id of a session that works in `folder`, its start let begin only in `only`. */
 const outsideItsOne = (folder, only) =>
   [
     `works in ${folder},`,
@@ -51,13 +53,14 @@ const ofTheLaid = (folder, only) =>
 
 /**
  * That a pi started with `start`'s words and environment over `at` ended
- * with 65 and one line that matches `expected`, before it loaded an
- * extension, and left the home's records as they were laid.
+ * with 65 and one line on stderr that matches `expected`, before it
+ * loaded an extension, and left the home's records as they were laid.
  */
 async function endsOutsideItsOneFolder(at, start, expected, why) {
   const ran = await started(at, start.words, start.env, { closed: true });
   assert.equal(ran.code, 65, `${why}, ends 65:\n${ran.out}\n${ran.err}`);
-  assert.match(ran.said.trim(), expected, `${why}: one line, and no question`);
+  assert.match(ran.err.trim(), expected, `${why}: one line, and no question`);
+  assert.equal(ran.out, "", `${why}: nothing where its answers go`);
   assert.deepEqual(probed(at), [], `${why}: before it loads any extension`);
   forkedNothing(at, why);
 }
@@ -101,6 +104,17 @@ try {
       probed(linked),
       [{ loaded: true }, { id: ID, folder: made, word: null, only: null }],
       `a link to its folder names that folder:\n${through.err}`,
+    );
+
+    // A record that names its folder by a link is another matter: pi
+    // would work in it by that name, and the link could be turned
+    // elsewhere once judged.
+    const byLink = { ...laid("only-by-link", link), cwd: made };
+    await endsOutsideItsOneFolder(
+      byLink,
+      { words: ["--session", byLink.record], env: { [ONLY]: made } },
+      ofTheLaid(link, made),
+      "a record that names its folder by a link",
     );
   }
 
@@ -148,6 +162,27 @@ try {
       { words: ["--session", untold.record], env: { [ONLY]: other } },
       ofTheLaid(gone, other),
       "its folder gone, told another and not that nobody watches",
+    );
+    // And so opened with nobody watching, ahead of the line that would
+    // say to restore the folder.
+    const told = laid("outside-gone-told", gone);
+    await endsOutsideItsOneFolder(
+      told,
+      { words: ["--session", told.record], env: { [WORD]: "1", [ONLY]: other } },
+      ofTheLaid(gone, other),
+      "its folder gone, told another, opened by its record",
+    );
+
+    // A folder that doesn't stand is no folder to begin in, though the
+    // record names the same one, and a name that would break the line is
+    // said on one.
+    const odd = join(top, "no\nwhere");
+    const nowhere = laid("outside-nowhere", odd);
+    await endsOutsideItsOneFolder(
+      nowhere,
+      { words: ["--session", nowhere.record], env: { [ONLY]: odd } },
+      ofTheLaid(join(top, "no?where"), join(top, "no?where")),
+      "told a folder that doesn't stand",
     );
 
     // A word that names no absolute folder lets it begin nowhere: the
@@ -198,6 +233,35 @@ try {
     assert.deepEqual(loaded, { loaded: true }, `it goes on:\n${ran.err}`);
     assert.equal(went.folder, within.elsewhere, "in the folder it was begun in");
     assert.equal(went.only, null, "and nothing it starts inherits the word");
+  }
+
+  // Told from inside to go over to a session that works in another folder,
+  // as a command of its own or an extension may tell it: it ends the same
+  // way, though the word left its environment as it began, before it loads
+  // anything in that folder.
+  {
+    const made = join(top, "made-switched");
+    const other = join(top, "other-switched");
+    mkdirSync(made);
+    mkdirSync(other);
+    const at = { ...laid("switched", made), cwd: made };
+    const far = laid("switched-far", other);
+    const over = JSON.stringify({ type: "switch_session", sessionPath: far.record });
+    const ran = await started(
+      at,
+      ["--session", ID, "--mode", "rpc"],
+      { [ONLY]: made },
+      { answers: `${over}\n` },
+    );
+    assert.equal(ran.code, 65, `it ends 65:\n${ran.out}\n${ran.err}`);
+    assert.match(own(ran.err).join("\n"), ofTheLaid(other, made), "and says the one line");
+    assert.deepEqual(
+      probed(at),
+      [{ loaded: true }, { id: ID, folder: made, word: null, only: null }],
+      `having loaded nothing for the session it was sent to:\n${ran.err}`,
+    );
+    forkedNothing(at, "sent over to another folder's session");
+    forkedNothing(far, "the session it was sent to");
   }
 } finally {
   swept();

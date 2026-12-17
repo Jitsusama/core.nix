@@ -42,9 +42,11 @@ in
   # other: where the session it would go on with works elsewhere, by its
   # record or, for a start that names no session, by the folder pi was
   # begun in, it ends with 65 and one line before any extension loads, with
-  # or without the word that nobody watches, a word that names no absolute
-  # folder lets it begin nowhere, a link to the folder names it, and
-  # nothing pi starts inherits the word. The test starts pi itself.
+  # or without the word that nobody watches, and so it ends when sent over
+  # to such a session later. A word that names no absolute folder that
+  # stands lets it begin nowhere, the word may name its folder by a link
+  # and a record may not, and nothing pi starts inherits the word. The test
+  # starts pi itself.
   pi-windowed-begins-only-where-named =
     pkgs.runCommandLocal "pi-windowed-begins-only-where-named" { }
       ''
