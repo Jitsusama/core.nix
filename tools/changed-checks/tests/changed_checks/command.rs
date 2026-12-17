@@ -291,6 +291,47 @@ fn keeping_main_ends_before_its_next_look_once_another_build_is_installed() {
     );
 }
 
+#[test]
+fn the_keeper_tells_the_git_it_starts_its_own_clones_git_folder() {
+    // A `commondir` file planted in the keeper's clone sends git to
+    // another folder's config and hooks, unless git is told the clone's
+    // own git folder, which the keeper says for all it starts.
+    use std::os::unix::fs::PermissionsExt;
+    let stand_in = StandIn::new("keeper-common");
+    // Git that writes down what it was asked first and where it was told
+    // a repository's shared files are, and says nothing of main's head.
+    let git = stand_in.path("bin/git");
+    let script = "#!/bin/sh\necho \"$1 ${GIT_COMMON_DIR-untold}\" >>\"$STAND_IN/told\"\n";
+    {
+        let _starting = super::starting();
+        fs::write(&git, script).expect("a stand-in");
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("it runs");
+    }
+    let mut keeper = stand_in.started(&["keep-main"], &[]);
+    let mut said = std::io::BufReader::new(keeper.stderr.take().expect("its stderr"));
+    let mut line = String::new();
+    while !line.contains("couldn't read main's head") {
+        line.clear();
+        let read = std::io::BufRead::read_line(&mut said, &mut line).expect("read");
+        assert_ne!(read, 0, "the keeper ended before it asked git anything");
+    }
+    keeper.kill().expect("the keeper killed");
+    let _ = keeper.wait();
+    let told = fs::read_to_string(stand_in.path("told")).expect("what git was told");
+    assert_eq!(
+        told.lines().next(),
+        Some(
+            format!(
+                "ls-remote {}",
+                stand_in.path("state/changed-checks/main/.git").display()
+            )
+            .as_str()
+        ),
+        "the keeper's git isn't told the git folder of the keeper's own clone, so a \
+         commondir planted there sends it to another folder's config and hooks"
+    );
+}
+
 /// What keep-main did, asked with `words` ending in `--follow`, when the
 /// installed program it follows is another build than itself, with no
 /// repository to fetch from and no builder to keep on.
