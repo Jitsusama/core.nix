@@ -4,6 +4,8 @@
 //!
 //! - `ordered.rs`: a carry an orchestrator orders, or a session asks
 //!   of itself, judged once and put into the session's inbox.
+//! - `shared_from.rs`: where a carry shares its quest from, and the
+//!   refusal of one whose quest this machine couldn't share.
 //! - `on.rs`: a carry carried on in the background, and how it ended.
 //! - `moved.rs`: what such a carry's line says of each session it
 //!   carried, and the copy of the line laid for this machine's maker.
@@ -47,6 +49,7 @@ mod on;
 mod ordered;
 mod own_failed;
 pub(super) mod paced;
+mod shared_from;
 mod stopped;
 pub(super) mod together;
 mod told;
