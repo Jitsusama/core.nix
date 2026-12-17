@@ -56,11 +56,17 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     // nothing runs, since it costs no evaluation and a change can move a
     // machine's initrd from a file no area names. A rebased head has no run
     // of its own, but an earlier commit of the same change whose files main
-    // hasn't moved since speaks for it, as it does for `ready`.
+    // hasn't moved since speaks for it, as it does for `ready`; so does one
+    // whose second step `ready` lends the head across what main moved.
     let record = ready::record(&head);
+    let lender = std::cell::RefCell::new(None);
     let kept = gated::kept(&record, clean, &merge_base, &came_before, || {
-        crate::earlier::pass(&head, &git(&["rev-parse", base]).ok()?)
+        let main = git(&["rev-parse", base]).ok()?;
+        let (record, lent_by) = crate::earlier::pass(&head, &main)?;
+        *lender.borrow_mut() = lent_by;
+        Some(record)
     });
+    let lender = lender.into_inner();
     let named = kept.as_ref().map(|(said, _)| said.as_str());
     let wide = rules::first(&areas, &files, named, known.as_deref());
     if nothing_asked(&owning, &wide, named, lock_moved) {
@@ -82,7 +88,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         }
     }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
-    if let Some(said) = asked_said(asked, &head, None) {
+    if let Some(said) = asked_said(asked, &head, lender.as_deref()) {
         println!("{said}");
     }
     if said.is_none() {
@@ -149,20 +155,27 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
 }
 
 /// Say where what moved was read from, when no evaluation said it: a
-/// run that passed at `head`, or at an earlier commit of its change.
+/// run that passed at `head`, or at an earlier commit of its change,
+/// named where the head is `lent_by` it (`ready/writers/lent.rs`).
 fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<String> {
-    let _ = lent_by;
-    match asked {
-        gated::Asked::Gate => Some(format!(
+    match (asked, lent_by) {
+        (gated::Asked::Gate, _) => Some(format!(
             "(a run that passed at {} named what moved, so none was evaluated)",
             short(head)
         )),
-        gated::Asked::Earlier => Some(
+        (gated::Asked::Earlier, Some(lender)) => Some(format!(
+            "(a run that passed at {}, an earlier head of the same change that lends this \
+             one its second step, named what moved, origin's main having since moved of \
+             the change's files only pages and notes that lend is across, so none was \
+             evaluated)",
+            short(lender)
+        )),
+        (gated::Asked::Earlier, None) => Some(
             "(a run that passed at an earlier commit of the same change, whose files main \
              hasn't moved since, named what moved, so none was evaluated)"
                 .to_owned(),
         ),
-        gated::Asked::Changed | gated::Asked::Nothing => None,
+        (gated::Asked::Changed | gated::Asked::Nothing, _) => None,
     }
 }
 

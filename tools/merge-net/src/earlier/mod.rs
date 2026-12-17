@@ -29,7 +29,9 @@ use crate::{git_at, ready, stands, touched_in};
 /// change and speaks for it on `main` as `ready` takes one, since main
 /// hasn't moved its files or the crates beside them, so `needs` at a
 /// rebased head reads what that run named rather than evaluating again.
-pub fn pass(commit: &str, main: &str) -> Option<String> {
+/// With it, the commit that lent the run, where the head is lent it
+/// ([`names_what_moved`]).
+pub fn pass(commit: &str, main: &str) -> Option<(String, Option<String>)> {
     let on_main = |base: &str| {
         crate::gits::git()
             .args(["merge-base", "--is-ancestor", base, main])
@@ -37,15 +39,27 @@ pub fn pass(commit: &str, main: &str) -> Option<String> {
             .is_ok_and(|status| status.success())
     };
     let before = judged(commit, main, &on_main).ok()?.before;
-    Some(ready::record(names_what_moved(&before)?.0))
+    let (checked, lent) = names_what_moved(&before)?;
+    Some((ready::record(checked), lent.then(|| checked.to_owned())))
 }
 
 /// The commit whose passed run names what moved for a head judged
 /// `before`, as `needs` reads it, and whether the head is lent that
-/// run rather than carried it: the one that lets it merge as it
-/// stands, which is never lent.
+/// run rather than carried it. It is the one that lets the head merge
+/// as it stands; or, where main has since moved files of the change,
+/// the one whose second step `ready` lends the head across each of
+/// them (`ready/writers/lent.rs`): the head's change holds no file
+/// that one's doesn't, and what main moved of it is pages and notes
+/// the lend already answers for. Main moving any other file of the
+/// change leaves `needs` to be asked of the head, as it was.
 pub(crate) fn names_what_moved(before: &ready::Before) -> Option<(&str, bool)> {
-    before.speaker().map(|checked| (checked, false))
+    if let Some(checked) = before.speaker() {
+        return Some((checked, false));
+    }
+    let ready::Before::Shares(checked, shared) = before else {
+        return None;
+    };
+    ready::writers::lent::across(checked, shared).then_some((checked.as_str(), true))
 }
 
 /// What `ready` knows of a head's change from its earlier commits: where

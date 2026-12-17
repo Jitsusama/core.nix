@@ -82,6 +82,17 @@
 //! are main's own, which those tests passed over there. So the yes
 //! says they were not run, and which run they run in.
 //!
+//! A head lent its second step is read the lender's `needs` too
+//! where main has moved, of its change's files since the lender's
+//! base, only those the step is lent across ([`across`]): its
+//! change holds no file the lender's doesn't, so no VM test moves
+//! with it that didn't with the lender's. On 17 December 2026 a
+//! head of 136 notes, 29 of them moved by main, was lent its gate
+//! and its step and then refused for want of a `needs`, which asked
+//! by hand evaluated the tree for 448 seconds to name none. Where
+//! main moved any other file of the change, `needs` is asked of the
+//! head as before.
+//!
 //! Not lent: a head whose own lines in a page differ from the earlier
 //! head's finds no second step, since its id is another, and nor
 //! does one that adds a line to a note; and nothing here reads the
@@ -312,6 +323,21 @@ fn keep(lent: Lent) {
             kept.push(lent);
         }
     });
+}
+
+/// Whether the second step this ask lent its head is `lender`'s and
+/// is lent across each of `shared`, the files of the change origin's
+/// main has moved since `lender`'s base: each a page the two are
+/// apart in or a note left out of both. What `lender`'s run named
+/// as moved is then the head's to be read (`earlier/mod.rs`). A
+/// gate's lend says nothing of it.
+pub fn across(lender: &str, shared: &[String]) -> bool {
+    LENT.with_borrow(|kept| {
+        kept.iter().any(|lent| {
+            let lends = |file: &String| lent.pages.contains(file) || lent.notes.contains(file);
+            lent.log.is_none() && lent.lender == lender && shared.iter().all(lends)
+        })
+    })
 }
 
 /// The tree git merges `lender` with `branched` as, from `base`, in
