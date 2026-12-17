@@ -30,6 +30,28 @@ import { RecordUnread } from "./unread.ts";
 /** The folder of a quest's scratch a handover is put in. */
 export const HANDOVER = "handover";
 
+/** One other local branch of a carried checkout, and the commit it stood at. */
+export interface OtherBranch {
+	readonly branch: string;
+	readonly head: string;
+}
+
+/**
+ * The local branches of a checkout of its own beside the one it was
+ * on, as its carry took them (branches-along.ts).
+ */
+export interface OtherBranches {
+	/**
+	 * The bundle of what they hold that the tree's own branch and no
+	 * remote does, beside the done file; absent when that is nothing.
+	 */
+	readonly bundle?: string;
+	/** Each an arrival makes where no branch of its name stands. */
+	readonly branches: readonly OtherBranch[];
+	/** Which stayed on the machine it left, and why; absent when none did. */
+	readonly stayed?: string;
+}
+
 /** One tree in a handover, as the other machine takes it up. */
 export interface HandedTree {
 	/** Where it is, within home: `~/src/...`. */
@@ -54,6 +76,8 @@ export interface HandedTree {
 	readonly patch?: string;
 	/** The sparse checkout it stood in; absent when it had none, or an older harness carried it. */
 	readonly sparse?: Sparse;
+	/** Its other local branches; absent where it had none, it is no checkout of its own, or an older harness carried it. */
+	readonly others?: OtherBranches;
 	/**
 	 * Set where it is a checkout of the session's own, carried by its
 	 * folder (start-placed.ts): an arrival makes it apart from a
