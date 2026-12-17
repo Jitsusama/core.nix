@@ -1627,7 +1627,12 @@ The lines are:
    sharing.
 7. `{"Machine": machine}`: what the sending end's machine is, measured
    as it is sent, as a node answers `"Machine"`: after the Have, before
-   its sessions, and again each minute; an end that comes to a minute's
+   its sessions, and again each minute. The links a node keeps in its
+   own process share a measure for fifteen seconds
+   (`STANDS` in `src/link/asks/measured.rs`), so what one says each
+   minute, or as the node says a move, may be the measure another
+   took that lately; what a link opens with is measured as it is
+   sent. An end that comes to a minute's
    saying late says it once, and next a minute after it began that
    one, not once for each minute it missed, though held in an act of a
    share it still does. The other end keeps it only if
