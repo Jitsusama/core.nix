@@ -624,7 +624,7 @@ describe("a hypha whose record names nobody, as its session closes it on a worke
 		const leave = installHost({} as Parameters<typeof installHost>[0]);
 
 		try {
-			expect(await personAskedAtSeal()).toBe(false);
+			expect(await personAskedAtSeal(), "it read an ask of theirs").toBe(false);
 			expect(asks(heard)).toBe(0);
 		} finally {
 			leave();
