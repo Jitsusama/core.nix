@@ -1245,10 +1245,10 @@ was noted by a node older than `seen`, which took the hold's end as
 the session's last word, and is kept and told as it was noted: whoever
 purges by `own` asks for `seen` and `leaving` after it. An end a node
 older than these noted says no `by`. An `ended` says besides `how`,
-`code` of one that `exited` and `asked_by`, each as the `end` kind's
-record of that end says it and left out where that says none, so one
-may be said at a later ask that an earlier left out; whoever purges
-judges by none of them.
+`asked_by` and, of one that `exited`, `code`, each as the `end`
+kind's record of that end says it and left out where that says none,
+so one may be said at a later ask that an earlier left out; whoever
+purges judges by none of them.
 `{"is": "unknown"}` is everything
 else: an id of no session here, another machine's session, one that
 left with no start marked, one that ended before the record began or
