@@ -37,6 +37,7 @@ mod left_out;
 #[cfg(test)]
 mod names_hyphae;
 mod refused;
+pub mod takes;
 #[cfg(test)]
 mod takes_word;
 mod unread;
@@ -122,12 +123,16 @@ pub struct Act {
     /// any ([`hyphae`]): left out, it runs for any session.
     #[serde(default)]
     pub hyphae: Option<Vec<String>>,
+    /// The one word it takes of whoever asks, where it takes one
+    /// ([`takes`]): left out, it takes none.
+    #[serde(default, deserialize_with = "takes::declared")]
+    pub takes: Option<takes::Takes>,
 }
 
 /// The acts the configuration at `file` declares, by name: its `acts`,
 /// each `{"runs": [words], "does": "a line", "apart_s": seconds,
-/// "hyphae": [ids]}`, the
-/// last three left out where it names none. They are taken only
+/// "hyphae": [ids], "takes": {"https": [hosts]}}`, the
+/// last four left out where it names none. They are taken only
 /// from a file no account but `declarers` can change, as a fence's
 /// launcher is ([`crate::declared::launcher`]), and no program they
 /// name is looked at. A row whose name is
@@ -160,9 +165,10 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// When the name is none an act goes by, the file isn't sealed, it
 /// declares no act of that name, saying those it does and the rows
 /// its node leaves out, it declares one in a row the node leaves out
-/// for a cause it says, saying that cause, or the act's
+/// for a cause it says, saying that cause, the act's
 /// first word is no whole path, which would be found by where the
-/// node happens to stand. Each that no ask mends says what would,
+/// node happens to stand, or its row names the hyphae it runs for
+/// or the hosts its word may be on and names none. Each that no ask mends says what would,
 /// that it is for whoever keeps `machine` to bring about, never "this
 /// machine", since its asker may stand on another, and who is told
 /// ([`TELLS`]).
@@ -187,6 +193,9 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     }
     if act.hyphae.as_deref().is_some_and(hyphae::unnamed) {
         return Err(hyphae::refuses_all(machine, name));
+    }
+    if (act.takes.as_ref()).is_some_and(|takes| takes.https.is_empty()) {
+        return Err(takes::refuses_all(machine, name));
     }
     Ok(act.clone())
 }

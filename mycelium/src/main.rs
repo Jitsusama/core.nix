@@ -1159,7 +1159,9 @@ enum Action {
     /// under a name, for what no account's run may do there, as what
     /// only root may. That machine's node runs the words declared and
     /// no others: nothing said here goes with them, no argument, no
-    /// folder, no variable and no input. What it writes comes back as
+    /// folder, no variable and no input, but the one word after `--`
+    /// where the machine says the act takes one, an https address on
+    /// a host it names. What it writes comes back as
     /// it writes it, and this ends with its exit code, or 255 when it
     /// couldn't run or its end was never heard, saying which: after
     /// the second it may have run. A name the machine doesn't declare
@@ -1174,7 +1176,7 @@ enum Action {
     /// node's to stop, and runs on to its own end while the name may
     /// be asked again.
     #[command(after_help = "Example:\n  mycelium act wake-watcher --on kestrel")]
-    Act(Acted),
+    Act(acting::Acted),
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
@@ -2731,16 +2733,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Acted {
-    /// The act's name, as its machine declares it: small letters,
-    /// digits and dashes.
-    name: String,
-    /// The machine that runs it, by name.
-    #[arg(long)]
-    on: String,
 }
 
 /// What `mycelium stops` is asked to do.

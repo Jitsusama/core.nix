@@ -24,6 +24,8 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ swarm resume _` | `a_pause_of_a_session_paused_already_names_the_call_that_resumes_it_and_it_does` | Said to whoever pauses a session paused already, with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too. |
 | `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `business` and `forge push` so refused. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
+| `act _ --on _ -- _` | `an_act_is_asked_with_its_one_word_of_the_node_and_of_a_worker_socket` | |
+| `act _ --on _ -- https://HOST/PAGE` | `an_act_is_asked_with_its_one_word_of_the_node_and_of_a_worker_socket` | Said with the word's shape in its place; the case runs it with an address. |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |
 | `attach _ --on _` | `a_join_tells_the_node_here_its_window_for_as_long_as_it_joins` | |
 | `balance --follow` | unrun DU4LUY | No case runs it. |

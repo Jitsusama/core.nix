@@ -3388,11 +3388,23 @@ names a command too, so nothing is run; ask the act by its name
 alone, as `mycelium act NAME --on MACHINE` ``, and one whose name is
 none an act goes by as ``an act's name is one to 64 small letters,
 digits and dashes: ask one its machine declares, as `mycelium act
-NAME --on MACHINE` ``. What crosses is the act's name, its machine
+NAME --on MACHINE` ``. Beside the act it may say the one word the
+act is asked with, `{"Run": {"on", "act", "with"}}`, which `mycelium
+act NAME --on MACHINE -- WORD` writes ([The
+Socket](../the-socket.md#the-socket), `takes`): a word said with no
+act is refused as `only an act takes a word, and this ask names a
+command, so nothing is asked: ask a run by its command alone`, and
+one in no shape a word has as ``an act's word is one to 2048 bytes
+of printable ASCII with no space, quote or backslash, and this ask's
+is not, so nothing is asked: ask it as `mycelium act NAME --on
+MACHINE -- WORD` ``, each before any machine is asked. The word
+crosses as it was said, and the machine that declares the act judges
+it. What crosses is the act's name, its word, its machine
 and the address this node proved of the session that asks, as a
 strictly fenced agent's where it is asked of or through the machine
 that made this one: no command, quest or folder, since no word of an
-asker's reaches what an act runs. So a worker's session asks an act
+asker's reaches what an act runs but the one its row takes. So a
+worker's session asks an act
 on the declaring machine's word alone: nothing here or on the way
 weighs which acts it may ask, and the machine named runs what it
 declares or refuses in its own words, which name the acts it does
@@ -3411,8 +3423,8 @@ The record of runs keeps an act by its name, `"act"`, with
 the log line says `ADDRESS in HOLD asks the act NAME on MACHINE`,
 then as a run's. `mycelium act` asked so prints what the act writes
 and ends with its code, or 255, saying why; of a node from before it
-took an act there, which answers that it reads no such field, it
-says who to tell.
+took an act there, or an act's word, which answers that it reads no
+such field, it says who to tell.
 
 Beside its command the ask may name a commit, `{"Run": {"on",
 "commit": {"repository", "id"}, "command"}}`: the machine `on` lays

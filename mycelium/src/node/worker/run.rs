@@ -72,7 +72,7 @@ use crate::run::at_commit::{self, At};
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 use crate::store::Store;
-use crate::wire::{Act, Acting, By, Laid, OfLaid, Run};
+use crate::wire::{Act, By, Laid, OfLaid, Run};
 
 /// The most bytes of a command a run takes, its words joined by
 /// spaces, as a sprout's are measured: what to run, not a file sent
@@ -97,6 +97,11 @@ pub(super) struct Running {
     /// it runs on declares it under.
     #[serde(default)]
     act: Option<String>,
+    /// The one word that act is asked with, where its machine says
+    /// it takes one ([`acts::takes`]): an act's alone, and handed on
+    /// as it was said for the machine that declares the act to judge.
+    #[serde(default)]
+    with: Option<String>,
     /// The commit its command runs at, which the machine it runs on
     /// lays first: none beside an act.
     #[serde(default)]
@@ -170,7 +175,8 @@ pub(super) async fn run<S: Store>(
 /// In one line, with nothing placed, counted, logged or asked of any
 /// machine: where the command is empty or longer than
 /// [`COMMAND_MOST`]; where it names an act and a command too, or an
-/// act by what is no act's name; where it names a commit beside an
+/// act by what is no act's name; where it says a word with no act,
+/// or one in no shape a word has; where it names a commit beside an
 /// act, or one in no shape a machine lays a commit by; where it
 /// says a stranger's beside an act; where the
 /// process runs in no hold here; where
@@ -192,6 +198,7 @@ fn asking<S: Store>(
     let Running {
         on: named,
         act,
+        with,
         commit,
         stranger,
         laid,
@@ -281,7 +288,7 @@ fn asking<S: Store>(
     // it says for itself who asks, which that machine says again.
     let said_by = through.is_some().then_some(by);
     let run = if let Some(name) = act {
-        an_act(name, named, session.address.clone(), said_by)
+        an_act((name, with), named, session.address.clone(), said_by)
     } else {
         Run {
             quest: Some(quest),
@@ -307,13 +314,23 @@ fn asking<S: Store>(
 /// The command `asked` is held to a run's bounds by, taken out of
 /// it, where it names what it asks as one may: what it runs
 /// ([`names_what_is_laid`], [`names_what_runs`]), no act as a
-/// stranger's run, and where it runs ([`names_where_it_runs`]).
+/// stranger's run, a word only with an act and in a word's shape
+/// ([`acts::takes::worded`]), and where it runs
+/// ([`names_where_it_runs`]).
 ///
 /// # Errors
 ///
 /// In one line, as each of those says.
 fn named_as_one_may(asked: &mut Running) -> Result<Vec<String>, String> {
     let acts = asked.act.is_some();
+    // A word is never dropped: said with no act, nothing is asked.
+    match asked.with.as_deref() {
+        Some(_) if !acts => return Err(acts::takes::ONLY_AN_ACTS.to_owned()),
+        Some(word) if !acts::takes::worded(word) => {
+            return Err(acts::takes::SHAPELESS.to_owned());
+        }
+        Some(_) | None => {}
+    }
     let said = (std::mem::take(&mut asked.command), acts);
     let lays = (asked.laid.as_ref(), asked.ran.as_ref());
     let command = names_what_is_laid(said, lays, &asked.on)?;
@@ -454,18 +471,27 @@ fn names_what_is_laid(
 }
 
 /// The act `name` on the machine `named` as the run it crosses as:
-/// its name, its machine and `asker`, the address this node proved
-/// of the session that asks, said to be asked `by` where another
-/// machine places it; no quest, as no command.
-fn an_act(name: String, named: String, asker: String, by: Option<By>) -> Run {
-    Run {
-        by,
-        act: Some(Box::new(Acting {
-            name: name.clone(),
-            asker: Some(asker),
-        })),
-        ..Act { name, on: named }.run()
+/// its name, the word it is asked `with` where one was said, its
+/// machine and `asker`, the address this node proved of the session
+/// that asks, said to be asked `by` where another machine places it;
+/// no quest, as no command.
+fn an_act(
+    (name, with): (String, Option<String>),
+    named: String,
+    asker: String,
+    by: Option<By>,
+) -> Run {
+    let mut run = Act {
+        name,
+        on: named,
+        with,
     }
+    .run();
+    run.by = by;
+    if let Some(act) = run.act.as_deref_mut() {
+        act.asker = Some(asker);
+    }
+    run
 }
 
 /// Work that needs the machine `named` and nothing else of one.

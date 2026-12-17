@@ -36,6 +36,7 @@ pub(super) fn act_from(machine: &str, on: &str) -> Run {
     run.act = Some(Box::new(crate::wire::Acting {
         name: ACT.to_owned(),
         asker: Some(ASKER.to_owned()),
+        with: None,
     }));
     run
 }
@@ -121,6 +122,7 @@ async fn a_dialled_workers_act_naming_another_machine_is_handed_on_to_it_strictl
     only.act = Some(Box::new(crate::wire::Acting {
         name: ACT.to_owned(),
         asker: Some(ASKER.to_owned()),
+        with: None,
     }));
     let mut only = serde_json::to_value(only).expect("a run writes");
     only["asked_on"] = json!(WORKER);
