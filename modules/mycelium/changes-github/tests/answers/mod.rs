@@ -4,14 +4,17 @@
 //!
 //! recorded.json, beside this, is what a gateway answered the four
 //! reads of one open change on 17 December 2026, and the review
-//! threads read of another, with every key and shape as it was
+//! threads read of another, with each key and shape as it was
 //! answered: what the reading is held to read as the gateway sends
 //! it, where every other answer here was written beside the code.
 //! Nothing in it is its repository's own: each name, address and word
 //! is blanked, each commit is another's hash, each id and each count
 //! of the repository's is 1 or 0, and each date but the change's last
-//! is one day. A reviewer's `user.id` is among the ids, so a record of
-//! two reviewers would need theirs kept apart.
+//! is one day. Each key named `url` is left out, its value blanked
+//! like the other addresses': the merge gate reads a line that sets
+//! one as a pin of outside code, which this holds none of. A
+//! reviewer's `user.id` is among the ids, so a record of two
+//! reviewers would need theirs kept apart.
 
 use serde_json::{Value, json};
 
