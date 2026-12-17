@@ -542,19 +542,13 @@ ShellRoot {
         // not a new window (Joel, 2026-12-14): a start, his words to a
         // new session and a resume are begun and shown as a Reopen is.
         { path: "a session started on a quest", address: "STARTED",
-            press: () => Sessions.start("QEST-KEEL", root.folder, false, "Keel"),
+            press: () => Sessions.start("QEST-KEEL", root.folder, "Keel"),
             meant: id => root.raisedFor(root.unsaved(id), "STARTED", "his start of a session"),
             also: id => Expect.same("a start loads its quest under the id minted",
                 root.begunWith(),
                 [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
-        { path: "one started to orchestrate its quest", address: "LEADS",
-            press: () => Sessions.start("QEST-LEAD", root.folder, true, "Lead"),
-            meant: id => root.raisedFor(root.unsaved(id), "LEADS", "his start of a session"),
-            also: id => Expect.same("one that orchestrates is begun told so", root.begunWith(),
-                ["env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-LEAD QUEST_WORKFLOW_ORCHESTRATE=1 "
-                    + `pi --session-id ${id}`]) },
         { path: "one started on no quest, no folder named", address: "BARE",
-            press: () => Sessions.start("", "", false, ""),
+            press: () => Sessions.start("", "", ""),
             meant: id => root.raisedFor(root.unsaved(id), "BARE", "his start of a session"),
             also: id => Expect.same("one with no folder named is begun in his home, on no quest",
                 root.begunFrom("--folder"),

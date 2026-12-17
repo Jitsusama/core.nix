@@ -1123,8 +1123,10 @@ onLinux {
       '';
 
   # A line the person typed to a wanted session is said once, with when,
-  # how many characters, the sum of its words, how it came and its
-  # quest, and never a word of it; a line that came another way, one
+  # how many characters, a sum naming that one line, keyed by a secret
+  # the script keeps and held here to openssl's making of the same,
+  # how it came and its quest, and never a word of it or its plain
+  # sha256; a line that came another way, one
   # carried back, one typed too long ago or to a session nobody wanted is
   # passed by; and of two lines to one session the second waits for the
   # next round (readers/typed-lines.sh). The script is held to each case
@@ -1136,7 +1138,10 @@ onLinux {
   mycelium-typed-reader-hands-on-what-was-typed =
     pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
       {
-        nativeBuildInputs = [ pkgs.jq ];
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.openssl
+        ];
         reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
       }
       ''
@@ -2134,7 +2139,7 @@ onLinux {
         let
           asker = [
             "${builtins.storeDir}/a-node/bin/node"
-            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "${builtins.storeDir}/a-harness/scripts/pi-machine-ask.ts"
             "file"
           ];
           feeds = {
@@ -4816,6 +4821,7 @@ onLinux {
           ];
           costs_money = false;
           inherit (declaring) taints;
+          takes_bulk = true;
         }
         &&
           map baseNameOf (declared linux).probes.call.run == [
@@ -4979,6 +4985,67 @@ onLinux {
         && refusesAgents (saying {
           elsewhere = "an-agent";
         })
+      );
+
+  # A machine says its node takes a bulk stream only where the end a link
+  # key's `bulk` ask reaches lands one: a session carried to a machine
+  # that says so packs its scratch in parts, and a road that ended in a
+  # refusal there would leave them nowhere. So the word is read from the
+  # sources of the two builds, never said by a machine's own option: the
+  # one its nodes start as and the one its link keys run, core's where
+  # it names none. Core's own source is one of the cases, so a change to
+  # the arm declaration.nix looks for fails here rather than leaving
+  # every machine silent.
+  mycelium-declares-that-its-node-takes-a-bulk-stream =
+    let
+      # What a workstation's account declares where its system says
+      # `system` of mycelium.
+      under =
+        bare: role: system:
+        saidBy (
+          account (bare [
+            role
+            { home-manager.users.someone.jitsusama.mycelium.declares = declaring; }
+            { jitsusama.mycelium = system; }
+          ])
+        );
+      nixos = under bareNixos self.nixosModules.workstation;
+      darwin = under bareDarwin self.darwinModules.workstation;
+      # What one declares whose nodes start as `source`.
+      started =
+        bare: source:
+        saidBy (bare {
+          declares = declaring;
+          nodeFrom = source;
+        });
+      says = said: said.takes_bulk or null == true;
+      silent = said: !(said ? takes_bulk);
+      before = [
+        (standIn "asks-no-bulk")
+        (standIn "older")
+      ];
+    in
+    holds "mycelium-declares-that-its-node-takes-a-bulk-stream"
+      "A machine whose nodes and link keys run core's own mycelium doesn't declare that its node takes a bulk stream, on Linux or on a Mac, or one that names for its nodes or for its link keys a source whose ssh.rs lets no bulk ask through, or holds the arm only in a comment, or that has no such file, declares it all the same."
+      (
+        says (declared linux)
+        && says (declared mac)
+        && says (nixos { })
+        && says (nixos {
+          linkEndFrom = self.lib.myceliumNamed;
+        })
+        && says (started linux self.lib.myceliumNamed)
+        && lib.all (
+          source:
+          silent (started linux source)
+          && silent (started mac source)
+          && silent (nixos {
+            linkEndFrom = source;
+          })
+          && silent (darwin {
+            linkEndFrom = source;
+          })
+        ) before
       );
 
   # A machine names, with what it declares, the one unit whose asking

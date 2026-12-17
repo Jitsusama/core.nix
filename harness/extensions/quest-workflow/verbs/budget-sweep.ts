@@ -345,7 +345,7 @@ function said(
 	bills: string | null,
 ): string {
 	if (swept.length === 0 && unread.length === 0 && judgedBefore.length === 0) {
-		return "Every live quest draws on a budget named on it or above it, so there was nothing to sweep.";
+		return "Every live hypha draws on a budget named on it or above it, so there was nothing to sweep.";
 	}
 	const named: string[] = [];
 	const personal: string[] = [];
@@ -395,7 +395,7 @@ function said(
 		...(stopped > 0 ? [`${stopped} not reached`] : []),
 	];
 	const lines = [
-		`${dry ? "Dry run, nothing written. " : ""}Swept ${swept.length} live quests drawing on no budget: ${counts.join(", ")}.`,
+		`${dry ? "Dry run, nothing written. " : ""}Swept ${swept.length} live hyphae drawing on no budget: ${counts.join(", ")}.`,
 	];
 	const judging = swept.filter(
 		(one) => "judged" in one || "unjudged" in one,
@@ -409,7 +409,7 @@ function said(
 	if (unsure.length > 0) {
 		lines.push(
 			"",
-			"Unsure, so none named (`quest budget` names one):",
+			"Unsure, so none named (`hypha budget` names one):",
 			...unsure,
 		);
 	}

@@ -171,8 +171,11 @@ export async function concludeOrRetire(
 		declaredScope !== "document"
 	) {
 		return (
-			refuseSealingDryRun(params, action, `the loaded quest ${targetId}`) ??
-			sealLoadedQuest(state, action, params, signal, reworded)
+			refuseSealingDryRun(
+				params,
+				action,
+				`the hypha this session extends ${targetId}`,
+			) ?? sealLoadedQuest(state, action, params, signal, reworded)
 		);
 	}
 	if (targetId.length > 0) {

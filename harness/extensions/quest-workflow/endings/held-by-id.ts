@@ -52,7 +52,7 @@ import {
 	draftsAtRetire,
 	KEEP_IT_OPEN,
 	sealHeld,
-	startTheirsAtSeal,
+	startAtSeal,
 	undeliveredAtSeal,
 } from "../verbs/seal-asked.ts";
 import { currentSessionId, type QuestToolParams } from "../verbs/shared.ts";
@@ -124,7 +124,7 @@ export async function heldAtSweep(
 		const onIt = entry.doc.frontMatter.sessions.some(
 			(attached) => attached.id === here,
 		);
-		const startTheirs = onIt && (await startTheirsAtSeal(loaded, one));
+		const start = onIt ? await startAtSeal(loaded, one) : undefined;
 		// A retire by id closes its drafts too (../verbs/sweep.ts), so
 		// the row that holds it says how many, as its own session's does.
 		const closing = asks
@@ -139,7 +139,7 @@ export async function heldAtSweep(
 			one,
 			undelivered,
 			askedAt,
-			startTheirs,
+			start,
 			closing,
 			onIt,
 		);

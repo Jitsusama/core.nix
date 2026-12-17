@@ -96,8 +96,12 @@
  * read, which says nothing either way. And one whose record names no asker, read
  * as a cell's by the cell its work split from, is held as theirs
  * where the session's node may say they asked its start
- * ({@link startTheirsAtSeal}). The session is told of a
- * pick through the load that hears rows (extensions/
+ * ({@link startAtSeal}). One whose record names nobody at all is
+ * theirs as it was, but on a worker machine only where a line of
+ * their own stands in that log or its node says they asked the
+ * session's start: else it stays open and raises no row, since a
+ * row there rang them over work a cell's need began. The session is
+ * told of a pick through the load that hears rows (extensions/
  * review-integration), which this package always loads beside this
  * one.
  */
@@ -154,6 +158,7 @@ import { logOf } from "../lifecycle.ts";
 import {
 	cellAskedAtBirth,
 	cellSeededAtBirth,
+	personAskedAtSeal,
 } from "../sessions/cell-asked-at-birth.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
@@ -201,7 +206,7 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 const HELD_AS_THEIRS = {
 	asked: {
 		opens: (named: string) => `The person asked for ${named}`,
-		since: "you asked for this quest",
+		since: "you asked for this hypha",
 	},
 	start: {
 		opens: (named: string) =>
@@ -302,8 +307,31 @@ function theirsByWriting(
 }
 
 /**
+ * What a hypha's session's start says of whose it is, as its node
+ * says as the hypha closes: `theirs`, where it may be the person's;
+ * `nobodys`, where its record names nobody and nothing shows they
+ * asked; nothing, where the record is read as it stands.
+ */
+export type SealStart = "theirs" | "nobodys" | undefined;
+
+/**
+ * How nobody's hypha is named to the session that would close it:
+ * `named` stays open, with no row. With `onIt` false no node was asked.
+ */
+function namesNobody(
+	named: string,
+	action: "conclude" | "retire",
+	onIt: boolean,
+): string {
+	const node = onIt
+		? "its node doesn't say they asked its start"
+		: "no node was asked whether they asked its start, since this session is none of its own";
+	return `Nothing shows who asked for ${named}: its record names nobody, the person wrote nothing in its sessions, and ${node}. So it stays open: no row is raised and nobody is rung. Where a cell asked for this work, write \`asker: ADDRESS\`, with that cell's address, in the front matter of its README with your edit tool, since no act of this tool writes it, and ${action} again, which needs no word of theirs. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.`;
+}
+
+/**
  * Whether the hypha the call closes may be the person's by its
- * session's start, asked of the node as the hypha closes: only of one
+ * session's start, asked of the node as the hypha closes: of one
  * whose record names no asker and is read as a cell's by the cell its
  * work split from. That line is written also for a start the person
  * asked through a cell, and the record keeps no mark of which, so on a
@@ -315,11 +343,25 @@ function theirsByWriting(
  * is told of its own record, and what its own end reads, ask no node
  * and go by the split alone (lib/mesh/own-record.ts): this is the
  * stricter of the two.
+ *
+ * A record that names nobody at all, with nothing above it that does,
+ * says less still. On a worker machine its node is asked whether the
+ * person asked this session's start or stood behind it: where it says
+ * so the hypha is theirs as before, and where it names a cell or
+ * nobody, or gives no answer, the hypha is `nobodys`, which
+ * {@link sealHeld} neither closes nor raises a row for. With no worker
+ * socket such a record is theirs, as it was.
+ *
+ * The node speaks only of the start of the session that asks it. So
+ * where `onIt` is false, as for one that closes the hypha by id
+ * (../endings/held-by-id.ts), no node is asked: a record that names
+ * nobody is `nobodys` there, and one read by its split stands.
  */
-export async function startTheirsAtSeal(
+export async function startAtSeal(
 	state: QuestState,
 	params: QuestToolParams,
-): Promise<boolean> {
+	onIt = true,
+): Promise<SealStart> {
 	const quest = state.questId;
 	if (
 		!quest ||
@@ -327,11 +369,14 @@ export async function startTheirsAtSeal(
 		!(params.id ?? "").split(",").some((id) => id.trim() === quest) ||
 		workerSocket() === undefined
 	) {
-		return false;
+		return undefined;
 	}
 	const read = askerRead(discoverQuests(state.questsRoot).index, quest);
-	if (read?.split !== true) return false;
-	return (await cellAskedAtBirth()) === undefined;
+	if (read === undefined) {
+		return onIt && (await personAskedAtSeal()) ? undefined : "nobodys";
+	}
+	if (read.split !== true || !onIt) return undefined;
+	return (await cellAskedAtBirth()) === undefined ? "theirs" : undefined;
 }
 
 /**
@@ -370,9 +415,11 @@ function openOn(
 		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
 	if (liveChildren === undefined) {
-		open.push("a folder of quests that can't be read");
+		open.push("a folder of hyphae that can't be read");
 	} else if (liveChildren > 0) {
-		open.push(`${count(liveChildren, "child quest")} still live`);
+		open.push(
+			`${count(liveChildren, "hypha it leads", "hyphae it lead")} still live`,
+		);
 	}
 	if (left === undefined) {
 		open.push("a record of what it proposed that can't be read");
@@ -594,8 +641,14 @@ export function saidWithSeal(
  * in its window takes it. A seal that goes on, and a conclude so
  * told, lower each row of the hypha's that stood from before, but a
  * conclude so told leaves one they answered by keeping it open.
- * `startTheirs` says the hypha may be theirs by its session's start,
- * where the caller asked ({@link startTheirsAtSeal}). `onIt` says
+ * `start` says what the hypha's session's start makes of it, where
+ * the caller asked ({@link startAtSeal}): one that is `nobodys` and
+ * that no session's log shows a line of theirs in neither closes nor
+ * raises a row, since nothing shows they asked for it and a row
+ * would ring them over work that isn't theirs. Its session is told
+ * to write who asked into its record, and each row of the hypha's
+ * that stood unanswered is lowered. With a line of theirs in a
+ * session of it, it is held as one they wrote in. `onIt` says
  * the session is one of the hypha's own, as one that has it loaded
  * is: a line of theirs in the log of a session that only names the
  * hypha by id (../endings/held-by-id.ts) is no line in its session,
@@ -608,7 +661,7 @@ export function sealHeld(
 	params: QuestToolParams,
 	undelivered?: Undelivered,
 	askedAt?: number,
-	startTheirs = false,
+	start?: SealStart,
 	closing?: number,
 	onIt = true,
 ): QuestResult | undefined {
@@ -649,14 +702,22 @@ export function sealHeld(
 	if (noPersonHere() || !wantsShown()) return goesOn();
 	// A cell's hypha is its cell's to close, whatever a row said of it
 	// while its record named the person: but not one whose start they
-	// may have asked, or one they wrote in a session of, since work
-	// they asked for or took up is not closed without them.
-	const why = askedByPerson(state.questsRoot, quest)
-		? HELD_AS_THEIRS.asked
-		: startTheirs
-			? HELD_AS_THEIRS.start
-			: theirsByWriting(state, quest, session, onIt);
-	if (why === undefined) return goesOn();
+	// may have asked, or one they wrote in a session of, since work they
+	// took up is not closed without them. The logs are read last.
+	const written = () => theirsByWriting(state, quest, session, onIt);
+	// One that names nobody is theirs only by a line of theirs that can
+	// be read: its node was asked, and didn't say they asked its start.
+	const nobodys = start === "nobodys" && written() !== HELD_AS_THEIRS.wrote;
+	const why = nobodys
+		? undefined
+		: start === "nobodys"
+			? HELD_AS_THEIRS.wrote
+			: askedByPerson(state.questsRoot, quest)
+				? HELD_AS_THEIRS.asked
+				: start === "theirs"
+					? HELD_AS_THEIRS.start
+					: written();
+	if (why === undefined && !nobodys) return goesOn();
 	if (yesTo(session, key, Date.now()) !== undefined) return goesOn();
 	// A record that is not whole refuses the conclude by itself, and
 	// says what to put right: no row is raised for a call that can't go.
@@ -666,7 +727,15 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
+	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
+	if (why === undefined) {
+		// Nothing shows whose it is: it stays open and nothing rings. A
+		// row that stood from before goes, but for one they answered.
+		for (const act of [key, other]) {
+			if (!leftOnItsRow(session, act)) dropWanted(session, act);
+		}
+		return refuse(namesNobody(named, action, onIt));
+	}
 	const theirs = why.opens(named);
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	if (mergeAlone) {
@@ -698,12 +767,12 @@ export function sealHeld(
 			session,
 			key,
 			action === "conclude"
-				? `concluding ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
-				: `retiring ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}: ${reason}`,
+				? `autolysing ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
+				: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}: ${reason}`,
 			Date.now(),
 			asks
 				? {
-						yes: action === "conclude" ? "Conclude It" : "Retire It",
+						yes: action === "conclude" ? "Autolyse It" : "Regress It",
 						leave: KEEP_IT_OPEN,
 						since: why.since,
 						typed,

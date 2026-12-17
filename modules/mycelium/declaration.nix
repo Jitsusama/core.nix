@@ -5,6 +5,9 @@
   lib,
   callIsOn,
   acts,
+  # The sources of the mycelium the machine's nodes start as and of the
+  # one its link keys run, each as a flake's input is.
+  builds,
 }:
 cfg:
 let
@@ -54,6 +57,25 @@ let
     // lib.optionalAttrs (rule.told != null) { inherit (rule) told; }
   ) cfg.declares.prefersIn;
   lively = cfg.declares.keptLively;
+  # Whether a source's `mycelium ssh` lets a link key's `bulk` ask through
+  # to the end that lands a bulk stream (mycelium/src/ssh.rs), as a pattern
+  # a whole line of it matches, so a comment naming the ask doesn't. The
+  # source is read rather than its date, since a branch cut before the ask
+  # may be dated after it; it shows the code names the ask, of the source
+  # the module was given, assuming its package is built from that. A source
+  # with no file to read serves none.
+  bulkAsk =
+    ''[[:space:]]*[[]program, "bulk", "--realm", asked[]] '' + "if is_mycelium[(]program[)] => [{]";
+  servesBulk =
+    mycelium:
+    let
+      file = "${mycelium}/src/ssh.rs";
+    in
+    mycelium ? outPath
+    && builtins.pathExists file
+    && lib.any (line: builtins.match bulkAsk line != null) (
+      lib.splitString "\n" (builtins.readFile file)
+    );
   runsIn =
     kind:
     lib.optionalAttrs (cfg.fenceRuns != null && kind != "none") {
@@ -89,6 +111,12 @@ builtins.toJSON (
   # (acts/system.nix), said only where it names one, so a machine
   # that names none declares what it did.
   // lib.optionalAttrs (acts != { }) { inherit acts; }
+  # The repositories it lays commits of, by name, each with the words
+  # that lay one (../mycelium-repositories/home.nix), said only where it
+  # names one.
+  // lib.optionalAttrs (cfg.repositoriesDeclared != { }) {
+    repositories = cfg.repositoriesDeclared;
+  }
   // lib.optionalAttrs (cfg.declares.within != null) { inherit (cfg.declares) within; }
   // lib.optionalAttrs (cfg.declares.hosts != [ ]) { inherit (cfg.declares) hosts; }
   // lib.optionalAttrs (needsIn != [ ]) { needs_in = needsIn; }
@@ -96,6 +124,11 @@ builtins.toJSON (
   // lib.optionalAttrs (fenced != { }) { fence = fenced; }
   // lib.optionalAttrs cfg.declares.piFencesItself { pi_fences_itself = true; }
   // lib.optionalAttrs (cfg.declares.leavesBy != null) { leaves_by = cfg.declares.leavesBy; }
+  # That its node takes a bulk stream, said only where both builds serve
+  # the ask: a machine that named an older one for either says nothing,
+  # and a session carried there packs no scratch in parts for a road that
+  # would end in a refusal.
+  // lib.optionalAttrs (lib.all servesBulk builds) { takes_bulk = true; }
   # Both words as given, since the node resolves where the program leads
   # itself, at each proof; left out whole where the machine names none.
   // lib.optionalAttrs (cfg.provesSurfaces != null) {

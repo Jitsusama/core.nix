@@ -34,11 +34,23 @@
 //! a fenced command wrote, and which of the two an asker's are can't
 //! be told from here.
 //!
+//! The checkout the net keeps under its state is another matter
+//! ([`kept`]). A file named `commondir` in a git folder sends git to
+//! another folder for its config, hooks, refs and objects, as a
+//! linked worktree's does by design, and a fence that holds a clone's
+//! config and hooks can't hold a name not yet there. One a session's
+//! command planted in the net's checkout would have the net's next
+//! fetch read that folder's config and run its hooks as the account,
+//! outside any fence. So each git the net sends to its checkout, and
+//! each program it starts there or in a tree cut from it, is told
+//! the checkout's own git folder in `GIT_COMMON_DIR`, which outranks
+//! the file.
+//!
 //! Two gits are started elsewhere, and neither reads a diff:
 //! crate-reach's search for manifests and the build script's hash.
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::state::short;
@@ -56,6 +68,29 @@ pub fn git() -> Command {
     git.args(["-c", "diff.relative=false"]);
     git.env_remove("GIT_DIFF_OPTS");
     git.env("GIT_LITERAL_PATHSPECS", "0");
+    git
+}
+
+/// What names the folder a repository's config, hooks, refs and
+/// objects are in, over a `commondir` file in its git folder.
+pub const COMMON: &str = "GIT_COMMON_DIR";
+
+/// The git folder of `clone`, a checkout this program made by cloning,
+/// named from the root: git reads a name that isn't as one from the
+/// folder it is sent to.
+pub fn own(clone: &Path) -> PathBuf {
+    let own = clone.join(".git");
+    std::path::absolute(&own).unwrap_or(own)
+}
+
+/// [`git`] sent to `clone`, a checkout this program keeps, with the
+/// checkout's own git folder named as the one its config, hooks, refs
+/// and objects are in, so a `commondir` file planted there sends it
+/// nowhere else. A tree cut from the checkout shares that folder, so
+/// what is started in one is told the same ([`COMMON`], [`own`]).
+pub fn kept(clone: &Path) -> Command {
+    let mut git = git();
+    git.env(COMMON, own(clone)).arg("-C").arg(clone);
     git
 }
 

@@ -114,7 +114,7 @@ describe("a quest of the person's, closed by id from a session that put it down"
 		expect(held).toContain("1 item of its plan unchecked");
 		expect(held).toContain("The conclude is held on a row in their launcher");
 		expect(status()).toBe("active");
-		expect(row()?.said).toContain("concluding the quest Calm Water");
+		expect(row()?.said).toContain("autolysing the hypha Calm Water");
 	});
 
 	it("concludes by the same call on their yes to that row", async () => {
@@ -122,7 +122,7 @@ describe("a quest of the person's, closed by id from a session that put it down"
 		succeeded(await putsDown());
 		await concludes();
 
-		expect(picks("Conclude It"), "the pick was taken").toBe(true);
+		expect(picks("Autolyse It"), "the pick was taken").toBe(true);
 
 		expect(await concludes()).toMatchObject({ ok: true });
 		expect(status()).toBe("concluded");
@@ -138,7 +138,7 @@ describe("a quest of the person's, closed by id from a session that put it down"
 		expect(held).toContain("The retire is held on a row in their launcher");
 		expect(status()).toBe("active");
 		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
-			"Retire It",
+			"Regress It",
 			"Keep It Open",
 		]);
 	});
@@ -156,7 +156,7 @@ describe("a quest of the person's, closed by id from a session that put it down"
 		refusal(await retires());
 
 		expect(row()?.said).toContain(
-			"retiring the quest Calm Water, and closing 1 draft of yours that nobody else touched",
+			"regressing the hypha Calm Water, and closing 1 draft of yours that nobody else touched",
 		);
 		expect(closed, "a held retire closed a draft").toEqual([]);
 	});
@@ -226,10 +226,10 @@ describe("a quest of the person's, closed by id from a session that put it down"
 			writeKeptRows("another-session", [
 				{
 					key: `seal:conclude:${id}`,
-					what: "concluding the quest Calm Water, with 1 thing waiting on you",
+					what: "autolysing the hypha Calm Water, with 1 thing waiting on you",
 					at: Date.now(),
 					typed: false,
-					yes: "Conclude It",
+					yes: "Autolyse It",
 					leave: "Keep It Open",
 					...(left ? { left: true as const } : {}),
 				},

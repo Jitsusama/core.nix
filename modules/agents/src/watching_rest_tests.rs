@@ -15,8 +15,9 @@ use super::tests::SOCKET;
 use super::*;
 use crate::ready::{self, Made};
 
-/// How often each of three summaries was made, for a case to count.
+/// How often each of four summaries was made, for a case to count.
 static EBBED: AtomicUsize = AtomicUsize::new(0);
+static SLACKED: AtomicUsize = AtomicUsize::new(0);
 static FLOODED: AtomicUsize = AtomicUsize::new(0);
 static NEAPED: AtomicUsize = AtomicUsize::new(0);
 
@@ -40,6 +41,10 @@ fn neaped(_: &Realm, rest: &str) -> Option<Value> {
     summed(&NEAPED, "neaps", rest)
 }
 
+fn slacked(_: &Realm, rest: &str) -> Option<Value> {
+    summed(&SLACKED, "slacks", rest)
+}
+
 fn sprung(_: &Realm, rest: &str) -> Option<Value> {
     rest.is_empty()
         .then(|| json!({"key": "summary:springs", "kind": "summary", "summary": {}}))
@@ -58,6 +63,7 @@ const RESTING: Makers = Makers {
         ("summary:ebbs", ebbed),
         ("summary:floods", flooded),
         ("summary:neaps", neaped),
+        ("summary:slacks", slacked),
         ("summary:springs", sprung),
     ],
 };
@@ -172,6 +178,58 @@ fn a_rest_is_the_shortest_pace_watched_and_ends_as_what_the_places_read_moves() 
         "something only the places read moving is served"
     );
     assert_eq!(made(), 3, "and made for at once, whatever rest was left");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+// No row reads a network, so one that moved makes no rows and the loop
+// serves the places alone (sources.rs): 46 a minute on the laptop at
+// rest, each by when it was last heard.
+#[test]
+fn a_network_that_moved_rests_at_a_pace_and_is_made_at_once_for_a_watch_told_at_once() {
+    let (shared, mut places, _woken, folder) = loopless("rests-networks", RESTING, Duration::ZERO);
+    let inputs = places.holding(Inputs::default());
+    let mut ask = settling(&folder);
+    ask(shut("slacks"));
+    let made = || SLACKED.load(Ordering::Acquire);
+    let began = Instant::now();
+    let on = |seconds: u64| began + Duration::from_secs(seconds);
+    places.serve_at(&shared, &read(&inputs), began);
+    assert!(
+        !places.serve_moved_at(&shared, &read(&inputs), on(1)),
+        "no network having moved, a turn that made no rows serves nothing"
+    );
+    written(&inputs).networks_moved += 1;
+    assert!(
+        !places.serve_moved_at(&shared, &read(&inputs), on(2)),
+        "one that moved while the launcher is shut rests, as after a making of the rows"
+    );
+    assert_eq!(
+        (made(), places.due(&read(&inputs), on(2))),
+        (1, Some(Duration::from_secs(8))),
+        "owed at the pace its watch is told at"
+    );
+    assert!(
+        places.serve_moved_at(&shared, &read(&inputs), on(10)),
+        "and made as that pace ends"
+    );
+    assert!(
+        !places.serve_moved_at(&shared, &read(&inputs), on(11)),
+        "once: made for, it is owed nothing more"
+    );
+    // The launcher opening: the same watch asked again with no pace.
+    ask(json!({"id": "home", "ask": "watch", "kind": "summary", "place": "slacks"}));
+    places.serve_moved_at(&shared, &read(&inputs), on(12));
+    let opened = made();
+    written(&inputs).networks_moved += 1;
+    assert!(
+        places.serve_moved_at(&shared, &read(&inputs), on(13)),
+        "one that moved while a watch is told at once is served in the turn it is heard"
+    );
+    assert_eq!(
+        (opened, made()),
+        (3, 4),
+        "made once for the pace, once for the launcher opening and once for the network"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 

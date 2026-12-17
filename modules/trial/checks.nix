@@ -24,7 +24,11 @@
   # loaded or another trial holds the places; a session that ended by an
   # error, a crash or in silence is set aside with what it spent, each cap
   # is kept as what stopped one, and a scoring that left no score fails
-  # alone; and a run told to stop ends its sessions. git keeps each
+  # alone; and a run told to stop ends its sessions. Last, over the laid
+  # folder again: the person picks from a blind set that names no arm and
+  # each reader is counted against them; a report says what a good-enough
+  # piece costs and who leads; and publishing lays the report and the
+  # declaration, refusing a line of an item's context. git keeps each
   # session's change. A Mac's sandbox gives a build its own loopback only
   # when asked, which the stand-in listens on.
   trial-compares-what-a-folder-declares =

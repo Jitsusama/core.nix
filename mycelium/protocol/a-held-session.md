@@ -467,10 +467,33 @@ which a login that lingers keeps until a reboot, or else the temporary
 folder where there is none, or a Mac's cache folder, on disk all week.
 The node sends none of it over a link but the `code` or `signal` of a
 lane that ended with no end asked, which it puts in the finding to the
-cells that started and own it, a message as any other; only what runs
+cells that started and own it, a message as any other, and the one
+word of how a hold ended in its answer of how the session there
+stands (`Stands`, The Socket); only what runs
 as this login reads the file. An attach asked through a machine's
 link key is told only that nothing is held, and that the session
 ended, never how.
+
+A holder is told to end by a mark and a signal and knows nothing of
+who asked, so a node that passes an end on keeps who asked it first,
+beside the hold's record, as `<id>.asker` (mode 0600): `{"since",
+"by"}`, `since` when the hold began, as its record says it, and `by`
+one word: the address of the cell that asked, in capitals, as the
+node the end was first asked of proved it; `person`, the person's own
+login; or `itself`, where the ask came from inside the hold, which
+the kernel proves and no address does. It is written whole, by a
+name of its own first, before the hold is told anything, so whatever
+reads how the hold ended finds it there. It is read only beside an
+`<id>.ended` that says the same `since` and that it was asked, so
+what was kept of one hold is never read as the word of who asked the
+end of a later one taken as that id; and it goes as that file does,
+as a hold is taken again as its id and past a week. One that can't
+be kept costs the end nothing but that word. An end the node asks of
+itself keeps none: of a parked hold nothing wakes, and of what a hold
+sprouted once that hold's end was asked. What is kept of an end that
+then failed stands, and is read if that hold is ended as asked later
+with nobody kept. Where sessions run as the node's own account the
+file is as much a session's to write as the outcome is.
 
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the

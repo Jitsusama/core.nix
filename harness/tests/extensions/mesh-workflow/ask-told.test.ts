@@ -506,7 +506,7 @@ describe("a file's look laid on a room that can ask its node", () => {
 			const answer = await pointedAt(room);
 
 			expect(answer).toContain(
-				'Asked now, this room\'s node says that quest is shared with the machine that made the room: "it is shared here already".',
+				'Asked now, this room\'s node says that hypha is shared with the machine that made the room: "it is shared here already".',
 			);
 			expect(readFileSync(asked, "utf8")).toContain(
 				"share QEST-20261021-7M6JKG",

@@ -416,7 +416,7 @@ export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 	if (lines.length === 0) return undefined;
 	const here = oneLine(stays.here);
 	return [
-		`A carry to ${to} takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${here}:`,
+		`A carry to ${to} takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
@@ -509,12 +509,12 @@ function looseLine(loose: StaysUnsaid["loose"]): string[] {
 	const folder = codesShown(loose.folder);
 	if ("unread" in loose) {
 		return [
-			`- the facts remembered in ${folder} while no quest was loaded couldn't be counted: ${reasonSaid(loose.unread)}`,
+			`- the facts remembered in ${folder} while the session extended no hypha couldn't be counted: ${reasonSaid(loose.unread)}`,
 		];
 	}
 	return loose.facts > 0
 		? [
-				`- ${counted(loose.facts, "fact")} remembered in ${folder} while no quest was loaded`,
+				`- ${counted(loose.facts, "fact")} remembered in ${folder} while the session extended no hypha`,
 			]
 		: [];
 }

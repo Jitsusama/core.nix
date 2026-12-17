@@ -1820,7 +1820,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				if (!keptStood.some((path) => !existsSync(path))) return false;
 				outcome.kept.push({
 					path: tree.path,
-					why: "a tree its holders kept went during this sweep, so this one may be its quest's only one now",
+					why: "a tree its holders kept went during this sweep, so this one may be its hypha's only one now",
 				});
 				return true;
 			};
@@ -3332,7 +3332,7 @@ async function sweepRepository(
 				left: () => left,
 				why: () =>
 					regained !== undefined
-						? `its quest claims it again: ${regained}`
+						? `its hypha claims it again: ${regained}`
 						: left && offer.unpushed
 							? "it left the branch and head it was read at"
 							: undefined,

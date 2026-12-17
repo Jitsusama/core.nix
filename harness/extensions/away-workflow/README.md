@@ -487,11 +487,13 @@ is the same for a `Blocked:` a run rests on: the line it last said is
 not said anew, and its notice comes once. A reply to words you sent
 from the launcher is said all the same, since those end no absence.
 
-One ask is one row. On a machine whose looks are listed as rows
-of their own, a run that lays a look you can answer, by a choice or
-your own words, and ends on a `Needs you:` line lists the look alone:
-on 14 December such a look and its line rang twice, 29 seconds apart,
-for one thing. The question is kept in the session's file with the
+One ask is one row. A run that lays a look you can answer, by a
+choice or your own words, and ends on a `Needs you:` line lists the
+look alone, whether the look reaches you as a row of the session's
+or on the look list your launcher reads: on 14 December such a look
+and its line rang twice, 29 seconds apart, for one thing, and on 16
+December a choice stood on your laptop as two rows, counted as two.
+The question is kept in the session's file with the
 look named, unlisted while that look stands: through a reload, a
 park, a stopped run and every reply that ends unmarked. A line of
 yours, your answer to that look, or the session's own word that
@@ -506,6 +508,24 @@ machine lists the question there beside the look. Nothing tells
 whether a line and a look ask one thing, so a run that lays a look
 and ends on a line asking something else lists that line only once
 the look is gone unanswered (`here.ts`).
+
+The look's row has the choices, and the question's row would have
+said which the session would take, so each fold is written to the
+session's log (`away-ask-folded`, `folded.ts`): the line, the look,
+and `choiceNamedOnlyInQuestion` where the reply said `I'd choose:`
+and the look's own words name none of its choices, which is a guess
+to be read by eye. A question listed beside looks that ask and
+folded with none is written there too, once for a line and its
+looks, with how many of them are the session's own (`own`) and how
+many another session of its hypha laid (`others`), so the pairs left
+as two rows can be counted.
+
+On a machine whose launcher reads the look list, what the session
+keeps of its looks follows that list at each reading of it: a look
+gone from it, ended, laid again by another road or asking nothing
+now is let go, and a question kept under it is listed. A change
+taken back while a question is kept under a look leaves that
+question unlisted until its session next asks or starts.
 
 Your words from the launcher end a `Blocked:` and mark a question as
 a typed line does, unless they were written before the want first

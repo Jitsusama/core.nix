@@ -21,7 +21,7 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot};
 
-use super::{Shared, write};
+use super::{Shared, run_at_commit, write};
 use crate::acts::TELLS;
 use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
 use crate::store::Store;
@@ -99,10 +99,13 @@ pub(super) struct Input {
 ///
 /// # Errors
 ///
-/// When it says an act, names a command of its own beside the one it
-/// is fed, or says more input follows than a run is fed: before
-/// anything starts.
+/// When it says an act, runs at a commit, names a command of its own
+/// beside the one it is fed, or says more input follows than a run
+/// is fed: before anything starts.
 fn named(asked: &mut Run) -> Result<Counted, String> {
+    if let Some(more) = (asked.commit.as_ref()).and(crate::run::at_commit::says_more(asked)) {
+        return Err(crate::run::at_commit::said_more(more));
+    }
     if asked.act.is_some() {
         return Err(format!(
             "an act takes no input, so nothing was started: {TELLS}"
@@ -147,7 +150,10 @@ pub(super) fn noted(
 /// says as it goes or why it can't be asked. One that is fed names
 /// its command beside its count alone again, as it came, and a
 /// link's refusal of its input is said in words that name both
-/// machines ([`fed::afar`]).
+/// machines ([`fed::afar`]). One at a commit names its command
+/// beside its commit alone again too, and what a node from before
+/// that word answers it is said as that
+/// ([`run_at_commit::heard_from`]).
 pub(super) async fn afar(
     asks: &crate::link::starts::Asks,
     (machine, here): (&str, &str),
@@ -157,8 +163,14 @@ pub(super) async fn afar(
     if asked.fed.is_some() {
         asked.command.clear();
     }
+    let at_commit = run_at_commit::carried(&mut asked);
     let said = asks.run_fed(machine, asked, input).await;
-    said.map_err(|why| fed::afar(why, (machine, here)))
+    let said = said.map_err(|why| fed::afar(why, (machine, here)))?;
+    Ok(if at_commit {
+        run_at_commit::heard_from(said, machine)
+    } else {
+        said
+    })
 }
 
 impl<S: Store> Shared<S> {

@@ -463,7 +463,7 @@ function names(
 /** The glance a peer hearing only what is put to it gives the rest. */
 function overheard(receiver: Receiver): Heed | undefined {
 	return receiver.hears === "addressed"
-		? { attention: "glance", why: "its quest hears only what is put to it" }
+		? { attention: "glance", why: "its hypha hears only what is put to it" }
 		: undefined;
 }
 

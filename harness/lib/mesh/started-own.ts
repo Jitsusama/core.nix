@@ -427,9 +427,32 @@ function mayBePersonsIn(answer: unknown): boolean {
 }
 
 /**
+ * The cell a relayed ask names, in what a node answered `StartedOwn`.
+ * A start a cell asked on another machine is counted toward nobody
+ * where it was taken, so `by` names no cell there; the taking node
+ * says instead who asked (`asked.by`, as `{"cell": ADDRESS}`) and the
+ * machine that carried the ask (`asked.from`). It is kept only where
+ * that machine is the one the answer says relayed the start
+ * (`relayed_from`) and the address could be a cell's. Nothing
+ * otherwise, so an ask said in any other shape names nobody.
+ */
+function cellRelayedIn(answer: unknown): string | undefined {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (!isRecord(started) || !isRecord(started.asked)) return undefined;
+	const { by, from } = started.asked;
+	const cell = isRecord(by) ? by.cell : undefined;
+	if (typeof cell !== "string" || !isCellAddress(cell)) return undefined;
+	if (typeof from !== "string" || from === "") return undefined;
+	return started.relayed_from === from ? cell : undefined;
+}
+
+/**
  * Ask the node at `socket` which cell asked the start of the hold this
  * process runs in, for who asked for the work its session does: the
  * cell the node's book counted the start toward ({@link cellStartedIn}),
+ * or, where it counted it toward none, the cell a relayed ask names
+ * ({@link cellRelayedIn}),
  * also where that cell said the person was behind it, which says whose
  * voice a post may carry and not who asked for the work. Nothing where
  * the node may say the person asked the start, whatever it says of the
@@ -451,7 +474,30 @@ export async function cellAskedStart(
 ): Promise<string | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
 	if (!("said" in kept) || mayBePersonsIn(kept.said)) return undefined;
-	return cellStartedIn(kept.said);
+	return cellStartedIn(kept.said) ?? cellRelayedIn(kept.said);
+}
+
+/**
+ * Ask the node at `socket` whether the person may have asked the start
+ * of the hold this process runs in, or stood behind it: its answer
+ * says an ask that isn't a cell's ({@link mayBePersonsIn}), or the
+ * asking session's word that they are behind it. False where it says
+ * neither, whatever cell it names or none, where it gives no answer,
+ * and where the start is still going when its time is up.
+ *
+ * It is read to ring the person as work that names nobody closes, so
+ * a start nothing says is theirs is not: the narrow side of
+ * {@link cellAskedStart}, which takes that same silence as no cell.
+ */
+export async function personMayHaveAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<boolean> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (!("said" in kept)) return false;
+	return mayBePersonsIn(kept.said) || saidBehindIn(kept.said) !== undefined;
 }
 
 /**
