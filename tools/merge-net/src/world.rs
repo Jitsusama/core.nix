@@ -392,15 +392,16 @@ impl Real {
     /// Git in the net's checkout, reading no git folder but the
     /// checkout's own (`gits::kept`).
     fn git(&self, arguments: &[&str]) -> Result<String, String> {
-        run(crate::gits::kept(&self.checkout).args(arguments))
+        run(crate::gits::kept(&self.checkout)?.args(arguments))
     }
 
-    /// The checkout's own git folder, for a program started in the
-    /// checkout or in a tree cut from it, whose git reads the same
-    /// folder: named in [`crate::gits::COMMON`], a `commondir` planted
-    /// in the checkout sends that program's git nowhere else either.
-    fn common(&self) -> PathBuf {
-        crate::gits::own(&self.checkout)
+    /// `program`, to be started in `folder`, the checkout or a tree cut
+    /// from it, told the checkout's own git folder, so a `commondir`
+    /// planted in the checkout sends that program's git nowhere else
+    /// either (`gits::beside`). Each program whose git heeds the name is
+    /// started through this.
+    fn starts(&self, program: &str, folder: &Path) -> Result<Command, String> {
+        crate::gits::beside(program, &self.checkout, folder)
     }
 
     /// The quarantine list at `commit`, empty where it doesn't read, which
@@ -569,10 +570,9 @@ impl Real {
         // The log is written on after the rounds before, so only what this
         // run says is read for whether it checked anything.
         let before = fs::metadata(&log).map_or(0, |meta| meta.len());
-        let checked = Command::new("changed-checks")
+        let checked = self
+            .starts("changed-checks", &self.checkout)?
             .args(["--base", &cut_from, FIRST])
-            .env(crate::gits::COMMON, self.common())
-            .current_dir(self.checkout())
             .stdout(file(&log)?)
             .stderr(file(&log)?)
             .status()
@@ -709,11 +709,13 @@ fn has(said: &str) -> Result<bool, String> {
 impl Real {
     /// What `nix eval` says of `attribute`, asked `how`, on a lent builder.
     /// `nix-offload there --run` runs it from the net's checkout, the only
-    /// folder it needs, and the builder fetches the flake itself.
+    /// folder it needs, and the builder fetches the flake itself. It isn't
+    /// told the checkout's own git folder, as what compares is
+    /// ([`Self::starts`]): nix-offload reads a tree it only sends by gits
+    /// it takes that name off.
     fn evaluated(&self, attribute: &str, how: &[&str]) -> Result<String, String> {
         run(Command::new("nix-offload")
             .args(eval_args(attribute, how))
-            .env(crate::gits::COMMON, self.common())
             .current_dir(self.checkout()))
     }
 
@@ -1084,11 +1086,13 @@ impl Real {
             Err(why) => return unstarted(format!("{}: {why}", log.display())),
         };
         let mut clock = Clock::new(log, Instant::now());
+        let mut started = match self.starts("nix-offload", &apart.folder) {
+            Ok(started) => started,
+            Err(why) => return unstarted(why),
+        };
         let child = output.try_clone().and_then(|out| {
-            Command::new("nix-offload")
+            started
                 .args(mac_args(base))
-                .env(crate::gits::COMMON, self.common())
-                .current_dir(&apart.folder)
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(out)
@@ -1501,7 +1505,8 @@ impl World for Real {
             .state
             .join("logs")
             .join(format!("changed-{}.log", short(head)));
-        let ran = Command::new("changed-checks")
+        let ran = self
+            .starts("changed-checks", &apart.folder)?
             .args([
                 "--base",
                 base,
@@ -1510,8 +1515,6 @@ impl World for Real {
                 &self.system,
                 FIRST,
             ])
-            .env(crate::gits::COMMON, self.common())
-            .current_dir(&apart.folder)
             .stderr(file(&log)?)
             .output()
             .map_err(|error| format!("running changed-checks: {error}"))?;
@@ -2926,15 +2929,19 @@ mod tests {
         let newer = listed(&root.join("main"), &json!(["vm-a"]));
         git_in(&root.join("main"), &["push", "-q", "origin", "HEAD:main"]);
         let head = net.head();
-        // A program started in a tree cut from the checkout, as a
-        // comparison's changed-checks is, told what the net tells it.
+        // A program the net starts in the checkout, as a landing's
+        // changed-checks is, and in a tree cut from it, as a comparison's
+        // is: git itself, started the way each of those is.
+        let beside = |folder: &Path, asked: &[&str]| {
+            net.starts("git", folder)
+                .and_then(|mut git| run(git.args(asked)))
+        };
+        let landing = beside(&net.checkout(), &asked);
         let apart = Comparing::at(&net, &newer).map(|apart| {
-            let told = |asked: &[&str]| {
-                let mut git = crate::gits::git();
-                git.env(crate::gits::COMMON, net.common());
-                run(git.arg("-C").arg(&apart.folder).args(asked))
-            };
-            (told(&asked), told(&["rev-parse", "HEAD"]))
+            (
+                beside(&apart.folder, &asked),
+                beside(&apart.folder, &["rev-parse", "HEAD"]),
+            )
         });
         let _ = fs::remove_dir_all(&root);
         assert_eq!(
@@ -2950,11 +2957,16 @@ mod tests {
             Ok(newer.as_str()),
             "the net no longer fetches main into its own checkout"
         );
+        assert!(
+            landing.is_err(),
+            "a program the net starts in its checkout read the config of the folder a \
+             planted commondir names: {landing:?}"
+        );
         let (planted, cut) = apart.expect("a tree is cut from the checkout");
         assert!(
             planted.is_err() && cut.as_deref() == Ok(newer.as_str()),
-            "a program started in a tree cut from the checkout read the folder a planted \
-             commondir names, or not the tree's own head: {planted:?}, {cut:?}"
+            "a program the net starts in a tree cut from the checkout read the folder a \
+             planted commondir names, or not the tree's own head: {planted:?}, {cut:?}"
         );
     }
 
