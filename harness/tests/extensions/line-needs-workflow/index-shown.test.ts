@@ -2,9 +2,9 @@
  * The workflow wired into pi on a machine a person sits at, whose
  * config lists the realms that carry: a line is judged, kept and
  * carried only where its session is shown to be of its realm, by a
- * starter's word in its own presence or by its hypha's README, and a
- * session that only took the realm its machine starts in has its line
- * counted once and nothing more.
+ * starter's word in its own presence, and a session that only took
+ * the realm its machine starts in has its line counted once and
+ * nothing more, whatever realm its hypha's README names.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -100,7 +100,7 @@ describe("a line typed on a person's machine whose config lists the session's re
 					fired: 0,
 					session: SESSION,
 					ref: await refHere(WORDS),
-					why: `${ONLY_TOOK}, and its hypha's README doesn't name it`,
+					why: ONLY_TOOK,
 				},
 			]);
 		});
@@ -114,25 +114,33 @@ describe("a line typed on a person's machine whose config lists the session's re
 
 			expect(asked).toEqual([]);
 			expect(counted).toMatchObject([
-				{
-					mechanism: "line-judge",
-					fired: 0,
-					why: `${ONLY_TOOK}, and it extends no hypha that names it`,
-				},
+				{ mechanism: "line-judge", fired: 0, why: ONLY_TOOK },
 			]);
 		});
 
-		it("is counted so where its hypha names another realm", async () => {
-			hypha("realm: skiff\n");
-			const { counted, reads, ends } = session();
+		// A hypha is stamped at its making with its maker's realm, a
+		// session that only took that realm among them: its README's
+		// word is no sign of whose a session is.
+		it.each([
+			["its own realm", "realm: tern\n"],
+			["another realm", "realm: skiff\n"],
+		])(
+			"is counted so though its hypha's README names %s",
+			async (_what, fields) => {
+				hypha(fields);
+				answers["deep-1"] = WITHIN;
+				const { counted, reads, ends } = session();
 
-			await reads(WORDS);
-			await ends();
+				await reads(WORDS);
+				await ends();
 
-			expect(asked).toEqual([]);
-			expect(held()).toEqual([]);
-			expect(counted).toMatchObject([{ mechanism: "line-judge", fired: 0 }]);
-		});
+				expect(asked, "a model read it").toEqual([]);
+				expect(held(), "its hypha kept it").toEqual([]);
+				expect(counted).toMatchObject([
+					{ mechanism: "line-judge", fired: 0, why: ONLY_TOOK },
+				]);
+			},
+		);
 
 		it("is counted without a word of it, or its plain sum", async () => {
 			const { counted, reads, ends } = session();
@@ -242,10 +250,9 @@ describe("a line typed on a person's machine whose config lists the session's re
 			expect(asked).toEqual([]);
 			expect(counted).toMatchObject([{ mechanism: "line-judge", fired: 0 }]);
 		});
-	});
 
-	describe("to a session whose hypha's README names its realm", () => {
-		it("is judged, and kept whole in its hypha where it is the session's own", async () => {
+		it("is judged on a hypha whose README names its realm", async () => {
+			await present({ realmChosenBy: "launcher" });
 			hypha("realm: tern\n");
 			answers["deep-1"] = WITHIN;
 			const { counted, reads, ends } = session();
@@ -257,13 +264,13 @@ describe("a line typed on a person's machine whose config lists the session's re
 			expect(held()).toMatchObject([{ words: WORDS, came: "within" }]);
 		});
 
-		it("is read so at each line, so a hypha that comes to name the realm holds from the next", async () => {
+		it("is read so at each line, so a presence that comes to say the word holds from the next", async () => {
 			answers["deep-1"] = WITHIN;
 			const { counted, reads, ends } = session();
 
 			await reads(WORDS);
 			await vi.waitFor(() => expect(counted).toHaveLength(1));
-			hypha("realm: tern\n");
+			await present({ realmChosenBy: "launcher" });
 			await reads("and it has to start the cell itself");
 			await ends();
 

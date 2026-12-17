@@ -1,8 +1,8 @@
 /**
  * What shows a session to be of the realm it is in: a starter's word
- * in its own presence, or its hypha's README naming that realm, each
- * read as the session's node reads it, and why a session that only
- * took the realm its machine starts in is shown by neither.
+ * in its own presence, on no hypha or on one that names no other
+ * realm, and why a session that only took the realm its machine
+ * starts in is shown by nothing, its hypha naming that realm or not.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -24,55 +24,58 @@ const readme = (fields = "") =>
 	`---\nid: ${QUEST}\n${fields}kind: quest\nstatus: active\n---\n\n# Mend the Skiff's Rudder\n`;
 
 describe("whether a session is shown to be of its realm", () => {
-	it("is by its hypha, where the README names that realm to the letter", () => {
-		const own = { hypha: { readme: readme("realm: tern\n") } };
+	/** Why a session that only took its machine's realm is shown by nothing. */
+	const ONLY_TOOK =
+		"no starter chose the realm tern for this session, which only took the realm its machine starts in";
 
-		expect(shownOf("tern", own)).toEqual({ shown: true, by: "hypha" });
-	});
-
-	it("is by its starter, where its presence says one chose its realm and it extends no hypha", () => {
+	it("is where its presence says a starter chose its realm and it extends no hypha", () => {
 		expect(shownOf("tern", { chosenBy: "launcher" })).toEqual({
 			shown: true,
-			by: "starter",
 		});
 	});
 
-	it("is by its starter on a hypha whose README names no realm", () => {
-		const own = { chosenBy: "inoculate", hypha: { readme: readme() } };
+	it("is on a hypha whose README names that realm, or none", () => {
+		for (const fields of ["", "realm: tern\n"]) {
+			const own = { chosenBy: "inoculate", hypha: { readme: readme(fields) } };
 
-		expect(shownOf("tern", own)).toEqual({ shown: true, by: "starter" });
-	});
-
-	it("isn't where it only took its machine's realm and extends no hypha", () => {
-		expect(shownOf("tern", {})).toEqual({
-			shown: false,
-			why: "no starter chose the realm tern for this session, which only took the realm its machine starts in, and it extends no hypha that names it",
-		});
-	});
-
-	it("isn't where it only took its machine's realm and its hypha names none, another, or the realm unsurely", () => {
-		const why =
-			"no starter chose the realm tern for this session, which only took the realm its machine starts in, and its hypha's README doesn't name it";
-
-		for (const fields of [
-			"",
-			"realm: skiff\n",
-			"realm: Tern\n",
-			'realm: "tern"\n',
-			"realm: tern\nrealm: tern\n",
-			" realm: tern\n",
-		]) {
-			const own = { hypha: { readme: readme(fields) } };
-
-			expect(shownOf("tern", own), fields).toEqual({ shown: false, why });
+			expect(shownOf("tern", own), fields).toEqual({ shown: true });
 		}
 	});
 
-	it("isn't where it only took its machine's realm and its hypha's README can't be read", () => {
-		expect(shownOf("tern", { hypha: {} })).toMatchObject({
-			shown: false,
-			why: expect.stringContaining("doesn't name it"),
-		});
+	// The node shuts such a session out on the line as it stands,
+	// closed or not, so a realm said twice or oddly cased is another.
+	it("isn't, though a starter chose its realm, where its hypha's README says the realm unsurely", () => {
+		for (const fields of ["realm: Tern\n", "realm: tern\nrealm: skiff\n"]) {
+			const own = { chosenBy: "launcher", hypha: { readme: readme(fields) } };
+
+			expect(shownOf("tern", own), fields).toMatchObject({ shown: false });
+		}
+	});
+
+	it("isn't where it only took its machine's realm and extends no hypha", () => {
+		expect(shownOf("tern", {})).toEqual({ shown: false, why: ONLY_TOOK });
+	});
+
+	// A hypha is stamped at its making with the realm of the session
+	// that made it, one that only took that realm among them, so the
+	// README's word shows nothing of how a session came to its realm.
+	it("isn't where it only took its machine's realm, though its hypha's README names that realm", () => {
+		const own = { hypha: { readme: readme("realm: tern\n") } };
+
+		expect(shownOf("tern", own)).toEqual({ shown: false, why: ONLY_TOOK });
+	});
+
+	it("isn't where it only took its machine's realm, whatever its hypha's README says or can't", () => {
+		for (const hypha of [
+			{},
+			{ readme: readme() },
+			{ readme: readme("realm: skiff\n") },
+		]) {
+			expect(shownOf("tern", { hypha })).toEqual({
+				shown: false,
+				why: ONLY_TOOK,
+			});
+		}
 	});
 
 	it("isn't, though a starter chose its realm, where its hypha's README names another", () => {
@@ -165,16 +168,30 @@ describe("what shows a session, read on its machine as a line arrives", () => {
 		expect(await ownHere(SESSION, undefined, at())).toEqual({});
 	});
 
-	it("holds its hypha's README as it stands on disk", async () => {
-		const text = readme("realm: tern\n");
+	it("holds its hypha's README as it stands on disk, where a starter chose its realm", async () => {
+		const text = readme("realm: skiff\n");
 		writeFileSync(join(root, "quests", QUEST, "README.md"), text);
+		await present({ realmChosenBy: "launcher" });
 
 		expect(await ownHere(SESSION, QUEST, at())).toEqual({
+			chosenBy: "launcher",
 			hypha: { readme: text },
 		});
 	});
 
 	it("holds a hypha with no README where that can't be read", async () => {
-		expect(await ownHere(SESSION, QUEST, at())).toEqual({ hypha: {} });
+		await present({ realmChosenBy: "launcher" });
+
+		expect(await ownHere(SESSION, QUEST, at())).toEqual({
+			chosenBy: "launcher",
+			hypha: {},
+		});
+	});
+
+	// Nothing a hypha says shows such a session, so its README is left unread.
+	it("holds no hypha of a session whose realm nobody chose", async () => {
+		writeFileSync(join(root, "quests", QUEST, "README.md"), readme());
+
+		expect(await ownHere(SESSION, QUEST, at())).toEqual({});
 	});
 });
