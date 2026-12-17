@@ -34,6 +34,10 @@
  * first swap after this lands reaches every pi through the reload of
  * the follower it replaces.
  *
+ * A plain pi whose process has grown by reloading in place starts
+ * again likewise at a lay, where its holder can, and reloads as before
+ * where it can't, saying why (lib/internal/reload/grown.ts).
+ *
  * What the session runs and whether it follows is also said on the bus
  * (lib/internal/session/code.ts), for its presence: as it starts, once
  * a move is heard, with each reason it waits for, and that it cannot
@@ -86,6 +90,7 @@ import {
 	watchHeads,
 	whenToReload,
 } from "../../lib/internal/reload/follow.ts";
+import { type Image, imageNow } from "../../lib/internal/reload/grown.ts";
 import {
 	installOfVersion,
 	isSwapped,
@@ -128,7 +133,7 @@ import {
 } from "./hosted.ts";
 import { canonical } from "./lifecycle.ts";
 import { installedRoots } from "./roots.ts";
-import { overLinks, startOver } from "./start-over.ts";
+import { overGrowth, overLinks, startOver } from "./start-over.ts";
 import { COMMAND, RELOAD_ARG } from "./transitions.ts";
 
 /**
@@ -213,6 +218,7 @@ export async function follow(
 		owedRetryMs = OWED_RETRY_MS,
 		restMs = REST_MS,
 		loadedAt = LOADED,
+		image = () => imageNow(ctx),
 	}: {
 		env?: NodeJS.ProcessEnv;
 		quietMs?: number;
@@ -231,6 +237,8 @@ export async function follow(
 		restMs?: number;
 		/** When this code was loaded, where no later reload is noted. */
 		loadedAt?: number;
+		/** What this process says of itself, where a test says it. */
+		image?: () => Image;
 	} = {},
 ): Promise<Follower | undefined> {
 	const inHost = hosted() !== undefined;
@@ -497,9 +505,11 @@ export async function follow(
 			// A link made again onto the same store folder loads the same
 			// code through a reload, but not what it imports from outside its
 			// folder, so the session starts again where its holder can and
-			// reloads only where it can't (extension-links.ts).
+			// reloads only where it can't (extension-links.ts). So does one
+			// whose process has grown by reloading in place (grown.ts).
 			const changes = linkChanges(extensions, startedAt);
-			const over = changes.length > 0 ? overLinks(changes) : undefined;
+			const over =
+				changes.length > 0 ? overLinks(changes) : overGrowth(image());
 			if (over !== undefined) {
 				startingAgain = false;
 				if (reloadSlot().turnOwed === true) {

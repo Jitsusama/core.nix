@@ -5,7 +5,9 @@
  *
  * It starts again over extension links that changed since its process
  * started, which a reload resolves through their first targets
- * (lib/internal/reload/extension-links.ts). The follower (follow.ts)
+ * (lib/internal/reload/extension-links.ts), and over a process grown
+ * by reloading in place, which a reload leaves holding what it holds
+ * (lib/internal/reload/grown.ts). The follower (follow.ts)
  * decides the moment and holds the machine's turn; this asks the park
  * watch, which answers only when nothing holds the session and nobody
  * may be looking at it.
@@ -19,6 +21,11 @@ import {
 	type LinkChange,
 	namedWithVerdicts,
 } from "../../lib/internal/reload/extension-links.ts";
+import {
+	GROWN_BYTES,
+	grown,
+	type Image,
+} from "../../lib/internal/reload/grown.ts";
 import { passTurnOn } from "../../lib/internal/reload/turn.ts";
 import type { FollowState } from "../../lib/internal/session/code.ts";
 import {
@@ -44,6 +51,12 @@ export interface Over {
 	 * does, it keeps the code it runs and asks again after a while.
 	 */
 	readonly orReload: boolean;
+	/**
+	 * How it says that it reloads since `why` nothing starts it again,
+	 * where the why sits beside what it explains (KP0L6A, 17 December
+	 * 2026); left out, the reason ends on the why, as the links' does.
+	 */
+	readonly refused?: (why: string) => string;
 	/** What its log entries carry beside the reason. */
 	readonly data: Record<string, unknown>;
 }
@@ -69,6 +82,23 @@ export function overLinks(changes: LinkChange[]): Over {
 				orReload: false,
 				data,
 			};
+}
+
+/**
+ * A start over a process grown by reloading in place, or nothing where
+ * `image` hasn't. A reload does where nothing starts it again, as it
+ * did before: it loads the same code, and gives nothing back.
+ */
+export function overGrowth(image: Image): Over | undefined {
+	if (!grown(image)) return undefined;
+	const says = `its process has grown past ${GROWN_BYTES / (1024 * 1024)} MB`;
+	return {
+		says,
+		orReload: true,
+		refused: (why) =>
+			`${says}, and it can't start again (${why}), so it reloads`,
+		data: { resident: image.resident },
+	};
 }
 
 /** What the follower lends a start: its sayings and what it keeps. */
@@ -172,7 +202,8 @@ export function startOver(
 		const refused = ask.why ?? "nothing here starts it again";
 		if (over.orReload) {
 			sayWhy(
-				`${over.says}, and it can't start again, so it reloads: ${refused}`,
+				over.refused?.(refused) ??
+					`${over.says}, and it can't start again, so it reloads: ${refused}`,
 				over.data,
 			);
 			return false;

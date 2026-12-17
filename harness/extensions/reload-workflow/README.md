@@ -631,6 +631,32 @@ the same restart once idle, whether or not the install moved: that is
 how the first swap after this change reaches pis whose follower
 predates it.
 
+A reload keeps the process, and with it much of what the code before
+held. On 2026-12-17, in one folder on one harness over the same
+minutes, a pi begun that day held about 400 MB and rested at 1.33% of
+a core, while two whose processes had taken a week of lays held 782
+and 987 MB and rested at 4.80 and 4.67%: each heap collection costs by
+what the process holds. So at a lay, a plain pi whose process holds
+more than 600 MB resident and has reloaded in place since it began
+asks for the same restart where it would have reloaded once more
+(`lib/internal/reload/grown.ts`, `start-over.ts`): the same
+conversation, session id and window, in a new process. All that holds
+the restart above holds this one. Refused, with no log to start on,
+or with a turn put off for its reload, it reloads as before and says
+why once in a `reload-waiting` entry; nothing is shown. The measure is
+the process's own and no clock's: a restart in place keeps the pid and
+the time the process began, so its age says nothing of its image. One
+that never reloaded in place is left, however large, so a pi that is
+large from its start takes a lay by reload between any two restarts.
+The lay that brings this to a pi reloads it in place, since the code
+before hands that one on. Not a hosted conversation, which its host
+reloads in the host's own process and nothing starts again alone; and
+a room's seat is started again by its node at every lay already.
+Known wrong: the bound comes from that one read and was never run on
+a pi that old; a pi whose person is at its window within ten minutes
+of every lay, or whose desktop can't say which window is focused,
+reloads in place each time and keeps what it holds.
+
 Each process holds the pi install it started on from a switch's
 collection (`lib/internal/install/held.ts`), so its subagents and
 councils keep working. When it couldn't, the first session with a
