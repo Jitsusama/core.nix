@@ -27,24 +27,20 @@
  * realm's day is in the morning's report with no cell reading it out.
  */
 
-import { isRecord } from "../lib/internal/record.ts";
 import { type DayCount, senseAsks } from "./ask-sensor.ts";
 import { DAY_MS } from "./ask-session.ts";
-import {
-	type Counted,
-	type LeftOut,
-	notHeld,
-	wordsOf,
-} from "./counts-shared.ts";
-import { machinesListed } from "./runs-refused-there.ts";
+import type { Counted, LeftOut } from "./counts-shared.ts";
 import {
 	type AskMachine,
-	answersOf,
-	dayTold,
-	fileAsked,
-	GAVE_NOTHING,
+	amount,
 	gaveNone,
-	readyIn,
+	type Listed,
+	type ReadOf,
+	readEach,
+	readyHere,
+	rowsIn,
+	runTold,
+	sectionOf,
 } from "./waits-of-realm.ts";
 import { beyondWork } from "./waits-on-one.ts";
 
@@ -122,48 +118,7 @@ export interface MachinesAsks {
 }
 
 /** What a machine gave: its day, or why it gave none. */
-export type Read =
-	| { readonly machine: string; readonly day: MachinesAsks }
-	| { readonly machine: string; readonly unread: string };
-
-/** `value` as a count, nought where it is none. */
-function amount(value: unknown): number {
-	return typeof value === "number" && Number.isFinite(value) && value >= 0
-		? value
-		: 0;
-}
-
-/**
- * The day `day` in `answer`, the text of a machine's file, or why it
- * holds none that may be read, in fixed words that never say a value.
- */
-export function dayIn(answer: string, day: string): MachinesAsks | string {
-	let file: unknown;
-	try {
-		file = JSON.parse(answer);
-	} catch {
-		return "its answer is no file of a count";
-	}
-	if (!isRecord(file) || file.section !== SECTION || file.day !== day) {
-		return "its answer is no count of this day";
-	}
-	const { rows } = file;
-	if (!Array.isArray(rows)) return "its answer holds no rows";
-	const why = notHeld(rows, wordsOf(SECTION) ?? [], undefined);
-	if (why !== undefined) return why;
-	const own = rows
-		.filter(isRecord)
-		.find((row) => row.kind === "day" && row.day === day);
-	if (own === undefined) return "its count holds no row of this day";
-	return {
-		asks: amount(own.asks),
-		settleable: amount(own.settleable),
-		whyAskMe: amount(own["why-ask-me"]),
-		notUnderstood: amount(own["not-understood"]),
-		heldFirst: amount(own["held-first"]),
-		wentOn: amount(own["went-on"]),
-	};
-}
+export type Read = ReadOf<MachinesAsks>;
 
 /** The figures of a machine's day, in the order the table shows them. */
 const FIGURES: readonly (keyof MachinesAsks)[] = [
@@ -174,6 +129,24 @@ const FIGURES: readonly (keyof MachinesAsks)[] = [
 	"heldFirst",
 	"wentOn",
 ];
+
+/**
+ * The day `day` in `answer`, the text of a machine's file, or why it
+ * holds none that may be read, in fixed words that never say a value.
+ */
+export function dayIn(answer: string, day: string): MachinesAsks | string {
+	const read = rowsIn(answer, day, SECTION);
+	if (typeof read === "string") return read;
+	const { own } = read;
+	return {
+		asks: amount(own.asks),
+		settleable: amount(own.settleable),
+		whyAskMe: amount(own["why-ask-me"]),
+		notUnderstood: amount(own["not-understood"]),
+		heldFirst: amount(own["held-first"]),
+		wentOn: amount(own["went-on"]),
+	};
+}
 
 /**
  * The realm's day as a report: a row a machine whose day holds
@@ -211,65 +184,34 @@ export function renderRealm(day: string, reads: readonly Read[]): string {
 	].join("\n");
 }
 
-/** Each of `machines`' day, asked through `ask`, in the order they were given. */
-export async function readRealm(
-	machines: readonly string[],
+/** The realm's `day` as a report, its `machines` each asked through `ask`. */
+export async function asksOfRealm(
 	day: string,
-	ask: AskMachine = (machine, of) => fileAsked(machine, of, SECTION),
-): Promise<Read[]> {
-	const answers = await answersOf(machines, day, ask);
-	return machines.map((machine, at) => {
-		const answer = answers[at];
-		const read = answer === undefined ? GAVE_NOTHING : dayIn(answer, day);
-		return typeof read === "string"
-			? { machine, unread: read }
-			: { machine, day: read };
-	});
+	machines: readonly string[],
+	ask?: AskMachine,
+): Promise<string> {
+	return renderRealm(day, await readEach(machines, day, SECTION, dayIn, ask));
 }
 
 /**
  * The realm's `day` as a section of the daily measure: the machines
- * `listed` gives, each asked through `ask`. A node that lists no
- * machines, or a reading that throws, is said in the section's
- * place: a day's measure is worth more than one section of it.
+ * `listed` gives, each asked through `ask`.
  */
-export async function asksRealmSection(
+export function asksRealmSection(
 	day: string,
-	listed: () => string[] | undefined = () => readyIn(machinesListed()),
+	listed: Listed = readyHere,
 	ask?: AskMachine,
 ): Promise<string> {
-	const title = `## Asks That Reached the Person Across the Realm, ${day}\n\n`;
-	try {
-		const machines = listed();
-		if (machines === undefined) {
-			return `${title}This machine's node lists no machines to ask.\n`;
-		}
-		return renderRealm(day, await readRealm(machines, day, ask)).replace(
-			/^#/,
-			"##",
-		);
-	} catch (error) {
-		const why = error instanceof Error ? error.message : String(error);
-		return `${title}Not read this time: ${why}\n`;
-	}
-}
-
-const USAGE = "Usage: node scripts/asks-of-realm.ts [--day YYYY-MM-DD]";
-
-async function main(): Promise<void> {
-	const day = dayTold(process.argv.slice(2), Date.now());
-	if (day === undefined) {
-		console.error(USAGE);
-		process.exit(2);
-	}
-	const machines = readyIn(machinesListed());
-	if (machines === undefined) {
-		console.error("This machine's node lists no machines to ask.");
-		process.exit(1);
-	}
-	process.stdout.write(renderRealm(day, await readRealm(machines, day)));
+	return sectionOf(
+		`Asks That Reached the Person Across the Realm, ${day}`,
+		listed,
+		(machines) => asksOfRealm(day, machines, ask),
+	);
 }
 
 if (import.meta.main) {
-	await main();
+	await runTold(
+		"Usage: node scripts/asks-of-realm.ts [--day YYYY-MM-DD]",
+		asksOfRealm,
+	);
 }

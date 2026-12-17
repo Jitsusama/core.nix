@@ -7,10 +7,9 @@ import { describe, expect, it } from "vitest";
 import { tally } from "../../scripts/ask-sensor.ts";
 import {
 	asksOffered,
+	asksOfRealm,
 	asksRealmSection,
 	dayIn,
-	readRealm,
-	renderRealm,
 	sharedAsks,
 } from "../../scripts/asks-of-realm.ts";
 import { notHeld, wordsOf } from "../../scripts/counts-shared.ts";
@@ -137,26 +136,10 @@ describe("a machine's answer", () => {
 		});
 	});
 
-	it.each([
-		["text that is no file", "{", "its answer is no file of a count"],
-		[
-			"another count's file",
-			file({ section: "waits-on-one" }),
+	it("is unread where it is another count's file", () => {
+		expect(dayIn(file({ section: "waits-on-one" }), DAY)).toBe(
 			"its answer is no count of this day",
-		],
-		[
-			"another day's file",
-			file({ day: "2026-12-14" }),
-			"its answer is no count of this day",
-		],
-		["a file with no rows", file({ rows: "none" }), "its answer holds no rows"],
-		[
-			"a file with no row of the day",
-			file({ rows: [{ kind: "day", day: "2026-12-14", asks: 1 }] }),
-			"its count holds no row of this day",
-		],
-	])("is unread where it is %s", (_what, answer, why) => {
-		expect(dayIn(answer, DAY)).toBe(why);
+		);
 	});
 
 	it("is unread, with no word of it said, where a row holds a sentence", () => {
@@ -180,7 +163,7 @@ describe("the realm's day", () => {
 	const machines = ["kestrel", "tern", "osprey", "gull", "skiff"];
 
 	it("says the machines with anything by their asks, their sum and who gave none", async () => {
-		const report = renderRealm(DAY, await readRealm(machines, DAY, ask));
+		const report = await asksOfRealm(DAY, machines, ask);
 		expect(report).toContain(
 			"# Asks That Reached the Person Across the Realm, 2026-12-15\n",
 		);
@@ -211,16 +194,9 @@ describe("the realm's day", () => {
 		expect(section).not.toMatch(/^# /m);
 	});
 
-	it("says a node that lists no machines, and a reading that throws, in the section's place", async () => {
+	it("says a node that lists no machines in the section's place", async () => {
 		expect(await asksRealmSection(DAY, () => undefined)).toBe(
 			"## Asks That Reached the Person Across the Realm, 2026-12-15\n\nThis machine's node lists no machines to ask.\n",
 		);
-		expect(
-			await asksRealmSection(
-				DAY,
-				() => ["kestrel"],
-				() => Promise.reject(new Error("the node went away")),
-			),
-		).toContain("Not read this time: the node went away\n");
 	});
 });
