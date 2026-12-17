@@ -31,6 +31,41 @@ shopt -s inherit_errexit
 say() { echo "second-copy: $*" >&2; }
 setting() { jq -r "$1" "${settings}"; }
 
+# Its help, in the shape every command of ours takes (docs/commands.md),
+# answered before anything is read.
+case "${1:-}" in
+  -h | --help)
+    cat <<'EOF'
+second-copy  keep a sealed copy of this machine's own files
+             on another machine
+
+  The account's unit runs it each hour with its settings;
+  `systemctl --user cat second-copy` names them.
+
+USAGE
+  second-copy run SETTINGS [--full]
+  second-copy status SETTINGS
+  second-copy restore SETTINGS PATH INTO
+
+COMMANDS
+  run      send a copy where the newest is a day old
+  status   what is kept there, and what was left out
+  restore  read PATH out of the newest copy holding it,
+           into the new folder INTO
+
+EXIT
+  0   a copy landed, or none was owed
+  1   a kept copy changed, a bound was reached, or the
+      newest copy is stale
+  64  asked with words it doesn't take
+  75  stood down: the other machine silent, a call on,
+      or another run going
+EOF
+    exit 0
+    ;;
+  *) ;;
+esac
+
 verb=${1:-}
 settings=${2:-}
 if [[ -z ${verb} || ! -r ${settings} ]]; then

@@ -14,7 +14,7 @@ program=$1
 here=$(mktemp -d)
 home=${here}/home
 far=${here}/far
-mkdir -p "${home}/Documents/deep" "${home}/Pictures" "${home}/big" "${home}/world" \
+mkdir -p "${home}/Documents/deep" "${home}/Pictures" "${home}/big" "${home}/checkouts" \
   "${home}/.keys" "${home}/.browser/Cache" "${far}"
 
 fail() {
@@ -40,7 +40,7 @@ echo "a picture" >"${home}/Pictures/one.jpg"
 echo "a key" >"${home}/.keys/id"
 echo "fetched again" >"${home}/.browser/Cache/blob"
 echo "a bookmark" >"${home}/.browser/Bookmarks"
-echo "held by a remote" >"${home}/world/code"
+echo "held by a remote" >"${home}/checkouts/code"
 head -c 300000 /dev/urandom >"${home}/big/film"
 # tar keeps the time of its list to the second, and copies again whatever
 # was written within that second, so the files age past one before a copy.
@@ -51,7 +51,7 @@ settings_with() {
   jq -n --arg here "${here}" --arg recipient "$(age-keygen -y "${here}/identity")" \
     --arg signer "$(cut -d' ' -f1,2 "${here}/signer.pub")" --argjson full_most "$1" '{
       home: ($here + "/home"), state: ($here + "/state"), machine: "a-machine",
-      roots: [".keys", ".browser", ".gone"], plain: true, leaveOut: ["world"],
+      roots: [".keys", ".browser", ".gone"], plain: true, leaveOut: ["checkouts"],
       without: [".browser/Cache"],
       rootMost: 200000, fullMost: $full_most, most: 4000000, writesMost: 1000000,
       everyHours: 24, fullEveryDays: 30, staleDays: 7,
@@ -118,7 +118,7 @@ read_back Documents/deep/letter.txt -on-
 read_back note.txt -full
 read_back .keys/id -full
 read_back .browser/Bookmarks -full
-for kept_out in .browser/Cache/blob world/code big/film; do
+for kept_out in .browser/Cache/blob checkouts/code big/film; do
   rm -rf "${here}/back"
   [[ $(ends restore "${settings}" "${kept_out}" "${here}/back") == 1 ]] || fail "${kept_out} is in a copy, though the settings leave it out"
 done
