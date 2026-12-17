@@ -1,5 +1,10 @@
-/** Two mesh runtimes in one host exchange messages and close independently. */
+/**
+ * Two mesh runtimes in one host exchange messages and close
+ * independently, and each reads the first words its open handed it as
+ * its start's until its node vouches them.
+ */
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -8,6 +13,7 @@ import {
 	takeHeavyCalls,
 } from "../../../extensions/mesh-workflow/leases.ts";
 import { sessionEnv, withSession } from "../../../lib/core/session/index.ts";
+import { noteFirstPrompt } from "../../../lib/internal/session/first-prompt-slot.ts";
 import {
 	isParked,
 	PARKING,
@@ -18,7 +24,8 @@ import { handIn } from "../../../lib/mesh/hand.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
-import { hosted, inHost, peer } from "./support/hosted.ts";
+import { markingNode } from "../../lib/mesh/support/marking-node.ts";
+import { hosted, inHost, peer, stops } from "./support/hosted.ts";
 
 vi.mock("../../../lib/mesh/present.ts", () => ({
 	keepPresent() {},
@@ -330,6 +337,84 @@ it("keeps reload presence and heavy-call carry separate for two conversations", 
 		["call-b", "test"],
 	]);
 	await b.close();
+});
+
+/** What a launcher's open hands a conversation as its first words. */
+const OPENED = "review the pool change";
+
+// Until 17 December the first words an open handed a conversation
+// read as the person's with nobody vouching them, though an open is
+// any process of the account's to make.
+it("reads the first words its open handed it as its start's where no node vouches them, and a line said after as the person's", async () => {
+	await inHost();
+	withSession("alpha-AAAAAAAA", () => noteFirstPrompt(OPENED));
+	const a = await peer("alpha-AAAAAAAA");
+	const presences = createPresences(join(hosted.paths.mesh, "presence"));
+
+	await a.fire("input", { source: "rpc", text: OPENED });
+	expect(
+		presences.of("alpha-AAAAAAAA")?.driven,
+		"the open's words, which no node vouched",
+	).toBe(false);
+
+	await a.fire("input", { source: "rpc", text: "and the build" });
+	expect(presences.of("alpha-AAAAAAAA")?.driven, "a line said after").toBe(
+		true,
+	);
+});
+
+it("asks its node of the first words its open handed it, and reads them as the person's once the node vouches they typed them", async () => {
+	await inHost();
+	const at = Date.parse("2026-12-17T09:00:00.000Z");
+	const runtime = join(hosted.root, "run");
+	mkdirSync(join(runtime, "mycelium"), { recursive: true });
+	const node = await markingNode(
+		join(runtime, "mycelium", "work.sock"),
+		(asked: unknown) =>
+			typeof asked === "object" && asked !== null && "WasStarted" in asked
+				? JSON.stringify({
+						Ok: { WasStarted: { surface: "launcher", at, typed: true } },
+					})
+				: '{"Err":"not a request: no word this stand-in knows"}',
+	);
+	stops.push(() => node.close());
+	withSession("alpha-AAAAAAAA", () => noteFirstPrompt(OPENED));
+
+	const a = await peer(
+		"alpha-AAAAAAAA",
+		[],
+		{},
+		{
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+		},
+	);
+
+	const presences = createPresences(join(hosted.paths.mesh, "presence"));
+	await vi.waitFor(() =>
+		expect(presences.of("alpha-AAAAAAAA")?.driven).toBe(true),
+	);
+	expect(
+		presences.of("alpha-AAAAAAAA")?.spoken_at,
+		"from when the node saw them ask",
+	).toBe(new Date(at).toISOString());
+	expect(
+		node.heard
+			.flat()
+			.filter(
+				(one) => typeof one === "object" && one !== null && "WasStarted" in one,
+			),
+		"asked by the conversation's own id and the words' sum",
+	).toEqual([
+		{
+			WasStarted: {
+				session: "alpha-AAAAAAAA",
+				sha: createHash("sha256").update(OPENED, "utf8").digest("hex"),
+			},
+		},
+	]);
+	await a.fire("input", { source: "rpc", text: OPENED });
+	expect(presences.of("alpha-AAAAAAAA")?.driven, "as pi reads them").toBe(true);
 });
 
 it("reads each hosted hand's environment and uses its conversation as fallback identity", async () => {

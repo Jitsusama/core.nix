@@ -3,9 +3,21 @@
  * log, or by its node's word that they asked its start.
  */
 
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Host, installHost } from "../../../../lib/core/session/host.ts";
-import { automatedText } from "../../../../lib/internal/automated.ts";
+import {
+	releaseSession,
+	withSession,
+} from "../../../../lib/core/session/index.ts";
+import {
+	automatedText,
+	startsOwn,
+} from "../../../../lib/internal/automated.ts";
+import {
+	noteFirstPrompt,
+	noteOpenedTheirs,
+} from "../../../../lib/internal/session/first-prompt-slot.ts";
 import {
 	personBehind,
 	personLastSpoke,
@@ -13,6 +25,8 @@ import {
 	personSpokeAfter,
 	personSpokeIn,
 	personsNewestLine,
+	startAskedOf,
+	startAskedSaid,
 	startHandedFor,
 } from "../../../../lib/internal/session/person-behind.ts";
 import type {
@@ -294,6 +308,155 @@ describe("what a start writes to its log of what it was handed", () => {
 				"a line written after the log's start",
 			).toBe(true);
 		});
+	});
+});
+
+/** A log entry keeping what a session's node said of its start's first text. */
+const asked = (data: Record<string, unknown>) => ({
+	type: "custom",
+	customType: "session-start-asked",
+	data,
+});
+
+/** The sum a node is asked of `words` by. */
+const sumOf = (words: string) =>
+	createHash("sha256").update(words, "utf8").digest("hex");
+
+// Until 17 December a pi host read the first words its open handed a
+// conversation as the person's, with nobody vouching them: an open
+// is any process of the account's to make.
+describe("the first words a pi host's open handed a conversation", () => {
+	const ID = "opened-0001";
+	const WORDS = "review the pool change";
+	/** Run `read` as the conversation {@link ID}, opened with `words`. */
+	const opened = (words: string | undefined, read: () => void): void =>
+		inHost(() => {
+			try {
+				withSession(ID, () => noteFirstPrompt(words));
+				read();
+			} finally {
+				releaseSession(ID);
+			}
+		});
+
+	it("are what its start writes to its log as handed, which the host's command line never holds", () => {
+		opened(WORDS, () => {
+			expect([
+				startHandedFor([], undefined, ID),
+				startHandedFor([handed(WORDS), said(WORDS)], undefined, ID),
+			]).toEqual([{ first: WORDS, files: false, later: [] }, undefined]);
+		});
+		opened(undefined, () => {
+			expect(
+				startHandedFor([], undefined, ID),
+				"a conversation opened with none",
+			).toEqual({ files: false, later: [] });
+		});
+	});
+
+	it("are no line of the person's as pi reads them, until its node vouches them", () => {
+		opened(WORDS, () => {
+			expect(
+				[
+					personSpeaksNow(WORDS, undefined, ID),
+					personSpeaksNow("and the build", undefined, ID),
+				],
+				"the open's words, and a line said after",
+			).toEqual([false, true]);
+
+			noteOpenedTheirs(ID);
+
+			expect(personSpeaksNow(WORDS, undefined, ID), "once vouched").toBe(true);
+		});
+	});
+
+	it("are left out of what its log says the person wrote, by the start it kept", () => {
+		inHost(() => {
+			const log = [handed(WORDS), said(WORDS)];
+
+			expect([
+				personSpokeIn(log),
+				personLastSpoke(log),
+				personSpokeIn([...log, said("and the build")]),
+			]).toEqual([false, undefined, true]);
+		});
+	});
+});
+
+describe("a start's first words its node was asked of", () => {
+	const WORDS = "mend the harbour";
+	const AT = Date.parse("2026-12-17T09:00:00.000Z");
+	const MARK = { surface: "ostiole", at: AT, typed: true };
+	const VOUCHED = asked({ sha: sumOf(WORDS), answer: "marked", ...MARK });
+	const WROTE = "2026-12-17T09:00:02.000Z";
+	const line = { ...said(WORDS), timestamp: WROTE };
+
+	it("keeps in the log what the node said: the sum, which answer, and the mark or a refusal's line", () => {
+		const sha = sumOf(WORDS);
+
+		expect([
+			startAskedSaid(sha, { kind: "marked", mark: MARK }),
+			startAskedSaid(sha, { kind: "unmarked" }),
+			startAskedSaid(sha, { kind: "older" }),
+			startAskedSaid(sha, { kind: "refused", why: "say  the\nsession" }),
+		]).toEqual([
+			VOUCHED.data,
+			{ sha, answer: "unmarked" },
+			{ sha, answer: "older" },
+			{ sha, answer: "refused", why: "say the session" },
+		]);
+		expect(
+			[
+				startAskedOf([asked({ sha, answer: "unmarked" })], sha),
+				startAskedOf([asked({ sha, answer: "unmarked" })], sumOf("other")),
+				startAskedOf([], sha),
+			],
+			"a log that keeps the node's word of a sum is asked of it no more",
+		).toEqual([true, false, false]);
+	});
+
+	it("are a line of the person's where the node vouched their sum as typed", () => {
+		const log = [handed(WORDS), VOUCHED, line];
+
+		expect(personSpokeIn(log, [], false)).toBe(true);
+		expect(personsNewestLine(log, [], false)).toBe(WORDS);
+		expect(personLastSpoke(log, [], false), "dated as the line is").toEqual({
+			at: Date.parse(WROTE),
+		});
+	});
+
+	// A start a node makes hands a pi of its own its words in the
+	// environment, and the session reads them under its start's header.
+	it("date when the person spoke by the node's clock where the log holds them under the start's header", () => {
+		const log = [handed(), VOUCHED, said(startsOwn(WORDS))];
+
+		expect(personLastSpoke(log, [], true)).toEqual({ at: AT });
+		expect(
+			personSpokeIn(log, [], true),
+			"no line of theirs: the gate still asks its node of the start",
+		).toBe(false);
+	});
+
+	it("stay a start's where the node said none, no typing, a refusal, nothing it knows, or another sum", () => {
+		const sha = sumOf(WORDS);
+		for (const data of [
+			{ sha, answer: "unmarked" },
+			{ sha, answer: "marked", ...MARK, typed: false },
+			{ sha, answer: "refused", why: "say the session" },
+			{ sha, answer: "older" },
+			{ sha, answer: "unreached" },
+			{ sha, answer: "marked", surface: "ostiole", typed: true },
+			{ ...VOUCHED.data, sha: sumOf("other words") },
+		]) {
+			const log = [handed(WORDS), asked(data), line];
+			const why = JSON.stringify(data);
+			const vouchedAnother = data.sha !== sha;
+
+			expect(personSpokeIn(log, [], false), why).toBe(false);
+			expect(personLastSpoke(log, [], false), why).toEqual(
+				vouchedAnother ? { at: AT } : undefined,
+			);
+		}
 	});
 });
 

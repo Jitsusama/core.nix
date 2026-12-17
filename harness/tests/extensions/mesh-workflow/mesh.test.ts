@@ -14,9 +14,10 @@
  * by what its cases test, over the setup in support/mesh.ts.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { automatedText } from "../../../lib/internal/automated.ts";
 import { ownWordsAsk } from "../../../lib/internal/quest/sessions/necromass.ts";
 import {
@@ -25,6 +26,11 @@ import {
 } from "../../../lib/internal/session/landings.ts";
 import { SESSION_WANTS } from "../../../lib/internal/session/wants.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
+import { askWasStartedAt } from "../../../lib/mesh/typed-mark.ts";
+import {
+	type MarkingNode,
+	markingNode,
+} from "../../lib/mesh/support/marking-node.ts";
 import {
 	fixture,
 	pausedByItsPerson,
@@ -491,5 +497,172 @@ describe("presence", () => {
 		expect(presences.of(session)?.spoken_at, "the later of the two").toBe(
 			unheard,
 		);
+	});
+});
+
+// A start a node makes hands a pi of its own its first text in the
+// environment. The node lays a mark of that text only where it saw the
+// person's own login ask the start, and says `typed` only where the
+// ask said they typed it: the session asks once its presence is said.
+describe("the first text a start handed a session, asked of its node", () => {
+	const FIRST =
+		"The person sprouted this session from their words: mend the harbour";
+	const SUM = createHash("sha256").update(FIRST, "utf8").digest("hex");
+	const AT = Date.parse("2026-12-17T09:00:00.000Z");
+	const MARK = { surface: "ostiole", at: AT, typed: true };
+	let standIn: MarkingNode | undefined;
+	afterEach(async () => {
+		await standIn?.close();
+		standIn = undefined;
+	});
+
+	/**
+	 * A session started with {@link FIRST} beside a node at its realm's
+	 * own socket that answers each `WasStarted` with `answer`, and every
+	 * other word as a node that doesn't know it.
+	 */
+	async function startedBeside(answer: string) {
+		const runtime = join(fixture.root, "run");
+		mkdirSync(join(runtime, "mycelium"), { recursive: true });
+		const node = await markingNode(
+			join(runtime, "mycelium", "work.sock"),
+			(asked: unknown) =>
+				typeof asked === "object" && asked !== null && "WasStarted" in asked
+					? answer
+					: '{"Err":"not a request: no word this stand-in knows"}',
+		);
+		standIn = node;
+		const started = await startSession({
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+			QUEST_WORKFLOW_FIRST_TEXT: FIRST,
+		});
+		/** What the log keeps of the node's word, once it has said one. */
+		const kept = async () => {
+			const said = () =>
+				started.entries.filter((one) => one.type === "session-start-asked");
+			await vi.waitFor(() => expect(said()).toHaveLength(1));
+			return said()[0]?.data;
+		};
+		const asks = () =>
+			node.heard
+				.flat()
+				.filter(
+					(one) =>
+						typeof one === "object" && one !== null && "WasStarted" in one,
+				);
+		return { ...started, kept, asks };
+	}
+
+	it("marks the session as one the person drives, from when the node saw them ask, where the node vouches they typed it", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const { kept, asks } = await startedBeside(
+			JSON.stringify({ Ok: { WasStarted: MARK } }),
+		);
+
+		expect(await kept()).toEqual({ sha: SUM, answer: "marked", ...MARK });
+		expect(asks(), "asked once, by its session and the text's sum").toEqual([
+			{ WasStarted: { session, sha: SUM } },
+		]);
+		expect(presences.of(session)?.driven).toBe(true);
+		expect(presences.of(session)?.spoken_at).toBe(new Date(AT).toISOString());
+	});
+
+	it.each([
+		["holds no mark", '{"Ok":{"WasStarted":null}}', "unmarked"],
+		[
+			"says they typed none of it",
+			JSON.stringify({ Ok: { WasStarted: { ...MARK, typed: false } } }),
+			"marked",
+		],
+		[
+			"is from before the word",
+			'{"Err":"not a request: unknown variant `WasStarted`"}',
+			"older",
+		],
+	])("says nobody drives it where the node %s", async (_, answer, said) => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const { kept, asks } = await startedBeside(answer);
+
+		expect(await kept()).toMatchObject({ sha: SUM, answer: said });
+		expect(asks()).toHaveLength(1);
+		expect(presences.of(session)?.driven).toBe(false);
+		expect(presences.of(session)?.spoken_at).toBeUndefined();
+	});
+
+	// A refusal drops no mark: a node refuses an ask that came before it
+	// took the session's presence, and answers the next.
+	it("asks once more where the node refused, and takes its word then", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		let refusals = 0;
+		const runtime = join(fixture.root, "run");
+		mkdirSync(join(runtime, "mycelium"), { recursive: true });
+		standIn = await markingNode(
+			join(runtime, "mycelium", "work.sock"),
+			(asked: unknown) => {
+				if (
+					typeof asked !== "object" ||
+					asked === null ||
+					!("WasStarted" in asked)
+				) {
+					return '{"Err":"not a request: no word this stand-in knows"}';
+				}
+				return refusals++ === 0
+					? '{"Err":"no presence says this session yet: ask once it stands"}'
+					: JSON.stringify({ Ok: { WasStarted: MARK } });
+			},
+		);
+
+		await startSession({
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+			QUEST_WORKFLOW_FIRST_TEXT: FIRST,
+		});
+
+		// The second ask comes a node's patience after the first.
+		await vi.waitFor(() => expect(presences.of(session)?.driven).toBe(true), {
+			timeout: 5_000,
+		});
+		expect(refusals, "asked twice, and no more").toBe(2);
+	});
+
+	it("reads the node's vouch from the log at a later start, and asks no more", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const vouched = {
+			type: "custom",
+			customType: "session-start-asked",
+			data: { sha: SUM, answer: "marked", ...MARK },
+		};
+		const runtime = join(fixture.root, "run");
+		mkdirSync(join(runtime, "mycelium"), { recursive: true });
+		standIn = await markingNode(
+			join(runtime, "mycelium", "work.sock"),
+			() => '{"Ok":{"WasStarted":null}}',
+		);
+
+		await startSession(
+			{
+				MYCELIUM_REALM: "work",
+				XDG_RUNTIME_DIR: runtime,
+				QUEST_WORKFLOW_FIRST_TEXT: FIRST,
+			},
+			{},
+			[vouched],
+		);
+
+		expect(presences.of(session)?.driven).toBe(true);
+		expect(presences.of(session)?.spoken_at).toBe(new Date(AT).toISOString());
+		// An ask of the session's would have reached the node before this one.
+		const probe = { session: "a-probe", sha: SUM };
+		await askWasStartedAt(join(runtime, "mycelium", "work.sock"), probe);
+		expect(
+			standIn.heard
+				.flat()
+				.filter(
+					(one) =>
+						typeof one === "object" && one !== null && "WasStarted" in one,
+				),
+			"the node answers once, so the session asked it once",
+		).toEqual([{ WasStarted: probe }]);
 	});
 });
