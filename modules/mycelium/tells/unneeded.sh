@@ -46,8 +46,9 @@ case "${1:-}" in
 mycelium-tells-unneeded  say when machines outnumber work
 
   Reads the last two hours of a realm's machines that cost
-  money and works out how many the work needed: what its
-  busiest minute would fill, and two beside. Prints both
+  money and works out how many of those that take work
+  the work needed: what the most they had taken would
+  fill, and two beside. Prints both
   in one line. Where more than two past that were up, it
   sends the line to each GROUP from FROM and shows a
   notice, each once a day while it lasts. Its hourly unit
