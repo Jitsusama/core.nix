@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 /// folder was said to lie on a silent disk mounted at the root,
 /// whichever disk held it, and none that a link led onto one was.
 ///
-/// It holds the watched disks, the folders a watch looks up and
-/// the state, and so no more than the config names and one. A
+/// It holds the watched disks, the folders a watch looks up, the
+/// state and the places a watched disk left, and so no more than
+/// the config names, one, and the mounts its folders lay on. A
 /// path another program hands the guard is noted nowhere, though
 /// the guard learns its disk as it is asked: noted, those would
 /// grow for as long as the guard runs.
@@ -27,6 +28,11 @@ pub(in crate::daemon) struct Lay {
     folders: BTreeMap<PathBuf, PathBuf>,
     /// The guard's state and the path of its disk.
     state: Option<(PathBuf, PathBuf)>,
+    /// The paths a disk was watched at and none is now. A disk
+    /// watched at one again is said to be: its going was said, and
+    /// unsaid, the log's last word on a place the status shows was
+    /// that its disk is watched no longer.
+    went: BTreeSet<PathBuf>,
 }
 
 impl Lay {
@@ -38,11 +44,15 @@ impl Lay {
     /// longer: kept as noted, that folder was said on a silent
     /// disk its lookup never reached. The state is no folder of
     /// a watch's, and is kept while its disk is watched still.
+    /// Answers the places a disk is watched at again: those the
+    /// watch before, or one before it, watched a disk at and the
+    /// last watched none. A place one disk left as another came
+    /// was never without one, and is none of them.
     pub(in crate::daemon) fn watched<'a>(
         &mut self,
         disks: impl Iterator<Item = (&'a Path, &'a BTreeSet<PathBuf>)>,
-    ) {
-        self.disks.clear();
+    ) -> Vec<PathBuf> {
+        let before = std::mem::take(&mut self.disks);
         self.folders.clear();
         for (disk, under) in disks {
             self.disks.insert(disk.to_owned());
@@ -51,6 +61,11 @@ impl Lay {
         }
         let watched = &self.disks;
         self.state = (self.state.take()).filter(|(_, disk)| watched.contains(disk));
+        let left = before.into_iter().filter(|disk| !watched.contains(disk));
+        self.went.extend(left);
+        let back: Vec<PathBuf> = self.went.intersection(watched).cloned().collect();
+        self.went.retain(|disk| !watched.contains(disk));
+        back
     }
 
     /// Notes that the guard's state lies on the watched disk at
@@ -241,6 +256,41 @@ mod tests {
             }),
             "a step that looks up a folder its watch found on the disk the heartbeat's \
              thread is out on didn't say the folder is on it: {said:?}"
+        );
+    }
+
+    // A place a disk left is answered as one is watched there again,
+    // at that watch and at none after, however many watches it lay
+    // unwatched: the log said its disk went, and says it is back. A
+    // place watched all along is never answered, whichever disk of
+    // the guard's answers there.
+    #[test]
+    fn a_place_a_disk_left_is_answered_once_as_one_is_watched_there_again() {
+        let (data, home) = (Path::new("/data"), Path::new("/home"));
+        let none = BTreeSet::new();
+        let watches: [&[&Path]; 5] = [
+            &[data, home],
+            &[home],
+            &[home],
+            &[data, home],
+            &[data, home],
+        ];
+        let mut lay = Lay::default();
+        let back: Vec<Vec<PathBuf>> = watches
+            .iter()
+            .map(|disks| lay.watched(disks.iter().map(|disk| (*disk, &none))))
+            .collect();
+        let again: Vec<Vec<PathBuf>> = vec![
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            vec![data.to_owned()],
+            Vec::new(),
+        ];
+        assert_eq!(
+            back, again,
+            "a place a disk left wasn't answered once, at the watch a disk was watched \
+             there again, or a place watched all along was answered"
         );
     }
 }

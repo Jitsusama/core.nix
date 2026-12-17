@@ -5,7 +5,8 @@
 # Joel's or within ten minutes of a meeting, and while he's at the keys
 # it runs only every other hour, or the hour before a meeting takes the
 # next. `call-under-load` says
-# the last hour's figures.
+# the last hour's figures. A machine may hold the run to a least of
+# memory free (`jitsusama.call-under-load.leastFreeMib`).
 {
   config,
   lib,
@@ -23,24 +24,43 @@ let
   # The minute past each hour, UTC, that the test call's timer ticks at.
   # The run is told it, and skips a tick of its timer's off it (src/tick.rs).
   minute = 35;
+  least = config.jitsusama.call-under-load.leastFreeMib;
 in
 {
   imports = [ ../subvolumes/home.nix ];
 
-  home.packages = [ package ];
+  options.jitsusama.call-under-load.leastFreeMib = lib.mkOption {
+    type = lib.types.nullOr lib.types.ints.positive;
+    # No figure of free memory told the run that stalled Joel's apps on
+    # 17 December from the day's others (src/memory.rs), so none is the
+    # default: what guards his apps is the call's parted start.
+    default = null;
+    example = 1280;
+    description = ''
+      The least memory free, in MiB, as the kernel's `MemFree` says it, that
+      the hour's test call begins with on this machine: a run that finds less,
+      or can't read it, makes no call and says so. Null holds the run to none.
+      Each run says what was free as it began, in its journal, which is what
+      to set this from.
+    '';
+  };
+
+  config.home.packages = [ package ];
 
   # The test call's two Chromium profiles are made and removed under this
   # folder each hour, and their commits would wait behind every agent's in
   # the home's one tree, as Joel's Chrome's did, so the call would measure
   # a disk his Chrome no longer shares. Its own subvolume puts it beside
   # his. The move waits while a run is under way.
-  jitsusama.subvolumes.folders.".cache/call-under-load".before = [ "call-under-load.service" ];
+  config.jitsusama.subvolumes.folders.".cache/call-under-load".before = [
+    "call-under-load.service"
+  ];
 
   # A switch leaves a run under way be, and the next hour's starts the new
   # build: restarting it mid-call made the switch wait on a run of up to
   # ten minutes, and on 24 November one that began at :35 failed switch
   # 1186 when it timed out. The camera check is left be for the same reason.
-  systemd.user.services.call-under-load = {
+  config.systemd.user.services.call-under-load = {
     Unit = {
       Description = "Measures Joel's calls and apps under load";
       X-SwitchMethod = "keep-old";
@@ -54,7 +74,12 @@ in
       # began a test call in their own minute. The run knows its minute,
       # asks systemd when the timer last ticked and whether that tick
       # started it, and skips such a tick; one started by hand still runs.
-      Environment = [ "CALL_UNDER_LOAD_MINUTE=${toString minute}" ];
+      # A machine that holds the run to a least of memory free tells it
+      # that too (src/memory.rs); told none, the run is held to none.
+      Environment = [
+        "CALL_UNDER_LOAD_MINUTE=${toString minute}"
+      ]
+      ++ lib.optional (least != null) "CALL_UNDER_LOAD_LEAST_FREE_MIB=${toString least}";
       # It exits 69 when what it needs isn't there: the calendar unread (an
       # account signed out of Google, a VM test), Chrome missing, or no word
       # on whether Joel is in a call. That hour is skipped, not failed, and
@@ -77,7 +102,7 @@ in
   # call would see, but only his own say what his did. Each call's
   # sending waits join the history as it ends, and the next hour's
   # figures carry them for cadence.
-  systemd.user.services.call-under-load-watch = {
+  config.systemd.user.services.call-under-load-watch = {
     Unit.Description = "Watches Joel's own calls for sending threads kept from a CPU";
     Service = {
       ExecStart = "${lib.getExe package} watch";
@@ -100,7 +125,7 @@ in
   # told to him then rather than seen by those he meets. The built-in's
   # first frame can take 40 s under memory pressure, so the read is given
   # two minutes.
-  systemd.user.services.call-under-load-camera = {
+  config.systemd.user.services.call-under-load-camera = {
     Unit = {
       Description = "Checks Joel's camera gives a picture before each meeting";
       X-SwitchMethod = "keep-old";
@@ -124,7 +149,7 @@ in
     };
   };
 
-  systemd.user.timers.call-under-load-camera = {
+  config.systemd.user.timers.call-under-load-camera = {
     Unit.Description = "Checks Joel's camera before each meeting, each minute";
     Timer = {
       OnCalendar = "minutely";
@@ -145,13 +170,13 @@ in
   # use well under 1% of a core, so the weight costs his apps nothing.
   # What they swap stays compressed in memory, as his apps' does, so a
   # watch idle between calls answers its first ask without the disk.
-  systemd.user.slices.call-probes.Slice = {
+  config.systemd.user.slices.call-probes.Slice = {
     CPUWeight = 1000;
     IOWeight = 1000;
     MemoryZSwapWriteback = false;
   };
 
-  systemd.user.timers.call-under-load = {
+  config.systemd.user.timers.call-under-load = {
     Unit.Description = "Measures Joel's calls and apps under load, each hour";
     Timer = {
       # In UTC, as the run reads the minute its tick was stamped in,

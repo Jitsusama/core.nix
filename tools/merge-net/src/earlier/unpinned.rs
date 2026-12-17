@@ -29,13 +29,20 @@ use std::path::Path;
 use std::process::Command;
 
 /// The keys under which git's config makes a driver named `text`, as
-/// `git config --get-regexp` is asked for them.
-const NAMED: &str = r"^merge\.text\.";
+/// `git config --get-regexp` is asked for them: the name and one
+/// word after it, since a key with more between them is of another
+/// driver, one named `text.` and something.
+const NAMED: &str = r"^merge\.text\.[a-z0-9-]+$";
 
 /// The key under which git's config names the driver for a file
 /// nothing marks, which the plain merge pins and the harness's join
 /// doesn't.
 const DEFAULT: &str = "merge.default";
+
+/// The key under which git's config has a merge make each file anew
+/// by the repository's filters, which the plain merge pins off and
+/// the harness's join doesn't.
+const RENORMALIZE: &str = "merge.renormalize";
 
 /// What `git` answers where its `config` is asked `asked`, for `what`:
 /// nothing where no config sets it, which git leaves with 1 for, and
@@ -59,11 +66,16 @@ fn set(git: &mut Command, what: &str, asked: &[&str]) -> Result<Option<String>, 
 /// Whether `line` of a repository's own list of attributes can reach
 /// a merge. A file's mark does where it is `merge`, `binary`, which
 /// stands for `-merge` among others, or `conflict-marker-size`, set
-/// any way; a line that makes a mark of its own (`[attr]`) does, since
+/// any way; so does `diff` set or unset with no driver named, which
+/// says whether the file is text, and a merge weighs a renamed file
+/// by that; a line that makes a mark of its own (`[attr]`) does, since
 /// what it stands for isn't followed here. Every word of the line is
 /// weighed, the file's name too, so a name isn't parsed as git parses
-/// it and one that reads as a mark refuses. A note is told as git
-/// tells one: after spaces, tabs and carriage returns alone.
+/// it and one that reads as a mark refuses; a word is weighed whole,
+/// since git reads no quote in what a mark is set to, and again from
+/// its last quote on, since git reads a mark glued to a name in
+/// quotes. A note is told as git tells one: after spaces, tabs and
+/// carriage returns alone.
 fn marks(line: &[u8]) -> bool {
     let blank = |byte: &u8| matches!(*byte, b' ' | b'\t' | b'\r');
     let from = line.iter().position(|byte| !blank(byte));
@@ -73,13 +85,26 @@ fn marks(line: &[u8]) -> bool {
     }
     line.starts_with(b"[attr]")
         || line.split(blank).any(|word| {
-            let word = match word {
-                [b'-' | b'!', rest @ ..] => rest,
-                word => word,
-            };
-            let name = word.split(|byte| *byte == b'=').next().unwrap_or(word);
-            matches!(name, b"merge" | b"binary" | b"conflict-marker-size")
+            let quotes = word.iter().enumerate().filter(|(_, byte)| **byte == b'"');
+            let mut glued = quotes.map(|(quote, _)| &word[quote + 1..]);
+            let whole = reaches(word);
+            whole || glued.any(reaches)
         })
+}
+
+/// Whether `word` of a line of the list, read as a file's mark, can
+/// reach a merge. A `diff` does where it is set with nothing named
+/// or unset, and git reads a mark as unset by the `-` before it
+/// whatever is written after its name.
+fn reaches(word: &[u8]) -> bool {
+    let (sign, word) = match word {
+        [sign @ (b'!' | b'-'), rest @ ..] => (*sign, rest),
+        word => (b'+', word),
+    };
+    let name = word.split(|byte| *byte == b'=').next().unwrap_or(word);
+    let unset = sign == b'-' && name == b"diff";
+    let bare = sign == b'+' && word == b"diff";
+    matches!(name, b"merge" | b"binary" | b"conflict-marker-size") || unset || bare
 }
 
 /// Why no plain merge is made in the repository at `repo`, where none
@@ -133,20 +158,40 @@ pub fn refused(repo: &Path) -> Result<(), String> {
 /// merge refuses it, since the join's own words leave the
 /// repository's config and its list of attributes read; and so does
 /// a default driver that config names, which the plain merge pins
-/// and the join doesn't. The key is asked as the join reads it, with
-/// no config of the account's or the machine's.
+/// and the join doesn't, unless it names `text`, the driver git
+/// merges by with none named; and so does a merge made anew by the
+/// repository's filters, which starts the program a line of the list
+/// names as a file's filter. Each key is asked as the join reads it,
+/// with no config of the account's or the machine's.
 pub fn unjoined(repo: &Path) -> Result<(), String> {
     refused(repo)?;
-    let mut git = crate::gits::git();
-    git.env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .arg("-C")
-        .arg(repo);
-    if set(&mut git, DEFAULT, &["--get", DEFAULT])?.is_some() {
+    let own = || {
+        let mut git = crate::gits::git();
+        git.env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .arg("-C")
+            .arg(repo);
+        git
+    };
+    // Git says what the key is set to and ends the line: nothing is
+    // cut from it, since `text` with a blank beside it names another
+    // driver, whose program the join would start.
+    let driver = set(&mut own(), DEFAULT, &["--get", DEFAULT])?;
+    if driver.is_some_and(|driver| driver != "text\n") {
         return Err(format!(
             "this tree's repository names the driver a file nothing marks is merged by \
              ({DEFAULT}), under which the join starts a program or makes another tree; \
              git config --show-origin --get {DEFAULT} names the file to take it out of"
+        ));
+    }
+    let truly = ["--type=bool", "--get", RENORMALIZE];
+    let anew = set(&mut own(), RENORMALIZE, &truly)?;
+    if anew.is_some_and(|anew| anew.trim() == "true") {
+        return Err(format!(
+            "this tree's repository has a merge make each file anew by its filters \
+             ({RENORMALIZE}), under which the join starts a filter's program or makes \
+             another tree; git config --show-origin --get {RENORMALIZE} names the file \
+             to take it out of"
         ));
     }
     Ok(())
@@ -239,9 +284,31 @@ mod tests {
             None,
         ),
         // A mark that says nothing of how a file merges, as a tool
-        // that keeps its own filter or way of showing a file writes.
-        ("unpinned-shown", (&[], "w diff=count\n"), None),
-        ("unpinned-kept", (&[], "* filter=annex -text\n"), None),
+        // that keeps its own filter or way of showing a file writes:
+        // each names a program, which the merge leaves unstarted
+        // (council 000074, H).
+        (
+            "unpinned-shown",
+            (
+                &[
+                    ["diff.count.textconv", "PROGRAM"],
+                    ["diff.count.command", "PROGRAM"],
+                ],
+                "w diff=count\n",
+            ),
+            None,
+        ),
+        (
+            "unpinned-kept",
+            (
+                &[
+                    ["filter.annex.clean", "PROGRAM"],
+                    ["filter.annex.smudge", "PROGRAM"],
+                ],
+                "* filter=annex -text\n",
+            ),
+            None,
+        ),
     ];
 
     /// A repository named for `name` whose main and head each moved
@@ -328,13 +395,27 @@ mod tests {
     // form feed before the `#` leaves a line git reads as a file's.
     #[test]
     fn a_line_of_the_list_is_a_mark_only_where_it_can_reach_a_merge() {
-        let rows: [(&str, bool); 18] = [
+        let rows: [(&str, bool); 32] = [
             ("", false),
             (" \t\r", false),
             (" \t# w -merge", false),
             ("w diff=count", false),
             ("* text=auto eol=lf", false),
-            ("merged -diff", false),
+            ("merged !diff", false),
+            ("\"w\" diff=count", false),
+            ("w -diff", true),
+            ("w diff", true),
+            ("\"w\"-merge", true),
+            ("\"a b\"merge=probe", true),
+            ("\"*\"binary", true),
+            ("w merge=\"x\"", true),
+            ("w merge=a\"b", true),
+            ("\"w\"merge=\"x\"", true),
+            ("\"a b\"-diff=count", true),
+            ("\"w\"!diff", false),
+            ("w -diff=count", true),
+            ("w !diff=count", false),
+            ("w diff=", false),
             ("w merge-by=hand", false),
             ("w merge=probe", true),
             ("w -merge", true),
@@ -353,8 +434,60 @@ mod tests {
             rows.map(|(_, mark)| mark),
             "a note, an empty line or a mark that says nothing of a merge was read as \
              reaching one; or a mark of merge, binary or the size of a clash's marks, \
-             set any way, a mark the list makes of its own or a line git reads past a \
-             form feed wasn't"
+             set any way, one that says whether a file is text, with something \
+             written after it or not, one glued to a name in quotes or set to what \
+             holds a quote, or both, a mark the list makes of its own or a line git \
+             reads past a form feed wasn't"
+        );
+    }
+
+    // Council 000074, C: a file marked as no text is weighed with its
+    // carriage returns where a merge looks for what a renamed file
+    // was, so the mark has the plain merge make another tree. Main
+    // names the file anew and ends its lines otherwise, the head
+    // changes how it may be run: git takes both where it sees the
+    // rename, and none where the mark hides it.
+    #[test]
+    fn a_mark_that_says_a_file_is_no_text_has_the_plain_merge_miss_a_rename() {
+        let repo = scratch("unpinned-undiffed");
+        let lines = |end: &str| {
+            let lines = (1..=20).map(|at| format!("line {at} of the file{end}"));
+            lines.collect::<Vec<_>>().concat()
+        };
+        fs::write(repo.join("w"), lines("\r\n")).unwrap();
+        git_in(&repo, &["add", "w"]);
+        git_in(&repo, &["commit", "-qm", "base"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["mv", "w", "v"]);
+        fs::write(repo.join("v"), lines("\n")).unwrap();
+        git_in(&repo, &["commit", "-qam", "named anew"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-q", &base]);
+        git_in(&repo, &["update-index", "--chmod=+x", "w"]);
+        git_in(&repo, &["commit", "-qm", "may be run"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let merged = |git: Result<std::process::Command, String>| {
+            let asked = ["merge-tree", "--write-tree", &head, &main];
+            git.ok()
+                .and_then(|mut git| git.args(asked).output().ok())
+                .and_then(|ran| ran.status.code())
+        };
+        let (unmarked, unguarded) = (merged(plain(&repo)), plain(&repo));
+        fs::create_dir_all(repo.join(".git/info")).unwrap();
+        fs::write(repo.join(".git/info/attributes"), "w -diff\nv -diff\n").unwrap();
+        let (marked, refusal) = (merged(unguarded), refused(&repo).err());
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            (unmarked, marked),
+            (Some(0), Some(1)),
+            "the merge the pins alone guard didn't take a rename and a change of how a \
+             file is run together, or took them where the list marks the file as no \
+             text, so the case shows nothing"
+        );
+        let refusal = refusal.unwrap_or_default();
+        assert!(
+            refusal.contains("info/attributes"),
+            "a plain merge was made where the list marks a file as no text: {refusal:?}"
         );
     }
 
@@ -419,23 +552,54 @@ mod tests {
         let bare = [refused(&repo), unjoined(&repo)];
         git_in(&repo, &["config", "merge.default", "probe"]);
         let set = [refused(&repo), unjoined(&repo)];
-        git_in(&repo, &["config", "--unset", "merge.default"]);
+        git_in(&repo, &["config", "merge.default", " text"]);
+        let spaced = unjoined(&repo);
+        git_in(&repo, &["config", "merge.default", "text"]);
+        git_in(&repo, &["config", "merge.renormalize", "no"]);
+        git_in(&repo, &["config", "merge.text.probe.driver", "x"]);
+        let plainly = unjoined(&repo);
+        git_in(&repo, &["config", "merge.renormalize", "yes"]);
+        let anew = [refused(&repo), unjoined(&repo)];
+        git_in(&repo, &["config", "--unset", "merge.renormalize"]);
         git_in(&repo, &["config", "merge.text.name", "x"]);
         let named = unjoined(&repo).err().unwrap_or_default();
         fs::remove_dir_all(&repo).unwrap();
+        // Council 000074, D: the driver git merges by with none named,
+        // a merge said not to be made anew, and a key of a driver
+        // named `text.probe` are none of them a reason; B: a merge
+        // made anew by the repository's filters is one for the join,
+        // and none for a plain merge, which pins it off.
+        assert_eq!(
+            (plainly, anew[0].clone()),
+            (Ok(()), Ok(())),
+            "a join was refused for naming the driver git merges by anyway, for a merge \
+             said not to be made anew or for a key of another driver; or a plain merge \
+             was, for a merge made anew, which it pins off"
+        );
+        assert_eq!(
+            anew[1]
+                .clone()
+                .map_err(|why| why.contains("(merge.renormalize)")),
+            Err(true),
+            "a join was made where the repository's config has a merge make each file \
+             anew by its filters, or its refusal didn't name the key"
+        );
         assert_eq!(
             (bare, set[0].clone()),
             ([Ok(()), Ok(())], Ok(())),
             "a repository with nothing set had its join or a plain merge refused, or one \
              that names a default driver, which the plain merge pins, had no plain merge"
         );
+        // Council 000075, A: `text` with a blank before it names
+        // another driver, one whose program the join would start.
+        let named_default =
+            |said: Result<(), String>| said.map_err(|why| why.contains("(merge.default)"));
         assert_eq!(
-            set[1]
-                .clone()
-                .map_err(|why| why.contains("(merge.default)")),
-            Err(true),
+            [set[1].clone(), spaced].map(named_default),
+            [Err(true), Err(true)],
             "a join was made where the repository's config names the driver a file \
-             nothing marks is merged by, or its refusal didn't name the key"
+             nothing marks is merged by, as `probe` or as `text` with a blank before it, \
+             or its refusal didn't name the key"
         );
         assert!(
             named.contains("sets merge.text.name,"),

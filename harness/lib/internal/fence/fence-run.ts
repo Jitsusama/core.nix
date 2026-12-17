@@ -91,6 +91,7 @@ import {
 	machineHidden,
 } from "./fence-hidden.ts";
 import { repositoryHomes } from "./fence-home.ts";
+import { machineDoors } from "./fence-machine-doors.ts";
 import { layNest, NEST_JOURNAL_FD } from "./fence-nest.ts";
 import { agentsNixDoor, noNixDoorBecause } from "./fence-nix-door.ts";
 import {
@@ -494,6 +495,10 @@ export function fenceRunText(
 	// A run that took a door to Nix shows its nested programs that door.
 	const nest = layNest(grants, runtimeDir, {
 		home,
+		// A strict run takes no door of the machine's, and its nest hides each.
+		doors: (sandbox.doors ?? machineDoors)(grantPlace(home, runtimeDir)).map(
+			(door) => door.folder,
+		),
 		...place.nest,
 		...(nixAgents ? { nixDoor: nixAgents } : {}),
 	});

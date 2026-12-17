@@ -133,6 +133,7 @@ fn main() -> ExitCode {
         Asked::Status => Ok(status::say()),
         Asked::RunAgain { commit } => rerun::again(&commit),
         Asked::Read { commit, id, no } => ready::pull::his_side::write(&commit, &id, no),
+        Asked::Carry { commit, id, from } => ready::pull::his_side::carried(&commit, &id, &from),
     };
     done.unwrap_or_else(|why| {
         // Written: printed to a full log it panicked, ending 101, not failed.

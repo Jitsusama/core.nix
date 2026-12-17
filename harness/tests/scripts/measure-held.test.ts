@@ -297,6 +297,23 @@ describe("a measure beside a pass holding the ledger", () => {
 				]),
 			});
 
+			// The asks that reached the person are written beside them, a row
+			// a day, the closed day's among them.
+			expect(report).toContain("- asks-reached: written, ");
+			const asks: unknown = JSON.parse(
+				readFileSync(
+					join(stateDir("counts"), day, "asks-reached.json"),
+					"utf8",
+				),
+			);
+			expect(asks).toMatchObject({
+				section: "asks-reached",
+				day,
+				rows: expect.arrayContaining([
+					expect.objectContaining({ kind: "day", day, asks: 0, open: 0 }),
+				]),
+			});
+
 			// A second realm's sessions log beside the first's, and no log
 			// says its realm: the count then stays on this machine.
 			mkdirSync(join(stateDir("measure"), "..", "realms", "home"), {
@@ -314,6 +331,9 @@ describe("a measure beside a pass holding the ledger", () => {
 				existsSync(join(stateDir("counts"), day, "waits-on-one.json")),
 				"the count written before the second realm came is taken away",
 			).toBe(false);
+			expect(readFileSync(both, "utf8")).toContain(
+				"- asks-reached: left out: this machine's sessions are of more than one realm",
+			);
 		},
 		PAST_EVERY_RETRY_MS,
 	);

@@ -30,16 +30,18 @@ import { GITHUB_SESSIONS } from "./fence-github.ts";
 const DEVICES = "/dev";
 
 /** What the fence keeps out of the runtime folder, as paths from it. */
-const KEPT_OUT: readonly string[] = [
+export const KEPT_OUT: readonly string[] = [
 	...NEVER_THROUGH.filter((name) => !name.startsWith("/")),
 	GITHUB_SESSIONS,
 ];
 
 /**
  * Whether `path`, a path from the runtime folder, is, holds or lies in
- * `name`, whose trailing `*` stands for any rest of its last part.
+ * `name`, whose trailing `*` stands for any rest of its last part. The
+ * one weighing of a name there, which a machine's doors are held to
+ * too (`fence-machine-doors.ts`).
  */
-function meets(path: string, name: string): boolean {
+export function meets(path: string, name: string): boolean {
 	const starred = name.endsWith("*");
 	const stem = starred ? name.slice(0, -1) : name;
 	const within = starred
