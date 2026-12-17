@@ -14,7 +14,10 @@
 //! ([`needing_the_cloud`]): it goes to a cloud machine that takes
 //! it, waits where one is on its way, and is refused where none is,
 //! as any work needing the cloud is. It begins on the machine it was
-//! asked on only where it names that machine. A rule the machine
+//! asked on only where it names that machine, but for the person's
+//! own: one of theirs that no cloud machine takes is asked again
+//! naming that machine ([`Shared::or_here_for_the_person`]), since
+//! no rule turns a start of their own away. A rule the machine
 //! declares that gives the work a need has said where it may go,
 //! and it is left to that rule.
 //!
@@ -28,6 +31,9 @@
 //! sprout was judged: what isn't known to be lent is never taken for
 //! it, so no start stays for want of a reading.
 
+use std::io;
+use std::time::Duration;
+
 use super::Shared;
 use crate::declared::Declared;
 use crate::facts::Machine;
@@ -35,7 +41,7 @@ use crate::guarded::Guarded;
 use crate::placement::Need;
 use crate::sprout::{LeftOut, Sprouted};
 use crate::store::Store;
-use crate::wire::{Answer, Sprout};
+use crate::wire::{Answer, By, Sprout};
 
 impl<S: Store> Shared<S> {
     /// Whether a cloud machine is in this node's reach: it has a
@@ -47,6 +53,45 @@ impl<S: Store> Shared<S> {
         let costs_money =
             |one: &Machine| one.declared.as_ref().is_some_and(|said| said.costs_money);
         !self.providers.is_empty() || self.others().iter().any(costs_money)
+    }
+
+    /// `answered`, what the sprout `asked` was answered, but for the
+    /// person's own that this node asked of the cloud and no cloud
+    /// machine took, as its refusal's way says
+    /// ([`LeftOut::ends_on_the_way`]): that one is asked again naming
+    /// this machine, as the way tells any asker to, and answered what
+    /// that ask is. No rule that keeps work off the machine the
+    /// person asked at turns a start of their own away: it begins
+    /// there, which its answer says by the machine's name and the
+    /// log in a line before its start's. A cell's keeps its refusal.
+    pub(super) async fn or_here_for_the_person(
+        &self,
+        asked: Sprout,
+        answered: Answer,
+        patience: Duration,
+    ) -> Answer {
+        let why = match &answered {
+            Answer::Refused(refused) => &refused.why,
+            Answer::Err(why) => why,
+            Answer::Ok(_) => return answered,
+        };
+        if !LeftOut::ends_on_the_way(why, &self.machine) {
+            return answered;
+        }
+        if !matches!(self.judged().await, Ok((By::Person, _))) {
+            return answered;
+        }
+        let here = self.machine.clone();
+        let again = format!(
+            "the person's own sprout, which no cloud machine took, is asked again naming \
+             {here}, where it was asked\n"
+        );
+        self.logs(|log| io::Write::write_all(log, again.as_bytes()));
+        let named = Sprout {
+            on: Some(here),
+            ..asked
+        };
+        Box::pin(self.sprouted_fed(named, patience, None)).await
     }
 }
 

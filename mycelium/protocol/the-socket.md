@@ -8492,10 +8492,20 @@ Its asker is answered no more than 240 letters of it: the refusal's own
 words give way where it would run past, cut at the last of their clauses
 that fits, and the log's line of a start begun nowhere keeps them whole.
 So on one of the person's own machines outside the cloud, with a cloud
-machine in its node's reach, a program that asks again without the need
-begins nothing: to begin there it names the machine. Only
-the person's sprout that needs the
-cloud and names no machine is refused so: an agent's, refused
+machine in its node's reach, an agent's program that asks again without
+the need begins nothing: to begin there it names the machine.
+A sprout the node judges the person's own login asks is never left
+refused so. The node asks it again itself, naming the machine it was
+asked at, as the way says, and answers as that ask is answered: the
+sprout begins there, which `machine` in its `Started` says, or
+whatever refuses that ask is answered as it is. The log says so in
+a line of its own, after the line of the start begun nowhere and
+before the second start's:
+`the person's own sprout, which no cloud machine took, is asked again
+naming HERE, where it was asked`.
+A sprout that asks for `cloud` itself is asked again by no node, and
+only the person's such sprout that names no machine is refused under
+the code. An agent's, refused
 `nowhere:` with no word of a provider, stays `{"Err": why}`, as
 does whatever else a start refuses, and a node from before this
 says these words so, with no code. A
