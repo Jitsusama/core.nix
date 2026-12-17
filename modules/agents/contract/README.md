@@ -1095,8 +1095,9 @@ cells says everywhere; its strip is its cells by standing. Its acts are
 stepping in, Peek and Map. An orchestration's row keeps after them every
 act its lead cell's row has, but the lead's own Map and its steps; a
 lead that is no cell of the network lends it none. A shape the node
-says no network of has no heading, Orchestrations among them. Where it
-has one, the closed orchestrators rest under its fold: each a row of
+says no network of has no heading. The closed orchestrators rest under
+Orchestrations' fold, which is headed for them alone where none is
+open, theirs being the only row one is reopened from: each a row of
 kind `closed-orchestrator`,
 muted, saying that it is closed (`keep` 4) and what its quests spent
 today (`keep` 3), with no act of the daemon's and its record as

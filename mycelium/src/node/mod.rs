@@ -243,6 +243,7 @@ mod typed_said;
 mod unattended;
 mod unbegun;
 mod uncounted;
+mod unfenced_asking;
 mod waiting_here;
 mod watches;
 mod weighed;
@@ -2945,6 +2946,15 @@ where
         to_dial,
     );
     carried::counted::at_start(&shared.carries, &shared.machine);
+    let sockets = [
+        Some(&socket.path),
+        serving.as_ref().map(|worker| &worker.socket),
+    ];
+    let folders = sockets
+        .into_iter()
+        .flatten()
+        .filter_map(|socket| socket.parent());
+    folders.for_each(|folder| shared.arrangements.bearing().shown_in(folder));
     shared.lock().makers.dialling.extend(sent);
     let holdings = shared.lanes.clone();
     let seeing_fences = tokio::spawn(shared.clone().see_fences());
@@ -14709,7 +14719,7 @@ impl<S: Store> Shared<S> {
             Request::Orchestrating => Err(Self::ORCHESTRATING_BY.into()),
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
-            Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
+            Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
             Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
@@ -20449,7 +20459,7 @@ impl<S: Store> Shared<S> {
             quest,
             sprouted_from: self.vouched_sprouted_from(),
             asked: (asked.asked.clone()).filter(crate::wire::Asked::kept_by_its_counter),
-            ..starts::Kept::asked(at, by, &asked)
+            ..self.asked_line(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
         // first's start rather than refused for it; and kept, as every
@@ -23638,14 +23648,8 @@ impl<S: Store> Shared<S> {
             let named = self.folder_named(by, &asked, temporary.as_deref())?;
             let folder = self.run_begins_in(by, named, temporary.as_deref(), &home, bounds)?;
             let (folder, ground) = self.ground(folder, by, asked.from.as_deref()).await?;
-            if bounds && !run_beside::stands_in(ground.as_ref(), temporary.as_deref()) {
-                // One let on which machine made both rooms has no
-                // quest's scratch, so it is told of its room's.
-                let other = if asked.made_alike {
-                    "the folder it would enter isn't the scratch kept for that room itself"
-                } else {
-                    "the folder it would enter isn't the scratch of its quest itself"
-                };
+            let strays = run_beside::strays(&asked, ground.as_ref(), temporary.as_deref());
+            if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
             let launcher = self.launcher(by, ground.as_ref(), &from, bounds, &mut started)?;
@@ -24318,83 +24322,6 @@ impl<S: Store> Shared<S> {
         (claims, fences)
     }
 
-    /// The sessions claiming the agent that asks `by` for a held start
-    /// declaring `declared`, each with the quest its presence names, where
-    /// a Mac may take that start by ISXEG8's terms of 21 November: the
-    /// start isn't strict, by what it declares or who asks; every session
-    /// claiming the asker says it runs unfenced and was never seen
-    /// stricter; the kernel shows it unfenced too, from the asker's own
-    /// process and each of those sessions' ([`asker::shows_unfenced`]);
-    /// and the hosts' records it reads lie in the harness's own state.
-    /// None where any of it fails or can't be told, so the start is held
-    /// off every Mac as [`held_screen`] says.
-    async fn unfenced_asking(
-        &self,
-        by: By,
-        declared: Option<DeclaredFence>,
-    ) -> Option<Vec<(String, serde_json::Value)>> {
-        use crate::declared::Kind;
-        let By::Agent(kind) = by else {
-            return None;
-        };
-        if kind == Kind::Strict
-            || declared.is_some_and(|declared| Kind::from(declared.kind) == Kind::Strict)
-        {
-            return None;
-        }
-        if let Some(vouched) = &self.vouched {
-            return vouched.unfenced.clone();
-        }
-        let home = PathBuf::from(std::env::var_os("HOME")?);
-        if !asker::hosts_are_the_harnesses(&self.hosts, &home) {
-            return None;
-        }
-        let quests: HashMap<String, serde_json::Value> = self
-            .standing()
-            .into_iter()
-            .map(|presence| {
-                let quest = presence
-                    .body
-                    .get("quest")
-                    .cloned()
-                    .unwrap_or(serde_json::Value::Null);
-                (presence.session, quest)
-            })
-            .collect();
-        let (claims, said) = self.claims_saying_fences();
-        let (client, processes, hosts, logs, seen) = (
-            self.client,
-            self.processes.clone(),
-            self.hosts.clone(),
-            self.logs.clone(),
-            self.fences.clone(),
-        );
-        tokio::task::spawn_blocking(move || {
-            let above = asker::claimed_above(client, &processes, &claims);
-            let loose = above.iter().all(|session| {
-                said.get(session).copied().flatten() == Some(Kind::None)
-                    && seen.strictest(session) == Ok(Kind::None)
-            });
-            (loose && asker::shows_unfenced(client, &processes, &claims, &hosts, &logs)).then(
-                || {
-                    above
-                        .into_iter()
-                        .map(|session| {
-                            let quest = quests
-                                .get(&session)
-                                .cloned()
-                                .unwrap_or(serde_json::Value::Null);
-                            (session, quest)
-                        })
-                        .collect()
-                },
-            )
-        })
-        .await
-        .ok()
-        .flatten()
-    }
-
     /// Who asks a start that declares `declared`, as [`asker::declaring`]
     /// lets the declaration raise [`Self::judged_charging`]'s judgement;
     /// that judgement before it was raised; and the session the start
@@ -24792,7 +24719,9 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
-        Ok(of @ (Request::Bid(_) | Request::Arrange(_))) => shared.of_a_surface(of).await.into(),
+        Ok(of @ (Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_))) => {
+            shared.of_a_surface(of).await.into()
+        }
         Ok(of @ (Request::Bidden(_) | Request::Arranged(_))) => shared.of_a_link(of).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),

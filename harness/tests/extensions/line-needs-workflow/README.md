@@ -4,14 +4,17 @@ The tests of `extensions/line-needs-workflow`, which sends a line the
 person types as a need on the mesh where it asks beyond its session's
 mission.
 
+- **`world.ts`**: everything one line's road reaches, stood in for,
+  with the line and the answers the cases share.
 - **`carry.test.ts`**: one line's road, with every port a stand-in.
   It opens with the seeded case: a line typed to a session about one
   thing that asks how the system of cells should work goes out as a
   need whose words are the person's byte for byte, is counted by its
   sum, and the session is told where it went. After it come a line
   within the mission, the lines never read for a need, a line no model
-  could judge, a line that asks beyond and goes nowhere, and the most
-  one session sends in an hour.
+  could judge, a line that asks beyond and goes nowhere, the most
+  one session sends in an hour, and what the machine's node said of
+  a line as its note says it.
 - **`judge.test.ts`**: the two models: which is asked, that both must
   say a line asks beyond, and that a model that fails or answers in
   another's place leaves the line unjudged.
@@ -19,7 +22,20 @@ mission.
   quest's README on disk and from a session's log.
 - **`settings.test.ts`**: which sessions' lines may be carried, by
   realm and by room, and the section of the config that says so.
-- **`index.test.ts`**: the wiring, driven through pi's events with the
-  model call stood in for: the session's own quest, address and model
-  reach the road, pi is answered before any model is, and a session's
-  end waits on a road under way.
+- **`marks.test.ts`**: what a session says to its machine's node and
+  asks of it: a line said typed only where the terminal gave it and
+  before it is asked of, the answer held to the line's session and
+  time, one row counted a line, and a carried line asked of only
+  where it was typed on this machine.
+- **`wired.ts`**: the workflow wired into a stand-in pi with the
+  model call stood in for, on a machine laid in a folder of its own
+  before each case; the two files below drive it.
+- **`index.test.ts`**: the wiring, driven through pi's events: the
+  session's own quest, address and model reach the road, pi is
+  answered before any model is, a session's end waits on a road under
+  way, and a quest's record holds the lines that are its own.
+- **`index-marks.test.ts`**: the wiring and the machine's node. A
+  stand-in node hears what is said and asked: the terminal's line
+  alone is said typed, before the judge is asked, a carried line is
+  kept with the node's word, and a line said into the void is asked
+  of no node.

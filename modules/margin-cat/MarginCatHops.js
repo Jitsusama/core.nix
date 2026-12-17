@@ -207,17 +207,45 @@ function ran(legs, x) {
     return all;
 }
 
+// The puppy as it's counted from her seat to be, the ledge laid `at` it
+// with the pile on that `side`, from where it stands on the ledge that
+// `lies`: the ledge laid `next`, how far `out` a pixel of the screen is
+// there, its square's nearer edge `x` and how far its top is `lifted`
+// over hers.
+function counted(lies, at, puppy, side) {
+    const wide = Letters.SQUARE * lies.pixel;
+    const stands = Letters.put(lies, puppy.x);
+    const next = Letters.laid(Object.assign({}, at, { side }));
+    const out = px => (side > 0 ? px - next.middle : next.middle - px) / next.pixel;
+    return { next, out, x: Math.round(out(side > 0 ? stands : stands + wide)),
+        lifted: Math.round((next.y - lies.y) / next.pixel + (puppy.lifted ?? 0)) };
+}
+
+// Whether her seat to be, the ledge laid `at` it, is on the very top
+// the `puppy` stands on with its bag on, as where she turned back while
+// it waited for her on its own: the `side` the pile lies on next, the
+// one it stands on, and the `puppy` as it's counted from that seat
+// without a step, no nearer her than the bag's place. Null where it
+// isn't, or is nearer.
+function back(lies, at, puppy) {
+    if (!lies || !puppy || !at.seat || !at.column) {
+        return null;
+    }
+    const stands = Letters.put(lies, puppy.x) + (Letters.SQUARE * lies.pixel) / 2;
+    const side = stands < at.seat.x + at.wide / 2 ? -1 : 1;
+    const { out, x, lifted } = counted(lies, at, puppy, side);
+    const ends = [out(at.column.left), out(at.column.left + at.column.width)];
+    const on = lifted === 0 && x >= Mail.OVER && x + Letters.SQUARE <= Math.max(ends[0], ends[1]);
+    return on ? { side, puppy: { x, faces: puppy.faces * lies.side * side, past: 1, lifted } }
+        : null;
+}
+
 // What heads() gives, were the pile to lie on that `side` of her seat
 // to be: with whether it's down or up its own column, `stacked`, and
 // how far it `ran`.
 function sided(told, side) {
     const { lies, at, puppy, around } = told;
-    const wide = Letters.SQUARE * lies.pixel;
-    const stands = Letters.put(lies, puppy.x);
-    const next = Letters.laid(Object.assign({}, at, { side }));
-    const out = px => (side > 0 ? px - next.middle : next.middle - px) / next.pixel;
-    const x = Math.round(out(side > 0 ? stands : stands + wide));
-    const lifted = Math.round((next.y - lies.y) / next.pixel + (puppy.lifted ?? 0));
+    const { next, out, x, lifted } = counted(lies, at, puppy, side);
     const spanned = tile => {
         const ends = [out(tile.left), out(tile.left + tile.width)];
         return { from: Math.max(-next.screen.back - next.back, Math.min(ends[0], ends[1])),

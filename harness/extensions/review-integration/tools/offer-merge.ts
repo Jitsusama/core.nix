@@ -44,12 +44,13 @@ import {
 } from "../merge-gate.ts";
 import { forgetQueued, noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
-import { repoGate, unearnedStatus } from "../repo-gate.ts";
+import { type OriginsOwn, repoGate, unearnedStatus } from "../repo-gate.ts";
 import type { AwaitingAsk } from "../runs-yet.ts";
 import { endBranchOf } from "./offer-ends-branch.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import { handOver } from "./offer-handed.ts";
 import type { OfferParams } from "./offer-request.ts";
+import { type Standing, standingYes, yesNotTaken } from "./offer-yes-stands.ts";
 import {
 	type Answer,
 	declined,
@@ -314,6 +315,10 @@ export interface MergeGating {
  * backend guards, is handed back to be read once more after it. A gate
  * whose base is queued has its head read again alone, as `queuedGate`
  * says, and hands back no base.
+ *
+ * A gate the repository names, whose yes already stands on the head at
+ * its host (offer-yes-stands.ts), is not run: what the answer says of that yes
+ * is handed back as `stood`, with the base as it was read then.
  */
 async function gated(
 	gating: MergeGating | undefined,
@@ -328,6 +333,7 @@ async function gated(
 			base?: { name: string; at: string };
 			unnamed?: string;
 			ran?: Gate;
+			stood?: string;
 	  }
 > {
 	if (!gating) return {};
@@ -353,13 +359,23 @@ async function gated(
 	const read = await bound.proposal();
 	const head = read?.headCommit;
 	const base = read?.base ?? "";
-	const gate =
-		here.kind === "gate"
-			? here
-			: await repoGate(change.repo.key, base, { ...gating, queueLands: queue });
-	if (gate.kind === "none") return { unnamed: gate.why };
-	if (gate.kind === "malformed") {
-		return { refused: `${gate.problem} Not merged.` };
+	// The repository's own gate is read only where the machine names
+	// none, and only its gate has a yes that is looked for on the host.
+	let gate: Gate;
+	let own: OriginsOwn | undefined;
+	if (here.kind === "gate") {
+		gate = here;
+	} else {
+		const theirs = await repoGate(change.repo.key, base, {
+			...gating,
+			queueLands: queue,
+		});
+		if (theirs.kind === "none") return { unnamed: theirs.why };
+		if (theirs.kind === "malformed") {
+			return { refused: `${theirs.problem} Not merged.` };
+		}
+		gate = theirs;
+		own = theirs.own;
 	}
 	const unreadable = gateMethodRefusal(method, change.repo.key);
 	if (unreadable !== undefined) return { refused: unreadable };
@@ -384,8 +400,37 @@ async function gated(
 			refused: `Where ${change.label}'s base is on origin couldn't be read in ${gating.cwd} (${before.unread}), so a merge landing while the gate ran couldn't be told. Not merged; ${before.fix}.`,
 		};
 	}
+	// Read before the gate runs, so a head that already holds its yes
+	// costs no second run of the gate at all.
+	const yes: Standing =
+		own !== undefined
+			? await standingYes({
+					own,
+					command: gate.command,
+					head,
+					base: { name: base, at: before.at },
+					host: bound.provider.id,
+					statuses: bound.provider.changes?.statuses?.bind(
+						bound.provider.changes,
+						change,
+					),
+					run: gating.run,
+				})
+			: { kind: "unnamed" };
+	if (yes.kind === "stands") {
+		return {
+			passed: head,
+			base: { name: base, at: before.at },
+			stood: yes.said,
+		};
+	}
 	const refused = await gateRefusal(gate, head, gating.cwd, gating.run, method);
-	if (refused !== undefined) return { refused };
+	if (refused !== undefined) {
+		return {
+			refused:
+				yes.kind === "not" ? `${yesNotTaken(yes.why)}\n${refused}` : refused,
+		};
+	}
 	const moved = await headMovedWhileGated(head, bound, change);
 	if (moved !== undefined) return { refused: moved };
 	const passed = `The merge gate passed ${head.slice(0, 12)}`;
@@ -556,8 +601,15 @@ export async function merge(
 		gating !== undefined && said.unnamed !== undefined
 			? `No merge gate is named for ${change.repo.key} in this machine's config, and none was read from the repository (${said.unnamed}), so none ran.`
 			: undefined;
-	const noGateSaid = noGate ? ` ${noGate}` : "";
-	const ungated = noGate ? { mergeGate: "none" } : {};
+	// A gate whose yes was read from the host says so here, with the
+	// status's own words, since nothing ran that a reader could look for.
+	const stood = "stood" in said ? said.stood : undefined;
+	const noGateSaid = noGate ? ` ${noGate}` : stood ? ` ${stood}` : "";
+	const ungated = noGate
+		? { mergeGate: "none" }
+		: stood
+			? { mergeGate: "standing" }
+			: {};
 
 	const decision = await confirmWrite(
 		ctx,
@@ -601,6 +653,7 @@ export async function merge(
 								expectedHead ?? (await readAgain(bound))?.headCommit,
 							cwd: gating.cwd,
 							ran: said.ran,
+							...(stood === undefined ? {} : { stood: true }),
 							why: said.unnamed,
 							run: gating.run,
 						});
