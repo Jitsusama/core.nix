@@ -397,12 +397,6 @@ QtObject {
     function trying(landed, order, read) {
         return { kind: "try", key: `try:${landed}`, order, try: { landing: landed, read } };
     }
-    function heldBy(records) {
-        const held = {};
-        for (const one of records)
-            held[one.key] = one;
-        return held;
-    }
 
     // What For You holds of the landings is the daemon's `try` records and nothing a
     // landing's own record says, so one its sender took back before he read it, which the
@@ -414,6 +408,9 @@ QtObject {
         const ordered = served => served.slice().sort((one, other) => one.order - other.order);
         const readAt = Date.parse("2026-12-17T03:00:00Z");
         const tookBack = Date.parse("2026-12-17T02:26:08Z");
+        // The records by key, as Daemon.qml holds them.
+        const heldBy = records => Object.assign({},
+            ...records.map(one => ({ [one.key]: one })));
         const held = withdrawn => heldBy([
             landing("landed:waits", 3, { read: null }), trying("landed:waits", 2, null),
             landing("landed:was-read", 2, { read: readAt }), trying("landed:was-read", 1, readAt),
