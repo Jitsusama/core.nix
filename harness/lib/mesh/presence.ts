@@ -100,7 +100,12 @@ import {
 import { homeNodeSocket } from "./node.ts";
 import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
-import { type CarrySaid, carrySaid, stepsSaid } from "./presence-carry.ts";
+import {
+	type CarrySaid,
+	carrySaid,
+	leavesSaid,
+	stepsSaid,
+} from "./presence-carry.ts";
 import { type Code, codeSaid } from "./presence-code.ts";
 import { footerSaid, type SaysFooter } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
@@ -474,6 +479,19 @@ export interface Presence
 	 * `share` alone or no word at all.
 	 */
 	readonly carryFailedSteps?: readonly string[];
+	/**
+	 * What its carry leaves where it lies, as its harness names it
+	 * (lib/internal/carry/older-files.ts), never empty: `older-files`
+	 * for a file never added that is older than the session. Whoever
+	 * moves a session goes by this, since a session is carried by the
+	 * harness it loaded; missing from a peer whose harness doesn't say,
+	 * whose carry takes every file never added, and from one a host
+	 * started before the field rewrote as it rested, which so reads as
+	 * taking every one though its own carry would not. One resting
+	 * since before its host went back to a harness from before the
+	 * word goes on saying it until it is woken.
+	 */
+	readonly carryLeaves?: readonly string[];
 	/**
 	 * How a carry ordered of it stands (presence-carry.ts): missing from
 	 * a peer no order stands for, or whose harness doesn't say.
@@ -1378,6 +1396,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...screenSaid(one.screen),
 		...(isFenceKind(one.fence) ? { fence: one.fence } : {}),
 		...stepsSaid(one.carryFailedSteps),
+		...leavesSaid(one.carryLeaves),
 		...carrySaid(one.carry),
 		...(isPresenceLeases(one.leases)
 			? { leases: { background: one.leases.background } }

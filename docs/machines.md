@@ -158,6 +158,9 @@ boots = core.lib.pytestVmTest pkgs {
 # wording one anew fails that check when the lock moves. Read as
 # `core.lib.carryBrings or null`, a lock from before it reads as null:
 # build the unit to believe nothing then, never as if every word held.
+# It speaks for the harness this lock lays, and a session is carried by
+# the harness it loaded: what a session's own carry leaves where it lies
+# is its presence's `carryLeaves`, which a unit reads of each session.
 brings = core.lib.carryBrings;
 # The shell's source, for a piece of the machine's own linted beside it as
 # an account's shell lays them out: its folder whole, and by name the

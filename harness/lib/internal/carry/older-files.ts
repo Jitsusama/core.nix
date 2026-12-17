@@ -65,6 +65,16 @@ import { codesShown, plainQuotes } from "../../mesh/one-line.ts";
 import { count } from "../../ui/count.ts";
 import { sessionLogHeader } from "../session/log-header.ts";
 
+/**
+ * What this harness's carry leaves where it lies, as a session's
+ * presence says it: `older-files` for a file never added that is
+ * older than its session, which {@link byAge} keeps back. A session is
+ * carried by the harness it loaded, so whoever moves one goes by this
+ * word of its own and not by the harness laid beside the mover; it
+ * stands here so the word isn't said by a file that weighs nothing.
+ */
+export const CARRY_LEAVES: readonly string[] = ["older-files"];
+
 /** When a session began, in milliseconds; `unknown` where nothing says, which sends no file never added. */
 export type Began = number | "unknown";
 
