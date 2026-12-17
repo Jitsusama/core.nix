@@ -328,11 +328,12 @@ that adds a line to a note, or whose own lines in a page differ from the
 earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).
 
-A head lent a second step takes the lender's `needs` with it: where main
-has moved, of the change's files since the lender's base, only files that
+A head lent a second step takes the lender's `needs` with it: where main's
+moves since the lender's base reach, of the change's files, only files that
 step is lent across, `merge-net needs` at the head answers from what the
 lender's run named as moved, evaluates nothing, says which head lent it and
-keeps that head as `lender` in its line of `needs.jsonl`. The step is lent
+keeps that head as `lender` in its line of `needs.jsonl`; a no that rested
+on that run says and keeps it as any other answer does. The step is lent
 across each page of mycelium's, one the two heads are apart in and one git
 merged with no conflict alike, and across a note that is apart or left out;
 a file main and the change changed apart stands as two files would, as it
@@ -340,12 +341,18 @@ does for the step. The head's change holds no file the lender's doesn't, so
 no VM test moves with it that didn't with the lender's, with one limit: a VM
 test main has added since the lender's base, or turned to read a file of the
 change, is named by no run of the lender's, as it is by no earlier commit's
-run for a head main moved nothing of. Where main moved any other file of the
-change, or code of a crate the change has a file in, `needs` says which file
-and is asked of the head itself, as it is where only a gate was lent. A head
+run for a head main moved nothing of. Where main's moves reach any other
+file of the change, or code of a crate the change has a file in, `needs` is
+asked of the head itself, as it is where only a gate was lent, and says
+which file as it goes on to evaluate, or as `ready`'s own ask of it is
+refused: an ask that answers with neither says nothing of it. A head
 that keeps its own side of the notes is lent the step, and so the `needs`,
-only on its writer's word, asked through `ready` or not: with no
-`MERGE_NET_SOURCES` before `merge-net needs` at such a head, it evaluates.
+only on its writer's word, asked through `ready` or not: the word goes
+before the one command it is given to, `ready`'s own `needs` takes it
+along, and with none before `merge-net needs` at such a head, it evaluates.
+On a machine that builds none of the checks that read a note the word lends
+nothing, so none is asked for there: the head is told to ask where they are
+built.
 
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
