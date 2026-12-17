@@ -1,6 +1,8 @@
 //! `mycelium run --input`: what it asks its node, once, what follows
 //! the ask and when, and what it says where its input is past what a
-//! run is fed or its node is from before the word.
+//! run is fed or its node is from before the word. And `mycelium act
+//! --input`, which feeds an act the same way, by its node or by a
+//! worker socket.
 
 use std::fs::File;
 use std::io::{BufRead as _, BufReader, Write as _};
@@ -407,5 +409,172 @@ fn the_help_says_the_most_a_run_is_fed_in_bytes() {
     assert!(
         help.contains(&format!("{INPUT_MOST} bytes")),
         "`run --help` names the most in bytes: {help}"
+    );
+}
+
+/// `mycelium act posts-a-review --on tern --input` and then `more`,
+/// with `input` as its standard input: asked of the node at `socket`
+/// where `worker` is none, else of that worker socket, as a session
+/// a worker machine's node holds asks.
+fn fed_act(
+    home: &Path,
+    (socket, worker): (&Path, Option<&Path>),
+    more: &[&str],
+    input: File,
+) -> Output {
+    let socket = socket.to_str().expect("a socket's path in UTF-8");
+    let mut words = vec!["act", "posts-a-review", "--on", "tern", "--input"];
+    words.extend(more);
+    let mut command = match worker {
+        Some(worker) => {
+            let mut command = mycelium(home, &words);
+            command.env("MYCELIUM_WORKER_SOCKET", worker);
+            command
+        }
+        None => mycelium(home, &[&["--socket", socket], words.as_slice()].concat()),
+    };
+    command
+        .current_dir(home)
+        .stdin(Stdio::from(input))
+        .output()
+        .expect("mycelium runs")
+}
+
+// The person: "cloud machines need the same level of access". A
+// session on one posts a review through the machine that holds the
+// sign-in, and a review is no one word: `--input` feeds the act this
+// command's standard input. The ask says how many bytes follow, by
+// the name a fed run's ask gives them, and they follow in a run's
+// pieces with their end said: to the node, or to the worker socket
+// of a session that has no node's socket.
+#[test]
+fn an_act_asked_with_input_says_how_many_bytes_follow_and_feeds_them_whole() {
+    const WORD: &str = "https://pages.example/a";
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("node.sock");
+    let worker = home.path().join("worker.sock");
+    let running = r#"{"Ok":{"Running":{"machine":"tern"}}}"#;
+    let of_node = node_answering(&socket, running, &[r#"{"Exited":7}"#]);
+    let of_worker = node_answering(&worker, running, &[r#"{"Exited":7}"#]);
+    let asks = [
+        (
+            (&of_node, None),
+            &[][..],
+            json!({"Act": {"name": "posts-a-review", "on": "tern", "fed": 150_000}}),
+        ),
+        (
+            (&of_node, None),
+            &["--", WORD][..],
+            json!({"Act": {
+                "name": "posts-a-review", "on": "tern", "with": WORD, "fed": 150_000,
+            }}),
+        ),
+        (
+            (&of_worker, Some(worker.as_path())),
+            &[][..],
+            json!({"Run": {"on": "tern", "act": "posts-a-review", "fed": 150_000}}),
+        ),
+        (
+            (&of_worker, Some(worker.as_path())),
+            &["--", WORD][..],
+            json!({"Run": {
+                "on": "tern", "act": "posts-a-review", "with": WORD, "fed": 150_000,
+            }}),
+        ),
+    ];
+    for ((node, worker), more, asked_as) in asks {
+        let (all, input) = input_of(home.path(), 150_000);
+        let ran = fed_act(home.path(), (&socket, worker), more, input);
+        assert_eq!(
+            ran.status.code(),
+            Some(7),
+            "the command ends as the act ended on its machine; it said: {}",
+            said(&ran)
+        );
+        let asked = kept(node);
+        let last = asked.last().expect("it was asked");
+        assert_eq!(
+            serde_json::from_str::<Value>(&last.ask).expect("an ask in JSON"),
+            asked_as,
+            "the ask names the act, its word where one was said, and the bytes that follow"
+        );
+        let (carried, most) = carried(&last.after);
+        assert!(
+            carried == all,
+            "the bytes that followed are the input's, in order: {} of {}",
+            carried.len(),
+            all.len()
+        );
+        assert_eq!(
+            (
+                most,
+                last.after.last().map(String::as_str),
+                last.after.len()
+            ),
+            (64 * 1024, Some(r#""End""#), 4),
+            "in three of a run's pieces with their end said last, and no other line"
+        );
+    }
+    assert_eq!(
+        (kept(&of_node).len(), kept(&of_worker).len()),
+        (2, 2),
+        "each was asked once"
+    );
+}
+
+// A node from before an act's input reads no request in an ask that
+// says one, and a worker's node no ask of its socket, each in its
+// parser's words. The command says what that means, what mends it
+// and who is told, sends none of its input and asks once.
+#[test]
+fn an_acts_input_asked_of_a_node_from_before_it_says_nothing_ran_and_why() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("node.sock");
+    let asked = node_answering(
+        &socket,
+        r#"{"Err":"not a request: unknown field `fed`, expected one of `name`, `on`, `with`"}"#,
+        &[],
+    );
+    let (_all, input) = input_of(home.path(), 150_000);
+    let ran = fed_act(home.path(), (&socket, None), &[], input);
+    assert_eq!(ran.status.code(), Some(255), "it said: {}", said(&ran));
+    assert_eq!(
+        said(&ran),
+        format!(
+            "mycelium act: this machine's node is from before an act's input, so nothing \
+             ran. What mends it is a build of mycelium here that feeds an act its input, \
+             this command's build or a later, which is for whoever keeps this machine to \
+             bring about. No ask from here feeds an act until then: {}\n",
+            mycelium::acts::TELLS
+        ),
+        "an older node's answer is said as what it means, and the wire's words left out"
+    );
+    let asked = kept(&asked);
+    assert_eq!(asked.len(), 1, "an older node is asked once: {asked:?}");
+    assert_eq!(
+        asked[0].after, [""; 0],
+        "and nothing of the input followed the ask"
+    );
+    let worker = home.path().join("worker.sock");
+    let asked = node_answering(
+        &worker,
+        r#"{"Err":"not an ask of the worker socket: unknown field `fed`, expected `on`"}"#,
+        &[],
+    );
+    let (_all, input) = input_of(home.path(), 150_000);
+    let ran = fed_act(home.path(), (&socket, Some(&worker)), &[], input);
+    assert_eq!(ran.status.code(), Some(255), "it said: {}", said(&ran));
+    assert_eq!(
+        said(&ran),
+        "mycelium act: the node here was started before it took an act's input through \
+         its worker socket, and a session starts no node: tell your orchestrator, as a \
+         finding, that this machine's node runs a build from before it\n",
+        "a worker's older node is said as what it means too"
+    );
+    let asked = kept(&asked);
+    assert_eq!(
+        (asked.len(), asked[0].after.len()),
+        (1, 0),
+        "asked once, and sent none of the input"
     );
 }
