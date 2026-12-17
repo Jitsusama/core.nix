@@ -13,7 +13,11 @@
 //!
 //! - a session it says runs, is parked or was carried on is told to
 //!   nobody, and the log says once what hushed it;
-//! - one it says ended is told as a loss that machine confirms;
+//! - one it says ended as asked, or by its program's exit with code
+//!   0, ended well, as such a lane held here did: it is told to
+//!   nobody, the log saying once which and who asked;
+//! - one it says ended any other way, or says exited and no code of,
+//!   is told as a loss that machine confirms;
 //! - one it can't say of (`unknown`), gives no answer of, or can't be
 //!   asked of is told as before there was an ask, saying which. A
 //!   room's node answers `unknown` of an end it has yet to settle
@@ -328,15 +332,45 @@ impl Confirming {
     }
 }
 
+/// The word a node says of a hold ended as asked, and of one whose
+/// program exited by itself ([`super::every::Ending`]).
+const ASKED: &str = "asked";
+const EXITED: &str = "exited";
+
+/// The words the log says of a session its machine's node says ended
+/// well, where it did: as asked, by whoever asked, or by its
+/// program's own exit with code 0, as a pi that quits of its own
+/// accord leaves. A lane held here that ended so is no loss
+/// ([`super::lost`]), and one held elsewhere is none either. One
+/// that exited and says no code, as a node from before the code
+/// says it, may have fallen over, and is told.
+fn ended_well(how: Option<&str>, code: Option<i32>, asked_by: Option<&str>) -> Option<String> {
+    match (how, code) {
+        (Some(ASKED), _) => Some(asked_by.map_or_else(
+            || "was ended there as asked".to_owned(),
+            |by| format!("was ended there as asked, by {}", by.escape_debug()),
+        )),
+        (Some(EXITED), Some(0)) => Some("ended there as its program exited 0".to_owned()),
+        _ => None,
+    }
+}
+
 /// What is told of a session that stands as `stands` on the machine
 /// its lane was held on, or the words the log says of one that may
-/// run yet, which is told to nobody.
+/// run yet or that ended well, which is told to nobody.
 fn read_as(stands: &Stands) -> Result<There, String> {
     match stands {
         Stands::Runs => Err("runs there".to_owned()),
         Stands::Parked => Err("is parked there".to_owned()),
         Stands::Carried { to } => Err(format!("was carried on to {}", to.escape_debug())),
-        Stands::Ended { since, .. } => Ok(There::Ended(since.parse().ok())),
+        Stands::Ended {
+            since,
+            how,
+            code,
+            asked_by,
+            ..
+        } => ended_well(how.as_deref(), *code, asked_by.as_deref())
+            .map_or_else(|| Ok(There::Ended(since.parse().ok())), Err),
         Stands::Unknown => Ok(There::Unknown),
     }
 }

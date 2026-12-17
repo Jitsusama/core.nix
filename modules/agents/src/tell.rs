@@ -31,6 +31,7 @@ const DEPTH: usize = 8;
 pub struct Routes(Arc<Mutex<Map>>);
 
 #[derive(Default)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 struct Map {
     /// The session each window is, by the windows daemon's key.
     windows: HashMap<String, String>,
@@ -40,6 +41,7 @@ struct Map {
     quests: HashMap<String, Quest>,
 }
 
+#[cfg_attr(test, derive(Debug, PartialEq))]
 struct Hears {
     addresses: Vec<String>,
     quest: String,
@@ -48,6 +50,7 @@ struct Hears {
     top: bool,
 }
 
+#[cfg_attr(test, derive(Debug, PartialEq))]
 struct Quest {
     address: String,
     parent: String,
@@ -106,7 +109,10 @@ fn in_windows<'a>(served: impl Iterator<Item = &'a Value>) -> HashMap<String, St
 
 impl Routes {
     /// Holds who may hear a line now: the sessions, the node's quests and
-    /// the agent-window records served.
+    /// the agent-window records served. Of a session it reads whether it
+    /// runs or is parked, whether it is in reach, and its addresses,
+    /// quest and name: nothing of how it does (weighed.rs's `DOING`), so
+    /// the loop holds them again only once more than that moved.
     pub fn hold<'a>(
         &self,
         sessions: impl Iterator<Item = Session<'a>>,
@@ -304,6 +310,54 @@ mod tests {
             name: format!("{to} Quest"),
             why,
         }
+    }
+
+    // The loop holds the routes again only after a making that more
+    // than how sessions do called for, or that moved a window's record
+    // (main.rs): held at each, they took a tenth of what the makings
+    // did at rest (journal, 2026-12-17).
+    #[test]
+    fn how_a_session_does_moves_no_route() {
+        let sessions = || {
+            let mut skiff = session(&["SKIFF"], "QEST-1", "running");
+            skiff["state"] = json!("idle");
+            [the_void(), skiff, session(&["DORY"], "", "parked")]
+        };
+        let held = |sessions: &[Value]| {
+            let routes = routes(sessions, &[], &[]);
+            let mut map = routes.0.lock().unwrap_or_else(PoisonError::into_inner);
+            std::mem::take(&mut *map)
+        };
+        let saying = |at: usize, field: &str, value: &Value| {
+            let mut said = sessions();
+            match field.strip_prefix("presence.") {
+                Some(under) => said[at]["presence"][under] = value.clone(),
+                None => said[at][field] = value.clone(),
+            }
+            said
+        };
+        let as_held = held(&sessions());
+        let values = ["ended", "parked", "paused", "busy", "tide"].map(Value::from);
+        let others = [json!(true), json!({"now": 9}), Value::Null];
+        let mut moved = Vec::new();
+        for (field, at) in crate::weighed::DOING
+            .iter()
+            .flat_map(|field| [0, 1, 2].map(|at| (*field, at)))
+        {
+            for value in values.iter().chain(&others) {
+                if held(&saying(at, field, value)) != as_held {
+                    moved.push((field, at, value.clone()));
+                }
+            }
+        }
+        let away = held(&saying(1, "state", &json!("unreachable")));
+        assert_eq!(
+            (moved, away.sessions.len(), as_held.sessions.len()),
+            (Vec::new(), 2, 3),
+            "no field of how a session does, said each way of the void, one on a \
+             quest and one parked, moves whom a line reaches; one out of reach, \
+             which the weighing names apart (turns.rs), does"
+        );
     }
 
     #[test]

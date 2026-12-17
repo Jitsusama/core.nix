@@ -523,6 +523,7 @@ export function createState(
 					ctx: m.ctx,
 					events: pi.events,
 					prompts: m.prompts,
+					wants: m.wanting.values(),
 					board,
 					session: m.peer?.session ?? "",
 					ownCarry: orderedHold,

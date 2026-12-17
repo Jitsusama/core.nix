@@ -16,6 +16,12 @@
 //! neither is refused. Like every telling here this fences habit: a
 //! process of the account can write a unit the manager then reads as
 //! declared.
+//!
+//! So one word is taken of less than that telling: that the person
+//! typed a sprout's words where it was asked, which a session reads
+//! as the person's own say. It is taken only of an asker in a login
+//! the machine keeps as made at its own screen and keys
+//! ([`signed_in`]), which no process of the account arranges.
 
 use std::fs;
 
@@ -80,6 +86,29 @@ pub fn persons_own_or_agents(
             false,
         )),
     }
+}
+
+/// Whether process `asker` runs in a session a person signed in to
+/// at the machine's own screen and keys, as `processes` tell its
+/// control group and the machine keeps that login: what the
+/// account's own processes can't arrange, as they arrange a unit of
+/// the person's manager and their own forebears. Not so of a
+/// process nothing names, of one whose control group can't be read
+/// or is told in more than the one tree, and on a machine that
+/// reads no control groups or that no person works on.
+#[must_use]
+pub fn signed_in(asker: Option<i32>, processes: &Processes) -> bool {
+    let (Some(pid), Processes::Folder(procs)) = (asker, processes) else {
+        return false;
+    };
+    let groups = fs::read_to_string(procs.join(pid.to_string()).join("cgroup"));
+    let groups = groups.unwrap_or_default();
+    let mut lines = groups.lines();
+    let (Some(session), None) = (lines.next().and_then(unit::login), lines.next()) else {
+        return false;
+    };
+    let run = procs.parent().map(|machine| machine.join("run"));
+    run.is_some_and(|run| unit::made_at_the_machine(&run, session))
 }
 
 /// Whether an asker `seen` to be the person's own, or not, may

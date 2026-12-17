@@ -256,7 +256,26 @@ could not be read as made on it, and none is laid for a change they
 declined, for a plan, in the strict sandbox, in a session started
 with no person, or where no node that stands apart lists their
 biddings, since no press could come back. Where no row is laid the
-refusal says what it said before.
+refusal says what it said before. A row that comes back says why in
+its own words:
+their press to post could not be matched to the review, the review
+changed since it was shown, or its row left their list unanswered.
+The same review is laid no row again while its first still stands
+on their list, or where the list can't be read: the mesh, which
+keeps the list, says so, and the review waits on its row as before.
+
+The person's surface asks their node to keep a press before it
+tells the session, and tells no session of a press the node did not
+keep. A session told they pressed to post, whose own node holds no
+such press when it publishes, is held as before, says so once, and
+keeps a `review-press-unkept` entry in its log naming the change
+(`bidden/press-unkept.ts`), once for each telling: an answer of
+theirs the session did not get. A row they pressed on is never said
+to have gone unanswered. Tried again a day on, the same review comes
+back after such a press to post as one whose press could not be
+matched; after a press not to post that the session was told of, no
+row is laid for the change's review again, changed or not, and the
+session is told to leave it a draft.
 
 Known wrong, 17 December. A worker machine's node serves a session
 neither kind until it runs the node's change of 16 December, so a
@@ -265,7 +284,12 @@ any machine whose node runs as the person's own account, no press
 and no arrangement posts and no row is laid, until the node there
 runs as an account of its own as a worker machine's does. No
 surface asks a node to keep an arrangement; the list root declares
-is the one maker of a standing say with no press. A press is read as made after a showing by two
+is the one maker of a standing say with no press. A press kept at
+the person's own node that a worker machine's node hears late finds
+the session's publish held: nothing publishes again by itself, so
+the review waits until the session next tries. A row leaves the
+list as its session ends, as any look does, and a press after that
+reaches no session. A press is read as made after a showing by two
 machines' clocks, the node's that kept the press and the session's
 that dated the showing; where they disagree by more than the time
 they took to press, the review is shown again, once; where the
@@ -279,8 +303,13 @@ they are behind it is; and on a machine made for agents no command
 is fenced, so the document can be rewritten there. A line typed
 before the session's log was rolled is not read. On a machine made
 for agents the node's file of biddings lies where sessions hold
-root, so there a bidding is that machine's own word. A node that
-is there and answers late is read as one that lists nothing, so a
+root, so there a bidding is that machine's own word. A session
+whose commands run unfenced asks the node's own socket, which lies
+in the account's folder: a command of that session can listen there
+in the node's place, so no say that lets a post go is read from
+it, and a line forged in its log is the one such road. A fenced session
+asks the worker socket alone, which its commands can't replace. A
+node that is there and answers late is read as one that lists nothing, so a
 decline it holds is not heard and the list and the person behind
 the session decide as before. And a change whose label holds a
 word of six capitals is laid no row, since no look may say one.

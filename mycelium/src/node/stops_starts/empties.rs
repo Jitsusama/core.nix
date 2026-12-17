@@ -47,6 +47,7 @@ use tokio::time::Instant;
 use super::super::Shared;
 use super::acts::{self, Acting, Ended};
 use super::armed::{self, ARMED, May, Outside};
+use super::fills::Fills;
 use super::starts::{self, Starting};
 use super::{Line, keep_as};
 use crate::balance::{Act, Reading, moves};
@@ -440,6 +441,8 @@ pub(super) struct Hands {
     pub(super) aside: Emptied,
     /// Its starts of the machines it stopped.
     pub(super) starting: Starting,
+    /// Its fillings of the machines whose link is let in.
+    pub(super) filling: Fills,
     /// Why it empties nothing though root's file stands, as its log
     /// was last told, so it is told once as that changes.
     untaken: Option<String>,

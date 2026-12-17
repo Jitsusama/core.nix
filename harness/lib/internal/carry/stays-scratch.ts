@@ -15,6 +15,13 @@
  * the scratches (workspace-root.ts), a carry takes none of that
  * either, so what it holds is counted where it lies.
  *
+ * The walk is made on one archive's bounds, before the carry knows
+ * whether its scratch goes in parts (scratch-parts-packed.ts): what
+ * stays only for its size goes where it does, so those paths are
+ * named apart, and the session is told they go or stay by how the
+ * scratch is sent. Named with the rest, a session read that its
+ * largest files stayed behind when every one of them had come.
+ *
  * Left out, as a carry leaves them out without a word: the handover,
  * what the harness itself keeps in a scratch, a tree the carry takes
  * that lies there, and in `tmp` the cache jiti compiles into. A
@@ -28,6 +35,7 @@ import {
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
+import { BOUNDS, WHY } from "./scratch-goes.ts";
 import { staysOf } from "./scratch-packed.ts";
 
 /** How many of a scratch's entries are named; the rest are counted. */
@@ -38,6 +46,19 @@ const TMP = "tmp";
 
 /** The folder in a quest's `tmp` that jiti compiles into, or a link to it. */
 const JITI = "jiti";
+
+/** Why a path stays for its size alone, which a carry in parts takes. */
+const FOR_SIZE: readonly string[] = [
+	WHY.large(BOUNDS),
+	WHY.pastBytes(BOUNDS),
+	WHY.pastEntries(BOUNDS),
+];
+
+/** The first {@link NAMED} of `paths` in order, and how many more there are. */
+const firstOf = (paths: readonly string[]) => ({
+	names: [...paths].sort().slice(0, NAMED),
+	more: Math.max(0, paths.length - NAMED),
+});
 
 /** Why a scratch that is a link has no listing. */
 const A_LINK = "it is a link, which isn't followed";
@@ -53,6 +74,15 @@ export interface ScratchThere {
 	readonly names: readonly string[];
 	/** How many there are past those named. */
 	readonly more: number;
+	/**
+	 * Those that stay only for their size, where the scratch goes in
+	 * one archive, and go where it goes in parts: the first by name,
+	 * and how many more.
+	 */
+	readonly sized?: {
+		readonly names: readonly string[];
+		readonly more: number;
+	};
 	/** How many entries its `tmp` holds, past what the harness keeps there. */
 	readonly tmp: number;
 	/**
@@ -124,19 +154,20 @@ export async function scratchIn(
 		}
 		const stays = (await staysOf(folder, taken)) ?? [];
 		const tmp = heldIn(join(folder, TMP));
-		const names = stays
-			.map((one) => one.path)
-			.filter((path) => path !== `${TMP}/` || tmp === undefined)
-			.sort();
+		const named = stays.filter(
+			(one) => one.path !== `${TMP}/` || tmp === undefined,
+		);
+		const forSize = (one: { why: string }) => FOR_SIZE.includes(one.why);
+		const sized = named.filter(forSize).map((one) => one.path);
+		const names = named.filter((one) => !forSize(one)).map((one) => one.path);
 		const apart = temp === undefined ? undefined : apartAt(temp);
-		if (names.length === 0 && (tmp ?? 0) === 0 && apart === undefined) {
-			return undefined;
-		}
+		const none = names.length === 0 && sized.length === 0;
+		if (none && (tmp ?? 0) === 0 && apart === undefined) return undefined;
 		return {
 			quest,
 			folder,
-			names: names.slice(0, NAMED),
-			more: Math.max(0, names.length - NAMED),
+			...firstOf(names),
+			...(sized.length > 0 ? { sized: firstOf(sized) } : {}),
 			tmp: tmp ?? 0,
 			...(apart ? { apart } : {}),
 		};

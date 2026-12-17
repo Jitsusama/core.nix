@@ -1585,9 +1585,11 @@ are code-health's own, and a case there holds each to the make the
 net reads (`modules/code-health/src/held.rs`, which names the net's
 rule and is named beside it), so a measure named any other way fails
 its change before a figure is held for it and `ready` goes on saying
-yes. What is left to read so is a line the net read otherwise than
-the check wrote it, or one that isn't the check's: text to read as a
-log's, with no count to rename.
+yes.
+What is left to read so is a line the net read otherwise than the
+check wrote it, one that isn't the check's, or one a net built before
+the tree's rule for a name changed reads by the rule it was built
+with: text to read as a log's, with no count to rename.
 
 The merge its search finds is told once: a finding of the kind
 `held-count-over` for its pull, naming each count over, its figure and
@@ -1703,14 +1705,34 @@ named the merge that crossed before the fold and said no word of the
 one told. Those heads then stand in a stretch of their own, so a
 merge told later for the heads before the fold is named at none of
 them, and a head before the fold that names no merge yet isn't given
-the one that crossed after it. A merge blamed with no count of its
-own is told of each count and changes no merge a head already names.
+the one that crossed after it.
+A merge blamed with no count of its own is told of each count and is
+named only at a head that names no merge: it changes no merge a head
+names, drops none of those that raised a count and begins no
+stretch, so the merge that crossed, told later, is named at those
+heads in its place.
 
 A look's search and a round's search for the same check don't both
 run: the one handed second is dropped. So a telling keeps main's
 merges from the merge it names up to the head its search ran for, and
 a head among them names that merge, whichever of its round and the
 search ended first.
+
+The newest four merges told for a count are kept, each with those
+merges. A head whose round ends after the searches names the one
+nearest before it among those told for it: of two, the one the
+other's merges list after its own, and the newest told where neither
+lists the other. So a merge told since for other heads, as the first
+to cross told again or one blamed with no count of its own, takes no
+head from the merge it is from, and a head before a second crosser
+still names the first. Kept as the one merge told last, such a head
+named the merge from before the fold, or none.
+
+A merge that raised a count is said to have raised it only from the
+merge the count is from on: one whose own search ran on past that
+merge raised what the fold took under, and is named at no head from
+it, whichever of the head's round and the two searches ended first,
+and though its search settles again.
 
 Whether anything is held is read as the line is said. A round reads
 the hold on the check as it ends, not as it began, so a hold its own
@@ -1727,8 +1749,10 @@ earlier build made or one a search that couldn't tell which merge left,
 stands until the check passes, and under it the check fails its rounds
 as before. A finding names the pull that crossed and no keeper: who
 keeps a figure is read from no file, so the keeper learns of it from
-the net's log. An `over.json` that doesn't read is said as it is
-written anew.
+the net's log.
+An `over.json` that doesn't read, one that is there and can't be
+read or holds what isn't text among them, is said as it is written
+anew.
 
 Known, and left as they are. A head newer than the head a look's
 search ran for, whose own search was dropped behind that one, says
@@ -1749,12 +1773,14 @@ fold that took main under its figure, the merge is told a rise from
 what the search's base counted, though it took the count over anew;
 and where it took the count no higher than that base counted, it is
 told nothing, since the head then fails as the base did.
-A merge blamed with no count of its own is still named at a head
-among its search's heads whose round ends after it is told, with
-none of the merges that raised the count before. And where main's
-merges from a merge told to its search's head couldn't be read, a
-merge between the two that raised the count goes from its heads'
-lines with those that raised it before the merge told.
+Where main's merges from a merge told to its search's head couldn't
+be read, a merge between the two that raised the count goes from its
+heads' lines with those that raised it before the merge told; a head
+between the two that was kept before the search's head names no
+merge, since it may stand before the one told; and which of two
+merges told came later isn't known by them.
+A fifth merge told for one count lets the oldest go, and a head
+among that one's merges whose round ends after names it no more.
 
 ## Flaky Tests and Quarantine
 

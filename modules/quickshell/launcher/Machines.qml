@@ -285,7 +285,9 @@ Provider {
     // place. It named this machine's home, which the node reads as the
     // home there on any machine, so nothing was said by naming it, and it
     // needed the record to say a room apart, where none is named either
-    // (a council, 2026-12-10).
+    // (a council, 2026-12-10). Its note is the realm it starts in, while
+    // two or more are linked, by which the start says he chose it
+    // (Sessions.qml's realmDrawn): `press` is what the row showed.
     function startHere(record) {
         const id = "verb:machines:start";
         return thing({
@@ -294,8 +296,9 @@ Provider {
             verb: Words.verb(id),
             glyph: Words.glyph(id),
             hue: "action",
+            note: Sessions.realmDrawn(record.realm),
             later: true,
-            run: () => Sessions.startOn(record.name, "", "", record.realm)
+            run: press => Sessions.startOn(record.name, "", "", { among: record.realm, press })
         });
     }
 

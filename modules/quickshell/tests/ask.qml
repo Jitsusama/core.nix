@@ -166,10 +166,26 @@ ShellRoot {
             expect("it says only what was done", said.copy === "It's open.", said);
             // Carried on, it's told to a session under no program of its
             // own, so Sessions starts the machine's pi for it.
-            ask.onward("open kitty", "It's open.").run();
-            expect("carried on, the session is told it under no program of its own",
+            const onward = ask.onward("open kitty", "It's open.");
+            onward.run();
+            expect("carried on, the session is told it under no program of its own, and with"
+                + " one realm linked its row notes nothing",
                 Sessions.told.length === 1 && Sessions.told[0][1] === Sessions.home
-                && Sessions.told[0][2] === undefined, Sessions.told);
+                && Sessions.told[0][2] === undefined && onward.note === "",
+                [Sessions.told, onward.note]);
+            // With two realms linked its note is the realm the session
+            // starts in, and the start is handed what the row showed as
+            // his Return took it, by which it says he chose that realm
+            // (Sessions.qml's chose).
+            Sessions.drawn = "harbour";
+            const press = { noted: "harbour" };
+            const drawing = ask.onward("open kitty", "It's open.");
+            drawing.run(press);
+            expect("with two realms linked Ask in a Session says the realm it starts in, and"
+                + " hands the start the press it was run with",
+                drawing.note === "harbour" && Sessions.told.length === 2
+                && Sessions.told[1][3] === press, [drawing.note, Sessions.told]);
+            Sessions.drawn = "";
             Qt.callLater(() => Qt.exit(0));
         });
     }
