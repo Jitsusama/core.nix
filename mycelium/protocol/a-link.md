@@ -6094,6 +6094,9 @@ Three seams shape a link:
   as an agent's, in this machine's agent fence or stricter and
   inside its counts of starts, with a handover of its choosing,
   for each quest id this machine holds nothing of, 32 at a time.
+  While the file stands this machine takes the quest's record from
+  that machine too, its README as a first copy, and from no other
+  (A Shared Quest).
   KNOWN WRONG: what that session writes of the quest here reaches
   the machine that made this one by no road, which takes nothing
   of a quest it never gave this machine.
