@@ -97,6 +97,10 @@ fn look_of(bytes: usize) -> Value {
     padded(json!({"id": "look-1", "title": ""}), "title", bytes)
 }
 
+/// The id a holder keeps a session by, as the link that carried
+/// its presence here wrote it.
+const HELD: &str = "5e55ab01";
+
 /// What gull is told of `lanes`: a machine that is no worker and
 /// isn't known to read all, so it is told each stub bare.
 fn told_gull(lanes: &[Presence]) -> Told {
@@ -335,4 +339,22 @@ fn a_stub_that_says_what_its_session_asks_is_told_to_no_link() {
 
         assert!(on.stubs.is_empty(), "a stub was told on to {there}: {on:?}");
     }
+}
+
+#[test]
+fn a_machine_lent_tells_its_maker_nothing_of_what_joins_a_session() {
+    // Proves the row a machine lent tells the machine that made it
+    // says nothing of the hold that joins a session: its maker
+    // hears that of the session's own presence, and refuses whole
+    // a row that says anything but who a session is.
+    let held = [saying("join-k1", "kestrel", &[("heldAs", json!(HELD))])];
+    let quiet = [lane("join-k1", "kestrel", &[])];
+
+    let (to_a_maker, _) = beside(&held, "osprey", &BTreeSet::new());
+    let (as_ever, _) = beside(&quiet, "osprey", &BTreeSet::new());
+
+    assert_eq!(
+        to_a_maker, as_ever,
+        "a machine lent told its maker what joins a session it holds"
+    );
 }
