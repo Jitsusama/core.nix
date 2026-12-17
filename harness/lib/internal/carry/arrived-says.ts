@@ -19,6 +19,16 @@
  * a run that ended 0 and nothing of any other. Each word asked is one
  * line whatever it says, an empty one where its verb would print
  * nothing, so the lines are counted from the end by the words asked.
+ * That count is all a shell has, so a word that can't be said in one
+ * line is said by none of them: a done file is a file a command can
+ * write, and a folder it names with a line's end in it would have the
+ * launcher read a folder, or a fence, that the writer chose. No done
+ * file to read is the same. The arrival then ends 1 with why on
+ * stderr, as each verb does, and the launcher starts nothing.
+ *
+ * The lines are waited for before the arrival ends: a pipe takes a
+ * write when it has room, and a process that ends first loses it
+ * under an end of 0.
  *
  * A pi-carry from before this refuses `--say` as it refuses any flag
  * it doesn't know, before it reads a done file, so a launcher that
@@ -51,16 +61,19 @@ export interface ArrivedAt {
 /**
  * The words `--say` asks of the verb `verb`, in the order asked: none
  * where it wasn't given. Nothing where it is asked wrongly: of a verb
- * other than arrive, with a word that isn't one, with one twice or
- * with none.
+ * other than arrive, given twice, since the lines are counted by one
+ * list, with a word that isn't one, with one twice or with none.
  */
 export function saysAsked(
-	say: string | undefined,
+	say: readonly string[] | undefined,
 	verb: string | undefined,
 ): readonly ArrivedWord[] | undefined {
 	if (say === undefined) return [];
-	if (verb !== "arrive") return undefined;
-	const asked = say.split(",");
+	const [only, ...more] = say;
+	if (verb !== "arrive" || only === undefined || more.length > 0) {
+		return undefined;
+	}
+	const asked = only.split(",");
 	const words = asked.filter((word): word is ArrivedWord =>
 		WORDS.some((known) => known === word),
 	);
@@ -87,11 +100,34 @@ export function arrivedSays(
 	return done.fence === undefined ? "" : sandboxAsking(done.fence);
 }
 
+/** Where an arrival's last lines go, and why it couldn't say them. */
+interface SaidTo {
+	readonly stdout: { write(text: string, taken: () => void): unknown };
+	readonly stderr: { write(text: string): unknown };
+}
+
 /**
- * The lines an arrival that came whole says last for `words`, one a
- * word, in their order: empty for a word that says nothing or can't
- * be said, so the count holds.
+ * Says last what `words` ask of the session an arrival brought whole,
+ * a line a word in their order, and answers what the arrival ends
+ * with: 0 once the lines are taken, and 1, having said why and no
+ * word, where one can't be said in a line of its own.
  */
-export function saidLast(words: readonly ArrivedWord[], at: ArrivedAt): string {
-	return words.map((word) => `${arrivedSays(word, at) ?? ""}\n`).join("");
+export async function lastSaid(
+	words: readonly ArrivedWord[],
+	at: ArrivedAt,
+	to: SaidTo = process,
+): Promise<0 | 1> {
+	const said = words.map((word) => arrivedSays(word, at));
+	const lines = said.filter(
+		(one): one is string => one !== undefined && !/[\n\r]/.test(one),
+	);
+	if (lines.length < said.length) {
+		const why = `The arrival came whole, but what --say asked can't be said of session ${at.session} in a line each: no done file in ${at.handover} names it, or the folder it starts in has a line's end in its name. Ask pi-carry where and pi-carry fence in its place.`;
+		to.stderr.write(`${JSON.stringify({ kind: "failed", why })}\n`);
+		return 1;
+	}
+	if (lines.length === 0) return 0;
+	const text = lines.map((line) => `${line}\n`).join("");
+	await new Promise<void>((taken) => to.stdout.write(text, taken));
+	return 0;
 }

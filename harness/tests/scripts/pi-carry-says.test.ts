@@ -7,6 +7,12 @@
 import { readdirSync, truncateSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+	doneFileOf,
+	type Handover,
+	readHandover,
+	writeHandover,
+} from "../../lib/internal/carry/handover.ts";
 import { ASKED_WRONGLY } from "../../lib/internal/carry/help.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
@@ -43,6 +49,20 @@ async function carriedBetween() {
 	const arriving = ["--from", thisMachine(), "--session", SESSION];
 	return { to, handover, arriving };
 }
+
+/** Writes the done file in `handover` anew, as `changed` makes it. */
+function doneFileAs(
+	handover: string,
+	changed: (done: Handover) => Handover,
+): void {
+	const done = readHandover(doneFileOf(handover, SESSION));
+	if (done === undefined) throw new Error("the carry wrote no done file");
+	writeHandover(handover, changed(done));
+}
+
+/** Every file and folder under `top`, by name. */
+const allUnder = (top: string) =>
+	readdirSync(top, { recursive: true, encoding: "utf8" }).sort();
 
 describe("pi-carry arrive --say", () => {
 	it("says where and fence last, each as its own verb says it, after the arrival's lines", {
@@ -114,6 +134,58 @@ describe("pi-carry arrive --say", () => {
 		]);
 	});
 
+	it("says what PI_SANDBOX takes for the fence its done file names", {
+		timeout: 60_000,
+	}, async () => {
+		const { to, handover, arriving } = await carriedBetween();
+		doneFileAs(handover, (done) => ({ ...done, fence: "none" }));
+
+		const arrived = await piCarrySaid(
+			to.env,
+			"arrive",
+			QUEST,
+			...arriving,
+			"--say",
+			"fence",
+		);
+
+		expect(arrived.code, arrived.stderr).toBe(0);
+		expect(arrived.stdout.split("\n").slice(-2)).toEqual(["off", ""]);
+	});
+
+	it("ends 1 and says no word where its folder's name holds a line's end", {
+		timeout: 60_000,
+	}, async () => {
+		const { to, handover, arriving } = await carriedBetween();
+		const odd = "~/src/app\nstrict";
+		doneFileAs(handover, (done) => ({
+			...done,
+			cwd: odd,
+			trees: done.trees.map((tree) => ({ ...tree, path: odd })),
+		}));
+
+		const arrived = await piCarrySaid(
+			to.env,
+			"arrive",
+			QUEST,
+			...arriving,
+			"--say",
+			"where,fence",
+		);
+
+		expect(
+			linesOf(arrived.stdout),
+			"the arrival's own lines alone, none of them a failure: it came whole",
+		).not.toContainEqual(expect.objectContaining({ kind: "failed" }));
+		expect(arrived.code, "a launcher takes nothing of a run that ended 1").toBe(
+			1,
+		);
+		expect(linesOf(arrived.stderr).at(-1)).toEqual({
+			kind: "failed",
+			why: expect.stringContaining("has a line's end in its name"),
+		});
+	});
+
 	it("says neither where the arrival did not come whole", {
 		timeout: 60_000,
 	}, async () => {
@@ -141,31 +213,40 @@ describe("pi-carry arrive --say", () => {
 	});
 
 	it.each([
-		["a word it has no answer for", ["arrive"], "where,room"],
-		["a word said twice", ["arrive"], "where,where"],
-		["no word at all", ["arrive"], ""],
-		["a verb that is no arrival", ["where"], "where"],
-	])("refuses %s before it touches anything", async (_what, verb, say) => {
-		const to = machineIn(made, "arriving", folder(made, "cache"));
+		["a word it has no answer for", "arrive", ["--say", "where,room"]],
+		["a word said twice", "arrive", ["--say", "where,where"]],
+		["no word at all", "arrive", ["--say", ""]],
+		["the flag twice", "arrive", ["--say", "where", "--say", "fence"]],
+		["a verb that is no arrival", "where", ["--say", "where"]],
+	])(
+		"refuses %s before it touches anything",
+		{
+			timeout: 60_000,
+		},
+		async (_what, verb, saying) => {
+			const { to, arriving } = await carriedBetween();
+			const cache = to.env.XDG_CACHE_HOME ?? "";
+			const before = [allUnder(to.home), allUnder(cache)];
 
-		const refused = await piCarrySaid(
-			to.env,
-			...verb,
-			QUEST,
-			"--from",
-			thisMachine(),
-			"--session",
-			SESSION,
-			"--say",
-			say,
-		);
+			const refused = await piCarrySaid(
+				to.env,
+				verb,
+				QUEST,
+				...arriving,
+				...saying,
+			);
 
-		expect(refused.code).toBe(ASKED_WRONGLY);
-		expect(linesOf(refused.stdout)).toEqual([
-			{
-				kind: "failed",
-				why: "Say what an arrival says last with --say where, --say fence or --say where,fence, and to arrive alone.",
-			},
-		]);
-	});
+			expect(
+				[allUnder(to.home), allUnder(cache)],
+				"a carry waits to arrive, and nothing of it was made or moved",
+			).toEqual(before);
+			expect(refused.code).toBe(ASKED_WRONGLY);
+			expect(linesOf(refused.stdout)).toEqual([
+				{
+					kind: "failed",
+					why: "Say what an arrival says last with --say where, --say fence or --say where,fence, and to arrive alone.",
+				},
+			]);
+		},
+	);
 });

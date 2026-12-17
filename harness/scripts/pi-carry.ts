@@ -137,8 +137,8 @@ import { takesSaid } from "../lib/internal/carry/arrival-takes.ts";
 import { arrive, lackingOf } from "../lib/internal/carry/arrive.ts";
 import {
 	arrivedSays,
+	lastSaid,
 	SAY_HOW,
-	saidLast,
 	saysAsked,
 } from "../lib/internal/carry/arrived-says.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
@@ -233,7 +233,7 @@ if (asksForHelp(process.argv.slice(2))) {
 	process.exit(0);
 }
 
-const { values, positionals } = (() => {
+const asked = (() => {
 	try {
 		return parseArgs({
 			args: process.argv.slice(2),
@@ -244,16 +244,16 @@ const { values, positionals } = (() => {
 				session: { type: "string" },
 				by: { type: "string" },
 				why: { type: "string" },
-				say: { type: "string" },
+				say: { type: "string", multiple: true },
 			},
 		});
 	} catch (error) {
 		return refuse(messageOf(error));
 	}
 })();
-
-// What an arrival says last, where --say asks it (arrived-says.ts).
-const last = saysAsked(values.say, positionals[0]) ?? refuse(SAY_HOW);
+const { say: saying, ...values } = asked.values;
+const { positionals } = asked;
+const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
 if (positionals[0] === "takes") {
 	const more = Object.values(values).some((word) => word !== undefined);
 	if (positionals.length > 1 || more) refuse("Say it alone: pi-carry takes.");
@@ -761,8 +761,7 @@ if (arriving) {
 	// Whole or not: a tree put aside stays so, and one the records don't
 	// name the session on is left behind by a carry onward from here.
 	here.ended(whole && !onAnother, record);
-	if (whole) process.stdout.write(saidLast(last, lies));
-	process.exit(whole ? 0 : 1);
+	process.exit(whole ? await lastSaid(last, lies) : 1);
 }
 
 const { to } = values;
