@@ -4,7 +4,13 @@
  * and a hypha with a second live session, once a day a hypha.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -157,12 +163,12 @@ describe("a look for hyphae open with nobody alive", () => {
 		]);
 	});
 
-	it("says none its home reads sealed, and asks no more of it inside the day", async () => {
+	it("says none its home reads paused, and asks no more of it inside the day", async () => {
 		hypha(idOf(1), "/held/one");
 		const asked: string[] = [];
 		const home = (id: string) => {
 			asked.push(id);
-			return homeReads(id, "concluded");
+			return homeReads(id, "paused");
 		};
 		const at = (now: number) => sight({ home, now: () => now });
 
@@ -176,6 +182,37 @@ describe("a look for hyphae open with nobody alive", () => {
 		);
 		expect(asked).toEqual([idOf(1), idOf(1)]);
 		expect(said).toEqual([]);
+	});
+
+	it("seals here one its home reads sealed, says none and asks of it no more", async () => {
+		hypha(idOf(1), "/held/one");
+		const asked: string[] = [];
+		const home = (id: string) => {
+			asked.push(id);
+			return homeReads(id, "concluded");
+		};
+		const at = (now: number) => sight({ home, now: () => now });
+
+		expect(await lookAtHyphaState(root, ME, at(NOW))).toEqual([]);
+
+		const readme = readFileSync(join(root, idOf(1), "README.md"), "utf8");
+		expect(readme).toContain("status: concluded");
+		clearDiscoveryCache();
+		expect(await lookAtHyphaState(root, ME, at(NOW + SAID_AGAIN_MS))).toEqual(
+			[],
+		);
+		expect(asked).toEqual([idOf(1)]);
+		expect(said).toEqual([]);
+	});
+
+	it("leaves open here one its home reads paused", async () => {
+		hypha(idOf(1), "/held/one");
+		const home = (id: string) => homeReads(id, "paused");
+
+		expect(await lookAtHyphaState(root, ME, sight({ home }))).toEqual([]);
+
+		const readme = readFileSync(join(root, idOf(1), "README.md"), "utf8");
+		expect(readme).toContain("status: active");
 	});
 
 	it("says none its node gave no answer of at this look, and asks at the next", async () => {
