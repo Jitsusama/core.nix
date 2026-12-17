@@ -214,6 +214,11 @@ describe("what a session is told where nothing was posted", () => {
 	it.each([
 		["an answer that ended well and held nothing", ran(0, "")],
 		["an answer cut short on its way", ran(75, '{"author":"ro')],
+		["an act stopped at the seconds its row gives", ran(124)],
+		[
+			"an ask this machine stopped waiting on",
+			{ code: null, stdout: "", stderr: "timed out" },
+		],
 	])(
 		"says the review may stand on the pull already, for %s",
 		async (_what, answer) => {

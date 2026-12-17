@@ -49,6 +49,24 @@ const ENDS_REFUSED = 255;
 /** How an answer ends that was cut short on its way. */
 const ENDS_CUT = 75;
 
+/** How an act ends that its machine stopped at the seconds its row gives. */
+const ENDS_TIMED = 124;
+
+/**
+ * Whether a run ended where the review may stand on the pull with no
+ * word of it: it ended well and its answer did not read, its answer
+ * was cut, or it was stopped while it ran, by its machine's clock or,
+ * with no code to say, by this one's.
+ */
+function unknown(ran: Ran): boolean {
+	return (
+		ran.code === 0 ||
+		ran.code === null ||
+		ran.code === ENDS_CUT ||
+		ran.code === ENDS_TIMED
+	);
+}
+
 /** What a refusal mended by asking again says, in the node's words. */
 const ASK_AGAIN = "ask it again";
 
@@ -182,7 +200,7 @@ function refused(page: string, ran: Ran, asks: number): HomePostRefused {
 			`This machine asked its node to have the review of ${page} posted from the person's own machine, and no post began there: "${line}". ${none} Where that line says an ask works, publish again. Where it says no such act is declared or taken, this road is not laid yet. ${TO_THE_STEWARD}`,
 		);
 	}
-	if (ran.code === 0 || ran.code === ENDS_CUT) {
+	if (unknown(ran)) {
 		return new HomePostRefused(
 			"cut",
 			`The person's own machine was asked to post the review of ${page}, and its answer did not arrive whole, so whether it posted is not known. Do not publish again before the pull's reviews are read: tell the session that asked for this work that the review may stand on the pull already, and keep the draft until it says.`,
