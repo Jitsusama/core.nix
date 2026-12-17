@@ -24,8 +24,9 @@ ends() {
 # At the time named on the clock of the zone named, with the call's test
 # ending as the third word says, the condition ends as the fourth says.
 at() {
-  local status=0
-  TZ=$1 "$faketime" "2026-12-10 $2" "$given" "$(ends "$3")" >/dev/null || status=$?
+  local call status=0
+  call=$(ends "$3")
+  TZ=$1 "$faketime" "2026-12-10 $2" "$given" "$call" >/dev/null || status=$?
   if [ "$status" -ne "$4" ]; then
     echo "at $2 in $1, the call's test ending $3, the condition ended $status, not $4"
     exit 1

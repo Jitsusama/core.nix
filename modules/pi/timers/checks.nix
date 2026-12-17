@@ -370,7 +370,7 @@ onLinux {
     '';
 
   # The spend ledger is shed by night with nobody starting it: once a
-  # night at 08:22 by UTC and never caught up, only where its condition
+  # night at 10:22 by UTC and never caught up, only where its condition
   # lets it, given the calls module's test, with logind's lock against
   # sleep held for the run, by the store's node, told it is the night's,
   # in the background, giving pages back at 4 GiB with no hard limit,
@@ -387,15 +387,15 @@ onLinux {
       start = first service.Service.ExecStart;
     in
     holds "pi-sheds-its-ledger-by-night"
-      "pi's shedding of its spend ledger by night starts other than once a night at 08:22 by UTC, catches up a night missed, starts without asking pi-ledger-shed-may-start with a-call-is-on, lets the machine sleep under it, runs a node off the PATH or without saying it is the night's, runs outside background.slice, holds past 4 GiB without giving pages back or has a hard limit, outlasts two hours, counts ending 3 as no failure, is wanted by a target itself, fails where the harness isn't installed, or reaches a Mac."
+      "pi's shedding of its spend ledger by night starts other than once a night at 10:22 by UTC, catches up a night missed, starts without asking pi-ledger-shed-may-start with a-call-is-on, lets the machine sleep under it, runs a node off the PATH or without saying it is the night's, runs outside background.slice, holds past 4 GiB without giving pages back or has a hard limit, outlasts two hours, counts ending 3 as no failure, is wanted by a target itself, fails where the harness isn't installed, or reaches a Mac."
       (
         timer.Timer == {
-          OnCalendar = "*-*-* 08:22:00 UTC";
+          OnCalendar = "*-*-* 10:22:00 UTC";
         }
         && lib.elem "timers.target" timer.Install.WantedBy
         && !(service ? Install)
         && lib.length condition == 2
-        && lib.hasSuffix "/bin/pi-ledger-shed-may-start" (lib.head condition)
+        && lib.hasSuffix "-pi-ledger-shed-may-start" (lib.head condition)
         && lib.hasSuffix "/bin/a-call-is-on" (lib.elemAt condition 1)
         && lib.hasPrefix "${lib.getExe' pkgs.systemd "systemd-inhibit"} --what=sleep --mode=block " start
         && lib.elem (lib.getExe pkgs.nodejs) (lib.splitString " " start)

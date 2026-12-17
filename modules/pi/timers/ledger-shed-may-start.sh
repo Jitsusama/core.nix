@@ -1,4 +1,4 @@
-# shellcheck shell=bash # writeShellApplication gives it bash.
+# shellcheck shell=bash # Its unit runs it with bash.
 # Whether the night's shedding of pi's spend ledger may start, the
 # condition its unit starts with: only from 06:00 until 11:00 by UTC,
 # only while no call is on, and only while no call's summary is being
@@ -40,7 +40,8 @@ if [ "$on" -ne 1 ]; then
   exit 1
 fi
 
-if pgrep -u "$(id -u)" -f '/call-transcripts ask ' >/dev/null; then
+account=$(id -u)
+if pgrep -u "$account" -f '/call-transcripts ask ' >/dev/null; then
   echo "No shedding starts: a call's summary is being made."
   exit 1
 fi

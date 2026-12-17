@@ -25,14 +25,16 @@ let
   shedLedger = "${scripts}/shed-ledger.ts";
   callIsOn = pkgs.callPackage ../../calls/package.nix { };
   # Whether the night's shedding may start (ledger-shed-may-start.sh).
-  shedMayStart = pkgs.writeShellApplication {
-    name = "pi-ledger-shed-may-start";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.procps
-    ];
-    text = builtins.readFile ./ledger-shed-may-start.sh;
-  };
+  shedMayStart = pkgs.writeShellScript "pi-ledger-shed-may-start" ''
+    set -euo pipefail
+    PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.procps
+      ]
+    }
+    ${builtins.readFile ./ledger-shed-may-start.sh}
+  '';
   sweepScript = "${scripts}/pi-sweep.ts";
   # Waits for the machine to have room for a sweep (sweep-room.sh).
   sweepRoom = pkgs.writeShellApplication {
@@ -504,7 +506,7 @@ in
       };
       Service = {
         Type = "oneshot";
-        ExecCondition = "${lib.getExe shedMayStart} ${lib.getExe callIsOn}";
+        ExecCondition = "${shedMayStart} ${lib.getExe callIsOn}";
         ExecStart = lib.concatStringsSep " " [
           (lib.getExe' pkgs.systemd "systemd-inhibit")
           "--what=sleep"
@@ -524,10 +526,13 @@ in
     systemd.user.timers.pi-ledger-shed-by-night = {
       Unit.Description = "Sheds the pi spend ledger once a night";
       # Once a night and never caught up: a timer fires on waking for an
-      # hour a sleep took, which the unit's hours then turn away. The
-      # minute is off the marks where the five, ten and fifteen minute
-      # timers start.
-      Timer.OnCalendar = "*-*-* 08:22:00 UTC";
+      # hour a sleep took, which the unit's hours then turn away. At
+      # 10:22, as the disk's owner ruled on 17 December 2026: past the
+      # night's other work on the same drive, whose own bars count what
+      # the drive is written and which a shedding beside it would trip.
+      # The minute is off the marks where the five, ten and fifteen
+      # minute timers start.
+      Timer.OnCalendar = "*-*-* 10:22:00 UTC";
       Install.WantedBy = [ "timers.target" ];
     };
     systemd.user.timers.pi-sweep = {
