@@ -207,10 +207,8 @@ impl Holdings {
     }
 }
 
-/// Serves one client of the worker socket: a presence and what it sends,
-/// or a watch, as its first line asks. A client of any account but the
-/// one it `answers`, or one the kernel won't name a process for, is
-/// refused.
+/// Serves one client of the worker socket, as the kernel names it
+/// ([`serve_named`]).
 pub(super) async fn serve<S: Store>(
     stream: UnixStream,
     shared: Shared<S>,
@@ -218,6 +216,21 @@ pub(super) async fn serve<S: Store>(
     holdings: Holdings,
 ) {
     let its = stream.peer_cred().ok().map(|its| (its.uid(), its.pid()));
+    serve_named(stream, shared, answers, holdings, its).await;
+}
+
+/// Serves one client of the worker socket, which the kernel names
+/// `its`, by its account and its process: a presence and what it
+/// sends, or a watch, as its first line asks. A client of any account
+/// but the one it `answers`, or one the kernel won't name a process
+/// for, is refused.
+async fn serve_named<S: Store>(
+    stream: UnixStream,
+    shared: Shared<S>,
+    answers: socket::Answers,
+    holdings: Holdings,
+    its: Option<(u32, Option<i32>)>,
+) {
     let (reading, mut writing) = stream.into_split();
     let pid = match socket::client(answers.uid, its) {
         Ok(pid) => pid,
