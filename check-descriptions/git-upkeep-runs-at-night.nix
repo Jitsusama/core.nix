@@ -13,7 +13,7 @@
   with unless is given to git-upkeep to ask; and a Mac's account that names roots runs it from a
   launchd agent and no night-shift job, once a night at 03:09, at the lowest priority for the
   processor and the disk, logging to ~/Library/Logs/git-upkeep.log, started by
-  git-upkeep-once-free over nine tries twenty minutes apart behind a-call-is-on,
+  git-upkeep-once-free, told that hour, over nine tries twenty minutes apart behind a-call-is-on,
   git-upkeep-a-build-is-on and what the machine names, each of which git-upkeep is given to ask
   again, under an hour's timeout, which no Linux account gets
 ''

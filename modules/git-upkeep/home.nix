@@ -71,7 +71,8 @@
 # times, and a-build-is-on.sh says what a build is), asks both again
 # before git starts in each repository, and is stopped by TERM an hour
 # after it started, which it says in its line. A night the bars held
-# is passed by, and says so. ~/Library/Logs/git-upkeep.log says how
+# is passed by, and says so, and so is one launchd starts over twenty
+# minutes late, as at the waking of a Mac that slept through 03:09. ~/Library/Logs/git-upkeep.log says how
 # each night went, a failed one in a line that opens «failed run:».
 #
 # journalctl --user -u night-shift-git-upkeep says how each night went,
@@ -209,6 +210,9 @@ in
           {
             ProgramArguments = [
               (lib.getExe onceFree)
+              # When the agent below is due, which once-free holds a
+              # late start to.
+              "03:09"
               "9"
               "1200"
             ]

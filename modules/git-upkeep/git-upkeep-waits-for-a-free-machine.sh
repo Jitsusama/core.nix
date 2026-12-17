@@ -3,17 +3,20 @@
 # pgrep, for a bar and for the job.
 #
 # The first says a build is on where pgrep finds a cargo, a rustc or a
-# nix build, each asked for as the Mac's builder tells them, at either
-# of its two asks, or where the lock is a link under three hours old
-# whose holder runs; says none where pgrep finds none and the lock is
-# absent, a file, old or a gone holder's; never opens what lies at the
-# lock's name; and says it can't tell where pgrep can't.
+# nix build, each asked for as the Mac's builder tells them and as
+# nixpkgs wraps them, which the machine's own pgrep finds a process so
+# named by, or where the lock is a link under three hours old whose
+# holder runs; says none where pgrep finds none and the lock is absent,
+# a file, old, dated ahead or a gone holder's; never opens what lies at
+# the lock's name; and says it can't tell where pgrep can't.
 #
 # The second becomes the command it is given, with its own exit, once
-# every bar ends 1, asking again after its wait where one doesn't, and
-# runs nothing and exits 75 where one bars every try, can't tell or
-# doesn't answer, or where a try comes later than it was due; it opens
-# with the day; and each refuses a wrong call.
+# every bar ends 1 at each of two asks, asking again after its wait
+# where one doesn't, and runs nothing and exits 75 where one bars every
+# try, can't tell, doesn't answer or doesn't end when told to, or where
+# a try, the first among them, comes before it was due or over a wait
+# late by a clock the test moves; it opens with the day; and each
+# refuses a wrong call.
 #
 # Usage: git-upkeep-waits-for-a-free-machine.sh A_BUILD_IS_ON ONCE_FREE
 set -euo pipefail
@@ -34,59 +37,82 @@ says() {
 	grep -qF -- "$1" "${here}/said" || fail "$2: it didn't say '$1'"
 }
 
-# A stand-in for pgrep, which notes what it was asked and ends as the
-# file named for the asking's number says, or 1 where there is none.
+# A stand-in for pgrep, which notes what it was asked, a bar after
+# each word, and ends as the file named for the asking's number says,
+# or 1 where there is none.
 cat >"${here}/pgrep" <<EOF
 #!${BASH}
-echo "\$*" >>"${here}/pgrep-asked"
+printf '%s|' "\$@" >>"${here}/pgrep-asked"
+echo >>"${here}/pgrep-asked"
 asked=\$(wc -l <"${here}/pgrep-asked")
 [[ ! -e ${here}/pgrep-ends-\${asked} ]] || exit "\$(<"${here}/pgrep-ends-\${asked}")"
 exit 1
 EOF
 chmod +x "${here}/pgrep"
-export UPKEEP_PGREP=${here}/pgrep UPKEEP_ASKS_APART=1
+export UPKEEP_PGREP=${here}/pgrep
 lock=${here}/building
 
-# Asks whether a build is on, keeping what it said and how it ended.
+# Asks whether a build is on, keeping what it said and how it ended,
+# and ending it where it hangs, which fails the case that asked.
 status=0
 asks() {
 	rm -f "${here}/pgrep-asked"
 	status=0
-	"${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
+	timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
 }
 ended() {
 	[[ ${status} == "$1" ]] || fail "$2: it ended ${status}, not $1"
 }
 
-# No build: none of the three at either ask, and no lock. It says
-# nothing, having asked for each as the builder tells it, twice.
-began=${SECONDS}
+# No build: none of the three, and no lock. It says nothing, having
+# asked once for each, the nix build's two words as one.
 asks
 ended 1 "no build"
 [[ ! -s ${here}/said ]] || fail "with no build on it said something"
-wanted=$'-x cargo\n-x rustc\n-f nix build\n-x cargo\n-x rustc\n-f nix build'
-[[ $(<"${here}/pgrep-asked") == "${wanted}" ]] || fail "pgrep was asked '$(<"${here}/pgrep-asked")', not for a cargo, a rustc and a nix build, twice"
-((SECONDS - began >= 1)) || fail "its two asks came less than their second apart"
+wanted=$'-x|\\.?cargo(-wrapped)?|\n-x|\\.?rustc(-wrapped)?|\n-f|nix build|'
+[[ $(<"${here}/pgrep-asked") == "${wanted}" ]] || fail "pgrep was asked '$(<"${here}/pgrep-asked")', not once each for a cargo, a rustc and a nix build"
 
-# A rustc at the second ask only, between two steps at the first.
-echo 0 >"${here}/pgrep-ends-5"
+# Each of the three is a build, said by its name.
+echo 0 >"${here}/pgrep-ends-1"
 asks
-ended 0 "a rustc at the second ask"
-says "git-upkeep-a-build-is-on: a rustc runs here" "a rustc at the second ask"
-rm -f "${here}/pgrep-ends-5"
+ended 0 "a cargo"
+says "git-upkeep-a-build-is-on: a cargo runs here" "a cargo"
+rm -f "${here}/pgrep-ends-1"
+echo 0 >"${here}/pgrep-ends-2"
+asks
+ended 0 "a rustc"
+says "git-upkeep-a-build-is-on: a rustc runs here" "a rustc"
+rm -f "${here}/pgrep-ends-2"
 echo 0 >"${here}/pgrep-ends-3"
 asks
 ended 0 "a nix build"
 says "a nix build runs here" "a nix build"
-rm -f "${here}/pgrep-ends-3"
 
-# A pgrep that can't say rules no build out, though a later ask finds
-# none.
+# A pgrep that can't say of one rules no build out, though it finds
+# none of the others, and a build it does find is still one.
 echo 3 >"${here}/pgrep-ends-1"
+asks
+ended 0 "a nix build beside a pgrep that can't say"
+rm -f "${here}/pgrep-ends-3"
 asks
 ended 69 "a pgrep that can't say"
 says "it can't tell whether a cargo runs here (pgrep exited 3)" "a pgrep that can't say"
 rm -f "${here}/pgrep-ends-1"
+
+# The machine's own pgrep finds a process named as a cargo is, and as
+# nixpkgs names the one it wraps: a copy of this shell under each name.
+# A Mac's builder has its pgrep in /usr/bin and off its path.
+for name in cargo .cargo-wrapped; do
+	cp "${BASH}" "${here}/${name}"
+	"${here}/${name}" -c 'while :; do sleep 1; done' &
+	stands_in=$!
+	status=0
+	PATH=${PATH}:/usr/bin UPKEEP_PGREP='' timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
+	kill "${stands_in}" 2>/dev/null || true
+	wait "${stands_in}" 2>/dev/null || true
+	ended 0 "a process named ${name}, asked of the machine's own pgrep"
+	says "a cargo runs here" "a process named ${name}"
+done
 
 # The lock held by a process that runs, this one, is a build.
 ln -s "$$ keeps-up 0123abc" "${lock}"
@@ -99,6 +125,11 @@ says "a build holds ${lock}" "a lock a running process holds"
 touch -h -d '4 hours ago' "${lock}"
 asks
 ended 1 "a lock over three hours old"
+# One dated ahead of the clock is nobody's either, or it would hold
+# for as long as its date said.
+touch -h -d '2 hours' "${lock}"
+asks
+ended 1 "a lock dated two hours ahead"
 true &
 gone=$!
 wait "${gone}"
@@ -122,39 +153,55 @@ status=0
 "${a_build_is_on}" one two >"${here}/said" 2>&1 || status=$?
 ended 64 "two locks"
 status=0
-UPKEEP_ASKS_APART=soon "${a_build_is_on}" >"${here}/said" 2>&1 || status=$?
-ended 64 "a wait that is no count"
-status=0
 "${a_build_is_on}" --help >"${here}/said" 2>&1 || status=$?
 ended 0 "--help"
 says "Usage: git-upkeep-a-build-is-on [LOCK]" "--help"
 
-# A bar that notes it was asked and ends as the file named for the
-# asking's number says, or 1; one that never answers; and the command
-# the job would run, which notes that it ran, with what and under
-# which process.
+# A bar that notes it was asked, moves the clock ahead by what the file
+# named for the asking's number says, and ends as the file named for
+# that number says, or 1; one that never answers, and one that doesn't
+# end when told to either; a date whose clock is the machine's moved
+# ahead by the seconds in a file, and to which the time of day the job
+# is due is the second in another; and the command the job would run,
+# which notes that it ran, with what and under which process.
 cat >"${here}/bar" <<EOF
 #!${BASH}
 echo asked >>"${here}/bar-asked"
 asked=\$(wc -l <"${here}/bar-asked")
+[[ ! -e ${here}/bar-moves-\${asked} ]] || cp "${here}/bar-moves-\${asked}" "${here}/ahead"
 [[ ! -e ${here}/bar-ends-\${asked} ]] || exit "\$(<"${here}/bar-ends-\${asked}")"
 exit 1
 EOF
 printf '#!%s\nsleep infinity\n' "${BASH}" >"${here}/no-answer"
+printf '#!%s\ntrap "" TERM\nwhile :; do sleep 1; done\n' "${BASH}" >"${here}/deaf"
+cat >"${here}/date" <<EOF
+#!${BASH}
+case \$1 in
++%s) echo \$((\$(date +%s) + \$(<"${here}/ahead"))) ;;
+-d) cat "${here}/due" ;;
+*) exec date "\$@" ;;
+esac
+EOF
 cat >"${here}/the-job" <<EOF
 #!${BASH}
 echo "\$*" >"${here}/the-job-ran"
 echo "\${PPID}" >"${here}/the-job-ran-under"
 exit 7
 EOF
-chmod +x "${here}/bar" "${here}/no-answer" "${here}/the-job"
+chmod +x "${here}/bar" "${here}/no-answer" "${here}/deaf" "${here}/date" "${here}/the-job"
+export UPKEEP_DATE=${here}/date UPKEEP_ASKS_APART=0
 
 # Starts the job behind the bars given, with three tries a second
-# apart.
+# apart, as many seconds after it was due as LATE says, or none.
+late=0
 starts() {
+	local now
 	rm -f "${here}/the-job-ran" "${here}/bar-asked"
+	now=$(date +%s)
+	echo "$((now - late))" >"${here}/due"
+	echo 0 >"${here}/ahead"
 	status=0
-	"${once_free}" 3 1 "$@" --then "${here}/the-job" one two >"${here}/said" 2>&1 || status=$?
+	"${once_free}" 03:09 3 1 "$@" --then "${here}/the-job" one two >"${here}/said" 2>&1 || status=$?
 }
 bar_asked() {
 	local times
@@ -168,12 +215,12 @@ passed_by() {
 }
 
 # Nothing bars it: it becomes the job, with its words and its exit,
-# having asked each bar once and said the day.
+# having asked each bar twice and said the day.
 starts "${here}/bar" "${here}/bar"
 ended 7 "with nothing barring it"
 [[ $(<"${here}/the-job-ran") == "one two" ]] || fail "the job wasn't run with its own words"
 [[ $(<"${here}/the-job-ran-under") == "$$" ]] || fail "the job ran under another process than the one that started git-upkeep-once-free"
-bar_asked 2 "two bars that each let it"
+bar_asked 4 "two bars that each let it"
 today=$(date +%F)
 says "git-upkeep: ${today} " "with nothing barring it"
 
@@ -186,10 +233,20 @@ echo 0 >"${here}/bar-ends-1"
 starts "${here}/bar"
 ended 7 "barred at the first try only"
 says "waits 1 s, since bar bars it at try 1 of 3" "barred at the first try only"
-bar_asked 2 "a bar met at the first try only"
+bar_asked 3 "a bar met at the first try only"
 
-# Barred at every try, by one that says so, can't tell or doesn't
-# answer: it runs nothing.
+# Free at a try's first ask and barred at its second, as by a build
+# between two of its steps: that try doesn't start it, the next does.
+rm -f "${here}/bar-ends-1"
+echo 0 >"${here}/bar-ends-2"
+starts "${here}/bar"
+ended 7 "barred at the first try's second ask only"
+says "waits 1 s, since bar bars it at try 1 of 3" "barred at the first try's second ask only"
+bar_asked 4 "a bar met at the first try's second ask only"
+
+# Barred at every try, by one that says so, can't tell, doesn't
+# answer or doesn't end when its time is up: it runs nothing.
+echo 0 >"${here}/bar-ends-1"
 echo 0 >"${here}/bar-ends-2"
 echo 2 >"${here}/bar-ends-3"
 starts "${here}/bar"
@@ -197,33 +254,63 @@ passed_by "bar, which ended 2, still bars it at the last of 3 tries, so nothing 
 bar_asked 3 "a bar met at each of three tries"
 rm -f "${here}"/bar-ends-*
 status=0
-UPKEEP_BAR_WAIT=1 "${once_free}" 1 0 "${here}/no-answer" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
-passed_by "no-answer, which didn't answer in 1 s, still bars it at the last of 1 tries" "a bar that doesn't answer"
+for bar in no-answer deaf; do
+	date +%s >"${here}/due"
+	status=0
+	UPKEEP_BAR_WAIT=1 timeout 60 "${once_free}" 03:09 1 0 "${here}/${bar}" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+	passed_by "${bar}, which didn't answer in 1 s, still bars it at the last of 1 tries" "the bar ${bar}"
+done
 
-# A try that comes over a wait later than it was due, as after a
-# machine's sleep, runs nothing: here the bar takes two seconds where
-# it was given none, with no wait between tries.
-printf '#!%s\nsleep 2\nexit 0\n' "${BASH}" >"${here}/slow-bar"
-chmod +x "${here}/slow-bar"
-status=0
-UPKEEP_BAR_WAIT=0 "${once_free}" 3 0 "${here}/bar" "${here}/slow-bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
-passed_by "later than it was due" "a try that comes late"
+# A try is held to the clock, since a machine's sleep stops its waits
+# and not its clock. With a bar given a thousand seconds, asked twice,
+# and a second between tries, the first try may come 2,001 seconds
+# after the job was due and the second 4,002: the first at 1,500 runs
+# the job and at 2,500 runs nothing, and so does a start before it was
+# due, which only a hand makes.
+export UPKEEP_BAR_WAIT=1000
+late=1500 starts "${here}/bar"
+ended 7 "a first try 1,500 s after it was due"
+late=2500 starts "${here}/bar"
+passed_by "came to try 1 over 1 s later than it was due by 03:09, as after a sleep, so nothing was run" "a first try 2,500 s after it was due"
+[[ ! -e ${here}/bar-asked ]] || fail "a bar was asked at a try that came late"
+late=-600 starts "${here}/bar"
+passed_by "before it was due at 03:09, so nothing was run" "a start ten minutes before it was due"
+# The second try, after a first the bar held and a clock it moved
+# ahead: by 3,000 seconds it runs the job, by 5,000 it runs nothing.
+echo 0 >"${here}/bar-ends-1"
+echo 3000 >"${here}/bar-moves-1"
+starts "${here}/bar"
+ended 7 "a second try 3,000 s after the job was due"
+echo 5000 >"${here}/bar-moves-1"
+starts "${here}/bar"
+passed_by "came to try 2 over 1 s later than it was due by 03:09" "a second try 5,000 s after the job was due"
+bar_asked 1 "a second try that came late"
+rm -f "${here}"/bar-ends-* "${here}"/bar-moves-*
+unset UPKEEP_BAR_WAIT
 
 # A wrong call is refused, and a bar that isn't there is said.
 status=0
-"${once_free}" 3 1 "${here}/bar" "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+"${once_free}" 03:09 3 1 "${here}/bar" "${here}/the-job" >"${here}/said" 2>&1 || status=$?
 ended 64 "without --then"
 status=0
-"${once_free}" 0 1 "${here}/bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+"${once_free}" 03:09 0 1 "${here}/bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
 ended 64 "no try at all"
 status=0
-"${once_free}" 3 soon "${here}/bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+"${once_free}" 03:09 3 soon "${here}/bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
 ended 64 "a wait that is no count"
+for due in 3:09 24:00 03:60 soon; do
+	status=0
+	"${once_free}" "${due}" 3 1 "${here}/bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+	ended 64 "${due} as the time it is due"
+done
 status=0
-"${once_free}" 3 1 "${here}/no-such-bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+UPKEEP_ASKS_APART=soon "${once_free}" 03:09 3 1 "${here}/bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
+ended 64 "a wait between two asks that is no count"
+status=0
+"${once_free}" 03:09 3 1 "${here}/no-such-bar" --then "${here}/the-job" >"${here}/said" 2>&1 || status=$?
 ended 66 "a bar that isn't there"
 [[ ! -e ${here}/the-job-ran ]] || fail "the job was run on a wrong call"
 status=0
 "${once_free}" --help >"${here}/said" 2>&1 || status=$?
 ended 0 "--help"
-says "Usage: git-upkeep-once-free TRIES EVERY BAR..." "--help"
+says "Usage: git-upkeep-once-free DUE TRIES EVERY BAR..." "--help"

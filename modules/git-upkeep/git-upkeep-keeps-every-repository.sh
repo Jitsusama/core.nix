@@ -581,6 +581,7 @@ cluttered "${root}/z-first"
 cat >"${here}/free" <<EOF
 #!${BASH}
 echo asked >>"${here}/free-asked"
+pwd >"${here}/free-stood"
 exit 1
 EOF
 cat >"${here}/busy-at-the-second" <<EOF
@@ -597,6 +598,8 @@ chmod +x "${here}/free" "${here}/busy-at-the-second" "${here}/cant-tell" "${here
 touch -d '21 hours ago' "${state}/failed"
 run --unless "${here}/free" --unless "${here}/busy-at-the-second" "${git}" "${state}" --keep "${root}" 2
 ended 75 "a bar met at the second repository"
+# A bar is started from /, as git is, and not from the state folder.
+[[ $(<"${here}/free-stood") == / ]] || fail "a bar was started from $(<"${here}/free-stood"), not from /"
 holds "${root}/z-first/.git" "1 packs, 0 loose" "before a bar was met"
 holds "${root}/m-second/.git" "${untouched}" "where a bar was met"
 holds "${root}/a-third/.git" "${untouched}" "after a bar was met"
@@ -881,12 +884,14 @@ state=${here}/state
 
 # A lock on another disk than the state folder's, where the probe
 # proves nothing of lsof, counts as held. The builder's shared memory
-# is such a disk on Linux, and so on a Mac, which has none, is APART,
-# a folder in the store, a volume of its own there; where neither is
-# another disk than this test's, the case fails.
+# is such a disk on Linux. A Mac has none, and its store is a volume of
+# its own: so there it is APART, a folder in the store, where the Mac
+# builds outside the store's volume, and its temporary folder where it
+# builds inside it. Where none is another disk than this test's, the
+# case fails.
 mine=$(stat -c %d "${here}")
 other_disk=
-for disk in /dev/shm "${3:-}"; do
+for disk in /dev/shm "${3:-}" /private/tmp; do
 	[[ -n ${disk} && -d ${disk} && -w ${disk} ]] || continue
 	its=$(stat -c %d -- "${disk}" 2>/dev/null) || continue
 	[[ ${its} != "${mine}" ]] || continue

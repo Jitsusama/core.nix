@@ -29,6 +29,8 @@ jitsusama.git-upkeep = {
   else does.
 - `unless` names further programs git mustn't start beside, each by its whole path:
   one lets git start only by ending 1, as `a-call-is-on` does where no call is on.
+  So write one to end 1 only where it knows nothing is on, and with another code
+  where it failed: a shell script that dies on a command's failure often ends 1 too.
 
 A kept root is held against a clone's config, and against a link among what a fenced
 command may write in one: a repository that holds a link is passed over, and one laid
@@ -43,7 +45,9 @@ minutes of a night for a later try to go on, and resting twenty hours once it ha
 On a Mac the job is a launchd agent, started once a night at 03:09 at the lowest
 priority. It starts once no call is on and no build is, asking every twenty minutes
 until 05:49, asks both again before git starts in each repository, and is stopped an
-hour after it started. A night the bars held is passed by and says so.
+hour after it started. A night the bars held is passed by and says so, as is one
+launchd starts over twenty minutes late, which it does at the waking of a Mac that
+slept through 03:09.
 
 ## Reading a Night
 

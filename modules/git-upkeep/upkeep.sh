@@ -778,7 +778,8 @@ under_pressure() {
 # 1 bars it, whether it says so by ending 0, can't tell or doesn't
 # answer in its minute, counted as lsof's is. barred says which, and
 # the run starts git nowhere after it. What a program says goes out as
-# it says it, beside this run's lines. A stop ends the program asked
+# it says it, beside this run's lines, and it is started from /, as
+# git is, and not from the state folder this run stands in. A stop ends the program asked
 # too, and what it then says bars nothing: the stop is said instead.
 barred=
 asks_the_bars() {
@@ -787,7 +788,7 @@ asks_the_bars() {
 		name=${bar##*/}
 		name=${name//${not_plain}/?}
 		status=0
-		in_its_time "${bar_at_most}" timeout --foreground --kill-after=5 1d "${bar}" || status=$?
+		in_its_time "${bar_at_most}" env --chdir=/ timeout --foreground --kill-after=5 1d "${bar}" || status=$?
 		[[ -z ${stopping} ]] || return 0
 		case ${status} in
 		1) continue ;;

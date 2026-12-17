@@ -18,8 +18,9 @@ in
   # The program, over repositories git itself makes
   # (git-upkeep-keeps-every-repository.sh, whose opening says each case),
   # on a Mac as on Linux, since lsof reads a Mac's processes another way.
-  # The check's own output is the folder on another disk a Mac's case of
-  # one needs: its store is a volume apart from where it builds.
+  # The check's own output is a folder on another disk for a Mac's case
+  # of one, where the Mac builds outside its store's volume; the test
+  # says where else it looks.
   git-upkeep-keeps-every-repository = pkgs.runCommandLocal "git-upkeep-keeps-every-repository" { } ''
     mkdir $out
     "$BASH" ${./git-upkeep-keeps-every-repository.sh} ${program "upkeep"} ${lib.getExe pkgs.git} $out
@@ -227,36 +228,37 @@ in
         && agent.enable
         && lib.hasSuffix "/bin/git-upkeep-once-free" (lib.head starts)
         &&
-          lib.take 2 (lib.tail starts) == [
+          lib.take 3 (lib.tail starts) == [
+            "03:09"
             "9"
             "1200"
           ]
-        && lib.hasSuffix "/bin/a-call-is-on" (lib.elemAt starts 3)
-        && lib.hasSuffix "/bin/git-upkeep-a-build-is-on" (lib.elemAt starts 4)
+        && lib.hasSuffix "/bin/a-call-is-on" (lib.elemAt starts 4)
+        && lib.hasSuffix "/bin/git-upkeep-a-build-is-on" (lib.elemAt starts 5)
         &&
-          lib.take 2 (lib.drop 5 starts) == [
+          lib.take 2 (lib.drop 6 starts) == [
             bar
             "--then"
           ]
-        && lib.hasSuffix "/bin/timeout" (lib.elemAt starts 7)
+        && lib.hasSuffix "/bin/timeout" (lib.elemAt starts 8)
         &&
-          lib.take 2 (lib.drop 8 starts) == [
+          lib.take 2 (lib.drop 9 starts) == [
             "--kill-after=2m"
             "1h"
           ]
-        && lib.hasSuffix "/bin/git-upkeep" (lib.elemAt starts 10)
+        && lib.hasSuffix "/bin/git-upkeep" (lib.elemAt starts 11)
         &&
-          lib.take 6 (lib.drop 11 starts) == [
-            "--unless"
-            (lib.elemAt starts 3)
+          lib.take 6 (lib.drop 12 starts) == [
             "--unless"
             (lib.elemAt starts 4)
             "--unless"
+            (lib.elemAt starts 5)
+            "--unless"
             bar
           ]
-        && lib.hasSuffix "/bin/git" (lib.elemAt starts 17)
+        && lib.hasSuffix "/bin/git" (lib.elemAt starts 18)
         &&
-          lib.drop 18 starts == [
+          lib.drop 19 starts == [
             "/Users/someone/.local/state/git-upkeep"
             "--keep"
             "/Users/someone/src"
