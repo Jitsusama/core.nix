@@ -300,10 +300,7 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Sense { senses, after }) => {
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
-        Ok(Asked::Lend(asked)) => {
-            let reply = lend::lend(&shared, client, &asked).await.map(Said::Started);
-            let _ = write(&mut writing, &reply).await;
-        }
+        Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
         Ok(
             Asked::Send { .. }
             | Asked::End { .. }
