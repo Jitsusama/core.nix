@@ -1,0 +1,50 @@
+# git-upkeep
+
+Runs git's own clean-up, `git maintenance run --auto`, each night in the repositories
+under the roots an account names, one at a time, and says what the night found and did
+in one line. git starts that clean-up by itself behind a lock a killed run leaves for
+good, after which every run does nothing and says nothing; git-upkeep removes such a
+lock once it is six hours old and nobody holds it, with the part-written packs a day
+old beside it, and runs the clean-up itself.
+
+An account that imports it names its roots, each with how many folders down it is
+listed:
+
+```nix
+jitsusama.git-upkeep = {
+  keep = [ { under = "src"; down = 4; } ];
+  name = [ { under = ".local/state"; down = 2; } ];
+  reads."/dev/nvme0n1" = "50M";
+};
+```
+
+- `keep` is for roots where an agent's fenced command can't write a clone's config:
+  git reads that config, so git is run only there.
+- `name` is for every other root: its repositories are counted, and named once they
+  are past git's bars, for a hand to clean.
+- `reads` holds the job's reads from each disk it names, and the job starts only
+  where each is there.
+
+An account that names no root gets the `git-upkeep` command and no job. On Linux the
+job is night-shift's, tried three times an hour from 01:00 to 05:59 and resting twenty
+hours once it has run; `home.nix` says its bounds and why.
+
+## Reading a Night
+
+- `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
+  failed opens it with `failed run:`.
+- `~/.local/state/git-upkeep/lines` keeps the last sixty lines, in a folder an
+  agent's fenced command can write, so the journal is the one to go by.
+- `~/.local/state/git-upkeep/failed` is the mark a failed run leaves, with what
+  failed. The tries of the next twenty hours rest behind it, and a good run removes it.
+- `git-upkeep --look GIT STATE (--keep|--name) ROOT DEPTH...` says what a run would do
+  and changes nothing; the unit's own command holds the words after `--then`.
+
+## Files
+
+- `upkeep.sh` is the program, and its opening says what it leaves alone and why.
+- `may-start.sh` lets a night's run start only while no call is on and the pool's
+  balance isn't at work.
+- `git-upkeep-keeps-every-repository.sh` and
+  `git-upkeep-waits-out-a-call-and-the-balance.sh` are their tests, over repositories
+  git itself makes.
