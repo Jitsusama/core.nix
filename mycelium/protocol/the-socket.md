@@ -8749,7 +8749,10 @@ It regrows none, saying why, where:
   person's own regrow of a session that ran in no fence is held by
   no stop, as a boot's return of one isn't;
 - this node set out to regrow it three times within the hour, which
-  the refusal says with the time the next may be asked.
+  the refusal says with the time the next may be asked. A regrow
+  that ended no hold and whose start began none is none of the
+  three, so one refused the same way each time it is asked spends
+  no later ask.
 
 A hold of the session that still lies here is ended only on the word
 of the one judge of a hold whose program is not presenting (The
@@ -8793,7 +8796,18 @@ commands and what it sensed, went with that hold and is its
 harness's to say and lay again. Where a regrow ended a hold and the
 begin after it was refused, the line of that hold is kept as of an
 end nobody asked (A Held Session), so a regrow asked again goes by
-it. What was regrown within the hour and
+it. A begin refused since this machine has no folder its start
+names, where a folder on the way there is closed to the node's own
+account, is refused as closed, naming the folder that stops it and
+who opens it, and no folder to ask again with, since a regrow names
+none: `` tern can't begin this in /srv/reef/deck, since its node
+holds it as account 1000 (mycelium), which can't enter /srv/reef; it
+is begun once /srv/reef is opened to that account on tern, which is
+for whoever keeps tern to bring about: a session that meets this
+tells its orchestrator, as a finding ``. The node can't tell a
+folder it may not look at from one that is gone, and one only
+closed is mended by opening it, after which the regrow asked again
+begins. What was regrown within the hour and
 which holds a regrow ended are kept by the running node alone, so its
 restart forgets both, and reads such a hold as ended as asked. A
 node from before `"Regrow"` answers `not a
