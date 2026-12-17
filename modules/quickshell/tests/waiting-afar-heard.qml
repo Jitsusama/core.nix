@@ -82,6 +82,11 @@ ShellRoot {
     // The first end hold as its session raises it anew, under the same
     // id, set as it is told.
     property var endsAnew: null
+    // And as it raises it once more after his done on it, while that
+    // session asks him itself again.
+    property var endsThird: null
+    // The last to ring, after that one rose.
+    readonly property var last: far("last", { minutes: 8 })
     // One he puts off, as its session then says it in other words, and
     // as it then asks something else of him.
     readonly property var edit: far("edit", { minutes: 6 })
@@ -189,6 +194,9 @@ ShellRoot {
             root.heard();
         }
         function onAfarWordsChanged() {
+            root.heard();
+        }
+        function onNoticedChanged() {
             root.heard();
         }
         function onUnkept(each, how) {
@@ -453,6 +461,46 @@ ShellRoot {
                 + " rings once more, though it was said as a notice before",
                 [ids(WaitingOnYou.now).includes("home"), back?.how, back?.anew, notices[7]],
                 [true, "done", true, "Home"]);
+            root.waiting = "his done on the end hold to be kept";
+            root.answers = [{ done: true, tells: [told(endsAnew, "done")] }];
+            WaitingOnYou.settle(item(ends.item.id), "done");
+            return true;
+        },
+        "his done on the end hold to be kept": () => {
+            if (served(ends.item.id)?.far.done !== true)
+                return false;
+            root.waiting = "the end hold raised once more to be held back";
+            Sessions.wants = { KTT752: { kind: "want", address: "KTT752" } };
+            root.endsThird = far(ends.item.id, { minutes: 4, said: 5,
+                raisedAt: new Date(Date.now() + 120000).toISOString() });
+            tell(toDoWatch, [endsThird]);
+            return true;
+        },
+        "the end hold raised once more to be held back": () => {
+            const said = WaitingOnYou.noticed[`${quest}:${ends.item.id}`];
+            if (ids(WaitingOnYou.now).includes(ends.item.id)
+                || !(said >= Date.parse(endsThird.item.raisedAt)))
+                return false;
+            root.waiting = "the end hold back under his done to rise";
+            Sessions.wants = {};
+            return true;
+        },
+        "the end hold back under his done to rise": () => {
+            if (!ids(WaitingOnYou.now).includes(ends.item.id))
+                return false;
+            const back = item(ends.item.id).back;
+            Expect.same("raised once more since his done and held back for an ask he has had,"
+                + " it waits again under that done", [back?.how, back?.anew], ["done", true]);
+            root.waiting = "the last one to ring";
+            tell(toDoWatch, [last]);
+            return true;
+        },
+        "the last one to ring": () => {
+            if (!notices.includes("Do last"))
+                return false;
+            Expect.same("the end hold back under his done rang nothing as it rose, its session's"
+                + " ask being that raising's one notice: the next bell is the next to-do's",
+                notices.slice(8), ["Do last"]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));
