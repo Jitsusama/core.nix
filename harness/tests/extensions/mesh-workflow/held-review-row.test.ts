@@ -5,7 +5,7 @@
  * through the look's file and through the want a cloud machine raises.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -33,7 +33,7 @@ import {
 	NO_PERSON,
 } from "../../../lib/internal/session/no-person.ts";
 import { askFrom } from "../../../lib/internal/session/wants.ts";
-import { pointAt, refusalOf } from "../../../lib/mesh/looks/looks.ts";
+import { looksIn, pointAt, refusalOf } from "../../../lib/mesh/looks/looks.ts";
 import { bound } from "./support/looks.ts";
 
 const CHANGE = "https://harbour.example/wren/oars/pull/12";
@@ -97,6 +97,42 @@ describe("what answers an ask to show a held review", () => {
 
 		expect(shown).toMatchObject({ laid: false });
 		expect(shown.laid === false && shown.why).toMatch(/can't place/);
+	});
+
+	/** The same review asked to be shown again, its row a day and more old. */
+	const unanswered = () => ({ ...review(), again: "unanswered" }) as HeldReview;
+
+	it("lays no row again for the same review while its row still stands on their list, and tells nobody", async () => {
+		const first = pointAt(
+			dir,
+			heldReviewLook(review()),
+			{ session: "s1" },
+			new Date(Date.now() - 25 * 60 * 60 * 1000),
+		);
+
+		const shown = await asked(keeping, unanswered());
+
+		expect(shown).toEqual({
+			laid: false,
+			stands: true,
+			why: "Its row still stands on their list, so it is not laid again.",
+		});
+		expect(
+			looksIn(dir),
+			"the row as it was first laid: one, unopened, its words unchanged",
+		).toEqual([first]);
+	});
+
+	it("lays none either where their list can't be read, since the row may stand, and says so", async () => {
+		const file = join(dir, "not-a-folder");
+		writeFileSync(file, "");
+		const at = () => ({ ...keeping(), looks: file }) as Local;
+
+		expect(await asked(at, unanswered())).toEqual({
+			laid: false,
+			stands: true,
+			why: "Their list couldn't be read here, so its row, which may still stand, is not laid again.",
+		});
 	});
 });
 

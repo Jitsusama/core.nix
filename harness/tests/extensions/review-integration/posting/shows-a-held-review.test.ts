@@ -16,6 +16,7 @@ import { shownFolder } from "../../../../extensions/review-integration/tools/dra
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
+import type { Shown } from "../../../../lib/internal/session/held-review.ts";
 import { useStandInNode } from "../../../support/worker-node.ts";
 import { link, REFUSED, windowHolding } from "../../support/asked-review.ts";
 import {
@@ -294,6 +295,31 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows).toHaveLength(2);
 		expect(again(rows[1]), "and says it went unanswered").toBe("unanswered");
+	});
+
+	it("is laid no second row, a day and more on, while the first still stands on their list, and keeps no second showing", async () => {
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, mesh, stub } = over(4226);
+		await reviews();
+		logs();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
+		mesh.answers = {
+			laid: false,
+			stands: true,
+			why: "Its row still stands on their list, so it is not laid again.",
+		} as Shown;
+
+		const refused = await publishes();
+
+		expect(refused).toMatch(ON_A_ROW);
+		expect(refused).toMatch(
+			/Its row still stands on their list, so it is not laid again\.$/,
+		);
+		expect(
+			stub.entries.filter((one) => one.customType === "review-shown"),
+			"the first showing, and no second",
+		).toHaveLength(1);
 	});
 
 	it("is shown on no row by a plan, which sends nothing", async () => {

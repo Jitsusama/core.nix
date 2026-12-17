@@ -18,6 +18,7 @@ import { isRecord } from "../../../lib/internal/record.ts";
 import {
 	answerShown,
 	type HeldReview,
+	type Shown,
 } from "../../../lib/internal/session/held-review.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { dir, node } from "../../support/worker-node.ts";
@@ -127,7 +128,7 @@ const KEPT_IN_THE_LOG = [SHOWN_ENTRY, WENT_ENTRY, UNKEPT];
  * A session over morgan's change `pull`, driven from the window `ctx`,
  * its host answering `more` beside the change, with the mesh stood in
  * for: each held review it is asked to show is
- * kept in `rows` and answered as laid.
+ * kept in `rows` and answered as `mesh.answers` says, laid at first.
  */
 export const over = (
 	pull: number,
@@ -136,9 +137,11 @@ export const over = (
 ) => {
 	const session = drivenOver(pull, ctx, more);
 	const rows: HeldReview[] = [];
+	// Laid, until a case has the mesh answer otherwise.
+	const mesh: { answers: Shown } = { answers: { laid: true } };
 	answerShown(session.stub.pi.events, async (review) => {
 		rows.push(review);
-		return { laid: true };
+		return mesh.answers;
 	});
 	// pi writes what an extension appends into the session's log; the
 	// stand-in keeps it apart, so each showing, what each publish a
@@ -155,6 +158,7 @@ export const over = (
 	return {
 		...session,
 		rows,
+		mesh,
 		logs,
 		/**
 		 * The session is told the person picked `label` on the row that
