@@ -105,7 +105,7 @@ output is in the file and none is left in `flake.nix`.
 - No output reads `self.checks` or `self.legacyPackages`: changed-checks
   takes a use of those outside `flake.nix` and `checks.nix` as a read of
   every folder's checks.
-- `lib-outputs.nix` is held to the same 800 lines, and stands at 437.
+- `lib-outputs.nix` is held to the same 800 lines, and stands at 438.
 - No VM test owns `lib-outputs.nix`, as none owned these lines of
   `flake.nix`: the net's round after the merge is what runs a VM test that
   reads an output through it.

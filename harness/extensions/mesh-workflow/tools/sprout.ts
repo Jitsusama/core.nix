@@ -30,6 +30,10 @@ import {
 	shapedAsName,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
+import {
+	askedOfACloudMachine,
+	tookNoNeed,
+} from "../../../lib/mesh/sprout-cloud.ts";
 import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { type Answer, answer } from "./local.ts";
@@ -213,11 +217,9 @@ export async function sproutFrom(
 		...(params.fence === "strict" ? { fence: "strict" } : {}),
 		...(madeAs ? { madeAs } : {}),
 	};
-	// A node weighs how new a machine's kit is only for work that needs a
-	// cloud machine, so a start it places says the need. A worker's start
-	// is pinned to its own machine or the one beside it, and placed by
-	// nothing.
-	const placed = !seat.worker && !params.machine?.trim();
+	// A start its node places says it needs a cloud machine, as a need's
+	// own start does (lib/mesh/sprout-cloud.ts).
+	const placed = askedOfACloudMachine(sprouting);
 	// A name mycelium itself refused reached no node, so nothing began:
 	// the start is asked under none, as it was before a call named one.
 	// One the call brought is an earlier answer's, and its start may
@@ -228,9 +230,7 @@ export async function sproutFrom(
 		const { once: _refused, ...unnamed } = asked;
 		return sprout(unnamed, cwd, run, signal);
 	};
-	const first = await asks(
-		placed ? { ...sprouting, needs: [CLOUD] } : sprouting,
-	);
+	const first = await asks(placed ?? sprouting);
 	// Where no cloud machine takes it, it is asked again as plain work:
 	// nothing the caller asked for is refused for a need it never named.
 	const fell = placed ? fallenBack(first) : undefined;
@@ -325,14 +325,8 @@ const STRICT_UNSAID =
 const BEHIND_UNSAID =
 	"This machine's mycelium or its node is from before a start could say the person is behind the session that asks, so that went unsaid: the session this starts posts in their name only where their list allows, and what it would post past that it tells this session, to post from here.";
 
-/** The need a start the node places says, in the node's word. */
-const CLOUD = "cloud";
-
 /** What tells the name of a call's second ask, as plain work, from its first. */
 const PLAIN = "\nplain";
-
-/** How clap says a program takes no `--need`, as an older mycelium's sprout does. */
-const TAKES_NO_NEED = /unexpected argument '--need/u;
 
 /** What an ask for a cloud machine that fell back to plain work says. */
 interface Fell {
@@ -364,7 +358,7 @@ function fallenBack(first: SproutAnswer): Fell | undefined {
 				`No cloud machine took it (${why}), so it starts as plain work on ${machine}.`,
 		};
 	}
-	if (!TAKES_NO_NEED.test(first.reason)) return undefined;
+	if (!tookNoNeed(first)) return undefined;
 	return {
 		first:
 			"Asked first for a cloud machine, which this machine's mycelium takes no need for",

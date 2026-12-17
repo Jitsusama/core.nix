@@ -45,7 +45,7 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
-   "watched", "entries_as", "away", "chemosense",
+   "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "ended_here", "got"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
@@ -190,7 +190,9 @@ The lines are:
    `watched` says it takes the sessions a worker's viewers show
    (`Watched`, in 4 below) and tells each with its `footer` while it
    is named; an end older than it skips the frame, as one it can't
-   read, so none is sent it.
+   read, so none is sent it. `watched_most` is how many names it
+   takes in one such frame, 64; an end whose hello says no number is
+   sent none either.
    `entries_as` says it reads which session asks a session's entries
    (the `asker` of `Entries`, below) and hands such an ask to its
    node as that session's (`EntriesAs`, The Socket); an end older
@@ -1343,17 +1345,27 @@ The lines are:
    sends none of them: a worker reads `hosted` only of its own
    sessions, and none reads the lines another machine's session pins
    above its window or draws the status line it says.
-   One thing lifts that, a session at a time. A worker's end says in a
+   One thing lifts that, a session at a time. An end says in a
    `Watched` frame the ids of the other machine's sessions that a viewer
-   on its own machine shows now, to its home and to a worker beside it
-   that it links alike: whole each time, in place of all it
-   said before, 8 at most, as its link comes up where any is shown and
-   as the set moves. An id longer than 128 bytes names no session and
-   is left out, the rest of its frame standing, though it counts
-   toward the 8. No clock says it again: a link that stands loses no
-   frame, and the next link is told it whole. It goes only to an end
-   whose hello says `watched`; an older end is sent none and tells as it
-   did. While a session is so named, the end that tells it sends it with
+   on its own machine shows now, as the programs on its node's socket
+   say them (`shows`, The Daemon Interface), on a link its node
+   dialled: whole each time, in place of all it said before, as its
+   link comes up once any program said what it shows, an empty set
+   too, as the set moves, and as the other end first says a session
+   shown runs there. The other end takes as many as its hello's
+   `watched_most` says, 64, and drops a frame of more whole, what was
+   named before standing, with one line in its log; an end with more
+   to name names them all, so that the other end drops the frame and
+   tells as it would an end that named nothing, rather than leaving a
+   session unnamed and unread. An id longer than 128 bytes names no
+   session and is left out, the rest of its frame standing, though it
+   counts toward the number. No clock says it again: a link that
+   stands loses no frame, and the next link is told it whole. It goes
+   only to an end whose hello says `watched` and `watched_most`; any
+   other is sent none and tells as it did. A node no program said
+   `shows` to sends none, and a link the other machine dialled names
+   none yet. While a session is so named,
+   the end that tells it sends it with
    its `footer` and reads its `footer` as an end told whole does, so a
    change of that alone goes no sooner than 10 seconds after the session
    last went. That holds only for a session that goes whole to that
@@ -1376,8 +1388,11 @@ The lines are:
    sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's, each group read
    by the rule a message's group is matched by, in 3 above) or names
-   one of its addresses or its id as its `orchestratedBy` or
-   `stewardedBy`.
+   one of its addresses or its id as its `stewardedBy`. A cell a
+   session names as its `orchestratedBy` is told whole for that to
+   no worker: only a session started on a harness from before it
+   stopped writing that word says it, and the cell it names is told
+   as any other.
    Every other goes as a stub of who it is, keeping only `session`,
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
@@ -1488,7 +1503,7 @@ The lines are:
    make this one (a machine this one made is a worker by its way
    in): whole only a session that one of the other's own works
    with, as above, or that names one of them, by its id or an
-   address, as its `orchestratedBy` or `stewardedBy`, or that this
+   address, as its `stewardedBy`, or that this
    node's book says one of them started; and every other as a
    stub, with no `fence` of either. Of each session it is told
    of, whole or as a stub, it is told what a worker machine's node acts
@@ -6747,8 +6762,15 @@ Three seams shape a link:
   last session of them, in one line by the clock once that time is
   up, at a keep or ahead of the next such line, or as the link
   ends. It says so too of the presences its store refuses as not
-  the other end's to say, each said once a session as well. One of
-  a machine the node's own link says the sessions
+  the other end's to say, each said once a session as well. Where
+  a link runs beside a node, a line of a session the node holds or
+  held, whole or a count, is said only where no other link of that
+  node said one in the ten minutes before: one that comes sooner
+  is counted, and the next such line said ends with how many were
+  kept from the log so, what they counted in all and the machine
+  whose link the first was; a line of a presence refused is said
+  whatever the node's other links said. One
+  of a machine the node's own link says the sessions
   of is dropped with nothing said: a worker machine tells of each
   machine it links until it hears which the node reaches, as at each
   opening of its link. The

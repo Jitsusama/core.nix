@@ -158,6 +158,7 @@
     ./modules/gcp-provider/provider.sh
     ./modules/gcp-provider/keep.sh
     ./modules/gcp-provider/list.sh
+    ./modules/gcp-provider/api.sh
     ./modules/gcp-provider/package.nix
   ];
 

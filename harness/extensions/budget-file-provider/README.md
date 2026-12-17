@@ -1,7 +1,7 @@
 # Budget File Provider
 
-Says what a quest's budget means from a file you keep. A quest names
-the budget its model calls draw on with `quest budget` (see the
+Says what a hypha's budget means from a file you keep. A hypha names
+the budget its model calls draw on with `hypha budget` (see the
 quest-workflow README); a provider says what that name means. This
 one reads `~/.config/pi/agentic-harness.pi/budgets/`, or the same
 path under `XDG_CONFIG_HOME`:

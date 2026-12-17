@@ -196,10 +196,13 @@ fn a_harness_head_whose_weighing_leant_is_weighed_again_and_told_what_went_unjud
 
 // Council 000050, F5 and F24: a stop said to be countable is kept
 // where it can be counted, whatever the ask then answers, as a move
-// that met the harness's gate is.
+// that met the harness's gate is. Council 000064, F1 and F11: with
+// what stopped the yes, which here is the fourth file main moved
+// and so none of those the line names.
 #[test]
 fn a_move_that_stopped_a_yes_is_kept_under_a_word_for_how_whatever_the_answer() {
-    let case = moved("apart-kept-stop", &[], &["flake.nix", "e"], &["c"]);
+    let on_main = ["b", "d", "e", "flake.nix"];
+    let case = moved("apart-kept-stop", &[], &on_main, &["c"]);
     let stopped = kept(&case, ExitCode::FAILURE);
     leant("the counts");
     let leaning = kept(&case, ExitCode::SUCCESS);
@@ -207,8 +210,13 @@ fn a_move_that_stopped_a_yes_is_kept_under_a_word_for_how_whatever_the_answer() 
     let (repo, at, is, head) = case;
     let _ = fs::remove_dir_all(&repo);
     let whole = |on: &str| {
-        let moved = "e, flake.nix";
-        json!({"head": head, "main": is, "weighed_at": at, "moved": moved, "on": on})
+        let moved = "b, d, e and 1 more";
+        let mut line =
+            json!({"head": head, "main": is, "weighed_at": at, "moved": moved, "on": on});
+        if on == STOPPED {
+            line["why"] = json!("moved flake.nix, which every check is read from");
+        }
+        line
     };
     let less_its_date = |line: Option<serde_json::Value>| {
         let mut line = line.unwrap_or_default();
@@ -226,30 +234,29 @@ fn a_move_that_stopped_a_yes_is_kept_under_a_word_for_how_whatever_the_answer() 
         ],
         "a move of main that stopped a yes, or one under a weighing whose gate judged \
          nothing, isn't kept as a dated line with its head, both mains, what main \
-         moved and a word for how"
+         moved and a word for how, or a stop by a path doesn't bear the path"
     );
 }
 
-// An ask's last weighing is told to ask again by the next line, so
-// this one says what stopped the yes and no more.
+// The line after this one says the head is weighed again, or, of an
+// ask's last weighing, to ask again, so this one says what stopped
+// the yes and no more (council 000064, F21).
 #[test]
-fn an_asks_last_weighing_is_told_what_stopped_its_yes_and_not_that_it_is_weighed_again() {
+fn a_stopped_head_is_told_what_stopped_its_yes_and_not_that_it_is_weighed_again() {
     let (repo, at, is, head) = moved("apart-stop-last", &[], &["flake.nix"], &["c"]);
-    begun(true);
-    let ending = heard(&Past::of_in(&repo, &head), &at, &is);
+    let heard_at = |last: bool| {
+        begun(last);
+        heard(&Past::of_in(&repo, &head), &at, &is)
+    };
+    let each = [heard_at(false), heard_at(true)];
     begun(false);
     let _ = fs::remove_dir_all(&repo);
+    let told = "origin's main moved from AT to IS while this was weighed and moved flake.nix, \
+                which every check is read from";
     assert_eq!(
-        ending,
-        (
-            None,
-            vec![
-                "origin's main moved from AT to IS while this was weighed and moved \
-                 flake.nix, which every check is read from"
-                    .to_owned()
-            ]
-        ),
-        "an ask's last weighing told a head it is weighed again, though the next line \
-         tells it to ask again, or didn't tell it what stopped its yes"
+        each,
+        [(); 2].map(|()| (None, vec![told.to_owned()])),
+        "a stopped head was told it is weighed again, though the next line says so or \
+         tells it to ask again, or wasn't told what stopped its yes"
     );
 }

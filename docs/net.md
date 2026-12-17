@@ -130,8 +130,12 @@ git looks for, a merge driver its config names `text`, the repository's own
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which read no attributes either
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
-into a writer's tree has no merge of the host's after it, so a tree whose
-own git makes another merge of the two is left to its writer
+into a writer's tree has no merge of the host's after it, so a tree set to
+merge another way is left to its writer and told what sets it so: one of
+the settings the plain merge pins, set otherwise in the tree's git, or a
+file both moved that the tree marks to merge by a driver or by no line. The
+settings and the mark are read, and no merge is made by the tree's own git,
+which would run whatever driver its config names
 (`tools/merge-net/src/ready/brought/way.rs`). A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
@@ -199,8 +203,14 @@ caused: it is kept whatever else stopped the yes too.
 A move that stops a yes any other way is told to the head with what stopped
 it, the first of main's files that did among them, and kept under `stopped`,
 or under `leant` where a gate of the weighing judged nothing
-(`tools/merge-net/src/ready/weighed/apart/lines.rs`). Until 17 December 2026
-such a head heard only that main moved, and no line was kept.
+(`tools/merge-net/src/ready/weighed/apart/lines.rs`). A `stopped` line bears
+a `why` too, what stopped the yes as the head was told it, since `moved`
+names only the first three files main moved: so the stops can be counted by
+their cause. Where git makes no tree of the head and main the head is told
+that, as where the two conflict, and the weighing made again says which it
+was. A main that doesn't come after the one weighed is no move of main's,
+and is said as that ahead of any stop. Until 17 December 2026 such a head
+heard only that main moved, and no line was kept.
 
 Lines kept on or before that day may bear older words. `met-unlisted` stood
 for the three of a list that can't say, written then at any move of main.
@@ -329,11 +339,12 @@ that adds a line to a note, or whose own lines in a page differ from the
 earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).
 
-A head lent a second step takes the lender's `needs` with it: where main
-has moved, of the change's files since the lender's base, only files that
+A head lent a second step takes the lender's `needs` with it: where main's
+moves since the lender's base reach, of the change's files, only files that
 step is lent across, `merge-net needs` at the head answers from what the
 lender's run named as moved, evaluates nothing, says which head lent it and
-keeps that head as `lender` in its line of `needs.jsonl`. The step is lent
+keeps that head as `lender` in its line of `needs.jsonl`; a no that rested
+on that run says and keeps it as any other answer does. The step is lent
 across each page of mycelium's, one the two heads are apart in and one git
 merged with no conflict alike, and across a note that is apart or left out;
 a file main and the change changed apart stands as two files would, as it
@@ -341,12 +352,18 @@ does for the step. The head's change holds no file the lender's doesn't, so
 no VM test moves with it that didn't with the lender's, with one limit: a VM
 test main has added since the lender's base, or turned to read a file of the
 change, is named by no run of the lender's, as it is by no earlier commit's
-run for a head main moved nothing of. Where main moved any other file of the
-change, or code of a crate the change has a file in, `needs` says which file
-and is asked of the head itself, as it is where only a gate was lent. A head
+run for a head main moved nothing of. Where main's moves reach any other
+file of the change, or code of a crate the change has a file in, `needs` is
+asked of the head itself, as it is where only a gate was lent, and says
+which file as it goes on to evaluate, or as `ready`'s own ask of it is
+refused: an ask that answers with neither says nothing of it. A head
 that keeps its own side of the notes is lent the step, and so the `needs`,
-only on its writer's word, asked through `ready` or not: with no
-`MERGE_NET_SOURCES` before `merge-net needs` at such a head, it evaluates.
+only on its writer's word, asked through `ready` or not: the word goes
+before the one command it is given to, `ready`'s own `needs` takes it
+along, and with none before `merge-net needs` at such a head, it evaluates.
+On a machine that builds none of the checks that read a note the word lends
+nothing, so none is asked for there: the head is told to ask where they are
+built.
 
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
@@ -930,8 +947,10 @@ refuses and gives the `nix build` that builds main's. One built before 7
 December 2026, when the hand-over came in, as a machine's image may still
 carry, can't hand anything over: it refuses with that build step, and the
 yes main's own then says is written on the host as the `merge-net/ready`
-status, where `review_offer merge` takes it for two minutes
-(`.pi/merge-gate-yes.json`). A merge-net handed
+status, where `review_offer merge` takes it for the minutes
+`.pi/merge-gate-yes.json` names, an hour, while main moves no path the
+head moves; a yes past them, or one main moved a path under, has the
+merge ask the gate again. A merge-net handed
 the ask that is older too, as where main moved merge-net while the head
 was weighed, hands it on the same way, four times in one ask at the most,
 and the last one handed it refuses and says last to ask again. One built
@@ -1095,9 +1114,8 @@ or the figure's keeper brings main back under.
 
 That fold is the writer's of the head that merged over the figure. The
 line beside such a yes ends by saying so: the fold of what the head
-adds is its writer's to cut, put up as a change after the merge. On 17
-December a head's rise of 28 took main over and its writer folded them
-within the hour, by a line that named a fold and not whose it was.
+adds is its writer's to cut, put up as a change after the merge.
+Without those words the line named a fold and not whose it was.
 
 No second block stands
 over a figure: its keeper
@@ -1522,10 +1540,16 @@ the run before it in its place. A start past the log's end is another
 log's, and that log is read from its last line that says nix builds
 the check, as one with no start kept is.
 
-A head held for a count's name alone is said so in the net's log as
-its round ends, with how a count is named. `ready` reads the same log
-as a count over, so without the line a head it merged is held by the
-net with no word of why the two differ.
+A head whose check is read so for a count's name alone is said in the
+net's log as its round ends, with how a count is named and the log
+the name is in, never the name. `ready` reads the same log as a count
+over, so without the line a head it merged is held by the net with no
+word of why the two differ.
+
+`ready` goes on saying yes over such a count: the names are
+code-health's own, and a case there holds each to that make, so a
+measure named any other way fails its change before a figure is held
+for it.
 
 The merge its search finds is told once: a finding of the kind
 `held-count-over` for its pull, naming each count over, its figure and
@@ -1600,9 +1624,10 @@ The line that main stood over before a round's merges is said before
 its mark is kept too. Main's merges since the one told are asked of
 git before the turn to write `over.json` is taken: git has no limit
 of time there, and each end of the check's second run waits for that
-turn. And where the merges that raised a count aren't kept in
-`over.json` as the net keeps them, they are written anew: a telling
-over such a file ended the thread that settles a search.
+turn. And where the merges told for a count, or those that raised
+one, aren't kept in `over.json` as the net keeps them, that part is
+written anew, which is said: a telling over such a file ended the
+thread that settles a search.
 
 A head that passed but for such a count is never said to have passed,
 or to be green, bare. The round's line and the green's each end in the
@@ -1624,6 +1649,16 @@ search ran over, and for each head kept after them that carried the
 count on from one of them, whose round ended before the search did.
 Named for the search's heads alone, such a head laid the whole count
 on the merge that crossed, and so did every head after it.
+
+A merge that took a count over its figure again, behind one that
+folded it under while the check went on failing for another count,
+is told as one that crossed. The count is then from that merge at
+the heads its search ran over and at each head kept after them in the
+same stretch, whichever merge they carried, with none of the merges
+that raised it before the fold. Left as carried, the lines of those
+heads named the merge that crossed before the fold and said no word
+of the one told. A merge blamed with no count of its own is told of
+each count and changes no merge a head already names.
 
 A look's search and a round's search for the same check don't both
 run: the one handed second is dropped. So a telling keeps main's
@@ -1652,20 +1687,22 @@ written anew.
 Known, and left as they are. A head newer than the head a look's
 search ran for, whose own search was dropped behind that one, says
 that no search named its merge there, though one was told, and so
-does each head that carries the count from it. A rise is read against
-the count at the search's base alone, so a base whose log is gone and
-whose count was never kept is searched for no rise. No merge is held
-for the size of what it added: the net holds no figure for a rise too
-large to have fitted, so a merge `ready` never weighed is named and
-told, not held. A log read with no start kept for its run, as one
-written before this was kept, is still read from its last line that
-says nix builds the check.
+does each head that carries the count from it. What a search looks
+for a rise past is read at its base alone, so a base whose log is
+gone and whose count was never kept is searched for no rise. No merge
+is held for the size of what it added: the net holds no figure for a
+rise too large to have fitted, so a merge `ready` never weighed is
+named and told, not held. A log read with no start kept for its run,
+as one written before this was kept, is still read from its last line
+that says nix builds the check.
 Where two merges under one search's head each raised the same count,
 a head whose round ended after both were told names only the later
 as having raised it; each has its finding and its keeper's line.
 Where the check passed at the merge before the one told, as after a
 fold that took main under its figure, the merge is told a rise from
-what the search's base counted, though it took the count over anew.
+what the search's base counted, though it took the count over anew;
+and where it took the count no higher than that base counted, it is
+told nothing, since the head then fails as the base did.
 
 ## Flaky Tests and Quarantine
 

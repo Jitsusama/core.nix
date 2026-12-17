@@ -140,6 +140,7 @@
   rests-on-battery = ./modules/rests-on-battery/home.nix;
   rhythm = ./modules/rhythm/home.nix;
   ripgrep = ./modules/ripgrep/home.nix;
+  rtk = ./modules/rtk/home.nix;
   sccache = ./modules/sccache/home.nix;
   screen-text = ./modules/screen-text/home.nix;
   secret-asks = moduleFrom ./modules/secret-asks/home.nix { inherit (self.homeModules) quickshell; };
@@ -170,6 +171,7 @@
   tree = ./modules/tree/home.nix;
   tree-sitter = ./modules/tree-sitter/home.nix;
   trial = ./modules/trial/home.nix;
+  try-lines = ./modules/try-lines/home.nix;
   tuple = moduleFrom ./modules/tuple/home.nix {
     inherit (self.homeModules) niri people quickshell;
   };

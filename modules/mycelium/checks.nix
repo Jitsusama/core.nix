@@ -18446,8 +18446,10 @@ onLinux {
         "frame Unentries"
         # A linked end naming the sessions of this machine that a viewer
         # on its own machine shows now, by their ids: whole each time,
-        # eight at most. Read in mycelium/ as the change that brings it
-        # in holds it, whole: src/link/presence/told/watched.rs
+        # sixty-four at most, the number this end's hello says
+        # (`WATCHED_MOST`, once eight). Read in mycelium/ as the change
+        # that brings it in holds it, whole:
+        # src/link/presence/told/watched.rs
         # (`hear_watched` and its two bounds), `Cuts::of` and
         # `Cuts::watches` of src/link/presence/told/interest.rs,
         # `Pacing::read` and `Pacing::watches` of src/link/paced.rs, the
@@ -18477,14 +18479,19 @@ onLinux {
         # did, named or not. A frame has no pace of its own: an end that
         # turns its names over is sent each session it is told whole
         # that says a `footer`, its step with it, as often as it names
-        # it or names it no more. A frame of more than eight is dropped
+        # it or names it no more. A frame of more than sixty-four is dropped
         # whole, what was named before standing, and the log says so
         # once a link, saying no name; a name past 128 bytes is left
-        # out, and counts toward the eight. So a pinned key that is told
+        # out, and counts toward the number. So a pinned key that is told
         # a session whole can also be told its status line as written,
-        # of eight sessions at one time at most, and the rest of a
+        # of sixty-four sessions at one time at most, and the rest of a
         # session that says such a line sooner: of each one it is told
-        # whole, in turn.
+        # whole, in turn. An end says the frame itself now, of what
+        # programs on its node's socket say they show
+        # (src/link/presence/told/shown.rs, read whole): the ids of the
+        # other machine's sessions alone, as that machine said them
+        # over the same link, so a frame tells its reader no name it
+        # didn't say.
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"

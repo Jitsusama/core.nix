@@ -76,6 +76,9 @@ pub enum What {
     /// lines it asks of each and how long it waits. The daemon that
     /// answers it reads and bounds it; this interface only hands it on.
     Recall(Value),
+    /// The sessions the viewers this client draws for show now, in
+    /// place of all its connection said before.
+    Shows(super::shows::Shown),
 }
 
 /// Why an ask can't be answered, by the interface's codes.
@@ -217,6 +220,11 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
             why: value.get("why").and_then(Value::as_str).map(str::to_owned),
         },
         "recall" => What::Recall(value.clone()),
+        "shows" => {
+            let keys = value.get("keys").and_then(Value::as_array);
+            let unnamed = || refused(Refusal::NotAnAsk("a shows names no `keys`".to_owned()));
+            What::Shows(super::shows::Shown::read(keys.ok_or_else(unnamed)?))
+        }
         other => return Err(refused(Refusal::UnknownAsk(other.to_owned()))),
     };
     Ok(Ask { id, what })

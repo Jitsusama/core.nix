@@ -107,10 +107,12 @@ pub enum Met {
 }
 
 /// How a head met by a list that can't say is sent to look for a
-/// mend of it before it makes one.
+/// mend of it before it makes one. The command is given a limit:
+/// unasked it names thirty heads, and on a night of more the open
+/// mend is past them, so each head so met would put up its own.
 const LOOK: &str = "Look first for an open head that moves that list and keeps each judge \
-                    (gh pr list --state open --json number,files names each open head's \
-                    files), and put one up only where there is none";
+                    (gh pr list --state open --limit 1000 --json number,files names each \
+                    open head's files), and put one up only where there is none";
 
 impl Met {
     /// The word a line of `through.jsonl` keeps for it.
@@ -433,6 +435,7 @@ mod tests {
         let list = "harness/scripts/judged-by-main.txt";
         let (within, astray) = ("harness/gone.txt", "gone.txt");
         let (alike, masked) = ("harnessed/gone.txt", "harness/gone.txt\ngone.txt");
+        let stepped = "harness/../gone.txt";
         let holding = |line: &str| Some(format!("harness/scripts/*.sh\n{line}\n"));
         let stale = |line: &str| Some(Unlisted::Stale(line.to_owned()));
         let (inside, page) = ("harness/c.ts", "page.md");
@@ -449,6 +452,9 @@ mod tests {
             ("met-astray", holding(astray), page, stale(astray)),
             ("met-astray-alike", holding(alike), page, stale(alike)),
             ("met-astray-masked", holding(masked), page, stale(astray)),
+            // Councils 000061, F15, and 000064, F8: a line that opens
+            // on the folder and steps up out of it may name any file.
+            ("met-astray-stepped", holding(stepped), page, stale(stepped)),
             ("met-unkept-page", None, page, None),
             ("met-pathless-page", Some("# none\n".to_owned()), page, None),
             ("met-stale-page", holding(within), page, None),
@@ -491,14 +497,6 @@ mod tests {
                  judge among"
             );
         }
-        // Council 000061, F15: a line that opens on the folder and
-        // steps up out of it may name any file of the tree.
-        let stepped = Unlisted::Stale("harness/../gone.txt".to_owned());
-        assert!(
-            stepped.may_hide(&[page.to_owned()]),
-            "a stale line that steps up out of the harness's folder was read as one \
-             under it, so a judge it may name moves unread past a page's move"
-        );
     }
 
     #[test]
@@ -588,9 +586,9 @@ mod tests {
         let mend = "until a head that mends that list lands on origin's main: each line of \
                     it is to name a file the gate judges by, and a line goes only where \
                     the gate judges by its file no more. Look first for an open head that \
-                    moves that list and keeps each judge (gh pr list --state open --json \
-                    number,files names each open head's files), and put one up only where \
-                    there is none";
+                    moves that list and keeps each judge (gh pr list --state open --limit \
+                    1000 --json number,files names each open head's files), and put one up \
+                    only where there is none";
         let under = format!("Each move of main under harness/ meets a harness head {mend}");
         let every = format!("move of main meets a harness head {mend}");
         assert_eq!(
