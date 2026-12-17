@@ -187,6 +187,13 @@ when (`scratchLate`), and on a room says the same home. It is a
 program of its own because a laying reads and writes on its caller's
 thread, and under a host a pi's thread is every conversation's.
 
+The same lays an archive its arrival never looked at. A harness from
+before a scratch was laid starts its session with the archive lying
+beside its done file, and writes a record that says it came whole
+and nothing of a scratch. A newer pi taking that session up awaits
+the archive by that record, where the done file beside it names one
+for this session, and lays it at the run that begins.
+
 The session is told from that record, in a message of its own
 (`carry-scratch-laid-late`), by the first run to begin once the
 laying has ended, and once for each time the record names: a pi that

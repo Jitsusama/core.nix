@@ -49,6 +49,17 @@
  * them: `pi-carry lays --session ID` by hand reads any archive the
  * record says wasn't laid, and what is laid already stays.
  *
+ * An arrival that never looked for the archive is taken the same
+ * way. Machines hold different harnesses for days, and one from
+ * before a scratch was laid starts its session with the archive
+ * lying beside its done file and a record that says it came whole
+ * and nothing of a scratch (17 December: the sessions emptied off
+ * one room onto another each unpacked theirs by hand). So a record
+ * that says nothing of a scratch, beside a done file that names
+ * this session's archive, awaits it as one that says it wasn't
+ * there. A file a hand unpacked since stays where it is newer, as
+ * any file standing in the scratch does (scratch-laid.ts).
+ *
  * What it doesn't do: look while the session takes no run, so an
  * idle session's archive lies unlaid until its next; lay for a
  * session whose pi runs a harness from before this, or on a machine
@@ -162,6 +173,7 @@ function lacksArchive(
  * The archive the arrival `newest` of `session` still waits on, by
  * its record and the done file beside it, or nothing: where it
  * didn't come whole, its record holds no lines to write anew, it
+ * says of a scratch that it
  * lacked no archive, or lacked it for another reason unless `any`,
  * or its done file no longer names the archive for this session and
  * the hypha its record lies under.
@@ -177,7 +189,14 @@ function awaitedBy(
 	// A record with no lines can't be written anew (arrival-record.ts),
 	// so a laying for it would be asked again by every pi.
 	if (record.whole !== true || !Array.isArray(record.said)) return undefined;
-	if (!lacksArchive(record.scratch, name, any)) return undefined;
+	// One that says nothing of a scratch is a harness's from before any
+	// was laid: its archive was never looked at, so it is lacked too.
+	if (
+		record.scratch !== undefined &&
+		!lacksArchive(record.scratch, name, any)
+	) {
+		return undefined;
+	}
 	const dir = handoverOf(workspaces, under, from);
 	const handover = readHandover(doneFileOf(dir, session));
 	if (handover?.session !== session || handover.quest !== under) {

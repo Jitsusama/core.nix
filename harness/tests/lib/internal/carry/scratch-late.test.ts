@@ -364,7 +364,8 @@ describe("one asking to lay a session's late archive", () => {
 describe("an arrival's record, read for an archive still to land", () => {
 	it.each([
 		["didn't come whole", { whole: false }],
-		["names no scratch", { scratch: undefined }],
+		// One that says nothing of a scratch is awaited: scratch-late-older.
+		["says its scratch in no shape a record takes", { scratch: "none" }],
 		[
 			"laid its scratch, whatever it says stayed",
 			{ scratch: { ...unlaidFor("the archive isn't here"), laid: true } },
