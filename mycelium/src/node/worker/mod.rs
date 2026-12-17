@@ -660,8 +660,7 @@ impl<S: Store> Present<'_, S> {
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
         let hold = self.hold().unwrap_or_else(|| holding.session.clone());
-        let now = jiff::Timestamp::now().as_second();
-        let takes = |kind| self.holdings.lock().unlike_said.takes(&hold, kind, now);
+        let takes = |kind| self.holdings.lock().unlike_said.takes_now(&hold, kind);
         unlike::said(self.shared, saying, holding.first.as_deref(), takes)
     }
 }
