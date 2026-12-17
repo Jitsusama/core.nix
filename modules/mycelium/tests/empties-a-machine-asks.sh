@@ -87,6 +87,24 @@ passed_over "what stands that is no list" \
 	'{"presence":{"wanting":{"kind":"question","forPerson":true}}}'
 passed_over "what stands that holds no object" \
 	"what it has standing to the person can't be read" '{"presence":{"wanting":["question"]}}'
+# A session may say what it asks the person as the one thing it wants
+# (`wants`), in its presence or in its record, and list nothing under
+# `wanting`, or only what is the person's to answer no way: it is
+# kept all the same, by its kind, as something where the kind is
+# another, and as unread where it is no object.
+sensed='"wanting":[{"kind":"sense","forPerson":null}]'
+passed_over "an approval said as the one it wants" \
+	"it has an approval standing to the person, $lays_not" \
+	'{"presence":{"wants":{"kind":"approval","id":"approval@2026-01-02T03:04:05.000Z"}}}'
+passed_over "a question it wants, beside what it senses" \
+	"it has a question standing to the person, $lays_not" \
+	"{\"presence\":{$sensed,\"wants\":{\"kind\":\"question\"}}}"
+passed_over "a block its record says it wants" \
+	"it has a block standing to the person, $lays_not" '{"wants":{"kind":"blocked"}}'
+passed_over "one it wants of another kind" \
+	"it has something standing to the person, $lays_not" '{"presence":{"wants":{"kind":"look"}}}'
+passed_over "one it wants that is no object" \
+	"what it has standing to the person can't be read" '{"presence":{"wants":"approval"}}'
 fresh
 asking=$(session skiff kestrel Q-ONE \
 	'{"presence":{"wanting":[{"kind":"question","forPerson":true}]}}')
