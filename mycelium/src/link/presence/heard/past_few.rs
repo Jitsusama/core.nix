@@ -11,7 +11,11 @@
 //! the first said after it is up. The count is said by the clock
 //! once that time is up ([`PastFew::owed`]), which a link asks at
 //! each keep and before the next such line, or as the link ends
-//! ([`PastFew::left`]), so none goes uncounted.
+//! ([`PastFew::left`]), so none goes uncounted. A few a link is
+//! still many where every link of a node hears some, so each line
+//! this lets through of a word let go as of a session the node
+//! holds is said with the other links of its node
+//! ([`crate::link::said_together`]).
 
 use crate::link::id_said;
 use std::time::Duration;

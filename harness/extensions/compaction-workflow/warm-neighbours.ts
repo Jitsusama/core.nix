@@ -54,13 +54,11 @@ import type {
 import { budgetDrawnOn } from "../../lib/budget/record.ts";
 import { hosted } from "../../lib/core/session/index.ts";
 import {
-	cacheLifetimeOf,
-	LONG_CACHE_LIFETIME_MS,
+	hourWarm,
 	MAX_IDLE_WARMS,
+	nextWarm,
 	prefixMissed,
 	replayable,
-	warmDeadline,
-	warmingDelayMs,
 	warmingPayload,
 } from "../../lib/internal/cache/cache-warming.ts";
 import { callIsOn } from "../../lib/internal/cache/calls.ts";
@@ -157,8 +155,7 @@ async function claimed(file: string): Promise<boolean> {
  */
 export async function warmNeighbours(look: NeighbourLook): Promise<number> {
 	const now = look.now ?? Date.now;
-	const delayMs = warmingDelayMs(LONG_CACHE_LIFETIME_MS);
-	if (delayMs === undefined || !(await look.enabled())) return 0;
+	if (!(await look.enabled())) return 0;
 	let names: string[];
 	try {
 		names = await readdir(look.carries);
@@ -181,9 +178,9 @@ export async function warmNeighbours(look: NeighbourLook): Promise<number> {
 		const file = join(look.carries, name);
 		const at = await writtenAt(file);
 		if (at === undefined) continue;
-		const dueAt = at + delayMs;
-		if (now() < dueAt) continue;
-		if (now() > warmDeadline(dueAt, LONG_CACHE_LIFETIME_MS)) continue;
+		// A carry a neighbour may warm bears the time its entry was refreshed.
+		const warm = hourWarm(at);
+		if (!warm || now() < warm.dueAt || now() > warm.deadline) continue;
 		const session = name.slice(0, -CARRY_SUFFIX.length);
 		if (!look.parked(session)) continue;
 		// A warm sends a whole conversation up the line a call needs.
@@ -218,12 +215,7 @@ async function warmOne(
 	// One a host warms on, one of another budget, one with its warms
 	// done or with no hour's cache: not this session's, and its claim
 	// stays so nobody of this budget reads it again.
-	if (
-		!carry ||
-		carry.drawsOn !== look.drawsOn ||
-		carry.warms >= MAX_IDLE_WARMS ||
-		cacheLifetimeOf(carry.payload) !== LONG_CACHE_LIFETIME_MS
-	)
+	if (!carry || carry.drawsOn !== look.drawsOn || !nextWarm(carry, now()))
 		return false;
 	const sentAt = now();
 	const reply = await look.send(carry);

@@ -74,7 +74,8 @@ const BEFORE: &str = "1796497200.000300";
 /// replies, whose history Slack fails to give; a channel, `C4`, with
 /// one message unread that mentions the person signed in, said
 /// `mention_at`; a group's direct message it lists, `G1`, and one it
-/// doesn't, `C7`, lettered as a channel is; two channels it lists
+/// doesn't, `C7`, lettered as a channel is, with a thread of two
+/// replies; two channels it lists
 /// nowhere, `C3`, whose newest message says the same words, and `C9`,
 /// whose history it refuses; a conversation it lists nowhere and says
 /// the sort of nowhere, `C6`; and one it can't find, `C8`. Every
@@ -148,6 +149,13 @@ fn plant(line: &str, mention_at: &str) -> String {
             r#"{"ok": true, "messages": [{"ts": "1796490000.000100", "user": "U7","#,
             r#""text": "wombat lantern", "reply_count": 4,"#,
             r#""latest_reply": "1796497900.000700", "reply_users": ["U7"]}]}"#
+        )
+        .into()
+    } else if line.contains("conversations.replies?channel=C7") {
+        concat!(
+            r#"{"ok": true, "messages": [{"ts": "1796497200.000200", "user": "U7","#,
+            r#""text": "quokka zeppelin", "reply_count": 2,"#,
+            r#""latest_reply": "1796497800.000500", "reply_users": ["U7"]}]}"#
         )
         .into()
     } else if line.contains("conversations.history?channel=C9") {
@@ -586,7 +594,7 @@ fn what_cells_sense_of_slack_is_read_and_handed_on_as_stamps_counts_and_ids() {
     // A channel Slack won't read with the sign-in is asked of it; a
     // direct message and a unit of another workspace are asked of
     // nobody, though Slack would answer for either.
-    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND);
+    let heard = read_as_slack_says(&sensing, &stand_in, &handed, ROUND, false);
     assert!(
         times(&heard, "conversations.history?channel=C9&limit=1 ") > 0,
         "a channel of this workspace is asked of Slack, which refuses it: {heard:?}"

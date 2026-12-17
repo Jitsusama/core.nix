@@ -2,7 +2,7 @@
 
 The code of [agentic-harness.core][core], folded into the harness at
 core's commit `9c5764b` (version 0.16.3), so that one package holds
-the harness and a change to a quest verb is one change in one
+the harness and a change to a hypha verb is one change in one
 repository. Joel, 2026-10-25: "i would be glad to get rid of the ass
 claude code repo and the need for a core".
 
@@ -21,7 +21,7 @@ completion and internal/process-global have gone from here.
 
 What comes next, by the fold's plan (PLAN-20261025-QR647O):
 
-- the quest modules with a second copy lose one of the two;
+- the hypha modules with a second copy lose one of the two;
 - a module that belongs beside the harness's own moves there, and
   this folder empties.
 
@@ -55,7 +55,7 @@ What comes next, by the fold's plan (PLAN-20261025-QR647O):
   SQLite, and the ledger of the main loop's own turns.
 - `process/`: asking the machine about a process, and whether it
   is still the one that was meant.
-- `quest/`: the parts of the quest workflow core kept, such as the
+- `quest/`: the parts of the hypha workflow core kept, such as the
   stage machine and the verbs; its README says how they sit beside
   `lib/quest`.
 - `remote/`: naming a git remote to a person, without its

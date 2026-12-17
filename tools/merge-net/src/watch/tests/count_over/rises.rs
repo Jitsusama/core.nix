@@ -3,6 +3,7 @@
 //! the net says that main stood over before a round's merges.
 
 use super::later::passed_at_ccc;
+use super::onward::{counts_told, green_at};
 use super::*;
 
 /// A round at `head`, the last of `merges`, on a main that fails the
@@ -126,6 +127,72 @@ fn a_merge_told_of_a_rise_late_is_named_for_the_heads_whose_rounds_ended_meanwhi
         "a head whose round ended after the head a search ran for, and before the search \
          told the merge that raised a count, lays the whole count on the merge that \
          crossed, or a head after it does"
+    );
+    assert_eq!(
+        green("ccc"),
+        format!("ccc is green{}", over_by(8)),
+        "a head before the merge that raised a count names that merge as raising what \
+         it counted"
+    );
+}
+
+#[test]
+fn a_count_taken_over_again_behind_a_fold_is_from_the_merge_told_at_its_heads() {
+    let state = state("over-crossed-again-late");
+    // Main stood over in both counts from `bb`. `dddd` folded the
+    // repeated lines under their figure, where the check went on
+    // failing for the other count, and `eeeee` took them over again.
+    for (commit, repeated) in [("bb", 38423), ("ccc", 38423), ("dddd", 38411)] {
+        failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
+    }
+    for commit in ["eeeee", "ffffff"] {
+        failed_saying(&state, commit, &run_counting(38431, 51420, 77));
+    }
+    let first = (
+        over::stood(&state, ("s", "ccc"), CHECK),
+        tell_bb(&state, false),
+    );
+    // The round at `eeeee` ended before its search did, so the head
+    // carried the merge `ccc` named for the count.
+    let carried = over::stood(&state, ("ccc", "eeeee"), CHECK);
+    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
+    let found = Bad {
+        commit: "eeeee".into(),
+        pr: Some(5),
+        ..search_found_bb()
+    };
+    let told = over::told(&world, &state, &found, ("ccc", "eeeee"));
+    let after = over::stood(&state, ("eeeee", "ffffff"), CHECK);
+    let crossed = json!([{ "name": "duplicated-lines", "count": 38431, "figure": FIGURE }]);
+    assert_eq!(
+        (first, carried, told, after, counts_told(&state, "eeeee")),
+        ((true, Ok(true)), true, Ok(true), true, Some(crossed)),
+        "a merge that took a count over its figure again, behind one that folded it \
+         under, wasn't told as one that crossed: {}",
+        said(&state)
+    );
+    let line = |head: &str, by: u64, from: &str| {
+        format!(
+            "{head} is green; duplicated-lines is over its figure {FIGURE} by {by}, from \
+             {from}, and vm-test-lines is over its figure {VM_FIGURE} by 6, from bb (#2): \
+             each figure's keeper is told and nothing is held"
+        )
+    };
+    let before = format!(
+        "ccc is green; duplicated-lines is over its figure {FIGURE} by 8 and vm-test-lines \
+         is over its figure {VM_FIGURE} by 6, from bb (#2): each figure's keeper is told \
+         and nothing is held"
+    );
+    assert_eq!(
+        ["ccc", "eeeee", "ffffff"].map(|head| green_at(&state, head)),
+        [
+            before,
+            line("eeeee", 16, "eeeee (#5)"),
+            line("ffffff", 16, "eeeee (#5)"),
+        ],
+        "a head whose round ended before the search told the merge that took a count \
+         over again, or a head after it, names the merge that crossed before the fold; \
+         or a head before the fold names the one after it"
     );
 }
 

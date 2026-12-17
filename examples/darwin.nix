@@ -58,6 +58,7 @@ nix-darwin.lib.darwinSystem {
             core.homeModules.git-upkeep
             core.homeModules.health
             core.homeModules.nix-offload
+            core.homeModules.rtk
           ];
 
           # The root whose repositories git's clean-up would be run in, as

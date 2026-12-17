@@ -9,7 +9,7 @@ pi runs fullscreen, which turns mouse reporting on, so the terminal
 hands pi every click. pi opens a click only when the cell holds an
 OSC 8 link, and it draws one only for a markdown link, and only when
 it believes the terminal shows hyperlinks. A URL in a code span or a
-tool's output, a path, a pull request or a quest id opened nothing.
+tool's output, a path, a pull request or a hypha id opened nothing.
 Joel, 4 November 2026: "clicking on links in pi does not work at all".
 
 ## What It Opens
@@ -20,8 +20,8 @@ Joel, 4 November 2026: "clicking on links in pi does not work at all".
 | an absolute or `~/` path that exists  | the file, as `file://`, a `:line` dropped       |
 | `owner/repo#N`                        | its issue or pull request on GitHub             |
 | a bare `#N`                           | the same, in the session's GitHub repo only     |
-| a quest id (`QEST-...`)               | the quest's README                              |
-| a document id (`PLAN-`, `RSCH-`, ...) | the document's file under its quest             |
+| a hypha id (`QEST-...`)               | the hypha's README                              |
+| a document id (`PLAN-`, `RSCH-`, ...) | the document's file under its hypha             |
 
 The kitty pi is shown in opens it, pi's own links included, so the
 app it opens comes forward rather than behind pi (Joel, 4 November
