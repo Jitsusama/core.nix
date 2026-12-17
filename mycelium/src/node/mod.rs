@@ -233,6 +233,8 @@ use start_refused::{
 };
 mod starts;
 mod starts_of;
+mod stopping;
+use stopping::Stops;
 mod stops;
 mod stops_starts;
 mod stuck;
@@ -5543,16 +5545,6 @@ struct Kept {
     judged: mpsc::UnboundedReceiver<bool>,
 }
 
-/// Sets its flag as it drops: held by the node's loop, so the flag says
-/// the node has stopped however it ends.
-struct Stops(Arc<std::sync::atomic::AtomicBool>);
-
-impl Drop for Stops {
-    fn drop(&mut self) {
-        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
 /// The person's carry of a room's seat to a room beside it, which the
 /// room's node carries on itself ([`Shared::carries_beside`]).
 struct CarriedBeside {
@@ -6689,7 +6681,7 @@ struct Shared<S> {
     carry_starts: Option<Arc<CarryStarts>>,
     /// Set once the node stops, so what it carries on in the background
     /// waits no longer.
-    stopped: Arc<std::sync::atomic::AtomicBool>,
+    stopped: Arc<stopping::Stopped>,
     /// Where it keeps each carry an orchestrator ordered.
     carries: PathBuf,
     /// What lets go of the trees a carry ordered from here left, once it
