@@ -12,7 +12,9 @@
 //! 0 it leaves `merged-HEAD8.log` in its `out`, three lines: `head
 //! SHA main SHA merged TREE`, `rules ID` and `rc=0`, the tree being
 //! the folder's in what git made and the id the one git gives the
-//! copy of the rules that ran.
+//! copy of the rules that ran. A run that ran tests over that folder
+//! says so in a line before the last, `tests N rc=0`, N being the
+//! test files that ended 0 there, one or more.
 //!
 //! The file is read from the folder `HARNESS_MERGED_OUT` names, apart
 //! from the pass's, since such a run empties its `out` as it starts.
@@ -33,7 +35,10 @@
 //! is a path main's second list gives to the tests that reach it
 //! (`by_tests.rs`), which the run runs over what git made once the
 //! rules have passed there, leaving its file only where they passed
-//! too.
+//! too. The file's count of them is asked wherever such a path is
+//! among what both moved, and a file that counts tests where none is
+//! lets no head by: a main's run that ran no test leaves three lines
+//! whatever its list names, so the list alone weighs nothing.
 //!
 //! It stands beside the head's own pass and never in its place: that
 //! is read from `HARNESS_GATE_OUT` as ever, over a base main holds.
@@ -105,6 +110,9 @@ pub(super) struct Weighed<'a> {
     main: &'a str,
     made: &'a str,
     rules: &'a str,
+    /// How many test files it says ended 0 over that folder, where it
+    /// says so.
+    tests: Option<usize>,
 }
 
 /// Whether `name` is an object's whole name, as git writes one.
@@ -112,12 +120,26 @@ fn whole(name: &str) -> bool {
     name.len() == 40 && name.bytes().all(|letter| letter.is_ascii_hexdigit())
 }
 
+/// How many test files `line`, the third of four in a merged run's
+/// file, says ended 0: a count as a person writes one, of one or
+/// more.
+fn counted(line: &str) -> Option<usize> {
+    let count = line.strip_prefix("tests ")?.strip_suffix(" rc=0")?;
+    let plain = !count.starts_with('0') && count.bytes().all(|digit| digit.is_ascii_digit());
+    count.parse().ok().filter(|_| plain)
+}
+
 /// What `text`, a merged run's file, names, where it reads as such a
 /// run writes it at an end of 0: its three lines and no more, each
-/// name an object's whole one.
+/// name an object's whole one, or four where the third counts the
+/// test files that ended 0.
 pub(super) fn read(text: &str) -> Option<Weighed<'_>> {
     let mut lines = text.lines();
-    let (first, second, last) = (lines.next()?, lines.next()?, lines.next()?);
+    let (first, second, third) = (lines.next()?, lines.next()?, lines.next()?);
+    let (tests, last) = match lines.next() {
+        None => (None, third),
+        Some(last) => (Some(counted(third)?), last),
+    };
     let rules = second.strip_prefix("rules ")?;
     let words: Vec<&str> = first.split(' ').collect();
     let &["head", head, "main", main, "merged", made] = words.as_slice() else {
@@ -129,7 +151,31 @@ pub(super) fn read(text: &str) -> Option<Weighed<'_>> {
         main,
         made,
         rules,
+        tests,
     })
+}
+
+/// Why a run's file that says `tests` test files ended 0 lets no head
+/// by where both moved `theirs`, the paths main's list gives to the
+/// tests that reach them: it counts none and a path is theirs, or it
+/// counts some and none is. `file` is the file's name.
+fn miscounted(file: &str, tests: Option<usize>, theirs: &HashSet<String>) -> Option<String> {
+    let list = by_tests::LIST;
+    match (tests, theirs.iter().min()) {
+        (None, Some(such)) => Some(format!(
+            "its {file} says of no test that it ended 0, and both moved {} path(s) main's \
+             {list} gives to the tests that reach them, such as {}: lay the run again on a \
+             main whose run leaves the line `tests N rc=0`",
+            theirs.len(),
+            super::super::plainly(such)
+        )),
+        (Some(count), None) => Some(format!(
+            "its {file} says {count} test file(s) ended 0, and both moved no path main's \
+             {list} gives to the tests that reach it, so no run of main's leaves that line: \
+             lay the run again"
+        )),
+        (None, None) | (Some(_), Some(_)) => None,
+    }
 }
 
 /// The id git gives `main`'s copy of the file at `path`, from the top
@@ -461,10 +507,14 @@ pub fn lets(
     let weighed = read(&text).ok_or_else(|| {
         not(format!(
             "its {file} isn't the three lines a run that ended 0 leaves, `head SHA main SHA \
-             merged TREE`, `rules ID` and `rc=0`"
+             merged TREE`, `rules ID` and `rc=0`, nor the four of one that ran tests, \
+             `tests N rc=0` before the last"
         ))
     })?;
     let past = stands(repo, (commit, main), (&rules, &made), &weighed).map_err(not)?;
+    if let Some(why) = miscounted(&file, weighed.tests, &both.by_tests) {
+        return Err(not(why));
+    }
     let (over, after) = past.map_or_else(
         || ("the two".to_owned(), String::new()),
         |moved| {
@@ -478,14 +528,15 @@ pub fn lets(
         },
     );
     let too = moved_too(both.by_rules, both.by_tests.len());
-    let (ran, through) = if both.by_tests.is_empty() {
-        ("", "a file")
-    } else {
-        (
-            " and that the run ran each test that reaches a path so given,",
-            "a file of the source",
-        )
-    };
+    let (ran, through) = weighed.tests.map_or_else(
+        || (String::new(), "a file"),
+        |count| {
+            (
+                format!(" and that {count} test file(s) reaching a path so given ended 0 there,"),
+                "a file of the source",
+            )
+        },
+    );
     Ok(format!(
         "origin's main has moved {JUDGED}/ since the head left it, {too}, and main's rules \
          passed over the folder git makes of {over}, {} \

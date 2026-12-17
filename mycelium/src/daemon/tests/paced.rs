@@ -146,7 +146,7 @@ fn watch_paired(holds: &Arc<Paired>, at: usize, id: usize) -> Running {
     tokio::spawn(keep_watching(
         Arc::clone(holds),
         json!(id),
-        (PAIR[at].to_owned(), None, Vec::new()),
+        (PAIR[at].to_owned(), None, Vec::new(), Cut::default()),
         holds.told[at].subscribe(),
         asked,
         answering,

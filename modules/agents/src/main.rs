@@ -707,9 +707,8 @@ fn serve(args: Args) -> Result<(), Failure> {
     let inputs = mycelium.holding(inputs);
     let mut served = Served::default();
     let mut held_landed = Arc::clone(served.landed());
-    let mut still = Still::default();
+    let (mut still, mut floor) = (Still::default(), Floor::default());
     let mut turns = Turns::from(Instant::now());
-    let mut floor = Floor::default();
     while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
@@ -729,6 +728,9 @@ fn serve(args: Args) -> Result<(), Failure> {
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
         give_kept(&inputs, args.node.as_deref(), &to, ms);
         turns.weighed(&inputs.weighing, Instant::now());
+        // A drawer is made only while a watch names it, so one first
+        // named is drawn here, before any making (served_drawn.rs).
+        served.draw_named(&shared, |keys| inputs.drawers_of(keys, clock::now_ms()));
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the
             // same; what sessions said that is left to a watch's pace

@@ -125,15 +125,21 @@ conflict. So a file marked `merge=union` clashes where both sides wrote the
 same lines. What that gives up is the other side: a file marked `-merge` or
 `binary`, which git would refuse to merge by lines, merges here by lines, as
 it does on the host. No pin reaches two things, so a repository that holds
-either has no plain merge made in it, and `ready` says which: a program its
-git's config names to merge text by (`merge.text.driver`), which git would
-start for each file both sides moved, and a line in the repository's own
-`info/attributes`, which git reads whatever it is told
-(`tools/merge-net/src/earlier/unpinned.rs`). What is not pinned stays the
+either has no plain merge made in it, and `ready` says which: a key its
+git's config sets under `merge.text`, by which git would start a program for
+a file both sides moved, or for one both wrote where a head and main meet at
+more than one commit, or make no merge of it; and a line in the repository's
+own `info/attributes` that says how a file merges (`merge`, `binary` or
+`conflict-marker-size`, or a mark the list makes of its own), which git
+reads whatever it is told (`tools/merge-net/src/earlier/unpinned.rs`). A
+line there that says nothing of a merge, as one naming how a file is shown
+or filtered, refuses nothing. What is not pinned stays the
 asker's: how many renames git looks for and the repository's replace refs.
 No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
-made by its run's own words, which read no attributes either
+made by its run's own words, which leave the repository's own config and
+its `info/attributes` read: so it is made only where a plain merge is, and
+where that config names no driver for a file nothing marks (`merge.default`)
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
@@ -145,8 +151,9 @@ driver or by no line, among those the merge may make of what both wrote.
 Git reads the mark by the name the merge writes, so a file a side added is
 asked of too where that side took away one the other moved and kept, which
 is how a rename reads, and the name a file was renamed from is not. A head
-that meets main at more than one commit is left as well: the files both
-wrote aren't told there. The settings and the mark are read, and no merge
+that meets main at more than one commit is left as well, and told so: the
+files both wrote aren't told there, so a mark could go unasked. The settings
+and the mark are read, and no merge
 is made by the tree's own git. A tree no plain merge is made in has none
 weighed for it, whether or not it is `ready`'s to move, and its writer is
 told that what a merge by hand would write over went unread. A merge driver
@@ -664,6 +671,10 @@ counted under, and whose tests the run runs over that folder once the rules
 have passed; `ready/harness/by_tests.rs`), and the run's `merged-HEAD8.log`
 names the head, the main it was merged with, the folder git makes of those two, and
 main's copy of the rules (`tools/merge-net/src/ready/harness/merged.rs`).
+Where a path both moved is the tests', the file must also hold the line
+`tests N rc=0` before its last, N being the test files that ended 0 over
+that folder, one or more; a file with that line where no such path is lets
+no head by either, so a list on a main whose run runs no test weighs nothing.
 That main's `harness` is origin's main's still, or it is a commit origin's
 main was at since the head left it, since which main has moved no path of
 `harness/` that the head moved, those given to the rules alone or to their
@@ -769,14 +780,24 @@ unread, counts all the same. Such a head wants a commit status named
 which a reader writes with `merge-net his-side-read SHA ID`, the commit by
 its forty hex digits and the id of the message that says it was read. The
 yes stands on the head, or on a commit under it that main doesn't hold
-where none of the listed files the head moves differs between the two, so
-taking main in loses a read only where main moved one of those files. The
+where none of the listed files the head moves differs between the two. A
+read covers what its reader saw: where main has moved one of those files
+since the commit read left it, the read stands no more, whether the head
+is behind that main or took it in and kept its own side, and the head that
+holds main's move is read. The
 newest commit that bears a status speaks, so a reader's no on a later
 commit isn't passed over. The refusal names the files and the command, and
 `ready` says `his-side: asked` with the count of files, and the commit a
 yes stands on where one does. Nothing is asked of a head that moves no
-listed file, which the list itself isn't, nor of one whose every commit over
-main undoes a merge main holds by exactly what that merge changed.
+listed file, nor of one whose every commit over
+main undoes a merge main holds by exactly what that merge changed. A head
+that adds lines to the list is asked nothing; one that strikes or changes
+a line is asked a read as for a listed file, since the file the line named
+is asked of no more once it lands. The list is held to the tree where a
+head moves it or a file on it: a line the head adds, or whose file it takes
+away, must name a path the head holds, or end with a `~` of its own that
+marks it as still to come, and the head is refused with the lines that
+wouldn't.
 Statuses that can't be read are no yes. What this gives up: a head made
 again on a newer main is a new commit and is read again, and a checkout
 whose origin isn't the watched repository reads no status, so such a head
@@ -1095,6 +1116,16 @@ only that the tree stood 51 over. Main's count is read from the log of
 main's own build of the check, which nix keeps or says again by building
 it once more, and where it says neither the refusal ends as it did
 (`tools/merge-net/src/ready/merged/held.rs`).
+Where this machine never built the check at that main, it is built
+there alone for the first time, fifteen minutes at most, which is said
+before it: a refused head's main is built first, but as one build of
+every check, which nix ends at the first that fails.
+The check says nothing of a count that stands exactly at its figure,
+so a count main's log doesn't name is read as standing at the figure
+main's tree holds it at, and a head refused over such a main is told
+its whole rise and that main has no room.
+Where main's tree holds that count at another figure, or at none, the
+head moved the figure or brought the count, and is told no rise.
 
 That room is main's as `ready` reads it while it weighs the head, the
 main its yes names, and no other.
@@ -1110,9 +1141,12 @@ A head that adds nothing to a count main is over, or lowers it, merges
 with main's red named, as any head does that fails only what main
 fails.
 
-Main may still come to count over a figure: by two heads weighed on
-one main whose rises each fitted its room, or by a merge `ready` never
-weighed.
+Main may still come to count over a figure, three ways: by two heads
+weighed on one main whose rises each fitted its room; by a head whose
+yes stood past a move of main that left the head alone, and so was
+never weighed at the main it landed on, where that move took the room
+(`tools/merge-net/src/ready/weighed/apart.rs`); or by a merge `ready`
+never weighed.
 Main's own check of held counts then fails from the merge that crossed
 the figure, until a fold or the figure's keeper brings main back under.
 

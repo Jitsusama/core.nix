@@ -688,6 +688,7 @@ mod kept_said;
 mod lanes;
 mod machines;
 mod moved;
+mod moves;
 mod record;
 mod rekeyed;
 mod rest;
