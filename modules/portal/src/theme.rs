@@ -182,9 +182,9 @@ mod tests {
     #[test]
     fn a_looks_mark_is_the_one_the_theme_gives_it() {
         let mut theme = written();
-        theme["marks"] = json!({"look": {"glyph": "\u{f06d0}", "console": "L"}});
+        theme["marks"] = json!({"look": {"glyph": "<look>", "console": "L"}});
         let read = Theme::read(Some(&theme), &Pen::new(Ink::sixteen(), Some(&theme)));
-        assert_eq!(read.mark(&["look"]), "\u{f06d0}", "the looks' mark");
+        assert_eq!(read.mark(&["look"]), "<look>", "the looks' mark");
     }
 
     #[test]
