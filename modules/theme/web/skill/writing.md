@@ -181,9 +181,10 @@ page that makes a case from drawings.
   fault in the facts, not the prose.
 - **Accuracy is part of the design.** A stale date, a wrong status or an
   unchecked claim undoes the rest. Check each against its source before every
-  publish. The message's three lines are held to it by a stranger before
-  any reader sees the page (`cold-read.md`, The Message Against Its
-  Source).
+  publish. That check is the builder's, on every claim. The cold read
+  adds one on the message's three lines alone, by fresh checkers, as
+  soon as the message is written (`cold-read.md`, The Message Against
+  Its Source).
 
 ## A Proposal States Its Case
 
