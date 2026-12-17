@@ -255,7 +255,7 @@ export async function laneGoes(going: LaneGoing): Promise<LaneWent> {
 		return stays(since);
 	}
 	const goes = says(
-		`A spawn made the folder ${folder} on ${machine} for session ${session}, whose work there has ended (${going.ended}), so the folder is taken. What was only in it is kept in this hypha's attachments/lanes/${basename(into)}/, as ${CAPTURE_NOTE} there names it: ${heldSaid(captured)}. Each file of it is kept as base64 text in parts, which the note names in order. It comes back by joining and decoding each file's parts, copying its files/ into a folder and, for each repository, cloning its origin, fetching its bundle and applying its patch, as the note says step by step. What lay in .tmp outside a repository, and what git ignores, went with the folder.`,
+		`A spawn made the folder ${folder} on ${machine} for session ${session}, whose work there has ended (${going.ended}), so the folder is taken. What was only in it is kept in this hypha's attachments/lanes/${basename(into)}/, as ${CAPTURE_NOTE} there names it: ${heldSaid(captured)}. Each file of it is kept there as it was where it is text, and as base64 in parts where not, which the note names in order. It comes back by decoding those, copying its files/ into a folder and, for each repository, cloning its origin, fetching its bundle and applying its patch, as the note says step by step. What lay in .tmp outside a repository, and what git ignores, went with the folder.`,
 	);
 	if (!goes) {
 		tidyTree(into);

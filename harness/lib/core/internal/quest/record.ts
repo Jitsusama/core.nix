@@ -123,12 +123,12 @@ export const LOOK_COPY_ATTACHMENT =
 /**
  * A file of a lane's capture, by its quest-relative path
  * (`lib/internal/room/lane-kept.ts`): the note of what a folder a
- * spawn made for a session held when it was taken, or a part of one
- * file of it as base64 text. The harness writes them as that folder
+ * spawn made for a session held when it was taken, or a file of it:
+ * as it was where it is text, a part of it as base64 text where not. The harness writes them as that folder
  * goes, and no document need cite one.
  */
 export const LANE_CAPTURE_ATTACHMENT =
-	/^attachments\/lanes\/[a-z0-9]+-\d{10}-[0-9a-f]{8}(\.\d+)?\/(capture\.json|\d{4}-\d{3}\.b64)$/;
+	/^attachments\/lanes\/[a-z0-9]+-\d{10}-[0-9a-f]{8}(\.\d+)?\/(capture\.json|\d{4}\.txt|\d{4}-\d{3}\.b64)$/;
 
 /**
  * Whether an attachment is one no document need cite: the harness's

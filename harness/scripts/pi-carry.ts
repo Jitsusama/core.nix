@@ -109,7 +109,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
+import { settleWithLane } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
 import { createTreeMemory } from "../lib/core/work/memory.ts";
@@ -182,7 +182,6 @@ import {
 	holderIn,
 	type ProcessCwd,
 	processCwds,
-	settle,
 } from "../lib/internal/carry/settle.ts";
 import { shedsHere } from "../lib/internal/carry/settle-temp.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
@@ -332,7 +331,7 @@ if (settling) {
 		refuse("Say which session's old place to let go, with --session.");
 	}
 	let cwds: Promise<ProcessCwd[]> | undefined;
-	const settled = await settle({
+	const settled = await settleWithLane({
 		exec,
 		from: handoverOf(workspaces, quest, thisMachine()),
 		session,
@@ -353,7 +352,6 @@ if (settling) {
 		say,
 		room: roomShared(),
 		...shedsHere(workspaces),
-		lane: laneAtSettle(),
 	});
 	process.exit(settled ? 0 : 1);
 }

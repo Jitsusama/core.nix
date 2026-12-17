@@ -35,8 +35,9 @@ machines' config.
   and, of each repository to six levels, its uncommitted changes as a
   patch and the commits no remote holds as a bundle.
 - **`lane-kept.ts`**: a lane's capture as a hypha's record keeps
-  it: each file as base64 text in parts an attachment may be, beside
-  the note that names them in order, read back before it counts.
+  it: each file as it was where it is text an attachment may be, and
+  as base64 text in parts where not, beside the note that names them
+  in order, read back before it counts.
 - **`lane-goes.ts`**: taking a lane's folder away once its session's
   work has ended: only the one a spawn made for that session, only
   after its capture is kept in the hypha's record, never from under a

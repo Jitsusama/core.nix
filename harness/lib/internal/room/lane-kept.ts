@@ -7,12 +7,14 @@
  * (`../../core/internal/quest/record.ts`): what breaks that is told
  * to every session as out of shape, refuses the hypha's seal and is
  * held back by the backup, so it would travel nowhere. So each file
- * of a capture is kept as base64 text in parts within that limit,
- * under names that say nothing of what they hold, beside the one note
- * that names each file, its size, its sha256 and its parts in order.
- * A part is cut where three bytes end, so a file's parts joined
- * decode as one: `cat 0001-*.b64 | base64 -d`. A link is kept as
- * where it led.
+ * of a capture is kept under a name that says nothing of what it
+ * holds, beside the one note that names each file, its size, its
+ * sha256 and its parts in order. A file that is text within what one
+ * part holds is kept as it is, so a patch or a note is read in the
+ * record, by a session and by the backup's scan for secrets alike.
+ * Any other is kept as base64 text in parts within the limit, each
+ * cut where three bytes end, so a file's parts joined decode as one:
+ * `cat 0001-*.b64 | base64 -d`. A link is kept as where it led.
  *
  * What is kept is read back before it counts: each file's parts,
  * joined and decoded, hash as the file did. A record is no store, so
@@ -45,6 +47,8 @@ export interface KeptFile {
 	readonly file: string;
 	readonly bytes: number;
 	readonly sha256: string;
+	/** Whether its one part is the file itself, or its parts are base64 of it. */
+	readonly as: "text" | "base64";
 	/** Its parts beside the note, in order. */
 	readonly parts: readonly string[];
 }
@@ -68,7 +72,7 @@ export type Kept =
 
 /** How a kept file comes back, the first step its note says. */
 const UNPACK =
-	"Each file of kept is base64 text in parts: join its parts in order and decode them, as `cat 0001-*.b64 | base64 -d > clone-1.bundle`, into a folder at its path; sha256 says what it hashes to. Make each of links a link to where it led. The steps after this are of that folder.";
+	"Each file of kept lies beside this note: one kept as text is its one part as it is; one kept as base64 is its parts joined in order and decoded, as `cat 0001-*.b64 | base64 -d > clone-1.bundle`. Put each at its path in a folder; sha256 says what it hashes to. Make each of links a link to where it led. The steps after this are of that folder.";
 
 /** The files and links under `raw`, by their paths within it, in order. */
 function filesOf(raw: string, below = ""): string[] {
@@ -80,6 +84,11 @@ function filesOf(raw: string, below = ""): string[] {
 	}
 	return found.sort();
 }
+
+/** Whether a file is text one part holds: within a part, with no NUL where an attachment is sniffed. */
+const isText = (data: Buffer): boolean =>
+	data.length <= PART_BYTES &&
+	!data.subarray(0, ATTACHMENT_LIMITS.sniffBytes).includes(0);
 
 const hashOf = (data: Buffer): string =>
 	createHash("sha256").update(data).digest("hex");
@@ -108,7 +117,14 @@ function written(
 		const data = readFileSync(from);
 		const parts: string[] = [];
 		const number = String(kept.length + 1).padStart(4, "0");
-		for (let start = 0; start < data.length || start === 0; ) {
+		const sha256 = hashOf(data);
+		if (isText(data)) {
+			writeFileSync(join(into, `${number}.txt`), data);
+			parts.push(`${number}.txt`);
+			kept.push({ file, bytes: data.length, sha256, as: "text", parts });
+			continue;
+		}
+		for (let start = 0; start < data.length; ) {
 			const part = `${number}-${String(parts.length + 1).padStart(3, "0")}.b64`;
 			const end = start + PART_BYTES;
 			writeFileSync(
@@ -118,7 +134,7 @@ function written(
 			parts.push(part);
 			start = end;
 		}
-		kept.push({ file, bytes: data.length, sha256: hashOf(data), parts });
+		kept.push({ file, bytes: data.length, sha256, as: "base64", parts });
 	}
 	const note: KeptNote = {
 		...capture,
@@ -134,11 +150,12 @@ function written(
 	if (readFileSync(join(into, CAPTURE_NOTE), "utf8") !== text) {
 		return "what was kept didn't read back: its note is not what was written";
 	}
-	for (const { file, sha256, parts } of kept) {
-		const joined = parts
-			.map((part) => readFileSync(join(into, part), "utf8"))
-			.join("");
-		if (hashOf(Buffer.from(joined, "base64")) !== sha256) {
+	for (const { file, sha256, as, parts } of kept) {
+		const read = Buffer.concat(
+			parts.map((part) => readFileSync(join(into, part))),
+		);
+		const back = as === "text" ? read : Buffer.from(String(read), "base64");
+		if (hashOf(back) !== sha256) {
 			return `what was kept didn't read back: ${file} decodes to something else`;
 		}
 	}
