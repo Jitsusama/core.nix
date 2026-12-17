@@ -3971,6 +3971,24 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A bot Slack's daemon knew stays known while it learns them
+  again** (2026-12-17). With no bot typed, a boot left every bot's
+  direct message knocking: Slack's daemon keeps the bots it learned
+  in the runtime folder, which a boot clears, and names them again a
+  few conversations a round. The notices daemon already keeps what
+  it was last told, so Slack's daemon now says with its bots whether
+  its rounds are still naming the conversations he's read
+  (`learning`), and while it is, each bot the notices daemon held
+  stands beside those said now: a list still filling isn't one a bot
+  left. Once every conversation is named the bots are those it
+  says, so one it let go, as a person who took a bot's name, is a
+  person again. Known wrong: a daemon that never has them all
+  named, as where Slack refuses one conversation's name each
+  round, is still learning for its whole run, and a bot it would
+  have let go stays one of the many until it starts again; a bot's
+  direct message he never read is never named, so never learned;
+  and a bot he first hears from after a boot knocks until a round
+  names it, as before.
 - **Nothing about Joel's Slack is typed** (2026-12-17). A machine
   could still give his names, the bots that write to him and the
   channels he set to every message, held together with what Slack's
@@ -4003,9 +4021,8 @@ What each studio round settled, newest first, with the reason.
   the channel's one knock, leaving a mention there within the half
   hour silent while it lies unread. After a boot Slack's daemon has
   forgotten its bots, which it keeps in the runtime folder, and a
-  bot's message knocks until a round names it again and the notices
-  daemon asks next, within a minute while the count still changes
-  and within ten otherwise; three bots were typed before. A mention
+  bot's message knocked until a round named it again (cured in the
+  entry above); three bots were typed before. A mention
   by a group's handle inside a reply the daemon doesn't find, or
   with no other word, can no longer be cured by typing the handle.
   The read is of the one workspace pi is signed in to, and no
