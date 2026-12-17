@@ -23,6 +23,14 @@
 //! every cgroup is read once in four seconds at the most: on a machine
 //! of 800 cgroups that stalls a little in most seconds, reading them all
 //! each stalled second would cost more than the stalls do.
+//!
+//! What the kinds' counts rose by in those seconds leading up to it is
+//! kept too, apart from the stalled seconds' own. At 19:35Z that day the
+//! apps waited 477 ms as a probe took 796 MiB, and 53 of the 65
+//! compactions around it stood before the probe's unit had started: a
+//! stall named by what rose in its seconds and by who grew says nothing
+//! of a kind already rising before either, which is the difference
+//! between what a grower set off and what it landed on.
 
 use serde_json::{Map, Value, json};
 
@@ -59,6 +67,9 @@ pub struct Stall {
     /// kernel says late (`Counts::late`) over the quiet ones in and
     /// after them too.
     pub counted: Counts,
+    /// What each count rose by in the quiet seconds between the reading
+    /// before and the stall's first stalled second.
+    pub rose_before: Counts,
     /// The least the machine had free in any stalled second.
     pub free: Free,
     /// Every cgroup before the stall, and as it ended.
@@ -75,6 +86,9 @@ pub struct Stalls {
     /// Every cgroup at the last quiet reading, or at the end of the last
     /// stall.
     standing: Reading,
+    /// What each count has risen by in the quiet seconds since that
+    /// reading.
+    rising: Counts,
     open: Option<Stall>,
     quiet: u32,
 }
@@ -115,6 +129,7 @@ impl Stalls {
                 waited_us: 0,
                 full_us: 0,
                 counted: Counts::default(),
+                rose_before: self.rising,
                 free: Free::default(),
                 before: self.standing.clone(),
                 after: Reading::default(),
@@ -136,9 +151,13 @@ impl Stalls {
                 None
             };
         }
+        // A second's rise came before the reading the same second takes.
         if self.quiet >= EVERY {
             self.quiet = 0;
             self.standing = beside();
+            self.rising = Counts::default();
+        } else {
+            self.rising = self.rising.with(rose);
         }
         None
     }
@@ -150,6 +169,7 @@ impl Stalls {
         stall.after = beside();
         self.quiet = 0;
         self.standing = stall.after.clone();
+        self.rising = Counts::default();
         Some(stall)
     }
 }
@@ -158,7 +178,9 @@ impl Stalls {
 /// slice waited, what the wait is named by, and each figure the name was
 /// read from. The counts are of the stalled seconds; the apps that
 /// stalled and the cgroups that grew are over `grew_over_ms`, up to the
-/// stall's end.
+/// stall's end. The `_before` counts are of the `before_ms` between the
+/// reading before the stall and its first stalled second, and name
+/// nothing: they say whether a kind was rising before the apps waited.
 pub fn span(place: &str, stall: &Stall, ids: (String, String)) -> Span {
     let grew = stall.after.grew(&stall.before);
     let listed = |named: &[(String, u64)], unit: &str, each: u64| {
@@ -168,7 +190,7 @@ pub fn span(place: &str, stall: &Stall, ids: (String, String)) -> Span {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let counted = stall.counted;
+    let (counted, before) = (stall.counted, stall.rose_before);
     Span {
         trace: ids.0,
         id: ids.1,
@@ -207,6 +229,19 @@ pub fn span(place: &str, stall: &Stall, ids: (String, String)) -> Span {
             (
                 "grew_over_ms".into(),
                 json!((stall.after.at - stall.before.at) / 1_000_000),
+            ),
+            (
+                "direct_reclaims_before".into(),
+                json!(before.direct_reclaims),
+            ),
+            ("compactions_before".into(), json!(before.compactions)),
+            (
+                "huge_page_fallbacks_before".into(),
+                json!(before.huge_page_fallbacks),
+            ),
+            (
+                "before_ms".into(),
+                json!((stall.start - stall.before.at).max(0) / 1_000_000),
             ),
         ]),
     }
@@ -311,11 +346,45 @@ mod tests {
                 waited_us: 5901,
                 full_us: 2950,
                 counted: reclaims(2),
+                rose_before: reclaims(2),
                 free: free(2),
                 before: reading(0),
                 after: reading(5),
             })
         );
+    }
+
+    // Two tasks reclaim each second. A stall in the second after a
+    // reading had nothing rise before it; one at the 14th second is
+    // measured from the 10th's reading, and the reclaims of the 11th,
+    // 12th and 13th rose before it, not those of the ten seconds before
+    // that reading nor of its own.
+    #[test]
+    fn a_stall_says_what_rose_between_the_reading_before_and_its_first_second() {
+        let at_once = over(&[0, 7, 7, 7, 7]);
+        let mut totals = vec![0; 14];
+        totals.extend([7, 7, 7, 7]);
+        let later = over(&totals);
+
+        let stall = at_once.ended[4].as_ref().expect("the first ended");
+        assert_eq!(stall.rose_before, Counts::default());
+        let stall = later.ended[17].as_ref().expect("the later ended");
+        assert_eq!((&stall.before, stall.start), (&reading(10), 13 * SECOND));
+        assert_eq!(stall.rose_before, reclaims(6));
+    }
+
+    // The first stall ends at the 6th second, which is the reading the
+    // second is measured from: the 7th second's reclaims rose before the
+    // second stall, and neither the first's own nor those before it did.
+    #[test]
+    fn what_rose_before_a_stall_or_in_it_didnt_rise_before_the_next() {
+        let read = over(&[0, 0, 0, 5, 5, 5, 5, 5, 9, 9, 9, 9]);
+
+        let first = read.ended[6].as_ref().expect("the first ended");
+        let second = read.ended[11].as_ref().expect("the second ended");
+        assert_eq!(first.rose_before, reclaims(4));
+        assert_eq!(second.before, reading(6));
+        assert_eq!(second.rose_before, reclaims(2));
     }
 
     // The quiet seconds between two stalled ones are in the stall, and
@@ -525,6 +594,13 @@ mod tests {
                 ceiling_hits: 0,
                 disk_wait_us: 4100,
             },
+            rose_before: Counts {
+                direct_reclaims: 7,
+                compactions: 53,
+                huge_page_fallbacks: 2,
+                restores: 9,
+                ..Counts::default()
+            },
             free: Free {
                 kib: Some(660_332),
                 huge_blocks: Some(3),
@@ -561,6 +637,10 @@ mod tests {
                 "free_huge_blocks": 3,
                 "free_mib": 644,
                 "grew_over_ms": 12500,
+                "direct_reclaims_before": 7,
+                "compactions_before": 53,
+                "huge_page_fallbacks_before": 2,
+                "before_ms": 8000,
             })
         );
     }
