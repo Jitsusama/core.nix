@@ -138,7 +138,8 @@ in
         names. A cell that may sense `refs/WORD` may so ask after any
         branch of that repository by its name, and is told its head or
         that the repository holds none; opening `refs/WORD/main` in
-        `senses` is the narrower row, of the main branch alone. A URL holding a password or token is refused, since the
+        `senses` is the narrower row, of the main branch alone. A URL
+        holding a password or token is refused, since the
         reader writes its URLs to its journal and the store shows them to
         every account, and git asks nobody for a sign-in it lacks, nor is
         ssh handed the account's agent, so an ssh URL is read by a key
