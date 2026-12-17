@@ -31,6 +31,28 @@ const LEFT_SPREAD: [&str; 4] = [
     "what a node holds as it starts: no message lies in any store and no quest is laid",
 ];
 
+/// What a run of one part of a realm run as parts leaves out, in
+/// place of the first of [`LEFT_SPREAD`].
+const LEFT_PARTS: &str = "machines apart: the nodes run on as many machines as the realm has parts, each \
+     link between two of them dialled as `ssh` is; a link between two workers of one \
+     part is still a pipe, a message's time from written to heard on another part's \
+     machine is read off two machines' clocks and is as true as they agree, and this \
+     table counts this part's cells alone, so the realm's count is every part's together";
+
+/// The shape of the realm a run held.
+#[derive(Clone, Copy)]
+pub struct Shape {
+    /// How many cells each worker's machine holds, where it is spread.
+    pub a_machine: Option<usize>,
+    /// Which part this run is and of how many, where the realm is run
+    /// as parts.
+    pub part: Option<(usize, usize)>,
+    /// The second since the epoch the hold every part shares began,
+    /// once this part was told it: what says its result is of one run
+    /// with the others'.
+    pub begin: Option<u64>,
+}
+
 /// What every run leaves out, whichever shape its realm has, said
 /// with every result so no count is read as more than it is.
 const LEFT: [&str; 6] = [
@@ -224,16 +246,28 @@ fn count(steps: &[Step]) -> (usize, Option<(usize, &Measure, bool)>) {
     (held, None)
 }
 
-/// What a run leaves out: of a realm `spread` over workers, or of one
-/// alone on a person's machine.
-fn left(spread: bool) -> Vec<&'static str> {
-    let shape: &[&str] = if spread { &LEFT_SPREAD } else { &LEFT_ALONE };
-    shape.iter().chain(&LEFT).copied().collect()
+/// What a run leaves out: of a realm spread over workers, as one part
+/// of several or whole, or of one alone on a person's machine.
+fn left(shape: Shape) -> Vec<&'static str> {
+    let of_shape: Vec<&str> = match (shape.a_machine, shape.part) {
+        (None, _) => LEFT_ALONE.to_vec(),
+        (Some(_), None) => LEFT_SPREAD.to_vec(),
+        (Some(_), Some(_)) => std::iter::once(LEFT_PARTS)
+            .chain(LEFT_SPREAD.iter().skip(1).copied())
+            .collect(),
+    };
+    of_shape.into_iter().chain(LEFT).collect()
 }
 
 /// Prints the count, and what a run here leaves out.
-pub fn print_count(steps: &[Step], seconds: u64, spread: bool) {
+pub fn print_count(steps: &[Step], seconds: u64, shape: Shape) {
     let (held, failed) = count(steps);
+    if let Some((part, of)) = shape.part {
+        println!(
+            "PART {part} OF {of}: the count below is this part's alone; the realm held a \
+             size only where every part did"
+        );
+    }
     println!("THE COUNT: {held} cells held for {seconds} s with every measure inside its bound");
     if let Some((cells, measure, full)) = failed {
         println!(
@@ -249,7 +283,7 @@ pub fn print_count(steps: &[Step], seconds: u64, spread: bool) {
         }
     }
     println!("not exercised by this run:");
-    for left in left(spread) {
+    for left in left(shape) {
         println!("  - {left}");
     }
 }
@@ -260,7 +294,7 @@ pub fn write(
     mycelium: &Path,
     day: &Day,
     seconds: u64,
-    a_machine: Option<usize>,
+    shape: Shape,
     steps: &[Step],
 ) -> io::Result<()> {
     let (held, failed) = count(steps);
@@ -269,7 +303,8 @@ pub fn write(
         "load": load(),
         "mycelium": mycelium,
         "hold_seconds": seconds,
-        "cells_a_machine": a_machine,
+        "cells_a_machine": shape.a_machine,
+        "part": shape.part.map(|(part, of)| json!({"part": part, "of": of, "begin": shape.begin})),
         "day": day.written(),
         "count": {
             "cells_held": held,
@@ -284,7 +319,7 @@ pub fn write(
             "measures": step.measures.iter().map(Measure::written).collect::<Vec<_>>(),
             "past_bound": step.failing().iter().map(|measure| measure.written()).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
-        "not_exercised": left(a_machine.is_some()),
+        "not_exercised": left(shape),
     });
     fs::write(out, format!("{result:#}\n"))
 }

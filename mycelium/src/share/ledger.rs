@@ -434,17 +434,14 @@ impl Ledger {
             Ok(())
         })?;
         let mut taken: BTreeMap<String, bool> = BTreeMap::new();
-        // Only a file held live and not found is taken to change, so
-        // a look that finds every file leaves the files as they were.
+        // Only a file held live and found gone is taken to change: a
+        // look that finds each, or walks some folders alone, takes none.
         let unseen = |(key, entry): (&String, &Entry)| {
             let seen = present.contains(key) || shut.iter().any(|folder| lies_under(key, folder));
             (entry.hash.is_some() && !seen).then(|| key.clone())
         };
         let unseen: Vec<String> = self.files.iter().filter_map(unseen).collect();
         for key in &unseen {
-            let Some(entry) = self.files.get_mut(key) else {
-                continue;
-            };
             let Some(shared) = shared_of(key).filter(|shared| quest.carries(shared)) else {
                 continue;
             };
@@ -453,12 +450,11 @@ impl Ledger {
                 *taken.or_insert_with(|| quest.taken_away(&shared))
             });
             if away {
-                if entry.hash.is_some() {
-                    scan.away.push(key.clone());
-                }
+                scan.away.push(key.clone());
             } else if quest.may_be_removed(&shared) {
                 let said = self.weighed.get(key).copied().unwrap_or_default();
-                if gone(entry, machine, said) {
+                let entry = self.files.get_mut(key);
+                if entry.is_some_and(|entry| gone(entry, machine, said)) {
                     scan.changed.push(key.clone());
                     scan.is_new = true;
                 }
@@ -482,13 +478,12 @@ impl Ledger {
         let said = self.weighed.get(&key).copied().unwrap_or_default();
         match quest.seen_of(shared)? {
             Some(now) => self.saw(quest, shared, &key, now, machine),
-            None if quest.may_be_removed(shared)
-                && self
-                    .files
-                    .get_mut(&key)
-                    .is_some_and(|entry| gone(entry, machine, said)) =>
+            None if matches!(self.files.get(&key), Some(Entry { hash: Some(_), .. }))
+                && quest.may_be_removed(shared) =>
             {
-                Ok(Sight::Changed)
+                let entry = self.files.get_mut(&key);
+                let went = entry.is_some_and(|entry| gone(entry, machine, said));
+                Ok(if went { Sight::Changed } else { Sight::Same })
             }
             None => Ok(Sight::Same),
         }
@@ -535,6 +530,12 @@ impl Ledger {
         }
         let read_at = clock();
         let hash = quest.content_of(shared)?.hash;
+        let seen = lasting(now, read_at);
+        // One found as it is held is entered by nothing: taking the
+        // files to change copies them all from the ledger kept as read.
+        if held.is_some_and(|entry| entry.hash.as_ref() == Some(&hash) && entry.seen == seen) {
+            return Ok(Sight::Same);
+        }
         let (forgotten, away) = (&mut self.forgotten, &mut self.away);
         // One held no longer since its folder was taken away whole is
         // taken up as it was held, so the same file there again is no
@@ -564,7 +565,6 @@ impl Ledger {
             entry.hash = Some(hash);
             entry.version = entry.version.changed_past(machine, said);
         }
-        let seen = lasting(now, read_at);
         let settled = entry.seen != seen;
         entry.seen = seen;
         // One taken up again is news to the ledger as it is kept,

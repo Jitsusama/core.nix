@@ -1136,7 +1136,8 @@ areas sharing one would hide one from a reader:
   where it stays unread. No case's thread sleeps: a later keeping is
   the case's own act between waits on the answer, a file's age is
   set by its time, not waited for, and the instant a hold began is
-  the node's own count of the start.
+  the node's own count of the start. The proof of a start another
+  machine's node began is kept apart, in `ended_early/`.
 - `sprout_named.rs`: a sprout that names its start at the node's own
   socket. One asked again under its name answered the session that
   began, and no second begun; one asked again while the first lands
@@ -1909,6 +1910,11 @@ areas sharing one would hide one from a reader:
   judgement, where one of this machine's saying the same in its
   presence says neither. A node asked of a session come back says
   the holds it stood in before, as its row does.
+  `held_before/ended_by.rs` holds a starter's end asked by the hold
+  its lane began in, once the lane's session stands in another: the
+  hold it stands in now is ended for the machine that relayed the
+  lane's first start, where the node itself brought the session
+  back, and each hold that is no such one is refused in its words.
 - `boot_ended.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement

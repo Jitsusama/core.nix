@@ -306,6 +306,16 @@ would miss what another binds over it.
   alone keeps none of it; a home reached through a link has no pins
   above one inside it; and it is this pi's config home that is
   kept, not one another pi was started with.
+- **`fence-home-clones.ts`**: the clones programs keep in the home
+  folder's state and data (`~/.local/state`, `~/.local/share`), found
+  by a walk three levels down each time a fence is laid, whose
+  settings, hooks and `info` the fence keeps read-only to commands and
+  to pi's file tools, the tree and what a commit writes left writable:
+  a unit of the person's runs git there later, outside every fence. A
+  process keeps what it read of a folder until the folder's change
+  time moves. Its head says what the walk doesn't close: a clone
+  deeper or made later, a name not yet in a clone, and a `commondir`
+  written into its git folder.
 - **`fence-repository-homes.ts`**: the folders outside the home folder
   the person's settings name in `sections.fence.repositoryHomes`, read
   from the settings file in the home folder whenever it changes, which

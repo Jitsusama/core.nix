@@ -193,6 +193,27 @@ describe("a landing said on the bus", () => {
 		expect(heard[0]).not.toHaveProperty("person");
 		expect(heard[1]).toMatchObject({ person: "Nothing rings twice." });
 	});
+
+	// With no line kept, a note to the repository's network said no
+	// "For the person:" at all, and what counts merges that gave the
+	// person nothing read each as one nobody had spoken for (B619F2B9,
+	// 16 December). So the landing keeps that its merge said the word.
+	it("marks a landing whose merge said the one word nothing", () => {
+		const said = { ref: "core.nix#2142", what: "x" };
+
+		const nothing = sayLanded(bus(), { ...said, person: "nothing" }, noon);
+		const unsaid = sayLanded(bus(), said, noon);
+		const line = sayLanded(bus(), { ...said, person: "Try it" }, noon);
+
+		expect(nothing).toMatchObject({ nothingForPerson: true });
+		expect(isLanding(nothing), "marked, it is still a landing").toBe(true);
+		expect(unsaid).not.toHaveProperty("nothingForPerson");
+		expect(line).not.toHaveProperty("nothingForPerson");
+		expect(
+			isLanding({ ...nothing, nothingForPerson: "nothing" }),
+			"the word in the mark's place",
+		).toBe(false);
+	});
 });
 
 describe("the landings standing", () => {

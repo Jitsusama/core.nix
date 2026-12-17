@@ -98,39 +98,40 @@ What holds it together:
   There it serves only what Nix built, each mount and what the sites
   share, and each feed: any other path, a document's or the home's, is
   sent to the same path on `sites.localhost`, so the way home still
-  leads home, and a mount's `homes.json` kept in the documents is sent
-  there too. So a page there shares its origin with nothing a session
-  wrote. Every answer on that name says
+  leads home, as is a mount's `homes.json` kept in the documents. So a
+  page there shares its origin with nothing a session
+  wrote. Each answer there says
   `Content-Security-Policy: frame-ancestors 'none'`, so no page elsewhere
   can lay one under a press. A page asks
-  `{"id", "ask": "act", "act", "address"}`, and `"text"` for a talk, on
-  its feed's own connection, and the gate passes it only where each of
-  these holds, refusing by the first that doesn't: the
+  `{"id", "ask": "act", "act", "address"}`, `"text"` for a talk and
+  `"want"`, `"value"`, `"raised"` for an answer, on
+  its feed's own connection, and the gate refuses by the first of
+  these that doesn't hold: the
   feed's handshake said the acting name's origin, which is
   `http://live.localhost:8484` ("only a page at" that "may act"); the feed names the act among its `acts`,
-  each one of `pause`, `resume`, `wake`, `park`, `stop`, `close` and
-  `talk` ("this feed takes no act" where it names none); the browser is proven
-  if a word is kept (`src/proof.rs`, "this browser isn't proven"); the
+  each one of `pause`, `resume`, `wake`, `park`, `stop`, `close`,
+  `talk` and `answer` ("this feed takes no act" where it names none);
+  the browser is proven if a word is kept
+  (`src/proof.rs`, "this browser isn't proven"); the
   address has
   an address's shape; and a talk has words, 64 KiB at most. The server
-  writes the steer itself,
-  from Joel
+  writes the steer itself, from Joel
   ([`src/act.rs`][act]): the act and who asks, a park's time by its own
   clock, a talk's words under an id it mints, `talk-<milliseconds>`.
-  Nothing else a page says reaches the node. It answers
+  An answer picks a choice, and is asked of the feed `agents`. It answers
   `{"id", "acted": {"act", "address", "machine"}}`, with that id as
   `talk` for a talk, or an error: `node-refused` with the node's why;
   `unsteered`, "never sent", where nothing left; `unanswered`, "sent, no
   answer, so it may have gone", where the node took the steer and gave
-  no answer. The node has five seconds from the ask for both. While an
+  no answer. The node has five seconds for both. While an
   act for a session waits, a second for it is refused, "already asked",
-  and an act counts among the sixteen asks a daemon may keep waiting. The
-  node's feed names six; `hello` says which, and each asked is kept.
+  and an act is one of the sixteen asks a daemon may keep waiting. The
+  node's feed names seven; `hello` says which, and each asked is kept.
 - **What the acting name doesn't stop.** A browser can't say another
   page's origin, so no document and no page elsewhere acts through
   Joel's browser. Any process on this machine that reaches the port can
-  say any origin, so an act is as open as the port is, to whatever runs
-  here and can connect to loopback.
+  say any origin, so an act is as open as the port is, to whatever here
+  can connect to loopback.
 - **The build writes the strip**, straight after a page's skip link, and
   refuses a page that carries its own, reads no theme from the shared
   copy, names a `kit/` of its own, or has other than one skip link
