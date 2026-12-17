@@ -4037,9 +4037,9 @@ The lines are:
     by the machine that made it, so a bearing goes down every link
     from the machine it was laid at. One is 16,384 bytes of text at
     the most, and a byte of it is two written as JSON at the most,
-    so it is under the 49,152 an end drops one past. An end built before the bearing hands it on
-    all the same, and its node refuses it as what reads as no
-    arrangement.
+    so it is under the 49,152 an end drops one past. An end built
+    before the bearing hands it on all the same, and its node
+    refuses it as what reads as no arrangement.
 
 39. `{"Chemosense": {"ask", "asked": {"words", "most"}, "by", "held",
     "below", "session"}}`: say which of the other end's machine's
