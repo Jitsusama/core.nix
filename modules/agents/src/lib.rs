@@ -41,6 +41,8 @@
 //! - `recent`: the sessions closed this boot that Recent lists.
 //! - `landed`: what the sessions landed, and what of it Joel has read.
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
+//! - `read`: the ask that says he read landings, taken from the launcher alone.
+//! - `withdrawn`: the landings a session says it withdrew, each its own.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
 //! - `closed_row`: what a closed orchestrator's row says, its folder gone too.
 //! - `answered`: the sessions' answers to Joel's talks he hasn't read.
@@ -173,6 +175,7 @@ pub mod peered;
 pub mod places;
 pub mod portals;
 pub mod posted;
+pub mod read;
 pub mod ready;
 pub mod realm;
 pub mod receipts;
@@ -218,3 +221,4 @@ pub mod void;
 pub mod wants;
 pub mod watching;
 pub mod windows;
+pub mod withdrawn;
