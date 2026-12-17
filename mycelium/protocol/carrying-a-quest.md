@@ -2719,6 +2719,22 @@ quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the
 machine beside holds any of waits on its maker's word as before.
 
+A session whose quest ended on the made machine it rests on is
+carried off it the same way, on that machine's own word, since
+the machine that made it gives a quest that ended to no machine.
+Its own asking goes so, and so does that of a program on the
+machine that made it, whose asking keeps no word of a gift for
+such a quest (The Socket, `"CarryAsked"`). The handover the
+session writes after the end crosses with it, the one folder of
+an ended quest's scratch that does, and for six hours from the
+carry's marks neither of the two machines stops its share of the
+quest or takes that scratch away (A Shared Quest). KNOWN WRONG:
+a machine beside it that holds any of the quest, as one given it
+before it ended, takes it on no machine's own word, so such a
+session is carried only to a machine that holds none of it; and
+its handover crosses only to a made machine beside it, and by no
+road to the machine that made them.
+
 Before a made machine's node keeps or tells a carry of a session to a
 made machine beside it (the session's own, one a program on its maker
 asks, or one it makes to ease itself), it asks that made machine, with
