@@ -488,7 +488,10 @@ areas sharing one would hide one from a reader:
   reopened here, though the node let its presence go as its hold
   ended and none of its sessions says it ended. One that went on to
   another machine, and one that never stood here, is refused as
-  never ended here.
+  never ended here. On a machine whose work disk takes no new work,
+  a reopening is refused where its disk guard says critically full,
+  new work on a session is kept off it, and a reopening where the
+  work disk reads under its line says no toleration.
 - `end_how.rs`: how the hold a session ended in ended, said with its
   end. An end says whether its hold was ended as asked, exited and
   with what code, was killed and by what signal, or ended before its
