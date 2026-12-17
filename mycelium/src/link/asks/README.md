@@ -108,8 +108,9 @@ folder for each thing asked.
   by the surface its frame says, before any of it is written, the
   writing of it into its session's inbox here, and the answer that
   it reached this machine. A steer a page asked is held closer:
-  why one stays on this machine, and the refusal of one no mark
-  was laid of.
+  why one stays on this machine, the refusal of one no mark was
+  laid of, and the person's bare words from a proved machine
+  beside written as that machine's page's.
 - `talks.rs`: the talks one end follows and the other carries on
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can

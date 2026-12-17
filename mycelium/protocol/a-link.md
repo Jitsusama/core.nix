@@ -1973,8 +1973,21 @@ The lines are:
     refuses one that claims the person of which no mark bearing the
     word was laid, whyever none was, and writes nothing of it: `HERE
     laid no mark of a steer a page asked on M, so a page's words
-    aren't delivered: say them from the launcher`. So a page's words
-    reach no session on a machine the sending one didn't make. Every
+    aren't delivered: say them from the launcher`. One such steer
+    is written and not refused: the person's bare words, with no
+    `act` and no `typed`, said `checked` by a machine that didn't
+    make this one and that this end holds proved, by the key its
+    link came in by or by its node's own dial. The end writes them
+    with `"from": "page@M"`, M the name it holds for the machine it
+    is linked with and never one the words carry, and asks no mark
+    of them, so its reply names no surface. A session reads them as
+    asked by `page@M` and not by the person, so a page's words
+    between two machines pass through no third, and such a machine
+    says nothing by it that it couldn't say itself. Known wrong: words
+    the person types at a page on one cloud machine for a session on
+    another reach it as asked by `page@M`, so the session answers
+    and takes no act on them as the person's; an act still goes by
+    the machine that made it. Every
     other steer, by another surface or by none, crosses and is
     delivered as before. The word is the sending node's to
     say and nothing here proves it again, so it tells which surface

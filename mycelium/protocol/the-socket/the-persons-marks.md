@@ -109,8 +109,10 @@ and says so once in its log while its link stands, with why. One
 answered nothing asks its node of no steer for the 60 s after, and
 delivers each that crosses in them unmarked at once, since its
 link carries nothing else while it waits. A steer a page asked in
-the person's name is never delivered unmarked: the end refuses it,
-writing nothing, wherever no mark bearing that surface was laid
+the person's name is never delivered unmarked as the person's:
+wherever no mark bearing that surface was laid the end refuses it,
+writing nothing, or writes bare words from a proved machine that
+didn't make this one as that machine's page's, which claim nobody
 (A Link, `Steer`). A mark laid of a steer its inbox then refuses
 stands for no file until the bounds below drop it. One function
 makes the sum both writers say (`steer::sum`), so they can't come
