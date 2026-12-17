@@ -480,10 +480,14 @@ function unread(tray: {
 	};
 }
 
-/** What a wait says of the records that have word, as outside data. */
+/**
+ * What a wait says of the records that have word, as outside data. The
+ * word ends the wait, so it says how to be told of the next, before a
+ * refused want's way on, which closes it (sense-found-by-words.test.ts).
+ */
 function wordOf(records: readonly Sensed[], passed: number): Outcome {
 	return {
-		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}${refusedSaysRead(records)}`,
+		summary: `Word of ${count(records.length, "sense")} this cell wanted:\n${sensedText(records.map(wantOf), records, WAIT_CHARS)}${passedOver(passed)}\n\nThis wait has ended; its senses still stand: wait again with mesh_sense to be told of the next word.${refusedSaysRead(records)}`,
 	};
 }
 
