@@ -21,6 +21,7 @@ import {
 	presenceFileName,
 } from "../../../../lib/mesh/presence.ts";
 import type { Want } from "../../../../lib/mesh/want.ts";
+import { heldCloseSaid } from "../../../support/heard-wants.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
 let root: string;
@@ -37,19 +38,7 @@ const since = "2026-12-16T10:41:05.000Z";
 const want = `approval@${since}`;
 
 /** The row as its session's wants say it while it stands. */
-const row: Want = {
-	id: want,
-	kind: "approval",
-	since,
-	said: "Held for your word: concluding Calm Water",
-	ask: {
-		choices: [
-			{ value: "yes:1", label: "Conclude It" },
-			{ value: "leave:1", label: "Keep It Open" },
-		],
-		raised: 7,
-	},
-};
+const row: Want = { id: want, ...heldCloseSaid(since, 7) };
 
 /** This session's presence, as another process reads it from its file. */
 const read = () => createPresences(join(root, "presence")).of(session);

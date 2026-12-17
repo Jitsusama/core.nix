@@ -36,13 +36,14 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import type { HeldAsk } from "../../../lib/internal/session/held-asks.ts";
 import {
-	createWants,
+	type createWants,
 	forgetWants,
 	onWants,
 	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
+import { wantsMadeAt } from "../../support/heard-wants.ts";
 
 const NOON = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -59,31 +60,8 @@ const heardOfPick: string[] = [];
 /** The time a pick is taken at, and a start looks at its rows. */
 let clock = NOON + MINUTE;
 
-/**
- * A process's wants, made at the clock's time and bound to a bus as
- * the mesh binds them: the row that stands, and a pick of the answer
- * it offers as `label`.
- */
-function rows() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants(clock);
-	wants.bind(bus);
-	const standing = () => {
-		const last = heard.at(-1);
-		return last?.kind === "approval" && last.said !== null ? last : undefined;
-	};
-	const pick = (label: string) => {
-		const row = standing();
-		const choice = row?.ask?.choices.find((one) => one.label === label);
-		if (row === undefined || choice === undefined) return false;
-		return wants.answer?.(wantId("approval", row.since), {
-			value: choice.value,
-		});
-	};
-	return { wants, standing, pick };
-}
+/** A process's wants, made at the clock's time. */
+const rows = () => wantsMadeAt(clock);
 
 /** Hold the close of a hypha on a row of `wants`, since noon. */
 const holdsClose = (wants: ReturnType<typeof createWants>) =>

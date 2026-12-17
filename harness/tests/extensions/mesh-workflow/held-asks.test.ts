@@ -23,6 +23,7 @@ import {
 } from "../../../lib/internal/session/wants.ts";
 import { createPresences, type Presence } from "../../../lib/mesh/presence.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
+import { heldCloseSaid } from "../../support/heard-wants.ts";
 import { fixture, noNode, session, startSession } from "./support/mesh.ts";
 
 // Each record a session publishes, in order: a reader may hear any
@@ -55,18 +56,7 @@ const presences = () => createPresences(join(fixture.paths.mesh, "presence"));
 const presence = () => presences().of(session);
 
 /** The row, as its session's wants say it on the bus while it stands. */
-const row = {
-	kind: "approval",
-	since,
-	said: "Held for your word: concluding Calm Water",
-	ask: {
-		choices: [
-			{ value: "yes:1", label: "Conclude It" },
-			{ value: "leave:1", label: "Keep It Open" },
-		],
-		raised: 7,
-	},
-};
+const row = heldCloseSaid(since, 7);
 
 describe("the asks a session's presence says it holds and says no more", () => {
 	it("are those said before the peer was made, where they were said of this session", async () => {
