@@ -12958,7 +12958,7 @@ impl<S: Store> Shared<S> {
         #[cfg(test)]
         MODELS_MADE.set(MODELS_MADE.get() + 1);
         let read = (self.leans).of(&of.from.sessions, &of.from.standing, &self.machine);
-        let mut made = network::made_of(&holding, read.iter().map(Arc::as_ref));
+        let mut made = network::made_of(&holding, read.into_iter().map(Arc::unwrap_or_clone));
         // The cells first, each let go as its record is made, so none
         // is held beside the networks' records.
         let asked =
