@@ -37,6 +37,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   table at a terminal, of the quests that haven't ended, the one
   changed last at its end and the rest counted under it, and every
   row into a pipe, as it always was.
+- `bearing.rs`: what `mycelium bearing` takes: a file's text laid
+  at this machine's node as the realm's bearing, and the bearing
+  the node shows beside the socket printed, the node asked nothing.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
@@ -93,6 +96,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
+- `worker_reads.rs`: which socket a read of the realm goes through
+  where a session has no node socket of its own.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.

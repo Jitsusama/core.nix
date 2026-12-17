@@ -2058,8 +2058,9 @@ store immutable. The count below reads it the same way.
 Then it says two things and removes nothing by them. One is what
 the host engine's folders hold, counted. The other is what each
 bounded pass last took, read from its stamp: the engine's folders
-by the pass above, and review rounds, fleet runs, tool results and
-compiled code, each aged by a pass that runs in whichever pi starts
+by the pass above, and review rounds, fleet runs, tool results, page
+captures and compiled code, each aged by a pass that runs in
+whichever pi starts
 next, which has no journal, so what a pass took stood only in its
 stamp until this line. It says when the pass began, how long it
 ran, what it counted and whether it stopped full; a store with no

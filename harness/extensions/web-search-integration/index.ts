@@ -23,6 +23,11 @@ import {
 } from "../../lib/core/internal/artifacts/ownership.ts";
 import { hosted, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { heldSessionStatus } from "../../lib/core/session/roster.ts";
+import {
+	ageStoredBundles,
+	BUNDLE_AGING_EVERY_MS,
+	BUNDLE_MAX_AGE_MS,
+} from "../../lib/core/web/aging.ts";
 import { closeBrowser, killBrowserSync } from "../../lib/core/web/browser.ts";
 import {
 	hasCachedKey,
@@ -30,7 +35,7 @@ import {
 	StaleKeyError,
 	setupChromeKey,
 } from "../../lib/core/web/cookies/index.ts";
-import { sessionDir } from "../../lib/core/web/envelope/sink.ts";
+import { BUNDLE_ROOT, sessionDir } from "../../lib/core/web/envelope/sink.ts";
 import {
 	AuthSetupNeeded,
 	cleanupSessionBundles,
@@ -433,6 +438,15 @@ export default function webSearch(pi: ExtensionAPI) {
 		} catch {
 			// Reaping is best-effort housekeeping; never block session start.
 		}
+		// Awaited by nothing: it lists every session's folder, which is no
+		// reason to hold this session's start, and it never rejects. Age
+		// bounds what a live owner keeps: a conversation held for weeks
+		// would else keep every page it read.
+		void ageStoredBundles({
+			root: BUNDLE_ROOT,
+			olderThanMs: BUNDLE_MAX_AGE_MS,
+			everyMs: BUNDLE_AGING_EVERY_MS,
+		});
 	});
 
 	// A token rule that can't be taken sends no token anywhere, which

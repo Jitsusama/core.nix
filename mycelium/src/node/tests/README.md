@@ -1234,7 +1234,17 @@ areas sharing one would hide one from a reader:
   held, and any other, one in a name that is no machine's and one
   that reads as no arrangement are each refused saying why; one
   that says root's list declared it is kept from the node's maker
-  alone.
+  alone. In its
+  `arrange_asked/bearing.rs`, the realm's bearing: one the person's
+  own login lays is kept whole with its sum, shown beside the
+  node's socket read-only, kept across a start and replaced whole
+  by the next; an agent lays one only where it is judged and shown
+  unfenced; a machine another made lays none; one that is empty,
+  too long or holds a letter that doesn't show is refused; a made
+  machine keeps the one its maker's link brings, shows it and hands
+  it on, the later standing; one from any other machine, or at a
+  node no machine made, is refused; and so is one whose sum or
+  instant is wrong.
 - `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind

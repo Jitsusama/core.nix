@@ -191,14 +191,15 @@ impl<S: Store> End<S> {
         let reply = move |reply| {
             let _ = answering.send((ask, reply));
         };
+        let hyphae = self.hyphae.counting(self.unlike_kept());
         if beside {
-            self.hyphae.answer_beside(hands, between, asked, reply);
+            hyphae.answer_beside(hands, between, asked, reply);
         } else if reader.hold().is_some() {
             let untaken = self.sensing.untaken().map(str::to_owned);
             let held = (asked, untaken.map_or(Ok(reader), Err));
-            self.hyphae.answer_held(hands, between, held, reply);
+            hyphae.answer_held(hands, between, held, reply);
         } else {
-            self.hyphae.answer(hands, between, asked, reply);
+            hyphae.answer(hands, between, asked, reply);
         }
     }
 }

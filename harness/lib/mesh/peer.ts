@@ -669,7 +669,8 @@ export function localPeer(at: Surroundings): Peer {
 	let parked = false;
 	// When its run began, read once: the same at every write after.
 	const began = beganKept(before, at, now());
-	// Who chose its realm for this run, read once as its run began.
+	// Who chose its realm: what this start took, or what the session's
+	// own presence here last said, read once as the peer is made.
 	const realmChosenBy = realmChosenKept(before, at);
 	// When its session ended for good, once it has.
 	let ended: string | undefined;

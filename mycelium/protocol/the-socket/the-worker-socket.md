@@ -1328,8 +1328,9 @@ which: that the process runs in no hold here or in more than one,
 or that it can't be told from one that took its number since. A
 session's own command says it from the hold that runs that session,
 so it is refused as a hold that runs a session is, whatever fence
-it runs in. Said after a presence, it is refused: a tender's word is
-said on a connection of its own.
+it runs in. Said after a presence, it is refused, the machine named
+first: a tender's word is a connection's first line, said on a
+connection of its own.
 
 Both sockets keep their words in one table. A session tended through
 one is refused a second tender through the other, by the first's
@@ -1344,11 +1345,11 @@ each read of them here says the session `held` as that hold: its own
 socket's `Sessions` and `Watch`, and through this socket the reads
 of the realm answered as its own socket answers them, to a hold that
 reads it whole. `Cells` says no hold of another lane's session,
-tended or not. No link carries the tie. A link says which hold holds a session only where the
-session's presence names that hold's program, so the machine that
-made this one, and every other, reads a tended session with no
-`held`, and a list of sessions to join again that is made there
-names no hold for it.
+tended or not. No link carries the tie. A link says which hold
+holds a session only where the session's presence names that
+hold's program, so the machine that made this one, and every
+other, reads a tended session with no `held`, and a list of
+sessions to join again that is made there names no hold for it.
 
 A node from before this ask refuses it as it refuses any line it
 can't read, `{"Err": "not an ask of the worker socket: ..."}`. The
@@ -2908,6 +2909,39 @@ then as a run's. `mycelium act` asked so prints what the act writes
 and ends with its code, or 255, saying why; of a node from before it
 took an act there, which answers that it reads no such field, it
 says who to tell.
+
+Beside its command the ask may name a commit, `{"Run": {"on",
+"commit": {"repository", "id"}, "command"}}`: the machine `on` lays
+that commit of a repository it declares and runs the command there
+([The Socket](../the-socket.md#the-socket), `--commit`). `mycelium
+run --need machine=MACHINE --commit REPOSITORY@ID -- COMMAND` asks
+it where it would ask any run of this socket, above. The command
+stays beside the commit here, not inside it as on the node's own
+socket: this ask refuses any word it doesn't know, so a node from
+before the word refuses the whole ask as one it doesn't read and
+runs nothing, where one that read past `"commit"` would run the
+command with no commit laid; `mycelium run` says that refusal with
+who to tell. A `"commit"` that says any other word is refused the
+same way. It is asked by the same session, proved the same way, of
+the same machines by the same three roads, for the same quest, and
+refused in the same lines as a run; one that names an act too is
+refused as ``an act runs the words its machine declares, at no
+commit: this ask names a commit too, so nothing is asked; ask the
+act by its name alone, as `mycelium act NAME --on MACHINE` ``, and
+one whose repository or id is in no shape a machine lays a commit
+by in that machine's words for it, naming the machine `on`, with
+nothing asked of it. What the node then asks itself is the run its
+own socket takes, the command inside the commit and none of its
+own, so each machine it crosses takes it as it takes any run at a
+commit: strictly fenced whoever asks, on the one machine named,
+which fetches from where its own configuration says. A worker
+machine beside this one that takes it lays the commit in a scratch
+made for the run, never the scratch of the quest it names, counts
+it among its four and eight, and begins it in the folder laid or
+nowhere ([A Link](../a-link.md#a-link)). The record of runs keeps
+it as a run's with `"commit": {"repository", "id"}`, its command
+the one beside the commit, and the log line says `ADDRESS in HOLD
+asks a run at a commit on MACHINE`, then as a run's.
 
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
 carry a worker machine's session asks of itself ([A Session Carrying
