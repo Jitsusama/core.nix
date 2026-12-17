@@ -29,6 +29,16 @@ pub(super) enum Asked {
         #[serde(deserialize_with = "written")]
         message: Value,
     },
+    /// A message said as the session present in the hold the asking
+    /// process runs in, as the kernel names it
+    /// ([`super::Holdings::said_from_a_hold`]): the first ask of a
+    /// connection, or one after a presence, so a command a session
+    /// runs says a line though it holds no presence.
+    SendOwn {
+        /// The message, as `Send` takes one.
+        #[serde(deserialize_with = "written")]
+        message: Value,
+    },
     /// The leases its session holds, the whole of them, as the harness
     /// writes them in its holding: on the connection that holds its
     /// presence, and again whenever they change.
