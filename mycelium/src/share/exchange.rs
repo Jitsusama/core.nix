@@ -60,6 +60,8 @@ mod given_kept;
 mod kept_word;
 mod known_there;
 mod made_here;
+mod marking;
+mod on_its_word;
 mod passed_by;
 mod quest_looked;
 mod removed;
@@ -73,6 +75,8 @@ use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
 pub use begun_listed::BegunListed;
 use carry_named::names_read;
+pub use marking::Marking;
+pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
@@ -467,10 +471,12 @@ impl Places {
         // And which quests stood above it as it was given to write
         // or as a session ([`Self::keep_above`]), served no longer.
         let above = fs::remove_file(carry.join(ABOVE));
+        // And that the quest is held here on that machine's own word.
+        let word = fs::remove_file(carry.join(on_its_word::ON_ITS_WORD));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked, home, listed, noted, above]
+        [again, given, marked, home, listed, noted, above, word]
             .into_iter()
             .find(|taken| {
                 taken
@@ -890,14 +896,7 @@ impl Places {
         judged: Option<jiff::Timestamp>,
         own: bool,
     ) -> Marking {
-        Marking {
-            places: self.clone(),
-            pair: (from.to_owned(), id.to_owned()),
-            judged,
-            own,
-            #[cfg(test)]
-            wait: gifts_wait(),
-        }
+        Marking::of(self, (from, id), judged, own)
     }
 
     /// Keeps that a person gave quest `id` to `to` by hand on this
@@ -3016,51 +3015,6 @@ impl Drop for Gifts {
         self.moved();
         // One that can't be let go by name goes as the handle closes.
         let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
-    }
-}
-
-/// A mark an arrival judged let is made on ([`Places::marking`]),
-/// kept to be made away from where it was judged.
-#[derive(Debug)]
-pub struct Marking {
-    /// Where the mark is kept.
-    places: Places,
-    /// The machine the handover is taken from, and the quest.
-    pair: (String, String),
-    /// When that quest was last taken back from that machine, as
-    /// the judging read it.
-    judged: Option<jiff::Timestamp>,
-    /// Whether the arrival is a session's own.
-    own: bool,
-    /// How long the thread that judged waits for the gifts.
-    #[cfg(test)]
-    wait: Duration,
-}
-
-impl Marking {
-    /// Whether the mark is for a session's own arrival, which a person's
-    /// gift mends where it is refused, and not for a told carry,
-    /// which is carried again.
-    #[must_use]
-    pub const fn is_a_sessions_own(&self) -> bool {
-        self.own
-    }
-
-    /// Makes the mark, holding this machine's gifts and only where
-    /// the quest wasn't taken back since it was judged
-    /// ([`Places::take_for_a_carry_as_judged`],
-    /// [`Places::take_for_a_sessions_own_as_judged`]). It waits for the
-    /// gifts as long as a person's word does, so it is for a thread
-    /// that may block.
-    ///
-    /// # Errors
-    ///
-    /// As those two.
-    pub fn make(self) -> io::Result<()> {
-        #[cfg(test)]
-        gifts_wait_here(self.wait);
-        let (from, id) = &self.pair;
-        (self.places).take_as_judged(from, id, self.judged, self.own)
     }
 }
 
