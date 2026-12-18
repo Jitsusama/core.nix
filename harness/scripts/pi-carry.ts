@@ -346,7 +346,7 @@ if (settling) {
 	}
 	const asked = { exec, home, workspaces, hypha: quest, session, say };
 	if (landing) {
-		process.exit(await landsHere({ ...asked, handed: handedOn(), signal }));
+		process.exit(await landsHere({ ...asked, handed: handedOn() }));
 	}
 	const lane = laneAtSettle();
 	process.exit(await settledHere({ ...asked, tree, lane, self: process.pid }));

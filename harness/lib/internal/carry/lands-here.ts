@@ -18,6 +18,7 @@
 import { readSync } from "node:fs";
 import type { Exec } from "../../core/exec/index.ts";
 import { thisMachine } from "../machine/machine.ts";
+import { everyRealmsDir, whyRealmsUnlisted } from "../paths.ts";
 import { sessionRegistryDir } from "../quest/sessions/loaded.ts";
 import { roomShared } from "../room/place.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
@@ -51,8 +52,6 @@ export interface LandsHere {
 	readonly say: (
 		line: LandsLine | { readonly kind: "failed"; readonly why: string },
 	) => void;
-	/** Aborted by a stop told to the ask. */
-	readonly signal?: AbortSignal;
 	/** This machine as an arrival is handed it; left out, as the machine itself says. */
 	readonly here?: Partial<Landing>;
 }
@@ -89,7 +88,7 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 		asked.say({ kind: "failed", why: named.why });
 		return ASKED_WRONGLY;
 	}
-	const { exec, home, session, signal } = asked;
+	const { exec, home, session } = asked;
 	const refusals = await landsRefusals(
 		{
 			exec,
@@ -104,7 +103,10 @@ export async function landsHere(asked: LandsHere): Promise<number> {
 			// As an arrival asks: a record that can't be read counts as running.
 			runsHere: () => runsByRecord(sessionRegistryDir(), session, true),
 			now: () => new Date(),
-			...(signal === undefined ? {} : { signal }),
+			// Another realm's folder here, or one that can't be told from none.
+			manyRealms:
+				everyRealmsDir("state", "work").length > 1 ||
+				whyRealmsUnlisted("state") !== undefined,
 			...asked.here,
 		},
 		named,

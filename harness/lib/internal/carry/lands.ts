@@ -18,7 +18,19 @@
  * [`settle-tree.ts`](settle-tree.ts), [`room-tree.ts`](room-tree.ts),
  * [`earlier-tree.ts`](earlier-tree.ts)), so the two can't come to
  * differ by a rule written twice. It reads git and the work tool's
- * records, writes nothing and asks no origin anything.
+ * records, writes nothing, git's own index included, and asks no
+ * origin anything.
+ *
+ * Another machine names the trees it reads and says whether their
+ * session runs in a fence, and it runs as this machine's own account
+ * in no fence. So a tree that doesn't stand guarded is read with its
+ * repository's own settings put aside, whatever fence was named, and
+ * not at all where they can't be ([`stands-there.ts`](stands-there.ts)).
+ * And on a machine that keeps more than one realm, whose trees and
+ * checkouts are the machine's and kept once for all of them, it reads
+ * a tree only where the work tool's records name the session asked
+ * for on it, and says of any other place only what the path alone
+ * tells: a session of one realm learns nothing of another's trees.
  *
  * It can't say what only the carry settles, so an arrival may still
  * refuse a tree this said nothing of: a commit this machine doesn't
@@ -33,11 +45,10 @@ import type { Exec } from "../../core/exec/index.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import { isMachineName } from "../machine/machine.ts";
 import { within } from "../sandbox/tree-git.ts";
-import { arrivalMemory } from "./arrival-holds.ts";
+import { arrivalMemory, followed } from "./arrival-holds.ts";
 import { placedFor } from "./arrival-place.ts";
 import type { TreesArriving } from "./arrive-tree.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
-import { fencedExec } from "./fenced-git.ts";
 import {
 	flagIn,
 	type HandedTree,
@@ -50,7 +61,7 @@ import { type Room, standingAt } from "./room-tree.ts";
 import { aheadHere, stoodAgainst } from "./settle-tree.ts";
 import {
 	changedThere,
-	gitThere,
+	looksThere,
 	noCloneFor,
 	notTreeOf,
 	sharedAt,
@@ -160,15 +171,12 @@ export interface Landing extends Pick<TreesArriving, "session" | "fenceFor"> {
 	readonly room?: Room;
 	/** Whether a pi here runs the session by now. */
 	readonly runsHere: () => boolean;
+	/** Whether this machine keeps another realm's records beside this one's. */
+	readonly manyRealms?: boolean;
 	/** What works in a folder here; left out, the machine is asked. */
 	readonly working?: Working;
 	readonly now: () => Date;
-	/** Aborted by a stop told to the ask. */
-	readonly signal?: AbortSignal;
 }
-
-/** The seconds one git run inside a session's fence has, which is all the ask has. */
-const FENCED_WITHIN = 10;
 
 /** Why a tree would be refused, and how each is said: what stands in the way, then a way past it. */
 const SAID = {
@@ -250,6 +258,24 @@ export async function landsRefusals(
 	return refusals;
 }
 
+/** Whether the work tool's records here name the session asked for on the tree at `path`; not where they can't be read. */
+function namesSession(landing: Landing, path: string): boolean {
+	const lies = followed(path);
+	try {
+		return arrivalMemory(landing.records, landing.session)
+			.recall()
+			.some(
+				(one) =>
+					(one.path === path || followed(one.path) === lies) &&
+					Array.isArray(one.sessions) &&
+					one.sessions.includes(landing.session),
+			);
+	} catch {
+		// Unread, so nothing says the tree is the session's.
+		return false;
+	}
+}
+
 /** Why `landing`'s arrival would refuse `asked`, by what stands there now; nothing where it wouldn't or that can't be told. */
 async function causeOf(
 	landing: Landing,
@@ -280,8 +306,22 @@ async function causeOf(
 		(await aheadHere(git, tree)) !== undefined
 			? "ahead"
 			: undefined;
+	const stands = existsSync(
+		room !== undefined && placed.lies === "room" ? placed.at : path,
+	);
+	const fence = landing.fenceFor?.(landing.session, named);
+	if (landing.manyRealms === true && !(stands && namesSession(landing, path))) {
+		// Only what the path alone tells: whether a clone may be made there.
+		return stands || room !== undefined
+			? undefined
+			: noCloneFor(
+					fence !== undefined,
+					fence?.strict,
+					placed.lies === "checkouts",
+				);
+	}
 	if (room !== undefined && placed.lies === "room") {
-		if (!existsSync(placed.at)) return undefined;
+		if (!stands) return undefined;
 		const first = await standingAt(
 			exec,
 			tree,
@@ -308,13 +348,7 @@ async function causeOf(
 		if (first?.stays === undefined) return undefined;
 		return first.behind ? "notOwn" : "apart";
 	}
-	const fence = landing.fenceFor?.(landing.session, named);
-	const inside =
-		fence === undefined
-			? undefined
-			: (folder: string) =>
-					fencedExec(fence.at, folder, FENCED_WITHIN, landing.signal);
-	if (!existsSync(path)) {
+	if (!stands) {
 		if (within(path, trees)) {
 			const { checkout, holder } = await sharedAt(exec, tree, path, home);
 			if (holder !== undefined && tree.own !== true) return "held";
@@ -323,12 +357,14 @@ async function causeOf(
 			}
 		}
 		return noCloneFor(
-			inside !== undefined,
+			fence !== undefined,
 			fence?.strict,
 			placed.lies === "checkouts",
 		);
 	}
-	const git = gitThere(exec, path, home, inside);
+	const git = looksThere(exec, path, home);
+	// Its own settings can't be put aside, so nothing of it is read.
+	if (git === undefined) return undefined;
 	const another = await notTreeOf(git, path, tree.origin);
 	if (another !== undefined) return another.is;
 	if (await asCarried(git)) return undefined;

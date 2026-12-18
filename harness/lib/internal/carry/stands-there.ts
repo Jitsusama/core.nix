@@ -15,7 +15,9 @@
 import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
-import { real, treeGit } from "../sandbox/tree-git.ts";
+import { NOT_ENTERED } from "../sandbox/nested-gits.ts";
+import { ownSettingsAside } from "../sandbox/own-settings.ts";
+import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { holderOf } from "./cut.ts";
 import { unrunInFence } from "./fenced-git.ts";
 import type { HandedTree } from "./handover.ts";
@@ -94,6 +96,42 @@ export function gitThere(
 ): ViewGit {
 	return gitIn(
 		inside === undefined || standsGuarded(path, home) ? exec : inside(path),
+		path,
+	);
+}
+
+/** Folders no fenced command writes: a program a machine's setting names whole under one is the machine's. */
+const MACHINES_OWN = ["/nix/store", "/etc", "/usr"];
+
+/**
+ * The git a tree that stands at `path` is looked at through, for a
+ * look that writes nothing and that another machine asks for
+ * ([`lands.ts`](lands.ts)): git is told to leave its own index as it
+ * is, and, where the tree doesn't stand guarded, runs with its
+ * repository's own settings put aside and enters no repository inside
+ * it, as pi's git does on a room (own-settings.ts, nested-gits.ts).
+ * Whoever asks names the tree and says whether its session runs in a
+ * fence, so neither chooses a program this machine's account starts.
+ * Nothing where those settings can't be read, or name a program that
+ * can't be put aside: nothing of that tree is read.
+ */
+export function looksThere(
+	exec: Exec,
+	path: string,
+	home: string,
+): ViewGit | undefined {
+	let aside: readonly string[] = [];
+	if (!standsGuarded(path, home)) {
+		const own = ownSettingsAside(path, ["-C", path], {
+			written: (named) => !MACHINES_OWN.some((root) => within(named, root)),
+		});
+		if ("refused" in own) return undefined;
+		aside = [...own.args, ...NOT_ENTERED];
+	}
+	const told = [...aside, "--no-optional-locks"];
+	return gitIn(
+		(command, args) =>
+			exec(command, command === "git" ? [...told, ...args] : args),
 		path,
 	);
 }
