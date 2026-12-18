@@ -6,6 +6,11 @@
 use serde_json::{Value, json};
 
 use super::super::tests::{AT, NOON, answered_unheard, asks, beside};
+// One making of the rows at a moment as the loop makes one, SKIFF
+// asking what is named first, the node's talks named next and an
+// address that asks nothing standing as the `Heard` says: what is
+// served of the wants, and the journal's lines.
+use super::super::turned::tests::making_as as making;
 use super::super::{GIVEN_AGAIN_MS, Gave, Heard, Kept};
 use super::{FILE, Passed, STAND_AT_MOST};
 use crate::clock;
@@ -33,24 +38,6 @@ fn gate(since: &str, raising: u64) -> Value {
 /// having said it took the answer.
 fn taken(id: &str) -> Value {
     json!({"address": "skiff", "id": id, "lines": [{"stage": "delivered"}]})
-}
-
-/// One making of the rows at `now_ms` as the loop makes one, SKIFF
-/// asking `made`, the node's talks being `talks` and an address
-/// that asks nothing standing as `heard` says: what is served of
-/// the wants, and the journal's lines.
-fn making(
-    kept: &mut Kept,
-    made: &[Value],
-    talks: &[Value],
-    heard: Heard,
-    now_ms: i64,
-) -> (Vec<Value>, Vec<String>) {
-    kept.turned_back(talks.iter(), now_ms);
-    let mut lines = kept.heard(made, |_| heard, now_ms);
-    lines.extend(kept.turned_said());
-    lines.extend(kept.turned_kept(now_ms));
-    (kept.standing(made.to_vec()), lines)
 }
 
 /// SKIFF's gate kept, its session unheard, and his yes to it kept

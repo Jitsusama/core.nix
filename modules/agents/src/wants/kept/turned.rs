@@ -435,5 +435,7 @@ impl Kept {
     }
 }
 
+// Open to the keep's other cases, so that those of a yes that passes a
+// gate make the rows by the one making here and not by a copy of it.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
