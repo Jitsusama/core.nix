@@ -241,6 +241,7 @@ refused carry-urls '{"verb":"PUT","objects":["a/../../x"]}'
 refused carry-urls '{"verb":"PUT","objects":["a//x"]}'
 refused carry-urls '{"verb":"PUT","objects":["a b"]}'
 refused carry-urls '{"verb":"PUT","objects":["ok",1]}'
+refused carry-urls '{"verb":"PUT","objects":["ok\ngs://made-images/x"]}'
 refused carry-urls "{\"verb\":\"PUT\",\"objects\":$(jq -cn '[range(101) | "o\(.)"]')}"
 
 # state.
@@ -262,6 +263,8 @@ grep -qF 'a private key' "${said}" "${told}" && fail "state said a place's key"
 refused state '{"files":["stops"],"last":0}'
 refused state '{"files":["stops","openings"],"last":150000}'
 refused state '{"files":[]}'
+refused state '{"files":["stops",1]}'
+refused state '{"files":["stops\nplaces/made-x/key"]}'
 
 # cloud-list.
 : >"${ASKED}"

@@ -38,7 +38,7 @@
   checkout ? null,
 }:
 let
-  imageShapes = import ../gcp-image/shapes.nix;
+  imageShapes = import ../../gcp-image/shapes.nix;
   shaped = pattern: value: builtins.isString value && builtins.match pattern value != null;
   bucket = "[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]";
   wholePath = "/[A-Za-z0-9/._+-]+";
@@ -60,7 +60,7 @@ let
     GCP_PROVIDER_ACT_LABELS = orNone labels;
     GCP_PROVIDER_ACT_CHECKOUT = orNone checkout;
   };
-  # Each in single quotes, as package.nix says its own, since
+  # Each in single quotes, as the provider's package.nix says its own, since
   # runtimeEnv writes a word with dashes bare and shellcheck fails it.
   told = lib.concatStrings (
     lib.mapAttrsToList (

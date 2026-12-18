@@ -670,6 +670,7 @@ gather {
     ./modules/gcp-node/ways/checks.nix
     ./modules/gcp-node/worker/checks.nix
     ./modules/gcp-provider/checks.nix
+    ./modules/gcp-provider/acts/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
     ./modules/git-engine/checks.nix

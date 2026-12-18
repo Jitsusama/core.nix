@@ -42,20 +42,20 @@ set -euo pipefail
 # substitution, so no field refused is then used blank.
 shopt -s inherit_errexit
 
-project=${GCP_PROVIDER_ACT_PROJECT:?acts.nix names the project}
-acts_as=${GCP_PROVIDER_ACT_AS:?acts.nix names the account every call acts as}
-image_prefix=${GCP_PROVIDER_ACT_IMAGE_PREFIX:?acts.nix names what a node image is named from}
-images_bucket=${GCP_PROVIDER_ACT_IMAGES_BUCKET:?acts.nix names the bucket an image goes through}
-carry_bucket=${GCP_PROVIDER_ACT_CARRY_BUCKET:?acts.nix names the bucket carried objects lie in}
+project=${GCP_PROVIDER_ACT_PROJECT:?package.nix names the project}
+acts_as=${GCP_PROVIDER_ACT_AS:?package.nix names the account every call acts as}
+image_prefix=${GCP_PROVIDER_ACT_IMAGE_PREFIX:?package.nix names what a node image is named from}
+images_bucket=${GCP_PROVIDER_ACT_IMAGES_BUCKET:?package.nix names the bucket an image goes through}
+carry_bucket=${GCP_PROVIDER_ACT_CARRY_BUCKET:?package.nix names the bucket carried objects lie in}
 # The provider's state, where provider.sh keeps it, and its data
 # snapshot's file there, as provider.sh names it (its data_snapshot).
-state_folder=${XDG_STATE_HOME:-${HOME}/.local/state}/${GCP_PROVIDER_ACT_STATE:?acts.nix names the provider state folder}
-snapshot_file=${state_folder}/${GCP_PROVIDER_ACT_DATA_DISK:?acts.nix names the data disk}-snapshot
-landed_as=${GCP_PROVIDER_ACT_LANDED_AS:?acts.nix names what the log says a landed commit by}
-gcp_image=${GCP_PROVIDER_ACT_GCP_IMAGE?acts.nix names gcp-image, or says there is none}
-family=${GCP_PROVIDER_ACT_FAMILY?acts.nix names the images family}
-labels=${GCP_PROVIDER_ACT_LABELS?acts.nix names the images labels}
-checkout=${GCP_PROVIDER_ACT_CHECKOUT?acts.nix names the checkout make reads main in}
+state_folder=${XDG_STATE_HOME:-${HOME}/.local/state}/${GCP_PROVIDER_ACT_STATE:?package.nix names the provider state folder}
+snapshot_file=${state_folder}/${GCP_PROVIDER_ACT_DATA_DISK:?package.nix names the data disk}-snapshot
+landed_as=${GCP_PROVIDER_ACT_LANDED_AS:?package.nix names what the log says a landed commit by}
+gcp_image=${GCP_PROVIDER_ACT_GCP_IMAGE?package.nix names gcp-image, or says there is none}
+family=${GCP_PROVIDER_ACT_FAMILY?package.nix names the images family}
+labels=${GCP_PROVIDER_ACT_LABELS?package.nix names the images labels}
+checkout=${GCP_PROVIDER_ACT_CHECKOUT?package.nix names the checkout make reads main in}
 export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1 CLOUDSDK_CORE_PROJECT=${project}
 # Every call acts as the agents' account, gcp-image's make among them,
 # which names no account of its own.
@@ -120,14 +120,15 @@ EOF
 # `$1` (a jq array) names and no other.
 asked=
 read_ask() {
-  local keys=$1 bytes
+  local keys=$1 bytes named
+  named=$(jq -r 'join(", ")' <<<"${keys}")
   asked=$(head -c "$((input_most + 1))")
   bytes=$(printf '%s' "${asked}" | wc -c)
   ((bytes <= input_most)) || refuse "an ask is ${input_most} bytes at most"
   jq -e 'type == "object"' <<<"${asked}" >/dev/null 2>&1 ||
     refuse "an ask is one JSON object"
   jq -e --argjson keys "${keys}" '(keys - $keys) == []' <<<"${asked}" >/dev/null ||
-    refuse "an ask holds only $(jq -r 'join(", ")' <<<"${keys}")"
+    refuse "an ask holds only ${named}"
 }
 
 # The string at key $1 of the ask, held to the extended pattern $2 whole,
@@ -218,14 +219,15 @@ image_make() {
 # $2, or it is none and the file isn't there. Asked under the state's
 # lock, which every write of an act holds.
 held_to() {
-  local file=$1 was=$2
-  [[ "$(sha_of "${file}")" == "${was}" ]] ||
-    refuse "$(basename "${file}") is no longer as its asker read it: read it again"
+  local file=$1 was=$2 sha
+  sha=$(sha_of "${file}")
+  [[ "${sha}" == "${was}" ]] ||
+    refuse "${file##*/} is no longer as its asker read it: read it again"
 }
 
 image_join() {
   read_ask '["image","id","list"]'
-  local name id list line
+  local name id list line sha
   name=$(field image "${image_name}" "a node image's name")
   id=$(field id '[0-9]{1,20}' "an image's id in digits")
   list=$(field list "${sha256_shape}|none" "the list's sha256 as its asker read it, or none")
@@ -242,13 +244,14 @@ image_join() {
     refuse "the list already holds that image"
   fi
   printf '%s\n' "${line}" >>"${images}"
-  jq -cn --arg sha "$(sha_of "${images}")" --argjson line "${line}" \
+  sha=$(sha_of "${images}")
+  jq -cn --arg sha "${sha}" --argjson line "${line}" \
     '{sha256: $sha, line: $line}'
 }
 
 world_snapshot() {
   read_ask '["name","id","was"]'
-  local name id was laid
+  local name id was laid sha
   name=$(field name "${image_name}" "a snapshot's name")
   id=$(field id '[0-9]{1,20}' "a snapshot's id in digits")
   was=$(field was "${sha256_shape}|none" "the file's sha256 as its asker read it, or none")
@@ -258,12 +261,13 @@ world_snapshot() {
   laid=$(mktemp "${snapshot_file}.XXXXXX")
   printf '%s %s\n' "${name}" "${id}" >"${laid}"
   mv -f "${laid}" "${snapshot_file}"
-  jq -cn --arg sha "$(sha_of "${snapshot_file}")" '{sha256: $sha}'
+  sha=$(sha_of "${snapshot_file}")
+  jq -cn --arg sha "${sha}" '{sha256: $sha}'
 }
 
 carry_urls() {
   read_ask '["verb","objects"]'
-  local verb duration count object urls
+  local verb duration count object objects urls
   verb=$(field verb 'PUT|GET' "PUT or GET")
   if [[ "${verb}" == PUT ]]; then duration=2h; else duration=6h; fi
   count=$(jq -r 'if (.objects | type) == "array" then .objects | length else -1 end' \
@@ -271,6 +275,9 @@ carry_urls() {
   ((count >= 1 && count <= objects_most)) ||
     refuse "objects is a list of 1 to ${objects_most} names"
   local -a urls_asked=()
+  jq -e '.objects | all(type == "string" and (contains("\n") | not))' <<<"${asked}" >/dev/null ||
+    refuse "each object is a name within the carry bucket alone"
+  objects=$(jq -r '.objects[]' <<<"${asked}")
   while IFS= read -r object; do
     # An object's name within the carry bucket: no scheme, bucket or
     # folder that climbs, and nothing a URL or a shell would read apart.
@@ -278,7 +285,7 @@ carry_urls() {
       "${object}" != *..* && "${object}" != *//* ]] ||
       refuse "each object is a name within the carry bucket alone"
     urls_asked+=("gs://${carry_bucket}/${object}")
-  done < <(jq -r '.objects[] | if type == "string" then . else "" end' <<<"${asked}")
+  done <<<"${objects}"
   urls=$(gcloud storage sign-url "${urls_asked[@]}" --http-verb="${verb}" \
     --duration="${duration}" --format=json) || failed "gcloud's sign-url failed"
   jq -ce --arg bucket "${carry_bucket}" '
@@ -289,7 +296,7 @@ carry_urls() {
 
 state() {
   read_ask '["files","last"]'
-  local last count file path answer='{}' sha bytes tail
+  local last count file files path answer='{}' sha bytes tail
   last=$(jq -r 'if has("last") then .last else 65536 end' <<<"${asked}")
   jq -e '(.files | type) == "array" and (.files | length) >= 1 and (.files | length) <= 5' \
     <<<"${asked}" >/dev/null || refuse "files is a list of 1 to 5 names"
@@ -297,6 +304,9 @@ state() {
   { [[ "${last}" =~ ^[0-9]{1,6}$ ]] && ((last >= 1 && last * count <= state_most)); } ||
     refuse "last is a whole number of bytes, from 1 to ${state_most} for all the files asked"
   tail=$(mktemp)
+  jq -e '.files | all(type == "string" and (contains("\n") | not))' <<<"${asked}" >/dev/null ||
+    refuse "each file is images.jsonl, made.jsonl, snapshot, stops or openings"
+  files=$(jq -r '.files[]' <<<"${asked}")
   while IFS= read -r file; do
     case ${file} in
     images.jsonl | made.jsonl | stops | openings) path=${state_folder}/${file} ;;
@@ -316,7 +326,7 @@ state() {
     answer=$(jq -c --arg file "${file}" --arg sha "${sha}" --argjson bytes "${bytes}" \
       --rawfile text "${tail}" '.[$file] = {sha256: $sha, bytes: $bytes, text: $text}' \
       <<<"${answer}")
-  done < <(jq -r '.files[] | if type == "string" then . else "" end' <<<"${asked}")
+  done <<<"${files}"
   printf '%s\n' "${answer}"
 }
 

@@ -156,8 +156,8 @@
   # stateFolder, landedAs, ... }` is gcp-provider-act, whose verbs
   # sign, make and join an image, lay the data snapshot, sign carried
   # objects and read the provider's state, each an act that machine
-  # declares (modules/gcp-provider/acts.sh says what each takes).
-  gcpProviderActs = pkgs: settings: pkgs.callPackage ./modules/gcp-provider/acts.nix settings;
+  # declares (modules/gcp-provider/acts/acts.sh says what each takes).
+  gcpProviderActs = pkgs: settings: pkgs.callPackage ./modules/gcp-provider/acts/package.nix settings;
 
   # How it starts the node on such a machine: `core.lib.nodeStarts pkgs
   # { mycelium, guards, feeds }` is mycelium-node, which the machine's

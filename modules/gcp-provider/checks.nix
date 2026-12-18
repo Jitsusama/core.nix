@@ -463,33 +463,6 @@ let
   # with say each: the settings given above, not package.nix's own or
   # another account's.
   told = builtins.unsafeDiscardStringContext account.gcp-provider.package.text;
-  # gcp-provider-act as a repository built on core builds it, on made-up
-  # settings and any `settings` given, its gcp-image a stand-in found by
-  # the check's environment (a-provider-act-does-only-what-its-ask-names.sh).
-  actsOn =
-    settings:
-    self.lib.gcpProviderActs pkgs (
-      {
-        project = "made-up-project";
-        actsAs = "made-agents@made-up-project.iam.gserviceaccount.com";
-        imagePrefix = "made-gcp-machine-node-";
-        imagesBucket = "made-images";
-        carryBucket = "made-carry";
-        stateFolder = "kept-apart/gcp-provider";
-        dataDisk = "world";
-        landedAs = "landed";
-        gcpImage = pkgs.writeShellScriptBin "gcp-image" ''
-          exec ${lib.getExe pkgs.bash} "$STAND_IN_GCP_IMAGE" "$@"
-        '';
-        family = "made-family";
-        labels = "made=up";
-        checkout = "/made/checkout";
-      }
-      // settings
-    );
-  # Whether the output refuses `settings` as it's evaluated.
-  actsRefuse = settings: !(builtins.tryEval (actsOn settings).drvPath).success;
-
   # The program built on those settings with no module between, the
   # realm the account's and the gatherer where the module links it: the
   # module's own is to be this one, whole.
@@ -823,44 +796,5 @@ onLinux {
         providers == [ "${account.gcp-provider.package}/bin/gcp-provider" ]
         && told == builtins.unsafeDiscardStringContext asGiven.text
         && writtenIn "export GCP_PROVIDER_DATA_DISK='kept'\n" told
-      );
-
-  # gcp-provider-act signs, makes, joins, lays and reads only what its
-  # ask names, and refuses every other ask before it asks the cloud
-  # (modules/gcp-provider/a-provider-act-does-only-what-its-ask-names.sh).
-  a-provider-act-does-only-what-its-ask-names =
-    pkgs.runCommandLocal "a-provider-act-does-only-what-its-ask-names" inputs
-      ''
-        ${lib.getExe pkgs.bash} ${./a-provider-act-does-only-what-its-ask-names.sh} \
-          ${lib.getExe (actsOn { })}
-        touch $out
-      '';
-
-  # It builds on the settings a machine gives, and refuses as it's
-  # evaluated each it would misread: a carry bucket that is the images
-  # bucket, a prefix or field gcp-image refuses, a state folder from
-  # the top of the machine, and a project or account of another shape.
-  gcp-provider-act-refuses-settings-it-would-misread =
-    holds "gcp-provider-act-refuses-settings-it-would-misread"
-      "core.lib.gcpProviderActs built on settings it would misread, or refused the ones a machine gives"
-      (
-        !actsRefuse { }
-        && !actsRefuse {
-          gcpImage = null;
-          family = null;
-          labels = null;
-          checkout = null;
-        }
-        && lib.all actsRefuse [
-          { carryBucket = "made-images"; }
-          { imagePrefix = "made-gcp-machine-node"; }
-          { landedAs = "id"; }
-          { stateFolder = "/home/someone/state"; }
-          { dataDisk = "world disk"; }
-          { project = "Made Up"; }
-          { actsAs = "someone@example.com"; }
-          { carryBucket = "gs://made-carry"; }
-          { checkout = "made/checkout"; }
-        ]
       );
 }
