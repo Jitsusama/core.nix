@@ -197,3 +197,71 @@ impl<S: Store> End<S> {
         );
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::borrow::Borrow;
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::*;
+    use crate::store::Presence;
+
+    /// A presence of `session`, living, as `machine` said it, or this
+    /// machine's own where it names none.
+    fn presence(session: &str, machine: Option<&str>) -> Presence {
+        Presence {
+            session: session.to_owned(),
+            body: Arc::new(json!({ "session": session })),
+            elsewhere: machine.map(str::to_owned),
+            lives: true,
+            unreachable_since: None,
+        }
+    }
+
+    /// The names `said`, each owned, as a set.
+    fn names_of(said: &[&str]) -> BTreeSet<String> {
+        said.iter().map(|&name| name.to_owned()).collect()
+    }
+
+    // Proves the names only other machines' sessions hold are made
+    // once for a reading, whoever judges by them after: a node's
+    // links each send a line a session here said, and each judged
+    // every presence held for it, one after another on the node's one
+    // thread. Each asking is read as the set it borrows, so the case
+    // asks only whether the two were given one set. The next
+    // reading's names are made of its own presences.
+    #[test]
+    fn the_names_held_elsewhere_alone_are_made_once_for_all_that_judge_by_a_reading() {
+        let first = Reading::new(vec![presence("k1", Some("kestrel")), presence("s1", None)]);
+
+        let (one, other) = (held_elsewhere_alone(&first), held_elsewhere_alone(&first));
+        let (made, given): (&BTreeSet<String>, &BTreeSet<String>) = (one.borrow(), other.borrow());
+
+        assert_eq!(
+            made,
+            &names_of(&["k1"]),
+            "only the session kestrel said holds a name no session here answers to"
+        );
+        assert!(
+            std::ptr::eq(made, given),
+            "two judged by one reading and each was made a set of the names held elsewhere \
+             alone, where the second is given the set the first was made"
+        );
+
+        let next = Reading::new(vec![
+            presence("k1", Some("kestrel")),
+            presence("s1", None),
+            presence("t1", Some("tern")),
+        ]);
+        let moved = held_elsewhere_alone(&next);
+        let moved: &BTreeSet<String> = moved.borrow();
+        assert_eq!(
+            moved,
+            &names_of(&["k1", "t1"]),
+            "the next reading's names are made of its own presences, so they hold the \
+             session tern said since"
+        );
+    }
+}
