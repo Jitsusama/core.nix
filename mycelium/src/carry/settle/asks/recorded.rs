@@ -121,7 +121,7 @@ fn unwhole(settled: Option<&Value>, said: Option<&Value>, since: Option<jiff::Ti
 
 impl Settler {
     /// The file of what each settling said of its carry, whole or not.
-    fn carried_whole(&self) -> PathBuf {
+    pub(super) fn carried_whole(&self) -> PathBuf {
         self.settles.kept.with_file_name(CARRIED_WHOLE)
     }
 
@@ -214,7 +214,7 @@ mod tests {
     use std::sync::{Arc, mpsc};
     use std::time::Duration;
 
-    use super::super::super::tests::stand_in;
+    use super::super::super::tests::{carried, stand_in};
     use super::super::super::{ANSWERS_WITHIN, Settles};
     use super::*;
 
@@ -237,17 +237,6 @@ echo '{"kind":"record","session":"s-harbour","whole":false,"lacks":["a","b"]}'"#
     /// A time `hours` before now.
     fn ago(hours: i64) -> jiff::Timestamp {
         jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours)
-    }
-
-    /// HARBOR's carry from skiff to tern, ordered `hours` ago.
-    fn carried(hours: i64) -> Kept {
-        let at = ago(hours);
-        Kept {
-            id: format!("s-harbour:{at}"),
-            at,
-            line: json!({"at": at.to_string(), "session": "s-harbour", "address": "HARBOR",
-                         "quest": "QEST-20261115-HARBOR", "from": "skiff", "to": "tern"}),
-        }
     }
 
     /// A settler keeping its lines in `dir` and asking a `pi-carry`

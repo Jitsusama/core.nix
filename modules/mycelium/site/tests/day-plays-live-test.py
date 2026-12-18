@@ -17,8 +17,10 @@ reader, which a drag and a slider's keys move, hidden while a cell is open, in
 the outline and on a phone; that a cell opens at an earlier moment as it stood
 then, and stays open as the day is played until a moment it wasn't there; that
 Escape comes back to now; that who needs him is said as of now whatever moment is
-drawn; and that a node which tells no day's talk is said so, the map left at
-now.
+drawn; that a node which tells no day's talk is said so, the map left at now;
+and that the outline lists the moment shown, the cells that were there and
+nothing the node keeps of now alone, the brackets playing the day in it and
+Escape, minus and the key to who needs him coming back to now.
 """
 
 import re
@@ -245,17 +247,7 @@ def test_a_cell_opens_as_it_stood_then_until_a_moment_it_was_not_there(noon: Pag
     expect(noon.locator("#day"), "the scale didn't come back").to_be_visible(timeout=SOON_MS)
 
 
-def test_the_outline_is_of_now_and_a_phone_has_no_scale(
-    noon: Page, browser: Browser, served: Served
-) -> None:
-    play(noon, "[")
-    shows(noon, "12:00", MARKS)
-    noon.keyboard.press(".")
-    expect(noon.locator("#outline"), "dot showed no outline").to_be_visible(timeout=SOON_MS)
-    expect(
-        noon.locator("html"), "the outline was shown of an earlier moment"
-    ).not_to_have_attribute("data-past", re.compile("."))
-    expect(noon.locator("#day"), "the scale stands over the outline").to_be_hidden()
+def test_a_phone_has_no_scale(browser: Browser, served: Served) -> None:
     with visiting(browser, home(served), PHONE_SIZE, before=held_at_noon) as phone:
         phone.first(at_rest)
         expect(phone.page.locator("#day"), "a phone was given the scale").to_be_hidden()
@@ -271,3 +263,82 @@ def test_a_node_that_tells_no_days_talk_is_said_so_and_the_map_stays_at_now(
         "The day can't be played back: no talked here.", timeout=SOON_MS
     )
     shows(noon, None, MARKS)
+
+
+ROWS = """() => [...document.querySelectorAll("#outline [role=treeitem]")]
+  .map((each) => each.dataset.id)"""
+# The outline's rows that are of now alone: a cell that needs him, a machine in trouble,
+# the balance and what was spent today.
+OF_NOW = re.compile(r"^(c:TERN02|m:.*|b:.*|balance|spend)$")
+
+
+def listed(page: Page, clock: str | None) -> list[str]:
+    """Give the outline's rows once it says it lists `clock`, or now for none."""
+    root = page.locator("html")
+    if clock is None:
+        expect(root, "the outline never came back to now").not_to_have_attribute(
+            "data-past", re.compile("."), timeout=SOON_MS
+        )
+        expect(page.locator("#title em"), "the title doesn't say now").to_have_text("Now")
+        expect(
+            page.locator('#outline [data-id="balance"]'), "the outline of now has no balance"
+        ).to_have_count(1, timeout=SOON_MS)
+    else:
+        expect(root, f"the outline never went to {clock}").to_have_attribute(
+            "data-past", f"{DAY}T{clock}:00.000Z", timeout=SOON_MS
+        )
+        expect(page.locator("#title em"), "the title doesn't say the moment").to_have_text(
+            f"at {clock}"
+        )
+        expect(foot(page), "the foot doesn't say of when it is").to_contain_text(
+            f"as it stood at {clock}", timeout=SOON_MS
+        )
+        expect(
+            page.locator('#outline [data-id="balance"]'),
+            "the balance, which is of now alone, is listed at an earlier moment",
+        ).to_have_count(0, timeout=SOON_MS)
+    expect(page.locator("#outline"), "the outline gave way as the day was played").to_be_visible()
+    expect(page.locator("#day"), "the scale stands over the outline").to_be_hidden()
+    rows: list[str] = page.evaluate(ROWS)
+    return rows
+
+
+def test_the_outline_lists_the_moment_shown_and_the_brackets_play_the_day_in_it(
+    noon: Page,
+) -> None:
+    play(noon, "[")
+    shows(noon, "12:00", MARKS)
+    noon.keyboard.press(".")
+    expect(noon.locator("#outline"), "dot showed no outline").to_be_focused(timeout=SOON_MS)
+    then = listed(noon, "12:00")
+    assert [each for each in then if OF_NOW.match(each)] == [], (
+        f"the outline of an earlier moment lists what is of now alone: {then}"
+    )
+    # Half past nine, played to in the outline: ENDED9 had just talked, and has ended since.
+    play(noon, "{{[[[")
+    assert "f:moving" in listed(noon, "09:30"), "no cell is listed at work at half past nine"
+    noon.locator('#outline [data-id="f:moving"] .line').click()
+    ended = noon.locator(f'#outline [data-id="c:{ENDED}"]')
+    expect(ended, "a cell that talked then and ended since isn't listed").to_contain_text(
+        ENDED, timeout=SOON_MS
+    )
+    expect(
+        noon.locator('#outline [data-id="c:GULL01"]'), "a cell made later is listed"
+    ).to_have_count(0)
+    # With no row open minus steps out of the moment, its last layer before it goes up.
+    noon.keyboard.press("-")
+    now = listed(noon, None)
+    assert [each for each in now if OF_NOW.match(each)] != [], f"now lists nothing of now: {now}"
+    expect(foot(noon), "the foot doesn't say it is now again").to_contain_text("Now again.")
+    play(noon, "[")
+    listed(noon, "12:00")
+    noon.keyboard.press("Escape")
+    listed(noon, None)
+    # Who needs him is of now: its key comes back to now, and opens the cell that does.
+    play(noon, "[")
+    listed(noon, "12:00")
+    noon.keyboard.press("n")
+    listed(noon, None)
+    expect(
+        noon.locator('#outline [data-id="c:TERN02"]'), "n opened no cell that needs him"
+    ).to_have_attribute("aria-expanded", "true", timeout=SOON_MS)

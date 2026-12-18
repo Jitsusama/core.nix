@@ -48,7 +48,8 @@
 //   (WaitingWord.js's tended): raised anew since his word, his done
 //   asking otherwise or turned back by its session, or his put-off's
 //   time moved to one that has come. A put-off whose ask changed
-//   otherwise stays silent (VV0WMB, 2026-12-17).
+//   otherwise stays silent (VV0WMB, 2026-12-17), and a return whose
+//   time alone moves as it stands rings nothing more.
 // - The journal is told each notice given, and each withheld once a
 //   rising, with why (0AC8C136, 2026-12-18).
 // Once the to-do daemon says on a row why it rose, that is read in this

@@ -58,7 +58,8 @@ ShellRoot {
     FileView {
         id: kept
         path: Quickshell.statePath("launcher-trials.jsonl")
-        blockLoading: true
+        // Every read waits, so one after a reload says what's written now.
+        blockAllReads: true
         printErrors: false
     }
 

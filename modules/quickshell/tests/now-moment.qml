@@ -7964,6 +7964,46 @@ ShellRoot {
         WaitingOnYou.settled = {};
         Facts.all = [];
         agents.forYou = [];
+        farDone(toDo);
+    }
+
+    // A to-do a session on another machine says leaves For You the moment
+    // he says done, and stays away however long that session takes: so
+    // History's done row is where he reads whether his done reached it,
+    // as the to-do daemon's record says it stands, that first at its
+    // side, and counted among the to-dos done (DM2UB0, 2026-12-18).
+    function farDone(toDo) {
+        const at = Date.now();
+        const far = (title, stands, ago) => Object.assign(toDo(title), {
+            far: { done: true, answered: { at: at - ago * 60000, stands: stands } } });
+        WaitingOnYou.afarDone = [far("Ended", "resting", 4), far("Adrift", "owed", 3),
+            far("Handed", "handed", 2), far("Taken", "", 1)];
+        const rows = now.historyRows().filter(row => row.key.startsWith("on:waiting:done:"));
+        const plain = rows.find(row => row.name === "Taken")?.side ?? "";
+        // Each side ends on when he said it, as the clock says that.
+        const said = "done by you";
+        const led = side => side.slice(0, side.indexOf(said) + said.length);
+        same("History holds each far to-do he said done, the newest first, saying where his"
+            + " done stands before that he said it and when",
+            rows.map(row => [row.name, led(row.side)]),
+            [["Taken", said],
+                ["Handed", `handed to its session, which has said nothing of it \u00b7 ${said}`],
+                ["Adrift", `kept, its session is out of reach \u00b7 ${said}`],
+                ["Ended", `kept for its hypha's next session \u00b7 ${said}`]]);
+        expect("and counts them among the to-dos done, each saying when",
+            now.resolvedCount === 4 && plain.startsWith(`${said} `) && plain.length > said.length + 1,
+            JSON.stringify([now.resolvedCount, plain]));
+        // One the folder holds too, as a session carried to another
+        // machine leaves it, is the folder's: one row for one to-do.
+        WaitingOnYou.asked = [toDo("Taken")];
+        WaitingOnYou.settled = { done: { "Taken": at - 4 * 60000 } };
+        const both = now.historyRows().filter(row => row.key === "on:waiting:done:Taken");
+        expect("a far to-do the folder holds too has the folder's done row alone",
+            both.length === 1 && now.resolvedCount === 4,
+            JSON.stringify([both.length, now.resolvedCount]));
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        WaitingOnYou.afarDone = [];
     }
 
     // History's drawer says what its row's count is made of, a fact for

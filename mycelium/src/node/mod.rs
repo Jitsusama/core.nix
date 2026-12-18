@@ -11750,30 +11750,14 @@ impl<S: Store> Shared<S> {
     /// Where the carries can't be read, saying so, since which session
     /// is away can't be told then.
     fn carried_away(&self) -> Result<HashSet<String>, String> {
-        self.carried_seen(|_| true)
+        let away = self.carried_seen(|_| true)?;
+        let sessions = away.iter().map(|carry| carry.said("session").to_owned());
+        Ok(sessions.collect())
     }
 
-    /// The sessions whose end here is a carry, as
-    /// [`Self::carried_away`] judges one, but for one sight: where a
-    /// session is seen on this machine is left out. It is asked of a
-    /// worker's presence that stands past its connection's close
-    /// ([`worker::stands`]), and that presence is the sight: it is
-    /// the node's own, so it lives while the node does, and from the
-    /// moment its session's done file says it left, a carry whose
-    /// session is seen here reads as back, for as long as the
-    /// presence stood. A sight of it on another machine counts as
-    /// before. None where the carries can't be read, so what stands
-    /// then stands as it did. What it gives: a place whose session was
-    /// carried is not kept present here by the hold that keeps its window,
-    /// so the machine it went to is believed.
-    fn carried_past_close(&self) -> HashSet<String> {
-        self.carried_seen(|machine| machine != self.machine)
-            .unwrap_or_default()
-    }
-
-    /// [`Self::carried_away`], a session's sight on a machine taken
-    /// only where `counts` says so.
-    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<HashSet<String>, String> {
+    /// The carries [`Self::carried_away`] reads its sessions of, a
+    /// session's sight on a machine taken only where `counts` says so.
+    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<Vec<kept::Kept>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
         // The record read, so a later outage of it is said again, though
@@ -11791,7 +11775,7 @@ impl<S: Store> Shared<S> {
             seen.runs_on = on.filter(|on| counts(on.as_str())).cloned();
             kept::standing(carry, &seen)
         };
-        Ok(ended::carried(&carries, judge, now))
+        Ok(ended::carried_by(&carries, judge, now).cloned().collect())
     }
 
     /// The carries this node made to ease its machine that haven't landed
@@ -12462,6 +12446,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::hosted_joins`]). One here is given words as it was:
     /// `mycelium attach` joins it by its host and conversation, the
     /// host held to the realm's, and never by these words.
+    ///
+    /// One held on a machine that dialled the link that reaches it
+    /// says besides the word that asks its window joined back
+    /// ([`Self::joined_from_here`]).
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
             (Some(held), _, _) if !hold::is_an_id(held) => {
@@ -12482,11 +12470,7 @@ impl<S: Store> Shared<S> {
             }
             _ => return None,
         };
-        if session.machine == self.machine {
-            return Some(words);
-        }
-        let there = self.asks.there(&session.machine)?;
-        Some(there(&session.machine, &words))
+        self.joined_from_here(session, words)
     }
 
     /// Says why the queue's record this node is told of can't be read
@@ -12849,7 +12833,7 @@ impl<S: Store> Shared<S> {
         if let_go.is_empty() {
             return;
         }
-        let done = match shares.ledgers().let_go(&let_go) {
+        let done = match shares.let_go(&let_go) {
             Ok(done) => done,
             Err(error) => {
                 said!("the ledgers couldn't let go of machines released: {error}");

@@ -92,13 +92,17 @@ function hides(item, word) {
     return told?.stands === true && !(word !== null && word.at > told.at);
 }
 
-// What a far to-do back under his clear says of it, as WaitingAfar.js's
-// backOf says one back under a word kept at his side: null where his
-// clear still stands on it, or he gave none.
-function farBack(item) {
+// What a far to-do back under a word of his says of it. Under his clear,
+// where he kept no `word` at his side on it or gave that one before the
+// clear: which word and when, and what of its ask reads otherwise, as
+// WaitingAfar.js's backOf says one back under a word kept at his side;
+// null there where his clear still stands on it, or he gave none. Else
+// what `backOf` says of the word kept at his side.
+function farBack(item, word, backOf) {
     const told = item.far.cleared ?? null;
-    return told === null || told.stands ? null
+    const under = told === null || told.stands ? null
         : { how: "clear", at: told.at, anew: false, changed: told.changed };
+    return word === undefined || under?.at > word.at ? under : backOf();
 }
 
 // The far to-dos his clear stands on, for History, as clearedOf gives
@@ -230,6 +234,13 @@ function askOf(record, how) {
 // Both of a record's asks, { clear, back }, as a far to-do carries them.
 function asksOf(record) {
     return { clear: askOf(record, "clear"), back: askOf(record, "back") };
+}
+
+// What a far to-do carries of his clear under `far`, from the daemon's
+// `record` of it: what it tells of the clear (`cleared`, toldOf) and its
+// asks (`clears`, asksOf).
+function farOf(record) {
+    return { cleared: toldOf(record), clears: asksOf(record) };
 }
 
 // What the foot says once the daemon didn't keep a press: by its

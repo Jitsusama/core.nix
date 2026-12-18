@@ -735,6 +735,9 @@ let
         function go(each) {}
         property var asked: []
         property var settled: ({})
+        // The to-dos sessions on other machines say that he said done,
+        // each with where his done stands, as a case sets them.
+        property var afarDone: []
         property var titles: ({})
         // The session behind each item, by its title, as a test sets it.
         property var sessionOf: ({})

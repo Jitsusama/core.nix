@@ -18,7 +18,7 @@ use super::*;
 
 /// The address wren's one session goes by, as skiff's stub of it
 /// says.
-const ON_WREN: &str = "WREN01";
+pub(super) const ON_WREN: &str = "WREN01";
 
 /// A choice the person picked of those an ask showed, as the node
 /// that saw them pick sends it across.
@@ -28,7 +28,7 @@ fn pick() -> Value {
 
 /// Each file in an inbox of skiff's under `kept`, whichever
 /// session's, one still being written among them.
-fn written(kept: &std::path::Path) -> Vec<String> {
+pub(super) fn written(kept: &std::path::Path) -> Vec<String> {
     let inboxes = std::fs::read_dir(kept.join("inboxes"));
     let of_each = (inboxes.into_iter().flatten().flatten())
         .flat_map(|inbox| std::fs::read_dir(inbox.path()).into_iter().flatten());
@@ -43,7 +43,7 @@ fn written(kept: &std::path::Path) -> Vec<String> {
 /// Skiff's link with tern under `kept`, skiff linking wren itself
 /// and holding its one session, once tern was told that session
 /// lives on wren.
-async fn told_of_wren(kept: &std::path::Path) -> SkiffsLink {
+pub(super) async fn told_of_wren(kept: &std::path::Path) -> SkiffsLink {
     let skiff = skiff_beside_wren(&["wren01"]);
     let (end, mut lines, writing) = skiff_linking(&skiff, (kept, true), HOME).await;
     let stub = |frame: &Frame| presence_of(frame, "wren01");
@@ -59,7 +59,7 @@ async fn told_of_wren(kept: &std::path::Path) -> SkiffsLink {
 /// What skiff's end answers tern for `said` to `address` as the
 /// steer numbered `ask`, its frame saying `on` as the machine the
 /// session lives on.
-async fn answered_on(
+pub(super) async fn answered_on(
     link: (&mut FarLines, &mut WriteHalf<DuplexStream>),
     (ask, address, on): (u64, &str, &Value),
     said: &Value,
@@ -70,7 +70,7 @@ async fn answered_on(
 
 /// Each pick the node standing in was handed to pass on so far,
 /// as the ask said it.
-fn asked_to_pass(asks: &mut Heard) -> Vec<Value> {
+pub(super) fn asked_to_pass(asks: &mut Heard) -> Vec<Value> {
     let mut passed = Vec::new();
     while let Ok((mut asked, _)) = asks.try_recv() {
         if let Some(pick) = asked.get_mut("SteerPassed") {
@@ -406,8 +406,8 @@ async fn words_said_for_a_session_on_another_machine_are_refused_and_written_now
         assert_eq!(
             answer,
             Err(
-                "skiff passes on only a pick, a choice an ask or a look shows, and this \
-                 steer for WREN01 on wren is none: say it on that machine"
+                "skiff passes on only a pick of a shown choice or a clearing of an ask, \
+                 and this steer for WREN01 on wren is neither: say it on that machine"
                     .to_owned()
             ),
             "wanted {what} said for a session on wren refused as no pick"
@@ -422,7 +422,7 @@ async fn words_said_for_a_session_on_another_machine_are_refused_and_written_now
 
 /// Tern's hello where its end says it passes a steer on to the
 /// machine its frame names.
-fn passing_on() -> Hello {
+pub(super) fn passing_on() -> Hello {
     let mut says = serde_json::to_value(realm("tern").hello()).expect("a hello is written");
     says["steers_on"] = json!(true);
     serde_json::from_value(says).expect("a hello is read")
@@ -431,7 +431,7 @@ fn passing_on() -> Hello {
 /// A steer saying `said` to [`ON_WREN`] as skiff's node hands it
 /// to its link with tern, checked, for tern to pass on to wren:
 /// bearing the machine under the key the node lays it by.
-fn handed_for_wren(said: &Value) -> steer::Steer {
+pub(super) fn handed_for_wren(said: &Value) -> steer::Steer {
     let mut steer = steer::Steer::new(ON_WREN, said).expect("a steer");
     steer.checked = true;
     steer.body.insert("on".to_owned(), json!("wren"));
@@ -531,8 +531,8 @@ async fn words_for_another_machine_stay_here_whatever_the_other_end_passes_on() 
     for (said, what) in no_picks {
         assert_eq!(
             kept_here(&mut lines, &asks, handed_for_wren(&said)).await,
-            "skiff passes on only a pick, a choice an ask or a look shows, and this steer \
-             for WREN01 on wren is none: say it on that machine",
+            "skiff passes on only a pick of a shown choice or a clearing of an ask, and \
+             this steer for WREN01 on wren is neither: say it on that machine",
             "wanted {what} for a session on wren kept on skiff"
         );
     }

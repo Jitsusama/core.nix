@@ -53,9 +53,13 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  # His put-off on a far to-do taken back, read by WaitingOnYou.qml.
+  "WaitingAfarBack.js"
   "WaitingCleared.js"
   # When a to-do's notice is given, read by WaitingOnYou.qml.
   "WaitingRises.js"
+  # The dones their sessions turned back, read by WaitingWord.js.
+  "WaitingTurned.js"
   "WaitingWord.js"
   # What a start moved of an ask that went by the bell, read by Sessions.qml.
   "WantMoves.js"

@@ -888,11 +888,12 @@ Provider {
         };
     }
 
-    // Whether the session or quest that raised an item is gone, as its
-    // record says (harness: `owner.state`), or "" while it's there.
+    // Whether the session or quest that raised an item is gone or out of
+    // reach, as its record says (harness: `owner.state`; NeedsYou.js's
+    // ownerWord), or "" while it's there.
     function ownerSaid(each) {
-        const state = each.owner?.state;
-        return state === "ended" || state === "concluded" ? waitingSaid(state, {}) : "";
+        const word = NeedsYou.ownerWord(each);
+        return word === "" ? "" : waitingSaid(word, {});
     }
 
     // Takes Joel to the session an item is from, ready to deal with it: its
@@ -3379,18 +3380,35 @@ Provider {
     // machines, while the to-do daemon still tells of them
     // (WaitingOnYou.cleared).
     readonly property var clearedItems: WaitingOnYou.cleared
+    // Those a session on another machine says that he said done, as the
+    // to-do daemon's records alone tell them (WaitingOnYou.afarDone), each
+    // with where his done stands: his row stays away from the moment he
+    // says it, so History is where he reads whether it reached its
+    // session (DM2UB0, 2026-12-18). Nothing of it rings or is counted as
+    // waiting. One the folder holds too is the folder's, as For You
+    // weighs it (WaitingAfar.js's weighed): one row for one to-do.
+    readonly property var farDone: {
+        const folders = WaitingOnYou.asked.map(each => WaitingOnYou.identity(each));
+        return WaitingOnYou.afarDone
+            .filter(one => !folders.includes(WaitingOnYou.identity(one)))
+            .map(one => ({ item: one, resolved: one.far.answered.at,
+                stands: one.far.answered.stands }));
+    }
 
     // A done item's row in History: its title, how it went and when at its
     // side, and its drawer as it had, with when it was resolved. Return
-    // goes where it was done, while that's open.
+    // goes where it was done, while that's open. One a session on another
+    // machine says leads its side with where his done stands
+    // (NeedsYou.js's doneSide), as its record says.
     // Kept while the item, its side and its note read the same, as
     // History's other done rows are (doneKept).
     // One he cleared says so in place of done (`cleared`).
     function doneRow(one, cleared) {
         const each = one.item;
         const say = forYouSaid(Date.now());
-        const side = ForYou.historySide({ how: cleared === true ? say.clearedHow : say.doneByYou,
-            resolved: one.resolved, since: null }, say);
+        const side = NeedsYou.doneSide(one.stands, say, ForYou.historySide({
+            how: cleared === true ? say.clearedHow : say.doneByYou, resolved: one.resolved,
+            since: null }, say));
         const note = noteOf(each);
         return keptAlike(doneKept, `${cleared === true ? "cleared" : "done"}:${
             Cleared.named(each, WaitingOnYou.identity(each))}`,
@@ -3456,7 +3474,8 @@ Provider {
         const ours = from === undefined;
         const looked = ours ? lookedRows() : null;
         return keptAlike(historyKept, from ?? "", [served, looked, cameDone,
-            ours ? looks.history : null, ours ? doneItems : null, ours ? given.done : null,
+            ours ? looks.history : null, ours ? doneItems : null, ours ? farDone : null,
+            ours ? given.done : null,
             ours ? clearedItems : null, ours ? clearedAt : null, ours ? forYouItems : null,
             new Date(now).toDateString()], () => ours ? madeWhole(served, looked, now)
             : madeHistory(from, served, looked, now));
@@ -3481,7 +3500,8 @@ Provider {
         const apart = from === undefined ? lookedApart(looked) : [];
         const ours = from === undefined ? apart.map(one => ({
             at: one.resolved ?? one.since, row: () => provider.keptLook(one, now) }))
-            .concat(doneItems.map(one => ({ at: one.resolved, row: () => provider.doneRow(one) })),
+            .concat(doneItems.concat(farDone).map(one => ({ at: one.resolved,
+                row: () => provider.doneRow(one) })),
                 clearedItems.map(one => ({ at: one.resolved,
                     row: () => provider.doneRow(one, true) })),
                 clearedRows(now),
@@ -3630,7 +3650,7 @@ Provider {
         return keptAlike(doneKept, `given:${one.row.key}`, [one.row, side],
             () => Object.assign({}, one.row, { side: side, later: true }));
     }
-    readonly property int resolvedCount: looks.history.length + doneItems.length
+    readonly property int resolvedCount: looks.history.length + doneItems.length + farDone.length
         + clearedItems.length + clearedCount + cameDone.length + given.done.length + pastKept()
     // How many History lists of what he cleared that the shell alone
     // keeps (clearedRows), read as the bands or what he cleared change.
@@ -3694,7 +3714,7 @@ Provider {
             count: (gave[""] ?? 0) + clearedCount };
         const kept = [
             { name: Words.name("for-you:kind:do"),
-                count: doneItems.length + clearedItems.length },
+                count: doneItems.length + farDone.length + clearedItems.length },
             { name: Words.name("on:waiting:history:looks"), count: looks.history.length },
             { name: Words.name("for-you:source:mail"), count: came("mail") },
             { name: Words.name("for-you:source:slack"),

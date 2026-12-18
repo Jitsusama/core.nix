@@ -195,12 +195,14 @@
     "WaitingCleared.js"
     "WaitingWord.js"
   ];
+  "WaitingAfarBack.js" = [ "WaitingAfar.js" ];
   "WaitingCleared.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
     "WaitingWord.js"
   ];
+  "WaitingWord.js" = [ "WaitingTurned.js" ];
   "WantMoves.js" = [
     "SessionLines.js"
     "Viewers.js"
