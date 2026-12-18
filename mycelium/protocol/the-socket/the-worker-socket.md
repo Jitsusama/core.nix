@@ -96,8 +96,12 @@ presence stands, and the leases the node wrote for it (below), until
 a process below that hold presents or the hold ends or parks, since a
 parked hold runs no program to start again. Nor does it stand where
 this node's record of carries says its session was carried from
-here, read as the node reads a carried end but for the sight of
-that session on this machine, which is this very presence: a pi its
+that hold, read as the node reads a carried end but for the sight
+of that session on this machine, which is this very presence, and
+by the carries ordered since that hold began alone. A carry ordered
+before a hold began is one its session came back from, into that
+hold, so a session back from a carry stands there as any other
+does, and is kept where it parks. A pi its
 holder runs itself hands its window to the join of its carried
 session and leaves by a park woken at once, so the hold lives on
 and runs no session, and a presence standing for it would refuse
