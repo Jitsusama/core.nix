@@ -557,6 +557,13 @@ The harness mesh's messages and presence, carried between machines:
   hold, as one made beside the node and reached by a line of its
   ways, saying what a line of the book would: the place its
   provider knows it by and whom it was made for, never the person.
+  One line names no machine: `lists MOST`, the word and one word of
+  digits, 512 at the most, which arms the node to start machines
+  for what the placers' lists lack, MOST of them standing started
+  so at a time. With no such line it starts none for a list's
+  count and reads no list, and its log says so once; `lists` alone,
+  or with a place and an asker, is a machine's line. A node built
+  before that line was read takes a file holding it as not taken.
   The word alone arms it for no machine, no
   file is off, and anything else is a file not taken, which is off.
   It is read at each look and kept by none, so the file taken away,
@@ -615,6 +622,10 @@ The harness mesh's messages and presence, carried between machines:
   and the machines the node started for them in the last hour that
   no list names, stopped again or not, come to a tenth of
   `unplaced.listed` rounded up, one at the least, or more;
+  `lists-most` where more is wanted at once by what the lists lack
+  and as many machines stand started for them, listed or not, as
+  the line `lists` of root's file lets, each counted from its
+  asking until its record reads stopped again;
   `another` where more is wanted and
   another machine is asked first, named under `of`; and `due` where
   it is the one a start would ask next. `due` says a start would be
