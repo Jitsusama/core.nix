@@ -39,9 +39,10 @@ describe("a bash call asked of the background", () => {
 		);
 	});
 
-	it("is told who ordered the carry where an orchestrator did", () => {
-		expect(barredByOrder(stands("WCJQSG"), "s-1", BUILD)).toMatch(
-			/^An ordered carry to osprey by WCJQSG stands for this session until /,
+	it("is told it asked the carry itself where it did", () => {
+		const own = { ...stands("WCJQSG"), itself: true as const };
+		expect(barredByOrder(own, "s-1", BUILD)).toMatch(
+			/^A carry to osprey it asked of itself stands for this session until /,
 		);
 	});
 

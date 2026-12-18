@@ -55,7 +55,7 @@ export function barredByOrder(
 	}
 	if (waitsHere(input.command)) return undefined;
 	const { a } = wordsOf(
-		{ to: stands.to, by: stands.by, why: "" },
+		{ ...stands, why: "" },
 		session && sessionAddress(session),
 	);
 	return `${opening(a)} stands for this session until ${stands.until.toISOString()}, and it goes once nothing holds it here. A new background command would hold it, so this one was not started. Run it in the foreground where it is short, or start it once this session has landed on ${stands.to}.`;

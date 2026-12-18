@@ -107,16 +107,16 @@ describe("the hyphae above a carried one whose READMEs a carry leaves", () => {
 		expect(aboveGathered(SEAT, reader(store)).left).toEqual([
 			{
 				quest: HUB,
-				why: "its README names a leading hypha or an orchestrator by what is no hypha's id",
+				why: "its README names a leading hypha by what is no hypha's id",
 			},
 		]);
 	});
 
-	// The parent's chain goes on where the orchestrator's stops.
-	it("names the orchestrator left and takes the parents all the same", () => {
+	// The parent's chain goes on where the one it works to stops.
+	it("names the hypha it works to left and takes the parents all the same", () => {
 		const store = {
 			[HUB]: readme(HUB),
-			[SEAT]: readme(SEAT, HUB, `orchestratedBy: ${OUTSIDE}\n`),
+			[SEAT]: readme(SEAT, HUB, `works-to: ${OUTSIDE}\n`),
 		};
 
 		expect(aboveGathered(SEAT, reader(store))).toEqual({
@@ -154,7 +154,7 @@ describe("the hyphae above a carried one whose READMEs a carry leaves", () => {
 		const store = Object.fromEntries(
 			ids.map((id, at) => [
 				id,
-				readme(id, ids[at + 1], at === 8 ? `orchestratedBy: ${OUTSIDE}\n` : ""),
+				readme(id, ids[at + 1], at === 8 ? `works-to: ${OUTSIDE}\n` : ""),
 			]),
 		);
 		const why = "a carry takes the READMEs of 8 hyphae above one and no more";

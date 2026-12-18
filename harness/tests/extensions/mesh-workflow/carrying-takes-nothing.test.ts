@@ -303,7 +303,12 @@ describe("a session being carried", () => {
 			carryOn: () => toldAs.push(turnedAway("s-ordered")),
 		});
 
-		await ordering.order({ to: "skiff", why: "a test", by: "WCJQSG" });
+		await ordering.order({
+			to: "skiff",
+			why: "a test",
+			by: "A1B2C3",
+			itself: true,
+		});
 
 		expect(toldAs, "what a prompt met as it was told to carry on").toEqual([
 			undefined,
