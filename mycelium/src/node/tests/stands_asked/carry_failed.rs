@@ -116,3 +116,83 @@ async fn a_session_carried_on_or_ended_here_for_good_says_no_failed_carry() {
         "and an end says no carry beside it: {stands}"
     );
 }
+
+/// A carry to `to` ordered at `at` that failed at `step`, as it is
+/// said beside how its session stands.
+fn carry(to: &str, step: &str, at: &str) -> Value {
+    json!({"to": to, "failed": step, "at": at})
+}
+
+// A carry that fails once its session has left closes the session
+// on the machine it left, where it reads as not known, and whoever
+// asked the carry could read nothing of the failure by the
+// session's id. The node keeps the failure beside the carry's line,
+// so its answer says it: the machine the session was going to, the
+// step, and when the carry was ordered.
+#[tokio::test]
+async fn a_session_closed_by_a_failed_carry_is_said_so_with_its_step_and_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e71", false, 5, &json!({"quest": QUEST}));
+    let skiff = keeping_carries(dir.path(), &store);
+    let at = ordered_from(&skiff, ("0e71", "skiff", "tern"), 10);
+    looks(&skiff);
+    let leaving = stands(&skiff, &["0e71"]);
+    assert_eq!(
+        leaving["0e71"],
+        json!({"is": "unknown"}),
+        "while its carry is on its way it left, and no more is known: {leaving}"
+    );
+    kept_failed(&skiff, ("0e71", &at), "start");
+    let failed = stands(&skiff, &["0e71"]);
+    assert_eq!(
+        failed["0e71"],
+        json!({"is": "unknown", "carry": carry("tern", "start", &at)}),
+        "once the node kept its carry as failed, the answer says so: {failed}"
+    );
+    assert!(
+        ended(&skiff).is_empty(),
+        "and it is no end, so what was held in its name is kept"
+    );
+}
+
+// A session a failed carry left running here, or that was brought
+// back and parked, is seen by no other machine to have left and come
+// back where no link reached this one meanwhile: its answer says the
+// carry beside the word, which is as it was.
+#[tokio::test]
+async fn a_session_standing_here_after_a_failed_carry_says_that_carry_beside_how_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e72", true, 0, &json!({"quest": QUEST}));
+    session(
+        &store,
+        "0e73",
+        false,
+        0,
+        &json!({"quest": QUEST, "state": "parked"}),
+    );
+    let parked = dir.path().join("parked");
+    fs::create_dir_all(&parked).expect("the park markers' folder");
+    fs::write(parked.join("0e73.json"), "{}").expect("a park's marker");
+    let mut skiff = keeping_carries(dir.path(), &store);
+    skiff.parked = parked;
+    let ran = ordered_from(&skiff, ("0e72", "skiff", "tern"), 20);
+    kept_failed(&skiff, ("0e72", &ran), "push");
+    let woke = ordered_from(&skiff, ("0e73", "skiff", "wren"), 20);
+    kept_failed(&skiff, ("0e73", &woke), "start-unsent");
+    looks(&skiff);
+    let stands = stands(&skiff, &["0e72", "0e73"]);
+    assert_eq!(
+        stands["0e72"],
+        json!({"is": "runs", "carry": carry("tern", "push", &ran)}),
+        "one that runs here says the carry beside it: {stands}"
+    );
+    assert_eq!(
+        stands["0e73"],
+        json!({"is": "parked", "carry": carry("wren", "start-unsent", &woke)}),
+        "and so does one parked here: {stands}"
+    );
+}

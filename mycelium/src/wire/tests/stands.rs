@@ -157,3 +157,93 @@ fn a_carry_said_out_of_shape_reads_as_none_said_and_the_word_beside_it_is_kept()
         }
     }
 }
+
+/// A carry to tern that failed at its start step, as a node says one
+/// beside how its session stands.
+const CARRY: &str = r#"{"to":"tern","failed":"start","at":"2026-11-15T20:00:00Z"}"#;
+
+// A node says beside a session that runs on its machine, is parked
+// there or isn't known that the session's newest carry from there
+// failed, so whoever asked the carry reads it by the session's id.
+// It is written after the word, as it was read, and the word as it
+// is without it.
+#[test]
+fn a_carry_said_beside_how_a_session_stands_is_written_as_it_is_read() {
+    for is in ["runs", "parked", "unknown"] {
+        let said = format!(r#"{{"is":"{is}","carry":{CARRY}}}"#);
+        assert_eq!(
+            written_back(&said),
+            said,
+            "{is} said with a carry is written as it was read"
+        );
+    }
+}
+
+// Each word of a carry is text of 128 bytes at the most: one at the
+// bound is kept, and one a byte past it reads as no carry said.
+#[test]
+fn a_carrys_word_is_kept_at_its_bound_and_one_past_it_reads_as_no_carry_said() {
+    let at = "2026-11-15T20:00:00Z";
+    for long in [128, 129] {
+        let word = "w".repeat(long);
+        for carry in [
+            format!(r#"{{"to":"{word}","failed":"start","at":"{at}"}}"#),
+            format!(r#"{{"to":"tern","failed":"{word}","at":"{at}"}}"#),
+            format!(r#"{{"to":"tern","failed":"start","at":"{word}"}}"#),
+        ] {
+            let said = format!(r#"{{"is":"runs","carry":{carry}}}"#);
+            let kept = if long == 128 {
+                said.clone()
+            } else {
+                r#"{"is":"runs"}"#.to_owned()
+            };
+            assert_eq!(
+                written_back(&said),
+                kept,
+                "a word of {long} bytes in the carry {carry}"
+            );
+        }
+    }
+}
+
+/// The line a terminal is shown of the session `0e51`, which a
+/// node's answer says stands as `said`.
+fn line_of(said: &str) -> String {
+    let answer = format!(r#"{{"Stands":{{"0e51":{said}}}}}"#);
+    let read: crate::wire::Response = serde_json::from_str(&answer).expect("the answer reads");
+    let crate::wire::Response::Stands(stands) = read else {
+        panic!("{answer} reads as an answer of how sessions stand");
+    };
+    stands["0e51"].to_string()
+}
+
+// The line a person reads of a session says its failed carry after
+// how it stands, the machine and the step as text, and says nothing
+// more of one carried on or ended, whatever was said beside it.
+#[test]
+fn the_line_of_a_session_says_the_carry_said_beside_how_it_stands() {
+    let failed = "its newest carry from here, to tern, failed at its start step";
+    for (is, line) in [
+        ("runs", format!("runs here; {failed}")),
+        ("parked", format!("is parked here, to be woken; {failed}")),
+        (
+            "unknown",
+            format!("isn't known to have ended: nothing here says how it stands, but {failed}"),
+        ),
+    ] {
+        let said = format!(r#"{{"is":"{is}","carry":{CARRY}}}"#);
+        assert_eq!(line_of(&said), line, "{is} said with a carry");
+    }
+    let steers = r#"{"is":"runs","carry":{"to":"te\u001b[2Jrn","failed":"st\nart","at":"x"}}"#;
+    assert_eq!(
+        line_of(steers),
+        "runs here; its newest carry from here, to te\\u{1b}[2Jrn, failed at its st\\nart step",
+        "what the node named is escaped, so nothing it holds steers a terminal"
+    );
+    let carried = format!(r#"{{"is":"carried","to":"osprey","carry":{CARRY}}}"#);
+    assert_eq!(
+        line_of(&carried),
+        "was carried to osprey, which started it",
+        "one carried on is that machine's to speak of"
+    );
+}

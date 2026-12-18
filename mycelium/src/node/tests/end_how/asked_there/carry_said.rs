@@ -44,3 +44,28 @@ async fn a_carry_said_in_words_no_node_says_is_passed_on_as_none_said() {
         }
     }
 }
+
+// Whoever asked a carry of a session on another machine asks the
+// one node whose socket it reaches how that session stands there.
+// What that machine says of the session's failed carry is passed on
+// beside the word, so the asker reads the failure where it reads
+// how the session stands.
+#[tokio::test]
+async fn a_carry_another_machine_says_failed_is_passed_on_beside_how_its_session_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut link) = skiff_linked(dir.path(), &store, &terns_end()).await;
+
+    let failed = carry("wren", "start", ORDERED);
+    let said_there = json!({"0f61": {"is": "unknown", "carry": failed},
+                            "0f62": {"is": "runs", "carry": failed},
+                            "0f63": {"is": "parked", "carry": failed}});
+    let ask = on("tern", &["0f61", "0f62", "0f63"]);
+    let (answer, handed) = asked(&skiff, &mut link, &ask, &standing(&said_there)).await;
+    assert_eq!(
+        answer,
+        standing(&said_there),
+        "each session as tern said it, its carry beside the word"
+    );
+    assert!(handed.is_some(), "tern was asked");
+}

@@ -74,3 +74,83 @@ async fn a_turn_whose_carry_is_yet_unanswered_stands_and_its_machine_is_asked_no
         }
     }
 }
+
+/// What tern says of a session that runs there whose newest carry
+/// from there, to `to`, failed at its start step.
+fn failed_to(to: &str) -> Value {
+    let carry = json!({"to": to, "failed": "start", "at": "2026-12-15T12:50:27.482Z"});
+    json!({"is": "runs", "carry": carry})
+}
+
+/// The ask of how sessions stand that skiff hands tern once the
+/// program asks, as its ask `id`, HARBOR's carry to wren.
+async fn asked_how_it_stands(tern: &mut PlayedTern, id: u64) -> u64 {
+    match first_of(tern, id).await {
+        Came::Asked(ask, sessions) => {
+            assert_eq!(
+                sessions,
+                ["s-harbour"],
+                "tern is asked of the session it answered to carry on"
+            );
+            ask
+        }
+        Came::Answered(answered) => {
+            panic!("tern is asked how the session stands before the turn refuses: {answered}")
+        }
+    }
+}
+
+// A carry that failed where its session lives again on the machine
+// it left, seen there by this node at no moment as gone, held its
+// hypha's turn the hour, and its asker was refused for the turn. The
+// machine the session left says the carry failed, so asked there as
+// the carry is asked again, its word lets the turn go, the carry is
+// asked anew, and the log says whose word did.
+#[tokio::test]
+async fn a_turn_goes_where_the_machine_its_session_left_says_its_carry_there_failed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    handed_to_wren(&mut tern, 2).await;
+    let ask = asked_how_it_stands(&mut tern, 3).await;
+    let reply = stands_there(&failed_to("wren"));
+    says(&mut tern.writing, &[link::Frame::Started { ask, reply }]).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(&frame, link::Frame::Carry { quest, .. } if quest == QUEST),
+        "the turn went with tern's word, so the carry is asked of it anew: {frame:?}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("let go of the turn of "),
+        [format!(
+            "let go of the turn of tern and wren that {QUEST}'s carry held: tern says its \
+             carry of s-harbour to wren failed at its start step"
+        )],
+        "and the log says whose word let it go, once"
+    );
+}
+
+// Only that machine's word that a carry to the turn's machine failed
+// says the turn's carry moved nothing. A session it says runs with
+// no carry failed, one whose failed carry went to another machine,
+// its refusal and an answer to something else each leave the turn
+// held and the asker refused as before.
+#[tokio::test]
+async fn a_turn_stands_where_that_machine_says_no_carry_there_failed_or_says_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    handed_to_wren(&mut tern, 2).await;
+    let said: [(u64, Reply); 4] = [
+        (3, stands_there(&json!({"is": "runs"}))),
+        (4, stands_there(&failed_to("osprey"))),
+        (5, Err("tern says nothing of its sessions now".to_owned())),
+        (6, Ok(handed())),
+    ];
+    for (id, reply) in said {
+        let ask = asked_how_it_stands(&mut tern, id).await;
+        let held = tern.answers(ask, reply.clone()).await;
+        assert!(
+            message(&held).contains(&format!("{QUEST} holds the turn of tern and wren")),
+            "tern answering {reply:?} lets no turn go: {held}"
+        );
+    }
+}
