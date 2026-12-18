@@ -1311,8 +1311,10 @@ hung from gives no answer to is read from a copy all the same, inside
 the same ninety seconds: where that machine is asked nothing or says
 nothing, as above, or once it has been asked and has said nothing for
 two seconds with its link standing. The copy is this machine's own
-where its node's index holds the quest, and reading it asks no machine
-anything. Else the machines beside are asked the view as they are
+where its node's index holds the quest, or where its node kept the
+quest's documents as that machine last answered them whole, below,
+and reading either asks no machine anything. Else the machines beside
+are asked the view as they are
 asked a record: those this machine's record says were given the
 quest, where it names any a link here reaches, else each machine a
 link here proves. They are asked eight at once and thirty-two at
@@ -1344,8 +1346,9 @@ while the machine it hangs from was out of reach is read from it
 after, with no trial and no ask of any machine. Known wrong: the
 counts are kept in memory alone and begin again as the node does; a
 view read from the copy of a machine laid to keep them is counted in
-none; and a machine beside that answers a view's ask with no view is
-counted neither as read nor as refused.
+none, as is a record or a document read of what the node kept; and a
+machine beside that answers a view's ask with no view is counted
+neither as read nor as refused.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
@@ -1432,6 +1435,59 @@ its asker made the name. A reader waits on such an ask longer than on
 one its own node answers: past the ten seconds and the ninety the node
 waits. A node that hangs from no machine refuses as before, unless it is
 a worker machine that a link reaches, below.
+
+What that machine answers whole, a worker machine's node keeps on its
+own disk and reads again where that machine gives no answer: so a
+session reads a quest its machine was never given, one ended long
+since among them, while that machine sleeps or can't be reached, with
+no machine laid to keep copies. Kept is each document that machine
+itself said whole (`Said`, with text), as a file
+`kept-of/<machine>/<quest>/<name>` under the node's own folder, which
+only the node's account reads, the quest by the id the answered record
+is keyed by. Only what the machine hung from answered whole is kept,
+so nothing reaches a cloud machine by this that had not already: what
+a machine beside answers is never kept, nor a document that machine
+kept back, nor the list of a quest's attachments, nor a view. A
+quest's `README.md` is kept first: a document of a quest whose README
+isn't kept is not, since the kept README is the quest's record here
+and says its marks. A file is made beside the quests and renamed to
+its name, and nothing is synced: a machine that stops may leave a file
+empty, which is read as not kept. The store takes no file that would
+bring it past a gibibyte, and none while the disk it lies on is 63
+parts in a hundred used. Nothing is let go to make room, and a
+document not kept is said on the node's log with why (`read a document
+this node kept no copy of: <why>`), its reader answered all the same.
+
+What is kept is read by the code that reads a node's own store, so
+every mark and bound a quest is answered by holds of a copy: a strict
+hold reads none, and a quest whose kept README bears the mark that
+keeps its documents home is answered to nobody and let go as it is
+next asked for, or as a recall next finds one so marked
+([Chemosense](chemosense.md#chemosense)). What was kept of a quest is
+let go too where that machine answers that the quest keeps its
+documents home, for a document or for a view. A record or a document
+is read of it at once where no link reaches the machine hung from as
+the ask is taken; once that machine and the machines beside, asked as
+below, have given nothing for two seconds; and where they refuse and
+no link reaches that machine any more. Whatever they say inside the
+two seconds while a link reaches that machine stands, a refusal among
+it, and where nothing is kept they are waited on as before. What is
+read so says `from`, this machine's own name; `asked`, the machine
+hung from; and `asOf`, when the newest of what is kept of the quest
+was kept, as a view read from a copy says them, above. It is listed
+with no quests read elsewhere, and the log says `read a document of
+<quest> from <machine>'s copy, <asked> having given no answer` or
+`read <machine>'s copy of <quest>'s record, <asked> having given no
+answer`. Known
+wrongs: a copy is as old as when it was kept, and nothing asks whether
+the quest moved since; it is read ahead of any machine beside, which
+may hold a newer one; a machine hung from whose link stands but is
+asked nothing, as one too old for a quest's ask, has the kept copy
+read only after the two seconds; a quest marked to keep its documents
+home after it was kept is read from the copy until that machine next
+answers for it; and a quest is kept only as far as its documents were
+asked for while that machine answered, so one never read then is not
+read without it.
 
 Where that machine can't be asked, a worker machine's node asks the
 machines beside it too: those a link here reaches which its own record
