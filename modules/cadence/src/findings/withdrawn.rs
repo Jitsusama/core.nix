@@ -4,7 +4,7 @@
 //! as withdrawn, and nothing counts it as a fix, since nothing was
 //! fixed. Until this, only `--done` closed one, which says a fix and
 //! waits for its figure to be back two days: on 17 December three lines
-//! stood open on optimus that way, each the keeper's to take back and
+//! stood open at home that way, each the keeper's to take back and
 //! none anyone's to fix. A reply on the mesh withdraws nothing: only the
 //! command does, at home.
 

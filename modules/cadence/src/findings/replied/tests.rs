@@ -4,16 +4,17 @@ use super::*;
 use crate::findings::tests::{day, found};
 use crate::findings::{tell, update};
 
-/// When the day of 17 December was read on optimus, in seconds, and its
+/// When the day of 17 December was read at home, in seconds, and its
 /// lines sent.
 const READ: i64 = 1_797_548_403;
 
 const OSTIOLES: &str = "unstamped:ostioles.service";
 
-/// The line the day of 17 December sent U30BT9, as home's mesh keeps it.
+/// The line the day of 17 December sent U30BT9, as home's mesh keeps it
+/// but for the machine's name, here `host-a`.
 const LINE: &str = "cadence day, 2026-12-17: the day's read found one thing for you, against \
     the days before.\n- unstamped:ostioles.service: restarts with no ready line from \
-    ostioles.service, new, 7 times, read on optimus over the day to 2026-12-15 18:00 -05:00, \
+    ostioles.service, new, 7 times, read on host-a over the day to 2026-12-15 18:00 -05:00, \
     found by the 2026-12-15 read, its figure back since 2026-12-17 but no fix said.\nPlease \
     tell G9XNTT the cause and the fix, or that it's expected and why, taking it in his order \
     of importance, never by a date. Each stays with its owner while their session takes \
@@ -21,20 +22,21 @@ const LINE: &str = "cadence day, 2026-12-17: the day's read found one thing for 
     only once you've said what fixed it, with `cadence owe --done <its key> <the change, or \
     why it's expected>` on the machine that found it, and its figure is back two days.";
 
-/// What U30BT9 answered it 86 seconds on, as home's mesh keeps it: its
-/// answer whole, which closed nothing, since only the command did.
-const REPLY: &str = "[said on v2s-gcp-provider-pur3w9-1796417287, a worker machine] U30BT9 on \
+/// What U30BT9 answered it 86 seconds on, as home's mesh keeps it but
+/// for the machines' names: its answer whole, which closed nothing,
+/// since only the command did.
+const REPLY: &str = "[said on a-room-1796417287, a worker machine] U30BT9 on \
     cadence day's row for me, `unstamped:ostioles.service` (7 restarts with no ready line, \
-    read on optimus over the day to 15 Dec 18:00 -05:00; «its figure back since 2026-12-17 \
+    read on host-a over the day to 15 Dec 18:00 -05:00; «its figure back since 2026-12-17 \
     but no fix said»). CAUSE: until core#12553 the ostioles daemon said no ready line, so \
     health timed each restart to its start alone. FIX, on main: core#12553, merge \
     643cd6360d60a3f8b7cc143ec1cb6acecd26e387 (06:06:57Z Wed 16 Dec): the daemon says \
     «ostioles: ready in N ms» once a start (modules/ostioles/src/told.rs `ready_in`). The \
-    figure coming back on 17 Dec fits that merge reaching optimus. I said this to G9XNTT on \
-    16 Dec (09c4148c). What is left is cadence's own line, which only a session on optimus \
+    figure coming back on 17 Dec fits that merge reaching host-a. I said this to G9XNTT on \
+    16 Dec (09c4148c). What is left is cadence's own line, which only a session on host-a \
     can run and I am fenced on a cloud machine: `cadence owe --done \
     unstamped:ostioles.service core#12553 643cd6360d60: the daemon says ready in N ms`. \
-    CGFUHT, that line is yours or your hand's on optimus to lay; nothing else is owed by me \
+    CGFUHT, that line is yours or your hand's on host-a to lay; nothing else is owed by me \
     on it.";
 
 /// A message on the mesh, its id stamped at `at`, in seconds.
