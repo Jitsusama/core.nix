@@ -282,7 +282,7 @@ describe("a run main moves under", SLOW, () => {
 		const head = await pushed(on, MINE);
 		const done = await ran(on, head, { FAKE_MERGE_NET: "1" });
 		expect(done.first).toBe(
-			"RED: merge-net ready refused the head, and out/ready1.log says why",
+			"RED: merge-net ready refused the head; out/ready1.log says it whole",
 		);
 		expect(done.asked).toHaveLength(1);
 		expect(done.code).toBe(1);
@@ -382,7 +382,7 @@ describe("what a run says for the road to carry", SLOW, () => {
 			/^merged1 rc=0, main [0-9a-f]{40} having moved /m,
 		);
 		expect(done.said).toMatch(/^ready1 rc=0 in [0-9]+ s, said /m);
-		expect(done.said.endsWith("\n")).toBe(true);
+		expect(done.said).toMatch(/\n$/);
 	});
 
 	it("says no line of a thousand bytes, and no byte the road can't print, whatever ready said", async () => {
