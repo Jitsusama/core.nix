@@ -68,7 +68,7 @@ use std::sync::{Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use crate::approval;
-use crate::carried::Carried;
+use crate::carried::{Carried, Lacks};
 use crate::clock;
 use crate::posted;
 use crate::row::Words;
@@ -793,13 +793,18 @@ fn tried(record: &Value) -> Option<Value> {
 /// off To Try, by kind and for what couldn't be read, is journalled
 /// from here, where both counts are whole, as it changes.
 pub fn waiting_for_switch(records: &mut Vec<Value>, carried: &Carried) {
-    let untold = held_for_switch(records, carried);
+    let (untold, _) = held_for_switch(records, carried);
     HeldOff::journal(kept_quiet(records), untold);
 }
 
 /// Holds those landings back, and gives how many of them wait for what
-/// the daemon couldn't read rather than for a switch it can name.
-fn held_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
+/// the daemon couldn't read rather than for a switch it can name, and
+/// what each lacks that is held though the system carries it, by its
+/// key.
+fn held_for_switch(
+    records: &mut Vec<Value>,
+    carried: &Carried,
+) -> (usize, BTreeMap<String, Lacks>) {
     let mut waiting = HashSet::new();
     let mut untold = 0;
     for record in records.iter_mut() {
@@ -814,7 +819,7 @@ fn held_for_switch(records: &mut Vec<Value>, carried: &Carried) -> usize {
             .as_str()
             .is_none_or(|key| !waiting.contains(key))
     });
-    untold
+    (untold, BTreeMap::new())
 }
 
 /// How many landings in `records` are kept to Landed for their kind of
@@ -1379,7 +1384,19 @@ mod tests {
         };
         let landings = [core(1), core(2), core(4)];
         let (mut records, _) = landed(landings.iter(), &[], &Reading::default(), now());
-        let untold = held_for_switch(&mut records, &Carried::uninstalled(&[1, 2, 3], &[2]));
+        let (untold, lacking) =
+            held_for_switch(&mut records, &Carried::uninstalled(&[1, 2, 3], &[2]));
+        let second = records
+            .iter()
+            .find(|record| record["landed"]["ref"] == "core.nix#2")
+            .map(|record| text(record, "key"))
+            .expect("the second landing listed");
+        assert_eq!(
+            lacking,
+            BTreeMap::from([(second, Lacks::Reading)]),
+            "what is held though the system carries it isn't given by its key with what \
+             it lacks: #2 a reading, and #4, which only waits for its switch, not at all"
+        );
         let mut tries: Vec<(String, bool)> = records
             .iter()
             .filter(|record| record["kind"] == "landed")
