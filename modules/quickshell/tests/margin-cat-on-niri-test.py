@@ -129,7 +129,7 @@ FAN = 5
 # The nearest her middle, in those pixels, the puppy's drawing may begin as it follows her walk
 # along a top: where it halts once she has sat, and two more (MarginCatMail.js's OVER; the
 # rule plans it no nearer than 60, MarginCatFollows.js's lacks).
-HEEL = 46
+HEEL = 200
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
 LAYS = timedelta(seconds=90)
