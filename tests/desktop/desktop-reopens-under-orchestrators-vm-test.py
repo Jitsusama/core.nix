@@ -1010,7 +1010,7 @@ def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
         )
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
         assert f"sprouted this session from {link}" in told, f"pi wasn't told the link: {told!r}"
-        assert "asked for with no repository" in told, (
+        assert "This work has no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
         assert "Its link leads to github.com/harbour/nowhere" in told, (
@@ -1058,7 +1058,7 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
             timeout=dt.timedelta(seconds=120),
         )
         told = desktop.as_account(f"cat {first} 2>/dev/null; true")
-        assert "asked for with no repository" in told, (
+        assert "This work has no repository" in told, (
             f"pi wasn't told it works in no repository: {told!r}"
         )
         machine.wait_until_succeeds(

@@ -49,7 +49,11 @@ outside it to read from the install, so the two can't drift.
   `tests/lib/roles/settled.test.ts` fails where the reader refuses the
   file, where it leaves a role out or a candidate without its effort,
   where a role's first choice changes unsaid, and where a machine
-  with Anthropic's models alone can't resolve a role.
+  with Anthropic's models alone can't resolve a role. `watch` names
+  Opus 5.5 at high and no second: it is the cheapest setting a
+  measure found to rest without a message its watch owed no more
+  often than the bar it was held to allowed, so a machine that can't
+  ask it watches on its default model.
 - `hypha-said.json`: the word the hypha tool says for each word a
   quest's record keeps, by `kind`, `priority`, `status` and a
   document's `stage`, read by `lib/core/quest/said.ts`. The record's

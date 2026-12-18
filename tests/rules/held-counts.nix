@@ -612,6 +612,18 @@
 # what jitsusama/start-again-is-pressed adds to the one file
 # tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
 # more, so the room main had stays what it was.
+# The sorter's ceiling for a unit of the background slice is one more
+# test in the file of the sorter's cache ceilings: that the account may
+# write a service's ceiling there, that its list is that slice's own
+# and that the stop lifts it show only with the manager's real cgroups.
+# By the figure's reviewer VM tests' lines are held 13 higher, at 52059,
+# that test in tests/vm/admin/slices/work-cache-vm-test.py and no more.
+# On 18 December a make by gcp-provider took the road its start and
+# stop take to the cloud's API, and its case stands in a file of its
+# own beside theirs, so the check that fails names which verb broke:
+# suppressions rose by 1, to the 716 counted, for the line that file
+# opens with as each of its siblings does, a test's failed commands
+# being its answers.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -627,12 +639,12 @@
 {
   held = {
     duplicated-lines = 36943;
-    suppressions = 715;
-    vm-test-lines = 52046;
+    suppressions = 716;
+    vm-test-lines = 52059;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
-    suppressions = "2026-12-17";
+    suppressions = "2026-12-18";
     vm-test-lines = "2026-12-18";
   };
 }

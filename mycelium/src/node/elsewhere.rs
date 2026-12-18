@@ -46,14 +46,14 @@ pub(super) fn said(asked: &Request) -> Reply {
         Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
         Request::Chemosense(_) => Err("answered by `chemosense`".into()),
         Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
-        Request::Lend(_) | Request::LendBeside { .. } => Err(LEND_BY.into()),
+        Request::Lend(_) | Request::LendBeside(_) => Err(LEND_BY.into()),
         Request::Offers => Err("offers are answered by `offers`".to_owned()),
         Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
         Request::End { .. } => Err("an end is answered by `end`".to_owned()),
         Request::EndStart { .. } => Err("a starter's end is answered by `end_start`".into()),
         Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
         // A spawner by `spawned`, a tender by `tends::be_tending`.
-        Request::Spawned { .. } | Request::Tends(_) => Err(BEFORE.to_owned()),
+        Request::Spawned(_) | Request::Tends(_) => Err(BEFORE.to_owned()),
         Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
         Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
         Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
@@ -70,7 +70,7 @@ pub(super) fn said(asked: &Request) -> Reply {
         Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
         Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
         Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),
-        Request::SensedWithin { .. } => Err("a cell's wait is answered by `serve`".to_owned()),
+        Request::SensedWithin(_) => Err("a cell's wait is answered by `serve`".to_owned()),
         other => kept(other),
     }
 }
@@ -82,7 +82,8 @@ fn kept(asked: &Request) -> Reply {
         Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
         Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
         Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
-        Request::EndOrphan { .. } => Err(end_refused::ORPHANS_BY.into()),
+        Request::BulkLanded(_) => Err(bulk_sent::LANDED_BY.into()),
+        Request::EndOrphan(_) => Err(end_refused::ORPHANS_BY.into()),
         Request::Bid(_) | Request::Arrange(_) | Request::LayBearing(_) => bidding::elsewhere(),
         Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
         Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
@@ -92,7 +93,7 @@ fn kept(asked: &Request) -> Reply {
         | Request::WasStarted(_)
         | Request::SteerCrossed(_)
         | Request::SteerPassed(_) => Err(marks::ANSWERED_BY.into()),
-        Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
+        Request::DialTurn(_) => Err(dial_turn::AT_ITS_OWN.into()),
         Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
         Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
         Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),

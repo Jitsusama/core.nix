@@ -217,6 +217,7 @@ it("tells no provider that a sealed quest's tree has ended where another process
 		create: async () => ({ path: tree, providerId: "recording" }),
 		release: async (input) => {
 			asked.push(input);
+			rmSync(input.path, { recursive: true, force: true });
 		},
 	});
 	const tracked =

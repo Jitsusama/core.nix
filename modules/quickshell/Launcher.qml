@@ -259,6 +259,8 @@ Scope {
     Component.onCompleted: {
         // Made now, so it hears the first key pressed (key-times/).
         KeyTimes.now();
+        // Asked once, before anything is made for an opening (openingRoom).
+        Heap.keepFree(openingRoom);
         const made = [];
         for (const listed of Providers.providers) {
             const file = Qt.createComponent(`launcher/${listed.file}`);
@@ -5216,7 +5218,7 @@ Scope {
         openSplit("rows' figures", noting);
     }
     onAskingChanged: {
-        talkPicked = -1;
+        talkLetGo();
         noteKeys();
     }
     // How many times the line's mode has turned, for the check that a fill
@@ -7205,12 +7207,29 @@ Scope {
         && typeof asking.talkRead === "function" ? asking.talkRead(talkPicked) ?? null : null
     // The pick moved `by` talks, newest first, k from the newest letting it go.
     function talkStep(by) {
+        talkActs = "";
         talkPicked = Math.max(-1, Math.min(talks.length - 1, talkPicked + by));
+        talkActs = typeof talkRead?.run === "function" ? String(talkRead.key ?? "") : "";
     }
-    // An answer shown under the field two seconds is one Joel has read, as a session's drawer
-    // kept that long is (Agents.qml's staying), which its place tells whoever keeps it, so it's
-    // open no more after a restart. It's told again each two seconds while one is shown
-    // unread, since the daemon may not yet have heard of the answer the shell shows.
+    // The key of the talk picked while it offers an act of its own at Return, as his words
+    // never sent that a Return sends on as a line (Agents.qml's answerRead), "" for any
+    // other: the pick is an index, and such a Return acts on whatever stands there, so it
+    // is let go once another talk does, as one come above it, and as he types, since a
+    // Return after words is for the words. Only he, stepping there, picks one again.
+    property string talkActs: ""
+    onTalkReadChanged: {
+        if (talkActs !== "" && String(talkRead?.key ?? "") !== talkActs)
+            talkLetGo();
+    }
+    function talkLetGo() {
+        talkActs = "";
+        talkPicked = -1;
+    }
+    // An answer shown under the field two seconds is one Joel has read, his Talk having asked
+    // for it there, which its place tells whoever keeps it, so it's open no more after a
+    // restart; a drawer kept on a row reads none (Agents.qml's heard). It's told again each
+    // two seconds while one is shown unread, since the daemon may not yet have heard of the
+    // answer the shell shows.
     Timer {
         interval: 2000
         repeat: true
@@ -7265,7 +7284,7 @@ Scope {
         // Given, a page's words are his now, and what he types next is his own.
         offerHeld = null;
         prompt.endWaits = false;
-        talkPicked = -1;
+        talkLetGo();
         asking.given(words);
         // Words that start work stay where he wrote them, muted while it starts
         // (Prompt's taken), so the screen shows his Return took and what it took,
@@ -14448,14 +14467,14 @@ Scope {
     // is asked and again as `open` turns, since a walk from outside (a
     // link, the terminal, the catalogue's run) opens without an ask and
     // would otherwise open on shutRoom (#7587's council, 2026-11-29). A
-    // second ask moves no ceiling (heap.h's leaveRoom). An idle collection
+    // second ask counts the room anew from what's made by then, a turn
+    // after the first (heap.h's leaveRoom). An idle collection
     // still running from before a closing whose own collection hasn't come
     // yet leaves no room of its own over this one (idleCycleEnded). What
     // the time shut cost is said at the first of them (shutFrom).
     function leaveOpeningRoom() {
         if (shutFrom !== null) {
-            console.info(Collector.shutSaid(shutFrom, KeyTimes.now(), Heap.collected(),
-                Heap.standing().chunks));
+            console.info(Collector.shutSaid(shutFrom, shutReading()));
             shutFrom = null;
         }
         Heap.leaveRoom(openingRoom);
@@ -16465,8 +16484,8 @@ Scope {
     // resident, and freed but kept, since only the shell can read it and
     // its memory outside the heap is the larger part (heap.cpp).
     property bool collectDue: false
-    // How many megabytes the heap may grow by, from an opening's ask to its
-    // closing's collection, before a miss in its free lists starts the
+    // How many megabytes may be made in the heap, from an opening's ask to
+    // its closing's collection, before a miss in its free lists starts the
     // collector; the closing then leaves shutRoom. Qt starts one at any
     // miss while what's held is over twice what's live, which it always is
     // once the launcher has closed, so
@@ -16474,19 +16493,23 @@ Scope {
     // this leaves what the opening makes to the next closing's collection
     // (modules/quickshell/heap/heap.cpp). An opening grows what's held by
     // about 1 MB, so 32 is ample, and bounds what a launcher left open
-    // long may grow by before it collects. It's left as an opening is
+    // long may make before it collects. It's left as an opening is
     // asked, not at the closing, since what the shell makes while the
     // launcher is shut can use a closing's room up: the lab's openings then
     // began a collection of their own, 236 to 377 ms of it (cycle-r1,
     // 2026-11-14). The heap
-    // leaves room after every collection that ends later too, but no more
-    // than twice the room past what its chunks held at the first ask since
-    // one ended, and twice what its sweeps kept beyond what the last kept
-    // then (heap.h's leaveRoom), so one the shell starts while the launcher
-    // is shut can still leave less. Each closing's collection says how far
+    // leaves the room after every collection that ends later too, counted
+    // anew in what's made from there (heap.h's leaveRoom). As much again is
+    // kept free in the heap's chunks from the shell's start (heap.h's
+    // keepFree), so the opening makes what it makes in slots the heap
+    // already holds: while its room let the chunks grow instead, each new
+    // chunk kept the few items that outlived the opening, and Joel's shell
+    // held 124 MB at one closing and 229 at one 71 minutes on, around 70
+    // to 92 live (2026-12-18). Each closing's collection says how far
     // the opening's chunks, and what's held outside the heap, reached
-    // against where the collector would start, weighed before it collects,
-    // so whether 32 is still ample is read there.
+    // against where the collector would start, and how much of the room
+    // was made, weighed before it collects, so whether 32 is still ample
+    // is read there.
     readonly property real openingRoom: 32
     // The room left while the launcher is shut, from the closing's
     // collection to the next ask. Qt never moves what survives, so chunks
@@ -16494,18 +16517,31 @@ Scope {
     // them: with the opening's 32 MB left over shut hours, Joel's shell
     // grew from 201 to 311 MB held at 66 to 82 MB live in three hours,
     // each closing finding about a room's worth of new chunks and
-    // emptying 3 to 9 MB of them (2026-11-29). A few megabytes keep Qt
-    // from collecting at every miss, as it would with none, while a
-    // collection while shut comes before much new heap is taken. The
-    // opening still asks its own room, so its allocations start none.
-    readonly property real shutRoom: 4
+    // emptying 3 to 9 MB of them (2026-11-29). It was 4 while the room was
+    // how far the chunks might grow. Counted in what's made it's the least
+    // the shell makes between two collections while shut, and what it
+    // makes goes into the slots kept free, so a larger one costs little
+    // heap and collects less often: a lab making what Joel's shell hears,
+    // 442 MB in each 14 minutes shut, held 160 MB at 4 in 15 or 16
+    // collections a stretch, and 167 at 16 in 11, around 136 live
+    // (2026-12-18). The opening still asks its own room, so its
+    // allocations start none.
+    readonly property real shutRoom: 16
     // Where the last closing's collection left the heap, read as the next
     // opening is asked, or opens unasked, to say what the time shut cost
     // (Collector.shutSaid).
     property var shutFrom: null
+    // What that reads at each end of the time shut: when, the collector's
+    // milliseconds so far, the chunks, and all the heap has made.
+    function shutReading() {
+        const stands = Heap.standing();
+        return { at: KeyTimes.now(), collected: Heap.collected(), chunks: stands.chunks,
+            made: stands.madeInAll };
+    }
     // While the launcher is open and nobody's at it, it collects once its
     // chunks have grown far enough past where the room was last left, at
-    // the ask or its last such collection, so a long opening's collection
+    // the ask or its last such collection, or its heap is about to start
+    // one to keep slots free, so a long opening's collection
     // comes between keys rather than inside one, and leaves the opening's
     // room again, where collectClosed leaves shutRoom
     // (Collector.idleCollectionDue says when, and why then). KeyTimes hears
@@ -16555,10 +16591,10 @@ Scope {
         if (idleHeld)
             return;
         const quietFrom = Collector.idleQuietFrom(KeyTimes.lastInputHeard(), idleShown);
-        const before = Heap.standing().chunks;
-        if (!Collector.idleCollectionDue(began, quietFrom, before, idleChunksFrom))
+        const stands = Heap.standing();
+        if (!Collector.idleCollectionDue(began, quietFrom, stands, idleChunksFrom))
             return;
-        idleCollectionBegins(began, quietFrom, before);
+        idleCollectionBegins(began, quietFrom, stands.chunks);
     }
     // An idle collection begins, from the monotonic clock at its start,
     // since when it's been quiet and the chunks then, or false where it
@@ -16641,8 +16677,7 @@ Scope {
         gc();
         Heap.leaveRoom(shutRoom);
         idleCycleEnded(reached.collecting ? "its closing" : "");
-        shutFrom = { at: KeyTimes.now(), collected: Heap.collected(),
-            chunks: Heap.standing().chunks };
+        shutFrom = shutReading();
         const collected = KeyTimes.now();
         const weight = Heap.weigh();
         const allocator = Heap.allocator();
@@ -16673,8 +16708,7 @@ Scope {
         const chunks = Math.round(weight.chunks);
         const reachedChunks = Math.round(reached.chunks);
         const chunksAt = Math.round(reached.collectsAt);
-        // Where the rooms alone capped them, and which limit set where the
-        // collector started (Collector.limitSaid).
+        // How much of the room the opening made (Collector.limitSaid).
         const limit = Collector.limitSaid(reached);
         const reachedOutside = Math.round(reached.outside);
         const outsideAt = Math.round(reached.collectsOutsideAt);
@@ -18440,6 +18474,10 @@ Scope {
                             trials.retyped(Awaited.before({ due: root.keysDue,
                                 held: root.answersAwaited }, root.typed), text,
                                 !!root.asking);
+                            // A picked talk whose Return acts is let go as he
+                            // types (talkActs).
+                            if (root.talkActs !== "")
+                                root.talkLetGo();
                             root.drafted();
                             root.lettersTyped();
                             root.searchSoon(text, Date.now(), KeyTimes.now(),
@@ -18505,6 +18543,11 @@ Scope {
                             }
                             const chosen = Arming.returnAct({
                                 asking: !!root.asking,
+                                // Only a talk he stepped to himself, still the
+                                // one standing there (talkActs).
+                                picked: root.talkActs !== ""
+                                    && typeof root.talkRead?.run === "function"
+                                    && String(root.talkRead.key ?? "") === root.talkActs,
                                 landed: root.landedJustNow(at),
                                 gone: !!one?.gone,
                                 held: root.heldWhyOf([one], one?.returns) !== null,
@@ -18521,6 +18564,14 @@ Scope {
                                 root.landedKey = "";
                             else if (act === "gave")
                                 root.give(pressed > 0 ? pressed : heard);
+                            // The picked talk's own act, done once: the pick is
+                            // let go first, so a Return doubling this one finds
+                            // none and gives nothing.
+                            else if (act === "picked") {
+                                const does = root.talkRead.run;
+                                root.talkLetGo();
+                                does();
+                            }
                             else if (act === "entered")
                                 root.enter(root.selected);
                             else if (act === "lined")

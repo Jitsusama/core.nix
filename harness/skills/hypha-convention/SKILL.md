@@ -51,8 +51,11 @@ words here: they are what the tool answers in.
 When in doubt, start as an anastomosis and change it
 later. One that grows a north star becomes a hypha with
 `reclassify`, which flips the kind in place. Reclassifying
-to a ramus needs a leading hypha to rank within, so
-`rebranch` it under one first if it has none.
+to a ramus needs a leading hypha to rank within, so name
+one as `leading` in the same call if it has none: the one
+call takes the leading hypha and sets the kind, and one
+`undo` puts both back. `rebranch` alone moves a hypha
+under a leading one and leaves its kind as it was.
 
 ## Growth
 
@@ -420,6 +423,14 @@ changes anything:
 - `inoculate` starts a session on a hypha no live session
   extends, in a terminal
   in the person's default layout; `layout` names another.
+  `host` set to `attended` or `background` starts it in
+  this machine's shared pi host instead, a `background`
+  one with no window on the person's screen. A host runs
+  sessions on its own machine alone: `machine` beside
+  `host` may name this machine, and the call then goes as
+  `host` alone, while one naming another machine is
+  refused. To start on another machine, name it and leave
+  `host` out.
   Pass `dryRun` to see where it would open first.
 
 To resume a prior session, run `recent` and copy the

@@ -5,7 +5,7 @@
 //! at the tunnel's twelfth hour, and the link ended with it: every machine
 //! of a node whose links began together dropped together, and each was
 //! dialled again as a drop. These hold a node to dialling such a way a
-//! second time once its link is ten hours old, and to going on with the
+//! second time once its link is old enough, and to going on with the
 //! newer link as the older lets go, with no mark of a drop at either
 //! machine; to leaving the older link standing, unmarked, where the newer
 //! one can't be made or never says hello, and making another; to going on
@@ -347,7 +347,7 @@ async fn kept_busy(
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_link_ten_hours_old_is_handed_on_to_a_newer_one_with_no_drop_marked() {
+async fn a_link_of_an_age_to_hand_on_is_handed_on_to_a_newer_one_with_no_drop_marked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let way = Piped::to(&Memory::default(), &[]);
     let began = tokio::time::Instant::now();
@@ -433,7 +433,7 @@ async fn a_successor_that_never_stands_leaves_its_node_the_end_of_the_link_befor
 
     assert!(
         !matches!(&ended, Err(error) if never_stood(error)),
-        "skiff's keeping of a way whose link stood ten hours ended as one whose link never \
+        "skiff's keeping of a way whose link stood to be handed on ended as one whose link never \
          stood, which its node dials again as a machine never up: {ended:?}"
     );
     assert_eq!(
@@ -773,7 +773,7 @@ async fn a_link_over_a_way_nothing_ends_by_age_is_never_handed_on() {
 }
 
 #[test]
-fn a_ways_name_alone_says_how_long_past_its_tenth_hour_its_link_is_handed_on() {
+fn a_ways_name_alone_says_how_long_past_that_age_its_link_is_handed_on() {
     let ways: Vec<String> = (0..50)
         .map(|number| format!("room-{number} over a tunnel"))
         .collect();
@@ -786,7 +786,7 @@ fn a_ways_name_alone_says_how_long_past_its_tenth_hour_its_link_is_handed_on() {
     let latest = spreads.iter().max().copied().unwrap_or_default();
     assert!(
         latest < SPREAD,
-        "a way's link is handed on {latest:?} past its tenth hour, not inside {SPREAD:?}"
+        "a way's link is handed on {latest:?} past the age of one, not inside {SPREAD:?}"
     );
     let (moments, most): (BTreeSet<Duration>, _) =
         (spreads.into_iter().collect(), ways.len() * 4 / 5);

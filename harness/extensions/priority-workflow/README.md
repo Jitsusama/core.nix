@@ -197,7 +197,7 @@ lent, and is never capped. Walks run by a script, or by the work
 tool's own push, rebase, resume, restack and sync, which run git from
 pi rather than a bash call, take no turn.
 
-World's push gate, an agent's `git`, keeps a line of its own: every
+A heavy checkout's push gate, an agent's `git`, keeps a line of its own: every
 fetch, pull, gc and repack waits there for its one turn, through a
 ticket in `world-walk-queue` in the runtime folder. A running walk
 whose git waits in that line, while another holds the turn, maps no
@@ -246,19 +246,19 @@ queue's folder, and git told of a hooks folder it can't see runs no
 hook, so a fenced push keeps the repository's hooks and its scan. A
 tool's own push of it keeps its ten-minute clock.
 
-A push of World runs with `core.hooksPath` set, through
+A push of a heavy checkout runs with `core.hooksPath` set, through
 `GIT_CONFIG_COUNT` after any settings already there, to the queue's
 `pushes/<version>/` folder, where every hook name runs that harness
 version's own `push-hooks.mjs`, so sessions on different versions never
 rewrite each other's hooks. It runs
 the repository's own hooks as git would have found them, with the
-setting taken off. The differences are in pre-push. World's LFS hook
+setting taken off. The differences are in pre-push. A heavy checkout's LFS hook
 asks `git lfs ls-files OLD NEW`, which walks a whole heavy tree; on
 5 November that held a push of 4 commits touching 5 paths for over 90
 minutes. So a push that updates one existing branch, and whose new
 commits add no LFS pointer, touch no path LFS filters and change no
 `.gitattributes`, runs every `pre-push.d` hook but those that run `git
-lfs pre-push`, and says so on stderr. World's stale-cutoff hook
+lfs pre-push`, and says so on stderr. A heavy checkout's stale-cutoff hook
 measures every branch against main, so it refuses one stacked on a
 parent feature branch, and says to push past it with `--no-verify`. A
 push run as `PI_PUSH_SKIPS_STALE_CUTOFF=1 git push ...` leaves out that
@@ -266,19 +266,20 @@ one hook instead, and says so; the LFS and ancestry hooks run as
 always (Joel, 8 November). An old branch is rebased onto main instead.
 A push that replaces a branch, its old tip no ancestor of its new, and
 whose scan can't be left out runs `git lfs pre-push` itself in place of
-World's LFS hook, and says so: World pushes to one remote and fetches
+a heavy checkout's LFS hook, and says so: such a checkout pushes to one remote and fetches
 main from another, so the hook's range is every commit of main the
 branch was rebased past, 11,760 on 11 November, for 4.5 minutes and
 4.6 GB. Without a git-lfs, the hook runs as it is. Any other push, and
 any doubt, runs the repository's own pre-push whole.
 
-Since that spares the scan by itself, a push of World with
+Since that spares the scan by itself, a push of a heavy checkout with
 `--no-verify` is refused by the `world-push-hooks` guard, in block
 mode, on every platform: the flag skips
-every pre-push hook dev runs, its ancestry and stale-cutoff checks
+every pre-push hook it runs, its ancestry and stale-cutoff checks
 with the LFS scan. The refusal says to run the same push without it,
 to rebase a branch the stale-cutoff check finds old, and names the
-form above for a stacked one. On 6 November 5 sessions had pushed World that way 20 times.
+form above for a stacked one. On 6 November 5 sessions had pushed a
+heavy checkout that way 20 times.
 `-n`, a dry run for a push, is left alone.
 
 A `find`, `rg`, recursive `grep` or `fd` started from the whole home
@@ -433,7 +434,7 @@ is a build, never a VM check.
   Pressure counts any task waiting, and on 22 November builds waited
   178.5 hours on memory to run 28.8. Where the minute's stall or the
   person's floors aren't read, as on the Mac, every heavy job waits.
-  A walk of World's objects is held instead by the lines the desktop's
+  A walk of a heavy checkout's objects is held instead by the lines the desktop's
   switch stops on: MemAvailable under 12 GiB, or the person's programs
   all stalling on memory (`full avg10`) past 1%. On 2 December 174 of
   422 walks waited on the machine's pressure, 25.7 hours in all, while

@@ -1,1 +1,1 @@
-{ "modules/slices/jobs-sorter/src/main.rs" = 30; }
+{ "modules/slices/jobs-sorter/src/main.rs" = 21; }

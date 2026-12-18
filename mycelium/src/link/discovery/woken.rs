@@ -9,7 +9,8 @@
 //! to end the write. However often a file changes, such reads stand
 //! a second apart at the least. The reads by the clock go on as they
 //! were, and where a folder can't be watched they alone find a
-//! change.
+//! change. A file whose folder isn't there as its following begins
+//! has no watch made for it.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -77,9 +78,14 @@ impl Woken {
             .into_iter()
             .map(|folder| (folder, RecursiveMode::NonRecursive))
             .collect();
-        let watcher = crate::watching::watcher(hears)
-            .ok()
-            .filter(|_| !new.is_empty());
+        // None is made where no folder is there to watch: a watch is
+        // a thread of its own, and one made for nothing ends hearing
+        // nothing and wakes whoever waits on it from that thread.
+        let watcher = if new.is_empty() {
+            None
+        } else {
+            crate::watching::watcher(hears).ok()
+        };
         let watcher = watcher.and_then(|mut watcher| {
             let took = crate::watching::watch_all(&mut watcher, &[], &new);
             took.contains(&true).then_some(watcher)
@@ -106,5 +112,28 @@ impl Woken {
         // What changed meanwhile is read with it.
         while self.changes.try_recv().is_ok() {}
         self.last = Some(Instant::now());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Woken;
+
+    // A watch is a thread of its own. Made for a file with no folder
+    // to watch, it hears nothing and ends, and its ending wakes
+    // whoever waits on it from that thread.
+    #[test]
+    fn a_file_whose_folder_is_not_there_has_no_watch_made_for_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("not-there").join("vias");
+        let before = crate::watching::made();
+
+        let _woken = Woken::of(std::iter::once(file.as_path()));
+
+        assert_eq!(
+            crate::watching::made() - before,
+            0,
+            "no watch is made where there is no folder to watch"
+        );
     }
 }

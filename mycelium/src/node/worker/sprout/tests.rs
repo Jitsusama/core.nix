@@ -574,6 +574,7 @@ fn the_word_for_an_askers_own_hold_is_no_holders_id() {
 mod afar;
 mod answered;
 mod asker;
+mod begins_own;
 mod begun_again;
 mod behind;
 mod below;
@@ -583,9 +584,11 @@ mod cut_as_its_asker;
 mod cut_here;
 mod emptied;
 mod ended;
+mod ended_first;
 mod ends_with;
 mod extended;
 mod gift_kept;
+mod gives;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
@@ -618,6 +621,7 @@ mod sprouted_own;
 mod start_behind;
 #[cfg(target_os = "linux")]
 mod started_again;
+mod started_elsewhere;
 mod told_own;
 mod tolerated;
 mod typed;

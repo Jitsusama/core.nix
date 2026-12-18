@@ -4,7 +4,10 @@
 //! door, so its cores are counted whole beside the cores taken
 //! wherever one fewer is weighed. They ask for one more only once
 //! a run has waited [`WAITED_LONG`]: a burst the next pass places
-//! starts no machine.
+//! starts no machine. A placer whose list is short of
+//! [`ASKS_AT_ONCE`] machines or more has counted already that the
+//! next pass places none of it, so what it lacks is asked for at
+//! once, whatever the cores say ([`Unplaced::at_once`]).
 //!
 //! It is what machines say: one silent, or on a build that says no
 //! such thing, counts as none, so the sum is a floor. A machine that
@@ -26,8 +29,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use std::collections::BTreeSet;
+
 use super::{Pack, may_fill};
-use crate::facts::Machine;
+use crate::facts::{Machine, RunsListed};
 
 /// How far from now, in seconds either way, a machine's word of what
 /// it holds unplaced may be said and one fewer still stand on it:
@@ -38,6 +43,11 @@ pub const STALE_AFTER: i64 = 600;
 /// one fewer still said, and from when what is held asks for one
 /// more: a quarter of an hour.
 pub const WAITED_LONG: u64 = 900;
+
+/// How many machines the placers' lists must be short of for what
+/// they lack to be asked for at once: two. One short is a run or
+/// two the next pass may place, and waits as any held run does.
+pub const ASKS_AT_ONCE: u32 = 2;
 
 /// The most machines a reading says are wanted at once: past it the
 /// number says only that a great many are.
@@ -63,6 +73,10 @@ pub struct Unplaced {
     /// is held to it ([`more`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub machines_short: Option<u32>,
+    /// How many machines the placers' lists name, over the lists
+    /// said by machines a link reaches: none where none says one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub listed: Option<u32>,
     /// The machines whose words made the sum, in the order read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub said_by: Vec<String>,
@@ -91,10 +105,23 @@ impl Unplaced {
         Self::wanted(held.filter(asks))
     }
 
+    /// Whether what the placers' lists lack is asked for at once:
+    /// they are short of [`ASKS_AT_ONCE`] machines or more by a word
+    /// that isn't stale, and a machine a link reaches says a list,
+    /// so a node that starts machines can tell which its placer has
+    /// taken up. Where none says a list the word asks as it did.
+    pub fn at_once(&self) -> bool {
+        let short = self
+            .machines_short
+            .is_some_and(|short| short >= ASKS_AT_ONCE);
+        short && !self.stale && self.listed.is_some()
+    }
+
     /// Whether `taken` cores, with those of `held` that ask for one
-    /// more, are past the `most` that may be filled.
+    /// more, are past the `most` that may be filled, or what its
+    /// placers' lists lack is asked for at once.
     pub(super) fn short(held: Option<&Self>, taken: f64, most: f64) -> bool {
-        taken + Self::asking(held) > most
+        held.is_some_and(Self::at_once) || taken + Self::asking(held) > most
     }
 }
 
@@ -110,7 +137,16 @@ pub(super) fn read(machines: &[Machine], now: jiff::Timestamp) -> Option<Unplace
         .filter_map(|one| Some((&one.name, one.unplaced.as_deref()?)))
         .peekable();
     said.peek()?;
-    Some(said.fold(Unplaced::default(), |mut sum, (name, one)| {
+    let mut lists = RunsListed::reached(machines).peekable();
+    let listed = lists.peek().is_some().then(|| {
+        let names: BTreeSet<&String> = lists.flat_map(|list| &list.machines).collect();
+        u32::try_from(names.len()).unwrap_or(u32::MAX)
+    });
+    let held = Unplaced {
+        listed,
+        ..Unplaced::default()
+    };
+    Some(said.fold(held, |mut sum, (name, one)| {
         let at = one.said_at.parse::<jiff::Timestamp>().ok();
         let fresh = at.is_some_and(|at| now.duration_since(at).as_secs().abs() <= STALE_AFTER);
         let short = [sum.machines_short, one.machines_short];
@@ -134,8 +170,14 @@ pub(super) fn read(machines: &[Machine], now: jiff::Timestamp) -> Option<Unplace
 /// ([`Unplaced::machines_short`]), and then never past it, so a
 /// reading and the count that starts machines say one number, which
 /// may be none: cores a word says of no list raise it by none.
+/// Where what the lists lack is asked for at once
+/// ([`Unplaced::at_once`]) the number is what they are short of,
+/// whatever the cores come to: the placer's count is of machines.
 pub(super) fn more(held: Option<&Unplaced>, over: f64, cores: impl Iterator<Item = u32>) -> usize {
     let listed = held.and_then(|held| held.machines_short);
+    if let Some(short) = listed.filter(|_| held.is_some_and(Unplaced::at_once)) {
+        return usize::try_from(short.min(MOST)).unwrap_or(usize::MAX);
+    }
     let short_by = over + listed.map_or(0.0, |_| Unplaced::asking(held));
     let each = may_fill(cores.max().unwrap_or(0));
     let enough = |many: &u32| f64::from(*many) * each >= short_by;

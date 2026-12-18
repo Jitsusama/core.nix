@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
 	begunAs,
 	begunHere,
+	FENCED_AT_HOME,
 	sayBegun,
 	settleBegun,
 	wayBack,
@@ -83,6 +84,35 @@ describe("how a start was begun", () => {
 		);
 	});
 
+	// The risk desk, 18 December: a none listed under a hypha whose pi
+	// never stood stayed, and lifted the fence a later start on that
+	// hypha declared, so none was had over a declared fence by order.
+	it("reads a hypha's listing only for the start it was written for: an old one says nothing", () => {
+		const said = new Date("2026-12-18T05:00:00Z");
+		sayBegun(HYPHA, { fence: "none", why: "the desktop" }, folder, said);
+		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
+		const argv = ["node", "pi"];
+
+		const soon = new Date("2026-12-18T05:14:00Z");
+		expect(begunHere(env, argv, folder, soon)?.fence).toBe("none");
+		const later = new Date("2026-12-18T05:16:00Z");
+		expect(begunHere(env, argv, folder, later)).toBeUndefined();
+		expect(
+			settleBegun(env, SESSION, folder, later),
+			"an old one is not settled",
+		).toBe(false);
+		expect(begunAs(SESSION, folder)).toBeUndefined();
+		expect(readdirSync(folder), "and is taken off").toEqual([]);
+
+		// The risk desk again: one dated ahead read as fresh until that day.
+		sayBegun(HYPHA, { fence: "none", why: "the desktop" }, folder, later);
+		const before = new Date("2026-12-18T05:14:00Z");
+		expect(
+			begunHere(env, argv, folder, before),
+			"one dated ahead of now says nothing",
+		).toBeUndefined();
+	});
+
 	it("keeps a session's own word over its hypha's next start", () => {
 		sayBegun(SESSION, { fence: "none", why: "the desktop" }, folder);
 		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
@@ -116,6 +146,22 @@ describe("a refusal in a session begun fenced by default", () => {
 		expect(back).toContain("begin it again with none");
 		expect(back).toContain("fence none and the reason");
 		expect(back).toContain("keeps this session and its log");
+	});
+
+	// 18 December: a cell begun again kept the node's refusals, since its
+	// node judges a sense by the strictest fence it ever saw the session
+	// in, and the words had promised it everything back.
+	it("says what a begin-again doesn't bring back: what the node refuses a session once seen fenced", () => {
+		const back = wayBack({ fence: "default", by: STARTER }) ?? "";
+		expect(back).toContain("its commands run with no fence from its next");
+		expect(back).toContain(
+			"stays refused to this session: for those, ask for a fresh session with none in its place",
+		);
+		expect(back).toContain("senses on a change or a Slack channel");
+	});
+
+	it("names the senses among what a cell fenced at home is refused", () => {
+		expect(FENCED_AT_HOME).toContain("senses on changes and Slack");
 	});
 
 	it("names the cell that started it where no address was kept", () => {

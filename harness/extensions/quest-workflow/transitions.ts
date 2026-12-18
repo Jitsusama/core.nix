@@ -78,12 +78,11 @@ import {
 	section,
 	tick,
 } from "./verbs/document.ts";
-import { asksNode, loadFar, locateFar, readFar, showFar } from "./verbs/far.ts";
+import { orOfNode } from "./verbs/far/of-node.ts";
 import {
 	create,
 	focus,
 	list,
-	reclassify,
 	show,
 	unfocus,
 	unload,
@@ -133,7 +132,7 @@ import {
 } from "./verbs/shared.ts";
 import { sharedOnceMade } from "./verbs/shared-where-made.ts";
 import { stageTransition } from "./verbs/stage.ts";
-import { reparent, undo } from "./verbs/structural.ts";
+import { reclassify, reparent, undo } from "./verbs/structural.ts";
 import {
 	treeAdd,
 	treeAdopt,
@@ -481,40 +480,6 @@ function idsNamed(id: string | undefined): string[] {
 		.split(",")
 		.map((one) => one.trim())
 		.filter((one) => one.length > 0);
-}
-
-/**
- * What `here` came to, or, where it was refused for an id this
- * machine's files hold nothing by and the machine has a node to ask,
- * what the node's answer comes to (verbs/far.ts), for the verbs that
- * only read. `locate` answers that no hypha owns an id rather than
- * refusing it, so it is asked for then.
- */
-async function orOfNode(
-	state: QuestState,
-	params: QuestToolParams,
-	here: QuestResult,
-	signal?: AbortSignal,
-): Promise<QuestResult> {
-	if (params.action === "locate") {
-		return asksNode(state, params.id ?? params.query)
-			? locateFar(state, params, here, undefined, signal)
-			: here;
-	}
-	if (here.ok || !asksNode(state, params.id)) return here;
-	switch (params.action) {
-		case "load":
-			return loadFar(here, params.id);
-		case "show":
-		case "status":
-			return showFar(state, params, here, undefined, signal);
-		case "sessions":
-		case "expand":
-		case "ancestors":
-			return readFar(state, params, here, undefined, signal);
-		default:
-			return here;
-	}
 }
 
 /**

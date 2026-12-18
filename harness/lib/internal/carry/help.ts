@@ -90,7 +90,10 @@ Forms:
   settle   let go of the trees a confirmed carry left here, or of
            the one --tree names by its whole path, as its session
            asks from where it landed; a path the carry left no
-           tree at is asked wrongly
+           tree at is asked wrongly. Asked of the whole carry it
+           writes this machine's record of how the session left
+           and says it last, a line of kind record: whole, or
+           what it lacks
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing
@@ -108,7 +111,11 @@ Forms:
            stop a machine on no line that says no: a scratch it
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
-           it arrived whole, not that nothing needed stayed here
+           it arrived whole, not that nothing needed stayed here:
+           whole says that, true or false, where this machine
+           wrote its record of the carry as it settled, and lacks
+           names each thing that keeps it from whole. A session
+           gone with no whole has no such record
   brings   say whether the carry of a session a pi runs, started
            in FOLDER, in a git checkout on no record of the work
            tool's, would bring that checkout whole: its branch,

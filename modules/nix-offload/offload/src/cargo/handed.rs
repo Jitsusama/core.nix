@@ -13,18 +13,20 @@
 //! with `NIX_OFFLOAD_CARGO=here`.
 //!
 //! Only a commit goes, since neither road reads a tree's files, and
-//! through the machine's program only one its remote holds, since the
-//! machine elsewhere fetches it. What changes files where it runs, as
-//! `fix` and `install` do, can't go at all.
+//! through the machine's program only one its origin holds, since the
+//! machine elsewhere fetches it from there. What changes files where it
+//! runs, as `fix` and `install` do, or runs again as they change, as
+//! `watch` does, can't go at all. A subcommand asked only for its help
+//! or its version compiles nothing and runs here.
 
 use std::path::Path;
 use std::process::Command;
 
 use terminal_kit::Failure;
 
-use super::{for_a_lender, plain, subcommand};
+use super::{VALUED, for_a_lender, loose, plain, subcommand};
 use crate::archived::Files;
-use crate::away::{Away, TYPED};
+use crate::away::Away;
 use crate::changed::NOT_TAKEN;
 use crate::ended;
 use crate::there;
@@ -64,7 +66,7 @@ const LIGHT: [&str; 28] = [
 
 /// Subcommands that compile: cargo's own, then those of the tools a dev
 /// shell most often adds, each of which builds the crate it's asked of.
-const COMPILES: [&str; 31] = [
+const COMPILES: [&str; 28] = [
     "b",
     "bench",
     "build",
@@ -86,21 +88,40 @@ const COMPILES: [&str; 31] = [
     "careful",
     "criterion",
     "expand",
-    "fuzz",
     "hack",
-    "insta",
     "llvm-cov",
     "mutants",
     "nextest",
     "semver-checks",
     "tarpaulin",
     "udeps",
-    "watch",
 ];
 
 /// Subcommands that compile and change files where they run, so a run
-/// elsewhere would leave here as it was.
-const CHANGES_HERE: [&str; 2] = ["fix", "install"];
+/// elsewhere would leave here as it was: `insta` writes the snapshots
+/// it was asked to accept and `fuzz` the inputs it found, as `fix`
+/// writes the tree and `install` the home.
+const CHANGES_HERE: [&str; 4] = ["fix", "fuzz", "insta", "install"];
+
+/// The subcommand that compiles again at each change of the files where
+/// it runs: sent away it would see none of them and never end.
+const WATCHES: &str = "watch";
+
+/// Words that ask a subcommand only what it is. A session that asks a
+/// tool's version before using it read a refusal as the tool being
+/// missing.
+const ASKS_ONLY: [&str; 4] = ["--help", "-h", "--version", "-V"];
+
+/// Whether the words past a subcommand, `after`, ask it only what it is:
+/// the last of its own, before any `--`, is its help or its version, and
+/// none before it is more than an option. So `run serve --help`, which
+/// builds the program to hand it the word, and `install a --version 1`,
+/// which names the version to build, still compile.
+fn asks_only(after: &[String]) -> bool {
+    let own = after.split(|word| word == "--").next().unwrap_or_default();
+    own.split_last()
+        .is_some_and(|(last, before)| ASKS_ONLY.contains(&last.as_str()) && !loose(before, &VALUED))
+}
 
 /// What cargo given some words does, by the words alone.
 #[derive(Debug, PartialEq, Eq)]
@@ -113,15 +134,21 @@ pub enum Kind {
     Compiles,
     /// Compiles, and changes files where it runs.
     ChangesHere,
+    /// Compiles again at each change of the files where it runs.
+    Watches,
 }
 
 /// What cargo given `words` does.
 pub fn kind(words: &[String]) -> Kind {
-    let Some((_, subcommand)) = subcommand(words) else {
+    let Some((at, subcommand)) = subcommand(words) else {
         return Kind::Light;
     };
-    if CHANGES_HERE.contains(&subcommand) || words.iter().any(|word| word == "--fix") {
+    if asks_only(&words[at + 1..]) {
+        Kind::Light
+    } else if CHANGES_HERE.contains(&subcommand) || words.iter().any(|word| word == "--fix") {
         Kind::ChangesHere
+    } else if subcommand == WATCHES {
+        Kind::Watches
     } else if COMPILES.contains(&subcommand) {
         Kind::Compiles
     } else if LIGHT.contains(&subcommand) {
@@ -131,14 +158,28 @@ pub fn kind(words: &[String]) -> Kind {
     }
 }
 
+/// Why a tree names no commit to send.
+#[derive(Debug, Default, PartialEq, Eq, Clone, Copy)]
+pub enum Lacks {
+    /// It holds a change git would name.
+    #[default]
+    Changes,
+    /// The folder is in no git tree, or the tree is at no commit yet.
+    Tree,
+    /// Whether it holds a change couldn't be read.
+    Reading,
+}
+
 /// What git says of the tree a run is asked in.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Tree {
     /// The commit it's at, where it holds no change git would name.
     pub commit: Option<String>,
+    /// Why it names no commit, where it names none.
+    pub lacks: Lacks,
     /// Where its remote is, as `origin` names it.
     pub origin: Option<String>,
-    /// Whether a branch of a remote holds the commit.
+    /// Whether a branch of `origin` holds the commit.
     pub pushed: bool,
     /// The folder the run is in, below the tree's top.
     pub folder: String,
@@ -161,10 +202,23 @@ pub enum Road {
 /// its remote holds.
 pub fn road(lent: bool, plain: bool, through: bool, tree: &Tree) -> Road {
     let Some(commit) = &tree.commit else {
-        return Road::Refused(
-            "the tree has changes not committed, and only a commit is sent away",
-            Some("commit them and ask again"),
-        );
+        // Each is said apart: told to commit, a run whose folder is in no
+        // tree, or whose changes couldn't be read, was refused again with
+        // the same words once it had.
+        return match tree.lacks {
+            Lacks::Changes => Road::Refused(
+                "the tree has changes not committed, and only a commit is sent away",
+                Some("commit them and ask again"),
+            ),
+            Lacks::Tree => Road::Refused(
+                "this folder is at no commit of a git tree, and only a commit is sent away",
+                None,
+            ),
+            Lacks::Reading => Road::Refused(
+                "whether the tree has changes couldn't be read, and only a commit is sent away",
+                None,
+            ),
+        };
     };
     if lent && plain {
         return Road::Lent;
@@ -188,7 +242,7 @@ pub fn road(lent: bool, plain: bool, through: bool, tree: &Tree) -> Road {
     };
     if !tree.pushed {
         return Road::Refused(
-            "its commit is on no branch of its remote, where a machine elsewhere fetches it",
+            "its commit is on no branch of its origin, where a machine elsewhere fetches it",
             Some("push it and ask again"),
         );
     }
@@ -216,26 +270,44 @@ pub fn handed(origin: &str, commit: &str, folder: &str, sent: &[String]) -> Vec<
 /// as [`super::committed`] reads them.
 fn tree(folder: &Path, scratch: &Path) -> Tree {
     let git = |arguments: &[&str]| there::git_with(folder, arguments, None, &[]);
-    let commit = git(&["rev-parse", "--show-toplevel"])
-        .zip(git(&["rev-parse", "--verify", "HEAD^{commit}"]))
-        .filter(|(top, head)| {
-            Files::new(Path::new(top), scratch).is_ok_and(|files| {
-                files.unchanged(head) == Ok(true) && files.all_tracked() == Ok(true)
-            })
-        })
-        .map(|(_, head)| head);
+    let at = git(&["rev-parse", "--show-toplevel"]).zip(git(&[
+        "rev-parse",
+        "--verify",
+        "HEAD^{commit}",
+    ]));
+    let (commit, lacks) = match at {
+        None => (None, Lacks::Tree),
+        Some((top, head)) => {
+            let clean = Files::new(Path::new(&top), scratch)
+                .and_then(|files| Ok(files.unchanged(&head)? && files.all_tracked()?));
+            match clean {
+                Ok(true) => (Some(head), Lacks::default()),
+                Ok(false) => (None, Lacks::Changes),
+                Err(why) => {
+                    // Said here, since the refusal has only the words of
+                    // its kind and whoever reads it needs the cause.
+                    eprintln!("nix-offload: whether the tree has changes couldn't be read: {why}");
+                    (None, Lacks::Reading)
+                }
+            }
+        }
+    };
+    // Only origin's branches count, since origin is where the machine
+    // elsewhere is told to fetch from: a commit only another remote's
+    // branch holds was handed over, and its failed fetch read as cargo's.
     let pushed = commit.as_deref().is_some_and(|commit| {
         git(&[
             "for-each-ref",
             "--count=1",
             "--contains",
             commit,
-            "refs/remotes",
+            "refs/remotes/origin",
         ])
         .is_some_and(|held| !held.is_empty())
     });
     Tree {
         commit,
+        lacks,
         origin: git(&["remote", "get-url", "origin"]).filter(|origin| !origin.is_empty()),
         pushed,
         folder: git(&["rev-parse", "--show-prefix"])
@@ -272,6 +344,14 @@ pub fn cargo(
                 None,
             ));
         }
+        Kind::Watches => {
+            return Err(away.refuses(
+                &run,
+                "it compiles again at each change of the files here, which a run elsewhere \
+                 never sees",
+                None,
+            ));
+        }
         Kind::Compiles => {}
     }
     let tree = tree(Path::new("."), &crate::scratch());
@@ -285,7 +365,7 @@ pub fn cargo(
             Road::Lent => {
                 eprintln!(
                     "nix-offload: {run} goes to a lent builder, since this machine sends its \
-                     builds away; what it builds stays there, and {TYPED}"
+                     builds away; what it builds stays there"
                 );
                 match super::sent(words) {
                     Some(code) if code == i32::from(NOT_TAKEN) => {
@@ -301,7 +381,7 @@ pub fn cargo(
                 };
                 eprintln!(
                     "nix-offload: {run} of {} is handed to {}, since this machine sends its \
-                     builds away; what it builds stays where it runs, and {TYPED}",
+                     builds away; what it builds stays where it runs",
                     commit.get(..12).unwrap_or(&commit),
                     program.display()
                 );

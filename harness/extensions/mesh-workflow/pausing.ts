@@ -275,7 +275,7 @@ function cellOf(from: string | undefined): string | undefined {
  * messages over all the same, to be read at the turn after.
  */
 export function leavesPaused(
-	waiting: readonly Pick<Steer, "act" | "from" | "ordered">[],
+	waiting: readonly Pick<Steer, "act" | "from" | "ordered" | "noTurn">[],
 ): boolean {
 	let held: HeldBy;
 	for (const one of waiting) held = heldAfter(one, held);

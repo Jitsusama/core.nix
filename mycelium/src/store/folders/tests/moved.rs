@@ -24,7 +24,8 @@ use serde_json::{Value, json};
 use super::super::moved::WHOLE_EVERY;
 use super::super::{Folders, moves};
 use super::{read_as, scanned, store, write_over};
-use crate::store::{Changes, Store};
+use crate::store::Store;
+use crate::store::reading::Watching;
 
 #[cfg(target_os = "linux")]
 mod closed;
@@ -33,21 +34,17 @@ mod closed;
 /// so a case that would hang fails.
 const WITHIN: Duration = Duration::from_secs(30);
 
-/// A store whose changes are watched, with what keeps them coming.
-/// Each case that asks for one runs in a runtime: a Mac, where no
-/// process can be watched, judges the sessions from a task as a
-/// store's changes are read, and refuses the read where no runtime
-/// stands. Each takes `#[tokio::test]` as it stands, whose runtime
-/// has the one thread: with no case awaiting, that task is never
-/// run, so a Mac's case is told what a Linux's is, what the
-/// folder's watch tells. One given more threads would be told by
-/// that task as well. A case with no runtime is refused by the
-/// store's own read on every machine, since the gate that weighs a
-/// change is a Linux's, whose read would else let it by.
-fn watched() -> (tempfile::TempDir, Folders, Changes) {
+/// A store with a watch that stands and says nothing, no watcher
+/// being made. A case that waits on no word of a watch asks for
+/// this one: each change it reads is a write of the store's own or
+/// a word it hands the store itself. A watch that is made may say
+/// a word of any file at any time, a Mac's of the folder's own
+/// making, and the store then rightly lists the folder whole,
+/// which such a case would count as its fault ([`heard`]).
+fn standing() -> (tempfile::TempDir, Folders, Watching) {
     let (dir, store) = store();
-    let changes = store.changes().expect("the store tells its changes");
-    (dir, store, changes)
+    let watch = store.reading.watch();
+    (dir, store, watch)
 }
 
 /// What another machine says of its session `session`.
@@ -125,7 +122,7 @@ struct Heard {
     said: Arc<Mutex<Said>>,
     /// In this order, as the store's own are dropped: the watch
     /// stops standing before its watcher goes.
-    _watch: (crate::store::reading::Watching, RecommendedWatcher),
+    _watch: (Watching, RecommendedWatcher),
 }
 
 /// Watches `store`'s `presence` folder as the store's own watch
@@ -247,7 +244,7 @@ fn a_case_with_no_runtime_is_refused_a_stores_changes() {
 // reading after it lists the folder to find what was written.
 #[tokio::test]
 async fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
-    let (_dir, store, _changes) = watched();
+    let (_dir, store, _watch) = standing();
     for session in ["s-one", "s-two", "s-three"] {
         put(&store, session, "first");
     }
@@ -341,7 +338,7 @@ async fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
 // that moved, so what it missed waits for the minute's listing.
 #[tokio::test]
 async fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
-    let (dir, store, _changes) = watched();
+    let (dir, store, _watch) = standing();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
     assert_eq!(sessions(&store), ["s-own"], "the first reading");
@@ -388,7 +385,7 @@ async fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
 // listed again before its minute has passed.
 #[tokio::test]
 async fn the_folder_is_listed_whole_a_minute_after_its_last_listing_and_not_before() {
-    let (_dir, store, _changes) = watched();
+    let (_dir, store, _watch) = standing();
     put(&store, "s-one", "first");
     put(&store, "s-two", "first");
     let start = Instant::now();

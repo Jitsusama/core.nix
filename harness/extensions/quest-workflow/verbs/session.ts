@@ -19,6 +19,7 @@ import {
 	type Begun,
 	begunAs,
 	sayBegun,
+	unsayBegun,
 } from "../../../lib/internal/fence/fence-begun.ts";
 import {
 	type DeclaredFence,
@@ -130,7 +131,12 @@ import {
 	sessionResumedBy,
 	spawnedByLauncher,
 } from "./spawn-launcher.ts";
-import { modelWords, spawnModelOf } from "./spawn-model.ts";
+import {
+	modelWords,
+	spawnKindRefused,
+	spawnModelOf,
+	spawnOnKind,
+} from "./spawn-model.ts";
 import {
 	claimRunning,
 	insideSandbox,
@@ -180,6 +186,16 @@ function listedBegun(key: string, begun: Begun): boolean {
 	} catch {
 		// Unlisted, it starts as it would have: the answer says so.
 		return false;
+	}
+}
+
+/** Take the start `key` names off the listing, where it can be. */
+function unlistedBegun(key: string): void {
+	try {
+		unsayBegun(key);
+	} catch {
+		// Left listed, as from inside a fence, which reads that folder
+		// only: a hypha's listing still stops speaking once it is old.
 	}
 }
 
@@ -417,19 +433,20 @@ type Signing = (session: string) => string | undefined;
 async function spawnNaming(
 	state: QuestState,
 	ctx: ExtensionContext,
-	params: QuestToolParams,
+	called: QuestToolParams,
 	said: SpawnSaid,
 	signing?: Signing,
 ): Promise<QuestResult> {
+	// A host target is explicit and goes alone, so a clash is refused
+	// before anything else is read, and a machine naming this one dropped.
+	const target = hostTargetOf(called, isThisMachine);
+	if (!target.ok) return refuse(target.refusal);
+	const { params } = target;
 	// A suffixed verb names its layout; a bare one, the call's or none.
 	const suffix = params.action.startsWith("spawn-")
 		? params.action.slice("spawn-".length)
 		: undefined;
 	const asked = params.layout ?? suffix;
-	// A host target is explicit and goes alone, so a clash is refused
-	// before anything else is read.
-	const target = hostTargetOf(params);
-	if (!target.ok) return refuse(target.refusal);
 	// A model the new pi can't start on is refused now, since one started
 	// on it exits at once and the spawn would answer for a dead session.
 	const runsOn = spawnModelOf(params, ctx.modelRegistry, {
@@ -440,6 +457,8 @@ async function spawnNaming(
 	});
 	if (!runsOn.ok) return refuse(runsOn.refusal);
 	if (runsOn.said) said.model = runsOn.said;
+	const unkind = spawnKindRefused(params);
+	if (unkind) return refuse(unkind);
 	// A note is the spawner's order to the new session, so it says whose
 	// limit it puts on a verdict, as a pivot does (unasked-limits.ts).
 	const unasked = params.note ? unaskedLimit(params.note) : undefined;
@@ -642,11 +661,33 @@ async function spawnNaming(
 		const kept = listedBegun(resuming ?? questIdForSpawn, begun);
 		said.none = { why: none.why, kept };
 	}
+	// A start that says no none takes off what an earlier one left: a
+	// fresh one its hypha's listing, which the pi it was written for may
+	// never have settled, and one taking up a session a fence is declared
+	// for that session's none. So none is never had over a declared fence
+	// by being said first.
+	if (!none && !params.dryRun) {
+		if (!resuming) unlistedBegun(questIdForSpawn);
+		else if (fence.from !== "default" && begunAs(resuming)?.fence === "none")
+			unlistedBegun(resuming);
+	}
 	const hold = resuming ? await hostHold(resuming) : undefined;
-	if (resuming && hold)
-		return reachedInHost(resuming, hold, {
+	if (resuming && hold) {
+		const reached = reachedInHost(resuming, hold, {
 			...(params.dryRun ? { dryRun: true } : {}),
 		});
+		// A kind the spawn named chose nothing for it, which its answer says
+		// as the window road's does.
+		const { said: ofKind } = await spawnOnKind(
+			params,
+			runsOn,
+			{ fresh: false },
+			ctx.modelRegistry,
+		);
+		return reached.ok && ofKind
+			? { ...reached, message: `${reached.message} ${ofKind}` }
+			: reached;
+	}
 	// The machine it starts held on, the one named or placed. A restart
 	// landing here is settled first rather than started beside itself
 	// (restartsHere, below), and its claim is none as any reopen's is.
@@ -744,13 +785,43 @@ async function spawnNaming(
 		...(staged ? { [STAGE_VARIABLE]: staged } : {}),
 		...declaredSandbox(sandbox),
 	};
+	const spawned = resolveSpawnCommand(params.command, resume);
+	// A restart landing here is settled rather than started held, so it
+	// never sets spawnHost aside as a held start does, however its machine
+	// was chosen: a quest's own needs can place a plain spawn's resume
+	// here (council 000083, A, over 000065's C).
+	const restartAsked =
+		spawned.resumedSessionId ??
+		resumedBy(spawned.command)?.id ??
+		sessionResumedBy(spawned.command);
+	// A kind of work the spawn names chooses what a fresh pi runs on, now
+	// that where it lands is settled (spawn-model.ts).
+	const kinded = await spawnOnKind(
+		params,
+		runsOn,
+		{
+			fresh: restartAsked === undefined,
+			...(landsHere || machine === undefined ? {} : { machine }),
+			swapped: swappedAgents(realmAgents, here),
+		},
+		ctx.modelRegistry,
+	);
+	const runs = kinded.runs;
+	if (kinded.said) {
+		// A role the kind chose stands in place of the model the spawn's own
+		// words came to, so the answer names one model and not two.
+		const stood =
+			kinded.runs === runsOn || !runsOn.said
+				? said.model
+				: said.model?.replace(runsOn.said, "").trim();
+		said.model = [stood, kinded.said].filter(Boolean).join(" ");
+	}
 	// The host the call names, or for a plain spawn the one spawnHost says;
 	// asked again, not held here, when a held start falls back (council
 	// 000053, B), so the fallback goes where a spawn with no node would.
 	const askHost = (heldHere: boolean) =>
 		spawnByHost({
-			...(target.kind ? { asked: target.kind } : {}),
-			params,
+			target,
 			...(machine !== undefined && !isThisMachine(machine)
 				? { elsewhere: machine }
 				: {}),
@@ -762,25 +833,14 @@ async function spawnNaming(
 				chosenBy,
 				...(params.note !== undefined ? { note: params.note } : {}),
 				...(picked ? { resume: picked } : {}),
-				...(runsOn.model ? { model: runsOn.model } : {}),
-				...(runsOn.thinkingLevel
-					? { thinkingLevel: runsOn.thinkingLevel }
-					: {}),
+				...(runs.model ? { model: runs.model } : {}),
+				...(runs.thinkingLevel ? { thinkingLevel: runs.thinkingLevel } : {}),
 				env: sessionEnv(ctx).snapshot(),
 				...(Object.keys(carried).length > 0 ? { carried } : {}),
 				...(inside ? { inside } : {}),
 				...(params.dryRun ? { dryRun: true } : {}),
 			},
 		});
-	const spawned = resolveSpawnCommand(params.command, resume);
-	// A restart landing here is settled rather than started held, so it
-	// never sets spawnHost aside as a held start does, however its machine
-	// was chosen: a quest's own needs can place a plain spawn's resume
-	// here (council 000083, A, over 000065's C).
-	const restartAsked =
-		spawned.resumedSessionId ??
-		resumedBy(spawned.command)?.id ??
-		sessionResumedBy(spawned.command);
 	// A restart replaces the session's window rather than adding one: one
 	// a holder runs is left, one held parked is woken in its own window,
 	// and a dead one's windows are closed first. It is settled before any
@@ -835,7 +895,7 @@ async function spawnNaming(
 	// declares keeps its own, since its models aren't this one's.
 	const command =
 		spawnsPi && runsAsAsked(spawned.command, agents)
-			? carryingModel(agents, modelWords(runsOn))
+			? carryingModel(agents, modelWords(runs))
 			: agents;
 	// A pi that will stop at the folder-trust prompt is said so at once;
 	// one held on another machine is that machine's to judge.
@@ -1048,6 +1108,12 @@ async function spawnNaming(
 	if (said.defaulted && forLauncher?.fresh && !params.dryRun) {
 		stagedById(forLauncher.id, stage);
 		listedBegun(forLauncher.id, { fence: "default", by: askingCell });
+	}
+	// One it starts with none never settles its hypha's listing, having
+	// no word of its hypha, so its why is listed by its id for the census.
+	if (said.none && forLauncher?.fresh && !params.dryRun) {
+		const { why } = said.none;
+		listedBegun(forLauncher.id, { fence: "none", why, by: askingCell });
 	}
 	// The command is typed into a login shell the terminal opens, so the
 	// person's startup files put the right pi on PATH; handed to the

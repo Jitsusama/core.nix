@@ -21,7 +21,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::reader::{NONE_HELD, Reader};
-use super::tagged::is_tag;
+use super::tagged::{is_tag, is_tag_or_document};
 use super::{
     Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
 };
@@ -342,9 +342,10 @@ fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
 /// error of this kind: [`Unreached::NotAsHere`] with the node's
 /// reason where its book reads the hold as none it started, or as
 /// one started strict; [`Unreached::ByMarks`] where the reader names
-/// no hold and no session, or the id is no quest's and no tag;
-/// [`Unreached::KeptHome`] where the node says yes and the quest
-/// keeps its documents home, or is named by a tag; and
+/// no hold and no session, or the id is no quest's, no tag and no
+/// document's; [`Unreached::KeptHome`] where the node says yes and
+/// the quest keeps its documents home, or is named by a tag or a
+/// document's id this machine's index holds none for; and
 /// [`Unreached::NoWord`] where the node refused the ask, as a node
 /// from before it does, or said a word this build doesn't know.
 fn reads_as_here(
@@ -355,7 +356,7 @@ fn reads_as_here(
     quest: &str,
 ) -> io::Result<Result<(), Unreached>> {
     let other = &between.other;
-    if !reader.judged() || (!is_quest(quest) && !is_tag(quest)) {
+    if !reader.judged() || (!is_quest(quest) && !is_tag_or_document(quest)) {
         return Ok(Err(Unreached::ByMarks));
     }
     let unsaid = format!("its node didn't say whether a hold of {other}'s reads as here");

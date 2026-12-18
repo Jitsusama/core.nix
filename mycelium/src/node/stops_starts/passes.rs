@@ -123,7 +123,8 @@ fn booted_lately(machine: &facts::Machine, now: jiff::Timestamp) -> bool {
 /// Those of `machines` that a placer lists to place runs on and
 /// doesn't let go: each that a list names, by whichever machine's
 /// record says the list, less the one a list lets go. A list is
-/// taken only from a machine a link reaches as the node looks: a
+/// taken only from a machine a link reaches as the node looks
+/// ([`facts::RunsListed::reached`]): a
 /// placer that stops is said no longer within minutes
 /// ([`facts::RunsListed`]), and that word reaches this node only
 /// over a link, so the list of a machine out of reach or stopped
@@ -132,10 +133,7 @@ fn booted_lately(machine: &facts::Machine, now: jiff::Timestamp) -> bool {
 /// the one list said: where two machines say a list each, no one
 /// placer speaks for the count, so what either names is kept.
 fn listed(machines: &[facts::Machine]) -> Vec<&str> {
-    let reached = |one: &&facts::Machine| one.state == facts::Readiness::Ready;
-    let said = machines.iter().filter(reached);
-    let said = said.filter_map(|one| one.runs_listed.as_deref());
-    let lists: Vec<&facts::RunsListed> = said.collect();
+    let lists: Vec<&facts::RunsListed> = facts::RunsListed::reached(machines).collect();
     let lets_go = match lists.as_slice() {
         [one] => one.lets_go.as_deref(),
         _ => None,

@@ -22,10 +22,17 @@
 //! time. An ask is kept in memory alone, that of the process that
 //! swept: a node that starts afresh, or a link that ends, asks of
 //! no hypha it stopped sharing before.
+//!
+//! That account lets no scratch go while a session of its hypha is
+//! still held on the machine, and a session may stand long past its
+//! hypha's end. So a scratch that stays after its asks, where the
+//! link last read such a session here, is kept by name and asked
+//! of afresh as the link reads that session gone: by what the
+//! machine holds, and by no count of minutes.
 
 #[cfg(test)]
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -128,6 +135,16 @@ pub struct Sheds {
     /// shed: said once a process, a node's or a link's own, since
     /// every ask after would say the same.
     unrun: AtomicBool,
+    held: Mutex<Held>,
+}
+
+/// The hyphae this machine holds a session of, as the link last
+/// read, and each scratch that stayed after its asks while one of
+/// its hypha's was among them.
+#[derive(Default)]
+struct Held {
+    here: BTreeSet<String>,
+    stayed: BTreeMap<String, PathBuf>,
 }
 
 /// The asks yet to make, and whether a thread makes them.
@@ -191,11 +208,50 @@ impl Sheds {
             program: program.into(),
             waiting: Mutex::default(),
             unrun: AtomicBool::new(false),
+            held: Mutex::default(),
         })
     }
 
     fn waiting(&self) -> MutexGuard<'_, Waiting> {
         self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn held(&self) -> MutexGuard<'_, Held> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Takes `hyphae` as those this machine holds a session of now,
+    /// and asks afresh of each scratch that stayed while a session
+    /// of its hypha was held here and is among them no longer: the
+    /// sessions' account lets a scratch go only once no session of
+    /// its hypha is here.
+    pub(crate) fn held_here(self: &Arc<Self>, hyphae: &BTreeSet<String>) {
+        let freed: Vec<(String, PathBuf)> = {
+            let mut held = self.held();
+            if held.here != *hyphae {
+                held.here.clone_from(hyphae);
+            }
+            let stayed = std::mem::take(&mut held.stayed);
+            let (still, freed): (BTreeMap<_, _>, BTreeMap<_, _>) =
+                stayed.into_iter().partition(|(id, _)| hyphae.contains(id));
+            held.stayed = still;
+            freed.into_iter().collect()
+        };
+        for (id, scratch) in freed {
+            self.ask(&id, &scratch);
+        }
+    }
+
+    /// Whether a session of hypha `id` was held here as the link last
+    /// read, and `scratch`, which stayed, is kept to be asked of once
+    /// that session is gone.
+    fn asked_again_later(&self, id: &str, scratch: &Path) -> bool {
+        let mut held = self.held();
+        let here = held.here.contains(id);
+        if here {
+            held.stayed.insert(id.to_owned(), scratch.to_owned());
+        }
+        here
     }
 
     /// Asks of quest `id`'s scratch, `scratch` on this machine, once
@@ -320,9 +376,14 @@ impl Sheds {
             } else {
                 format!("{tried} times")
             };
+            let then = if self.asked_again_later(id, scratch) {
+                "is asked again once no session of the hypha is held here"
+            } else {
+                "is asked no more"
+            };
             said!(
                 "{id}'s scratch at {} stays, though the account this machine's sessions \
-                 run as was asked {times} to take it away, and is asked no more: {why}",
+                 run as was asked {times} to take it away, and {then}: {why}",
                 scratch.display()
             );
             Next::Done
@@ -544,6 +605,55 @@ mod tests {
             (asked, said.len()),
             ([Next::Done, Next::Done], 1),
             "wanted one line for both asks, and got {said:?}"
+        );
+    }
+
+    #[test]
+    fn only_a_scratch_that_stayed_under_a_session_held_here_is_asked_of_again_as_it_goes() {
+        const OTHER: &str = "QEST-20261126-SKIFF2";
+        let dir = tempfile::tempdir().expect("a folder");
+        let scratches = dir.path().join("scratch");
+        for id in [ID, OTHER] {
+            fs::create_dir_all(scratches.join(id)).expect("the scratch is made");
+        }
+        let held = dir.path().join("held");
+        fs::write(&held, "").expect("the mark is written");
+        // It answers that the scratch stays while the mark lies
+        // there, and that it is gone once the mark is.
+        let body = format!(
+            "did=gone; [ -e {} ] && did=stays\n\
+             echo \"{{\\\"kind\\\":\\\"scratch\\\",\\\"path\\\":\\\"{}/$2\\\",\
+             \\\"did\\\":\\\"$did\\\",\\\"why\\\":\\\"a session is here\\\"}}\"\nexit 0",
+            held.display(),
+            scratches.display()
+        );
+        let sheds = Sheds::new(stand_in(dir.path(), &body));
+        sheds.held_here(&BTreeSet::from([ID.to_owned()]));
+        let last = [
+            sheds.asked(ID, &scratches.join(ID), ASKED_AT_MOST),
+            sheds.asked(OTHER, &scratches.join(OTHER), ASKED_AT_MOST),
+        ];
+        fs::remove_file(&held).expect("the mark is taken away");
+        sheds.held_here(&BTreeSet::new());
+        sheds.rests();
+        let given = fs::read_to_string(dir.path().join("given")).expect("the asks are read");
+        let stays = |id: &str, then: &str| {
+            format!(
+                "{id}'s scratch at {} stays, though the account this machine's sessions run \
+                 as was asked 5 times to take it away, and {then}: a session is here",
+                scratches.join(id).display()
+            )
+        };
+        let again = "is asked again once no session of the hypha is held here";
+        assert_eq!(
+            (last, given, said()),
+            (
+                [Next::Done, Next::Done],
+                format!("shed {ID}\nshed {OTHER}\nshed {ID}\n"),
+                vec![stays(ID, again), stays(OTHER, "is asked no more")]
+            ),
+            "wanted the scratch that stayed while a session of its hypha was held here asked \
+             of once more as that session went, and the other asked of no more"
         );
     }
 

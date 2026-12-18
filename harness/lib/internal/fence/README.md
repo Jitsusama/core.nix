@@ -196,7 +196,10 @@ would miss what another binds over it.
   It holds what a fenced session there is refused, as each tool that
   starts one says it, and what a refusal ends on in a session begun
   fenced by default: its starter's address and how that cell begins
-  it again with none.
+  it again with none. A hypha's listing speaks only for the start it
+  was written for, within minutes of it, and the next start there
+  that says no none takes it off, so a none said once lifts no fence
+  declared later.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
@@ -316,8 +319,9 @@ would miss what another binds over it.
   `.config` leads when it is a link out of the home folder, or where
   a link in the home's `.config` leads. pi reads the commands a push
   runs from its folder there, git outside the fence its settings
-  from its own and nix its plugins from its own, so those three are
-  made before the fence, kept read-only at their real paths as the
+  from its own, nix its plugins from its own and the fence's default
+  the machine's declaration from the node's (`mycelium`), so those
+  four are made before the fence, kept read-only at their real paths as the
   home's `.config` is, and the folders above them pinned, which a
   command inside can then neither move nor remove ("Device or
   resource busy"): ask for that outside the fence. The rest of such

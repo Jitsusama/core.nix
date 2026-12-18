@@ -1,7 +1,9 @@
 /**
  * What the mesh tells a repository's network by itself when a session
  * merges a change there: one line naming the change, what it is, what
- * it means to the person when the merge said so, and where to open it.
+ * it means to the person when the merge said so, what it landed as,
+ * what undoes it and what its merge said is known wrong with it, and
+ * where to open it.
  *
  * Notes of a landed change went up to orchestrators by hand, 220 of
  * them on Sunday 15 November, so one conversation heard every landing
@@ -24,6 +26,15 @@
  * one of a merge that gave no line at all, and what counts the merges
  * that showed the person nothing never weighed it.
  *
+ * The note says what a peer acts on, so the landing is said once.
+ * While it named the change alone, each writer wrote a second line by
+ * hand with the commit, what undoes it and what is known wrong, to the
+ * same network and to the cells that keep what the change touches
+ * (lib/internal/session/landing-wrong.ts has the count). All three are
+ * the merge's own, so none is said of a merge that was found, whose
+ * finder would be guessing at another's change, or by a quest kept
+ * home, which says none of its session's words.
+ *
  * The note is also the one word of a landing every machine hears,
  * whatever made the merge, so its reader lives here beside its
  * writer ({@link landingNoted}): a session that hears a change of its
@@ -45,6 +56,9 @@ const DOCUMENT_ID = /^[A-Z]+-\d{8}-[A-Z0-9]+$/;
 
 /** The longest a landing's own words are quoted at. */
 const SAID_CHARS = 240;
+
+/** How much of a commit's id a note says, as git abbreviates one. */
+const COMMIT_CHARS = 12;
 
 /**
  * The repository network a landing is told to: a change merged, named
@@ -169,6 +183,7 @@ export function tellRepository(
 		...(forPerson && !landing.untold && !peer.keepsHome
 			? [`For the person: ${forPerson}.`]
 			: []),
+		...(landing.untold || peer.keepsHome ? [] : mergesOwn(landing)),
 		...(landing.url ? [landing.url] : []),
 		closing(peer.signature),
 	];
@@ -179,6 +194,21 @@ export function tellRepository(
 		text: said.join(" "),
 		...senderIdentity(),
 	});
+}
+
+/**
+ * What a merge said of its own landing, a sentence each where it
+ * said one: the commit it landed as, what undoes it, and what is
+ * known wrong with it, whole, since it was bound as it was kept.
+ */
+function mergesOwn(landing: Landing): string[] {
+	return [
+		...(landing.commit
+			? [`Merged as ${landing.commit.slice(0, COMMIT_CHARS)}.`]
+			: []),
+		...(landing.undo ? [`Undo: ${quoted(landing.undo)}.`] : []),
+		...(landing.wrong ? [`Known wrong: ${landing.wrong}.`] : []),
+	];
 }
 
 function quoted(said: string): string {

@@ -718,7 +718,20 @@ change of what it says, which one at work makes about each half
 minute and one that waits only where another's act changes what it
 says. A far one reaches a worker up to about ten minutes late (see
 `Presence`, below). A node's own store
-may keep a far `at` five minutes out of its file, and a node that
+may keep a far session's file five minutes behind what its machine
+last said of it, and until its link's next keep past that, which
+comes each minute: behind in its `at`, and in what it says of the
+run it is in and of the work it shows, which are `began`, `busy`,
+`carryLeaves`, `changed`, `code`, `doing`, `events`, `footer`,
+`landings`, `load`, `mission`, `questInfo`, `shares`, `since`,
+`state`, `step`, `stepDetail`, `strip`, `title`, `trees`, `usage`,
+`waits` and `worksOn`. Any other word that moves is written at
+once, one no list names among them, with all the file was behind
+in, and so is a `state` that moves to `parked` or from it, a word
+whose `at` is five minutes on from the file's, and one that moves
+more than its `at` under one no later than the file's. What reads
+through the node reads each word as it was said meanwhile. A node
+that
 ended holding one so starts again reading that much further behind;
 a mark of out of reach made while it ran wrote it. That is so only
 where the mesh's root and its folder of presences are that node's
@@ -1146,9 +1159,10 @@ through a provider's program is, since a tunnel into the machine it
 reaches may end at an hour its provider sets, as one does at its
 twelfth, and the link with it, and a way over SSH alone is not, so its
 link is never handed on and nothing that crosses it is dropped to move
-it. Once the link of a way that ends is ten hours old, and up to forty
-minutes more that the way's name alone gives, so that links begun
-together move apart, the node dials the way a second time, in its turn
+it. Once the link of a way that ends is five and a half hours old, and
+up to forty minutes more that the way's name alone gives, so that
+links begun together move apart, the node dials the way a second time,
+in its turn
 of the node's dials, and runs the link that comes of it beside the
 first. The newer asks for the machine's claim as any newer link does,
 the older lets it go and lays no mark, as above, and the node goes on
@@ -1378,7 +1392,9 @@ machine settles
 them: the far end's `Have`
 names its living sessions, those are carried again and unmarked, and the
 rest are let go. While a link stands it touches each file it carried
-once a minute, and a mark keeps the file's time, so a copy whose time
+once a minute, writing in the touch's place one that has been five
+minutes behind its machine's word, and a mark keeps the file's time,
+so a copy whose time
 has stopped moving is one no link still vouches for. A machine whose
 record is gone, taken away by something other than the node as for a
 worker machine long deleted, may never link again to settle them, so

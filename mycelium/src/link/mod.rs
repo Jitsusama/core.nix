@@ -1479,7 +1479,7 @@ async fn run_paced<S: Store>(
         routes: HashMap::new(),
         spoken: HashMap::new(),
         uncounted: listed::Said::default(),
-        starters_unkept: 0,
+        starters_unkept: presence::heard::vouched::Unkept::default(),
         sent: BTreeMap::new(),
         joined: HashMap::new(),
         heard_bodies: patch::Heard::default(),
@@ -3128,10 +3128,10 @@ struct End<S: Store> {
     /// so where more sessions than that list such groups each is
     /// said again in its turn, and begins with the link.
     uncounted: listed::Said,
-    /// How many times this link kept no starter a worker named
-    /// ([`Self::starter_kept`]): the first is said and the rest are
-    /// counted alone, so the link says it once.
-    starters_unkept: u32,
+    /// The starters a worker named that this link kept none of
+    /// ([`Self::starter_kept`]): the first is said, so the link says
+    /// it once, and each is remembered to judge again.
+    starters_unkept: presence::heard::vouched::Unkept,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// What each holder here counts of the terminals joined to it, by
@@ -6017,52 +6017,6 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Keeps what an ask of this machine's node found of the return of
-    /// its held sessions and of the holds each stood in before, telling
-    /// once of each way it couldn't say until it says again, and sends
-    /// the presences of those it moved a word of. What the node last
-    /// said of a session stands while it can't say, and the line says
-    /// so: on a link its node has yet to answer that is nothing. A
-    /// word the node said that this end couldn't read, as a newer
-    /// node may say one, is said once while the link stands, by its
-    /// key and its session and never by what it said.
-    async fn learned_returns(
-        &mut self,
-        found: returns::Learned,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let (told, moved) = (self.returns).learned(found, tokio::time::Instant::now());
-        match told {
-            Some(started::Told::Unasked(why)) => said!(
-                "{}'s node can't say how its held sessions return or the holds they stood in \
-                 before, so {} is told what it last said of each, where it said anything: {why}",
-                self.here,
-                self.other
-            ),
-            Some(started::Told::Again) => said!(
-                "{}'s node says again how its held sessions return and the holds they stood \
-                 in before, so {} is told what it says now",
-                self.here,
-                self.other
-            ),
-            None => {}
-        }
-        if let Some((session, word)) = self.returns.unread() {
-            said!(
-                "{}'s node says {word} of its held session {} in a shape this end can't \
-                 read, so {} is told what this end could read of it and no more: a node \
-                 newer than this end may say it so; said once while this link stands",
-                self.here,
-                id_said(&session),
-                self.other
-            );
-        }
-        if moved {
-            self.send_presence(writing).await?;
-        }
-        Ok(())
-    }
-
     /// Keeps what an ask of this machine's node found of who started its
     /// held sessions, telling once of each way it couldn't say until it
     /// says again, and sends the presences whose starter it named.
@@ -6199,14 +6153,12 @@ impl<S: Store> End<S> {
             started_by,
             held_before,
             returning,
+            started_on,
         } = presence
         else {
             return Ok(());
         };
-        let before = Before {
-            held_before,
-            returning,
-        };
+        let before = Before::heard(held_before, returning, started_on);
         let session = session.as_str();
         let routed = paced::routed(&body);
         let moved = self.routes.get(session) != Some(&routed);
@@ -6450,6 +6402,7 @@ impl<S: Store> End<S> {
     fn judged(&mut self, session: &str, body: &Arc<Value>, held: Option<&str>, pass: u64) -> bool {
         let started_by = held.and_then(|held| self.starters.of(held));
         let returned = held.and_then(|_| self.returns.of(session));
+        let started_on = self.returns.started_on.of(body);
         let Some(before) = self.sent.get_mut(session) else {
             return false;
         };
@@ -6457,7 +6410,7 @@ impl<S: Store> End<S> {
         let same = before.judged(body, pass)
             && before.held.as_deref() == held
             && before.started_by.as_deref() == started_by
-            && before.returned.as_ref() == returned
+            && (before.returned.as_ref(), &before.started_on.0) == (returned, &started_on)
             && before.joined.as_ref() == joined;
         if !same {
             before.judge(body, pass);
@@ -8459,6 +8412,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let facts = linking(&kestrel, &["tern"]);
         let said = vec![facts.clone(), moved.clone()];
@@ -9386,6 +9340,7 @@ mod tests {
                 started_by: None,
                 held_before: Vec::new(),
                 returning: None,
+                started_on: crate::wire::StartedOnSaid::default(),
             },
         ]
     }
@@ -11589,6 +11544,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
                 said("zz-marker"),
             ],
@@ -11635,6 +11591,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -16014,6 +15971,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         let stub = |session: &str, addresses: &[&str], at: Value| {
             json!({
@@ -17834,6 +17792,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -18879,6 +18838,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(&mut far_writing, &opens_saying("tern", vec![own])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
@@ -19922,6 +19882,7 @@ mod tests {
             started_by: started_by.map(str::to_owned),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -20021,6 +19982,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -20382,6 +20344,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         says(
             &mut far_writing,
@@ -22333,7 +22296,7 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. } =
+            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_) =
                 request
             {
                 ended = Some(request);
@@ -26662,6 +26625,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -30176,6 +30140,7 @@ mod tests {
                     started_by: None,
                     held_before: Vec::new(),
                     returning: None,
+                    started_on: crate::wire::StartedOnSaid::default(),
                 },
             ],
         )
@@ -41055,7 +41020,7 @@ mod tests {
         let ended = heard.into_iter().find(|request| {
             matches!(
                 request,
-                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. }
+                crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan(_)
             )
         });
         (answers.remove(&2).expect("its end is answered"), ended)
@@ -43145,7 +43110,7 @@ mod tests {
                         return;
                     };
                     let source = match &asked {
-                        crate::wire::Request::MachineSenses { source, .. } => source.clone(),
+                        crate::wire::Request::MachineSenses(of) => of.source.clone(),
                         _ => String::new(),
                     };
                     let _ = heard.send(asked);
@@ -43291,14 +43256,14 @@ mod tests {
             );
             // Each word is named, so one the request gains is weighed
             // here; when the link opened is held by the test after.
-            let crate::wire::Request::MachineSenses {
+            let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: named,
                 source,
                 units,
                 after,
                 ask,
                 ..
-            } = told(&mut sensing.asks).await
+            }) = told(&mut sensing.asks).await
             else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
@@ -43346,11 +43311,10 @@ mod tests {
             says(&mut sensing.far, &[Frame::Senses(asked)]).await;
             let answers = started_for(&mut sensing.lines, &[1]).await;
             assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
-            let crate::wire::Request::MachineSenses { fences: heard, .. } =
-                told(&mut sensing.asks).await
-            else {
+            let crate::wire::Request::MachineSenses(heard) = told(&mut sensing.asks).await else {
                 panic!("{how:?}: skiff's node hears an ask of what a room senses");
             };
+            let heard = heard.fences;
             let said = if handed {
                 fences.clone()
             } else {
@@ -43375,7 +43339,7 @@ mod tests {
         let answers = started_for(&mut sensing.lines, &[1]).await;
         assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{how:?}: answered");
         match told(&mut sensing.asks).await {
-            crate::wire::Request::MachineSenses { fences, .. } => fences,
+            crate::wire::Request::MachineSenses(of) => of.fences,
             _ => panic!("{how:?}: skiff's node hears an ask of what a room senses"),
         }
     }
@@ -43425,11 +43389,11 @@ mod tests {
             let mut sensing = skiff_sensing_for(How::Made, Some(Ok(sensed()))).await;
             for ask in [3, 9] {
                 says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
-                let crate::wire::Request::MachineSenses {
+                let crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                     ask: numbered,
                     opened: at,
                     ..
-                } = told(&mut sensing.asks).await
+                }) = told(&mut sensing.asks).await
                 else {
                     panic!("link {link}: skiff's node hears an ask of what a room senses");
                 };
@@ -43529,11 +43493,10 @@ mod tests {
             assert_eq!(answers.get(&ask), Some(&refused), "ask {ask}");
         }
         assert_eq!(answers.get(&6), Some(&Ok(sensed())), "the most an ask may");
-        let crate::wire::Request::MachineSenses { units, .. } = told(&mut sensing.asks).await
-        else {
+        let crate::wire::Request::MachineSenses(of) = told(&mut sensing.asks).await else {
             panic!("skiff's node hears an ask of what a room senses");
         };
-        assert_eq!(units.len(), SENSES_MOST, "the one let, whole");
+        assert_eq!(of.units.len(), SENSES_MOST, "the one let, whole");
         assert!(sensing.asks.try_recv().is_err(), "and no other");
     }
 
@@ -43635,7 +43598,7 @@ mod tests {
         let (mut asks, mut hung_up) = senses_node(&socket, None);
         let (back, mut answered) = mpsc::unbounded_channel();
         let (_stop, stopped) = oneshot::channel();
-        let asked = crate::wire::Request::MachineSenses {
+        let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
             machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
@@ -43643,7 +43606,7 @@ mod tests {
             ask: 4,
             opened: 0,
             fences: BTreeMap::new(),
-        };
+        });
         let within = Duration::from_millis(50);
         let node = (socket, "skiff".to_owned());
         tokio::spawn(sensed_by_node(
@@ -43696,7 +43659,7 @@ mod tests {
             let _node = senses_node(&socket, Some(said));
             let (back, mut answered) = mpsc::unbounded_channel();
             let (_stop, stopped) = oneshot::channel();
-            let asked = crate::wire::Request::MachineSenses {
+            let asked = crate::wire::Request::MachineSenses(crate::wire::MachineSenses {
                 machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
@@ -43704,7 +43667,7 @@ mod tests {
                 ask: 4,
                 opened: 0,
                 fences: BTreeMap::new(),
-            };
+            });
             let node = (socket, "skiff".to_owned());
             tokio::spawn(sensed_by_node(node, asked, (4, back), PATIENCE, stopped));
             assert_eq!(told(&mut answered).await, (4, passed));

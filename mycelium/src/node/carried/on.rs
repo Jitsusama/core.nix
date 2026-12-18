@@ -296,6 +296,9 @@ impl<S: Store> Shared<S> {
                 &timings,
                 heard.record(carry, (&here, Some(&to)), (now, took)),
             );
+            // Its line is kept, so what it took is told now, with the
+            // carry it tells of, and waits on no look of the minute.
+            telling.tell_carries();
         });
     }
 
@@ -312,7 +315,10 @@ impl<S: Store> Shared<S> {
     /// unless it was told as one of those; and once those are told,
     /// the record keeps that they were ([`Self::keep_failed_told`]), so
     /// a node started again tells only of a failure a stop left untold
-    /// ([`Self::tell_failed_untold`]). What it keeps
+    /// ([`Self::tell_failed_untold`]). Last, where the carry's own
+    /// wait heard that an arrival began no session where it went,
+    /// that machine is asked after the carry at once, as `telling`
+    /// asks ([`Self::ask_unbegun_arisen`]). What it keeps
     /// and writes, it reads and writes as it stands, waiting on no
     /// other task: the carry runs it on its own blocking task.
     pub(in crate::node) async fn carried_on_ended(
@@ -368,6 +374,9 @@ impl<S: Store> Shared<S> {
             // the person's stop held closed here.
             self.keep_failed_told(&here_again.kept);
             self.keep_held(&here_again.kept, &here_again);
+            let step = failed.map(|(step, _)| step.as_str());
+            let arose = (self.carry_starts.as_ref()).and_then(|starts| starts.arose(false));
+            telling.ask_unbegun_arisen(&here_again.kept, step, arose);
         }
     }
 }

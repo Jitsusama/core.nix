@@ -303,7 +303,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     match sent::elsewhere(options, &root, &base, &system).map_err(broke)? {
         Went::Ended(0) => return Ok(()),
         Went::Ended(code) => return Err(Failure::passed(code, "the run sent elsewhere failed")),
-        Went::TurnedAway(ended) => return Err(ended),
+        Went::TurnedAway(ended) | Went::Held(ended) => return Err(ended),
         Went::Nowhere => {}
     }
     // Asked to, or the far side's run, which runs where it was sent.
@@ -372,19 +372,7 @@ fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
     let system = busiest_system(&format!("git+file://{root}"))?;
     let options = Options::parse(std::iter::once("--keep-base".to_owned()))
         .map_err(|failure| failure.what)?;
-    Ok(match sent::elsewhere(&options, &root, head, &system)? {
-        Went::Ended(0) => true,
-        // No builder answered while a lender runs, as when a switch
-        // replaces one, or a builder the keep is counted on lacks its
-        // record: either is sent again in minutes. So is a machine that
-        // builds for itself, having waited its longest for a turn and
-        // given up, or holding sessions for now.
-        Went::Ended(UNANSWERED) | Went::TurnedAway(_) => false,
-        Went::Ended(_) => return Err("the far side's run failed".to_owned()),
-        // Not sent at all, for a reason that holds as long as the head
-        // does, so it waits as long as a failure.
-        Went::Nowhere => return Err("it wasn't sent to a builder".to_owned()),
-    })
+    sent::elsewhere(&options, &root, head, &system)?.kept()
 }
 
 /// The system whose checks are the most, `checks::busiest` says why. Only

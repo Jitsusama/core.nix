@@ -26,6 +26,8 @@ The parts of `../steer.rs` kept apart from it:
 - `node_lays.rs`: what only its node lays on an ordered carry's
   steer, and the passing over of an asker's word of it that has a
   shape the node never gives it.
+- `turns.rs`: when its session reads a steer's words, which is
+  what words alone may say of the turn they are read in.
 - `waking.rs`: the wake file a steer writes where a parked session's
   holder looks for it, which steers wake none and so count for none
   waiting unread, and what is said of a wake that can't be written

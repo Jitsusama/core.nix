@@ -1,8 +1,9 @@
 /**
  * The words a sprout is asked once more without, and what its answer
  * says of each that never left: what a session says of its person
- * and of the models they named to it, and the id it minted for the
- * hypha the start's session makes.
+ * and of the models they named to it, the id it minted for the
+ * hypha the start's session makes, and the kind of work it hands
+ * over.
  *
  * Each is left out at one of two places. This machine's mycelium
  * refuses a flag it is from before, in its parser and so before any
@@ -34,6 +35,12 @@ export interface LeftOut {
 	 * of none, and names another model only where they name it there.
 	 */
 	readonly personsModelUnsaid?: true;
+	/**
+	 * The kind of work it hands over, since this machine's mycelium
+	 * or its node takes none: the session runs on what its machine
+	 * starts one on.
+	 */
+	readonly kindUnsaid?: true;
 }
 
 /** The flag mycelium takes the id a start's hypha is made under by. */
@@ -102,7 +109,9 @@ export function seedReaches(words: string, at: AskedAt): boolean {
  * Each word a sprout is asked once more without: its key on the
  * sprout, the flag mycelium takes it under, how an answer says it was
  * left out, and how mycelium says, as it asks, that its node is from
- * before the word, so it asks that node once more without it.
+ * before the word, so it asks that node once more without it. A
+ * node's own refusal of a kind, where mycelium asks it no second
+ * time, is read by whoever said the kind (sprout-kind.ts).
  */
 export const ASKED_WITHOUT = [
 	{
@@ -123,6 +132,12 @@ export const ASKED_WITHOUT = [
 		left: "personsModelUnsaid",
 		node: /^mycelium sprout: the node here is from before a sprout said which models the person named, /mu,
 	},
+	{
+		key: "kind",
+		flag: "--kind",
+		left: "kindUnsaid",
+		node: /^mycelium sprout: the node here is from before a sprout said its kind of work, /mu,
+	},
 ] as const;
 
 /**
@@ -136,6 +151,7 @@ export function leftByNode(
 		readonly behind?: true;
 		readonly madeAs?: string;
 		readonly personsModel?: readonly unknown[];
+		readonly kind?: string;
 	},
 	stderr: string,
 ): LeftOut {

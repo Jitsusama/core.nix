@@ -21,7 +21,7 @@ let home: string;
 let broker: string;
 let shared: string;
 
-// A room's home, whose world/trees is a link to the trees its sessions
+// A room's home, whose wharf/trees is a link to the trees its sessions
 // share, which hold nothing yet.
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "arrival-place-room-"));
@@ -30,18 +30,18 @@ beforeEach(() => {
 	shared = join(root, "trees");
 	mkdirSync(broker, { recursive: true });
 	mkdirSync(shared);
-	mkdirSync(join(home, "world"));
-	symlinkSync(shared, join(home, "world", "trees"));
+	mkdirSync(join(home, "wharf"));
+	symlinkSync(shared, join(home, "wharf", "trees"));
 });
 
 afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** Whether the room takes a tree at `parts` under its home's world/trees. */
+/** Whether the room takes a tree at `parts` under its home's wharf/trees. */
 function roomTakes(parts: readonly string[]): boolean {
 	const judged = placeJudged(
-		join(home, "world", "trees", ...parts),
+		join(home, "wharf", "trees", ...parts),
 		home,
 		broker,
 		ROOM_CHECKOUT_ROOTS,
@@ -52,7 +52,7 @@ function roomTakes(parts: readonly string[]): boolean {
 
 /** The same place as a done file names it under home. */
 const namedAt = (parts: readonly string[]) =>
-	["~", "world", "trees", ...parts].join("/");
+	["~", "wharf", "trees", ...parts].join("/");
 
 describe("a place in a room's shared trees, by its name where a carry leaves and by the place where it arrives", () => {
 	it.each([

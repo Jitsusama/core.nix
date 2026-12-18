@@ -21,6 +21,7 @@ import {
 } from "../../../lib/core/session/owner.ts";
 import { tickedStanding } from "../../../lib/internal/process-ticks.ts";
 import { endsForGood } from "../../../lib/internal/session/ended-for-good.ts";
+import { newestLineUnanswered } from "../../../lib/internal/session/line-unanswered.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
@@ -96,6 +97,25 @@ function wroteIn(ctx: OwnContext | undefined): string | undefined {
 	}
 }
 
+/**
+ * That the newest line the person typed in the session of `ctx` has no
+ * finished reply, as a clause, which alone holds the end of work a
+ * cell asked for (lib/mesh/whose-work.ts); nothing where it has one,
+ * where they typed none, and where the log can't be read: a maybe is
+ * no reason to ask them over a cell's work.
+ */
+function unansweredIn(ctx: OwnContext | undefined): string | undefined {
+	try {
+		const log = ctx?.sessionManager.getEntries?.();
+		return log !== undefined && newestLineUnanswered(log)
+			? "the newest line the person typed in this session has no finished reply"
+			: undefined;
+	} catch {
+		// Unread, it holds nothing of a cell's work back.
+		return undefined;
+	}
+}
+
 /** What a session is told when it asks to end any session but itself. */
 function notItsOwn(address: string): string {
 	return `Nothing ended: a session ends only itself, and ${address} is not this session. Where ${address} should end, ask it by a question to its address to end itself, which mesh_end on its own address does; it ends itself too once its hypha is concluded or retired.`;
@@ -168,8 +188,10 @@ async function endSelf(
 				throw error;
 			}
 		});
+	const unanswered = unansweredIn(ctx);
 	ending.own = await endingOf(at, {
 		wrote: wroteIn(ctx),
+		...(unanswered === undefined ? {} : { unanswered }),
 		// Their typed yes is awaited only where a window stands to type it in.
 		...(ctx?.hasUI
 			? { typed: (since: string) => holdTold(typedSayOf(ctx), since) }

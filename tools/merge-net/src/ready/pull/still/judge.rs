@@ -17,8 +17,12 @@
 //!   may hide a judge among main's moves. A head that moves none
 //!   holds no pass of that gate for a judge to void.
 //! - one of merge-net's own lists ([`listed`]): what a head must
-//!   run before it merges, which files are the person's side, which
-//!   tests main keeps out, and how a merge gate is asked.
+//!   run before it merges, which tests main keeps out, and how a
+//!   merge gate is asked.
+//! - the list of the person's side, where a line main added names a
+//!   path the head moves (`pull/his_side/added.rs`): a read may be
+//!   owed for it that the yes was said without. Any other move of
+//!   that list lets no yes go, since it makes no read owed.
 //! - what a gate of mycelium's crate is made of ([`GATES`]), for a
 //!   head that moves a path under the crate's folders and for no
 //!   other: such a head merges on main's copy of those gates, and
@@ -38,13 +42,14 @@ use std::path::Path;
 
 use crate::ready::harness::{self, met};
 use crate::ready::plainly;
+use crate::ready::pull::his_side;
 
-/// The lists of merge-net's own that say what a head must run and
-/// which files are the person's side.
-const LISTS: [&str; 2] = [
-    "tools/merge-net/must-run.txt",
-    "tools/merge-net/his-side.txt",
-];
+/// The list of merge-net's own that says what a head must run.
+const MUST_RUN: &str = "tools/merge-net/must-run.txt";
+
+/// The list of merge-net's own that says which files are the
+/// person's side.
+const HIS_SIDE: &str = "tools/merge-net/his-side.txt";
 
 /// The folder of the tests main keeps out, an entry a file.
 const KEPT_OUT: &str = "tools/merge-net/quarantine/";
@@ -95,7 +100,7 @@ fn listed(file: &str) -> Option<&'static str> {
         file.strip_prefix(folder)
             .is_some_and(|name| json && !name.contains('/'))
     };
-    if LISTS.contains(&file) {
+    if file == MUST_RUN {
         Some("a list merge-net judges a head by")
     } else if entry(KEPT_OUT) {
         Some("an entry of the tests main keeps out")
@@ -120,6 +125,24 @@ pub(super) fn moved(
     let own = since.iter().find_map(|file| Some((file, listed(file)?)));
     if let Some((file, what)) = own {
         return Some(format!("main has since moved {}, {what}", plainly(file)));
+    }
+    if since.iter().any(|file| file == HIS_SIDE) {
+        match his_side::added::names(repo, (at, is), files) {
+            Ok(None) => {}
+            Ok(Some(file)) => {
+                return Some(format!(
+                    "main has since added a line to {HIS_SIDE} that names {}, which the \
+                     head moves",
+                    plainly(&file)
+                ));
+            }
+            Err(unread) => {
+                return Some(format!(
+                    "what main has since added to {HIS_SIDE} wasn't read: {}",
+                    plainly(&unread)
+                ));
+            }
+        }
     }
     if let Some(file) = gate(since, files) {
         return Some(format!(

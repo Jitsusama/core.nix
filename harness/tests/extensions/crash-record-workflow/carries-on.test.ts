@@ -13,6 +13,7 @@ import {
 	type ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { namesItsRecord } from "../../../extensions/crash-record-workflow/carries-on.ts";
 import crashRecord from "../../../extensions/crash-record-workflow/index.ts";
 import { BEGINS_WHERE_HELD_ENV } from "../../../lib/internal/reload/begins-held.ts";
 import { KEEPS_SESSIONS_ENV } from "../../../lib/internal/reload/laid.ts";
@@ -120,8 +121,19 @@ async function held(first: readonly string[], own?: string) {
 	return hold;
 }
 
-/** One pi of the extension, begun with `words` after its program's name. */
-function begun(words: readonly string[]) {
+/** The naming alone, loaded as the extension loads it, and no watch of an end. */
+const namingAlone = (pi: ExtensionAPI): void =>
+	namesItsRecord(pi, process.pid, undefined);
+
+/**
+ * One pi of the extension, begun with `words` after its program's name;
+ * `loads` is the whole extension unless a case fires what would leave
+ * its other watches armed in this process, as a quit does.
+ */
+function begun(
+	words: readonly string[],
+	loads: (pi: ExtensionAPI) => void = crashRecord,
+) {
 	process.argv = ["node", "pi", ...words];
 	const handlers = new Map<string, Handler[]>();
 	const entries: { type: string; data: Record<string, unknown> }[] = [];
@@ -141,7 +153,7 @@ function begun(words: readonly string[]) {
 			getSessionFile: () => record,
 		},
 	};
-	crashRecord(pi as unknown as ExtensionAPI);
+	loads(pi as unknown as ExtensionAPI);
 	const fire = async (name: string, event: unknown = {}) => {
 		for (const handler of handlers.get(name) ?? []) await handler(event, ctx);
 	};
@@ -188,6 +200,24 @@ describe("a held pi names the command that carries its record on", () => {
 		expect(hold.begins()).toEqual(CARRIES_ON);
 		await pi.ends();
 	});
+
+	it.each([
+		["for another's, which names for itself", "reload", crashRecord],
+		["for a quit, with an ask still out", "quit", namingAlone],
+	])(
+		"names nothing once its runtime ended %s",
+		async (_what, reason, loads) => {
+			const hold = await held(["pi", ...STARTED_AS]);
+			writeFileSync(record, "{}\n");
+			const pi = begun(STARTED_AS, loads);
+
+			await pi.fire("session_start", { reason: "startup" });
+			await pi.fire("session_shutdown", { reason });
+
+			await quietFor(50);
+			expect(hold.begins()).toEqual(["pi", ...STARTED_AS]);
+		},
+	);
 
 	it("names nothing for a sprout's first pi, whose hold's command names no session", async () => {
 		const hold = await held(["pi", SEED]);
