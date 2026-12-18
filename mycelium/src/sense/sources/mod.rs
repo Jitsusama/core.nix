@@ -42,9 +42,9 @@
 //! naming what is no unit is.
 //!
 //! A source may say `stays`, a list of words: a unit whose first part
-//! is one of them is told to cells of this machine alone, and to no
-//! machine this one made, whatever fence that machine says its cell
-//! runs in ([`Sources::stays`]). It is for what is read of the person
+//! is one of them is told to cells of this machine, and to a machine
+//! this one made only of a session the node shows to be its realm's
+//! work ([`Sources::stays`]). It is for what is read of the person
 //! on the machine they sit at, as that they typed a line there, where
 //! a made machine's own table would otherwise be the only judge of
 //! whether to ask. Each word is one a first part of some shape of the
@@ -412,12 +412,13 @@ impl Sources {
     }
 
     /// Whether `unit` stays on this machine: its source says, under
-    /// `stays`, the word its first part is. Such a unit is told to no
-    /// machine this one made, whatever list opens it here and whatever
-    /// fence that machine says: a made machine's own table is its
-    /// sessions' to change, and so no judge of what may leave here.
-    /// The node answers it as any unit that isn't open, so the answer
-    /// says nothing of why.
+    /// `stays`, the word its first part is. A line of such a unit is
+    /// told a machine this one made only where the node's judge of
+    /// what leaves answers for the session it names, whatever list
+    /// opens it here and whatever fence that machine says: a made
+    /// machine's own table is its sessions' to change, and so no
+    /// judge of what may leave here. A line held back is left out of
+    /// the answer, which says nothing of why.
     #[must_use]
     pub fn stays(&self, unit: &Unit) -> bool {
         let first = unit.parts().first();

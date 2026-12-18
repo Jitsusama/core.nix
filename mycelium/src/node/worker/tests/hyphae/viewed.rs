@@ -41,7 +41,7 @@ fn worker_sharing(dir: &Path, said: &str, program: Option<u32>) -> Shared<Memory
 }
 
 /// The ask for the open view of `quest`.
-fn view_of(quest: &str) -> Value {
+pub(super) fn view_of(quest: &str) -> Value {
     json!({"Hyphae": {"quest": quest, "document": "open"}})
 }
 
@@ -359,7 +359,7 @@ fn carry_keeping(machine: &str) -> Value {
 
 /// A view of `quest` as a machine's node answers one, nobody at work
 /// on it.
-fn view_said(quest: &str) -> Value {
+pub(super) fn view_said(quest: &str) -> Value {
     let open = json!({
         "summary": "Rows out past the bar.", "documents": [], "holders": [],
         "home": false, "more": false,
@@ -370,7 +370,7 @@ fn view_said(quest: &str) -> Value {
 /// What a session reads where `keeper` answered `answer` from its
 /// copy, osprey having said nothing: the answer, whose it is, who
 /// was asked first, and when the copy's record says it last changed.
-fn copy_read(keeper: &str, answer: &Value) -> Value {
+pub(super) fn copy_read(keeper: &str, answer: &Value) -> Value {
     let mut read = read_of(keeper, answer);
     read["Ok"]["Hypha"]["asked"] = json!("osprey");
     read["Ok"]["Hypha"]["asOf"] = json!("2026-11-30T00:53:20Z");
@@ -378,8 +378,8 @@ fn copy_read(keeper: &str, answer: &Value) -> Value {
 }
 
 /// What a view's refusal opens with on a worker that hangs from osprey.
-const ASKED_OF_OSPREY: &str = "a hypha's open view is asked of osprey, the machine this node \
-                               hangs from, which holds the hypha whole and knows who works on it";
+pub(super) const ASKED_OF_OSPREY: &str = "a hypha's open view is asked of osprey, the machine \
+    this node hangs from, which holds the hypha whole and knows who works on it";
 
 /// What a view's refusal says ahead of the one machine that keeps
 /// copies and why it answered none.

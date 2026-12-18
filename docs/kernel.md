@@ -54,6 +54,7 @@ are fixes written here or sent upstream, kept until the kernel has its own:
 | `hibernate-progress.patch` | a hibernation's image read, on screen | written here |
 | `virtio-gpu-panic-outside-panic.patch` | that bar drawn safely in a VM | written here |
 | `sched-delayed-run-delay.patch` | no sleep counted as a wait | [sent upstream][4] |
+| `btrfs-nocow-small-folios.patch` | a journal that writes what it touched | written here |
 
 BORE is a small change to the kernel's own EEVDF scheduler: it favours tasks
 that run in short bursts, such as the compositor, terminal and editor, over
@@ -179,6 +180,35 @@ stays queued before it leaves, which over 30 s put Chrome's drawing thread
 at 310 ms against run_delay's 125. Each counts every real wait, so
 lag-watch takes the lesser of what the two grew by. call-under-load still
 reads the schedstat's alone, so the 9 the patch leaves stay in its waits.
+
+The Btrfs fix is for a journal that wrote 450 bytes to the drive for each
+byte of message it was given. Since 7.x Btrfs keeps a file's cache in folios
+of up to 256 KiB, and a write through a shared mapping dirties the whole
+folio it lands in, where a plain `write()` dirties only the blocks it wrote.
+journald appends each entry through such a mapping, at a couple of dozen
+scattered spots, and its appends, read in order, are what read-ahead builds
+the large folios from. The kernel writes a file's dirty folios out every 30
+seconds, so each half minute rewrote most of each live journal file: over
+two hours on 17 December 2026 a laptop's journal wrote 4.39 GiB for 9.8 MiB
+of messages, a tenth of everything its drive was written. In a virtual
+machine on 7.3.4 a 40 MiB journal taking six entries a second wrote 46 GiB a
+day, 83% of its cache in folios of 64 KiB or more; with the patch it wrote
+3.9, every folio 4 KiB. The patch keeps a file Btrfs never copies on write,
+as journald marks its own, in 4 KiB folios, and leaves every other file as
+it was. Such a file pays in bulk speed: one of 1 GiB read cold in order 29%
+slower and was rewritten through the cache at a third of the speed, with
+warm reads unchanged, which is why the patch stops at these files. A
+copy-on-write file written through a mapping still pays for its large
+folios, 234 KiB a store against 10 on 6.12, wherever something has read it
+in order first. 7.3.6 doesn't change it. What the journal's mapped writes
+cost on any filesystem, large folios aside, is systemd's
+[issue 40262][5]. Capping the journal's files at 8 MiB
+(`SystemMaxFileSize`) took a third more off, 4.6 GiB a day to 3.2, and was
+left out for what it costs a reader: `journalctl` pays for each line it
+prints once for every journal file, so a program's last 20 lines took 90 ms
+over 47 files and 602 over the 512 the cap makes, and its last 3000 lines
+3.7 seconds and 35. A cap also needs `SystemMaxFiles` raised with it, or
+journald keeps 100 files and the journal holds days fewer.
 
 7.3.2 to 7.3.3 gave a false W^X warning at boot, with a stack trace, on a
 processor that needs the mitigation for Indirect Target Selection, while the
@@ -517,3 +547,4 @@ if less; record a new one after moving to a new series.
 [2]: https://git.kernel.org/torvalds/c/a6036a41bffb
 [3]: https://git.kernel.org/torvalds/c/577f690ce5dc
 [4]: https://lore.kernel.org/all/20261024042753.2276779-1-albin_yang@163.com/
+[5]: https://github.com/systemd/systemd/issues/40262

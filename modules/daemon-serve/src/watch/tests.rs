@@ -92,6 +92,20 @@ fn a_session_said_again_but_for_when_is_said_again() {
             "presence": said(again, false)}))),
         "heard again, with only when it was said moved"
     );
+    let said_again = json!({"key": "session:a", "heard": 2, "at": again,
+        "presence": said(again, false)});
+    assert!(
+        held.says_again(&json!({"changed": [said_again], "gone": []})),
+        "heard again with none gone, as the node says every change"
+    );
+    assert!(
+        !held.says_again(&json!({"changed": [said_again], "gone": ["session:b"]})),
+        "heard again beside one gone"
+    );
+    assert!(
+        !held.says_again(&json!({"changed": [said_again], "gone": null})),
+        "heard again beside a gone that names no list"
+    );
     assert!(
         !held.says_again(&change(json!({"key": "session:a", "heard": 2, "at": again,
             "presence": said(again, true)}))),
@@ -140,6 +154,22 @@ fn a_session_moves_only_by_more_than_being_said_again() {
     assert!(
         !held.took_moving(&json!({"changed": [again_of("session:a"), again_of("session:b")]})),
         "both said again at once, only when each was said new"
+    );
+    assert!(
+        !held.took_moving(&json!({"changed": [again_of("session:a")], "gone": []})),
+        "one said again in a change that names none gone"
+    );
+    assert!(
+        held.took_moving(&json!({"changed": [
+            {"key": "session:a", "heard": 3, "at": again, "presence": said(again, true)}],
+            "gone": []})),
+        "one gone busy in a change that names none gone"
+    );
+    assert!(
+        held.took_moving(&json!({"changed": [
+            {"key": "session:a", "heard": 4, "at": again, "presence": quiet}],
+            "gone": []})),
+        "and quiet again"
     );
     assert_eq!(
         held.get("session:b").map(|one| one["heard"].clone()),

@@ -97,7 +97,9 @@ as its `attach` the words that open the session from a terminal
 here: `mycelium --realm REALM attach --on MACHINE ID --`, then the
 words this node's link says run a command on the machine whose
 node told the stub, asking it `mycelium --realm REALM attach --on
-MACHINE ID --through-here` ([A Held
+MACHINE ID`, as a link key pinned there reads it, where those
+words run SSH, and with `--through-here` after it where they run a
+provider's program ([A Held
 Session](../a-held-session.md#a-held-session)). It says no `attach`
 while no link of this node's reaches that machine, or where
 MACHINE is shaped as no machine's name, and neither where `joins`

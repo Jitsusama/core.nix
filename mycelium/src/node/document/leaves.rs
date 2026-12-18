@@ -64,7 +64,8 @@
 //!
 //! And a run a session asks that its node sends on to another
 //! machine carries its command, and what it is fed, off this one
-//! ([`Shared::run_may_leave`]).
+//! ([`Shared::run_may_leave`]). And a worker machine is told that
+//! the person typed to a session here ([`sensed`]).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -86,6 +87,8 @@ use crate::store::Store;
 use crate::store::leaves::KIND;
 use crate::wire::{By, Draft};
 use crate::{daemon, facts};
+
+mod sensed;
 
 /// The key of an ask for a carry by which the person says a session
 /// goes though nothing shows it to be the realm's work: `true`, said
@@ -109,6 +112,9 @@ pub(in crate::node) enum Road {
     /// A run it asked, sent on to another machine with its command
     /// and what it is fed ([`Shared::run_may_leave`]).
     Run,
+    /// A line of a unit that stays here, told a worker machine that
+    /// senses it ([`Shared::staying_judged`]).
+    Sense,
 }
 
 impl Road {
@@ -119,6 +125,7 @@ impl Road {
             Self::Carry => "carry",
             Self::TypedLine => crate::mesh::TYPED_LINE,
             Self::Run => "run",
+            Self::Sense => "sense",
         }
     }
 
@@ -129,6 +136,7 @@ impl Road {
             Self::Carry => "a carry",
             Self::TypedLine => "a typed line sent on as a need",
             Self::Run => "a run sent on to another machine",
+            Self::Sense => "a sense a worker machine holds",
         }
     }
 }
@@ -194,7 +202,7 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn words_may_leave(&self, road: Road, session: &str) -> Result<(), Stays> {
         let answered = match road {
             Road::Entries => self.said_anothers(session).map(|()| Shown::OfTheRealm),
-            Road::Carry | Road::TypedLine | Road::Run => self.shown_to_leave(session),
+            Road::Carry | Road::TypedLine | Road::Run | Road::Sense => self.shown_to_leave(session),
         };
         self.judged_once(road, session, answered);
         answered.map(|_| ())

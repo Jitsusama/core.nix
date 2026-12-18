@@ -1,0 +1,7 @@
+{
+	"name": "LANDING_RUN_BEGINS_MS",
+	"where": "extensions/away-workflow/lands-resting.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long after a session landed on an ask to the person a run may begin and still be the landing's, spared the absence's send-back where it ends on that ask and counted as the ask said again. A peer's question or a job's result that waited on the session begins its run as the session starts, within seconds; a run begun later is no landing's and is judged as any run is, so the count can't over-say."
+}

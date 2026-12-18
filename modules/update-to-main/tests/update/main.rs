@@ -26,7 +26,7 @@ use update_to_main::config::{
     Batches, Busy, Config, Follow, Here, Holds, Hosted, Kept, Kind, Says, Session, Signers, Tools,
 };
 use update_to_main::line::{Applied, Line};
-use update_to_main::{ask, follow, held, serve, update};
+use update_to_main::{ask, follow, held, serve, tell, update};
 
 /// The shell the stand-ins run under: the build's own in Nix's sandbox,
 /// which has no /usr/bin/env.
@@ -1571,6 +1571,57 @@ fn a_machine_not_whole_after_its_switch_goes_back() {
     assert!(why.contains("went back to what it ran"), "{why}");
     assert_eq!(world.running(), first);
     assert_eq!(world.booting(), first);
+    // What the follower tells of it names what failed and how going back
+    // went, without the check's command.
+    let mut telling = tell::Telling::default();
+    telling.failed(&update_to_main::follows::Followed::new(), &why);
+    let told = telling.take(0).expect("a failed switch went untold");
+    tells_no_step(&told, &why);
+    assert!(
+        told.contains("the health check failed") && told.contains("went back to what it ran"),
+        "a health check that failed was told without what failed or how going back went: {told}"
+    );
+}
+
+/// Fails where `told`, the follower's notice of what the daemon said as
+/// `why`, hands its person what the daemon tells its asker to do next:
+/// how to ask, a file to make, a setting, a command or a line of Nix's.
+fn tells_no_step(told: &str, why: &str) {
+    for step in [
+        "; ask",
+        "ask again",
+        "ask without",
+        "ask naming",
+        "ask so that",
+        "make ",
+        "trustedBuilders",
+        "Nix said",
+        "error:",
+        "`",
+    ] {
+        assert!(
+            !told.contains(step),
+            "the notice of {why:?} hands its person {step:?}: {told}"
+        );
+    }
+}
+
+/// The follower's notice of systems not taken for an hour, the last of
+/// them refused as `why`.
+fn not_taken_told(why: &str) -> String {
+    let mut telling = tell::Telling::default();
+    telling.refused(why, 0);
+    telling.refused(why, tell::NOT_TAKEN_TOLD_AFTER);
+    telling
+        .take(tell::NOT_TAKEN_TOLD_AFTER)
+        .expect("systems not taken for an hour went untold")
+}
+
+/// The follower's notice of a refusal that waits for a hold, said as `why`.
+fn wait_told(why: &str) -> String {
+    let mut telling = tell::Telling::default();
+    telling.waits(why);
+    telling.take(0).expect("a wait for a hold went untold")
 }
 
 /// A machine booted from `first`'s kernel, and main's system for `head`
@@ -4645,10 +4696,14 @@ fn a_system_held_before_its_ask_waits_only_what_is_left() {
         &at(&claimed, &path, "ten"),
         &mut |_| {},
     );
+    let Line::Refused { why, .. } = &refused else {
+        panic!("an ask holding a system for no whole seconds wasn't refused: {refused:?}")
+    };
     assert!(
-        matches!(&refused, Line::Refused { why, .. } if why.contains("whole seconds")),
-        "an ask holding a system for no whole seconds wasn't refused: {refused:?}"
+        why.contains("whole seconds"),
+        "an ask holding a system for no whole seconds was refused for something else: {why}"
     );
+    tells_no_step(&not_taken_told(why), why);
     assert_eq!(
         update::update_at(
             &world.config,
@@ -5092,6 +5147,12 @@ fn refuses_the_built(world: &World, own: &str, path: &str, why: &str, running: &
         said.starts_with(update::NOT_TAKEN),
         "a refusal of the system itself doesn't open as one: {said}"
     );
+    let told = not_taken_told(&said);
+    tells_no_step(&told, &said);
+    assert!(
+        told.contains(why),
+        "the notice of {said:?} lost why it was refused, {why:?}: {told}"
+    );
 }
 
 /// `refuses_the_built` for a refusal that isn't of the system itself, as
@@ -5141,9 +5202,10 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         panic!("a system named with no commit of main was let through")
     };
     assert!(
-        why.contains("names main's own commit") && why.starts_with(update::NOT_TAKEN),
+        why.contains("without main's own commit") && why.starts_with(update::NOT_TAKEN),
         "refused for another reason, or not as the system itself: {why}"
     );
+    tells_no_step(&not_taken_told(&why), &why);
     world.config.trusted_builders = Vec::new();
     refuses_the_built(&world, &first, &path, "names no trusted builder", &ran);
     world.config.trusted_builders = vec!["builder-1".to_owned()];
@@ -5170,6 +5232,7 @@ fn a_system_built_elsewhere_is_refused_unless_a_trusted_key_signed_it() {
         why.contains("names no other input, as core") && why.starts_with(update::NOT_TAKEN),
         "refused for another reason, or not as the system itself: {why}"
     );
+    tells_no_step(&not_taken_told(&why), &why);
     let missing = world
         .root
         .join("systems/not-copied-yet")
@@ -6042,6 +6105,12 @@ fn an_ask_waiting_for_a_hold_is_kept_by_the_next_update_and_switched_when_grante
         panic!("an ask restarting a held daemon didn't wait for a hold")
     };
     assert!(why.starts_with(update::NEEDS_HOLD), "{why}");
+    let told = wait_told(&why);
+    tells_no_step(&told, &why);
+    assert!(
+        told.starts_with(update::NEEDS_HOLD) && told.contains("held"),
+        "the notice of {why:?} lost what switching would change or what it waits for: {told}"
+    );
     let two = world.signed("two");
     daemon_unit(&world.system(&two), "old");
     let waits = world.system(&format!("{two}+{wanted}"));

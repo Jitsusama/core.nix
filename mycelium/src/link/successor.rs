@@ -90,11 +90,15 @@ use super::{End, Ending, Housed, failure_said, never_stood, run_paced, share_pac
 use crate::share::exchange::Places;
 use crate::store::Store;
 
-/// How old a link is when its node first means to hand it on: ten
-/// hours. A tunnel into a machine ends at its twelfth, and what comes after
-/// this at most ([`SPREAD`], [`IDLE_WITHIN`] and [`STANDS_WITHIN`]) is done
-/// most of an hour before then.
-pub const SUCCEEDED_AT: Duration = Duration::from_secs(10 * 60 * 60);
+/// How old a link is when its node first means to hand it on: five
+/// hours and a half. A tunnel into a machine ends at its twelfth, and
+/// may be five hours old as a link begins over it, since a link begun
+/// again rides the tunnel it had rather than open another. What comes
+/// after this at most ([`SPREAD`], [`IDLE_WITHIN`] and
+/// [`STANDS_WITHIN`]) is done with that tunnel 24 minutes short of its
+/// end. A link handed on is older than a tunnel may be ridden to, so
+/// its successor is opened one of its own.
+pub const SUCCEEDED_AT: Duration = Duration::from_secs((5 * 60 + 30) * 60);
 
 /// The most a link waits past [`SUCCEEDED_AT`] by its way's name
 /// ([`spread`]): forty minutes.

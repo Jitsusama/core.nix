@@ -39,7 +39,7 @@ const made: string[] = [];
 afterEach(() => removeAll(made));
 
 /** The tree as a done file names it. */
-const NAMED = "~/world/trees/app/src";
+const NAMED = "~/wharf/trees/app/src";
 
 /**
  * A tree a room's work tool cut in its shared trees, on a branch with
@@ -53,7 +53,7 @@ async function treeTheRoomCut() {
 	const led = await cloneAt(origin, join(room.trees, "app", "src"));
 	await git(led, "checkout", "-q", "-b", "topic");
 	const head = await commit(led, "work.txt", "unpushed\n");
-	const named = join(room.home, "world", "trees", "app", "src");
+	const named = join(room.home, "wharf", "trees", "app", "src");
 	const into = join(folder(made, "scratch"), QUEST, "handover", "room");
 	return { origin, room, led, named, into, head };
 }
@@ -150,7 +150,7 @@ describe("the snapshots a carry from a room weighs, which its records spell only
 				({
 					trees: [
 						{ path: led, bundle: "kept.bundle" },
-						{ path: "~/world/trees/kept/src", patch: "kept.patch" },
+						{ path: "~/wharf/trees/kept/src", patch: "kept.patch" },
 					],
 				}) as unknown as Handover,
 		});

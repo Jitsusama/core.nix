@@ -152,7 +152,7 @@ describe("a judgement that may put the question, with the program run off the th
 		expect(asked).toEqual([SESSION]);
 	});
 
-	it("holds nothing while the program runs: the judgement's caller goes on", async () => {
+	it("judges again only once the program has answered", async () => {
 		let answer: (folder: string | undefined) => void = () => {};
 		const off = () =>
 			new Promise<string | undefined>((resolve) => {

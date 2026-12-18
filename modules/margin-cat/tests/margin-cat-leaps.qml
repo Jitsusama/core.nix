@@ -219,14 +219,14 @@ QtObject {
                     .map(step => Math.round(step.ms / Trots.TICK)))], [true, true, 6]);
         const goes = frames(shown(from, "under", 240, { faces: -1 }, other.done));
         expect("as she's whole on her new top he wags once, is up and hops: beside her inside "
-            + "4.3 seconds of her landing by either end, where it was six and a half; sat at "
+            + "4.6 seconds of her landing by either end, where it was six and a half; sat at "
             + "her end he's up, round and down into his squat with no stand between",
             [acts(goes).slice(0, 4), goes.filter(on => /Wag$/.test(on.pose)
                 && on.up === 434).length, goes.length,
                 acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
                 frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
-            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 253,
-                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 258]);
+            [["SatWag", "SittingDown", "trots", "Squatting"], 8, 267,
+                ["SatWag", "SittingDown", "Veering", "About", "Veering", "Squatting"], 272]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
@@ -278,7 +278,7 @@ QtObject {
             [told(all.slice(0, lands + 12)).filter(pose => !/^[A-D](On)?$/.test(pose)),
                 all.slice(first - 11, first - 7).every(on => on.pose === "Veering"),
                 all.slice(0, first).filter(on => on.pose === "Squatting").length,
-                [-3, -1, 0, 4, 9, 13].map(at => all[turn + at].x - all[turn - 4].x)],
+                [-3, -1, 0, 4, 9, 13].map(at => all[turn + at].x - all[turn - 5].x)],
             [["Veering", "About", "Veering", "Squatting", "DroppingA", "DroppingB", "Landing",
                 "Wag"], true, 7, [2, 2, 4, 6, 7, 8]]);
         expect("he faces the window all the way down and never goes backward but off the edge",
@@ -388,19 +388,19 @@ QtObject {
         const air = /Springing|Dropping|Squatting|Landing/;
         const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),
             gone(packed("over", 300, { side: 1 }), "under", 240, glass)];
-        expect("on his halves he's off the glass 0.73 s, as long as his bolt takes over the "
-            + "height, out at his own top's level and in at hers, and never hops",
+        expect("on his halves he's off the glass 0.8 s, the most he may be, his bolt over the "
+            + "height taking longer, out at his own top's level and in at hers, and never hops",
             halves.map(way => [way.hid, Math.abs(way.out.up) > 420, Math.abs(way.back.up) < 12,
                 way.all.filter(on => air.test(on.pose) && Math.abs(on.up) > 12).length,
                 way.all[way.all.length - 1].x]),
-            [[44, true, true, 0, 44], [44, true, true, 0, 44]]);
+            [[49, true, true, 0, 44], [49, true, true, 0, 44]]);
         const bounds = [gone(packed("loneUnder", 704, { side: 1 }), "loneOver", 650, alone),
             gone(packed("loneOver", 704, { side: 1 }), "loneUnder", 650, alone)];
-        expect("a stack alone: out in a bound and in by one, off the glass 0.57 s, for the "
-            + "height between where he crosses out and in",
+        expect("a stack alone: out in a bound and in by one, off the glass 0.8 s there too, "
+            + "the height between where he crosses out and in more than his bolt's in that",
             bounds.map(way => [way.hid, way.out.up, way.back.up,
                 way.all.filter(on => air.test(on.pose)).length]),
-            [[34, -427, -100, 0], [34, 341, 2, 0]]);
+            [[49, -427, -100, 0], [49, 341, 2, 0]]);
         const stood = from => frames(Posts.shows(Waits.raised(Mail.relaid(from.packs.done, -1,
             up.puppy), up.puppy.lifted), Object.assign({ along: "there waits" }, off, { side: -1 }),
         paced(Letters.laid(laidOn("over", 240, { side: -1 })), { chase: { legs: up.legs, her: 300,
