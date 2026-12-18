@@ -64,7 +64,10 @@ if [ -n "${PI_CODING_AGENT:-}${PI_SESSION_ID:-}" ]; then
 		;;
 	esac
 	if [ -n "$away" ] && { [ -e "$away" ] || [ -L "$away" ]; }; then
-		echo "nix-offload: cargo runs on this machine, which sends its builds away, since $why" >&2
+		# Said where it can be: a caller that closed what it's said to
+		# still gets its cargo.
+		echo "nix-offload: cargo runs on this machine, which sends its builds away, since $why" \
+			>&2 || true
 	fi
 fi
 exec @cargo@ "$@"
