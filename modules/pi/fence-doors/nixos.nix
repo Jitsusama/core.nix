@@ -15,10 +15,18 @@
 # no file, as before, and one whose doors are written by something else
 # keeps that writer. The harness refuses the whole file for one entry it
 # can't take and lays no door at all, saying so only in a session's own
-# log, so what it would refuse by the words alone is refused here first,
-# at the build. Whether a folder is there and root's alone is the
-# machine's to keep and the harness's to weigh, each time a fence is laid.
-{ config, lib, ... }:
+# log, so what it would refuse by the shape of a name or a folder is
+# refused here first, at the build. That is not all it refuses: a name
+# the fence lays or keeps out itself is the harness's alone to say, since
+# a second list of them here would be one that falls behind, and whether
+# a folder is there and root's alone is the machine's to keep and the
+# harness's to weigh, each time a fence is laid.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   doors = config.jitsusama.pi.fenceDoors;
   # A door's name as the harness takes one: one path part, begun by a
@@ -55,12 +63,15 @@ in
   config = lib.mkIf (doors != { }) {
     assertions = lib.mapAttrsToList (name: folder: {
       assertion = named name && plain folder;
-      message = "jitsusama.pi.fenceDoors.${builtins.toJSON name} = ${builtins.toJSON folder}: a door's name is one path part begun by a letter or a digit, and its folder a plain path under /run in no account's runtime folder, or the harness refuses every door of the machine.";
+      message = "jitsusama.pi.fenceDoors.${builtins.toJSON name} = ${builtins.toJSON folder}: a door's name is one path part begun by a letter or a digit, and its folder a plain path under /run in no account's runtime folder, or the harness refuses every door of the machine. A name of that shape that the fence itself lays or keeps out is refused by the harness alone.";
     }) doors;
 
-    # A copy, mode 0644, since the harness refuses a link.
+    # A copy, mode 0644, since the harness refuses a link. Given as a
+    # file and not as text, which the module system joins line after
+    # line: a second writer of the file then fails the build, where two
+    # texts made one file no reader takes, and every door went unsaid.
     environment.etc."pi-sandbox/fence-doors.json" = {
-      text = builtins.toJSON { inherit doors; };
+      source = pkgs.writeText "fence-doors.json" (builtins.toJSON { inherit doors; });
       mode = "0644";
     };
   };

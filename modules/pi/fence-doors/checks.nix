@@ -11,17 +11,21 @@
 {
   # Two modules that each name a door are written as one file the harness
   # takes, a copy only root writes, a machine that names none has no file,
-  # and a name or a folder the harness would refuse the whole file for is
-  # refused at the build. With each module writing the file itself, a
-  # second door was a machine that didn't build.
+  # a name or a folder of a shape the harness would refuse the whole file
+  # for is refused at the build, and so is a second writer of the file.
+  # With each module writing the file itself, a second door was a machine
+  # that didn't build.
   pi-fence-doors-are-written-once =
     let
-      machine =
-        named:
-        (bareNixos (
-          [ self.nixosModules.pi-fence-doors ] ++ map (doors: { jitsusama.pi.fenceDoors = doors; }) named
-        )).config;
+      machineOf = modules: (bareNixos ([ self.nixosModules.pi-fence-doors ] ++ modules)).config;
+      machine = named: machineOf (map (doors: { jitsusama.pi.fenceDoors = doors; }) named);
       etc = named: (machine named).environment.etc;
+      # The file where something else writes it too, as text of its own.
+      twice =
+        (machineOf [
+          { jitsusama.pi.fenceDoors.one = "/run/one-door"; }
+          { environment.etc."pi-sandbox/fence-doors.json".text = builtins.toJSON { doors = { }; }; }
+        ]).environment.etc."pi-sandbox/fence-doors.json";
       refused = named: lib.any (check: !check.assertion) (machine named).assertions;
       both = etc [
         { one = "/run/one-door"; }
@@ -31,18 +35,20 @@
     holds "pi-fence-doors-are-written-once"
       (
         "two modules' doors aren't written as the one copied file the harness reads, a machine "
-        + "with no door has the file, or a name or folder the harness refuses is built."
+        + "with no door has the file, a name or folder of a shape the harness refuses is built, "
+        + "or a second writer of the file is."
       )
       (
         !(etc [ ] ? "pi-sandbox/fence-doors.json")
         &&
-          builtins.fromJSON both."pi-sandbox/fence-doors.json".text == {
+          builtins.fromJSON both."pi-sandbox/fence-doors.json".source.text == {
             doors = {
               one = "/run/one-door";
               two = "/run/two/door";
             };
           }
         && both."pi-sandbox/fence-doors.json".mode == "0644"
+        && !(builtins.tryEval twice.source.outPath).success
         && !refused [ { one = "/run/one-door"; } ]
         && lib.all (doors: refused [ doors ]) [
           { "a/b" = "/run/one-door"; }

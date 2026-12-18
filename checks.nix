@@ -756,8 +756,8 @@ gather {
     ./modules/pi/checks.nix
     ./modules/pi/agent-proxy/checks.nix
     ./modules/pi/clipboard-door/checks.nix
-    ./modules/pi/fence-doors/checks.nix
     ./modules/pi/fence-display/checks.nix
+    ./modules/pi/fence-doors/checks.nix
     ./modules/pi/fence-run/checks.nix
     ./modules/pi/github-door/checks.nix
     ./modules/pi/harness-whole/checks.nix
