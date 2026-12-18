@@ -23,7 +23,7 @@ mod at_its_own_socket;
 mod named;
 pub(super) mod on_its_word;
 
-/// What a room beside answers an arrival weighed that it would let.
+/// What a machine beside answers an arrival weighed that it would let.
 pub(super) const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
 
 /// Stands in for `machine`'s end of its link with `room`: a
@@ -54,7 +54,7 @@ pub(super) async fn weighs_beside(
     asks
 }
 
-/// What a room beside answers an arrival weighed that it won't let.
+/// What a machine beside answers an arrival weighed that it won't let.
 const NO: &str = r#"{"Err":"tern would start no arrival for skiff: its launcher is away"}"#;
 
 /// As [`weighs_beside`], each ask answered only once the test says
@@ -91,7 +91,7 @@ pub(super) async fn weighs_when_told(
 }
 
 /// Has kestrel have said, in what skiff keeps in `dir`, that heron
-/// was given the quest of skiff's seat, as it said of tern.
+/// was given the quest of skiff's session, as it said of tern.
 pub(super) fn heron_given(dir: &Path) {
     let state = dir.join("places").join("state");
     let mark = state.join("siblings").join("heron").join(QUEST);
@@ -99,10 +99,10 @@ pub(super) fn heron_given(dir: &Path) {
     fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
 }
 
-/// Skiff with its seat ([`skiff_given_a_session_alone`]), where tern and
-/// heron each answer an arrival skiff weighs that they would let
-/// it ([`weighs_beside`]): the room every test of a carry between
-/// rooms stands in, but those of the ask itself.
+/// Skiff with its session ([`skiff_given_a_session_alone`]), where tern and
+/// heron each answer an arrival skiff weighs that they would let it
+/// ([`weighs_beside`]): the machine every test of a carry between agents'
+/// machines stands in, but those of the ask itself.
 pub(super) async fn skiff_given_a_session(dir: &Path, store: &Memory) -> PlayedSession {
     let machine = skiff_given_a_session_alone(dir, store).await;
     for beside in ["tern", "heron"] {
@@ -114,8 +114,8 @@ pub(super) async fn skiff_given_a_session(dir: &Path, store: &Memory) -> PlayedS
 /// Why the program on kestrel asks.
 const WHY: &str = "tern has more room";
 
-/// The carry of skiff's seat to tern that a program on kestrel,
-/// which made skiff, asks.
+/// The carry of skiff's session to tern that a program on kestrel, which
+/// made skiff, asks.
 pub(super) fn asks_tern() -> Request {
     let said = json!({"CarryAsked": {
         "quest": QUEST, "to": "tern", "from": "kestrel", "unit": "mover.service", "why": WHY,
@@ -132,12 +132,12 @@ pub(super) fn refused(told: &Answer) -> &str {
     }
 }
 
-/// Whether skiff's seat was told nothing and no carry is kept.
+/// Whether skiff's session was told nothing and no carry is kept.
 pub(super) fn untold(dir: &Path) -> bool {
     told_its_session(dir).is_empty() && !dir.join("carries.jsonl").exists()
 }
 
-/// The next ask the stand-in for a room beside was handed, where one
+/// The next ask the stand-in for a machine beside was handed, where one
 /// comes within a few seconds.
 pub(super) async fn handed(asks: &mut mpsc::UnboundedReceiver<Value>) -> Option<Value> {
     tokio::time::timeout(Duration::from_secs(5), asks.recv())
@@ -146,10 +146,10 @@ pub(super) async fn handed(asks: &mut mpsc::UnboundedReceiver<Value>) -> Option<
         .flatten()
 }
 
-/// What skiff answers the carry of its seat to tern that a program
-/// asks, as `end`, with skiff stopped once it has answered: a carry
-/// it made where it should have refused goes no further, so a test
-/// of a refusal ends where it fails rather than waits on that carry.
+/// What skiff answers the carry of its session to tern that a program asks,
+/// as `end`, with skiff stopped once it has answered: a carry it made where
+/// it should have refused goes no further, so a test of a refusal ends
+/// where it fails rather than waits on that carry.
 async fn asked_of(end: &Shared<Memory>) -> Answer {
     let told = answered(end, Ok(asks_tern())).await;
     end.stopped
@@ -157,8 +157,7 @@ async fn asked_of(end: &Shared<Memory>) -> Answer {
     told
 }
 
-/// What opens each refusal of a carry the room beside didn't say yes
-/// to.
+/// What opens each refusal of a carry the machine beside didn't say yes to.
 const UNSAID: &str = "7WRKR1 isn't carried to tern, and still runs on skiff: tern was asked first \
                       whether it would let its arrival, and didn't say it would: ";
 
@@ -277,8 +276,8 @@ async fn a_machine_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_ses
     assert!(read.await.is_err(), "and the link is handed nothing");
 }
 
-// The ask is bounded and never made again of itself: a room that
-// answers nothing within its ten seconds is no room to carry to.
+// The ask is bounded and never made again of itself: an agents' machine
+// that answers nothing within its ten seconds is no machine to carry to.
 #[tokio::test]
 async fn a_machine_beside_that_answers_nothing_in_time_is_carried_no_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -303,7 +302,7 @@ async fn a_machine_beside_that_answers_nothing_in_time_is_carried_no_session() {
     assert!(again.is_err(), "and tern isn't asked again: {again:?}");
 }
 
-/// The carry of skiff's seat to heron that a program on kestrel asks.
+/// The carry of skiff's session to heron that a program on kestrel asks.
 pub(super) fn asks_heron() -> Request {
     let said = json!({"CarryAsked": {
         "quest": QUEST, "to": "heron", "from": "kestrel", "unit": "mover.service", "why": WHY,
@@ -311,12 +310,12 @@ pub(super) fn asks_heron() -> Request {
     serde_json::from_value(said).expect("a node of this build reads the ask")
 }
 
-// The ask of a room beside was made under the lock every carry of
-// the node is made under, so one room that answered nothing held
-// each other carry back for its ten seconds. It is made with no
-// lock held: while tern holds its answer, the carry of the same seat
-// to heron, which says yes, is asked, judged and made. Told by the
-// order of the two answers, and by no clock.
+// The ask of a machine beside was made under the lock every carry of the
+// node is made under, so one machine that answered nothing held each other
+// carry back for its ten seconds. It is made with no lock held: while tern
+// holds its answer, the carry of the same session to heron, which says yes,
+// is asked, judged and made. Told by the order of the two answers, and by
+// no clock.
 #[tokio::test]
 async fn a_machine_beside_that_answers_nothing_holds_no_other_carry_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -350,10 +349,10 @@ async fn a_machine_beside_that_answers_nothing_holds_no_other_carry_back() {
     );
 }
 
-// Why a carry is judged again once its room has said yes: what
-// happened while that room was asked must be seen. The same seat's
-// carry to heron is made while tern holds its answer, so tern's yes
-// lets nothing: its seat was told a carry already, and is told once.
+// Why a carry is judged again once its machine has said yes: what happened
+// while that machine was asked must be seen. The same session's carry to
+// heron is made while tern holds its answer, so tern's yes lets nothing:
+// its session was told a carry already, and is told once.
 #[tokio::test]
 async fn a_yes_that_comes_once_its_session_was_told_another_carry_lets_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -402,9 +401,9 @@ async fn a_yes_that_comes_once_its_session_was_told_another_carry_lets_none() {
 }
 
 // A yes is to one carry: the session, the address it stands by, its
-// quest, the room, who ordered it and why. Judged again as a carry
-// that differs in any of them, it is refused, so no yes is spent on
-// a carry its room was never asked of.
+// quest, the machine, who ordered it and why. Judged again as a carry that
+// differs in any of them, it is refused, so no yes is spent on a carry its
+// machine was never asked of.
 #[tokio::test]
 async fn a_yes_lets_no_carry_but_the_one_its_worker_machine_was_asked_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -446,12 +445,12 @@ async fn a_yes_lets_no_carry_but_the_one_its_worker_machine_was_asked_of() {
     }
 }
 
-// A hold's seat is held to one carry of itself at a time. With the
-// ask of the room beside made under no lock, a seat that asked again
-// while its room was still being asked had a second ask put to that
-// room, and as many more as it opened connections. Its hold is
-// counted across the ask: the second asking is refused at once and
-// the room beside is asked once.
+// A hold's session is held to one carry of itself at a time. With the ask
+// of the machine beside made under no lock, a session that asked again
+// while its machine was still being asked had a second ask put to that
+// machine, and as many more as it opened connections. Its hold is counted
+// across the ask: the second asking is refused at once and the machine
+// beside is asked once.
 #[tokio::test]
 async fn a_session_that_asks_its_carry_again_while_the_machine_beside_is_asked_costs_it_one_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -492,10 +491,10 @@ async fn a_session_that_asks_its_carry_again_while_the_machine_beside_is_asked_c
 }
 
 // A look's carry is the node's own, and the start that carries its
-// seat on is an agent's, which the person's stop refuses. The stop
-// was read once, before the room beside was asked, so one made while
-// that room was asked was not seen and the seat was told to leave
-// for a start nothing would make. It is read at each judging.
+// session on is an agent's, which the person's stop refuses. The stop was
+// read once, before the machine beside was asked, so one made while that
+// machine was asked was not seen and the session was told to leave for a
+// start nothing would make. It is read at each judging.
 #[tokio::test]
 async fn a_looks_carry_sees_the_persons_stop_made_while_its_worker_machine_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -526,11 +525,11 @@ async fn a_looks_carry_sees_the_persons_stop_made_while_its_worker_machine_was_a
     assert!(untold(dir.path()), "its seat is told nothing");
 }
 
-// A room beside whose link the node let rest is dialled before it
-// is asked. The dial was waited on for as long as a start waits for
-// a link that dropped, and the ask's ten seconds came after it, with
-// the carries' lock held throughout. The ten seconds are over the
-// whole of it, the dial among them.
+// A machine beside whose link the node let rest is dialled before it is
+// asked. The dial was waited on for as long as a start waits for a link
+// that dropped, and the ask's ten seconds came after it, with the carries'
+// lock held throughout. The ten seconds are over the whole of it, the dial
+// among them.
 #[tokio::test]
 async fn a_machine_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dial() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -557,7 +556,8 @@ async fn a_machine_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dia
 }
 
 /// Has tern say `word` of what its launcher makes of an arrival, or
-/// nothing, as a room of an image from before the word says nothing.
+/// nothing, as an agents' machine of an image from before the word says
+/// nothing.
 fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {
     let machines = store.machines();
     let mut tern = (machines.into_iter())
@@ -572,11 +572,11 @@ fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {
     store.put_machine(&tern).expect("what it said is kept");
 }
 
-// A carry a room makes to ease itself is judged first by what its
-// own disk says the room beside would refuse it for, so a carry it
-// knows it won't make spends no ask of that room: skiff shares none
-// of its seat's quest itself, and tern, which would say yes, is
-// asked nothing.
+// A carry an agents' machine makes to ease itself is judged first by what
+// its own disk says the machine beside would refuse it for, so a carry it
+// knows it won't make spends no ask of that machine: skiff shares none of
+// its session's quest itself, and tern, which would say yes, is asked
+// nothing.
 #[tokio::test]
 async fn a_carry_to_ease_a_machine_that_its_own_disk_refuses_asks_the_machine_beside_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -632,7 +632,7 @@ async fn a_machine_beside_that_doesnt_declare_its_launcher_takes_an_arrival_is_c
 }
 
 /// What the refusal of a carry says where skiff can't read whether
-/// `to` is a room beside it, before what it couldn't read.
+/// `to` is a machine beside it, before what it couldn't read.
 fn unread(to: &str) -> String {
     format!(
         "whether {to} is a room beside this one couldn't be read, so {to} couldn't be \
@@ -640,20 +640,20 @@ fn unread(to: &str) -> String {
     )
 }
 
-/// The faults a record skiff tells its rooms beside by may read
-/// with, each by its name here and what a refusal says couldn't be
-/// read: what the machine that made it last said was kept with a
-/// fault; the record of which machine made it is no file; and that
-/// record is there and names no machine.
+/// The faults a record skiff tells its machines beside by may read with,
+/// each by its name here and what a refusal says couldn't be read: what the
+/// machine that made it last said was kept with a fault; the record of
+/// which machine made it is no file; and that record is there and names no
+/// machine.
 const FAULTS: [(&str, &str); 3] = [
     ("unkept", "siblings-unkept"),
     ("no file", "made-by: "),
     ("unfit", "made-by: names no machine"),
 ];
 
-/// Skiff with its seat and tern's end answering yes, where a
-/// record skiff tells its rooms beside by reads with `fault`, one
-/// of [`FAULTS`] by its name.
+/// Skiff with its session and tern's end answering yes, where a record
+/// skiff tells its machines beside by reads with `fault`, one of [`FAULTS`]
+/// by its name.
 async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> PlayedSession {
     let machine = skiff_given_a_session_alone(dir, store).await;
     drop(weighs_beside(&machine, "tern", Some(WEIGHED)).await);
@@ -677,14 +677,14 @@ pub(super) fn stopped(machine: &Shared<Memory>) {
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-// A room that can't read which machine made it, or which rooms that
-// machine said stand beside it, can't tell a room beside from any
-// other machine. The judgement every carry a node keeps goes by
-// took the machine for no room then and asked nothing: it refuses
-// instead, saying what couldn't be read. This holds that judgement
-// itself: on a room a seat's own carry and a program's are refused
-// for two of these faults by reads ahead of it, and a made node that
-// serves a quests' record comes to it with nothing ahead.
+// An agents' machine that can't read which machine made it, or which
+// machines that machine said stand beside it, can't tell a machine beside
+// from any other machine. The judgement every carry a node keeps goes by
+// took the machine for no machine then and asked nothing: it refuses
+// instead, saying what couldn't be read. This holds that judgement itself:
+// on a machine a session's own carry and a program's are refused for two of
+// these faults by reads ahead of it, and a made node that serves a quests'
+// record comes to it with nothing ahead.
 #[tokio::test]
 async fn a_machine_that_cant_read_its_machines_beside_lets_no_carry_go_unasked() {
     for (fault, record) in FAULTS {
@@ -705,9 +705,9 @@ async fn a_machine_that_cant_read_its_machines_beside_lets_no_carry_go_unasked()
     }
 }
 
-// The person's own carry of a seat to such a machine was left to
-// run where it was asked, held to nothing the room beside declares:
-// it is refused the same, with the seat told nothing.
+// The person's own carry of a session to such a machine was left to run
+// where it was asked, held to nothing the machine beside declares: it is
+// refused the same, with the session told nothing.
 #[tokio::test]
 async fn the_persons_carry_from_a_machine_that_cant_read_its_machines_beside_tells_no_session() {
     for (fault, record) in FAULTS {
@@ -728,10 +728,10 @@ async fn the_persons_carry_from_a_machine_that_cant_read_its_machines_beside_tel
     }
 }
 
-// Where the record of which machine made the room is what can't be
-// read, the room can't tell which machine is home either: the
-// person's carry there was told as any carry home is, and is refused
-// the same now, since a room beside would read as home by it.
+// Where the record of which machine made it is what can't be read, the
+// machine can't tell which machine is home either: the person's carry there
+// was told as any carry home is, and is refused the same now, since a
+// machine beside would read as home by it.
 #[tokio::test]
 async fn the_persons_carry_home_from_a_machine_that_cant_read_its_maker_tells_no_session() {
     for (fault, record) in &FAULTS[1..] {
@@ -752,10 +752,9 @@ async fn the_persons_carry_home_from_a_machine_that_cant_read_its_maker_tells_no
     }
 }
 
-// Where the rooms' record is what can't be read, the record of which
-// machine made the room still reads, so home is told from every other
-// machine and a carry there is told as it was, by the machine the
-// person sits at.
+// Where the machines' record is what can't be read, the record of which
+// machine made it still reads, so home is told from every other machine and
+// a carry there is told as it was, by the machine the person sits at.
 #[tokio::test]
 async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_beside_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -770,11 +769,11 @@ async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_besid
     );
 }
 
-// A look reads the same answer of each machine it might carry a seat
-// to, and keeps the seat from one it can't tell of in the carry's
-// own words, so it never chooses a room its carry would refuse. On a
-// room two reads ahead of this one keep the seat for these faults;
-// a node that is held to no such read comes to it first, as here.
+// A look reads the same answer of each machine it might carry a session to,
+// and keeps the session from one it can't tell of in the carry's own words,
+// so it never chooses an agents' machine its carry would refuse. On a
+// machine two reads ahead of this one keep the session for these faults; a
+// node that is held to no such read comes to it first, as here.
 #[tokio::test]
 async fn a_look_keeps_a_session_from_a_machine_it_cant_tell_is_a_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");

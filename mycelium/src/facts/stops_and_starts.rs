@@ -37,6 +37,16 @@
 //! is advice to placement, as the mark `cordoned` is, and a node
 //! believes it only of a machine whose own record names the sayer as
 //! its maker.
+//!
+//! Emptyings are read apart from stops and starts. A node that a
+//! file of root's has empty machines says so beside the word
+//! ([`StopsAndStarts::empties`]), and among those that say it the
+//! one to empty is not the first by name: one on a machine some
+//! machine made goes before one on a machine no machine made, which
+//! is the person's own, and names order each kind. So an emptying
+//! is run from a machine that is paid for by the hour while one is
+//! heard, and the person's own machine need not be up for it. Who
+//! stops and starts is read as before, whoever empties.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -83,6 +93,13 @@ pub struct StopsAndStarts {
     /// node root armed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cordons: Vec<String>,
+    /// The machines it asks to empty or is emptying, by name: said,
+    /// with none in it too, only by a node that a file of root's
+    /// has empty machines, and left out by every other. A machine
+    /// named here takes one such node as its emptier
+    /// ([`super::Machine::emptied_by`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub empties: Option<Vec<String>>,
 }
 
 impl StopsAndStarts {
@@ -96,7 +113,20 @@ impl StopsAndStarts {
             looked,
             armed: None,
             cordons,
+            empties: None,
         }
+    }
+
+    /// The same word, saying it empties `empties`, the first
+    /// [`CORDONS_MOST`] of them, or nothing of emptying where
+    /// there is none to say.
+    #[must_use]
+    pub fn emptying(self, empties: Option<Vec<String>>) -> Self {
+        let empties = empties.map(|mut names| {
+            names.truncate(CORDONS_MOST);
+            names
+        });
+        Self { empties, ..self }
     }
 }
 
@@ -106,13 +136,18 @@ impl StopsAndStarts {
 /// could be no name is passed over, so a record passes on no words
 /// a machine chose but a name.
 fn cordons_said(said: &serde_json::Value) -> Vec<String> {
-    let named = said.get("cordons").and_then(serde_json::Value::as_array);
-    (named.into_iter().flatten())
-        .filter_map(serde_json::Value::as_str)
-        .filter(|name| names_a_machine(name))
-        .take(CORDONS_MOST)
-        .map(str::to_owned)
-        .collect()
+    names_said(said.get("cordons")).unwrap_or_default()
+}
+
+/// The machines `listed` names, where it is a list: each that is
+/// text and could be a machine's name, the first [`CORDONS_MOST`]
+/// of them. None where it is no list, which is how a node that
+/// empties nothing says `empties`.
+fn names_said(listed: Option<&serde_json::Value>) -> Option<Vec<String>> {
+    let list = listed.and_then(serde_json::Value::as_array)?;
+    let names = list.iter().filter_map(serde_json::Value::as_str);
+    let names = names.filter(|name| names_a_machine(name));
+    Some(names.take(CORDONS_MOST).map(str::to_owned).collect())
 }
 
 /// The word as its record says it: when it looked under one key,
@@ -151,6 +186,7 @@ pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
         looked,
         armed: armed(&said),
         cordons,
+        empties: names_said(said.get("empties")),
     }))
 }
 
@@ -185,6 +221,11 @@ struct Met {
     looked: Timestamp,
     /// Whether its node said it is armed, as its word last said.
     armed: Option<bool>,
+    /// Whether its node said it empties machines, as its word last
+    /// said.
+    empties: bool,
+    /// Whether its record said a machine made it, as it last said.
+    made: bool,
     /// When the judging node first saw the machine say the word.
     first: Instant,
     /// When the judging node last saw the word change, where it has.
@@ -239,25 +280,29 @@ impl Looks {
         self.began.get_or_insert(now);
         let mut before = std::mem::take(&mut self.met);
         for machine in machines {
-            let said = (machine.stops_and_starts.as_ref()).map(|said| (said.looked, said.armed));
+            let made = machine.made_by.is_some();
+            let said = (machine.stops_and_starts.as_ref())
+                .map(|said| (said.looked, said.armed, said.empties.is_some()));
             let met = match (said, before.remove(&machine.name)) {
-                (Some((looked, armed)), Some(met)) if met.looked == looked => Met {
+                (Some((looked, armed, empties)), Some(met)) => Met {
+                    changed: if met.looked == looked {
+                        met.changed
+                    } else {
+                        Some(now)
+                    },
+                    looked,
                     armed,
+                    empties,
+                    made,
                     says: true,
                     held: now,
                     ..met
                 },
-                (Some((looked, armed)), Some(met)) => Met {
+                (Some((looked, armed, empties)), None) => Met {
                     looked,
                     armed,
-                    changed: Some(now),
-                    says: true,
-                    held: now,
-                    ..met
-                },
-                (Some((looked, armed)), None) => Met {
-                    looked,
-                    armed,
+                    empties,
+                    made,
                     first: now,
                     changed: None,
                     says: true,
@@ -324,6 +369,62 @@ impl Looks {
             yields_to: may_act.or(before).map(|(name, _)| name.clone()),
         }
     }
+
+    /// What the node on `own` reads at `now` of whether it is the
+    /// one to empty machines, which is read apart from who stops
+    /// and starts them ([`Self::judged`]) and waits on the same
+    /// things: it is the one for nothing while it listens or one it
+    /// would not read past is unknown. Of the others it hears and
+    /// doesn't read past, only those whose word says they empty are
+    /// read, and its own beside them: a node that only looks stands
+    /// down to any of them that doesn't say so, and otherwise one
+    /// on a machine some machine made goes before one on a machine
+    /// no machine made, and names order each kind, held byte
+    /// against byte. A node that doesn't say it empties is never
+    /// the one, and names the first of those that do.
+    #[must_use]
+    pub fn judged_to_empty(&self, own: &str, now: Instant) -> JudgedToEmpty {
+        let waits = self.judged(own, now);
+        let said = |name: &str| self.met.get(name).filter(|met| met.says);
+        let empties = |name: &str| said(name).is_some_and(|met| met.empties);
+        let order = |name: &str| (!said(name).is_some_and(|met| met.made), name.to_owned());
+        let looks = |name: &str| said(name).is_some_and(|met| met.armed == Some(false));
+        let heard = |(name, seen): &(String, Seen)| {
+            let read = name != own && *seen == Seen::Heard && empties(name);
+            read && (said(own).and_then(|met| met.armed) != Some(true) || !looks(name))
+        };
+        let mut others: Vec<String> = (self.seen(now).into_iter())
+            .filter(heard)
+            .map(|(name, _)| name)
+            .collect();
+        others.sort_by_key(|one| order(one));
+        let may_empty = (looks(own))
+            .then(|| others.iter().find(|one| !looks(one)))
+            .flatten();
+        let before = (others.first()).filter(|one| !empties(own) || order(one) < order(own));
+        let yields_to = may_empty.or(before).cloned();
+        let waits = waits.listens || !waits.unknown.is_empty();
+        JudgedToEmpty {
+            empties: empties(own) && yields_to.is_none() && !waits,
+            yields_to,
+        }
+    }
+}
+
+/// What a node reads, at one look, of whether it is the one to
+/// empty machines ([`Looks::judged_to_empty`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JudgedToEmpty {
+    /// Whether it is the one to empty machines, which it never is
+    /// while it listens, while another is unknown, or where its own
+    /// word doesn't say it empties.
+    pub empties: bool,
+    /// The machine it stands down to for emptyings: of those it
+    /// hears that say they empty, the first on a machine some
+    /// machine made, else the first by name, where that goes before
+    /// its own; for a node that only looks, the first that may be
+    /// armed; and for one that doesn't empty, the first of them.
+    pub yields_to: Option<String>,
 }
 
 /// What a node that stops and starts machines reads, at one look,

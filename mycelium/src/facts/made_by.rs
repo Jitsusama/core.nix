@@ -1,5 +1,19 @@
 //! Which machine made one, as another machine's node said it: how
 //! the word is read, and what reads as a machine's name.
+//!
+//! A node says it of its own machine as it reads it for itself
+//! from the record laid as the machine was made: unknown where that
+//! node shares nothing, keeps no such record, can't read it, or
+//! kept it on the first word of an end that said it made it, and
+//! from a node too old to say. It is the machine's own word, as all
+//! it says of itself is, and tells one thing alone: a worker that
+//! says the maker a node reads as its own is a machine beside that
+//! node, which may begin an agent's lane there in the agent fence
+//! its record declares. It is no reason to believe anything else of
+//! the machine, and nothing of a person's goes by it. A record put
+//! back as ready by a new link says none until its node says the
+//! machine again ([`crate::store::reached`]), and measuring leaves
+//! it unknown.
 
 /// The longest name a machine is kept as having been made by, as
 /// another machine's node says it.

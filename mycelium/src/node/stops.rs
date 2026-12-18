@@ -1,19 +1,19 @@
-//! A room's stops folder, kept by its node at the word of the machine
-//! that made it: the records of the stops the person said, which each
-//! session on the room reads before it goes on ([`crate::stop_kept`]).
+//! An agents' machine's stops folder, kept by its node at the word of the
+//! machine that made it: the records of the stops the person said, which
+//! each session on the machine reads before it goes on
+//! ([`crate::stop_kept`]).
 //!
 //! The folder is the node's own account's to write and no session's:
 //! a session that could write there could lift a stop said of it. But
 //! the machine the person works at had no road into it, so a stop
-//! said there held no session on a room. So the node keeps and drops
-//! a record itself, for one asker alone: the end of its link with the
-//! machine that made it, which the link's key proved and this node
-//! believes as it believes a brake asked of it
-//! ([`Shared::makers_word`]). Where the person works, the node takes
-//! the ask only from the person's own login or an agent shown
-//! unfenced ([`Shared::person_or_unfenced`]), and puts it to
-//! the link that reaches the room now: it dials none, holds nothing
-//! and asks nothing again, since what asks holds the stop itself.
+//! said there held no session on an agents' machine. So the node keeps and
+//! drops a record itself, for one asker alone: the end of its link with the
+//! machine that made it, which the link's key proved and this node believes
+//! as it believes a brake asked of it ([`Shared::makers_word`]). Where the
+//! person works, the node takes the ask only from the person's own login or
+//! an agent shown unfenced ([`Shared::person_or_unfenced`]), and puts it to
+//! the link that reaches the machine now: it dials none, holds nothing and
+//! asks nothing again, since what asks holds the stop itself.
 
 use std::ffi::CString;
 use std::fs;
@@ -163,17 +163,17 @@ impl<S: Store> Shared<S> {
         (ended, noted.dropped)
     }
 
-    /// Asks `machine`, a room this machine made, to keep or drop a
-    /// record, through the link that reaches it now, where the asker
-    /// is the person's own login or an agent shown unfenced: one a
-    /// fenced agent could have kept or dropped on a machine would hold
-    /// or free whichever sessions it chose there. An agent lifts no
-    /// stop the person laid, so it drops only a record an agent's
-    /// word kept and keeps no copy over one the person's did
+    /// Asks `machine`, an agents' machine this machine made, to keep or
+    /// drop a record, through the link that reaches it now, where the asker
+    /// is the person's own login or an agent shown unfenced: one a fenced
+    /// agent could have kept or dropped on a machine would hold or free
+    /// whichever sessions it chose there. An agent lifts no stop the person
+    /// laid, so it drops only a record an agent's word kept and keeps no
+    /// copy over one the person's did
     /// ([`super::machines_stopped::said_by`]). An asker or an ask it
     /// doesn't take is answered before the link is tried
-    /// ([`Ended::Unasked`]), so what asks never reads that refusal
-    /// as the room in reach.
+    /// ([`Ended::Unasked`]), so what asks never reads that refusal as the
+    /// machine in reach.
     async fn stop_there(&self, machine: &str, act: Act) -> Ended {
         let by = match self.person_or_unfenced(HAD).await {
             Ok(by) => by,
@@ -233,8 +233,8 @@ impl<S: Store> Shared<S> {
 /// this machine says of a build there from before the ask: this
 /// node, of a link here that never said it carries one, or this
 /// machine's end of the link, of an end there that never said it
-/// keeps a stop. The room's own node, of a request it doesn't read,
-/// says so in its own words ([`UNREAD_BY_AN_OLDER_NODE`]).
+/// keeps a stop. The machine's own node, of a request it doesn't read, says
+/// so in its own words ([`UNREAD_BY_AN_OLDER_NODE`]).
 fn from_before(machine: &str, why: &str) -> bool {
     why == format!("{machine}'s link here is too old to carry {AN_OLDER_LINK_CARRIES_NO}")
         || why == format!("{machine}'s mycelium is too old to {AN_OLDER_END_CANNOT}")
@@ -298,8 +298,8 @@ pub(super) fn settled(synced: rustix::io::Result<()>, done: Ended, unsynced: &st
 
 /// The folder at `path`, opened so each name asked of it after is
 /// asked of this folder, whatever stands at its path by then. Where
-/// its path is a link to it, as a room's image lays one, the link is
-/// followed: the folder and all above it are no session's to write.
+/// its path is a link to it, as an agents' machine's image lays one, the
+/// link is followed: the folder and all above it are no session's to write.
 fn opened(path: &Path) -> Result<OwnedFd, String> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     rustix::fs::open(path, flags, Mode::empty())
@@ -380,8 +380,8 @@ fn overtaken(folder: &OwnedFd, name: &str, record: &Record) -> Result<(), String
 
 /// Makes room in `folder`, the stops folder of the machine `here`,
 /// for a record of `id` that isn't there, where it holds as many as
-/// a room keeps before it does ([`MAKES_ROOM_AT`]): the record that
-/// says it was resumed and was sent longest ago is taken away, one
+/// an agents' machine keeps before it does ([`MAKES_ROOM_AT`]): the record
+/// that says it was resumed and was sent longest ago is taken away, one
 /// that says no time first, and the line given back says which, for
 /// the log. What asks resumes a stop by keeping its record again, so
 /// the order it was sent in stays read here; left to pile up, those
@@ -399,8 +399,8 @@ fn overtaken(folder: &OwnedFd, name: &str, record: &Record) -> Result<(), String
 ///
 /// # Errors
 ///
-/// Where none says it was resumed and the folder holds the most a
-/// room keeps ([`MOST_RECORDS`]), the one guard of its disk.
+/// Where none says it was resumed and the folder holds the most an agents'
+/// machine keeps ([`MOST_RECORDS`]), the one guard of its disk.
 fn room_made(folder: &OwnedFd, id: &str, here: &str) -> Result<Option<String>, String> {
     let names = named(folder)?;
     let held = names.len();
@@ -523,9 +523,9 @@ fn keep(
 /// is told which it was, for the log: the answer says `dropped` of
 /// both, and only one of them let a session go on. It is the
 /// name that is taken away, whoever laid what is under it: a record
-/// a command run on the room as the person's wrote, on a room whose
-/// node came to keep the folder since, is ended by this road as one
-/// it kept is, where a road that took away only its own would leave
+/// a command run on the machine as the person's wrote, on an agents'
+/// machine whose node came to keep the folder since, is ended by this road
+/// as one it kept is, where a road that took away only its own would leave
 /// that stop standing for good. It takes nothing a keep doesn't: a
 /// keep writes over the record of an id whoever laid it, resumed or
 /// not, unless that one was sent later. A link there is taken away

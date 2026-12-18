@@ -75,6 +75,7 @@ fn a_refusal_is_kept_in_the_nodes_words_on_one_line_and_no_reply_is_no_answer() 
     let why = "heron is reached by no link here now, so nothing there can be asked";
     let refused = answer("heron", &ids(&["s-3"]), Some(&json!({"Err": why})), now);
     assert_eq!(refused.refused.as_deref(), Some(why), "as it was said");
+    assert_eq!(refused.failed, None, "and a refusal is no failed ask");
     assert_eq!(refused.said, None, "and it says no session's");
     // The escape is made rather than spelled: commands-agree reads this
     // file as the command's own source, which draws no colour itself.
@@ -88,15 +89,15 @@ fn a_refusal_is_kept_in_the_nodes_words_on_one_line_and_no_reply_is_no_answer() 
     );
     let silent = answer("heron", &ids(&["s-3"]), None, now);
     assert_eq!(
-        (silent.said, silent.refused),
-        (None, None),
+        (silent.said, silent.refused, silent.failed),
+        (None, None, Some(Failed::Silent)),
         "a node that didn't answer refused nothing"
     );
     let odd = answer("heron", &ids(&["s-3"]), Some(&json!({"Ok": "Noted"})), now);
     assert_eq!(
-        (odd.said, odd.refused),
-        (None, None),
-        "nor did one that answered something else"
+        (odd.said, odd.refused, odd.failed),
+        (None, None, Some(Failed::Misshapen)),
+        "nor did one that answered something else, in no shape read here"
     );
 }
 
@@ -127,6 +128,34 @@ fn why_an_ask_brought_no_figures_is_said_for_the_journal() {
         why(Ok(json!({"Ok": "Noted"}))).as_deref(),
         Some("this machine's node answered {\"Ok\":\"Noted\"}"),
         "nor is an answer to something else"
+    );
+}
+
+// A drawer said another machine's node gave no answer when it was this
+// machine's that couldn't be reached, so a healthy machine was blamed.
+#[test]
+fn an_ask_this_machines_node_failed_says_what_became_of_it_there() {
+    let now = Instant::now();
+    let named = ids(&["s-3"]);
+    let failed = |reply: Result<Value, sprout::Unanswered>| {
+        let answer = ended("heron", &named, &reply, now);
+        (answer.said.is_some(), answer.refused, answer.failed)
+    };
+    let gone = std::io::Error::from(std::io::ErrorKind::NotFound);
+    assert_eq!(
+        [
+            failed(Err(sprout::Unanswered::Unreached(gone))),
+            failed(Err(sprout::Unanswered::Silent)),
+            failed(Ok(json!({"Ok": "Noted"}))),
+            failed(Ok(json!({"Ok": {"Uses": {}}}))),
+        ],
+        [
+            (false, None, Some(Failed::Unreached)),
+            (false, None, Some(Failed::Silent)),
+            (false, None, Some(Failed::Misshapen)),
+            (true, None, None),
+        ],
+        "a node not reached, one silent, an answer in no shape read, and one read"
     );
 }
 

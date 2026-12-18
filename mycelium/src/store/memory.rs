@@ -887,7 +887,7 @@ impl Store for Memory {
         // and what the watch tells of as soon, and a file no watch
         // told of up to half a minute late: nothing lies here that
         // this store wasn't told of, so it has no such wait.
-        self.held()
+        self.asked(reads::Whole::Listed)
             .messages
             .keys()
             .filter(|id| {
@@ -1117,7 +1117,7 @@ impl Store for Memory {
 
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {
         let kept = ids.iter().filter(|id| sent_since(id, since)).cloned();
-        self.held()
+        self.asked(reads::Whole::KeptBack)
             .kept_back
             .insert(machine.to_owned(), kept.collect());
         Ok(())

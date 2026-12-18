@@ -1550,7 +1550,7 @@ async fn run_paced<S: Store>(
     // holds back, and again what it took up of what waited, unjudged and in no store now.
     if let Err(error) = opened {
         end.keep_tally(&writing.tallied());
-        end.keep_held_back(true);
+        end.keep_held_back(true).await;
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
@@ -1661,7 +1661,7 @@ async fn run_paced<S: Store>(
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
     }
-    end.keep_held_back(true);
+    end.keep_held_back(true).await;
     // What this process held back of the ledgers is written as the
     // link ends: no look of this link's comes after, and a link that
     // is a process of its own takes what it held back with it. Each
@@ -5984,7 +5984,7 @@ impl<S: Store> End<S> {
         self.ahead.keep(now() - millis(READ_BACK));
         self.catch_up(writing).await?;
         self.keep_carried()?;
-        self.keep_held_back(false);
+        self.keep_held_back(false).await;
         self.say_unkept();
         self.say_paths(false);
         self.say_filed();

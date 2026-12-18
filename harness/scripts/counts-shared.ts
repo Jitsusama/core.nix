@@ -181,6 +181,26 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"asked-of-you",
 		"other-line",
 	],
+	"hyphae-standing": [
+		// Its columns: the hyphae a cell is on, those that state an end,
+		// those that stand with none and those that state no mission; the
+		// cells on no hypha; then each standing hypha's cells.
+		"kind",
+		"day",
+		"hyphae",
+		"ends",
+		"standing",
+		"unstated",
+		"on-none",
+		"hypha",
+		"as",
+		"cells",
+		"parked",
+		// What a hypha with no end stands as, each a column of the day too.
+		"keeper",
+		"owner",
+		"lead",
+	],
 	"waits-on-one": [
 		// Its columns.
 		"kind",
@@ -205,10 +225,13 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"longest-hours",
 		// What a row is.
 		"asked",
+		"day-act",
 		// A cell asked under an address of other than six characters.
 		"another cell",
 		// The acts a cell or machine is waited on for.
 		"key",
+		"gate",
+		"home-lay",
 		"lay",
 		"merge",
 		"restart",

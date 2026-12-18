@@ -23,12 +23,12 @@
 //! among them, neither is said, and what the node can't read is
 //! unsaid, never said gone.
 //!
-//! So a room's node answers a session on its worker socket itself
-//! for a cell of its own machine, and asks any other of the machine
-//! it hangs from, alone, which holds each session's own word where
-//! a room hears of most only as stubs ([`Shared::cells_read`]). No
-//! other machine is asked and nothing is passed on through a third:
-//! a cell that machine holds nothing of is said so in its words.
+//! So an agents' machine's node answers a session on its worker socket
+//! itself for a cell of its own machine, and asks any other of the machine
+//! it hangs from, alone, which holds each session's own word where such a
+//! machine hears of most only as stubs ([`Shared::cells_read`]). No other
+//! machine is asked and nothing is passed on through a third: a cell that
+//! machine holds nothing of is said so in its words.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

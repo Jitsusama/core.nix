@@ -188,7 +188,7 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 		const one = await cameOn();
 		writeFileSync(join(one.from, ARCHIVE), "x".repeat(512));
 
-		expect(one.lays()).toBeUndefined();
+		expect(one.lays(), "it says it awaits the rest").toEqual({ did: "awaits" });
 		expect(recorded(one.scratch).scratch).toEqual(one.lacking);
 	});
 

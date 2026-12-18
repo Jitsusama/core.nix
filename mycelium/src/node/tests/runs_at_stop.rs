@@ -103,6 +103,42 @@ async fn a_run_in_hand_as_its_node_stops_is_told_so_before_the_node_has_stopped(
     );
 }
 
+// A run that talks without end as its node stops, to an asker that
+// reads all the while, as the one that was cut with no word did: the
+// stop's line is the last its asker reads, and the stop waited for
+// that line and at no bound.
+#[tokio::test]
+async fn a_run_still_talking_as_its_node_stops_is_told_so_last() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let run = run_of("skiff", "while :; do echo on; done");
+    let said = in_hand(socket.clone(), run).await;
+    let reading = tokio::task::spawn_blocking(move || {
+        let mut last = None;
+        for line in said.lines() {
+            let line = line.expect("the asker's socket reads");
+            last = Some(serde_json::from_str::<Ran>(&line).expect("a line of a run"));
+        }
+        last
+    });
+    stopped(stop, node).await;
+    let last = tokio::time::timeout(PATIENCE, reading)
+        .await
+        .expect("the connection ends in time")
+        .expect("its asker reads to the end");
+    assert_eq!(
+        last,
+        Some(stopping("skiff")),
+        "the last line a talking run's asker reads is that its node stops"
+    );
+    let told = crate::lines::said_holding("told the askers of its 1 runs in hand that it stops");
+    assert_eq!(told.len(), 1, "the stop waited for that line: {told:?}");
+    let unread = crate::lines::said_holding("read nothing for");
+    assert!(unread.is_empty(), "and at no bound: {unread:?}");
+}
+
 // A run that writes more than its asker's socket holds, to an asker
 // that reads none of it, stands at a line it can't write: a node
 // asked to stop then waits on no such asker past a bound of its

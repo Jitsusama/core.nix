@@ -72,8 +72,8 @@ fn skiff(dir: &Path) -> Shared<Memory> {
     shared
 }
 
-/// Skiff as a room under `dir`, where no person works and sessions
-/// run as an account of their own, sharing the same store, as it
+/// Skiff as an agents' machine under `dir`, where no person works and
+/// sessions run as an account of their own, sharing the same store, as it
 /// answers process 31 of this account ([`processes`]): the end of a
 /// link another machine dialled.
 fn a_machine(dir: &Path) -> Shared<Memory> {
@@ -388,9 +388,9 @@ fn only_a_links_end_is_written_of_as_one_where_a_person_works() {
     });
 }
 
-// And on a room, where no person works and every asker is judged an
-// agent's: the end of a link another machine dialled is a process SSH
-// started that nothing marks, and a session's is marked by its fence.
+// And on an agents' machine, where no person works and every asker is
+// judged an agent's: the end of a link another machine dialled is a process
+// SSH started that nothing marks, and a session's is marked by its fence.
 #[test]
 fn a_machines_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
     reading_on_one().block_on(async {
@@ -416,10 +416,10 @@ fn a_machines_log_names_who_asked_for_the_end_ssh_started_and_for_no_session() {
         asked(&machine, None, None).await;
         let plain = line(&machine, "");
         machine.client_user = account;
-        // The node's own process, the end of a link the room dialled,
-        // is believed there as anywhere, though the kernel's folder
-        // tells nothing of it: what it asks for is the quest's
-        // document, so its line is new.
+        // The node's own process, the end of a link the machine dialled, is
+        // believed there as anywhere, though the kernel's folder tells
+        // nothing of it: what it asks for is the quest's document, so its
+        // line is new.
         (machine.client, machine.client_started) = (own(), None);
         asked(&machine, Some(README), TERNS).await;
         // Nor is the end SSH started believed where sessions run as

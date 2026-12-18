@@ -1,8 +1,7 @@
-//! What a hold's seat is told of the asking of its start: how the
-//! hold it was asked from stood, what that hold's session said was
-//! typed and whether it said the person is behind it, as the book's
-//! line keeps them, and none of them of a hold that named another
-//! program to start next.
+//! What a hold's session is told of the asking of its start: how the hold
+//! it was asked from stood, what that hold's session said was typed and
+//! whether it said the person is behind it, as the book's line keeps them,
+//! and none of them of a hold that named another program to start next.
 
 use serde_json::{Value, json};
 

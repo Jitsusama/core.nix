@@ -93,6 +93,33 @@ describe("a gate's panel answered by a key in its window", () => {
 		expect(entries[0]?.answered?.waitedMs).toBeGreaterThanOrEqual(0);
 	});
 
+	it("says its guard keeps it to its window, where its closer says so", async () => {
+		const closer: PromptCloser = {
+			signal: new AbortController().signal,
+			verdict: "closed",
+			atWindow: true,
+		};
+		const { answer } = await standing(write({ gated: GATED, closer }));
+
+		screen.terminal.press(ENTER);
+		await answer;
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0]?.answered).toMatchObject({
+			road: "window",
+			atWindow: true,
+		});
+	});
+
+	it("says no such thing of a gate no guard keeps to its window", async () => {
+		const { answer } = await standing(write({ gated: GATED }));
+
+		screen.terminal.press(ENTER);
+		await answer;
+
+		expect(entries[0]?.answered, "no mark").not.toHaveProperty("atWindow");
+	});
+
 	it("holds neither the panel's body nor a word of the person's", async () => {
 		const { answer } = await standing(write());
 
