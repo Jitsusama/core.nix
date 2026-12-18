@@ -12,11 +12,19 @@
 //! against it, before or after, is part of a longer word and is left.
 //! A file past [`LARGEST`], one that is no text, and one reached
 //! through a link are left as they are.
+//!
+//! So is a file a machine keeps under its own name
+//! ([`a_machines_own`]), as a session's harness writes a day's
+//! journal, a machine's changes and its sessions: the machine it
+//! names alone writes it, on whichever machine the rename is asked,
+//! so rewritten here it would be a file two machines change apart.
+//! What it says of the older id stays, and that id finds the hypha.
 
 use std::fs;
 use std::io;
 use std::path::Path;
 
+use crate::share::exchange::may_be_machine;
 use crate::share::lock::QuestLock;
 use crate::share::tree::{Quest, Shared};
 
@@ -35,7 +43,9 @@ pub struct Rewritten {
 /// Rewrites `was` as `quest` wherever it stands whole in a file of
 /// the record at `record`, kept by the account at `home`, holding
 /// the hypha's lock from the first file read to the last written. A
-/// record that isn't there holds no file.
+/// record that isn't there holds no file, and a file a machine keeps
+/// under its own name is neither read nor counted
+/// ([`a_machines_own`]).
 ///
 /// # Errors
 ///
@@ -50,7 +60,9 @@ pub(crate) fn rewrite(record: &Path, home: &Path, was: &str, quest: &str) -> io:
     let carried = Quest::new(record.to_owned(), home.to_owned());
     let mut files = Vec::new();
     carried.each_file(&mut |shared| {
-        files.push(shared);
+        if !a_machines_own(&shared.path) {
+            files.push(shared);
+        }
         Ok(())
     })?;
     let mut rewritten = Rewritten::default();
@@ -62,6 +74,20 @@ pub(crate) fn rewrite(record: &Path, home: &Path, was: &str, quest: &str) -> io:
         }
     }
     Ok(rewritten)
+}
+
+/// Whether `path`, a file of a record, is one a machine keeps under
+/// its own name: in whichever folder, a name of some letters,
+/// `-from-` and a machine's name up to the first dot after it. A
+/// name that opens on `-from-` and one that names no machine are
+/// none. The share carries a name of that shape only under
+/// `attachments/`, the record's other files being named for it.
+fn a_machines_own(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.split_once("-from-").is_some_and(|(what, rest)| {
+        let machine = rest.split('.').next().unwrap_or(rest);
+        !what.is_empty() && may_be_machine(machine)
+    })
 }
 
 /// Rewrites `was` as `quest` in the file `shared` of `carried`,

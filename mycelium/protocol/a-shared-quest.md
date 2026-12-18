@@ -2774,7 +2774,14 @@ id or says it. Where the rename was asked, each file of the record
 that the share carries is read for `was`, whole, with no letter or
 digit hard against it, and written with `quest` in its place, under
 the hypha's lock. A file past 4 MiB, one that is no UTF-8 text and
-one reached through a link are left. After that the ledger is set
+one reached through a link are left. So is a file under
+`attachments/` whose name is some letters, `-from-` and a machine's
+name up to the first dot after it, as a day's journal
+(`journey/<day>-from-<machine>.md`), `changes-from-<machine>.json`
+and `sessions-from-<machine>.json` are named: the machine it names
+alone writes it, so rewritten where the rename was asked it would
+be a file two machines change apart. What such a file says of `was`
+stays, and `was` finds the hypha. After that the ledger is set
 by as `shared/<quest>.moving`, which no look reads, and taken away
 from under `was` with what this process held back of it. The record's
 folder and the scratch's are each renamed, by one rename, with
