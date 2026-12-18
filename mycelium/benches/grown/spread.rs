@@ -41,6 +41,7 @@ use crate::bounds::Measure;
 use crate::crossed::{self, Crossed, link_gone, taken_over};
 use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
 use crate::parts::{self, Parts};
+use crate::processes::{across, children};
 
 /// How long the person's node is waited on to hold every cell of the
 /// realm, each told to it over its worker's link.
@@ -506,6 +507,7 @@ impl Spread {
     pub fn sampled_until(&self, done: Arc<AtomicBool>) -> thread::JoinHandle<Vec<Measure>> {
         let nodes: Vec<u32> = self.workers.iter().map(|(_, node)| node.pid()).collect();
         let person = self.person();
+        let apart = self.apart();
         thread::spawn(move || {
             let mut measures = many_until("workers", "a worker's node", &nodes, &done);
             // A way is ended by its age and another dialled in its
@@ -515,11 +517,19 @@ impl Spread {
             }
             // What the workers dial each other by is no node's own
             // time, and with every pair linked it is most of the links.
+            let dialled = children(&nodes);
             measures.extend(read_once(
                 "links",
                 "a worker's own link's process",
-                &children(&nodes),
+                &dialled,
             ));
+            // What a link to another part's machine takes is partly
+            // under no node here: see `processes::across`.
+            if apart {
+                for (what, pids) in across(&dialled) {
+                    measures.extend(read_once("links", what, &pids));
+                }
+            }
             measures
         })
     }
@@ -633,27 +643,6 @@ fn lined<'a>(
     fs::write(&ssh, stands_in)?;
     fs::set_permissions(&ssh, fs::Permissions::from_mode(0o700))?;
     Ok(file)
-}
-
-/// The processes any of `parents` started that still run.
-fn children(parents: &[u32]) -> Vec<u32> {
-    let Ok(processes) = fs::read_dir("/proc") else {
-        return Vec::new();
-    };
-    processes
-        .filter_map(|entry| entry.ok()?.file_name().to_str()?.parse::<u32>().ok())
-        .filter(|pid| {
-            // A process that went between the listing and this read
-            // is none of the parent's any more.
-            fs::read_to_string(format!("/proc/{pid}/stat"))
-                .ok()
-                .and_then(|stat| {
-                    let after = stat.rsplit_once(')')?.1.to_owned();
-                    after.split_whitespace().nth(1)?.parse::<u32>().ok()
-                })
-                .is_some_and(|parent| parents.contains(&parent))
-        })
-        .collect()
 }
 
 /// Reads each of `pids` every few seconds until `done`, and says, of
