@@ -266,7 +266,7 @@ describe("a scratch's parts that land after its arrival came on", () => {
 			await late(SESSION, () => false),
 			"a run that isn't held for the laying is told its scratch isn't whole yet",
 		).toEqual({
-			said: `The 2 parts of this session's scratch have landed and are being laid into it now, which this run wasn't held for: until that ends, files there are missing or part written, so take nothing in that scratch as whole yet. Its arrival's record there (arrivals/${SESSION}.json) names a time once it has ended, as \`scratchLate\` where they were laid and \`scratchTried\` where they weren't, and the run that begins after is told what was laid.`,
+			said: `The 2 parts of this session's scratch have landed and are being laid into it now, which this run wasn't held for: until that ends, files there are missing or part written, so take nothing in that scratch as whole yet. Its arrival's record there (arrivals/${SESSION}.json) names a time once it has ended, as \`scratchLate\` where they were laid and \`scratchTried\` where they weren't, and the session is told what was laid as a turn of it next begins after that.`,
 		});
 		expect(
 			await late(SESSION, () => false),
