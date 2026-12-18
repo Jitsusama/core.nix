@@ -9,21 +9,28 @@
 // - A row rises as its key enters the list he is told and he can do it
 //   now. Its notice is given then, and remembered by its key for as long
 //   as that key is told, so a start of the shell, an update, a daemon
-//   heard again or the whole list told again is no rising.
+//   heard again or the whole list told again is no rising: nothing is
+//   told of a row remembered that is drawn as its source is first read
+//   in a run, whatever raising it says.
 // - One said again while its row stands rings nothing, whenever its
 //   session says it raised it. One raised anew while its key was told
 //   and its row was off his list, as one the daemon found done or held
-//   back for its session's ask, rises with that raising and rings.
-// - One told no longer is forgotten at the moment its notice is
-//   withdrawn (`heard.forget`), its source heard whole. Rising again
-//   after that it is a new row, and rings. Inside the moment it is the
-//   row it was: a writer replaces a file whole by rename and the node
-//   reads it whole, so a rewrite takes nothing away, but a node that
-//   serves its folder short for one read tells every to-do in it gone
-//   and back, which is no rising (MJ1XJC and DM2UB0, 2026-12-18).
-// - One its session took back, and one of the same hypha that rises
-//   inside that moment asking the same of him (WaitingWord.js's
-//   asksOf), are one row renamed, which rings nothing. Asking otherwise
+//   back for its session's ask, rises with that raising and rings: it
+//   says a raising later than any weighed for it.
+// - One told no longer is forgotten at the second weighing of the
+//   withdrawing moment (`heard.forget`) that finds it gone, its source
+//   heard whole. Rising again after that it is a new row, and rings.
+//   Before it, it is the row it was: a writer replaces a file whole by
+//   rename and the node reads it whole, so a rewrite takes nothing
+//   away, but a node that serves its folder short for one read tells
+//   every to-do in it gone and back, which is no rising (MJ1XJC and
+//   DM2UB0, 2026-12-18). A source that tells a standing to-do gone for
+//   longer, as the to-do daemon does of a session reloaded in place,
+//   has it ring again as it is told anew.
+// - One its session took back, and one that rises before that one is
+//   forgotten, of its hypha, said by whom it was and asking the same
+//   of him (WaitingWord.js's asksOf), are one row renamed, which rings
+//   nothing and keeps the notice it had (`standing`). Asking otherwise
 //   it is new. A far session's to-do the daemon tells gone only a
 //   saying after the new one came is told still as that one rises, so
 //   it is no rename here.
@@ -45,25 +52,35 @@
 .import "WaitingAfar.js" as Afar
 .import "WaitingWord.js" as Word
 
-// A to-do as the journal names it: by its key and who says it, a far
-// one's session or this machine's folder.
-function named(item) {
-    return Word.named(Waiting.identity(item),
-        item.far === undefined ? "this machine's folder" : Afar.sayer(item));
+// Who says a to-do, as the journal names them: a far one's session, or
+// this machine's folder.
+function sayer(item) {
+    return item.far === undefined ? "this machine's folder" : Afar.sayer(item);
 }
 
 // A row as it is remembered until the next weighing: its hypha, what it
-// asks of him, the raising it says, whether he could do it now, and how
-// the journal names it. A far one's raising is its session's word, and
-// is only ever compared, never kept past the run.
+// asks of him, the raising it says, whether he could do it now, who
+// says it, and how the journal names it.
 function rowOf(item, now) {
+    const who = sayer(item);
     return { quest: item.quest, asks: Word.asksOf(item), raised: item.raisedAt ?? null, now,
-        name: named(item) };
+        who, name: Word.named(Waiting.identity(item), who) };
 }
 
-// How long ago a notice was given, as the journal says a length of time.
+// How long ago a notice was given, as the journal says a length of
+// time: none where it is remembered as later than now. Of one said
+// again since, it is how long ago that raising was (`stamped`).
 function ago(since, now) {
-    return `${((now - since) / 1000).toFixed(1)} s before`;
+    return `${(Math.max(0, now - since) / 1000).toFixed(1)} s before`;
+}
+
+// When a to-do counts as said, weighed at `at`: then, or as the raising
+// its row says where that is later, as a far machine whose clock runs
+// ahead of this one's says it. No raising weighed is then ever later
+// than what is remembered, so none is read as raised anew after.
+function stamped(at, item) {
+    const raised = Date.parse(item.raisedAt);
+    return Number.isNaN(raised) ? at : Math.max(at, raised);
 }
 
 // Which source tells a key now, the folder ("home") before the daemon
@@ -73,12 +90,15 @@ function toldBy(told, key) {
 }
 
 // What is remembered as said (`heard.noticed`, by key, when) after
-// this weighing, with the rows `gone`: each remembered one told no
-// longer, by key, as it was last drawn (`was`), and when its notice was
-// given. One whose source isn't heard whole now is kept, since it is
-// unread rather than gone; a key never seen told in this run may be
-// either source's, and waits for both. One gone is kept until the
-// weighing that forgets (`heard.forget`).
+// this weighing, with what is `gone`: each remembered one told no
+// longer, by key, with its row as it was last drawn (`was`), none
+// where it never was, when its notice was given, and whether a
+// weighing that forgets has found it gone (`marked`). One whose source
+// isn't heard whole now is kept, since it is unread rather than gone; a
+// key never seen told in this run may be either source's, and waits
+// for both. One gone is forgotten at the second weighing that forgets
+// (`heard.forget`) to find it so, a whole moment after it went at the
+// least, however often what is told moves meanwhile.
 function kept(was, heard) {
     const { noticed, told, whole } = heard;
     const next = {};
@@ -87,12 +107,13 @@ function kept(was, heard) {
         const source = toldBy(told, key);
         const last = source ?? was?.from[key];
         const unread = last === undefined ? !(whole.home && whole.afar) : !whole[last];
-        if (source !== undefined || unread || !heard.forget) {
+        const before = was?.gone[key];
+        if (source !== undefined || unread) {
             next[key] = noticed[key];
-        }
-        const row = was?.rows[key] ?? was?.gone[key]?.row;
-        if (source === undefined && !unread && row !== undefined) {
-            gone[key] = { row, at: noticed[key] };
+        } else if (!(heard.forget && before?.marked === true)) {
+            next[key] = noticed[key];
+            gone[key] = { row: was?.rows[key] ?? before?.row, at: noticed[key],
+                marked: heard.forget || before?.marked === true };
         }
     }
     return { noticed: next, gone };
@@ -111,27 +132,40 @@ function sources(was, noticed, told) {
     return from;
 }
 
-// The raising each key remembered last said as it was drawn, for the
-// next weighing: what its row says now, else what it said (`was`).
-function raisings(was, noticed, rows) {
-    const raised = {};
-    for (const key of Object.keys(noticed)) {
-        const last = rows[key] === undefined ? was?.raised[key] : rows[key].raised;
-        if (last !== undefined) {
-            raised[key] = last;
+// The keys whose place a row he can do now took, each with that row's
+// key, for the next weighing: those the weighing before held (`was`)
+// and those `renamed` in this one, for as long as that row is one he
+// can do now, or was as it went and is not forgotten yet (`gone`). One
+// renamed again is followed to the key it has now.
+function tookPlace(was, renamed, rows, gone) {
+    const places = {};
+    const before = was?.took ?? {};
+    for (const old of Object.keys(before).concat(Object.keys(renamed))) {
+        const first = renamed[old] ?? before[old];
+        const to = renamed[first] ?? first;
+        if ((rows[to] ?? gone[to]?.row)?.now === true) {
+            places[old] = to;
         }
     }
-    return raised;
+    return places;
 }
 
-// Whether a row remembered as said, drawn in no row at the weighing
-// before, was raised anew while it was off his list: it says another
-// raising than it last did as it was drawn (`last`), or, never seen
-// drawn in this run, one later than its notice (`at`). Where that
-// can't be told, as with a far machine's clock ahead, it rings.
-function anew(item, last, at) {
-    return last === undefined ? Date.parse(item.raisedAt) > at
-        : last !== (item.raisedAt ?? null);
+// The keys whose notice stands, by what a weighing gave back as
+// `stood`, for its withdrawal: each row he can do now, each he could
+// as it went that is not forgotten yet, and each key such a row took
+// the place of, whose notice is that row's one.
+function standing(stood) {
+    const stands = {};
+    for (const key of Object.keys(stood.rows)) {
+        stands[key] = stood.rows[key].now;
+    }
+    for (const key of Object.keys(stood.gone)) {
+        stands[key] = stood.gone[key].row?.now === true;
+    }
+    for (const key of Object.keys(stood.took)) {
+        stands[key] = true;
+    }
+    return stands;
 }
 
 // Why no notice is given for a row he can do now that is remembered as
@@ -154,38 +188,37 @@ function withheld(item, before, hushed, since) {
 
 // What is given and what is withheld as what waits is weighed at
 // `heard.at`. `was` is what the weighing before gave back as `stood`,
-// null at the first of a run. Nothing is told of a row remembered that
-// is drawn as its source is first read, in a run or after a time
-// unheard: it stood before. `heard` is `lists`, what he can do `now`
+// null at the first of a run. `heard` is `lists`, what he can do `now`
 // and `later`; `noticed`, each key remembered as said, and when;
 // `told`, the keys the folder (`home`) and the daemon (`afar`) tell
 // now, and `whole`, whether each was heard whole; `forget`, whether
-// what is told no longer is forgotten now, at the moment its notice is
-// withdrawn; `owed`, the letter of each return a bell is owed, by key;
-// `first`, whether the daemon's are heard for the first time ever, when
-// those standing ring nothing; `farRead`, whether his words on the far
-// ones are read, before which none of them is weighed; and `hushed`,
-// the raising of each end hold seen held back for an ask of its
-// session's he has had, by key. It
-// gives back `give`, the items to say as a notice; `rung`, the keys
-// whose owed bell that pays; `noticed`, what is remembered after, the
-// same object where nothing moved; `hushedFirst`, how many far ones
-// stood at the first hearing; `lines` for the journal; and `stood`, for
-// the next weighing.
+// this is a weighing of the withdrawing moment, at which what is told
+// no longer is forgotten; `owed`, the letter of each return a bell is
+// owed, by key; `first`, whether the daemon's are heard for the first
+// time ever, when those standing ring nothing; `farRead`, whether his
+// words on the far ones are read and their first hearing can be
+// written down, before which none of them is weighed; `wants`,
+// whether the sessions' wants are heard, before which every end hold
+// is held back; and `hushed`, the raising of each end hold seen held
+// back for an ask of its session's he has had, by key. It gives back
+// `give`, the items to say as a notice; `rung`, the keys whose owed
+// bell that pays; `noticed`, what is remembered after, the same object
+// where nothing moved; `hushedFirst`, how many far ones stood at the
+// first hearing; `lines` for the journal; and `stood`, for the next
+// weighing and for `standing`.
 function weighed(was, heard) {
     const stays = kept(was, heard);
-    const read = { home: heard.whole.home, afar: heard.whole.afar && heard.farRead };
     const rows = {};
     const said = { give: [], rung: [], lines: [], hushedFirst: 0, noticed: stays.noticed,
-        gone: stays.gone,
+        gone: stays.gone, renamed: {},
         moved: Object.keys(stays.noticed).length !== Object.keys(heard.noticed).length };
     for (const item of heard.lists.now) {
         const key = Waiting.identity(item);
-        const stood = was?.read[item.far === undefined ? "home" : "afar"] === true;
+        const begun = was?.begun[item.far === undefined ? "home" : "afar"] === true;
         rows[key] = rowOf(item, true);
         if (item.far === undefined || heard.farRead) {
             weighOne(said, item, { key, row: rows[key], heard,
-                before: stood ? was.rows[key] : null, last: was?.raised[key] });
+                before: begun ? was.rows[key] : null });
         }
     }
     for (const item of heard.lists.later) {
@@ -197,16 +230,27 @@ function weighed(was, heard) {
     }
     return { give: said.give, rung: said.rung, lines: said.lines, hushedFirst: said.hushedFirst,
         noticed: said.moved ? said.noticed : heard.noticed,
-        stood: { rows, read, gone: said.gone, from: sources(was, said.noticed, heard.told),
-            raised: raisings(was, said.noticed, rows) } };
+        stood: { rows, begun: begunBy(was, heard), gone: said.gone,
+            from: sources(was, said.noticed, heard.told),
+            took: tookPlace(was, said.renamed, rows, said.gone) } };
+}
+
+// Whether each source's rows have been weighed whole in this run, for
+// the next weighing: a row remembered that is first drawn as they are
+// stood before the run. The far ones are whole only once his words on
+// them are read and the sessions' wants are heard, since every end hold
+// is held back until then and is drawn after with nothing new of it.
+function begunBy(was, heard) {
+    return { home: was?.begun.home === true || heard.whole.home,
+        afar: was?.begun.afar === true || (heard.whole.afar && heard.farRead && heard.wants) };
 }
 
 // One row he can't do yet, added to what is `said`: where it is
 // remembered under no key of its own and takes the place of a row
-// gone, it is that row renamed and takes its notice with it, so it
-// rings nothing as he can do it.
+// gone, it is that row renamed and takes its notice's time with it, so
+// it rings nothing as he can do it.
 function waits(said, key, row) {
-    const old = said.noticed[key] === undefined ? took(said, row) : null;
+    const old = said.noticed[key] === undefined ? took(said, key, row) : null;
     if (old !== null) {
         said.noticed[key] = old.at;
     }
@@ -215,14 +259,15 @@ function waits(said, key, row) {
 // One row he can do now, added to what is `said`. `one` is its `key`,
 // its `row` as it is remembered, how it stood at the weighing before
 // (`before`, undefined where it was drawn in no row and null where its
-// source was not read then, as at the first weighing of a run), the
-// raising it `last` said as it was drawn, and what was `heard`.
+// source had not been weighed whole in this run), and what was
+// `heard`. One remembered that rings nothing has the raising it says
+// remembered as weighed (`stamped`).
 function weighOne(said, item, one) {
     const { key, heard } = one;
     const name = one.row.name;
     if ((item.back ?? null) !== null) {
         if (heard.owed[key] !== undefined) {
-            said.noticed[key] = heard.at;
+            said.noticed[key] = stamped(heard.at, item);
             said.moved = true;
             said.give.push(item);
             said.rung.push(key);
@@ -231,42 +276,49 @@ function weighOne(said, item, one) {
         }
         return;
     }
-    if (said.noticed[key] === undefined) {
-        said.noticed[key] = heard.at;
+    const at = said.noticed[key];
+    if (at === undefined) {
+        said.noticed[key] = stamped(heard.at, item);
         said.moved = true;
         rises(said, item, one);
         return;
     }
-    if (one.before === null) {
-        return;
-    }
     const hushed = typeof item.raisedAt === "string" && heard.hushed[key] === item.raisedAt;
-    if (one.before === undefined && !hushed && anew(item, one.last, said.noticed[key])) {
-        said.noticed[key] = heard.at;
+    if (one.before === undefined && !hushed && Date.parse(item.raisedAt) > at) {
+        said.noticed[key] = stamped(heard.at, item);
         said.moved = true;
         said.give.push(item);
         said.lines.push(`a notice was given for ${name}, raised anew while its row was off the`
             + " person's list");
         return;
     }
-    const why = withheld(item, one.before, hushed, ago(said.noticed[key], heard.at));
+    const why = one.before === null ? null
+        : withheld(item, one.before, hushed, ago(at, heard.at));
     if (why !== null) {
         said.lines.push(`no notice was given for ${name}${why}`);
     }
+    if (stamped(at, item) !== at) {
+        said.noticed[key] = stamped(at, item);
+        said.moved = true;
+    }
 }
 
-// The row gone whose place `row` takes, of its hypha and asking the
-// same: that row renamed, forgotten under its old key as the journal is
-// told, so it lends its place once. Null where none is.
-function took(said, row) {
-    const key = Object.keys(said.gone).find(left => said.gone[left].row.quest === row.quest
-        && said.gone[left].row.asks === row.asks);
-    if (key === undefined) {
+// What is gone whose place the `row` of `key` takes: a row of its
+// hypha, said by whom it is and asking the same. That row is renamed,
+// forgotten under its old key as the journal is told, so it lends its
+// place once. Null where none is.
+function took(said, key, row) {
+    const left = Object.keys(said.gone).find(gone => {
+        const one = said.gone[gone].row;
+        return one?.quest === row.quest && one.who === row.who && one.asks === row.asks;
+    });
+    if (left === undefined) {
         return null;
     }
-    const old = said.gone[key];
-    delete said.gone[key];
-    delete said.noticed[key];
+    const old = said.gone[left];
+    delete said.gone[left];
+    delete said.noticed[left];
+    said.renamed[left] = key;
     said.moved = true;
     said.lines.push(`no notice was given for ${row.name}, one row renamed: it took the`
         + ` place of ${old.row.name} and asks the same`);
@@ -276,14 +328,16 @@ function took(said, row) {
 // A row newly risen, added to what is `said`: a far one standing as the
 // daemon's are heard for the first time ever is counted and rings
 // nothing; one that takes the place of a row gone, not yet forgotten,
-// is that row renamed (`took`); any other is new, and is given its
-// notice.
+// is that row renamed (`took`), remembered as said when that one was;
+// any other is new, and is given its notice.
 function rises(said, item, one) {
     if (item.far !== undefined && one.heard.first) {
         said.hushedFirst += 1;
         return;
     }
-    if (took(said, one.row) !== null) {
+    const old = took(said, one.key, one.row);
+    if (old !== null) {
+        said.noticed[one.key] = old.at;
         return;
     }
     said.give.push(item);

@@ -13,6 +13,7 @@ import "WaitingAfar.js" as Afar
 import "WaitingWord.js" as Word
 import "NeedsYou.js" as NeedsYou
 import "far-record.js" as FarRecord
+import "folder-to-do.js" as FolderToDo
 import "Expect.js" as Expect
 
 QtObject {
@@ -25,12 +26,7 @@ QtObject {
 
     // One to-do of the folder's, as mesh_wait writes it: `more` laid over
     // what it says.
-    function folder(more) {
-        return Object.assign({ v: 2, id: "cable", quest: "QEST-20261101-AAAAAA",
-            title: "Swap the cable", why: "Only he can.", minutes: 2, ready: true,
-            steps: ["Unplug it", "Plug the new one in"], raisedAt: "2026-12-16T18:00:00.000Z",
-            doneWhen: { by: "person" } }, more);
-    }
+    readonly property var folder: FolderToDo.said
     // A row of For You, as WaitingOnYou.qml gives one to be tended.
     function row(item) {
         const far = item.far !== undefined;

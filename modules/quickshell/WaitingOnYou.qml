@@ -408,7 +408,7 @@ Singleton {
     }
     onAfarChanged: {
         Qt.callLater(afarTend);
-        Qt.callLater(notice);
+        stirred();
     }
     onWantedByChanged: Qt.callLater(afarTend)
     onWantsHeardChanged: {
@@ -417,7 +417,7 @@ Singleton {
     }
     onAfarRememberedChanged: {
         Qt.callLater(afarTend);
-        Qt.callLater(notice);
+        stirred();
     }
 
     // Tells the journal how many the daemon serves and how many of them
@@ -544,17 +544,19 @@ Singleton {
     }
     onItemsChanged: Qt.callLater(backTend)
     // Weighed again as what is told moves or is heard whole, whether or
-    // not what he can do now moved, and the moment after which what is
-    // told no longer is forgotten begins again (`withdrawing`), so it is
-    // new should it rise after that (WaitingRises.js).
+    // not what he can do now moved, and the withdrawing moment begins
+    // where none runs, after which what went is withdrawn and, a
+    // moment more, forgotten (WaitingRises.js). One running is left to
+    // end: begun again at each change, steady change from any source
+    // would keep it from ever ending.
     function stirred() {
         Qt.callLater(notice);
-        withdrawing.restart();
+        withdrawing.start();
     }
     onAskedChanged: stirred()
     onHeardNowChanged: stirred()
-    onSettledReadChanged: Qt.callLater(notice)
-    onBackRememberedChanged: Qt.callLater(notice)
+    onSettledReadChanged: stirred()
+    onBackRememberedChanged: stirred()
 
     FileView {
         id: backMemory
@@ -661,7 +663,9 @@ Singleton {
 
     // When each to-do told was said as a notice, by identity, kept so a
     // restart says none twice, and forgotten once its to-do is told no
-    // longer, at the moment its notice is withdrawn (WaitingRises.js).
+    // longer, a moment after its notice is withdrawn (WaitingRises.js).
+    // One said again, or by a machine whose clock runs ahead, is kept
+    // as said when it says it was raised, where that is later.
     property var noticed: ({})
     property bool remembered: false
     // What the weighing before left of each row drawn, in memory alone
@@ -673,15 +677,17 @@ Singleton {
     // WaitingRises.js weighs and says in the journal: none for one said
     // again while its row stands, for one renamed, or for one that
     // stood before this shell began. `forget` is true as it is weighed
-    // at the moment a notice is withdrawn (`withdrawing`), when what is
-    // told no longer is forgotten.
+    // at the withdrawing moment's end (`withdrawing`), the second of
+    // which to find a to-do told no longer forgets it.
     // Nothing is said until the node has answered for every kind, so an
     // ended quest's item is never said in the moment before the index is.
     // Of those said on another machine, none rings that stood the first
     // time the daemon's were ever heard whole here (afarHeard): each is
     // remembered as said with no notice, and that first hearing is
     // written down, so every one after it rings. None of them is weighed
-    // before waiting-afar.json is read.
+    // before waiting-afar.json is read, nor, that hearing not written
+    // down yet, while the daemon isn't heard: its records are kept
+    // through a gap, and would each ring as new.
     // An end hold held back while its session's ask stands, where he has
     // had that ask (Sessions.qml's wantsNoticed), is remembered as said
     // too: that ask's bell was the hold's one bell, so its to-do rises
@@ -718,7 +724,8 @@ Singleton {
             forget: forget === true,
             owed: owed,
             first: first,
-            farRead: afarRemembered,
+            farRead: afarRemembered && (afarNow || afarHeard !== null),
+            wants: wantsHeard,
             hushed: hushedRaised,
             at: Date.now()
         });
@@ -747,7 +754,7 @@ Singleton {
 
     // The sessions an ask of whose he has had, by address in capitals.
     readonly property string wantsNoticed: Sessions.wantsNoticed ?? ""
-    onWantsNoticedChanged: Qt.callLater(notice)
+    onWantsNoticedChanged: stirred()
 
     // Remembers each end hold held back for an ask of its session's he
     // has had as said, by its identity, once for each raising of it
@@ -771,7 +778,7 @@ Singleton {
             return;
         const next = Object.assign({}, noticed);
         for (const item of fresh)
-            next[identity(item)] = Date.now();
+            next[identity(item)] = Rises.stamped(Date.now(), item);
         noticed = next;
         memory.setText(JSON.stringify(noticed));
     }
@@ -799,26 +806,33 @@ Singleton {
     }
     onNowChanged: stirred()
     onHeardAllChanged: stirred()
-    onRememberedChanged: Qt.callLater(notice)
+    onRememberedChanged: stirred()
 
     // A notice goes, marked read, a moment after its item stops being one
-    // Joel can do now: done, put off, gone or of an ended quest. The
-    // moment lets a to-do told gone and back at once pass, as where the
-    // node serves its folder short for one read: its notice stands and
-    // it rings no second. Nothing is withdrawn before the node has
-    // answered, while every item looks gone. What's remembered as said
-    // of a to-do told no longer is forgotten at that same moment, as it
-    // is weighed then (notice), so the memory holds only what is told,
-    // and what waits on a source not heard whole yet.
+    // Joel can do now: done, put off or of an ended quest. One told no
+    // longer keeps its notice a moment more, and is forgotten with it
+    // (WaitingRises.js's `standing`): told gone and back at once, as
+    // where the node serves its folder short for one read, its notice
+    // stands and it rings no second. One whose row was renamed keeps
+    // its notice while that row can be done, since the row rings none
+    // of its own. Nothing is withdrawn before the node has answered,
+    // while every item looks gone. The memory so holds only what is
+    // told, and what waits on a source not heard whole yet. The moment
+    // begins again by itself while anything told no longer is yet to
+    // be forgotten.
     Timer {
         id: withdrawing
         interval: 1000
         onTriggered: {
             if (!root.remembered || !root.heardAll)
                 return;
-            const standing = {};
-            for (const item of root.now)
-                standing[root.identity(item)] = true;
+            root.notice(true);
+            const stood = root.rises.stood;
+            if (stood === null)
+                return;
+            if (Object.keys(stood.gone).length > 0)
+                withdrawing.start();
+            const standing = Rises.standing(stood);
             for (const id in Notices.live) {
                 const notice = Notices.live[id];
                 const said = notice.hints["x-waiting"];
@@ -830,7 +844,6 @@ Singleton {
             // And one already gone from the screen unseen, so it isn't
             // counted missed once its item is done.
             Notices.settleWaiting(standing);
-            root.notice(true);
         }
     }
 

@@ -13,12 +13,15 @@
   longer, each one drawn said to the daemon once a saying by its record's own ask, and an
   end hold held back while a want of its session is served, or until the wants are heard;
   and a to-do's notice is given as its row rises on his list, once, the folder's and a far
-  one's by one rule: none for one remembered as a run or its source's hearing begins, said
-  again while its row stands whenever its session says it raised it, renamed by its session
-  and asking the same, though it can't be done yet, or able to be done now a second time;
-  one raised anew while its key was told and its row was off his list rings; one told no
-  longer is forgotten at the moment its notice is withdrawn, so told gone and back inside
-  it rings nothing, and is new should it rise after; one back under his word rings
+  one's by one rule: none for one remembered as a run or its source's hearing begins,
+  whichever source answers first and whatever raising it says, said again while its row
+  stands whenever its session says it raised it, renamed by whom said it and asking the
+  same, though it can't be done yet, or able to be done now a second time; one renamed
+  keeps the notice and the time of the row it was while it can be done; one raised anew
+  while its key was told and its row was off his list rings, and one that only says the
+  raising weighed for it doesn't; one told no longer is forgotten at the second end of the
+  withdrawing moment to find it gone, its notice standing until then, so told gone and back
+  before it rings nothing, and is new should it rise after; one back under his word rings
   only where a bell is owed that return, which a done asking otherwise is, its time come
   or not; and the journal is told each notice given and each withheld, with why;
   and an ask he put off stays put off while its session stands on it or raises one of its

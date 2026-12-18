@@ -57,8 +57,9 @@ let
       '';
       "Notices.qml" = singleton "Notices.qml" ''
         property var live: ({})
+        property var settled: ({})
         function mark(id, read, how) {}
-        function settleWaiting(standing) {}
+        function settleWaiting(standing) { settled = standing; }
       '';
     };
 in
@@ -500,6 +501,7 @@ in
       cp ${../tests/waiting-word.qml} waiting-word.qml
       cp ${../tests/waiting-rises.qml} waiting-rises.qml
       cp ${../tests/far-record.js} far-record.js
+      cp ${../tests/folder-to-do.js} folder-to-do.js
       cp ${../tests/wants-left.qml} wants-left.qml
       cp ${../tests/ask-life.qml} ask-life.qml
       cp ${../launcher/AskLife.js} AskLife.js
@@ -559,7 +561,8 @@ in
   # own, hold when a notice is given: one told gone and back at once
   # doesn't ring, one that left his list, was forgotten and rises again
   # does, one said again while its row stands doesn't, and one its
-  # session renamed doesn't. Every run is made before any is judged, so
+  # session renamed doesn't, whose notice the stand-in for the notices
+  # is told stands. Every run is made before any is judged, so
   # each case that fails is read on its own, but the second over the
   # one state folder, which is not made where the first failed: it
   # would be read over half a state. The journal's lines are held to
@@ -578,8 +581,7 @@ in
       saidTimes = run: times: wanted: ''
         count=$(grep -cF -- ${lib.escapeShellArg wanted} ${run}.log || true)
         if [ "$count" != ${toString times} ]; then
-          echo "the journal of the ${run} run said this $count times, not ${toString times}:"
-          echo ${lib.escapeShellArg wanted}
+          echo "${run} said this $count times, not ${toString times}: "${lib.escapeShellArg wanted}
           exit 1
         fi
       '';

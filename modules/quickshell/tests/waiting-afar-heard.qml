@@ -15,6 +15,8 @@ pragma ComponentBehavior: Bound
 // runs it three times more, each over a state folder of its own, for
 // when a notice is given (DM2UB0, 2026-12-18: as a row rises on his
 // list, once): left, resaid and renamed, as `risesStages` says each.
+// Long because its cases are the stages of five runs over the one
+// stand-in node and to-do daemon, which each of them needs whole.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -187,6 +189,29 @@ ShellRoot {
     onActsChanged: heard()
     onDrawnChanged: heard()
     onUnkeptChanged: heard()
+
+    // What is told moves several times a moment while the left run's
+    // to-do waits to be forgotten, as sessions on other machines say
+    // theirs again: it is forgotten all the same.
+    property int stirs: 4
+    Timer {
+        running: root.waiting === "the folder's own to leave and be forgotten"
+        repeat: true
+        interval: 300
+        onTriggered: {
+            root.stirs += 1;
+            root.tell(root.toDoWatch, [root.far("wait", { ready: false, said: root.stirs },
+                { state: "later", ready: false })]);
+        }
+    }
+
+    // Each withdrawal, by which notices it lets stand.
+    Connections {
+        target: Notices
+        function onSettledChanged() {
+            root.heard();
+        }
+    }
 
     Connections {
         target: WaitingOnYou
@@ -553,16 +578,18 @@ ShellRoot {
             tell(toDoWatch, [], [fresh.key]);
             return true;
         },
-        // What is told no longer is forgotten as its notice is withdrawn,
-        // and at that weighing what is told still is remembered: the far
-        // one from the run before stays so, and rings nothing.
+        // What is told no longer is forgotten a moment after its notice
+        // is withdrawn, and at that weighing what is told still is
+        // remembered, drawn or not: the far one from the run before and
+        // the one his done hides stay so, and ring nothing.
         "the new one to leave and be forgotten": () => {
             if (WaitingOnYou.noticed[`${quest}:fresh`] !== undefined)
                 return false;
             Expect.same("what the daemon tells still is remembered as the one it tells no"
                 + " longer is forgotten, so nothing more rang",
-                [WaitingOnYou.noticed[`${quest}:last`] !== undefined, ids(WaitingOnYou.now),
-                    notices], [true, ["home", "anew", "last"], ["Do fresh"]]);
+                [WaitingOnYou.noticed[`${quest}:last`] !== undefined,
+                    WaitingOnYou.noticed[`${quest}:sign`] !== undefined, ids(WaitingOnYou.now),
+                    notices], [true, true, ["home", "anew", "last"], ["Do fresh"]]);
             return held();
         }
     })
@@ -573,8 +600,8 @@ ShellRoot {
     readonly property var risesStages: ({
         // One told gone and back at once, as where the node serves its
         // folder short for one read, is the row it was. One that leaves
-        // his list until it is forgotten, as its notice is withdrawn,
-        // and rises again is a new row.
+        // his list until it is forgotten, a moment after its notice is
+        // withdrawn, and rises again is a new row.
         left: {
             "the node and the daemon to be heard": () => {
                 if (WaitingOnYou.afarHeard === null || notices.length < 1)
@@ -666,6 +693,15 @@ ShellRoot {
                     return false;
                 Expect.same("taken back and said under another key, it is one row",
                     ids(WaitingOnYou.now), ["house"]);
+                root.waiting = "a withdrawal to pass over the row renamed";
+                return true;
+            },
+            // The one notice it had was sent under the key it had then.
+            "a withdrawal to pass over the row renamed": () => {
+                if (Notices.settled["slack:house"] !== true)
+                    return false;
+                Expect.same("the notice it had under the key it had stands while it does",
+                    Notices.settled["slack:home"], true);
                 root.waiting = "one that takes its place asking otherwise to ring";
                 tell(nodeWatches.waiting, [garden], ["waiting:slack:house"]);
                 return true;
