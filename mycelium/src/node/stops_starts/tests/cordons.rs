@@ -30,8 +30,17 @@ use crate::store::memory::Memory;
 
 /// Osprey as it says itself `ago` seconds before now, declaring
 /// something of itself as a machine made for agents does, its
-/// harness with `running` heavy runs in hand.
+/// harness with `running` heavy runs in hand, and taking skiff's
+/// node as the one that empties it.
 fn says(running: u32, ago: i64) -> facts::Machine {
+    facts::Machine {
+        emptied_by: Some("skiff".to_owned()),
+        ..names_none(running, ago)
+    }
+}
+
+/// As [`says`], osprey taking no node as the one that empties it.
+fn names_none(running: u32, ago: i64) -> facts::Machine {
     facts::Machine {
         declared: Some(crate::declared::Declared::default()),
         ..osprey(Some(0), running, ago)
@@ -283,10 +292,12 @@ async fn a_cordon_comes_off_where_the_verdict_turns_or_the_arming_names_it_no_mo
     }
 }
 
-// A machine that isn't this node's to stop is never cordoned: work
-// turned from a machine the node could not stop would be turned
-// from it for nothing. A line says why, and it is judged again no
-// oftener than an emptying is begun.
+// A machine that isn't this node's to stop is never cordoned to be
+// stopped, nor one that keeps copies to be emptied, which is no
+// node's to stop or to empty: work turned from a machine the node
+// could not go on with would be turned from it for nothing. A line
+// says why, and it is judged again no oftener than an emptying is
+// begun.
 #[tokio::test]
 async fn a_machine_not_the_nodes_to_stop_is_not_cordoned() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -296,6 +307,7 @@ async fn a_machine_not_the_nodes_to_stop_is_not_cordoned() {
     let hands = Hands::default();
     let armed = may(&["osprey"]);
     let empty = line(true, Act::Empty, Some("osprey"));
+    skiff.store.tell_copies(Some("osprey"));
     for look in ["first", "second"] {
         assert_eq!(
             looked(&skiff, &empty, (&armed, &with), &hands, &folder).await,
@@ -306,8 +318,9 @@ async fn a_machine_not_the_nodes_to_stop_is_not_cordoned() {
     let kept = only_kept_line(&folder);
     assert!(
         kept["empty"] == json!("osprey") && kept["ended"]["not_ours"].is_string(),
-        "one line says it isn't the node's to stop, and no second a look later: {kept}"
+        "one line says it isn't the node's to empty, and no second a look later: {kept}"
     );
+    skiff.store.tell_copies(None);
     for look in ["first", "second"] {
         let at = (folder.as_path(), Instant::now());
         assert!(
@@ -570,4 +583,81 @@ fn its_line_says_the_verdict_turned_only_where_one_more_or_as_is_is_held() {
             "{verdict:?} is no turn: {said:?}"
         );
     }
+}
+
+// Two nodes that don't hear each other both cordon a machine and
+// would both empty it. The machine takes one of them, and a node
+// begins its emptying only at a look where the machine's own
+// record, said now, names it: one that names no node yet, another
+// node, or this one in a record said too long ago, waits cordoned.
+#[tokio::test]
+async fn a_machine_cordoned_is_emptied_only_once_its_own_record_names_this_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_that_made_osprey(dir.path(), &names_none(0, 0), "exit 0");
+    let folder = looks(dir.path());
+    let with = program(dir.path(), "exit 0");
+    let hands = Hands::default();
+    let armed = may(&["osprey"]);
+    let held = (&armed, &with);
+    let empty = line(true, Act::Empty, Some("osprey"));
+    assert_eq!(looked(&skiff, &empty, held, &hands, &folder).await, None);
+    assert!(cordoned(&skiff), "cordoned at the first look");
+    assert_eq!(
+        looked(&skiff, &empty, held, &hands, &folder).await,
+        None,
+        "wanted no emptying of a machine whose record names no node its emptier"
+    );
+    let by_heron = facts::Machine {
+        emptied_by: Some("heron".to_owned()),
+        ..names_none(0, 0)
+    };
+    heard_as(&skiff, &by_heron);
+    assert_eq!(
+        looked(&skiff, &empty, held, &hands, &folder).await,
+        None,
+        "wanted no emptying of a machine whose record names heron's node its emptier"
+    );
+    heard_as(&skiff, &says(0, 300));
+    assert_eq!(
+        looked(&skiff, &empty, held, &hands, &folder).await,
+        None,
+        "wanted no emptying by a record that named skiff five minutes ago"
+    );
+    assert!(cordoned(&skiff), "cordoned through it all");
+    heard_as(&skiff, &says(0, 0));
+    assert_eq!(
+        looked(&skiff, &empty, held, &hands, &folder).await,
+        Some(("osprey".to_owned(), Some("tern".to_owned()))),
+        "wanted the emptying begun once osprey's record, said now, names skiff"
+    );
+}
+
+// The node that empties need not be the one that stops: a node on
+// a machine paid for by the hour holds no provider's sign-in, and
+// empties the machines another node made and will stop. So a
+// machine its book holds no make of is cordoned to be emptied, and
+// emptied, all the same, where root's file names it.
+#[tokio::test]
+async fn a_machine_another_node_would_stop_is_cordoned_and_emptied_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_beside_osprey(dir.path(), &says(0, 0), "exit 0");
+    let folder = looks(dir.path());
+    let with = program(dir.path(), "exit 0");
+    let hands = Hands::default();
+    let armed = may(&["osprey"]);
+    let empty = line(true, Act::Empty, Some("osprey"));
+    assert_eq!(
+        looked(&skiff, &empty, (&armed, &with), &hands, &folder).await,
+        None,
+        "the look that cordons begins no emptying"
+    );
+    assert!(
+        cordoned(&skiff),
+        "wanted a machine skiff's book holds no make of cordoned to be emptied"
+    );
+    assert_eq!(
+        looked(&skiff, &empty, (&armed, &with), &hands, &folder).await,
+        Some(("osprey".to_owned(), Some("tern".to_owned()))),
+        "wanted it emptied at the next look, though skiff holds no way to stop it"
+    );
 }

@@ -16,17 +16,17 @@ use crate::balance::{Act, Would};
 use crate::declared::Kept;
 use crate::facts::{self, Readiness};
 use crate::made::Book;
-use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting, Ended, due};
+use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting, Ended, due, due_to};
 use crate::node::stops_starts::armed::{May, Outside};
-use crate::node::stops_starts::{DRY, Line};
+use crate::node::stops_starts::{DRY, Line, ToEmpty};
 use crate::node::tests::rests::under_its_limits;
 use crate::node::tests::{holding_skiff, made_by};
 use crate::node::{Processes, Shared};
 use crate::store::Store as _;
 use crate::store::memory::Memory;
 
-/// A look's line by skiff's node, the one to act or not, whose watch
-/// would do `act` with `machine`.
+/// A look's line by skiff's node, the one to act and to empty or
+/// neither, whose watch would do `act` with `machine`.
 pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
     Line {
         at: "2026-12-16T09:00:00Z".to_owned(),
@@ -35,6 +35,10 @@ pub(super) fn line(acts: bool, act: Act, machine: Option<&str>) -> Line {
         acts,
         listening: false,
         yields_to: None,
+        to_empty: ToEmpty {
+            empties: acts,
+            yields_to: None,
+        },
         unknown: Vec::new(),
         unknown_more: 0,
         would: Some(Would {
@@ -409,5 +413,68 @@ async fn an_askings_end_is_kept_as_a_line_and_lets_the_next_begin() {
     assert!(
         acting.begin("kestrel", Instant::now()),
         "the next asking may begin"
+    );
+}
+
+// Who empties is judged apart from who stops and starts, so a look
+// empties by the one and stops by the other: a node that stands
+// down from stops and is the one to empty is due to empty, and one
+// that acts and stands down from emptying is due to stop alone.
+#[test]
+fn a_look_empties_by_who_empties_and_stops_by_who_acts() {
+    let armed = may(&["osprey"]);
+    let of = |acts: bool, empties: bool, act: Act| Line {
+        acts,
+        to_empty: ToEmpty {
+            empties,
+            yields_to: None,
+        },
+        ..line(true, act, Some("osprey"))
+    };
+    assert_eq!(
+        due_to(&of(false, true, Act::Empty), &armed, Act::Empty),
+        Some("osprey"),
+        "wanted a node that empties and doesn't act due to empty"
+    );
+    assert_eq!(
+        due_to(&of(true, false, Act::Empty), &armed, Act::Empty),
+        None,
+        "wanted a node that acts and doesn't empty due to empty nothing"
+    );
+    assert_eq!(
+        due(&of(true, false, Act::Stop), &armed),
+        Some("osprey"),
+        "wanted a node that acts and doesn't empty due to stop"
+    );
+    assert_eq!(
+        due(&of(false, true, Act::Stop), &armed),
+        None,
+        "wanted a node that empties and doesn't act due to stop nothing"
+    );
+}
+
+// A machine that names another node as its emptier is left up: that
+// node alone knows whether its program is done there and whether a
+// path that may be needed stayed, and it names the machine until
+// both are so. One that names this node is stopped as any is.
+#[tokio::test]
+async fn a_machine_that_names_another_node_its_emptier_is_left_up() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut said = osprey(Some(0), 0, 0);
+    said.emptied_by = Some("heron".to_owned());
+    let skiff = skiff_that_made_osprey(dir.path(), &said, "exit 0");
+    let ended = skiff.stop_held_nothing("osprey", None).await;
+    assert!(
+        matches!(&ended, Ended::Kept(kept) if kept.iter().any(|one| one == "emptied_by")),
+        "wanted osprey, which names heron's node its emptier, kept up by that: {ended:?}"
+    );
+    assert_eq!(asked(dir.path()), None, "its provider is asked nothing");
+    said.emptied_by = Some("skiff".to_owned());
+    skiff.store.put_machine(&said).expect("osprey is kept");
+    skiff.store.mark_worker("osprey", true);
+    assert_eq!(
+        skiff.stop_held_nothing("osprey", None).await,
+        Ended::Stopped,
+        "wanted osprey, which names skiff's own node, stopped as any is"
     );
 }

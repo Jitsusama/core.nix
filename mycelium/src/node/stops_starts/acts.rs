@@ -46,10 +46,10 @@ use tokio::time::Instant;
 
 use super::super::{Shared, rests, still_asked};
 use super::armed::{ARMED, May, Outside};
+use super::emptied_by::OTHERS;
 use super::{Line, keep_as, starts, timed};
 use crate::balance::{self, Act};
 use crate::facts::{self, Readiness};
-use crate::link;
 use crate::made;
 use crate::store::Store;
 
@@ -151,11 +151,16 @@ pub(super) fn due<'a>(line: &'a Line, may: &May) -> Option<&'a str> {
 }
 
 /// The machine a look's `line` has an armed node `act` on, where it
-/// `may`: the node is the one to act, its watch would do that with
-/// a machine, and that machine is another than its own that the
-/// arming file names.
+/// `may`: the node is the one to act, or the one to empty where the
+/// act is an emptying, its watch would do that with a machine, and
+/// that machine is another than its own that the arming file names.
 pub(super) fn due_to<'a>(line: &'a Line, may: &May, act: Act) -> Option<&'a str> {
-    let would = line.would.as_ref().filter(|_| line.acts)?;
+    let the_one = if act == Act::Empty {
+        line.to_empty.empties
+    } else {
+        line.acts
+    };
+    let would = line.would.as_ref().filter(|_| the_one)?;
     let machine = would.machine.as_deref().filter(|_| would.act == act)?;
     (machine != line.machine && may.contains_key(machine)).then_some(machine)
 }
@@ -244,6 +249,8 @@ impl<S: Store> Shared<S> {
     /// [`SAYS_KEPT`] where it says the machine is kept, however
     /// long ago: an asking is judged as it is made, so a machine
     /// that says so after a look chose it is left up all the same.
+    /// And [`OTHERS`] where it names another machine's node as its
+    /// emptier: that node alone says when the machine may go.
     pub(super) fn keeps_up(&self, machine: &str, now: Timestamp) -> Vec<String> {
         let claimed = self.store.claimed_here();
         let one = BTreeSet::from([machine.to_owned()]);
@@ -257,6 +264,9 @@ impl<S: Store> Shared<S> {
         }
         if own.is_some_and(balance::kept) {
             keeps.push(SAYS_KEPT.to_owned());
+        }
+        if self.another_empties(own) {
+            keeps.push(OTHERS.to_owned());
         }
         keeps
     }
@@ -280,9 +290,7 @@ impl<S: Store> Shared<S> {
             .map_err(|error| error.to_string())
             .and_then(|read| read.map_err(|error| error.to_string()))
             .map_err(|error| format!("its book of makes can't be read: {error}"))?;
-        if link::copies::says_its_name(&self.store, machine) {
-            return Err("it keeps copies of the hyphae this machine shares".to_owned());
-        }
+        self.empties_it(machine)?;
         let made = (standing.made.into_iter().rev()).find(|made| made.machine == machine);
         if let Some(made) = made {
             if made.until <= Timestamp::now() {
