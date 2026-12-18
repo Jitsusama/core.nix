@@ -46,11 +46,12 @@ const GATE = readFileSync(
 /**
  * A stand-in that writes its words and the two folders it was named,
  * and beside them the cores it was told to evaluate checks on, or
- * `untold`; says what the case has it say, stays as long as the case
- * has it stay, and ends as told.
+ * `untold`, and what nix was told for it, on one line; says what the
+ * case has it say, stays as long as the case has it stay, and ends
+ * as told.
  */
 const tool = (name: string): string =>
-	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\necho "\${CHANGED_CHECKS_CORES:-untold}" >> "$FAKE_SAID/${name}-cores"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
+	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\necho "\${CHANGED_CHECKS_CORES:-untold}" >> "$FAKE_SAID/${name}-cores"\necho "\${NIX_CONFIG:-untold}" | paste -s -d ';' >> "$FAKE_SAID/${name}-nix"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
 /**
  * nproc's stand-in: the cores the case says the run is held to, and
  * nothing where it says none, as on a machine that can't say.
@@ -128,6 +129,8 @@ async function ran(on: Road, head: string, given: NodeJS.ProcessEnv = {}) {
 		checks: lines("nix-offload"),
 		gateCores: lines("gate-cores"),
 		checksCores: lines("nix-offload-cores"),
+		gateNix: lines("gate-nix"),
+		checksNix: lines("nix-offload-nix"),
 		asked: lines("merge-net").filter((line) => line.startsWith("ready ")),
 	};
 }
@@ -365,6 +368,60 @@ describe(
 		});
 	},
 );
+
+// A room tells a held run's nix how much it may build at once, from
+// what the runs before it left of the machine: a run let in to a full
+// one is told cores 4 and max-jobs 2 whatever it asked. On 18
+// December 2026 the checks of two such runs took 1,281 and 1,438 s
+// beside a gate of about 700 s, main moved under both, and each paid
+// a whole run again; a run told sixteen cores of builds took 820 s.
+describe("the width of the checks' builds", SLOW, () => {
+	it.each([
+		[
+			"cores = 4\nmax-jobs = 2",
+			"cores = 4;max-jobs = 2;cores = 4;max-jobs = 4",
+			"builds: the room told nix cores 4 max-jobs 2, so the checks' builds are named cores 4 max-jobs 4",
+		],
+		[
+			"cores = 2\nmax-jobs = 4\nsandbox = true",
+			"cores = 2;max-jobs = 4;sandbox = true;cores = 4;max-jobs = 4",
+			"builds: the room told nix cores 2 max-jobs 4, so the checks' builds are named cores 4 max-jobs 4",
+		],
+		[
+			"cores = 4\nmax-jobs = 4",
+			"cores = 4;max-jobs = 4",
+			"builds: the room told nix cores 4 max-jobs 4, which the checks' builds keep",
+		],
+		[
+			"cores = 4\nmax-jobs = 2\ncores = 8\nmax-jobs = 6",
+			"cores = 4;max-jobs = 2;cores = 8;max-jobs = 6",
+			"builds: the room told nix cores 8 max-jobs 6, which the checks' builds keep",
+		],
+		[
+			undefined,
+			"untold",
+			"builds: the room told nix no width, so the checks' builds are named none",
+		],
+		[
+			"cores = 4",
+			"cores = 4",
+			"builds: the room told nix no width, so the checks' builds are named none",
+		],
+	])(
+		"told %j by the room, has the checks build under %j and leaves the gate's as it was",
+		async (room, checks, line) => {
+			const on = await machine();
+			const head = await pushed(on, MINE);
+			const done = await ran(on, head, {
+				...(room === undefined ? {} : { NIX_CONFIG: room }),
+			});
+			expect(done.first).toMatch(/^GREEN/);
+			expect(done.checksNix).toEqual([checks]);
+			expect(done.gateNix).toEqual([(room ?? "untold").replaceAll("\n", ";")]);
+			expect(done.steps).toContain(`${line}, said `);
+		},
+	);
+});
 
 describe("a run main moves under", SLOW, () => {
 	it("gates again on main as it then is where a gate judged nothing", async () => {

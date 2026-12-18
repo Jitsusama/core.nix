@@ -266,16 +266,20 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 		},
 	);
 
+	// The unit tests are the gate's longest lane at four files, 1,156
+	// and 1,182 s on 18 December 2026 beside a test:host of 709 s, so
+	// the lane claims a quarter of the cores before test:host takes a
+	// file for each two of the rest, and what test:host can't use too.
 	it.each([
 		[16, undefined, [4, 4, 4]],
-		[24, undefined, [4, 4, 8]],
+		[24, undefined, [6, 4, 7]],
 		[32, undefined, [12, 4, 8]],
 		[48, undefined, [24, 4, 8]],
 		[64, undefined, [28, 4, 16]],
 		[192, undefined, [32, 4, 16]],
 		[32, "3", [16, 3, 3]],
 	])(
-		"names the unit lane what the others leave, where its word is wider and the head's config reads it: on %i, its shell naming %s",
+		"names the unit lane a quarter of the cores and what test:host leaves, where its word is wider and the head's config reads it: on %i, its shell naming %s",
 		async (cores, named, [unit = 0, rest = 0, host = 0]) => {
 			const on = await machine();
 			const sha = await laned(on, HOSTED, CONFIG);
@@ -339,9 +343,10 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 	// checks its run evaluates: 24, 36 and 48.
 	it.each([
 		[16, [4, 4, 4]],
-		[24, [4, 4, 8]],
-		[32, [4, 4, 12]],
-		[36, [4, 4, 14]],
+		[20, [6, 4, 5]],
+		[24, [6, 4, 7]],
+		[32, [8, 4, 10]],
+		[36, [10, 4, 11]],
 		[48, [12, 4, 16]],
 		[64, [28, 4, 16]],
 	])(

@@ -401,10 +401,13 @@ temporary folder and a runtime folder of its own, and what the
 lanes ask together is held to the cores the gate has
 (`gate_lanes_allot`): a file of the unit tests or of the rest is
 weighed at one core and a file of `test:host`, which starts hosts of
-its own, at two. The unit tests and the rest run four files at once
-each, and `test:host` what that leaves (at most eight, or sixteen on
+its own, at two. The rest runs four files at once, the unit tests
+a quarter of the cores and never fewer than four, and `test:host` a
+file for each two of what that leaves (at most eight, or sixteen on
 a machine of 64 cores or more, whatever share of it the run was
-given): four on sixteen cores, twelve on 32, sixteen from forty.
+given); what `test:host` can't use is the unit tests' too. A gate
+given 36 of a machine's 96 cores runs ten, four and eleven, one
+given 48 twelve, four and sixteen, and one on sixteen four of each.
 Those cores are a hold. A room gives a run a share of its machine,
 and the kernel stalls every process of the run for the rest of each
 tenth of a second in which they took more than the share. On 18
@@ -416,15 +419,18 @@ test gives it, and that one case failed gate after gate. The unit
 tests are the longest lane, and ran four files at once on every
 machine while the rest of a room's cores stood idle, so the gate
 names that lane a count of its own (`PI_UNIT_WORKERS`) once the
-head's `vitest.config.ts` reads one: what the other two lanes leave,
-a file for each two cores at most and never past 32, which is 12 for
-a gate given 48 of a machine's 96 cores and four for one given
-fewer than 41. Only a gate's unit lane is named one, and only its
-first run; every other run of the unit tests, a session's own among
-them, keeps four. `GATE_UNIT_WORKERS` in that script is the one word
-that puts the lane back to four, and it stands at `four` since that
-day, when twelve at once had reached main an hour before the stalls
-were read; it goes back to `wider` when the lanes' owner says so. A
+head's `vitest.config.ts` reads one: its quarter, or what
+`test:host` leaves where that is more, a file for each two cores at
+most and never past 32. The quarter is claimed before `test:host`
+takes its files because the unit tests were the gate's length at
+four: 1,156 and 1,182 s that day beside a `test:host` of 709 s, on
+runs long enough that main moved under them, where `test:host` took
+595 s at sixteen files and 850 s at eight. Only a gate's unit lane
+is named a count, and only its first run; every other run of the
+unit tests, a session's own among them, keeps four.
+`GATE_UNIT_WORKERS` in that script is the one word that puts the
+lane back to four, as it stood for some hours of that day while the
+lanes' asks were not yet held to the cores. A
 gate is given fewer cores than its room has in two ways, and is held
 to what it is told either way (`HARNESS_GATE_CORES`). One that came
 through a room's door is told the cores the door was asked for
