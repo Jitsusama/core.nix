@@ -13,12 +13,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	type MakeRoomFolder,
-	roomLaneFor,
 	type StartOnNode,
 	spawnHeld,
 	startNames,
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import type { CwdSource } from "../../../../lib/internal/quest/reopening/reopen.ts";
+import { roomLaneFor } from "../../../../lib/internal/room/lane.ts";
 import type { NodeStart } from "../../../../lib/mesh/node.ts";
 import { fakeDriver } from "../../../lib/terminal/fakes.ts";
 

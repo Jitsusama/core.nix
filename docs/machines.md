@@ -162,10 +162,16 @@ boots = core.lib.pytestVmTest pkgs {
 # carried by the harness that pi loaded. So what a session's own carry
 # leaves where it lies is its presence's `carryLeaves`, a list: `leaves`
 # names each word in it and `presence` the field. A unit reads it of a
-# session its own machine's node lists as running, and believes the
-# word `older-files` alone, a file never added older than the session,
-# and only of a checkout `says` has go as a tree of that session's own.
-# No list, a list without that word, a session parked or ended, or a
+# session its own machine's node lists as running, and believes two
+# words, `older-files`, a file never added older than the session, and
+# `credential-files`, one made since that reads as holding a credential
+# or that nothing read (a file past 8 MiB, what would take the read past
+# 64 MiB in all, an archive or a database, or every such file where
+# gitleaks isn't in the system's own profile), each left where it lies,
+# as is one made after the carry's read, and only of a
+# checkout `says` has go as a tree of that session's own. A unit that
+# lets a session leave such a checkout wants both words of it. No
+# list, a list without a word, a session parked or ended, or a
 # checkout `says` has go by the work tool's record, reads as a carry
 # that takes every file never added.
 brings = core.lib.carryBrings;

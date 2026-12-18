@@ -41,7 +41,7 @@ async fn the_end_noted_is_of_the_hold_asked_by_whatever_name_its_machine_answers
     // Tern answers of the hold asked, by another machine's name.
     let ends = skiff.asks.ending_another_as("tern", "a1", ("osprey", "a1"));
 
-    let ended = skiff.end("a1", None).await;
+    let ended = skiff.end("a1").await;
     assert!(
         matches!(ended, Ok(Response::Ended { .. })),
         "tern takes the end the person asks: {ended:?}"
@@ -80,7 +80,7 @@ async fn an_end_answered_as_another_hold_is_noted_of_neither() {
     asked_by_the_person(dir.path(), &mut skiff);
     let ends = skiff.asks.ending_another_as("tern", "a1", ("osprey", "b1"));
 
-    match skiff.end("a1", None).await {
+    match skiff.end("a1").await {
         Ok(Response::Ended { machine, held, .. }) => assert_eq!(
             (machine.as_str(), held.as_str()),
             ("osprey", "b1"),
@@ -125,7 +125,7 @@ async fn an_end_answered_as_another_of_its_machines_own_holds_is_noted_of_neithe
     asked_by_the_person(dir.path(), &mut skiff);
     let _ends = skiff.asks.ending_another_as("tern", "a1", ("tern", "b1"));
 
-    let ended = skiff.end("a1", None).await;
+    let ended = skiff.end("a1").await;
     assert!(
         matches!(ended, Ok(Response::Ended { .. })),
         "tern takes the end the person asks: {ended:?}"
@@ -165,7 +165,7 @@ fn oar_started_a1(dir: &Path) -> (Shared<Memory>, Memory) {
 async fn oar_ends(skiff: &Shared<Memory>) -> Reply {
     let sessions = skiff.lock().state.sessions();
     let asker = hold::end::Asker::Session("OAR001".to_owned());
-    skiff.end_away("a1", asker, (None, None), &sessions).await
+    skiff.end_away("a1", asker, &sessions).await
 }
 
 /// That answer where tern `says` what it answers or `refusing` why not.

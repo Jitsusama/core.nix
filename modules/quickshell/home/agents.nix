@@ -68,7 +68,8 @@
   "launcher/Wheres.js"
   "launcher/Cloud.js"
   "launcher/StartsStopped.js"
-  # The cells he started and left, which For You holds until he's been to each.
+  # The starts he gave, each kept until it's seen through: For You holds the cells he
+  # left and the starts that failed.
   "launcher/StartsLeft.js"
   "launcher/StartsLeft.qml"
   # What a press says of the key that made it, as it's sent.

@@ -76,4 +76,56 @@ describe("an ask nothing says to its person yet", () => {
 
 		expect(text).toContain(`"${"x".repeat(400)}…"`);
 	});
+
+	it("says nothing of an approval where none of the session's stands", () => {
+		expect(settleFirstText("may I merge it.")).not.toContain("approval");
+	});
+});
+
+// One guarded call stood as an approval on his list, and the reply
+// after it asked only that he let that call through: a second row
+// and a second bell for one act (VV0WMB's ruling, 17 December).
+describe("an ask said while an approval of the session's stands on their list", () => {
+	const PUSH = {
+		what: "Push to trunk",
+		since: Date.parse("2026-12-17T21:10:02Z"),
+	};
+
+	it("is sent back saying the approval stands and since when", () => {
+		const text = settleFirstText("let the push through.", false, [PUSH]);
+
+		expect(text).toContain(
+			'An approval of yours already stands on their list, since 2026-12-17T21:10:02Z: "Push to trunk".',
+		);
+		expect(text).toContain('asks the person: "let the push through."');
+	});
+
+	it("says a line that asks only that call is no second ask, and how the reply ends", () => {
+		const text = settleFirstText("let the push through.", false, [PUSH]);
+
+		expect(text).toContain(
+			"If your line asks only that they let that call through, it is not a second ask: end your reply unmarked, and say in it that you wait on that approval.",
+		);
+	});
+
+	it("leaves a line that asks something else to be said again, as one the session is unsure of is", () => {
+		const text = settleFirstText("which of the two rooms.", false, [PUSH]);
+
+		expect(text).toContain(
+			"If it asks something else, it is weighed as any ask is, below: said again, it is listed and rings. Where you are unsure whether it is new, say it again.",
+		);
+		expect(text).toContain("If it is theirs, end again on the `Needs you:`");
+	});
+
+	it("names each that stands, and one whose start nothing says by no time", () => {
+		const text = settleFirstText("let them through.", true, [
+			PUSH,
+			{ what: "Delete the branch" },
+		]);
+
+		expect(text).toContain(
+			'2 approvals of yours already stand on their list: "Push to trunk", since 2026-12-17T21:10:02Z; "Delete the branch".',
+		);
+		expect(text).toContain("let one of those calls through");
+	});
 });

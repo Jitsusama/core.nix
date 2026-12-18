@@ -126,7 +126,9 @@ describe("a script that asked the person a yes and moved to the background", () 
 		call.abort();
 
 		expect(rowStands(), "the job still asks").toBe(true);
-		expect(standingAsks()).toEqual([{ title: TITLE, guard: GUARD }]);
+		expect(standingAsks()).toEqual([
+			{ title: TITLE, guard: GUARD, since: expect.any(Number) },
+		]);
 	});
 
 	it("loses both the second its job is stopped", async () => {

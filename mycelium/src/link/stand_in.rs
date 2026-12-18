@@ -39,6 +39,32 @@ impl Asks {
     }
 }
 
+/// The asks a stand-in holds unanswered: where each one's answer
+/// goes, as it was taken.
+pub(crate) type Unanswered = mpsc::UnboundedReceiver<oneshot::Sender<Reply>>;
+
+impl Asks {
+    /// Stands in for a link reaching `machine` that takes each ask
+    /// and answers none, as the link to a machine slow to answer
+    /// does: what this answers yields where each ask's answer goes
+    /// as the ask is taken, and the ask stands for as long as that
+    /// is held.
+    pub(crate) fn holding_unanswered_as(&self, machine: &str) -> Unanswered {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let (taken, held) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Some(Ask { answer, .. }) = asked.recv().await {
+                if taken.send(answer).is_err() {
+                    break;
+                }
+            }
+            drop(reaching);
+        });
+        held
+    }
+}
+
 /// A take a stand-in was asked: whether its asker said its node
 /// proved the build and passes it on, the build, and where its answer
 /// goes.

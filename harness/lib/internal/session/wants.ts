@@ -93,7 +93,7 @@ import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { createAsksSaid } from "./asks-said.ts";
-import { firstSinceOf } from "./first-since.ts";
+import { firstSinceOf, marksOf, type WantMarks } from "./first-since.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
@@ -162,18 +162,18 @@ export type WantEvent =
 			 * ask, and with nothing else of the want moved meanwhile.
 			 */
 			readonly writtenTo?: string;
+			/** When what of theirs it changed after came (first-since.ts). */
+			readonly changedAfterPersonsWord?: string;
 	  }
 	| { readonly kind: WantKind; readonly said: null };
 
 /** What a want may say beside its line, its whole and its start, and what may answer it. */
-export interface WantMore {
+export interface WantMore extends WantMarks {
 	/** When the ask first stood, where that was before this raising of it. */
 	readonly firstSince?: string;
 	/** What makes the ask whole, as its reply said it under its mark. */
 	readonly parts?: WantParts;
 	readonly ask?: AskedWant;
-	/** When the person wrote to it, where no reply has settled it since. */
-	readonly writtenTo?: string;
 	/**
 	 * The count this ask was raised under before, where it is kept and
 	 * raised again, as through a start: said under it, it is the ask it
@@ -702,12 +702,11 @@ export interface AskedWant extends WantAsk {
 }
 
 /** What one raising of a want says. */
-interface Raising {
+interface Raising extends WantMarks {
 	said: string;
 	asked?: string;
 	/** What makes it whole, where its reply said any part. */
 	parts?: WantParts;
-	writtenTo?: string;
 	/** Made anew where its look changes in place, so it reads as changed. */
 	ask?: AskedWant;
 	/** Whether it is a call held while the person is away. */
@@ -911,7 +910,7 @@ export function createWants(from = Date.now()): Wants {
 			...(now.answer ? { answer: true as const } : {}),
 			...(want.first === undefined ? {} : { firstSince: want.first }),
 			...(now.parts === undefined ? {} : { parts: now.parts }),
-			...(now.writtenTo === undefined ? {} : { writtenTo: now.writtenTo }),
+			...marksOf(now),
 		});
 	};
 	const end = (kind: WantKind) => {
@@ -984,7 +983,7 @@ export function createWants(from = Date.now()): Wants {
 			said: line,
 			...(whole === undefined ? {} : { asked: whole }),
 			...(parts === undefined ? {} : { parts }),
-			...(more?.writtenTo === undefined ? {} : { writtenTo: more.writtenTo }),
+			...marksOf(more),
 			...(ask === undefined ? {} : { ask }),
 			held,
 			answer,

@@ -1,7 +1,8 @@
 //! Week on week: the newest day cadence kept, each of its figures against
 //! the day kept a week before it, by the same fifth and floor the day is
 //! judged by against its median. A figure only one of them has is left
-//! out, since a week can't move what wasn't read.
+//! out, since a week can't move what wasn't read, and so is one either
+//! day's stood on too few (`Day::thin`), as the day leaves it unjudged.
 
 use crate::DAY;
 use crate::day::{Day, measures};
@@ -44,6 +45,9 @@ pub fn weeks(days: &[Day]) -> Option<Weeks> {
             let Some(&then) = before.figures.get(key) else {
                 continue;
             };
+            if newest.thin(key).or(before.thin(key)).is_some() {
+                continue;
+            }
             weeks.held += 1;
             let says = measure.said(key);
             let unit = measure.unit;
@@ -115,6 +119,31 @@ mod tests {
             }),
             "the newest day is held against the week before it, not the day before; \
              a figure only one of them read is left out"
+        );
+    }
+
+    #[test]
+    fn a_figure_either_day_kept_on_too_few_is_left_out() {
+        // 78 drawers at 37 ms a week after 300 at 26, and 300 a week
+        // after 78: neither week moved the launcher.
+        let key = "launcher.drawers.presented";
+        let drawers = |date: &str, to: i64, ms: f64, count: u32| {
+            let mut day = day(date, to, &[(key, ms)]);
+            day.counted.insert(key.to_owned(), count);
+            day
+        };
+        let held = |then: u32, now: u32| {
+            let days = [
+                drawers("2026-12-10", TO - 7 * DAY, 26.0, then),
+                drawers("2026-12-17", TO, 37.0, now),
+            ];
+            weeks(&days).map(|weeks| (weeks.worse.len(), weeks.held))
+        };
+        assert_eq!(
+            [held(300, 78), held(78, 300), held(300, 300)],
+            [Some((0, 0)), Some((0, 0)), Some((1, 1))],
+            "a day of too few was held against a week before, or a day to one, or two \
+             days of enough weren't"
         );
     }
 

@@ -6,8 +6,10 @@ anything as anyone. A node given `--worker-socket PATH` and
 `--worker-uid UID` takes them on a socket of its own instead, in a
 folder only the node's account or the system's may change, made 0755
 if it isn't there. It answers only a process the kernel names as of
-account UID, refusing any other with one `{"Err": ...}` line, and one
-the kernel names no process for the same way: it says 0 of a client
+account UID, and a process of an account the machine declares for
+programs in that account's two asks alone (below), refusing any
+other with one `{"Err": ...}` line, and one the kernel names no
+process for the same way: it says 0 of a client
 the node's process namespace can't see, and every such client would
 be one process to the node, which gives a watch to the process
 holding its session and finds a hold by the process below it. The
@@ -26,6 +28,41 @@ the socket in `MYCELIUM_WORKER_SOCKET`, which the harness speaks
 through. Where it is another, or the node serves no worker socket,
 none is told, and any the node's own environment names is taken
 away, since no socket there would answer them.
+
+A machine's programs that are no session may run as an account of
+their own, neither the node's nor the one its sessions run as, which
+the machine's declaration names in a row of its `programs` with the
+labels that account alone says under (The Socket). A process the
+kernel names as of such an account is answered two asks, each a
+line, and any number of them on one connection. `{"Send": {"from":
+"", "groups", "text", "program", "intent"?, "re"?}}` is a line the
+node says under its own name with the label under `program`, as the
+node's own socket says one for the node's account, and is answered
+as there, `{"Ok": {"Sent": {...}}}` with the message as kept or
+`{"Err": "why"}`: where the label is none or is not one the
+declaration gives that account, where it names a sender or a realm
+other than the node's, and where it is a hold, a pivot or for the
+whole machine, which a declared account's program never says.
+`{"Watch": {"program", "since"?, "recent"?}}`, for a label of the
+account's own, is answered `{"Ok": "Watching"}` and takes the
+connection, which then hears what a session's watch hears (below),
+`MessagesChanged` with the first state and `Message` with each
+after, of the messages kept here that answer (`re`) a line this
+machine's node said under that label, whatever peer or group each
+is sent to, and of no other: the latest `recent` after the marker
+`since`, a thousand at most where it names a marker and no count,
+and none where it names neither. The label of a line is read as the
+node kept it, so a watch opened after the node starts again hears
+what answers the lines said before. Anything more the client says,
+or its hanging up, ends the watch. Any other ask is answered `Err`
+in a line that names the two. The declaration is read at each
+connection and each ask, so an account it names no more is refused
+as any other at its next connection, and a label it gives the
+account no more at the next ask. A process of the account the
+socket answers the sessions of that asks either, a `Send` that
+names a `program` beside its `from` or a `Watch` of a `program`, is
+refused in a line that says no session says as a program, which
+closes the connection.
 
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
@@ -3112,9 +3149,9 @@ A hold sprouted from another ends with it only where that one was
 ended by an act that means what it sprouted too: the person's own
 end of it, at the node's own socket or over a proven link, and the
 node's own as it ends such a family. An end a cell asks ends the
-one hold, whoever the cell is to it: its orchestrator's, its
+one hold, whoever the cell is to it: its own session's and its
 starter's (`End` as its starter, and `EndStarted` of a lane held
-here) and an orphan's each leave what it sprouted living. As such
+here) each leave what it sprouted living. As such
 an end
 is asked the node keeps that it was, in a folder of its own beside
 the folder of held sessions, that folder's path with the extension
