@@ -292,6 +292,15 @@ plainly "a parked arrival by another shell" bash "${parked[@]:1}"
 from lands-parked elsewhere -- sh -c x cut "${here}/no-cut" name zone "${parked[@]}"
 plainly "a parked arrival behind a cut" sh -c x cut "${here}/no-cut" name zone "${parked[@]}"
 [[ ! -e cut-given ]] || fail "cut a tree for a parked arrival behind a cut"
+# Nor are they one behind a sprout's guard, held or not: the guard's
+# script is a check, which a parked arrival never needs and which is
+# never dropped unrun for one, so the whole run is worker's and the
+# guard runs as it came.
+from lands-parked elsewhere -- sh -c guard sprout "${parked[@]}"
+plainly "a parked arrival behind a sprout's guard" sh -c guard sprout "${parked[@]}"
+from lands-parked elsewhere -- sh -lic x mycelium r k sh -c guard sprout "${parked[@]}"
+plainly "a held parked arrival behind a sprout's guard" sh -lic x mycelium r k sh -c guard \
+  sprout "${parked[@]}"
 # And so is a script any letter off mycelium's own: each row is that
 # script with one thing changed.
 unparked=${parks% --parked}
