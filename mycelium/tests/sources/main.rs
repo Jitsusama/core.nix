@@ -27,6 +27,7 @@ mod opens;
 mod quest_said;
 mod reads;
 mod said;
+mod syncs;
 mod takes;
 mod waits;
 mod words;
