@@ -9,14 +9,23 @@
  * the tree was given back, by the name and the carry that brought it
  * (lib/internal/carry/released.ts). A tree cut here was sent by no
  * carry, and one whose release is refused was not given back: neither
- * is noted.
+ * is noted. A release of the session's share alone, of a tree another
+ * session here holds too, is noted: the session gave the tree back,
+ * and the copy the other machine holds is its own to let go.
  */
 
 import { existsSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { systemFacts } from "../../../lib/core/process/index.ts";
+import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { noteArrived } from "../../../lib/internal/carry/arrived-by.ts";
 import { releasedBy } from "../../../lib/internal/carry/released.ts";
+import {
+	inItsSpace,
+	tickedOwnerNow,
+} from "../../../lib/internal/process-ticks.ts";
+import { treeRecordDir } from "../../../lib/internal/work-records.ts";
 import { HEADLESS } from "../support/review-extension.ts";
 import { cut, work } from "./worked.ts";
 
@@ -62,6 +71,31 @@ it("notes each of two trees released, the first first", async () => {
 		"~/far/1",
 		"~/far/0",
 	]);
+});
+
+it("notes a tree of which only the session's share went, since another session here holds it too", async () => {
+	const { key, path } = await cut();
+	arrivedWith([path]);
+	const memory = createTreeMemory(treeRecordDir());
+	const [record] = memory.recall();
+	if (record === undefined) throw new Error("the cut wrote no record");
+	// Another session's process that runs while the test does: its parent.
+	const theirs = await tickedOwnerNow(undefined, process.ppid);
+	if (theirs === undefined) throw new Error("the parent process can't be read");
+	memory.remember({
+		...record,
+		owners: [...(record.owners ?? []), inItsSpace(theirs, systemFacts)],
+		sessions: [...(record.sessions ?? []), "another-session"],
+	});
+
+	const released = await work({ action: "release", tree: key });
+
+	expect(released.details, "what the answer carries").toMatchObject({
+		released: key,
+		kept: 1,
+	});
+	expect(existsSync(path), "the tree's folder").toBe(true);
+	expect(releasedBy(session())).toEqual([{ path: "~/far/0", carry: CARRY }]);
 });
 
 it("notes nothing of a tree cut here, which no carry sent", async () => {

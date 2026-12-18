@@ -7,23 +7,28 @@
  * (released.ts), so a tree an arrival refused, while an older one
  * stood at its place, is never said to have been given back, and the
  * copy the other machine holds, the only one, is let go by nobody.
+ * The last case here walks the whole road a tree given back takes,
+ * with a real carry and a real arrival at each end.
  */
 
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	arrivedBy,
 	arrivedDir,
 } from "../../../../lib/internal/carry/arrived-by.ts";
+import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
+import { givenBackHere } from "../../../../lib/internal/carry/given-back.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
+import { leftBy, leftDir } from "../../../../lib/internal/carry/left-by.ts";
 import {
 	noteReleased,
 	releasedBy,
 	releasedDir,
 } from "../../../../lib/internal/carry/released.ts";
 import { treeRecordDir } from "../../../../lib/internal/work-records.ts";
-import { arrivals, SESSION } from "./support/arriving.ts";
+import { arrivals, QUEST, SESSION } from "./support/arriving.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -36,7 +41,7 @@ import {
 const made: string[] = [];
 afterEach(() => {
 	removeAll(made);
-	for (const dir of [arrivedDir(), releasedDir(), treeRecordDir()]) {
+	for (const dir of [arrivedDir(), releasedDir(), leftDir(), treeRecordDir()]) {
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
@@ -116,5 +121,56 @@ describe("an arrival of the session asked for", () => {
 
 		expect(arrivedBy(SESSION)).toBeUndefined();
 		expect(arrivedBy("s-2")).toBeUndefined();
+	});
+});
+
+describe("a session carried away, released from there and carried back", () => {
+	// Both machines of a test keep their state in one folder, so the
+	// word the first wrote of its carry is put aside while the other
+	// machine's carry writes its own, and put back as the first's.
+	it("is told at its arrival back of the tree it gave back, by the word this machine's own carry wrote, and its next carry from here may let that tree go", async () => {
+		const { from, leaving } = await carried();
+		const mine = doneIn(from);
+		const noted = leftBy(SESSION);
+		const aside = `${leftDir()}.kestrel`;
+		made.push(aside);
+		renameSync(leftDir(), aside);
+		const far = folder(made, "arriving");
+		await arriveAt(far, from);
+		noteReleased(SESSION, join(far, "src", "app"));
+		const others = join(from, "..", "osprey");
+		await carryAway({
+			exec,
+			into: others,
+			home: far,
+			quest: QUEST,
+			session: { id: SESSION, cwd: far },
+			trees: [],
+		});
+		expect(doneIn(others).released, "what the other machine says").toEqual([
+			{ path: "~/src/app", carry: mine.at },
+		]);
+		rmSync(leftDir(), { recursive: true, force: true });
+		renameSync(aside, leftDir());
+
+		await arriveAt(leaving, others);
+
+		expect(arrivedBy(SESSION)).toEqual({
+			carry: doneIn(others).at,
+			took: [],
+			givenBack: { carry: mine.at, trees: ["~/src/app"] },
+		});
+		const tree = join(leaving, "src", "app");
+		expect(
+			givenBackHere({
+				exec,
+				home: leaving,
+				into: from,
+				quest: QUEST,
+				session: SESSION,
+				trees: [tree],
+			}),
+			"what its next carry from here is given to let go",
+		).toEqual({ trees: [{ tree, path: "~/src/app" }], noted });
 	});
 });

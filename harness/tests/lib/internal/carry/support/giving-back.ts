@@ -21,6 +21,11 @@ import {
 	type Handover,
 	readHandover,
 } from "../../../../../lib/internal/carry/handover.ts";
+import {
+	type LeftBy,
+	leftBy,
+	leftDir,
+} from "../../../../../lib/internal/carry/left-by.ts";
 import { runsAgain } from "../../../../../lib/internal/carry/quest-here.ts";
 import { releasedDir } from "../../../../../lib/internal/carry/released.ts";
 import { stateDir } from "../../../../../lib/internal/paths.ts";
@@ -41,6 +46,7 @@ export function clearGivenBack(): void {
 		treeRecordDir(),
 		releasedDir(),
 		arrivedDir(),
+		leftDir(),
 		sessionRegistryDir(),
 		stateDir("carry-settle"),
 	]) {
@@ -187,11 +193,16 @@ export function cameBy(at: Here, over: Partial<Handover> = {}): Handover {
 export function cameBack(at: Here, over: Partial<Handover> = {}): void {
 	noteArrival({
 		handover: cameBy(at, over),
-		from: at.others,
 		home: at.home,
 		took: [{ at: at.kept, named: KEPT }],
-		own: at.from,
 	});
+}
+
+/** What this machine wrote down of its last carry of the session. */
+export function notedHere(): LeftBy {
+	const noted = leftBy(SESSION);
+	if (noted === undefined) throw new Error("the carry wrote nothing down");
+	return noted;
 }
 
 /** The trees `carry`'s done file names. */

@@ -10,14 +10,13 @@
  * cases here keep that such a copy is let go where it stands as the
  * carry left it and goes no further, and each way a tree is carried
  * on as before: one that holds work since, one released of another
- * carry than this machine's own done file is of, as where its
- * arrival there was refused, one no record names the session on, one
- * another process holds, one whose done file or patch was written
- * since the arrival read them, and one the session runs in.
+ * carry than the one this machine wrote down, as where its arrival
+ * there was refused, one no record names the session on, one
+ * another process holds, one a done file or a patch was written
+ * anew to match, and one the session runs in.
  */
 
 import {
-	copyFileSync,
 	mkdirSync,
 	readFileSync,
 	renameSync,
@@ -31,14 +30,19 @@ import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	arrivedBy,
 	arrivedDir,
-	standingOf,
 } from "../../../../lib/internal/carry/arrived-by.ts";
+import { patchChanges } from "../../../../lib/internal/carry/changes.ts";
 import {
 	givenBackHere,
 	letGoGiven,
 	noteArrival,
 } from "../../../../lib/internal/carry/given-back.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
+import {
+	leftBy,
+	leftDir,
+	noteLeft,
+} from "../../../../lib/internal/carry/left-by.ts";
 import {
 	releasedBy,
 	releasedDir,
@@ -59,14 +63,20 @@ import {
 	KEPT,
 	left,
 	named,
+	notedHere,
 	own,
 	recordedHere,
 	runsHere,
 } from "./support/giving-back.ts";
-import { commit, exec, lies } from "./support/machines.ts";
+import { commit, exec, folder, lies, removeAll } from "./support/machines.ts";
 import { SESSION } from "./support/settling.ts";
 
-afterEach(clearGivenBack);
+/** The folders a case made beside its machines. */
+const made: string[] = [];
+afterEach(() => {
+	clearGivenBack();
+	removeAll(made);
+});
 
 describe("a carry from a machine the session came back to", () => {
 	it("lets go a tree it released where it came from, carries it no further, and says so", async () => {
@@ -159,7 +169,7 @@ describe("a carry from a machine the session came back to", () => {
 
 	// The tree released there was then never the copy sent from here:
 	// its arrival there was refused, and an older one stood at its place.
-	it("carries on one released of another carry than this machine's own done file is of", async () => {
+	it("carries on one released of another carry than the one this machine wrote down", async () => {
 		const at = await left();
 		const earlier = after(own(at), -3_600_000);
 		cameBack(at, { released: [{ path: GIVEN, carry: earlier }] });
@@ -175,13 +185,11 @@ describe("a carry from a machine the session came back to", () => {
 		const at = await left();
 		noteArrival({
 			handover: cameBy(at, { trees: own(at).trees }),
-			from: at.others,
 			home: at.home,
 			took: [
 				{ at: at.kept, named: KEPT },
 				{ at: at.given, named: GIVEN },
 			],
-			own: at.from,
 		});
 
 		const again = await carried(at);
@@ -237,8 +245,8 @@ describe("a carry from a machine the session came back to", () => {
 			const again = await carried(at, [at.kept, at.given], cwd);
 
 			expect(named(again), cwd).toEqual(BOTH);
-			// Carried again, this machine's done file is another: the
-			// arrival's word is of the one before it, so it is said anew.
+			// Carried again, this machine's word is of another carry: the
+			// arrival's is of the one before it, so it is said anew.
 			cameBack(at);
 		}
 		expect(lies(at.given)).toBe("there");
@@ -281,14 +289,41 @@ describe("a carry from a machine the session came back to", () => {
 	});
 });
 
-describe("a done file or a patch written since the arrival read it", () => {
-	// Both lie where a fenced command of the hypha writes: one that
-	// wrote the patch anew to match a tree could have its work since let go.
-	it("lets nothing go where this machine's own done file was written again, the same bytes", async () => {
+describe("a done file or a patch written anew in the handover", () => {
+	// Both lie where a fenced command of the hypha writes, for as long
+	// as the session is away and after. Written anew to match a tree,
+	// they had the tree read as standing as it was left.
+	/** Rewrites this machine's done file so it says the given tree stood at its head now. */
+	const forgedAtHeadNow = async (at: Here) => {
+		const head = (await git(at.given, "rev-parse", "HEAD")).trim();
+		const mine = own(at);
+		const trees = mine.trees.map((tree) =>
+			tree.path === GIVEN ? { ...tree, head } : tree,
+		);
+		writeFileSync(
+			doneFileOf(at.from, SESSION),
+			JSON.stringify({ ...mine, trees }),
+		);
+	};
+
+	it("carries on a tree with a commit since, though the done file was written anew to name it while the session was away", async () => {
+		const at = await left();
+		await commit(at.given, "since.txt", "made since\n");
+		await forgedAtHeadNow(at);
+		cameBack(at);
+
+		const again = await carried(at);
+
+		expect(named(again)).toEqual(BOTH);
+		expect(lies(at.given)).toBe("there");
+		expect(again.released?.[0]).toMatchObject({ path: GIVEN, did: "kept" });
+	});
+
+	it("carries on such a tree though the done file was written anew once the session was back", async () => {
 		const at = await left();
 		cameBack(at);
-		const file = doneFileOf(at.from, SESSION);
-		writeFileSync(file, readFileSync(file));
+		await commit(at.given, "since.txt", "made since\n");
+		await forgedAtHeadNow(at);
 
 		const again = await carried(at);
 
@@ -296,51 +331,123 @@ describe("a done file or a patch written since the arrival read it", () => {
 		expect(lies(at.given)).toBe("there");
 	});
 
-	it("lets nothing go where another file was put in its place under its name", async () => {
-		const at = await left();
-		const file = doneFileOf(at.from, SESSION);
-		// Made before the arrival, as a command that waits for it would.
-		copyFileSync(file, `${file}.other`);
-		cameBack(at);
-		renameSync(`${file}.other`, file);
-
-		const again = await carried(at);
-
-		expect(named(again)).toEqual(BOTH);
-	});
-
-	it("lets no tree go whose patch was written again", async () => {
+	it("carries on a tree with a change since, though its patch was written anew to be that change", async () => {
 		const at = await left((given) =>
 			writeFileSync(join(given, "draft.txt"), "never added\n"),
 		);
 		cameBack(at);
+		writeFileSync(join(at.given, "draft.txt"), "written since\n");
 		const patch = own(at).trees.find(({ path }) => path === GIVEN)?.patch;
 		expect(patch, "the given tree went with a patch").toBeDefined();
-		const file = join(at.from, patch ?? "");
-		writeFileSync(file, readFileSync(file));
+		const now = folder(made, "now");
+		await patchChanges(exec, at.given, now, "now");
+		writeFileSync(
+			join(at.from, patch ?? ""),
+			readFileSync(join(now, "now.patch")),
+		);
 
 		const again = await carried(at);
 
 		expect(named(again)).toEqual(BOTH);
 		expect(lies(at.given)).toBe("there");
+		expect(again.released?.[0]).toMatchObject({
+			did: "kept",
+			why: "Its uncommitted changes differ from the ones carried.",
+		});
 	});
 
-	it("lets nothing go by an arrival's word of another folder than the carry writes into", async () => {
+	it("lets a tree go by this machine's own word though its done file and patch are gone from the handover", async () => {
+		const at = await left((given) =>
+			writeFileSync(join(given, "draft.txt"), "never added\n"),
+		);
+		cameBack(at);
+		rmSync(at.from, { recursive: true });
+
+		const again = await carried(at);
+
+		expect(named(again)).toEqual([KEPT]);
+		expect(lies(at.given)).toBe("gone");
+	});
+});
+
+describe("a carry this machine wrote down otherwise, or not at all", () => {
+	it("lets nothing go where no word of the carry stands by the leaving, and writes why in its record", async () => {
 		const at = await left();
-		const elsewhere = join(at.from, "..", "skiff");
-		mkdirSync(elsewhere);
-		copyFileSync(doneFileOf(at.from, SESSION), doneFileOf(elsewhere, SESSION));
-		noteArrival({
-			handover: cameBy(at),
-			from: at.others,
-			home: at.home,
-			took: [],
-			own: elsewhere,
-		});
+		cameBack(at);
+		rmSync(leftDir(), { recursive: true });
 
 		const again = await carried(at);
 
 		expect(named(again)).toEqual(BOTH);
+		expect(again.released, "no tree was asked of").toBeUndefined();
+		expect(recordedHere()).toEqual([
+			expect.objectContaining({
+				session: SESSION,
+				kind: "failed",
+				why: expect.stringContaining("holds no word of its own"),
+			}),
+		]);
+	});
+
+	it("lets nothing go where the word is of another carry by then, or of another hypha", async () => {
+		const at = await left();
+		const noted = notedHere();
+		for (const other of [
+			{ ...noted, carry: after(own(at), 1) },
+			{ ...noted, quest: "QEST-20261218-B" },
+		]) {
+			cameBack(at);
+			noteLeft(SESSION, other);
+
+			const again = await carried(at);
+
+			expect(named(again), JSON.stringify(other)).toEqual(BOTH);
+			expect(recordedHere().at(-1)?.why).toContain("of another carry");
+			noteLeft(SESSION, noted);
+		}
+		expect(lies(at.given)).toBe("there");
+	});
+
+	// As a harness from before this left it: nothing it carried is let go.
+	it("is told of no tree given back where this machine wrote down no carry of the session", async () => {
+		const at = await left();
+		rmSync(leftDir(), { recursive: true });
+
+		cameBack(at);
+
+		expect(arrivedBy(SESSION)).toEqual({
+			carry: cameBy(at).at,
+			took: [{ at: at.kept, named: KEPT }],
+		});
+	});
+
+	it("writes down each carry over the one before, with the sum of each tree's patch", async () => {
+		const at = await left((given) =>
+			writeFileSync(join(given, "draft.txt"), "never added\n"),
+		);
+		const mine = own(at);
+
+		expect(notedHere()).toEqual({
+			carry: mine.at,
+			quest: HYPHA,
+			trees: mine.trees.map((tree) =>
+				tree.patch === undefined
+					? { tree }
+					: { tree, changes: expect.stringMatching(/^[0-9a-f]{64}$/) },
+			),
+		});
+		expect(
+			notedHere().trees.filter((one) => one.changes !== undefined),
+			"the given tree went with a patch",
+		).toHaveLength(1);
+
+		const again = await carried(at, [at.kept]);
+
+		expect(leftBy(SESSION)).toEqual({
+			carry: again.handover.at,
+			quest: HYPHA,
+			trees: [{ tree: again.handover.trees[0] }],
+		});
 	});
 });
 
@@ -400,47 +507,38 @@ describe("who else holds a tree the session gave back", () => {
 });
 
 describe("what an arrival writes down for the next carry from here", () => {
-	it("keeps the carry it came by, the trees it took and those given back, with how the files stood", async () => {
-		const at = await left((given) =>
-			writeFileSync(join(given, "draft.txt"), "never added\n"),
-		);
+	it("keeps the carry it came by, the trees it took and those given back of the carry this machine wrote down", async () => {
+		const at = await left();
 		const mine = own(at);
-		const patch = mine.trees.find(({ path }) => path === GIVEN)?.patch ?? "";
 
 		cameBack(at);
 
 		expect(arrivedBy(SESSION)).toEqual({
 			carry: after(mine, 60_000),
 			took: [{ at: at.kept, named: KEPT }],
-			givenBack: {
-				file: doneFileOf(at.from, SESSION),
-				done: standingOf(doneFileOf(at.from, SESSION)),
-				carry: mine.at,
-				trees: [{ path: GIVEN, patch: standingOf(join(at.from, patch)) }],
-			},
+			givenBack: { carry: mine.at, trees: [GIVEN] },
 		});
 	});
 
-	it("keeps no tree given back where this machine wrote no done file of the session, or one that says no time", async () => {
+	// The done file in the handover says what it likes: only this
+	// machine's own word names the carry a release is held to.
+	it("keeps those given back though this machine's done file in the handover says another time, or is gone", async () => {
 		const at = await left();
-		const file = doneFileOf(at.from, SESSION);
-		const { at: _at, ...untimed } = own(at);
+		const mine = own(at);
 		const by = cameBy(at);
+		const file = doneFileOf(at.from, SESSION);
 		for (const write of [
-			() => writeFileSync(file, JSON.stringify(untimed)),
+			() => writeFileSync(file, JSON.stringify({ ...mine, at: by.at })),
 			() => rmSync(file),
 		]) {
 			write();
 
-			noteArrival({
-				handover: by,
-				from: at.others,
-				home: at.home,
-				took: [],
-				own: at.from,
-			});
+			noteArrival({ handover: by, home: at.home, took: [] });
 
-			expect(arrivedBy(SESSION)).toEqual({ carry: by.at, took: [] });
+			expect(arrivedBy(SESSION)?.givenBack).toEqual({
+				carry: mine.at,
+				trees: [GIVEN],
+			});
 		}
 	});
 
@@ -489,11 +587,26 @@ describe("asking which trees a session gave back, and letting them go", () => {
 	});
 	const GONE = { kind: "tree", path: GIVEN, did: "gone" } as const;
 
-	it("names the tree as the carry was given it and as this machine's done file names it", async () => {
+	/** The trees a carry of both from `at` may let go, which there must be. */
+	const givenAt = (at: Here) => {
+		const given = givenBackHere(asked(at));
+		if (given === undefined) throw new Error("no tree was given back");
+		return given;
+	};
+	/** `trees` as given back, with this machine's word of its last carry. */
+	const givenOf = (trees: { tree: string; path: string }[]) => ({
+		trees,
+		noted: notedHere(),
+	});
+
+	it("names the tree as the carry was given it and as the carry that left it named it, with that carry's word", async () => {
 		const at = await left();
 		cameBack(at);
 
-		expect(givenBackHere(asked(at))).toEqual([{ tree: at.given, path: GIVEN }]);
+		expect(givenBackHere(asked(at))).toEqual({
+			trees: [{ tree: at.given, path: GIVEN }],
+			noted: notedHere(),
+		});
 	});
 
 	it("names none that holds the checkout the session was started in, or any folder it stands in", async () => {
@@ -501,19 +614,34 @@ describe("asking which trees a session gave back, and letting them go", () => {
 		cameBack(at);
 
 		for (const stands of [[at.given], [join(at.given, "src", "lib")]]) {
-			expect(givenBackHere({ ...asked(at), stands }), stands[0]).toEqual([]);
+			expect(
+				givenBackHere({ ...asked(at), stands }),
+				stands[0],
+			).toBeUndefined();
 		}
 		expect(
-			givenBackHere({ ...asked(at), stands: [at.home, at.kept] }),
+			givenBackHere({ ...asked(at), stands: [at.home, at.kept] })?.trees,
 			"one that stands beside it",
 		).toHaveLength(1);
+	});
+
+	// Let go, its folder would take the inner tree with it, which the
+	// session holds still and the carry would then find gone.
+	it("names none that holds another tree the carry still takes", async () => {
+		const at = await left();
+		cameBack(at);
+		const inner = join(at.given, "sub", "inner");
+
+		expect(
+			givenBackHere({ ...asked(at), trees: [at.kept, at.given, inner] }),
+		).toBeUndefined();
 	});
 
 	it("names none the carry isn't given", async () => {
 		const at = await left();
 		cameBack(at);
 
-		expect(givenBackHere({ ...asked(at), trees: [at.kept] })).toEqual([]);
+		expect(givenBackHere({ ...asked(at), trees: [at.kept] })).toBeUndefined();
 	});
 
 	it("names none for the trees a hypha's own carry takes", async () => {
@@ -524,13 +652,13 @@ describe("asking which trees a session gave back, and letting them go", () => {
 			join(arrivedDir(), `${HYPHA}.json`),
 		);
 		expect(arrivedBy(HYPHA)?.givenBack, "an arrival's word lies there").toEqual(
-			expect.objectContaining({ trees: [{ path: GIVEN }] }),
+			expect.objectContaining({ trees: [GIVEN] }),
 		);
 
-		expect(givenBackHere({ ...asked(at), session: HYPHA })).toEqual([]);
+		expect(givenBackHere({ ...asked(at), session: HYPHA })).toBeUndefined();
 	});
 
-	it("settles only the tree given back, by the name this machine's done file gives it", async () => {
+	it("settles only the tree given back, by the name the carry that left it gave it", async () => {
 		const at = await left();
 		cameBack(at);
 		const settled: string[] = [];
@@ -543,7 +671,7 @@ describe("asking which trees a session gave back, and letting them go", () => {
 					return [GONE];
 				},
 			},
-			givenBackHere(asked(at)),
+			givenAt(at),
 		);
 
 		expect(settled).toEqual([GIVEN]);
@@ -564,7 +692,7 @@ describe("asking which trees a session gave back, and letting them go", () => {
 		for (const said of lines) {
 			const back = await letGoGiven(
 				{ ...asked(at), settles: async () => said },
-				givenBackHere(asked(at)),
+				givenAt(at),
 			);
 
 			expect([...back.gone], JSON.stringify(said)).toEqual([]);
@@ -576,10 +704,10 @@ describe("asking which trees a session gave back, and letting them go", () => {
 	// it was told as one that stays here.
 	it("keeps a tree let go out of the carry where the settle of a later one throws", async () => {
 		const at = await left();
-		const given = [
+		const given = givenOf([
 			{ tree: at.given, path: GIVEN },
 			{ tree: at.kept, path: KEPT },
-		];
+		]);
 
 		const back = await letGoGiven(
 			{
@@ -596,9 +724,9 @@ describe("asking which trees a session gave back, and letting them go", () => {
 		expect(back.lines).toEqual([GONE]);
 	});
 
-	it("asks of no tree the records don't name the session on, and of none where they can't be read", async () => {
+	it("asks of no tree the records don't name the session on, saying so, and of none where they can't be read", async () => {
 		const at = await left();
-		const given = [{ tree: at.given, path: GIVEN }];
+		const given = givenOf([{ tree: at.given, path: GIVEN }]);
 		const settles = async () => {
 			throw new Error("asked of a tree the session doesn't hold");
 		};
@@ -619,6 +747,15 @@ describe("asking which trees a session gave back, and letting them go", () => {
 		);
 
 		expect([...unheld.gone, ...unread.gone]).toEqual([]);
+		expect(unheld.lines).toEqual([
+			{
+				kind: "tree",
+				path: GIVEN,
+				did: "kept",
+				why: "The work tool's records here don't name the session on it, so it is carried on.",
+			},
+		]);
+		expect(unread.lines).toEqual([]);
 		expect(lies(at.given)).toBe("there");
 	});
 });

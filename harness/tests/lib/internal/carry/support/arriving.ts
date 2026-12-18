@@ -215,7 +215,7 @@ export function arrivals(made: string[]) {
 			trees: [tree],
 			...moved,
 		});
-		return { origin, from, head };
+		return { origin, from, head, leaving };
 	}
 
 	/**

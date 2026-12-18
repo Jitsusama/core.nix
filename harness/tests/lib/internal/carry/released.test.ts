@@ -250,6 +250,24 @@ describe("what a done file says of the trees its session released", () => {
 		expect(said).toEqual({ released: [{ path: "~/far/two", carry: CARRY }] });
 	});
 
+	// A carry that tried a tree and left it here names it by its whole
+	// path: its own word says the tree stays, so none says it was given back.
+	it("says nothing of one the carry tried and left here, named by its whole path", () => {
+		const { home, dirs, took, release } = noting();
+		took(["one", "two"]);
+		release("one");
+		release("two");
+
+		const said = releasedSaid(
+			SESSION,
+			[{ path: join(home, "one") }],
+			home,
+			dirs.released,
+		);
+
+		expect(said).toEqual({ released: [{ path: "~/far/two", carry: CARRY }] });
+	});
+
 	it("says no word at all where it released none, or hands on each", () => {
 		const { home, dirs, took, release } = noting();
 		took(["one"]);
@@ -317,13 +335,8 @@ describe("what an arrival writes down", () => {
 		carry: CARRY,
 		took: [{ at: "/home/w/trees/one", named: "~/trees/one" }],
 		givenBack: {
-			file: "/scratch/handover/kestrel/s-1.done.json",
-			done: "1:2:3:4",
 			carry: "2026-12-18T08:00:00.000Z",
-			trees: [
-				{ path: "~/trees/two" },
-				{ path: "~/trees/three", patch: "5:6:7:8" },
-			],
+			trees: ["~/trees/two", "~/trees/three"],
 		},
 	};
 
@@ -373,7 +386,7 @@ describe("what an arrival writes down", () => {
 					{ at: "/home/w/trees/two", named: "~/../two" },
 					{ at: "/home/w/trees/three" },
 				],
-				givenBack: { ...ARRIVED.givenBack, done: undefined },
+				givenBack: { ...ARRIVED.givenBack, carry: undefined },
 			}),
 		);
 
