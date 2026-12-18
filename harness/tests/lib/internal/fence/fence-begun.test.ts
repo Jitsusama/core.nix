@@ -83,6 +83,27 @@ describe("how a start was begun", () => {
 		);
 	});
 
+	// The risk desk, 18 December: a none listed under a hypha whose pi
+	// never stood stayed, and lifted the fence a later start on that
+	// hypha declared, so none was had over a declared fence by order.
+	it("reads a hypha's listing only for the start it was written for: an old one says nothing", () => {
+		const said = new Date("2026-12-18T05:00:00Z");
+		sayBegun(HYPHA, { fence: "none", why: "the desktop" }, folder, said);
+		const env = { QUEST_WORKFLOW_AUTOLOAD_ID: HYPHA };
+		const argv = ["node", "pi"];
+
+		const soon = new Date("2026-12-18T05:14:00Z");
+		expect(begunHere(env, argv, folder, soon)?.fence).toBe("none");
+		const later = new Date("2026-12-18T05:16:00Z");
+		expect(begunHere(env, argv, folder, later)).toBeUndefined();
+		expect(
+			settleBegun(env, SESSION, folder, later),
+			"an old one is not settled",
+		).toBe(false);
+		expect(begunAs(SESSION, folder)).toBeUndefined();
+		expect(readdirSync(folder), "and is taken off").toEqual([]);
+	});
+
 	it("keeps a session's own word over its hypha's next start", () => {
 		sayBegun(SESSION, { fence: "none", why: "the desktop" }, folder);
 		sayBegun(HYPHA, { fence: "default", by: STARTER }, folder);
