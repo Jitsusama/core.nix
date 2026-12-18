@@ -529,11 +529,14 @@ though the session's presence keeps them all), `usage`, the networks it
 session's record says a book of starts names, else the orchestrator it
 names, each only as an address other than its own) with
 `started_by_from` (`book` or `presence`; only `book` is a node's word,
-as `presence` is the session's own claim; for a session elsewhere,
-`book` is its own machine's node's word as this machine's store keeps
-it, which its link writes there, so whatever can write that store can
-say it, as it can any presence, and of a worker's session it is the
-word of whoever runs on that worker, kept only of an address no other
+as `presence` is the session's own claim; of a start relayed to this
+machine, `book` names the cell the book's line keeps as asking it,
+which is the word of the node that relayed it and which nothing
+weighs (The Socket); for a session elsewhere, `book` is its own
+machine's node's word as this machine's store keeps it, which its
+link writes there, so whatever can write that store can say it, as
+it can any presence, and of a worker's session it is the word of
+whoever runs on that worker, kept only of an address no other
 machine's rows show (The Link); a hold two living sessions claim
 takes no starter from this node's book, which can't say which of them
 it started), `made_by` (who its session's record says asked for its

@@ -8,6 +8,8 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   itself, a cell for a desk that had none, as that start's line
   keeps it and no ask can say.
 - `landed.rs`: who started each hold the book's lines landed as,
+  who the node says started each, the cell a line keeps as asking
+  a start relayed here among them,
   and what the newest start of each named of it, read of the lines
   once and handed out again until a line is borrowed to be changed,
   which the lines themselves mark.
@@ -27,7 +29,9 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   and the other machine its newest start of a session landed on;
   and whether a start let go ahead is answered as having no starter;
   and whether a start's line says it began new work; and what a
-  line keeps of who asked that a session is told; and which holds
+  line keeps of who asked that a session is told, and the cell it
+  keeps as asking a relay, which a node says started the hold and
+  weighs nothing by; and which holds
   a machine keeps as sprouted, and the lanes one cell sprouted from
   one hold, read under a single hold of the book.
 - `new_pi.rs`: whether a start's command opens a new session of pi

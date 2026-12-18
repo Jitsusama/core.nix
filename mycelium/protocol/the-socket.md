@@ -60,7 +60,7 @@ keyed, and costs its ask that word alone.
 | `"HereMark"` | `{"HereMark": mark}`, the person at its maker or away |
 | `"Machines"` | `{"Machines": [machine]}`, this machine first, then each other |
 | `"Builders"` | `{"Builders": [builder]}`, the builders it sends Nix builds to |
-| `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, the rest left out |
+| `{"StartedBy": [held]}` | `{"StartedBy": {held: address}}`, the starter its book names for each held id here, or else the cell that book's line keeps as asking a start relayed here, as a held session's `started_by` says, the rest left out |
 | `{"Returns": [session]}` | `{"Returns": {session: {"held_before", "returning"}}}`, what its row says of each session of this machine named, 1024 at most: the holds it stood in before, left out where it says none, and its return after a boot without `said`, `begins` and `cause`, left out where it says none; a session whose row says neither, or it holds no row of, is left out |
 | `{"Stands": [session]}` | `{"Stands": {session: stands}}`, how each session named stands on this machine, 256 at most: `runs`, `parked`, `carried`, `ended` or `unknown` (the `end` kind, below) |
 | `{"StandsOn": {"machine", "sessions"}}` | `{"Stands": {session: stands}}`, how each session named stands on `machine`, 256 at most, as the machine a link here reaches under that name answers once, no link dialled for it, or of this machine as above; refused in words that open with the machine's name (the `end` kind, below) |
@@ -997,8 +997,16 @@ hold a session runs in and is never proof of it. A
 held session says `started_by` where a book of starts names who asked
 for its hold: this node's, for a start asked of it here or relayed to
 another machine, else that machine's node's, as its link carried it.
-A start relayed is booked only where it was asked, so only that
-machine's records name its starter by a book. A held session says
+A start relayed is counted toward its starter only where it was
+asked. The machine it began on says the cell its book's line keeps
+as asking it. Of a start it took as its maker's, that is the cell
+its maker's node said asked; of one a worker machine beside it
+relayed, the cell the relay named, where a link's key proved the
+relay; and of a start that brought a session in or back, none. It
+says that cell as the hold's starter, to its own readers and to a
+link's end that asks, and weighs nothing by it: it ends no hold for
+that cell, tells it of none and counts no start toward it. A held
+session says
 `owner`, `starter_quest` and `made_by` where the same book names them,
 as a start's `owner` and `made_by` below say, and `asked_by` where
 that book's line says who the node that counted the start found
