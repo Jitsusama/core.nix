@@ -813,17 +813,21 @@ mod tests {
             None,
             "a wait for a hold was tried again after a person's update made the switch"
         );
-        // A pause still stands after a person's ask ran through it.
+        // A pause still stands after a person's ask ran through it, and
+        // the profile read again each time round names no new switch.
         let mut f = seen_running();
+        f.saw_switched_at(500);
         let now = 1_000 + PAUSE_TOLD_AFTER;
         let paused = paused_at(1_000);
         let told = answered(&mut f, &paused, now).expect("a pause a day old went untold");
         f.not_told(&told, now);
         a_persons_update(&mut f);
+        f.saw_switched_at(500);
         assert_eq!(
             f.to_tell(now + RETELL_FIRST),
             Some(told.clone()),
-            "a pause's notice still to give was dropped by a person's update"
+            "a pause's notice still to give was dropped by a person's update, or by a switch \
+             already counted"
         );
         // But the machine falls behind no longer once it switched, by a
         // person's update or a rollback, so the notice waits a day of none.
