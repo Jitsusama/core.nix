@@ -54,6 +54,7 @@ import {
 import { NAMING_TAKEN_BACK } from "../../../lib/internal/session/record-named.ts";
 import {
 	answerRestartCarries,
+	answerStopForStart,
 	quitsToStartAgain,
 	startsAgainOn,
 } from "../../../lib/internal/session/restart-carries.ts";
@@ -2659,19 +2660,28 @@ const ROUND: Out = {
 	work: { kind: "review-round" },
 };
 
+/** When each command a seat's job workflow stops was begun. */
+const SINCE = "2026-12-17T21:00:03.000Z";
+
 /**
  * Put `out` on a seat's bus as its job host lists them, with `unsaid`
  * ends beside them, and a job workflow that carries at a start again
- * where `carrier`.
+ * where `carrier`, and stops each command of `out` where it is asked
+ * to for a start.
  */
-function jobsOut(
-	room: Room,
-	out: readonly Out[],
-	unsaid = 0,
-	carrier = true,
-): void {
+function jobsOut(room: Room, out: Out[], unsaid = 0, carrier = true): void {
 	stops.push(
 		answerRestartCarries(room.events, (of) => carrier && of === SESSION),
+		answerStopForStart(room.events, (of) => {
+			if (!carrier || of !== SESSION) return [];
+			const commands = out.filter(({ kind }) => kind === "shell");
+			for (const one of commands) out.splice(out.indexOf(one), 1);
+			return commands.map(({ id, label }) => ({
+				id,
+				command: `${label}, whole`,
+				since: SINCE,
+			}));
+		}),
 		announceJobHost(room.events, {
 			start: () => ({}) as never,
 			pending: () => out.length + unsaid,
@@ -2904,23 +2914,88 @@ describe("a room's seat asked from outside to begin again", () => {
 		expect(quitsToStartAgain(room.log), "its quit carries it").toBe(true);
 	});
 
-	it("waits on a command out, saying which, and goes by itself once it has ended", async () => {
+	// 17 December: eighteen sessions were each asked to stop their timers
+	// and watchers by hand before such a start could go.
+	it("waits on no command out: it stops each as it goes, tells its asker which, and leaves them in its log for its start", async () => {
 		const room = seat({ current: true });
 		const said = answersOf(room);
-		const out = [call(MINUTE)];
+		const out = [call(MINUTE), WAIT];
+		jobsOut(room, out);
+
+		beginAgainOf(room.ctx as never)?.ask(askNow());
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(said).toEqual([
+			{
+				is: "leaving",
+				session: SESSION,
+				folder: room.runs,
+				out: "a sense job is out (j1: word of what it wants)",
+				stopped: ["j2"],
+			},
+		]);
+		expect(out, "the wait goes with the start").toEqual([WAIT]);
+		expect(
+			room.entries.find(({ type }) => type === RESTARTING_ENTRY)?.data,
+		).toMatchObject({
+			stopped: [{ id: "j2", command: "a build, whole", since: SINCE }],
+			askedBy: ["85PKB2"],
+		});
+		expect(room.answered, "told by the pi it starts").toEqual([]);
+	});
+
+	it("waits on a round out, which no start stops, and stops no command until it goes", async () => {
+		const room = seat({ current: true });
+		const said = answersOf(room);
+		const out = [ROUND, call(MINUTE)];
 		jobsOut(room, out);
 
 		beginAgainOf(room.ctx as never)?.ask(askNow());
 		await until("it to answer", () => said.length > 0);
 		await quietFor(LOOK_MS, 2);
 		expect(room.asked, "its node is asked nothing").toEqual([]);
-		out.pop();
+		expect(out, "the command runs on").toHaveLength(2);
+		out.shift();
 
 		await until("the seat to quit", () => room.quits.length > 0);
 		expect(said).toEqual([
-			{ is: "waits", why: "a command is out (j2: a build)" },
-			{ is: "leaving", session: SESSION, folder: room.runs },
+			{ is: "waits", why: "a review watch is out (j3: a council)" },
+			{
+				is: "leaving",
+				session: SESSION,
+				folder: room.runs,
+				stopped: ["j2"],
+			},
 		]);
+	});
+
+	it("tells its session at once what it stopped, where its quit then didn't hold", async () => {
+		const room = seat({ current: true });
+		room.state.quitHolds = false;
+		jobsOut(room, [call(MINUTE)]);
+
+		beginAgainOf(room.ctx as never)?.ask(askNow());
+
+		await until("its session to be told", () => room.answered.length > 0);
+		expect(room.answered).toHaveLength(1);
+		expect(room.answered[0]).toMatch(
+			/^This session stopped one background command of its own to begin again on its own conversation, as 85PKB2 asked, and its quit did not hold/u,
+		);
+		expect(room.answered[0]).toContain(
+			`j2, begun at ${SINCE}:\na build, whole`,
+		);
+	});
+
+	it("stops nothing for a harness laid, which waits the command out", async () => {
+		const room = seat();
+		const out = [call(MINUTE)];
+		jobsOut(room, out);
+
+		room.follower?.consider(true);
+		await quietFor(LOOK_MS, 2);
+
+		expect(room.asked, "its node is asked nothing").toEqual([]);
+		expect(out, "the command runs on").toHaveLength(1);
 	});
 
 	// R2OEZ7, 16 December: its hold begun in the folder all trees lie

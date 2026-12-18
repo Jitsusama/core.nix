@@ -222,6 +222,23 @@ describe("what the asker is told", () => {
 		).toContain("every check passed. Nothing of its own is out. It says so");
 	});
 
+	it("as it leaves: which commands of its own it stopped to go", () => {
+		const leaving = {
+			is: "leaving",
+			session: SESSION,
+			folder: "/trees/a-tree",
+		} as const;
+		expect(
+			beginAgainWords(ASK, { ...leaving, stopped: ["j2", "j5"] }),
+		).toContain(
+			"Nothing of its own is out. It stopped 2 background commands of its own to go (j2, j5), which no start carries; its start tells it which, and it lays again what it still needs. It says so once it is back",
+		);
+		expect(
+			beginAgainWords(ASK, { ...leaving, stopped: ["j2"] }),
+			"one",
+		).toContain("It stopped one background command of its own to go (j2),");
+	});
+
 	it("as it waits: on what, and that it goes by itself", () => {
 		expect(
 			beginAgainWords(ASK, {
