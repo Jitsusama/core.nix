@@ -1427,6 +1427,40 @@ as long, and `null` where no such file is found, several go by the
 id, or what is named so is a link: it is never nought. A hidden file
 is no log, and no other folder is looked in.
 
+Beside them too `uses` says `trees`, what the session's work trees
+hold on its machine's disk, as `{"at", "bytes", "whole"}`. A node
+walks no tree: it reads the one file the machine's disk guard keeps
+its counts in, 4 MiB of it at the most, and the records the sessions'
+harness keeps of each tree its broker cut and the sessions holding
+it. A session's trees are those a record names it a holder of,
+which is the word of the account the sessions run as and holds no
+session to anything: the figure is to be shown, and nothing decided by
+it. Each tree is counted as the folder that is the tree or holds it,
+the deepest such, among those a class of the guard's that declares the
+part `trees` counts apart, each a folder straight in the class's one
+root; a folder is counted once however many of the session's trees lie
+in it. `bytes` is what the guard says those folders hold of their own,
+summed: a tree two sessions hold, or a folder a tree of each lies in,
+is in each one's, and where the guard counts apart what folders share,
+what a tree shares with another folder is in none. `at` is when the
+oldest count that holds one of them ended, which may be a day old or
+more, and of a session no count holds a tree of, when the oldest count
+of trees read ended. `whole` is `false` where `bytes` is a floor:
+a count that holds one of them says it isn't whole, a tree is in
+no count, as one cut since the count is, or the records name less
+than is there, as where one wasn't read or names a tree that stands
+and can't be made a work tree of. A session that holds no tree says
+`bytes` 0, and a tree that is gone is no tree. `trees` is `null`,
+which is not nought, where the machine's guard keeps no such file,
+the file is past reading, no class it counts declares the part
+`trees` or no reading is made yet; it is absent from a node from
+before the key, and `null` where a later node passes that node's
+answer on. A reading of the file and the records is made on a thread
+of its own and kept a minute, and a list asked inside it says that
+reading again. The list that finds none so young has the next made
+and waits a quarter of a second for it at the most: one that takes
+longer is said by a later list, and the last is said until then.
+
 A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says

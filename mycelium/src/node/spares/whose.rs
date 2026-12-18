@@ -49,6 +49,10 @@ pub(super) struct Whose<'a> {
     /// Whether a record of another account's was there and named
     /// nothing, by its own fault: whose tree it is isn't known.
     unnamed: Cell<bool>,
+    /// Whether the records, either account's, name less than is
+    /// there: one was at fault, or names a tree that stands and
+    /// makes none, or a session that isn't believed.
+    short: Cell<bool>,
 }
 
 impl<'a> Whose<'a> {
@@ -70,6 +74,7 @@ impl<'a> Whose<'a> {
             theirs,
             crowded,
             unnamed,
+            short: Cell::new(false),
         }
     }
 
@@ -104,6 +109,9 @@ impl<'a> Whose<'a> {
     pub(super) fn records(&self) -> Vec<Record> {
         let record = |(name, text): (String, Vec<u8>)| self.record(&name, &text);
         let records = self.read().into_iter().filter_map(record).collect();
+        if !self.of.faulted.borrow().is_empty() {
+            self.short.set(true);
+        }
         self.of.listed();
         records
     }
@@ -171,22 +179,37 @@ impl<'a> Whose<'a> {
             return None;
         };
         let Some(theirs) = &self.theirs else {
+            let path = fs::canonicalize(&record.path);
             return Some(Record {
-                path: fs::canonicalize(&record.path).ok()?,
+                path: path.ok().or_else(|| self.unmade(&record.path))?,
                 sessions: record.sessions,
             });
         };
-        let path = theirs.bound(&record.path)?;
+        let bound = theirs.bound(&record.path);
+        let path = bound.or_else(|| self.unmade(&record.path))?;
         let crowded = record.sessions.len() > HOLDERS_MOST;
         if crowded {
             self.of.record(name, Fault::Crowded);
             self.crowded.borrow_mut().push(path.clone());
         }
-        let named = if crowded { Vec::new() } else { record.sessions };
-        Some(Record {
-            path,
-            sessions: believed(named),
-        })
+        let named = each_once(if crowded { Vec::new() } else { record.sessions });
+        let (named, sessions) = (named.len(), believed(named));
+        if sessions.len() < named {
+            self.short.set(true);
+        }
+        Some(Record { path, sessions })
+    }
+
+    /// Notes that the records name less than is there where `tree`,
+    /// which a record names and which makes no work tree, is not
+    /// gone: it stands, or whether it does can't be told. None, as
+    /// the tree it makes.
+    fn unmade(&self, tree: &Path) -> Option<PathBuf> {
+        let gone = |error: io::Error| error.kind() == io::ErrorKind::NotFound;
+        if !(tree.is_absolute() && fs::symlink_metadata(tree).is_err_and(gone)) {
+            self.short.set(true);
+        }
+        None
     }
 
     /// The `holders` of one tree, as its records together name them:
@@ -197,6 +220,16 @@ impl<'a> Whose<'a> {
         } else {
             each_once(holders)
         }
+    }
+
+    /// Whether the records name every tree there and each one's
+    /// holders, asked once [`Self::records`] has read them: their
+    /// folder was read, no record was at fault, none names a tree
+    /// that stands and makes no work tree, and none a session that
+    /// isn't believed. A record whose tree is gone names nothing
+    /// and leaves nothing out.
+    pub(super) fn all_read(&self) -> bool {
+        self.believed() && !self.unnamed.get() && !self.short.get()
     }
 
     /// The quest `session` works, one a record names, as pi's record
