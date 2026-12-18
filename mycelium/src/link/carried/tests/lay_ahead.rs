@@ -74,7 +74,7 @@ fn an_ask_to_lay_ahead_is_put_to_no_end_whose_hello_says_no_lays_ahead() {
 // connected, which a link of this build says.
 #[test]
 fn an_ask_to_lay_ahead_is_handed_to_no_link_that_said_no_lays_ahead() {
-    super::settle::handed_only_to_a_link_that_says(
+    settle::handed_only_to_a_link_that_says(
         "lays_ahead",
         &said_of(false),
         "settles",
