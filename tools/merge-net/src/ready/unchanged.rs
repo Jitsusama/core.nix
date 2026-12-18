@@ -155,9 +155,16 @@ fn judged(stands: &str, commit: &str, files: &[String], asks: &Asks) -> Judged {
 }
 
 /// What a head at `commit` that no run kept under `root` passed at
-/// is refused with, where GitHub was read to hold `stood` on it.
-fn ungated_as(root: &Path, commit: &str, _: &Stood) -> String {
-    super::passes::ungated(root, commit)
+/// is refused with, where GitHub was read to hold `stood` on it. A
+/// yes there was said where the head was weighed, so its writer is
+/// sent to that weighing and isn't told to make the run again here.
+/// Without one, the head is told how a run is made or brought.
+fn ungated_as(root: &Path, commit: &str, stood: &Stood) -> String {
+    if matches!(stood, Stood::Yes(_)) {
+        super::passes::yes_unrun_here(commit)
+    } else {
+        super::passes::ungated(root, commit)
+    }
 }
 
 /// What `ready` answers for `commit`, which no run of its change is

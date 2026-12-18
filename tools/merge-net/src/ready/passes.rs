@@ -304,6 +304,21 @@ pub fn ungated(root: &Path, commit: &str) -> String {
     )
 }
 
+/// What `ready` says of `commit`, by its whole name, when no gate
+/// passed at it here or brought and GitHub holds a yes on it: a
+/// machine that weighed it keeps its run, so the head is sent there
+/// and no run is asked for again here, nor a record carried by hand.
+pub fn yes_unrun_here(commit: &str) -> String {
+    format!(
+        "this machine keeps no changed-checks run of {}, whose yes GitHub holds, so \
+         nothing of it is weighed again here and that yes is left as it stands; ask the \
+         keeper of main, by a question that names the head whole, {commit}, to weigh and \
+         merge it where its run is kept, or take origin's main in, pass its gate at that \
+         head and merge at that yes",
+        short(commit)
+    )
+}
+
 /// What `ready` says of `commit`, behind origin's main at `main`, which
 /// since moved `shared` of its files unseen by its run at `checked`. A
 /// run again at a head behind main would check it against the same old
