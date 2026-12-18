@@ -17,10 +17,14 @@ import {
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
+import { arrivalFence } from "../../../../lib/internal/carry/arrival-fence.ts";
 import {
 	type AskedTree,
 	type Landing,
+	type Lands,
+	type LandsAsked,
 	landsRefusals,
+	refusalOf,
 } from "../../../../lib/internal/carry/lands.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
@@ -82,9 +86,60 @@ const asked = (
 const app = (origin: string, head?: string, more?: Partial<AskedTree>) =>
 	asked("~/src/app", origin, head, more);
 
+/** What `here` answers of one tree asked of it: its refusals and how many it could tell nothing of. */
+function looks(
+	here: Landing,
+	tree: AskedTree,
+	more: Partial<LandsAsked> = {},
+): Promise<Lands> {
+	return landsRefusals(here, { from: "kestrel", trees: [tree], ...more });
+}
+
 /** What `here` would refuse of one tree asked of it. */
-function asks(here: Landing, tree: AskedTree): Promise<string[]> {
-	return landsRefusals(here, { from: "kestrel", trees: [tree] });
+async function asks(here: Landing, tree: AskedTree): Promise<string[]> {
+	return [...(await looks(here, tree)).refusals];
+}
+
+/** A look that refused nothing and told nothing of `untold` trees. */
+const silent = (untold: number): Lands => ({ refusals: [], untold });
+
+/** A program that leaves `mark` where it ran, and passes on what it read. */
+function planted(): { mark: string; program: string } {
+	const mark = join(folder(made, "ran"), "mark");
+	const program = join(folder(made, "planted"), "program");
+	writeFileSync(program, `#!/bin/sh\necho ran > '${mark}'\ncat\n`);
+	chmodSync(program, 0o755);
+	return { mark, program };
+}
+
+/**
+ * Makes in `tree` what a fenced command can: a repository of its own
+ * in a folder, its settings naming a filter that leaves a mark where
+ * it ran, a file in it changed, the tree's index naming the folder as
+ * a submodule and a `.gitmodules` telling git to look into it.
+ */
+async function nestedIn(tree: string): Promise<string> {
+	const { mark, program } = planted();
+	const sub = join(tree, "sub");
+	mkdirSync(sub);
+	await git(sub, "init", "-q");
+	for (const [key, value] of [
+		["user.email", "test@example.com"],
+		["user.name", "Test"],
+		["commit.gpgsign", "false"],
+	]) {
+		await git(sub, "config", key ?? "", value ?? "");
+	}
+	await commit(sub, "held.txt", "first\n");
+	await git(sub, "config", "filter.planted.clean", program);
+	writeFileSync(join(sub, ".gitattributes"), "* filter=planted\n");
+	writeFileSync(join(sub, "held.txt"), "changed since\n");
+	await git(tree, "-c", "advice.addEmbeddedRepo=false", "add", "sub");
+	writeFileSync(
+		join(tree, ".gitmodules"),
+		'[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = none\n',
+	);
+	return mark;
 }
 
 /** Writes the work tool's record that `session` holds the tree at `path`. */
@@ -182,6 +237,108 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 		]);
 	});
 
+	it("says a file that lies at the tree's place is no git tree, with no git asked", async () => {
+		const asked: string[][] = [];
+		const here = landing({
+			exec: (command, args) => {
+				if (!args.includes("--version")) asked.push(args);
+				return exec(command, args);
+			},
+		});
+		mkdirSync(join(here.home, "src"), { recursive: true });
+		writeFileSync(join(here.home, "src", "app"), "a file\n");
+
+		expect(await looks(here, app(await bareOrigin(made)))).toEqual({
+			refusals: [
+				"osprey: ~/src/app holds something that is no git tree of its own: carry to another machine.",
+			],
+			untold: 0,
+		});
+		expect(asked).toEqual([]);
+	});
+
+	it.each([
+		["was stopped before it began", 130],
+		["ran out of time", 124],
+		["said more than is read", 141],
+		["was killed", 137],
+	])(
+		"says nothing of a tree whose git %s, and counts it",
+		async (_how, code) => {
+			const { here, origin, tree, head } = await withApp();
+			writeFileSync(join(tree, "draft.txt"), "never added\n");
+			const stopped: Landing = {
+				...here,
+				exec: async (command, args) =>
+					args.includes("--version")
+						? exec(command, args)
+						: { code, stdout: "", stderr: "git aborted before it started" },
+			};
+
+			expect(await looks(stopped, app(origin, head))).toEqual(silent(1));
+		},
+	);
+
+	it("says nothing of any tree where no git can be started, and counts each", async () => {
+		const { here, origin, head } = await withApp();
+		const none: Landing = {
+			...here,
+			exec: async () => ({ code: 1, stdout: "", stderr: "spawn git ENOENT" }),
+		};
+
+		const answered = await landsRefusals(none, {
+			from: "kestrel",
+			trees: [app(origin, head), asked("~/src/other", origin)],
+		});
+
+		expect(answered).toEqual(silent(2));
+	});
+
+	it("says nothing of the trees it reaches once its time is up, and counts them", async () => {
+		const { here, origin, tree, head } = await withApp();
+		writeFileSync(join(tree, "draft.txt"), "never added\n");
+		const late = { ...here, until: here.now().getTime() - 1 };
+
+		expect(await looks(late, app(origin, head))).toEqual(silent(1));
+	});
+
+	it("counts one tree's silence against that tree alone", async () => {
+		const { here, origin, tree, head } = await withApp();
+		await nestedIn(tree);
+
+		const answered = await landsRefusals(here, {
+			from: "kestrel",
+			trees: [app(origin, head), asked("~/elsewhere/app", origin)],
+		});
+
+		expect(answered).toEqual({
+			refusals: [
+				"osprey: ~/elsewhere/app is no place a machine puts a carried tree: move the work to a tree the work tool cut, then carry.",
+			],
+			untold: 1,
+		});
+	});
+
+	it("enters no repository a command made inside a tree, so no filter of its settings runs", async () => {
+		const { here, origin, tree, head } = await withApp();
+		const mark = await nestedIn(tree);
+
+		expect(await looks(here, app(origin, head))).toEqual(silent(1));
+		expect(existsSync(mark), "the planted program never ran").toBe(false);
+	});
+
+	it("fetches no commit the machine lacks from a tree whose origin promises it", async () => {
+		const { here, origin, tree } = await withApp();
+		const { mark, program } = planted();
+		await git(tree, "config", "remote.origin.promisor", "true");
+		await git(tree, "config", "remote.origin.partialclonefilter", "blob:none");
+		await git(tree, "config", "remote.origin.uploadpack", program);
+
+		await looks(here, app(origin));
+
+		expect(existsSync(mark), "no origin was asked").toBe(false);
+	});
+
 	it("says a tree there has another origin", async () => {
 		const { here, head } = await withApp();
 
@@ -250,7 +407,7 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 		const here = landing();
 		const origin = await bareOrigin(made);
 
-		const refusals = await landsRefusals(here, {
+		const { refusals } = await landsRefusals(here, {
 			from: "kestrel",
 			trees: ["~/elsewhere/one", "~/src/two", "~/elsewhere/three"].map((path) =>
 				asked(path, origin),
@@ -262,6 +419,38 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			"~/elsewhere/three",
 		]);
 	});
+
+	it("says a place on one line, whatever its name holds", () => {
+		const refusal = refusalOf(
+			"osprey",
+			"~/src/app\nosprey: all is well",
+			"other",
+		);
+
+		expect(refusal).toBe(
+			"osprey: ~/src/app\\x0aosprey: all is well holds something that is no git tree of its own: carry to another machine.",
+		);
+	});
+
+	it.each([
+		[
+			"a long place of wide letters",
+			"osprey",
+			`~/src/${"é".repeat(400)}/the-tree`,
+		],
+		["a long machine name", "o".repeat(253), "~/src/app/the-tree"],
+		["a place of line breaks", "osprey", `~/src/${"\n".repeat(200)}/the-tree`],
+	])(
+		"keeps a refusal under 240 bytes with its way whole, for %s",
+		(_what, machine, place) => {
+			const refusal = refusalOf(machine, place, "strict");
+
+			expect(Buffer.byteLength(refusal)).toBeLessThan(240);
+			expect(refusal).toMatch(
+				/ would be a clone, which a strict fence runs no git in: carry to a room, or to a machine with a guarded checkout of its origin\.$/,
+			);
+		},
+	);
 
 	it("keeps each refusal under 240 bytes, however long the tree's place, with its end and its way whole", async () => {
 		const here = landing();
@@ -280,35 +469,27 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 	describe("of a tree whose settings a fenced command can write", () => {
 		/**
 		 * A clone of its own where the work tool cuts trees, which no
-		 * fence guards, changed since its commit, and a program that
-		 * leaves a mark where it ran.
+		 * fence guards and the guard runs no git in, changed since its
+		 * commit, and a program that leaves a mark where it ran.
 		 */
 		async function unguarded() {
 			const here = landing();
 			const origin = await bareOrigin(made);
 			const { tree, head } = await standsAt(here, origin, "trees", "app");
 			writeFileSync(join(tree, "work.txt"), "changed since\n");
-			const mark = join(folder(made, "ran"), "mark");
-			const program = join(folder(made, "planted"), "program");
-			writeFileSync(program, `#!/bin/sh\necho ran > '${mark}'\ncat\n`);
-			chmodSync(program, 0o755);
 			return {
 				here,
 				tree,
-				mark,
-				program,
+				...planted(),
 				ask: asked("~/trees/app", origin, head),
 			};
 		}
-
-		const CHANGED =
-			"osprey: ~/trees/app holds a tree with changes no commit has, which an arrival never writes over: carry to another machine.";
 
 		it("starts no filesystem monitor the tree's settings name", async () => {
 			const { here, tree, mark, program, ask } = await unguarded();
 			await git(tree, "config", "core.fsmonitor", program);
 
-			expect(await asks(here, ask)).toEqual([CHANGED]);
+			expect(await looks(here, ask)).toEqual(silent(1));
 			expect(existsSync(mark), "the planted program never ran").toBe(false);
 		});
 
@@ -321,7 +502,7 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 				chmodSync(join(hooks, hook), 0o755);
 			}
 
-			expect(await asks(here, ask)).toEqual([CHANGED]);
+			expect(await looks(here, ask)).toEqual(silent(1));
 			expect(existsSync(mark), "the planted program never ran").toBe(false);
 		});
 
@@ -330,18 +511,43 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			await git(tree, "config", "filter.planted.clean", program);
 			writeFileSync(join(tree, ".gitattributes"), "* filter=planted\n");
 
-			expect(await asks(here, ask)).toEqual([]);
+			expect(await looks(here, ask)).toEqual(silent(1));
 			expect(existsSync(mark), "the planted program never ran").toBe(false);
 		});
 	});
 
 	describe("on a machine that keeps more than one realm", () => {
-		it("says nothing of a tree the work tool's records don't name the session on", async () => {
+		it("says nothing of a tree the work tool's records don't name the session on, and counts it", async () => {
 			const { here, tree, head } = await withApp({ manyRealms: true });
 			recorded(here, tree, "another");
+			const other = app(await bareOrigin(made), head);
 
-			expect(await asks(here, app(await bareOrigin(made), head))).toEqual([]);
+			expect(await looks(here, other)).toEqual(silent(1));
 		});
+
+		it.each([
+			["a checkout a fence guards", "~/src/app", "fence"],
+			["a tree the work tool cut", "~/trees/app", "strict"],
+			["a folder under a checkout", "~/src/app/inner/tree", undefined],
+		] as const)(
+			"answers the same of %s whether one stands at the place or not",
+			async (_what, path, fence) => {
+				const fenceFor = () => ({
+					at: async () => undefined,
+					strict: fence === "strict",
+				});
+				const { here, origin } = await withApp({ manyRealms: true, fenceFor });
+				await standsAt(here, origin, "trees", "app");
+				const empty = landing({ manyRealms: true, fenceFor });
+				const more = fence === undefined ? {} : { fence };
+
+				const standing = await looks(here, asked(path, origin), more);
+				const none = await looks(empty, asked(path, origin), more);
+
+				expect(standing).toEqual(silent(1));
+				expect(none).toEqual(standing);
+			},
+		);
 
 		it("says what it would refuse of a tree the records name the session on", async () => {
 			const { here, tree, head } = await withApp({ manyRealms: true });
@@ -352,34 +558,45 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			]);
 		});
 
-		it("says nothing of a checkout that shares the tree's branch, and still what the place alone tells", async () => {
+		it("says nothing of a checkout that shares the tree's branch, and still what a tree's names alone tell", async () => {
 			const here = landing({ manyRealms: true });
 			const origin = await bareOrigin(made);
 			const { head } = await standsAt(here, origin, "src", "origin");
 
-			const refusals = await landsRefusals(here, {
+			const answered = await landsRefusals(here, {
 				from: "kestrel",
 				trees: [
 					asked("~/trees/topic", origin, head),
 					asked("~/elsewhere/app", origin),
+					{ ...asked("~/trees/topic", origin, head), branch: "-topic" },
 				],
 			});
 
-			expect(refusals).toEqual([
-				"osprey: ~/elsewhere/app is no place a machine puts a carried tree: move the work to a tree the work tool cut, then carry.",
-			]);
+			expect(answered).toEqual({
+				refusals: [
+					"osprey: ~/trees/topic names what git would read as an option or a program: rename its branch, or point its origin at an address git reaches itself.",
+				],
+				untold: 2,
+			});
 		});
 	});
 
 	describe("for a session that runs in a fence", () => {
-		const fenced = (strict: boolean): Partial<Landing> => ({
-			fenceFor: () => ({ at: async () => undefined, strict }),
+		/** The fence an arrival would lay: the one the ask names, on a machine whose own environment names none. */
+		const fenced = (): Partial<Landing> => ({
+			fenceFor: (session, named) => arrivalFence(session, named, {}),
+		});
+
+		it("says nothing of a place among the checkouts a fence guards where the ask names no fence", async () => {
+			const here = landing(fenced());
+
+			expect(await looks(here, app(await bareOrigin(made)))).toEqual(silent(0));
 		});
 
 		it("says a place among the checkouts a fence guards where nothing stands", async () => {
-			const here = landing(fenced(false));
+			const here = landing(fenced());
 
-			const refusals = await landsRefusals(here, {
+			const { refusals } = await landsRefusals(here, {
 				from: "kestrel",
 				fence: "fence",
 				trees: [app(await bareOrigin(made))],
@@ -391,9 +608,9 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 		});
 
 		it("says a tree that would be a clone for a strict fence", async () => {
-			const here = landing(fenced(true));
+			const here = landing(fenced());
 
-			const refusals = await landsRefusals(here, {
+			const { refusals } = await landsRefusals(here, {
 				from: "kestrel",
 				fence: "strict",
 				trees: [asked("~/trees/topic", await bareOrigin(made))],
@@ -448,6 +665,29 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 			expect(existsSync(room.aside), "nothing is put aside to look").toBe(
 				false,
 			);
+		});
+
+		it("refuses nothing of the session's own earlier tree there, which the carried one builds on", async () => {
+			const { origin, here } = await onRoom();
+			const { tree, head } = await standsAt(here, origin, ...PLACE);
+			const later = await commit(tree, "more.txt", "made after it left\n");
+			await git(tree, "reset", "-q", "--hard", head);
+			recorded(here, tree, SESSION);
+			const own = { ...here, working: () => [] };
+
+			const answered = await looks(own, asked(SHARED, origin, later));
+
+			expect(answered).toEqual(silent(0));
+		});
+
+		it("enters no repository a command made inside a tree there, so no filter of its settings runs", async () => {
+			const { origin, here } = await onRoom();
+			const { tree, head } = await standsAt(here, origin, ...PLACE);
+			const mark = await nestedIn(tree);
+
+			await looks(here, asked(SHARED, origin, head));
+
+			expect(existsSync(mark), "the planted program never ran").toBe(false);
 		});
 
 		it("says a tree there of another origin", async () => {

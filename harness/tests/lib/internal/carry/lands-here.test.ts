@@ -4,14 +4,18 @@
  * tells a machine that would refuse from one that can't say by.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ASKED_MOST,
 	landsAskedOf,
 } from "../../../../lib/internal/carry/lands.ts";
-import { landsHere } from "../../../../lib/internal/carry/lands-here.ts";
+import {
+	handedOn,
+	landsHere,
+	type Unhanded,
+} from "../../../../lib/internal/carry/lands-here.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
 import { exec, folder, removeAll } from "./support/machines.ts";
 
@@ -36,7 +40,7 @@ const TREE = {
  * it another.
  */
 async function asks(
-	handed: string,
+	handed: string | Unhanded,
 	shape: (home: string, state: string) => void = () => {},
 ) {
 	const home = folder(made, "arriving");
@@ -71,7 +75,7 @@ describe("pi-carry lands", () => {
 		);
 
 		expect(code).toBe(0);
-		expect(said).toEqual([{ kind: "lands", refusals: [] }]);
+		expect(said).toEqual([{ kind: "lands", refusals: [], untold: 0 }]);
 	});
 
 	it("ends 1 with a sentence for each tree it would refuse", async () => {
@@ -90,11 +94,12 @@ describe("pi-carry lands", () => {
 				refusals: [
 					"osprey: ~/src/app holds something that is no git tree of its own: carry to another machine.",
 				],
+				untold: 0,
 			},
 		]);
 	});
 
-	it("says nothing of a tree no record names its session on, on a machine that keeps another realm", async () => {
+	it("says nothing of a tree no record names its session on, on a machine that keeps another realm, and counts it", async () => {
 		const { code, said } = await asks(
 			JSON.stringify({ from: "kestrel", trees: [TREE] }),
 			(home, state) => {
@@ -107,7 +112,7 @@ describe("pi-carry lands", () => {
 		);
 
 		expect(code).toBe(0);
-		expect(said).toEqual([{ kind: "lands", refusals: [] }]);
+		expect(said).toEqual([{ kind: "lands", refusals: [], untold: 1 }]);
 	});
 
 	it("ends 0 where it is asked of no tree", async () => {
@@ -116,7 +121,32 @@ describe("pi-carry lands", () => {
 		);
 
 		expect(code).toBe(0);
-		expect(said).toEqual([{ kind: "lands", refusals: [] }]);
+		expect(said).toEqual([{ kind: "lands", refusals: [], untold: 0 }]);
+	});
+
+	it("ends 64, saying its standard input couldn't be read and why, where it couldn't", async () => {
+		const { code, said } = await asks({ fault: "EAGAIN" });
+
+		expect(code).toBe(64);
+		expect(said).toEqual([
+			{
+				kind: "failed",
+				why: "Its standard input couldn't be read (EAGAIN), so no tree was looked at: hand the ask again on a pipe that is open to read.",
+			},
+		]);
+	});
+
+	it("reads what it is handed whole, and says the system's word where it can't", () => {
+		const file = join(folder(made, "handed"), "ask.json");
+		writeFileSync(file, '{"from":"kestrel","trees":[]}');
+		const fd = openSync(file, "r");
+
+		const read = handedOn(fd);
+		closeSync(fd);
+		const closed = handedOn(fd);
+
+		expect(read).toBe('{"from":"kestrel","trees":[]}');
+		expect(closed).toEqual({ fault: "EBADF" });
 	});
 
 	it.each([
@@ -155,6 +185,10 @@ describe("pi-carry lands", () => {
 		[
 			"a tree that is no object",
 			JSON.stringify({ from: "kestrel", trees: [7] }),
+		],
+		[
+			"more trees than an ask may name",
+			JSON.stringify({ from: "kestrel", trees: new Array(65).fill(TREE) }),
 		],
 		[
 			"more than an ask may hold",

@@ -74,9 +74,13 @@ function landing() {
 type Carried = Awaited<ReturnType<typeof carried>>;
 type Here = ReturnType<typeof landing>;
 
-/** Asks `here` what it would refuse, then arrives there; answers both. */
+/**
+ * Asks `here` what it would refuse, then arrives there; answers
+ * both. The ask must have told of the tree and the arrival must have
+ * said a line of it, so neither agrees by saying nothing.
+ */
 async function askedThenArrived(here: Here, from: Carried) {
-	const refusals = await landsRefusals(
+	const { refusals, untold } = await landsRefusals(
 		{
 			exec,
 			home: here.home,
@@ -107,6 +111,8 @@ async function askedThenArrived(here: Here, from: Carried) {
 		inUse: () => undefined,
 	});
 	const line = said.find((one) => one.kind === "tree");
+	expect(untold, "the ask told of the tree").toBe(0);
+	expect(line, "the arrival said a line of the tree").toBeDefined();
 	return { asked: refusals.length > 0, arrived: line?.did === "refused" };
 }
 
@@ -164,6 +170,23 @@ const CASES: readonly {
 			mkdirSync(here.place, { recursive: true });
 			writeFileSync(join(here.place, "notes.txt"), "notes\n");
 		},
+	},
+	{
+		stands: "a file",
+		refused: true,
+		shape: async (here) => {
+			mkdirSync(join(here.place, ".."), { recursive: true });
+			writeFileSync(here.place, "a file\n");
+		},
+	},
+	{
+		stands: "a tree with a tracked file changed",
+		refused: true,
+		shape: async (here, from) =>
+			writeFileSync(
+				join(await cloneAt(from.origin, here.place), "README.md"),
+				"changed here\n",
+			),
 	},
 	{
 		stands: "a tree of another origin",
