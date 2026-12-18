@@ -140,6 +140,7 @@ impl Exchange {
         let ledger = self.entered_ahead(ledgers, &id, ledger, &mut changed)?;
         changed.extend(self.unsaid.remove(&id).unwrap_or_default());
         changed.extend(self.moved_since_looked(&id, &ledger));
+        changed.extend(self.ahead_bound_since(&id));
         self.looked_to_the_end(&id, &changed);
         self.above_again |= changed.contains(README);
         // The machine that keeps copies is said the quest anew as
