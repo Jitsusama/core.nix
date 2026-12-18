@@ -28,6 +28,7 @@ import {
 } from "../../../lib/internal/quest/sessions/doing.ts";
 import { formatRelativeAge } from "../../../lib/internal/quest/sessions/session-liveness.ts";
 import { saySessionQuest } from "../../../lib/internal/quest/sessions/session-quest.ts";
+import { acrossFreeze } from "../../../lib/internal/session/freeze.ts";
 import {
 	isParking,
 	isParkUndone,
@@ -420,6 +421,29 @@ export function followSessionLife(
 		// code a reload brings may shape the index differently, so it
 		// starts from an empty memo rather than reading this one.
 		if (event.reason === "reload") clearDiscoveryCache();
+	});
+
+	// Frozen at a park in place of the quit, it may be ended where it
+	// stands: its record says it parked and its hypha's tip is let go
+	// before the freeze, as that quit writes them, and at the thaw it is
+	// settled on its hypha and recorded, by what its start calls.
+	acrossFreeze(pi, {
+		end: (ctx) => {
+			const sid = currentSessionId(ctx, undefined);
+			// Before stamping, as at a shutdown: a beat after would re-date it.
+			stopHeartbeat();
+			if (!sid) return;
+			recordSessionEnd(sid, "parked");
+			forgetDoing(sid);
+			releaseSessionOnShutdown(state, sid);
+		},
+		start: (ctx) => {
+			// The park it froze at is over, as at any start.
+			parking = undefined;
+			if (state.questId) settleOnLoadedQuest(state, pi, ctx);
+			recordHere(state, pi, ctx);
+			keepDoingSaid(state, currentSessionId(ctx, undefined), ctx.ui);
+		},
 	});
 }
 
