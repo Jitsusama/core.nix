@@ -477,7 +477,12 @@ which is the folder's last run's, whatever its head; where the folder holds
 no log of the head's, the refusal says whether the folder is there and how
 its last run ended. With the word
 unset, or naming a folder whose run was another head's, had a tip or didn't
-end 0, it refuses and says how to ask again. It reads no folder by default,
+end 0, it refuses and says how to ask again. With the word unset nothing
+was read, and the pass may lie in a folder on another machine, as where a
+head the gate passed is asked of again at its merge once main has moved a
+file of its own: the refusal then says first to ask where that folder is
+read, which runs nothing again, and only then how the gate is run. It reads
+no folder by default,
 since the gate's own default would be met only by a gate run beside a
 writer's seat. Where the
 log says which copy of the gate ran, that is held to the copies main's own

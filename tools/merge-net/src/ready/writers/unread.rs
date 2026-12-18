@@ -70,9 +70,8 @@ fn a_head_no_folder_is_named_for_is_refused_and_its_no_is_written_over_no_yes() 
 
 // As on 18 December: a head the gate had passed on a machine lent for
 // builds was asked of again where it was to be merged, main having
-// moved a page of its own, and was told to run the gate, so its road
-// was run whole again where an ask beside the pass would have
-// answered in minutes.
+// moved a page of its own, and was told to run the gate, where an ask
+// beside its pass would have answered in minutes.
 #[test]
 fn a_head_with_no_folder_named_is_told_to_ask_where_its_pass_is_before_running_one() {
     let files = ["mycelium/src/main.rs".to_owned()];
