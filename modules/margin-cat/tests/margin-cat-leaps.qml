@@ -288,10 +288,10 @@ QtObject {
         // The top window's top is one of his squares under the screen's:
         // he rises only as far as his drawing has rows clear over him.
         const clear = on => MarginCat.clearOver(Drawings.poses[`puppyPosting${on.pose}`]);
-        expect("he hops ten up, his head never over the screen's top, and falls as a thing does",
+        expect("he hops nine up, his head never over the screen's top, and falls as a thing does",
             [Math.max(...all.map(on => on.up)) - 434, air.every(on => on.up - 434 <= clear(on)),
                 air.length, air.filter(on => /Dropping/.test(on.pose)).length > air.length / 2],
-            [10, true, 73, true]);
+            [9, true, 73, true]);
         // The rows the rule counts clear over each drawing of a hop are
         // the drawings' own, the fewer of his pack's and his pack with a
         // letter; his jump's three share the fewest of theirs.

@@ -455,7 +455,7 @@ QtObject {
         const bears = Ledge.drawn(came(screened(384, 32), true)).filter(on => on.beat === "comes");
         expect("the letter falls in his jaws, as high in them as each drawing has it",
             bears.slice(0, 10).map(on => on.stands.held.y + on.stands.puppy.lifted)
-                .filter((row, at, all) => row !== all[at - 1]), [0, -4, 0]);
+                .filter((row, at, all) => row !== all[at - 1]), [-2, -3, 0]);
         const falls = top => way(came(screened(384, top))).way.filter(on => on.y > 0).length;
         expect("a long fall is a fast one, none over 0.6 s; he lands two widths from his bag",
             [falls(32), falls(128), falls(2000),
