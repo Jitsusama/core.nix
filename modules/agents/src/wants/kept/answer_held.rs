@@ -1,5 +1,6 @@
 //! The asks whose every thing the person has answered, said to the
-//! shell for as long as an answer of his is kept for them.
+//! shell for as long as an answer of his is kept for them, or is
+//! with a session in reach that has yet to read it.
 //!
 //! What is served of an ask he answered is nothing (`Kept::standing`):
 //! no want, so no row and no bell. The shell lists who waits on him
@@ -33,13 +34,26 @@
 //! is served moved up in its place and is his to answer, nor of what
 //! is kept of a thing beside a first.
 //!
+//! His answer to a session in reach is steered at once and kept by
+//! nobody (left.rs's `Steered`), and that session's presence asks on
+//! until it reads the answer just the same, its want served all the
+//! while. So such an ask is said too, from the node's taking of his
+//! answer until its session says how the answer went on the talk it
+//! named (receipts.rs): read, the ask is said no more, so one its
+//! session took and asks on is his again, and one turned back stands
+//! saying so (turned.rs). Only an ask of one thing, whose answer
+//! named a talk, is said so: with a thing beside it he has more to
+//! answer, and with no talk no receipt would ever end it.
+//!
 //! What it doesn't do, each known:
 //! - A session moved or started again says its ask under a since of
 //!   its own, and the record names the older one until the making
 //!   that hears it, so that ask may show for as long as one making.
-//! - An answer of his steered at once to a session that is heard is
-//!   kept nowhere here (left.rs's `Steered`), so none is said of it:
-//!   the launcher keeps that ask's row, saying he answered, itself.
+//! - Which asks he answered in reach is held in memory alone, so
+//!   past a start of the daemon none is said of an answer its
+//!   session has still to read, and that ask shows until it does.
+//! - Between his answer in reach and the making that hears the node
+//!   took it, nothing is said yet.
 //! - A shell older than the kind watches none of them.
 
 use serde_json::{Value, json};
@@ -55,12 +69,14 @@ pub const KIND: &str = "answer-held";
 impl Kept {
     /// A record for each ask kept of which he answered every thing,
     /// its first and each beside it, an answer of his kept for each,
-    /// owed or taken (`unanswered`): keyed by its session's address
-    /// and the ask's id, so two asks of one session are two records.
+    /// owed or taken (`unanswered`), and for each he answered in
+    /// reach that its session has yet to read (`steered_unread`):
+    /// keyed by its session's address and the ask's id, so two asks
+    /// of one session are two records.
     fn answers_held(&self) -> Vec<Value> {
         self.asks
             .iter()
-            .filter(|one| self.answered_whole(one))
+            .filter(|one| self.said_held(one))
             .map(|one| {
                 let said = |part: &str| one.record[part].clone();
                 json!({
@@ -89,6 +105,20 @@ impl Kept {
         !one.beside() && self.unanswered(one).is_none()
     }
 
+    /// Whether `one` is an ask of one thing that he answered in
+    /// reach, the node taking his answer as it was steered, of which
+    /// its session has yet to say that it read the answer.
+    fn steered_unread(&self, one: &Stood) -> bool {
+        let alone = one.record["also"].as_array().is_none_or(Vec::is_empty);
+        !one.beside() && alone && self.steered.holds(one) && one.turned.awaits_reading()
+    }
+
+    /// Whether `one` is said held: an answer of his to all of it is
+    /// kept, or is with its session unread.
+    fn said_held(&self, one: &Stood) -> bool {
+        self.answered_whole(one) || self.steered_unread(one)
+    }
+
     /// Whether what `session` asks now is an ask said held: one kept
     /// under its address that its presence names by kind and since,
     /// as the shell reads a record of it. A session asking nothing, or
@@ -103,10 +133,7 @@ impl Kept {
         let named = format!("{}@{}", said("kind"), said("since"));
         let address = capitals(session.address());
         let asks = |one: &&Stood| one.address == address && id(&one.record) == named;
-        self.asks
-            .iter()
-            .filter(asks)
-            .any(|one| self.answered_whole(one))
+        self.asks.iter().filter(asks).any(|one| self.said_held(one))
     }
 }
 

@@ -29,7 +29,9 @@
 //! It rings nothing.
 //!
 //! An answer steered at once is kept by nobody, so its ask is
-//! served all the while and the mark is all there is to say. One
+//! served all the while and the mark is all there is to say of a
+//! turning back; until its session says how it went, the ask is
+//! said held beside its want (`answer_held.rs`). One
 //! kept, which the node took, hides its ask while its session says
 //! that raising: turned back, it reached nobody, and hidden the ask
 //! would be a request of his standing unanswered that he cannot
@@ -81,6 +83,10 @@ pub(super) struct Tie {
     /// in memory alone, for the record of one turned back after
     /// its ask left (`parted.rs`).
     gave: Option<Value>,
+    /// That its session said it took the answer handed last, in
+    /// memory alone: the node's talks drop a receipt in time, and
+    /// an answer read is read for good (`answer_held.rs`).
+    was_read: bool,
 }
 
 /// That a session turned back an answer to an ask.
@@ -115,6 +121,13 @@ impl Tie {
         self.handed = talk.map(str::to_owned).into_iter().collect();
         self.of = None;
         self.gave = None;
+        self.was_read = false;
+    }
+
+    /// Whether the answer handed last named a talk of which its
+    /// session has yet to say that it took it.
+    pub(super) fn awaits_reading(&self) -> bool {
+        !self.handed.is_empty() && !self.was_read
     }
 
     /// Takes that the node took the answer he gave at `gave_at`,
@@ -126,6 +139,7 @@ impl Tie {
         }
         self.of = gave_at;
         self.gave = None;
+        self.was_read = false;
         self.handed.push(talk);
         let over = self.handed.len().saturating_sub(HANDED_AT_MOST);
         drop(self.handed.drain(..over));
@@ -177,6 +191,7 @@ impl Tie {
             of: said["talkOf"].as_i64(),
             mark: mark(),
             gave: None,
+            was_read: false,
         }
     }
 
@@ -339,6 +354,7 @@ impl Kept {
                 Read::Nothing => continue,
                 Read::Took => {
                     self.unsaid.2.took(one);
+                    one.turned.was_read = true;
                     if one.turned.mark.take().is_some() {
                         self.unsaid.1.extend(one.taken_after());
                         self.unwritten = true;
