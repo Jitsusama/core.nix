@@ -403,11 +403,13 @@ impl Acts {
 
     /// Marks each record whose done is owed its session and late with
     /// `owed`: since when he gave it, and on which machine that session
-    /// runs where the node says one, so its row says his done hasn't
-    /// reached its session. A done there sends it anew. One whose
-    /// session has ended is never marked: his done on it is owed the
-    /// session that has its hypha loaded (acts/passed.rs), which he
-    /// never pressed it for, so nothing of it comes back to him.
+    /// runs where the node says one. The launcher reads that as his
+    /// done kept: its row stays away and History says it hasn't reached
+    /// its session (WaitingAfar.js), so only the saying he answered, in
+    /// the words he answered, is marked. A done asked on that record
+    /// all the same sends it anew. One whose session has ended is never
+    /// marked: his done on it is owed the session that has its hypha
+    /// loaded (acts/passed.rs), which he never pressed it for.
     fn owing(&self, records: &mut [Value], afar: &Afar) {
         let late = self.late();
         if late.is_empty() {
@@ -421,12 +423,15 @@ impl Acts {
             let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
                 continue;
             };
-            if afar.get(key).is_some_and(|says| says.gone && says.of == of) {
+            let Some(says) = afar.get(key).filter(|says| says.of == of && !says.gone) else {
                 continue;
-            }
+            };
             let at = (key.to_owned(), of.to_owned());
             let word = far.get(&at).filter(|word| word.field == "done");
-            let Some(word) = word.filter(|_| late.contains(&at)) else {
+            let answered = word.filter(|word| {
+                says.raised == word.raised && steady(&says.said) == steady(&word.said)
+            });
+            let Some(word) = answered.filter(|_| late.contains(&at)) else {
                 continue;
             };
             let mut owed = json!({"since": iso(i64::try_from(word.at).unwrap_or(0))});

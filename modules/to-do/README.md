@@ -146,8 +146,11 @@ of the launcher's words, so it is there with or without `acts`.
 `owed` is on the record of such a to-do while a done of his has not
 reached the session that says it for a minute ([Retries](#retries)):
 `since`, when he gave it, and `machine`, where that session runs, left
-out where the node names none. The to-do waits on him again meanwhile,
-and its `done` act sends the done anew.
+out where the node names none, and only on the saying he answered, in
+the words he answered. The record reads as waiting again meanwhile; the
+launcher takes `owed` as his done kept, so its row stays away and
+History says it hasn't reached its session. Its `done` act, asked all
+the same, sends the done anew.
 
 `turnedBack` is on the record of such a to-do once its session turned
 a done of his back, for as long as the to-do is raised as it was then
@@ -353,8 +356,9 @@ the daemon sends again by itself:
   That hurries one send: where it is refused too, the wait after it
   runs whole, so a session said over and over is not sent to every 5 s.
 - Still unsent 60 s after he gave it, weighed after each send, the
-  to-do waits on him again, its record `owed`; a done there sends it
-  at once and counts anew.
+  to-do's record reads as waiting again and bears `owed`, which the
+  launcher reads as his done kept: its row stays away. A done asked
+  there sends it at once and counts anew.
 - At most 64 wait to be handed over. One more lets go the one given
   longest ago: his done on it is forgotten and its to-do waits again.
 

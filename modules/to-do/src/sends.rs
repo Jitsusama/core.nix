@@ -237,7 +237,7 @@ fn missed(done: &Done, why: &str) -> String {
         "<4>a done given on {:?} hasn't reached the session {}, which says that to-do on \
          another machine: {why}. It is sent again by itself, at once when the node says \
          that session again and else after {} s, then twice as long each time up to {} s; \
-         its row is back after {} s while it stays unsent",
+         its record says it is owed after {} s while it stays unsent, its row away",
         done.key,
         done.address,
         FIRST.as_secs(),
