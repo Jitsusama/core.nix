@@ -10,8 +10,8 @@
  * each found by bash alone or by gate alone, on a context past 200
  * thousand tokens: about 11 dollars of the 54.86 it cost. It was
  * listening, not parked, on a hypha not sealed, so no rule passed it
- * by (need-passes-by.ts). On one worker machine that day 18 needs went
- * to a cell by one word alone, and 15 of those cells said the need
+ * by (need-passes-by.ts). On one worker machine that day 19 needs went
+ * to a cell by one word alone, and 18 of those cells said the need
  * was no work of theirs.
  *
  * So a need is routed first as it always was. Where the cell found
@@ -35,12 +35,13 @@ import { type NeedAsked, type Reach, routeNeed } from "./need-route.ts";
 
 /**
  * How many cells work on a word before it alone finds a need no cell:
- * six. Of the 18 needs one worker machine sent by one word alone on 17
- * December 2026, the three no cell turned away went by a word three
- * and five cells worked on, and 12 of the 15 turned away by a word
- * seven or more did, as the node listed 470 cells late that day:
- * daemon 7, gate 10, asks 11, merge 17, run 19, harness 28 and
- * session 76.
+ * six, which keeps the rule to words plainly common. Of the 18 needs
+ * one worker machine saw turned away on 17 December 2026 that went by
+ * one word alone, 13 went by a word seven or more cells worked on, as
+ * the node listed 470 cells late that day: daemon 7, gate 10, asks 11,
+ * merge 17, run 19, harness 28 and session 76. The other five went by
+ * a word two to five cells worked on, as did the one need taken, so
+ * that day's needs set no lower bar apart.
  */
 export const MANY_HOLD = 6;
 
