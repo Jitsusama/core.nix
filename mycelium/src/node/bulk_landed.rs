@@ -227,8 +227,8 @@ impl<S: Store> Shared<S> {
             .and_then(|one| one.presence.get("fence").cloned())
             .and_then(|said| serde_json::from_value::<Kind>(said).ok());
         let seen = self.fences.strictest(&asked.session).ok();
-        let raised = [claims, seen].into_iter().flatten().fold(vouched, Kind::max);
-        (raised.max(Kind::Fence), true)
+        let read = [claims, seen].into_iter().flatten();
+        (read.fold(vouched, Kind::max).max(Kind::Fence), true)
     }
 
     /// Lays the run that lays `asked`'s scratch and answers its name:
