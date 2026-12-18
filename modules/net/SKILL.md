@@ -25,9 +25,14 @@ net home devices               # a line for each device: is, now, set to, read
 net home devices --json        # net.home/1, every device with its controls
 net home devices NAME          # one in full: its controls, then what it says
 net home devices NAME --json   # net.home-device/1
-net home devices NAME read     # a thermostat or a lock asked this second
+net home devices NAME read     # a thermostat, lock or Apple TV asked this second
 net home devices NAME read history  # a lock's own log: when, what, how, who
 ```
+
+An Apple TV's `read` says whether it's awake and what it plays: the
+title, episode, genre, app, and how far through, playing or paused
+(`net.now-playing/1`); an app that says nothing of it reads as nothing
+playing. Its screen doesn't change.
 
 A lock's history is its own log, newest first and by its own clock: each
 lock or unlock asked, by code, fingerprint or Bluetooth and by whom, and

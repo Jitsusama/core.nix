@@ -194,7 +194,7 @@ fn read() -> Help {
     thermostat_exits(
         Help::new(
             "read",
-            "ask a paired thermostat or a lock now, not its last reading",
+            "ask a paired thermostat, lock or Apple TV now, not its last reading",
         )
         .example(
             "home devices Hall read",

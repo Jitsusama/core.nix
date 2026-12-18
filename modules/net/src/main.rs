@@ -193,10 +193,7 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
                 || home::device(&network, &place, device, now(), &context.out, context.room),
             )
         }
-        ["devices" | "device", name, "read"] => {
-            let network = record()?;
-            homekit::thermostat(context, named(&network, name)?, &[])
-        }
+        ["devices" | "device", name, "read"] => read_now(context, name),
         // A setting with no value is said so before the record is read; one
         // value too many the kit refuses before here.
         [
@@ -279,6 +276,18 @@ fn run_home_devices(context: &Context, words: &[&str]) -> Result<(), Failure> {
             homekit::forget(context, named(&network, name)?, here)
         }
         _ => Err(unknown_home()),
+    }
+}
+
+/// `home devices NAME read`: an Apple TV asked what it plays, or a
+/// thermostat asked this second; a lock is answered before here.
+fn read_now(context: &Context, name: &str) -> Result<(), Failure> {
+    let network = record()?;
+    let device = named(&network, name)?;
+    if companion::is_apple_tv(device) {
+        companion::playing::read(context, &network, device)
+    } else {
+        homekit::thermostat(context, device, &[])
     }
 }
 
