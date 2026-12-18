@@ -68,6 +68,8 @@ async function roomKept() {
 	);
 	rmSync(set.at, { recursive: true });
 	const quests = folder(made, "quests");
+	// Another hypha's record, read before the folder's own: a line of this keep is none of its.
+	writeHypha(quests, "QEST-20261001-ZZZ999", [], []);
 	writeHypha(quests, HYPHA, [], []);
 	const state = folder(made, "state");
 	const backAt = join(state, "sweep-lanes-back.json");

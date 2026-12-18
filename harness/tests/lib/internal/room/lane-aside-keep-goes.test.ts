@@ -26,6 +26,7 @@ import {
 	GOES_NOTE,
 	keepsSaid,
 	NAMED_FOR_MS,
+	SEEN_EACH_MS,
 } from "../../../../lib/internal/room/lane-aside-keep-goes.ts";
 import { folderBytes } from "../../../../lib/internal/room/lane-aside-sums.ts";
 import {
@@ -38,6 +39,7 @@ import {
 	BY_WENT,
 	folderWent,
 	iso,
+	type Kept,
 	keepsKept,
 	markOf,
 	namedADay,
@@ -222,28 +224,59 @@ describe("a keep while a folder of its name lies set aside", () => {
 		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
 	});
 
-	it("is not taken where the folder came to lie there under the very pass that would take it", async () => {
-		const at = await keptAside();
-		rmSync(at.at, { recursive: true, force: true });
-		await namedADay(at, NOW + KEPT_FOR_MS);
-
-		const took = await passAt(at, NOW + KEPT_FOR_MS + NAMED_FOR_MS, {
-			standsDown: async () => {
-				mkdirSync(at.at, { recursive: true });
-				return undefined;
+	it.each([
+		[
+			"the folder came to lie there",
+			(at: Kept) => mkdirSync(at.at, { recursive: true }),
+			(at: Kept) => `a folder of its name lies at ${at.at}`,
+		],
+		[
+			"its mark came to say another pass named it",
+			(at: Kept) => {
+				const named = iso(NOW + KEPT_FOR_MS - SEEN_EACH_MS);
+				const mark = { ...markOf(at.keep.at), named };
+				writeFileSync(join(at.keep.at, GOES_NOTE), JSON.stringify(mark));
 			},
-		});
-
-		expect(took.went.gone).toEqual([]);
-		expect(took.went.stayed).toEqual([
-			{
-				at: at.keep.at,
-				why: `it changed under the pass: a folder of its name lies at ${at.at}`,
+			() =>
+				`it is past ${iso(NOW + KEPT_FOR_MS)}, and a pass named it on ${iso(NOW + KEPT_FOR_MS - SEEN_EACH_MS)}`,
+		],
+		[
+			"it came to go by another day, its mark saying that day too",
+			(at: Kept) => {
+				const went = NOW + SEEN_EACH_MS;
+				const goesAfter = iso(went + KEPT_FOR_MS);
+				writeFileSync(
+					join(at.keep.at, WENT_NOTE),
+					JSON.stringify({ went: iso(went), noneBefore: goesAfter }),
+				);
+				const mark = { ...markOf(at.keep.at), goesAfter };
+				writeFileSync(join(at.keep.at, GOES_NOTE), JSON.stringify(mark));
 			},
-		]);
-		expect(took.lines).toEqual([]);
-		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
-	});
+			() =>
+				`it is past ${iso(NOW + SEEN_EACH_MS + KEPT_FOR_MS)}, and a pass named it on ${iso(NOW + KEPT_FOR_MS)}`,
+		],
+	])(
+		"is not taken where %s under the very pass that would take it",
+		async (_what, changes, says) => {
+			const at = await keptAside();
+			rmSync(at.at, { recursive: true, force: true });
+			await namedADay(at, NOW + KEPT_FOR_MS);
+
+			const took = await passAt(at, NOW + KEPT_FOR_MS + NAMED_FOR_MS, {
+				standsDown: async () => {
+					changes(at);
+					return undefined;
+				},
+			});
+
+			expect(took.went.gone).toEqual([]);
+			expect(took.went.stayed).toEqual([
+				{ at: at.keep.at, why: `it changed under the pass: ${says(at)}` },
+			]);
+			expect(took.lines).toEqual([]);
+			expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
+		},
+	);
 });
 
 describe("a keep left beside a fresher one", () => {
@@ -482,7 +515,7 @@ describe("a pass over many keeps", () => {
 		expect(lies(other)).toBe("there");
 	});
 
-	it("tries no more where one can't be removed whole, tells its Journey what lies there still, and names what is left of it afresh", async () => {
+	it("tries no more where one can't be removed whole, tells its Journey it lies there still, and names what is left of it afresh", async () => {
 		const { at, other, now } = await twoNamed();
 		chmodSync(join(at.kept, NAME), 0o555);
 
@@ -503,7 +536,7 @@ describe("a pass over many keeps", () => {
 		expect(took.lines).toHaveLength(2);
 		expect(took.lines[0]).toContain("is taken whole now");
 		expect(took.lines[1]).toBe(
-			`The git work kept at ${at.keep.at} was not removed whole: 0 bytes of it lie there still, since ${why}.`,
+			`The git work kept at ${at.keep.at} lies there still, in part or whole: ${why}.`,
 		);
 		expect(untried).toBe("there");
 		expect(again.went.named).toMatchObject([{ at: at.keep.at }]);

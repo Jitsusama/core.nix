@@ -1,7 +1,7 @@
 /**
  * The day a keep stands named before a pass takes it: never taken
- * with no mark a day old, nor before passes have counted twenty-four
- * hours of its machine's running; the mark that names it, and what
+ * with no mark a day old, nor before twenty-four passes an hour or
+ * more apart have found it named; the mark that names it, and what
  * a pass does where it says another day or doesn't read; and its
  * hypha's Journey, which takes the line that names it and the line
  * that it goes, or the keep stays.
@@ -49,7 +49,7 @@ describe("a keep named as past its days", () => {
 		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
 	});
 
-	it("is not taken at the first pass after its machine stood stopped through the day, nor until passes have counted twenty-four hours of its running", async () => {
+	it("is not taken at the first pass after its machine stood stopped through the day, nor until twenty-four passes an hour or more apart have found it named", async () => {
 		const at = await keptAside();
 		folderWent(at, NOW);
 		const named = NOW + KEPT_FOR_MS;
@@ -69,7 +69,7 @@ describe("a keep named as past its days", () => {
 		expect(took.went.gone).toMatchObject([{ at: at.keep.at }]);
 	});
 
-	it("counts an hour of its machine's running once an hour at most, so with a pass each quarter of one it goes as the day ends and not before", async () => {
+	it("counts a pass once an hour at most, so with a pass each quarter of one it goes as the day ends and not before", async () => {
 		const at = await keptAside();
 		folderWent(at, NOW);
 		const named = NOW + KEPT_FOR_MS;
@@ -91,16 +91,17 @@ describe("a keep named as past its days", () => {
 
 describe("a keep whose hypha's Journey doesn't take its line", () => {
 	it.each([
-		["answers that it took none", () => false],
+		["answers that it took none", () => false, ""],
 		[
-			"throws",
+			"throws, said with what it threw",
 			() => {
-				throw new Error("the hypha's folder is gone");
+				throw new Error("no space left\non the device");
 			},
+			" (no space left on the device)",
 		],
 	])(
 		"is not named, and so never taken, while this machine keeps that record and its Journey %s",
-		async (_how, journal) => {
+		async (_how, journal, cause) => {
 			const at = await keptAside();
 			folderWent(at, NOW);
 
@@ -112,7 +113,7 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 				expect(passed.went.stayed).toEqual([
 					{
 						at: at.keep.at,
-						why: "its hypha's Journey didn't take the line that names it, so a pass after this one names it",
+						why: `its hypha's Journey didn't take the line that names it${cause}, so a pass after this one names it`,
 					},
 				]);
 			}
@@ -120,24 +121,36 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 		},
 	);
 
-	it("stays where the line that it goes isn't taken, though it was named a day ago", async () => {
-		const at = await keptAside();
-		folderWent(at, NOW);
-		await namedADay(at, NOW + KEPT_FOR_MS);
-
-		const took = await passAt(at, NOW + KEPT_FOR_MS + NAMED_FOR_MS, {
-			journal: () => false,
-		});
-
-		expect(took.went.gone).toEqual([]);
-		expect(took.went.stayed).toEqual([
-			{
-				at: at.keep.at,
-				why: "its hypha's Journey didn't take the line that it goes",
+	it.each([
+		["isn't taken", () => false, ""],
+		[
+			"throws, said with what it threw",
+			() => {
+				throw new Error("the hypha is held by another writer");
 			},
-		]);
-		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
-	});
+			" (the hypha is held by another writer)",
+		],
+	])(
+		"stays where the line that it goes %s, though it was named a day ago",
+		async (_how, journal, cause) => {
+			const at = await keptAside();
+			folderWent(at, NOW);
+			await namedADay(at, NOW + KEPT_FOR_MS);
+
+			const took = await passAt(at, NOW + KEPT_FOR_MS + NAMED_FOR_MS, {
+				journal,
+			});
+
+			expect(took.went.gone).toEqual([]);
+			expect(took.went.stayed).toEqual([
+				{
+					at: at.keep.at,
+					why: `its hypha's Journey didn't take the line that it goes${cause}`,
+				},
+			]);
+			expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
+		},
+	);
 
 	it("is named and taken by the pass's line alone where this machine keeps no record of its hypha", async () => {
 		const at = await keptAside();
@@ -216,7 +229,7 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 		expect(took.went.stayed).toEqual([
 			{
 				at: at.keep.at,
-				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there",
+				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there: it stays until that record is kept here again, or its mark is removed, when a pass names it afresh",
 			},
 		]);
 		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
