@@ -248,7 +248,10 @@ describe("whether a session could hold a hypha, read before the judge is loaded"
 		laid("other.json", presence("other", { quest: "QEST-20261218-BBB222" }));
 		laid("runs.json", presence("runs"));
 
-		expect(presenceMaySay(root, HYPHA)).toBe(true);
+		expect(
+			presenceMaySay(root, HYPHA),
+			"a presence saying the hypha and no end may hold it",
+		).toBe(true);
 	});
 
 	it("is not for one that ended, one that names the hypha only beside its own, and a file that is no presence's", () => {
@@ -261,22 +264,37 @@ describe("whether a session could hold a hypha, read before the judge is loaded"
 		laid("list.json", [HYPHA]);
 		laid("notes.txt", JSON.stringify(presence("runs")));
 
-		expect(presenceMaySay(root, HYPHA)).toBe(false);
-		expect(presenceMaySay(join(root, "no-folder"), HYPHA)).toBe(false);
+		expect(
+			presenceMaySay(root, HYPHA),
+			"none of these files says a session still at the hypha's tip",
+		).toBe(false);
+		expect(
+			presenceMaySay(join(root, "no-folder"), HYPHA),
+			"a folder that isn't there holds no presence",
+		).toBe(false);
 	});
 
 	// Such a file is the judge's to make of, so it is never read as nobody.
 	it("is so for a file that can't be read as JSON, and a folder that can't be listed", () => {
 		laid("half.json", '{"session":"half","quest":"QEST-2026');
 
-		expect(presenceMaySay(root, HYPHA)).toBe(true);
-		expect(presenceMaySay(join(root, "half.json"), HYPHA)).toBe(true);
+		expect(
+			presenceMaySay(root, HYPHA),
+			"a half-written presence is left to the judge",
+		).toBe(true);
+		expect(
+			presenceMaySay(join(root, "half.json"), HYPHA),
+			"a folder that can't be listed is left to the judge",
+		).toBe(true);
 	});
 
 	it("reads a presence's hypha on one line, as every reader of a presence does", () => {
 		laid("runs.json", presence("runs", { quest: `${HYPHA}\n` }));
 
-		expect(presenceMaySay(root, HYPHA)).toBe(true);
+		expect(
+			presenceMaySay(root, HYPHA),
+			"a hypha said with a line's end after it is still that hypha",
+		).toBe(true);
 	});
 
 	/** Write the hypha's record with `sessions` as its front matter's lines. */

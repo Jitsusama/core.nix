@@ -22,7 +22,7 @@ import {
 	type LivenessAsked,
 } from "../../../lib/mesh/on-quest.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
-import { presencesHere } from "../window-place.ts";
+import { presencesHere } from "./presences-here.ts";
 
 /** A cell present on the mesh, as far as a tip is read from it. */
 export type PresentCell = Pick<Presence, "session" | "quest">;

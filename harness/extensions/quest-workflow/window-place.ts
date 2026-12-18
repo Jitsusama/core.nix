@@ -69,7 +69,4 @@ export function presenceHere(session: string): Presence | undefined {
 	);
 }
 
-/** Every peer's presence on this machine, as the mesh last wrote it. */
-export function presencesHere(): Presence[] {
-	return createPresences(join(stateDir("mesh-workflow"), "presence")).all();
-}
+export { presencesHere } from "./sessions/presences-here.ts";

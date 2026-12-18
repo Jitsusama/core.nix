@@ -94,6 +94,8 @@ of every session is here.
   the hypha and whose machine or node says it is there. It loads no
   pi and no verb, so the launcher's start reads a tip as a session
   does (`../starts/hypha-holder.ts`).
+- `presences-here.ts`: every presence this machine holds, listed
+  with no pi loaded, for that judge and for `../window-place.ts`.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its hypha left as it ended.
 - `left-close.ts`: what a close the person left is told, and the

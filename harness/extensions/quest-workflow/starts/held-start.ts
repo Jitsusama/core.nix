@@ -24,6 +24,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { loadOnce } from "../../../lib/internal/process/single-flight.ts";
 import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import { parseQuestDoc } from "../../../lib/internal/quest/documents/quest-doc.ts";
 import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions.ts";
@@ -31,6 +32,9 @@ import { isRecord } from "../../../lib/internal/record.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
 import { questWorkflowNow } from "../config.ts";
+
+/** The judge of who holds a hypha, loaded on its first use. */
+const holderModule = loadOnce(() => import("./hypha-holder.ts"));
 
 /** A session that holds a hypha, as the launcher is told it. */
 export interface Holder {
@@ -123,7 +127,7 @@ export function liveHolder(
 		const presences = join(stateDir("mesh-workflow"), "presence");
 		if (attached.length === 0 && !presenceMaySay(presences, hypha))
 			return undefined;
-		const { holderOf, liveHolderFacts } = await import("./hypha-holder.ts");
+		const { holderOf, liveHolderFacts } = await holderModule();
 		return holderOf(hypha, liveHolderFacts(env, attached));
 	};
 }

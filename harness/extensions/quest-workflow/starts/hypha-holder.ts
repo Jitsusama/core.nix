@@ -23,7 +23,7 @@ import type { Presence } from "../../../lib/mesh/presence.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
 import { buildSessionSnapshot } from "../liveness.ts";
 import { liveAtTip, presentCells } from "../sessions/at-the-tip.ts";
-import { presencesHere } from "../window-place.ts";
+import { presencesHere } from "../sessions/presences-here.ts";
 import type { Holder } from "./held-start.ts";
 
 /** What reading a hypha's holder needs, which a test stands in for. */
