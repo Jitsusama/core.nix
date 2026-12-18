@@ -357,7 +357,8 @@ pub(crate) mod tests {
         super::ask(socket, asks, (sprout, Cloud::Needed), within)
     }
 
-    fn into(place: &str) -> Sprout {
+    /// The work asked into `place`.
+    pub(crate) fn into(place: &str) -> Sprout {
         Sprout {
             place: Some(place.to_owned()),
             ..mend()

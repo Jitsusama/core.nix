@@ -197,7 +197,7 @@ pub(super) fn asked(
 mod tests {
     use serde_json::json;
 
-    use super::super::agents::tests::{Does, door};
+    use super::super::agents::tests::{Does, door, into};
     use super::super::tests::mend;
     use super::super::{UNPLACED, by_either, started};
     use super::*;
@@ -210,13 +210,6 @@ mod tests {
     /// cloud machine, its session one pi draws.
     fn first(sprout: &Sprout) -> (&Sprout, Cloud, Draws) {
         (sprout, Cloud::Needed, Draws::Pi)
-    }
-
-    fn into(place: &str) -> Sprout {
-        Sprout {
-            place: Some(place.to_owned()),
-            ..mend()
-        }
     }
 
     /// What became of asking a stand-in for the node that `does`
