@@ -127,7 +127,7 @@ export interface ScratchLaid extends StayedSaid {
 export const ARCHIVE_ABSENT = "the archive isn't here";
 
 /** What laying an archive needs. */
-export interface Laying {
+export interface Laying extends Pick<Into, "own" | "durable"> {
 	/** The archive, beside the done file that names it. */
 	readonly archive: string;
 	/** The quest's scratch folder here. */
@@ -191,26 +191,6 @@ export function withPacked(laid: ScratchLaid, handover: Handover): ScratchLaid {
 	return { ...laid, stayedNeeded: laid.stayedNeeded + stayedNeeded, packed };
 }
 
-/**
- * What an arrival says on its own streams of `laid`, or nothing where
- * the archive was laid and nothing stayed. One that wasn't laid whole
- * ends on where the rest is: on `from`, the machine that carried it,
- * while that machine stands, or in the parts that stay here.
- */
-export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
-	if (laid.laid && laid.stayed.length === 0) return undefined;
-	const named = laid.stayed.map(({ path, why }) => `${path} (${why})`);
-	const more = laid.more === undefined ? "" : `, and ${laid.more} more`;
-	const stayed = `${named.join("; ")}${more}`;
-	if (laid.laid) {
-		return `its hypha's scratch was laid but for these, which stay as they stand here: ${stayed}`;
-	}
-	const rest = laid.partsHere
-		? "is in the parts that stay here, and an arrival of it asked again lays on from them"
-		: `is on ${from} while that machine stands`;
-	return `its hypha's scratch wasn't laid whole: ${stayed}; what wasn't laid ${rest}`;
-}
-
 /** How the archive is opened: no link followed, no pipe waited on. */
 export const READ_AS_FILE =
 	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -258,6 +238,13 @@ interface Into {
 	 * what it came in is taken away, so it is the only copy.
 	 */
 	readonly durable?: true;
+	/**
+	 * Set where the folder laid into is the harness's own, which no
+	 * session writes (scratch-ahead-laid.ts): a file that differs from
+	 * the one standing is then laid over it whatever their times, since
+	 * what stands is only an earlier copy of what comes.
+	 */
+	readonly own?: true;
 }
 
 /** A scratch being laid into, an archive at a time. */
@@ -328,6 +315,8 @@ interface Laid {
 	readonly byHeld: boolean;
 	/** Whether each file is flushed before it takes its name. */
 	readonly durable: boolean;
+	/** Whether a file that differs is laid over whatever its time. */
+	readonly own: boolean;
 }
 
 /**
@@ -338,7 +327,9 @@ interface Laid {
 export function layScratch(laying: Laying): ScratchLaid {
 	const { scratch, now } = laying;
 	const bounds = laying.bounds ?? BOUNDS;
-	const into = layingInto({ scratch, now, bounds });
+	const { own, durable } = laying;
+	const how = { ...(own && { own }), ...(durable && { durable }) };
+	const into = layingInto({ scratch, now, bounds, ...how });
 	const why = readInto(laying, bounds, into);
 	const ended =
 		why === undefined ? [] : [{ path: basename(laying.archive), why }];
@@ -362,6 +353,7 @@ export function layingInto(into: Into, from?: Stands): LaidInto {
 		held: new Map(),
 		byHeld: existsSync(HELD_PATHS),
 		durable: into.durable === true,
+		own: into.own === true,
 	};
 	const list =
 		from?.keep === undefined ? undefined : Buffer.from(from.keep, "base64");
@@ -690,8 +682,9 @@ function layFile(entry: TarEntry, body: Body, now: number, laid: Laid): void {
 	const folder = folderFor(within, laid);
 	if (folder === undefined) return;
 	const name = basename(path);
-	const sure = laid.durable;
-	const kept = whyKept(nameIn(folder, name, laid), entry, body, { now, sure });
+	const { durable: sure, own } = laid;
+	const judged = { now, sure, own };
+	const kept = whyKept(nameIn(folder, name, laid), entry, body, judged);
 	if (typeof kept === "string") {
 		laid.stayed.push({ path, why: kept });
 		return;
@@ -709,13 +702,14 @@ function layFile(entry: TarEntry, body: Body, now: number, laid: Laid): void {
  * Why what stands at `at` is kept, or whether it already holds what
  * comes: a link, a folder or what is neither is never written over,
  * and a plain file that differs stays where it was written later, or
- * where the one that comes is dated ahead of this clock.
+ * where the one that comes is dated ahead of this clock; neither in
+ * a folder of the harness's `own`.
  */
 function whyKept(
 	at: string,
 	entry: TarEntry,
 	body: Body,
-	{ now, sure }: { readonly now: number; readonly sure: boolean },
+	{ now, sure, own }: Pick<Laid, "own"> & { now: number; sure: boolean },
 ): string | boolean {
 	const stood = lstatSync(at, { throwIfNoEntry: false });
 	if (stood === undefined) return false;
@@ -723,6 +717,7 @@ function whyKept(
 	if (stood.isDirectory()) return "a folder stands at its name here";
 	if (!stood.isFile()) return `what stands at its name here is ${WHY.other}`;
 	if (stood.size === body.size && holds(at, body, sure)) return true;
+	if (own) return false;
 	const comes = entry.modified * 1000;
 	if (comes > now) return WHY.ahead;
 	return stood.mtimeMs > comes ? WHY.newer : false;

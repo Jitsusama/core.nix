@@ -34,9 +34,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carry.rs`: what a link says to its node as it connects to carry
   that node's asks: the machine it reaches and each kind of ask it
   carries, a word a kind, read and written by one table.
-- `carry_asked.rs`: a carry of a machine's one session that a
-  program on the machine that made that one asks, and who asks it:
-  the unit the program runs in, why, and how long its order stands.
+- `carry_asked.rs`: a carry of a machine's sessions that a program
+  on the machine that made that one asks, or the cell that started
+  them, and who asks it: the unit it runs in, why, how long its
+  order stands, and of a starter its cell and the lane's hold.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.

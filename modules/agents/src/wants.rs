@@ -13,7 +13,10 @@
 //! is refused. Each says too whether it rings the
 //! shell's bell (`rings`) and who it is (`known`), by which the shell
 //! rings once for each (Sessions.qml's stopped), so the shell judges no
-//! want itself (KRINS0 item 4, ending #3853's stopgap). Joel may put one
+//! want itself (KRINS0 item 4, ending #3853's stopgap). The mark a
+//! session leaves where a panel went unanswered says so as served, and
+//! rings for nothing where its panel reached here (`unanswered`). Joel
+//! may put one
 //! off for an hour (`PutOff`), and it says so and rings for none of it, so
 //! the shell leaves it out of what needs him until then. He may save one
 //! for later too, which is put off with no hour: until he brings it back
@@ -47,6 +50,7 @@ mod own_words;
 pub(crate) mod parts;
 pub mod relayed;
 mod summed;
+pub mod unanswered;
 
 /// The kind of a session's want record.
 pub const KIND: &str = "want";
@@ -1483,6 +1487,7 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     if held == Some(Until::Later) {
         record["later"] = json!(true);
     }
+    unanswered::said(&mut record, wants);
     record
 }
 
@@ -1866,7 +1871,10 @@ fn hex(letters: &mut std::str::Chars) -> Option<u32> {
 /// while he was away, which waits for him to look (WCJQSG's pivot,
 /// 2026-11-12, on Joel's "my computer constantly dinging instead of being
 /// brought to what i need to interact with"), nor a look that asks
-/// nothing back, which is a thing to read (`joels::only_shows`).
+/// nothing back, which is a thing to read (`joels::only_shows`). The
+/// mark of a panel that went unanswered rings here as any approval,
+/// and is silenced after, where what was kept shows its panel reached
+/// this daemon (`unanswered::heard`).
 fn rings(wants: &Value) -> bool {
     matches!(wants["kind"].as_str(), Some("question" | "approval")) && !joels::only_shows(wants)
 }

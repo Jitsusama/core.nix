@@ -65,6 +65,12 @@ describe("an ordered carry put back where it was taken from", () => {
 		expect(readBack(reached)).toEqual(reached);
 	});
 
+	it("keeps the pass ahead its scratch follows", () => {
+		const after: OrderedCarry = { ...ORDERED, ahead: 3 };
+
+		expect(readBack(after)).toEqual(after);
+	});
+
 	it("leaves out what is read again as it is taken", () => {
 		const taken: OrderedCarry = {
 			...ORDERED,

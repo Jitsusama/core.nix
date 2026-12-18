@@ -6,10 +6,24 @@
  * in its done file, from its last walk with the session's jobs
  * stopped, and the arrival counts the folder sent ahead against it
  * before a file is placed (scratch-ahead-placed.ts). What it
- * counted is kept in its record of the arrival, under `counted`:
- * whoever turns the machine the session left down reads there that
- * every file the carry named stands where it landed, and compares
- * nothing by hand.
+ * counted is kept in its record of the arrival, under `counted`,
+ * only where every file was then placed: whoever turns the machine
+ * the session left down reads there that every file the carry
+ * named stands where it landed, and compares nothing by hand.
+ * Where a file stayed, as one that stands newer in the scratch
+ * does, the record says no count, and names what stayed as needed.
+ *
+ * The sum is of names and sizes, and of no file's bytes: summing
+ * five gibibytes at the move would cost the seconds a scratch is
+ * sent ahead to save. What each file holds was held by the sum of
+ * the part that brought it, checked once as its pass was laid. So
+ * a file written again at the same size where the leaving side's
+ * look missed it, which tells one by its size, its two times and
+ * its place on the disk (scratch-ahead.ts's `signatureOf`), or one
+ * edited at the same length in the passes' folder at the landing,
+ * which lies in a scratch a fenced command of the hypha can write,
+ * is placed under a count that reads whole. A carry that packs its
+ * scratch whole reads every byte with its session's jobs stopped.
  */
 
 import { createHash } from "node:crypto";
@@ -67,7 +81,7 @@ export interface Counted {
 	/**
 	 * What the folder sent ahead was counted to hold before it was
 	 * placed, which is what its done file says the scratch held in
-	 * all.
+	 * all; left out where a file of it stayed and wasn't placed.
 	 */
 	readonly counted?: Whole;
 }

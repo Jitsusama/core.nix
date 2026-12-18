@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use terminal_kit::layout::blanked;
 
 use crate::owed::{Book, Done};
-use crate::sends::{Clock, PATIENCE, Say, Unsteered, asked};
+use crate::sends::{Clock, PATIENCE, Say, Stirs, Unsteered, asked, turns};
 
 /// The most sends of one word, the first among them: with the waits
 /// between them (owed.rs) they span about five minutes, past which a
@@ -94,6 +94,12 @@ struct Held {
     book: Book,
     said: Vec<Done>,
     stirred: bool,
+}
+
+impl Stirs for Held {
+    fn stirred(&mut self) -> &mut bool {
+        &mut self.stirred
+    }
 }
 
 /// What tells sessions their to-dos are laid, and again while a word
@@ -231,23 +237,7 @@ impl Lays {
     /// Turns for as long as the daemon runs, sleeping until the next is
     /// due or something stirs.
     fn run(&self) {
-        loop {
-            let next = self.turn();
-            let mut held = self.held();
-            while !held.stirred {
-                let Some(next) = next else {
-                    held = (self.stir.wait(held)).unwrap_or_else(PoisonError::into_inner);
-                    continue;
-                };
-                let wait = next.saturating_duration_since((self.clock)());
-                if wait.is_zero() {
-                    break;
-                }
-                let waited = self.stir.wait_timeout(held, wait);
-                held = waited.unwrap_or_else(PoisonError::into_inner).0;
-            }
-            held.stirred = false;
-        }
+        turns(&self.stir, &self.clock, || self.turn(), || self.held());
     }
 }
 

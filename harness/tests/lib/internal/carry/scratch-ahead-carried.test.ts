@@ -9,7 +9,6 @@
  */
 
 import {
-	cpSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -18,164 +17,51 @@ import {
 	rmSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import {
-	aheadFileOf,
-	aheadNamedIn,
-} from "../../../../lib/internal/carry/scratch-ahead.ts";
-import {
-	HELD_BY_ANOTHER,
-	heldAlone,
-} from "../../../../lib/internal/carry/scratch-ahead-held.ts";
+import { describe, expect, it } from "vitest";
+import { aheadFileOf } from "../../../../lib/internal/carry/scratch-ahead.ts";
+import { HELD_BY_ANOTHER } from "../../../../lib/internal/carry/scratch-ahead-held.ts";
 import {
 	folderHeld,
-	layPass,
 	standsIn,
 	takenOut,
 } from "../../../../lib/internal/carry/scratch-ahead-laid.ts";
 import {
-	lastPass,
 	packedAfter,
+	packsHeld,
 	passAhead,
 	passLanded,
 } from "../../../../lib/internal/carry/scratch-ahead-packed.ts";
 import {
 	aheadPlaced,
-	lastNamedIn,
 	layCarried,
 	placeAhead,
 } from "../../../../lib/internal/carry/scratch-ahead-placed.ts";
 import { wholeOf } from "../../../../lib/internal/carry/scratch-counted.ts";
-import { recordOf } from "../../../../lib/internal/carry/scratch-parts-record.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import { folder } from "./support/machines.ts";
+import { heldIn, linked, writtenAt, wrote } from "./support/scratch-archive.ts";
 import {
-	heldIn,
-	linked,
-	placesIn,
-	writtenAt,
-	wrote,
-} from "./support/scratch-archive.ts";
+	aheadMade,
+	brought,
+	carried,
+	doneOf,
+	type Ends,
+	heldUnder,
+	how,
+	LANDS,
+	LEFT,
+	LEFT_AT,
+	laidIn,
+	lastOf,
+	ownIn,
+	partsIn,
+	passed,
+	SESSION,
+} from "./support/sent-ahead.ts";
 
-const SESSION = "01a19111-ahead";
-const QUEST = "QEST-20261218-AHEAD";
+/** The first pass standing whole. */
+const FIRST_STANDS = { pass: 1, whole: true };
 
-/** The machine the session runs on, and the one it would land on. */
-const LEFT = "skiff";
-const LANDS = "osprey";
-
-/** What a part is closed at here, so a few thousand bytes make two. */
-const PART = { bytes: 8192, entries: 16 };
-
-/** A disk with room for any case's parts. */
-const ROOMY = async () => ({ used: 1_000_000, free: 99_000_000 });
-
-/** Every scratch here is worth a pass, whatever it holds. */
-const how = { limits: { part: PART, disk: ROOMY }, worth: () => true };
-
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
-/** A scratch on the machine left, and the same hypha's on the landing. */
-function ends() {
-	const left = placesIn(folder(made, "left"), QUEST);
-	const landing = join(folder(made, "landing"), QUEST);
-	mkdirSync(landing);
-	const passing = {
-		scratch: left.scratch,
-		quest: QUEST,
-		session: SESSION,
-		machine: LEFT,
-		to: LANDS,
-	};
-	const lands = { scratch: landing, from: LEFT, session: SESSION };
-	return { ...left, landing, passing, lands };
-}
-
-type Ends = ReturnType<typeof ends>;
-
-/** A scratch of two files past a part's bytes together, and a note. */
-function filled(): Ends {
-	const at = ends();
-	wrote(at.scratch, "labs/a.bin", "a".repeat(5000));
-	wrote(at.scratch, "labs/b.bin", "b".repeat(5000));
-	wrote(at.scratch, "notes.md", "read\n");
-	return at;
-}
-
-/** The folder the passes are laid in at the landing. */
-const laidIn = (at: Ends) => join(at.landing, "bulk", LEFT, `${SESSION}.ahead`);
-
-/** The parts' folder of the machine left, under `scratch`. */
-const partsIn = (scratch: string) => join(scratch, "bulk", LEFT);
-
-/** Each file under `at` by its path, with what it holds. */
-function heldUnder(at: string, path = ""): Record<string, string> {
-	const held: Record<string, string> = {};
-	for (const entry of readdirSync(join(at, path), { withFileTypes: true })) {
-		const said = path === "" ? entry.name : `${path}/${entry.name}`;
-		if (entry.isDirectory()) Object.assign(held, heldUnder(at, said));
-		else held[said] = readFileSync(join(at, said), "utf8");
-	}
-	return held;
-}
-
-/** What a scratch holds of its session's own, the harness's names apart. */
-function ownIn(scratch: string): Record<string, string> {
-	const own = Object.entries(heldUnder(scratch)).filter(
-		([path]) => !/^(bulk|handover|arrivals)\//.test(path),
-	);
-	return Object.fromEntries(own);
-}
-
-/**
- * Brings the pass the machine left last wrote to the landing, as a
- * node's road does, and lays it there; what the laying answers.
- */
-function brought(at: Ends) {
-	const file = join(at.scratch, "handover", LEFT, aheadFileOf(SESSION));
-	const said = aheadNamedIn(JSON.parse(readFileSync(file, "utf8")), SESSION);
-	if (typeof said === "string") throw new Error(said);
-	cpSync(partsIn(at.scratch), partsIn(at.landing), { recursive: true });
-	return layPass({ ...at.lands, said, now: Date.now() });
-}
-
-/** Asks a pass, brings it, and tells the machine left that it landed. */
-async function passed(at: Ends) {
-	const wrote = await passAhead(at.passing, how);
-	if (!("pass" in wrote)) throw new Error(JSON.stringify(wrote));
-	const laid = brought(at);
-	if ("pass" in laid && laid.whole) passLanded(at.passing, laid.pass);
-	return { wrote, laid };
-}
-
-/**
- * Carries the scratch as its session leaves, after the pass
- * numbered `stands`, and arrives with it: what the carry packed and
- * what the arrival says.
- */
-async function carried(at: Ends, stands: number) {
-	const packed = await lastPass(at.passing, at.into, stands, how.limits);
-	if (packed === undefined) return { packed, laid: undefined };
-	return { packed, laid: placeAhead(placingOf(at, packed)) };
-}
-
-/** When the carry of every case here left, as its done file says it. */
-const LEFT_AT = "2026-12-18T06:00:00.000Z";
-
-/** What the last pass `packed` says, as the done file of its carry. */
-function doneOf(packed: Awaited<ReturnType<typeof lastPass>>) {
-	const scratch = packed?.said;
-	return { session: SESSION, quest: QUEST, cwd: "", trees: [], scratch };
-}
-
-/** What an arrival places `packed` by: its done file's word, and its archive. */
-function placingOf(at: Ends, packed: Awaited<ReturnType<typeof lastPass>>) {
-	const said = lastNamedIn(doneOf(packed));
-	if (said === undefined || typeof said === "string") throw new Error(said);
-	const [name] = packed?.placed ?? [];
-	const archive = name === undefined ? undefined : join(at.into, name);
-	return { ...at.lands, said, archive, now: Date.now(), carry: LEFT_AT };
-}
+const { made, ends, filled, leaving } = aheadMade();
 
 describe("a first pass", () => {
 	it("sends the scratch whole, in parts its ahead file names", async () => {
@@ -214,7 +100,7 @@ describe("a first pass", () => {
 		expect(heldUnder(laidIn(at))).toEqual(ownIn(at.scratch));
 		expect(ownIn(at.landing)).toEqual({});
 		expect(readdirSync(partsIn(at.landing))).toEqual([`${SESSION}.ahead`]);
-		expect(standsIn(at.lands)).toEqual({ pass: 1, whole: true });
+		expect(standsIn(at.lands)).toMatchObject(FIRST_STANDS);
 	});
 });
 
@@ -258,6 +144,19 @@ describe("a pass after one that landed", () => {
 		await passed(at);
 
 		expect(heldUnder(laidIn(at))).toEqual(ownIn(at.scratch));
+	});
+
+	it("sends again a file written again at the same size, its time put back", async () => {
+		const at = filled();
+		const note = join(at.scratch, "notes.md");
+		writtenAt(note, 1_000_000);
+		await passed(at);
+		wrote(at.scratch, "notes.md", "raed\n");
+		writtenAt(note, 1_000_000);
+
+		const again = await passAhead(at.passing, how);
+
+		expect(again).toMatchObject({ pass: 2, after: 1, files: 1, gone: 0 });
 	});
 
 	it("lays a folder where a file stood, and a file where a folder did", async () => {
@@ -459,22 +358,6 @@ describe("a carry after the passes sent ahead", () => {
 		});
 	});
 
-	it("keeps a file that stands newer in the scratch here, and says so", async () => {
-		const at = filled();
-		writtenAt(join(at.scratch, "notes.md"), 1_000_000);
-		await passed(at);
-		wrote(at.landing, "notes.md", "written here since\n");
-
-		const { laid } = await carried(at, 1);
-
-		expect(laid).toMatchObject({
-			laid: true,
-			files: 2,
-			stayed: [{ path: "notes.md", why: "newer here", needed: true }],
-		});
-		expect(ownIn(at.landing)["notes.md"]).toBe("written here since\n");
-	});
-
 	it("is not placed where the folder holds other than its done file counts", async () => {
 		const at = filled();
 		await passed(at);
@@ -504,10 +387,15 @@ describe("a carry after the passes sent ahead", () => {
 	});
 
 	it.each([
-		["no pass was sent", async () => 1],
+		[
+			"no pass was sent",
+			async () => 1,
+			"this machine keeps no pass it sent osprey",
+		],
 		[
 			"the pass named is none it wrote",
 			async (at: Ends) => (await passed(at)).wrote.pass + 1,
+			"pass 2, which its order says stands at osprey, is none this machine sent",
 		],
 		[
 			"a later pass is known to have landed",
@@ -517,15 +405,19 @@ describe("a carry after the passes sent ahead", () => {
 				await passed(at);
 				return 1;
 			},
+			"pass 1, which its order says stands at osprey, is earlier than pass 2, kept as landed there",
 		],
-	])("packs no last pass where %s, so it goes whole", async (_, before) => {
-		const at = filled();
-		const stands = await before(at);
+	])(
+		"packs no last pass where %s, and says why it goes whole",
+		async (_, before, why) => {
+			const at = filled();
+			const stands = await before(at);
 
-		const { packed } = await carried(at, stands);
+			const last = await carried(at, stands);
 
-		expect(packed).toBeUndefined();
-	});
+			expect(last).toEqual({ packed: undefined, why, laid: undefined });
+		},
+	);
 
 	it("packs no last pass where what changed is past one archive", async () => {
 		const at = filled();
@@ -533,12 +425,9 @@ describe("a carry after the passes sent ahead", () => {
 		wrote(at.scratch, "labs/large.bin", "l".repeat(9000));
 		const one = { archiveBytes: 4096, fileBytes: 2048, entries: 64 };
 
-		const packed = await lastPass(at.passing, at.into, 1, {
-			...how.limits,
-			one,
-		});
+		const last = await lastOf(at, 1, { ...how.limits, one });
 
-		expect(packed).toBeUndefined();
+		expect(last.why).toBe("what changed since goes in no one archive");
 	});
 
 	it("packs its last pass on a disk past the line a pass's parts are held to", async () => {
@@ -547,23 +436,11 @@ describe("a carry after the passes sent ahead", () => {
 		wrote(at.scratch, "notes.md", "read at the last\n");
 		const disk = async () => ({ used: 99_000_000, free: 1_000_000 });
 
-		const packed = await lastPass(at.passing, at.into, 1, {
-			...how.limits,
-			disk,
-		});
+		const { packed } = await lastOf(at, 1, { ...how.limits, disk });
 
 		expect(packed?.said.ahead).toMatchObject({ after: 1 });
 	});
 });
-
-/** A scratch whose first pass landed, changed since, and its last pass packed. */
-async function leaving() {
-	const at = filled();
-	await passed(at);
-	wrote(at.scratch, "notes.md", "read at the last\n");
-	const packed = await lastPass(at.passing, at.into, 1, how.limits);
-	return { at, packed, placing: placingOf(at, packed) };
-}
 
 describe("a carry that arrives again, or before its archive", () => {
 	it("says what the first arrival placed where the same carry arrives again", async () => {
@@ -603,7 +480,7 @@ describe("a carry that arrives again, or before its archive", () => {
 			stayed: [{ path: `${SESSION}.scratch.tar`, why: absent, needed: true }],
 			stayedNeeded: 1,
 		});
-		expect(standsIn(at.lands)).toEqual({ pass: 1, whole: true });
+		expect(standsIn(at.lands)).toMatchObject(FIRST_STANDS);
 		expect(ownIn(at.landing)).toEqual({});
 
 		renameSync(`${archive}.late`, archive);
@@ -623,7 +500,7 @@ describe("one process at a time", () => {
 		const held = brought(at);
 
 		expect(held).toEqual({ not: HELD_BY_ANOTHER });
-		expect(standsIn(at.lands)).toEqual({ pass: 1, whole: true });
+		expect(standsIn(at.lands)).toMatchObject(FIRST_STANDS);
 		letGo?.();
 		expect(brought(at)).toMatchObject({ pass: 2, whole: true });
 	});
@@ -644,30 +521,15 @@ describe("one process at a time", () => {
 	it("packs no pass while another packs one, and its carry then goes whole", async () => {
 		const at = filled();
 		await passed(at);
-		const letGo = heldAlone(
-			recordOf(at.scratch, LANDS, SESSION, "carry-ahead"),
-		);
+		const letGo = packsHeld(at.passing);
 
 		const pass = await passAhead(at.passing, how);
-		const last = await lastPass(at.passing, at.into, 1, how.limits);
+		const last = await lastOf(at, 1);
 
-		expect(pass).toEqual({ not: HELD_BY_ANOTHER, failed: true });
-		expect(last).toBeUndefined();
+		expect(pass).toEqual({ not: HELD_BY_ANOTHER, failed: true, held: true });
+		expect(last.why).toBe(HELD_BY_ANOTHER);
 		letGo?.();
 		expect(await passAhead(at.passing, how)).toEqual({ stands: 1 });
-	});
-
-	it("takes over a hold nothing let go for ten minutes", () => {
-		const record = join(folder(made, "state"), "kept.json");
-		const minutes = (count: number) => Date.now() + count * 60_000;
-
-		expect(heldAlone(record)).toBeTypeOf("function");
-
-		expect(heldAlone(record, minutes(9)), "held").toBeUndefined();
-		const after = heldAlone(record, minutes(11));
-		expect(after).toBeTypeOf("function");
-		after?.();
-		expect(heldAlone(record), "let go").toBeTypeOf("function");
 	});
 });
 
@@ -696,14 +558,20 @@ describe("a carry's scratch as its done file says it went", () => {
 
 		const packed = await packedAfter(carrying, at.into, [[], []], how.limits);
 
-		expect(packed?.placed).toEqual([`${SESSION}.scratch.tar`]);
-		expect(packed?.said).toMatchObject({ files: 1, ahead: { after: 1 } });
+		expect(packed).toMatchObject({
+			placed: [`${SESSION}.scratch.tar`],
+			said: { files: 1, ahead: { after: 1 } },
+		});
 	});
 
 	it.each([
-		["its order names no pass", undefined],
-		["its order names a pass this machine never sent", 4],
-	])("is packed after none where %s", async (_, pass) => {
+		["its order names no pass", undefined, undefined],
+		[
+			"its order names a pass this machine never sent",
+			4,
+			"pass 4, which its order says stands at osprey, is none this machine sent",
+		],
+	])("is packed after none where %s", async (_, pass, why) => {
 		const at = filled();
 		await passed(at);
 		const ahead =
@@ -712,7 +580,7 @@ describe("a carry's scratch as its done file says it went", () => {
 
 		const packed = await packedAfter(carrying, at.into, [[], []], how.limits);
 
-		expect(packed).toBeUndefined();
+		expect(packed).toBe(why);
 	});
 
 	it("is placed by its arrival where its done file says it follows a pass", async () => {
@@ -739,7 +607,8 @@ describe("a carry's scratch as its done file says it went", () => {
 
 		expect(laid).toMatchObject({ laid: true, files: 1 });
 		expect(ownIn(at.landing)).toEqual({ "notes.md": "read at the last\n" });
-		expect(existsSync(laidIn(at)), "the passes' folder").toBe(true);
+		expect(existsSync(laidIn(at)), "the passes' folder").toBe(false);
+		expect(readdirSync(join(at.landing, "bulk", LEFT))).toEqual([]);
 	});
 
 	it.each([
@@ -768,6 +637,6 @@ describe("a carry's scratch as its done file says it went", () => {
 		expect(laid).toMatchObject({ laid: false, files: 0, stayedNeeded: 1 });
 		expect(laid?.stayed[0]?.why).toMatch(why);
 		expect(ownIn(at.landing)).toEqual({});
-		expect(standsIn(at.lands)).toEqual({ pass: 1, whole: true });
+		expect(standsIn(at.lands)).toMatchObject(FIRST_STANDS);
 	});
 });

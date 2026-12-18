@@ -649,16 +649,22 @@
 # held 110 higher, at 52293, the one file
 # tests/vm/network/slice-tally-vm-test.py and no more, so the room main
 # had stays what it was.
-# A cell he left is read by a line he types in its own window, by when
-# its session says he last wrote, and the foot says what Return on its
-# row does: that the shell follows its file as another writes it, that
-# For You lists the cell again and that the time a session's record
-# says reads it show only with a real shell, its file and that record;
-# what a stay records and says is in the shell's unit cases. VM tests'
-# lines are held 26 higher, at 52319: what
-# jitsusama/typed-line-reads-left-cell adds to the one file
-# tests/desktop/desktop-reopens-under-orchestrators-vm-test.py and no
-# more, so the room main had stays what it was.
+# A machine's count of its disks rests too while the kernel says the
+# machine's work waits on its disks. That the unit, under all it is denied, reads the
+# kernel's word of that where a count looks for it, stays starting
+# through the rest and ends well with both disks kept anew once the
+# word says less is the kernel's and systemd's doing as the lock's is.
+# VM tests' lines are held 27 higher, at 52320: that one test in
+# tests/vm/disks/disk-count-vm-test.py and no more, so the room main
+# had stays what it was.
+# Three changes each add one VM test, of 27, 26 and 33 lines, and each
+# wrote this figure up by its own lines, so whichever landed first undid
+# the others' line and they were cut again, one of them five times. VM
+# tests' lines are held 100 higher, at 52420, room for those three as
+# repeated lines are held with room: a change that adds a VM test the
+# figure's reviewer said yes to leaves this file alone while the room
+# lasts, and the figure comes back down toward what main counts once
+# the three have landed.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -675,7 +681,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52319;
+    vm-test-lines = 52420;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
