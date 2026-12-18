@@ -8,10 +8,8 @@
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type {
-	CarriedAsking,
-	CarriedSight,
-} from "../../../lib/core/work/carried-swept.ts";
+import type { CarriedSight } from "../../../lib/core/work/carried-judged.ts";
+import type { CarriedAsking } from "../../../lib/core/work/carried-swept.ts";
 import { git } from "../../support/git-fixture.ts";
 import {
 	A_DAY_ON,
@@ -71,6 +69,21 @@ describe("a carried tree nobody holds, by what git says of it", () => {
 			"it holds uncommitted work",
 		],
 		[
+			"a file never added, where its checkout's settings hide such files from a status",
+			async (path: string) => {
+				await git(checkout, "config", "status.showUntrackedFiles", "no");
+				writeFileSync(join(path, "notes.txt"), "half a thought\n");
+			},
+			"it holds uncommitted work",
+		],
+		[
+			"a lock against its removal",
+			async (path: string) => {
+				await git(checkout, "worktree", "lock", path);
+			},
+			"it is locked against removal",
+		],
+		[
 			"an edit to a file git is told to assume unchanged",
 			async (path: string) => {
 				const [name = ""] = (await git(path, "ls-files")).split("\n");
@@ -126,12 +139,13 @@ describe("a carried tree nobody holds, by what git says of it", () => {
 		await git(root, "clone", "-q", checkout, path);
 		filed(path);
 
-		const { told } = await listedThenDue();
+		const { told, logged } = await listedThenDue();
 
 		expect(lineOf(told, path)).toContain(
 			"stays, since it is a repository of its own, not a worktree",
 		);
 		expect(standing(join(path, ".git"))).toBe("stands");
+		expect(logged, "nothing was asked of it").toEqual([]);
 	});
 });
 

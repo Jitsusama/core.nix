@@ -279,8 +279,8 @@ describe("what every machine keeps beside one README", () => {
 		);
 
 		expect(everySeatsSessions(questDir)).toEqual([
-			{ sessions: [], gone: ["seat"] },
-			{ sessions: [SEAT], gone: [] },
+			{ machine: "kestrel", sessions: [], gone: ["seat"] },
+			{ machine: "osprey", sessions: [SEAT], gone: [] },
 		]);
 	});
 
@@ -296,6 +296,29 @@ describe("what every machine keeps beside one README", () => {
 		} finally {
 			chmodSync(seatSessionsPath(questDir, "osprey"), 0o644);
 		}
+	});
+
+	it.each([
+		["is cut short", '{"sessions":'],
+		["holds text that is no record", "[]"],
+	])(
+		"is thrown as left unread where one machine's file %s, since read as naming nobody it would hide a session",
+		(_, text) => {
+			keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "kestrel");
+			writeFileSync(seatSessionsPath(questDir, "osprey"), text);
+
+			expect(() => everySeatsSessions(questDir)).toThrow(LeftUnread);
+		},
+	);
+
+	it("is thrown as left unread where one machine's file is a link, which is never read through", () => {
+		keepSeatSessions(questDir, { sessions: [SEAT], gone: [] }, "kestrel");
+		symlinkSync(
+			seatSessionsPath(questDir, "kestrel"),
+			seatSessionsPath(questDir, "osprey"),
+		);
+
+		expect(() => everySeatsSessions(questDir)).toThrow(LeftUnread);
 	});
 });
 

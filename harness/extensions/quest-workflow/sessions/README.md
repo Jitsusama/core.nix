@@ -129,8 +129,10 @@ of every session is here.
   carry brought, for the sweeper's pass over them
   (`lib/core/work/carried-swept.ts`): which hyphae name a tree's
   sessions or list its folder, which of those nobody will come back
-  to, by `ended-trees-swept.ts`'s one judgement, and the sessions the
-  cells present run as.
+  to, by `ended-trees-swept.ts`'s one judgement (though a hypha only
+  quiet here for seven days isn't ended for a session another
+  machine's file keeps attached), and the sessions the cells present
+  run as.
 - `ended-trees-swept.ts`: the same release asked from the machine's
   sweeper, outside every session, for a tree no session will ever
   ask for: one whose hypha is sealed, or is live and has had no live

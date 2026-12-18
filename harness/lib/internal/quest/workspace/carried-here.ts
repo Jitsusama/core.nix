@@ -28,7 +28,10 @@
  *   stands there still (../../carry/stands-as.ts). An arrival that
  *   fetched into a folder that stood before says none, and such a
  *   folder may be the person's own.
- * - Git reads a tree of its own there, with nothing uncommitted, and
+ * - Git reads a tree of its own there, with nothing uncommitted or
+ *   never added, asked for outright since a setting can hide a
+ *   never-added file from a status and from git's own look before it
+ *   removes a tree, and
  *   no commit its HEAD reaches that no remote-tracking ref does. A
  *   repository of its own is held to the same for every ref under
  *   `refs` (its branches and tags, and what a release or a history
@@ -42,7 +45,8 @@
  *   through in its own git folder (a rebase, a merge, a pick, a
  *   revert, a bisect), no files a history guard moved aside there,
  *   no file standing that git is told to pass over, and none git is
- *   told to assume unchanged. `git worktree remove`, unforced, took
+ *   told to assume unchanged; nor is it locked against removal.
+ *   `git worktree remove`, unforced, took
  *   a tree holding a commit only `refs/worktree/` held and an edit
  *   to a file assumed unchanged (run on git 2.56, 18 December 2026).
  *
@@ -93,7 +97,11 @@ import {
 	realpathSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
-import type { Exec } from "../../../core/exec/index.ts";
+import {
+	EXIT_ABORTED,
+	EXIT_TIMED_OUT,
+	type Exec,
+} from "../../../core/exec/index.ts";
 import type { HeldTree } from "../../../core/work/broker.ts";
 import { createTreeMemory } from "../../../core/work/memory.ts";
 import { oneLine } from "../../../mesh/one-line.ts";
@@ -283,7 +291,15 @@ async function judged(
 			? "this session's fence wouldn't run git in it, or git read no tree of its own there"
 			: "git reads no tree of its own there";
 	}
-	const changed = await said("status", "--porcelain");
+	// Never-added files and a tree within it are asked for outright:
+	// a setting of the checkout's or the person's own can hide either
+	// from a status, and from git's own look before it removes a tree.
+	const changed = await said(
+		"status",
+		"--porcelain",
+		"--untracked-files=normal",
+		"--ignore-submodules=none",
+	);
 	if (changed === undefined) return `${by} couldn't say what it holds`;
 	if (changed !== "") return "it holds uncommitted work";
 	const own = ownsItsGit(path);
@@ -378,6 +394,9 @@ async function heldUnseen(
 	const begun = UNDER_WAY.find((name) => standsAt(join(folders.own, name)));
 	if (begun !== undefined) {
 		return `its git folder holds ${begun}: something is under way in it, or files were moved aside there`;
+	}
+	if (standsAt(join(folders.own, "locked"))) {
+		return "it is locked against removal, by `git worktree lock`";
 	}
 	// The monitor a tree's settings name is never run, here as above.
 	const over = await passedOver(
@@ -603,5 +622,9 @@ async function uncut(
 	if (gone.code === 0) return undefined;
 	// A run inside a fence says nothing of why it failed.
 	const words = oneLine(gone.stderr || gone.stdout);
-	return `${by} wouldn't remove the worktree${words ? `: ${words}` : ""}`;
+	const why = words ? `: ${words}` : "";
+	// Git refuses before it touches a tree; one stopped had begun.
+	return gone.code === EXIT_TIMED_OUT || gone.code === EXIT_ABORTED
+		? `${by} was stopped as it removed the worktree, so files of it may be gone, and what a status says it holds from now on may be that removal's doing${why}`
+		: `${by} wouldn't remove the worktree${why}`;
 }

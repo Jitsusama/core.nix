@@ -13,7 +13,7 @@ import type { EndedTreesAsking } from "../../../../extensions/quest-workflow/ses
 import type {
 	CarriedAsked,
 	HyphaeSaid,
-} from "../../../../lib/core/work/carried-swept.ts";
+} from "../../../../lib/core/work/carried-judged.ts";
 import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
@@ -99,6 +99,52 @@ describe("what the hyphae say of a tree a carry brought", () => {
 		expect(word.naming(SESSION).map((one) => one.ended)).toEqual([
 			"has had no live cell for seven days",
 		]);
+	});
+
+	it("doesn't say a hypha quiet here for seven days is ended for a session another machine's file keeps attached", async () => {
+		const { state } = await questWithTrees();
+		keepSeatSessions(
+			state.questDir ?? "",
+			{ sessions: [{ id: SESSION, status: "active" }], gone: [] },
+			"osprey",
+		);
+
+		const word = read(await said([carried()], A_WEEK_ON));
+
+		const [named] = word.naming(SESSION);
+		expect(named?.ended, "why it is ended").toBeUndefined();
+		expect(named?.keeps).toContain(
+			"another machine's file of its sessions keeps that session attached",
+		);
+	});
+
+	it("says so all the same where the other machine's file keeps that session detached", async () => {
+		const { state } = await questWithTrees();
+		keepSeatSessions(
+			state.questDir ?? "",
+			{ sessions: [{ id: SESSION, status: "detached" }], gone: [] },
+			"osprey",
+		);
+
+		const word = read(await said([carried()], A_WEEK_ON));
+
+		expect(word.naming(SESSION).map((one) => one.ended)).toEqual([
+			"has had no live cell for seven days",
+		]);
+	});
+
+	it("says a sealed hypha is ended whatever another machine's file keeps", async () => {
+		const { state, seal } = await questWithTrees();
+		keepSeatSessions(
+			state.questDir ?? "",
+			{ sessions: [{ id: SESSION, status: "active" }], gone: [] },
+			"osprey",
+		);
+		succeeded(await seal("conclude"));
+
+		const word = read(await said([carried()]));
+
+		expect(word.naming(SESSION).map((one) => one.ended)).toEqual(["is sealed"]);
 	});
 
 	it("keeps a sealed hypha from reading as ended while a cell present extends it", async () => {

@@ -90,6 +90,12 @@ export function readSeatSessions(
 /** What a machine's file of a quest's sessions is named, beside its README. */
 const SEAT_FILE = /^sessions-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.json$/;
 
+/** What one machine keeps of a quest's sessions, with which machine it is. */
+export interface MachinesSessions extends SeatSessions {
+	/** The machine its file is named for. */
+	readonly machine: string;
+}
+
 /**
  * What every machine keeps beside the README at `questDir`: one for
  * each file of a machine's sessions there, this machine's and those
@@ -97,10 +103,14 @@ const SEAT_FILE = /^sessions-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.json$/;
  * is taken out of that machine's file and written into the next
  * one's, so only the files together say every session a quest has
  * had. Thrown as `LeftUnread` where a file is there and can't be
- * read, as {@link readSeatSessions} throws, and where the folder
- * can't be listed.
+ * read, as {@link readSeatSessions} throws, where the folder can't
+ * be listed, and where a file listed there holds no such record: a
+ * link, one cut short or past what an attachment may be. Its own
+ * machine's next write replaces that one, but whoever reads another
+ * machine's file to learn which sessions a quest has would read it
+ * as naming nobody.
  */
-export function everySeatsSessions(questDir: string): SeatSessions[] {
+export function everySeatsSessions(questDir: string): MachinesSessions[] {
 	let names: string[];
 	try {
 		names = readdirSync(join(questDir, ATTACHMENTS_FOLDER));
@@ -113,7 +123,14 @@ export function everySeatsSessions(questDir: string): SeatSessions[] {
 		const machine = SEAT_FILE.exec(name)?.[1];
 		if (machine === undefined) return [];
 		const seat = readSeatSessions(questDir, machine);
-		return seat === undefined ? [] : [seat];
+		if (seat === undefined) {
+			throw new LeftUnread(
+				Object.assign(new Error(`${name} holds no record of sessions`), {
+					code: "EBADMSG",
+				}),
+			);
+		}
+		return [{ ...seat, machine }];
 	});
 }
 

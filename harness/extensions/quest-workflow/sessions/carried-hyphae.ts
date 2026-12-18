@@ -28,6 +28,13 @@
  * naming it. A file that is there and can't be read leaves the whole
  * reading unsaid: it may name a session for a hypha that lives.
  *
+ * A hypha that isn't sealed is ended by seven days without a live
+ * cell, and that is counted from this machine's records of sessions
+ * alone, while a carried tree's session is by its nature one that
+ * went on to another machine. So of a session another machine's file
+ * still keeps attached, such a hypha isn't said to be ended: it may
+ * be worked there daily. Its sealing says so on every machine.
+ *
  * It doesn't ask whether the node is there, as the pass over ended
  * hyphae's trees does before it reads the cells present: the pass it
  * answers asks it only once the node has said, at every socket, how
@@ -47,9 +54,10 @@ import type {
 	CarriedAsked,
 	HyphaeWord,
 	HyphaOfCarried,
-} from "../../../lib/core/work/carried-swept.ts";
+} from "../../../lib/core/work/carried-judged.ts";
 import { resolvedPath } from "../../../lib/core/work/in-use.ts";
 import { LeftUnread } from "../../../lib/internal/carry/beside-record.ts";
+import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import type { QuestEntry } from "../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	everySeatsSessions,
@@ -68,7 +76,16 @@ interface Found extends HyphaOfCarried {
 	readonly names: readonly string[];
 	/** The folders asked after that it lists, each as it really stands. */
 	readonly lists: readonly string[];
+	/** The sessions asked after that another machine's file keeps attached. */
+	readonly elsewhere: readonly string[];
 }
+
+/** Why a hypha seven days quiet here isn't ended for a session kept elsewhere. */
+const KEPT_ELSEWHERE =
+	"isn't sealed, and another machine's file of its sessions keeps that session attached, so nothing read here says nobody works on it there";
+
+/** What is said of a hypha ended only by its quiet days here. */
+const QUIET = "has had no live cell for seven days";
 
 /** The node's answer, which the pass this answers heard before it asked. */
 const NODE_ANSWERED = async (): Promise<unknown> => true;
@@ -86,15 +103,22 @@ export async function hyphaeOfCarried(
 	const folders = new Set(trees.map((tree) => resolvedPath(tree.path)));
 	const found = new Map<string, Found>();
 	const passed = new Set<string>();
+	const here = thisMachine(asking.env);
 	const asked = (entry: QuestEntry): boolean => {
 		const { id, sessions: named, trees: listed } = entry.doc.frontMatter;
 		// Asked more than once of each hypha, and read once.
 		if (found.has(id)) return true;
 		if (passed.has(id)) return false;
-		const beside = everySeatsSessions(entry.dir).flatMap((seat) => [
+		const seats = everySeatsSessions(entry.dir);
+		const beside = seats.flatMap((seat) => [
 			...seat.sessions.map((one) => one.id),
 			...seat.gone,
 		]);
+		const elsewhere = seats
+			.filter((seat) => seat.machine !== here)
+			.flatMap((seat) => seat.sessions)
+			.filter((one) => one.status !== "detached" && sessions.has(one.id))
+			.map((one) => one.id);
 		const names = [
 			...new Set([
 				...sessionsRead(entry.dir, named ?? []).map((one) => one.id),
@@ -108,7 +132,7 @@ export async function hyphaeOfCarried(
 			passed.add(id);
 			return false;
 		}
-		found.set(id, { id, dir: entry.dir, names, lists });
+		found.set(id, { id, dir: entry.dir, names, lists, elsewhere });
 		return true;
 	};
 	let ended: Awaited<ReturnType<typeof endedHyphae>>;
@@ -140,17 +164,23 @@ export async function hyphaeOfCarried(
 		};
 	}
 	const why = new Map(
-		ended.map((one) => [
-			one.id,
-			one.sealed ? "is sealed" : "has had no live cell for seven days",
-		]),
+		ended.map((one) => [one.id, one.sealed ? "is sealed" : QUIET]),
 	);
 	const hyphae = [...found.values()].map((one) => {
 		const over = why.get(one.id);
 		return over === undefined ? one : { ...one, ended: over };
 	});
 	return {
-		naming: (session) => hyphae.filter((one) => one.names.includes(session)),
+		naming: (session) =>
+			hyphae
+				.filter((one) => one.names.includes(session))
+				.map((one) => {
+					if (one.ended !== QUIET || !one.elsewhere.includes(session)) {
+						return one;
+					}
+					const { ended: _, ...unended } = one;
+					return { ...unended, keeps: KEPT_ELSEWHERE };
+				}),
 		listing: (path) => {
 			const at = resolvedPath(path);
 			return hyphae.filter((one) => one.lists.includes(at));

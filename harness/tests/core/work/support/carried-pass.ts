@@ -17,12 +17,14 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import { spawnExec } from "../../../../lib/core/exec/index.ts";
+import type {
+	CarriedSight,
+	HyphaeWord,
+	HyphaOfCarried,
+} from "../../../../lib/core/work/carried-judged.ts";
 import {
 	type CarriedAsking,
-	type CarriedSight,
 	carriedTreesPass,
-	type HyphaeWord,
-	type HyphaOfCarried,
 } from "../../../../lib/core/work/carried-swept.ts";
 import { LISTED_FIRST_MS } from "../../../../lib/core/work/listed-first.ts";
 import type { Standing } from "../../../../lib/core/work/node-stands.ts";

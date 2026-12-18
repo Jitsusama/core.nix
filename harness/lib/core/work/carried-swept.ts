@@ -22,9 +22,11 @@
  *   machine's node says it ended, by the rules a node watches a
  *   session leave by. One the node says was carried on, or says
  *   nothing of, is over only where a hypha names it and every hypha
- *   that does is sealed, or has had no live cell on any machine for
- *   seven days, as the pass over ended hyphae's trees judges that
- *   (`extensions/quest-workflow/sessions/ended-trees-swept.ts`). One
+ *   that does is sealed, or has had no live cell for seven days, as
+ *   the pass over ended hyphae's trees judges that
+ *   (`extensions/quest-workflow/sessions/ended-trees-swept.ts`), and
+ *   no other machine's file of its sessions keeps that one attached.
+ *   One
  *   the node says runs or is parked keeps the tree, as does one a
  *   cell present on the machine's mesh runs as, and a hypha that
  *   lists the folder among its trees and is not ended so.
@@ -40,6 +42,10 @@
  *   its store's settings alone, before any git reads the tree
  *   (`../../internal/room/lane-aside-door.ts`). A repository of its
  *   own stays: this pass removes nothing whole.
+ * - Only a carry's records name it, each by the one path. One the
+ *   work tool filed under a name of its own too is that tool's sweep's
+ *   to judge: a mark this pass left stopped on such a record would be
+ *   finished by that sweep, by none of these checks.
  * - It lies where its record says an arrival made it, and holds
  *   nothing its remote lacks, as a hypha's sealing judges that and by
  *   the same code: nothing uncommitted or never added, no commit of
@@ -53,8 +59,14 @@
  * While that runs its records are marked going under this pass's own
  * lock, as the tree sweep marks a tree it removes (`memory.ts`), and
  * are marked only where none was asked for or written since the pass
- * read them: a session that asks for the tree meanwhile waits, and
- * one that took it up first keeps it.
+ * began: a session that asks for the tree meanwhile waits, and one
+ * that took it up first keeps it. The node's word and the hyphae's
+ * are asked again of each tree as it is about to go, since a pass
+ * judges every tree before it takes one and its words age meanwhile.
+ * A tree git wouldn't remove has its records put back as they read
+ * before the mark, and so has one whose pass was stopped as it
+ * removed it, by the next pass: a mark left on a carry's record
+ * keeps its session from finding the tree, and nothing else ends one.
  *
  * It lists before it takes. Asked only to list, it says each tree,
  * its size, and why it would go or why it stays, and changes nothing.
@@ -75,41 +87,48 @@
  * and no remote is asked. A machine with no `/proc`, as a Mac, takes
  * none. A machine that was off past a tree's day takes it at its
  * first pass back. A session reopened after its tree went finds no
- * tree, and cuts or is carried one afresh.
+ * tree, and cuts or is carried one afresh. A git stopped as it
+ * removed a tree leaves it with files gone, which every later pass
+ * reads as uncommitted work and keeps. A process of another account
+ * standing in a tree isn't seen (`busy-among.ts`); a room's sessions
+ * and its sweep run as one account.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { messageOf } from "../../internal/carry/message.ts";
 import { stateDir } from "../../internal/paths.ts";
-import {
-	holderStanding,
-	type TickFacts,
-	tickFacts,
-} from "../../internal/process-ticks.ts";
 import { appendJourneyByPath } from "../../internal/quest/documents/append-journey.ts";
 import {
 	GIVE_BACK_GIT_MS,
 	type GiveBackGit,
 	givenBack,
-	wouldStand,
 } from "../../internal/quest/workspace/carried-here.ts";
-import { isRecord } from "../../internal/record.ts";
-import { doorOf } from "../../internal/room/lane-aside-door.ts";
-import { CARRIED, treeRecordDir } from "../../internal/work-records.ts";
+import { treeRecordDir } from "../../internal/work-records.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { count, verb } from "../../ui/count.ts";
-import { type Exec, spawnExec } from "../exec/index.ts";
-import { isOwner } from "../process/index.ts";
+import { spawnExec } from "../exec/index.ts";
 import type { HeldTree } from "./broker.ts";
 import { listsFirstProcess, seesEveryProcess } from "./busy-among.ts";
+import {
+	type CarriedAsked,
+	type CarriedSight,
+	carriedFolders,
+	type Folder,
+	type HyphaeSaid,
+	type HyphaeWord,
+	type HyphaOfCarried,
+	judge,
+	recordsIn,
+	sessionsNamed,
+	type Words,
+} from "./carried-judged.ts";
 import { resolvedPath } from "./in-use.ts";
 import { keepListed, listedADay, listedBefore } from "./listed-first.ts";
 import { createTreeMemory } from "./memory.ts";
 import type { Standing } from "./node-stands.ts";
-import { IN_USE, treeUse, USE_UNKNOWN } from "./reclaim.ts";
-import { type Measured, measured, megabytes } from "./set-aside/folders.ts";
-import { type RemovalLock, removalLock } from "./sweep-lock.ts";
+import { measured, megabytes } from "./set-aside/folders.ts";
+import { lockRuns, type RemovalLock, removalLock } from "./sweep-lock.ts";
 import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
 
 /** The file, in the work state folder, of the trees listed and when each first was. */
@@ -117,61 +136,6 @@ const LISTED_FILE = "carried-trees-listed.json";
 
 /** The lock, in the work state folder, this pass's removals run under. */
 const PASS_LOCK = "carried-trees.lock";
-
-/** A carried tree as the hyphae are asked after it. */
-export interface CarriedAsked {
-	readonly path: string;
-	/** The sessions its records name. */
-	readonly sessions: readonly string[];
-}
-
-/** A hypha a carried tree is of. */
-export interface HyphaOfCarried {
-	readonly id: string;
-	/** Its folder, where its Journey is written. */
-	readonly dir: string;
-	/** Why nobody will come back to it, as "is sealed" says, where nobody will. */
-	readonly ended?: string;
-}
-
-/** What the hyphae read on this machine say of the trees asked after. */
-export interface HyphaeSaid {
-	/** The hyphae whose records name `session`. */
-	readonly naming: (session: string) => readonly HyphaOfCarried[];
-	/** The hyphae that list the folder at `path` among their trees here. */
-	readonly listing: (path: string) => readonly HyphaOfCarried[];
-	/** The sessions a cell present on this machine's mesh runs as. */
-	readonly present: ReadonlySet<string>;
-}
-
-/** The hyphae's word, or why it isn't read and what a pass waits on. */
-export type HyphaeWord =
-	| HyphaeSaid
-	| { readonly none: string; readonly once: string };
-
-/** What the pass reads of the machine; each left out is the machine's own. */
-export interface CarriedSight {
-	/** The time now, in milliseconds since the epoch. */
-	readonly now?: () => number;
-	/** Whether this process sees every process of the machine. */
-	readonly seesAll?: () => Promise<boolean>;
-	/** Which of `paths` something works in, or nothing where it can't be said. */
-	readonly busy?: (
-		paths: readonly string[],
-	) => Promise<ReadonlySet<string> | undefined>;
-	/** The machine's account of its processes. */
-	readonly facts?: TickFacts;
-	/**
-	 * The git a tree is read and removed by. The pass's own runs as the
-	 * person, in no fence: it takes none unless it sees every process
-	 * of the machine, which nothing inside a fence does.
-	 */
-	readonly git?: GiveBackGit;
-	/** A git that runs in no repository, for the door's reading. */
-	readonly inNone?: Exec;
-	/** What the folder at `path` holds, walking `most` entries at most. */
-	readonly measured?: (path: string, most: number) => Promise<Measured>;
-}
 
 /** What the sweeper hands the pass. */
 export interface CarriedAsking {
@@ -212,13 +176,6 @@ export interface CarriedAsking {
 	readonly sight?: CarriedSight;
 }
 
-/** A folder a carry's record names, with every record that names it. */
-interface Folder {
-	/** As its records name it. */
-	readonly path: string;
-	readonly records: readonly HeldTree[];
-}
-
 /** One tree as the pass judged it. */
 interface Row {
 	readonly path: string;
@@ -231,20 +188,6 @@ interface Row {
 	readonly stays?: string;
 	/** Why its sessions are over, where they are. */
 	readonly over?: string;
-}
-
-/** What judging one folder found: why it stays, or why its sessions are over. */
-type Judged =
-	| { readonly stays: string }
-	| { readonly over: string; readonly hyphae: readonly HyphaOfCarried[] };
-
-/** What a pass read once and judges every folder by. */
-interface Words {
-	readonly dir: string;
-	readonly node: ReadonlyMap<string, Standing>;
-	readonly hyphae: HyphaeSaid;
-	readonly ran: GiveBackGit;
-	readonly sight: CarriedSight;
 }
 
 /** The hyphae's word where no tree names a session to ask them of. */
@@ -260,220 +203,6 @@ const GOES =
 
 /** `text` ending on one full stop. */
 const stopped = (text: string): string => `${text.replace(/\.+$/, "")}.`;
-
-/** The sessions a record names, or nothing where it names them unsoundly. */
-function sessionsOf(tree: HeldTree): string[] | undefined {
-	const named: unknown = tree.sessions;
-	if (named === undefined) return [];
-	if (!Array.isArray(named)) return undefined;
-	return named.every((one): one is string => typeof one === "string")
-		? named
-		: undefined;
-}
-
-/**
- * Every record in `dir`, read strictly and changing nothing, or why
- * they aren't all read: a record that won't read may name a session
- * on a tree, so no tree goes while one doesn't.
- */
-function recordsIn(dir: string): HeldTree[] | string {
-	let names: string[];
-	try {
-		names = existsSync(dir) ? readdirSync(dir) : [];
-	} catch (error) {
-		return `the work tool's records at ${dir} couldn't be listed: ${oneLine(messageOf(error))}`;
-	}
-	const read: HeldTree[] = [];
-	for (const name of names.filter((one) => one.endsWith(".json"))) {
-		const unread = `the work tool's record ${name} couldn't be read, and it may name a session on a tree`;
-		let said: unknown;
-		try {
-			said = JSON.parse(readFileSync(join(dir, name), "utf8"));
-		} catch {
-			// Half written, gone since the listing or not to be read: any
-			// of them leaves a record unread.
-			return unread;
-		}
-		if (
-			!isRecord(said) ||
-			typeof said.path !== "string" ||
-			typeof said.providerId !== "string" ||
-			!isRecord(said.identity) ||
-			typeof said.identity.key !== "string"
-		) {
-			return unread;
-		}
-		read.push(said as unknown as HeldTree);
-	}
-	return read;
-}
-
-/**
- * The folders that stand which a carry's record names, each with
- * every record that names it, whoever wrote it.
- */
-function carriedFolders(records: readonly HeldTree[]): Folder[] {
-	const at = new Map<string, HeldTree[]>();
-	for (const tree of records) {
-		const real = resolvedPath(tree.path);
-		at.set(real, [...(at.get(real) ?? []), tree]);
-	}
-	return [...at.values()].flatMap((named) => {
-		const carried = named.find((tree) => tree.providerId === CARRIED);
-		// A record of a folder gone is the work tool's to drop.
-		return carried !== undefined && existsSync(carried.path)
-			? [{ path: carried.path, records: named }]
-			: [];
-	});
-}
-
-/** Every session the records of `folder` name, each once; none where one names them unsoundly. */
-function sessionsNamed(folder: Folder): string[] {
-	return [...new Set(folder.records.flatMap((tree) => sessionsOf(tree) ?? []))];
-}
-
-/** How the node's word of a session reads in a line. */
-function nodeSaid(session: string, standing: Standing): string {
-	const words: Record<Standing, string> = {
-		runs: "runs",
-		parked: "is parked",
-		carried: "was carried on from here",
-		ended: "ended",
-		unknown: "",
-	};
-	return standing === "unknown"
-		? `the node says nothing of session ${session}`
-		: `the node says session ${session} ${words[standing]}`;
-}
-
-/** Why a hypha not ended keeps a tree, said after what it is to the tree. */
-const NOT_ENDED =
-	"has a cell present, or is neither sealed nor seven days without a live cell";
-
-/**
- * Whether every session the records of `folder` name is over, by the
- * node's word and the hyphae's: why, or why the tree stays.
- */
-function sessionsOver(folder: Folder, words: Words): Judged {
-	if (folder.records.some((tree) => sessionsOf(tree) === undefined)) {
-		return { stays: "a record of it names its sessions in no way read here" };
-	}
-	const sessions = sessionsNamed(folder);
-	if (sessions.length === 0) {
-		return {
-			stays: "its records name no session, so nothing says whose it was",
-		};
-	}
-	const listing = words.hyphae.listing(folder.path);
-	const lists = listing.find((one) => one.ended === undefined);
-	if (lists !== undefined) {
-		return {
-			stays: `the hypha ${lists.id} lists it among its trees, and ${NOT_ENDED}`,
-		};
-	}
-	const hyphae = new Map(listing.map((one) => [one.id, one]));
-	let byHypha = false;
-	for (const session of sessions) {
-		if (words.hyphae.present.has(session)) {
-			return {
-				stays: `a cell present on this machine's mesh runs as session ${session}`,
-			};
-		}
-		const standing = words.node.get(session) ?? "unknown";
-		const naming = words.hyphae.naming(session);
-		for (const one of naming) hyphae.set(one.id, one);
-		if (standing === "ended") continue;
-		const said = nodeSaid(session, standing);
-		if (standing === "runs" || standing === "parked") return { stays: said };
-		if (naming.length === 0) {
-			return { stays: `${said}, and no hypha read here names it` };
-		}
-		const live = naming.find((one) => one.ended === undefined);
-		if (live !== undefined) {
-			return { stays: `${said}, and its hypha ${live.id} ${NOT_ENDED}` };
-		}
-		byHypha = true;
-	}
-	const ended = [...hyphae.values()]
-		.filter((one) => one.ended !== undefined)
-		.map((one) => `${one.id}, which ${one.ended}`);
-	return {
-		over: byHypha
-			? `every session its records name ended by the node's word or is of a hypha nobody will come back to (${ended.join("; ")})`
-			: "every session its records name ended, by the node's word",
-		hyphae: [...hyphae.values()],
-	};
-}
-
-/**
- * Why a process a record of `folder` names keeps it, or nothing where
- * each has gone: read as whoever frees what a record holds reads one,
- * so a holder that can't be proved gone stands.
- */
-async function holderKeeps(
-	folder: Folder,
-	facts: TickFacts,
-): Promise<string | undefined> {
-	for (const tree of folder.records) {
-		const owners: unknown = tree.owners;
-		if (owners === undefined) continue;
-		if (!Array.isArray(owners) || !owners.every(isOwner)) {
-			return "a record of it names its holders in no way read here";
-		}
-		for (const owner of owners) {
-			// Asked as one that frees: never ended on a guess.
-			const standing = await holderStanding(owner, facts, () => undefined);
-			if (standing === "gone") continue;
-			const space: unknown = (owner as { pidSpace?: unknown }).pidSpace;
-			const where = typeof space === "string" ? `, counted in ${space},` : "";
-			return `a record of it names a holder, pid ${owner.pid}${where} that ${standing === "running" ? "still runs" : "can't be proved gone"}`;
-		}
-	}
-	return undefined;
-}
-
-/**
- * Why the tree at `path` stays by what git and its files say, the
- * door first, or nothing where it is a worktree that holds nothing
- * its remote lacks.
- */
-async function gitKeeps(
-	path: string,
-	{ dir, ran, sight }: Words,
-): Promise<string | undefined> {
-	const inNone =
-		sight.inNone ?? spawnExec({ cwd: "/", timeoutMs: GIVE_BACK_GIT_MS });
-	const real = resolvedPath(path);
-	const door = await doorOf(inNone, path, [
-		...new Set([join(path, ".git"), join(real, ".git")]),
-	]);
-	if ("shut" in door) return `no git of the sweep reads it: ${door.shut}`;
-	if (!door.linked || door.bare) {
-		return "it is a repository of its own, not a worktree, and this pass removes nothing whole";
-	}
-	return wouldStand(path, ran, dir);
-}
-
-/** Why `folder` stays, or why its sessions are over, judged whole. */
-async function judge(folder: Folder, words: Words): Promise<Judged> {
-	const { sight } = words;
-	if (folder.records.some((tree) => tree.going !== undefined)) {
-		return { stays: "a removal of it is under way" };
-	}
-	if (folder.records.some((tree) => tree.path !== folder.path)) {
-		return { stays: "its records name it by more than one path" };
-	}
-	const over = sessionsOver(folder, words);
-	if ("stays" in over) return over;
-	const held = await holderKeeps(folder, sight.facts ?? tickFacts);
-	if (held !== undefined) return { stays: held };
-	const real = resolvedPath(folder.path);
-	const busy = await (sight.busy ?? treeUse)([real]);
-	if (busy === undefined) return { stays: USE_UNKNOWN };
-	if (busy.has(real)) return { stays: IN_USE };
-	const kept = await gitKeeps(folder.path, words);
-	return kept === undefined ? over : { stays: kept };
-}
 
 /** What opens every line said of one tree. */
 function named({ path, bytes, more }: Row): string {
@@ -523,8 +252,10 @@ async function wordsFor(
 		);
 		return undefined;
 	}
+	// Its clock bounds a git that stalls, not one that works: a removal
+	// stopped part way leaves a tree with files gone.
 	const ran: GiveBackGit = sight.git ?? {
-		exec: spawnExec({ timeoutMs: GIVE_BACK_GIT_MS }),
+		exec: spawnExec({ timeoutMs: GIVE_BACK_GIT_MS, whileWorking: true }),
 		fenced: false,
 	};
 	const asked = folders.map((folder) => ({
@@ -555,6 +286,94 @@ async function wordsFor(
 }
 
 /**
+ * The node's word and the hyphae's of `folder` alone, asked again as
+ * its tree is about to go, laid over `words`; or why one isn't read.
+ * A pass judges and measures every tree before it takes one, and
+ * paces its takes, so the words it began with may be minutes old: a
+ * session carried back since stands by the node's word now.
+ */
+async function wordsAgain(
+	asking: CarriedAsking,
+	words: Words,
+	folder: Folder,
+): Promise<Words | string> {
+	const sessions = sessionsNamed(folder);
+	const node = await asking.node(sessions);
+	if (typeof node === "string") {
+		return `its node's word wasn't read again before its removal: ${node}`;
+	}
+	const hyphae = await asking.hyphae([{ path: folder.path, sessions }]);
+	if ("none" in hyphae) {
+		return `the hyphae weren't read again before its removal: ${hyphae.none}`;
+	}
+	return { ...words, node, hyphae };
+}
+
+/**
+ * Put back the records a pass of this kind left marked as going when
+ * it was stopped as it removed a tree: by its unit's clock, a kill or
+ * the machine going down. Such a mark keeps the record's sessions
+ * off it, so the session's return doesn't find its tree by it, and
+ * nothing else ends a mark on a carry's record. Where the folder
+ * stands its records read again as they did before the mark, and the
+ * tree is judged afresh; where it went, they are forgotten. Only
+ * marks made under this pass's lock, by a process that runs no more.
+ */
+async function marksEnded(asking: CarriedAsking, dir: string): Promise<void> {
+	const { tell, log = () => undefined } = asking;
+	const at = asking.lockAt ?? join(stateDir("work"), PASS_LOCK);
+	const records = recordsIn(dir);
+	if (typeof records === "string") return;
+	const stoppedAt = new Map<string, HeldTree>();
+	for (const tree of records) {
+		const { going } = tree;
+		if (going?.lock?.path !== at) continue;
+		const pid: unknown = going.by?.pid;
+		// One that names no remover is no mark of this pass's making.
+		if (typeof pid !== "number" || lockRuns(going.lock, pid)) continue;
+		stoppedAt.set(tree.path, tree);
+	}
+	if (stoppedAt.size === 0) return;
+	const held = removalLock(at);
+	// Another pass of this kind runs, and ends them itself.
+	if (held === undefined) return;
+	try {
+		const memory = createTreeMemory(dir);
+		for (const [path, tree] of stoppedAt) {
+			const under = tree.going?.lock;
+			const stands = existsSync(path);
+			try {
+				const end = await memory.endGoing(
+					tree,
+					stands,
+					under,
+					undefined,
+					stands,
+				);
+				log({ carriedTreeMarkEnded: path, stands, end });
+				const left: Record<typeof end, string> = {
+					cleared:
+						"so its records read again as they did before it, and it is judged afresh",
+					forgotten: "which has gone, so its records are forgotten",
+					stopped:
+						"and its records don't say whom they named before it, so they still say a removal is under way",
+					unmarked: "and its records carry that mark no more",
+				};
+				tell(
+					`carried tree ${path}: a pass was stopped as it removed this tree, ${left[end]}.`,
+				);
+			} catch (error) {
+				tell(
+					`carried tree ${path}: a pass was stopped as it removed this tree, and its records still say a removal is under way, since ending that failed: ${oneLine(messageOf(error))}.`,
+				);
+			}
+		}
+	} finally {
+		held.end();
+	}
+}
+
+/**
  * One pass: list each tree a carry brought and, unless asked only to
  * list, release those listed a day before whose every session is over
  * and that hold nothing their remote lacks.
@@ -562,6 +381,11 @@ async function wordsFor(
 export async function carriedTreesPass(asking: CarriedAsking): Promise<void> {
 	const { tell, listOnly, sight = {} } = asking;
 	const dir = asking.records ?? treeRecordDir();
+	// Whatever is asked for or written after this keeps a tree: by the
+	// machine's own clock, which dates a record's file. Taken before
+	// anything is read, since a take judges by what the pass read.
+	const since = Date.now();
+	if (!listOnly) await marksEnded(asking, dir);
 	const records = recordsIn(dir);
 	if (typeof records === "string") {
 		tookNone(asking, records, "that record reads");
@@ -624,7 +448,7 @@ export async function carriedTreesPass(asking: CarriedAsking): Promise<void> {
 			`${named(row)}: listed now and left standing, since ${row.over}; a pass a day after its first listing releases it, ${GOES}, where it reads the same then.`,
 		);
 	}
-	const { taken, kept, stoodDown } = await take(asking, due, words);
+	const { taken, kept, stoodDown } = await take(asking, due, words, since);
 	for (const path of taken) listed.delete(path);
 	// One left standing is asked again a day on, not at every pass.
 	for (const path of kept) listed.set(path, now);
@@ -639,19 +463,20 @@ export async function carriedTreesPass(asking: CarriedAsking): Promise<void> {
 }
 
 /**
- * Give the tree of `row` back, judged afresh from records read again,
- * its records marked going under `lock` while git removes it: why it
- * stays, or nothing once it has gone.
+ * Give the tree of `row` back, judged afresh from records read again
+ * and the node's and hyphae's words asked again, its records marked
+ * going under `lock` while git removes it, unless any was asked for
+ * or written after `since`, when the pass began: why it stays, or
+ * nothing once it has gone.
  */
 async function released(
+	asking: CarriedAsking,
 	row: Row,
 	words: Words,
 	lock: RemovalLock,
+	since: number,
 ): Promise<string | undefined> {
 	const { dir, ran } = words;
-	// Whatever is asked for or written after this keeps the tree: by
-	// the machine's own clock, which dates a record's file.
-	const since = Date.now();
 	const records = recordsIn(dir);
 	if (typeof records === "string") return records;
 	const real = resolvedPath(row.path);
@@ -661,7 +486,9 @@ async function released(
 	if (folder === undefined) {
 		return "no record of a carry's names it any more";
 	}
-	const judged = await judge(folder, words);
+	const now = await wordsAgain(asking, words, folder);
+	if (typeof now === "string") return now;
+	const judged = await judge(folder, now);
 	if ("stays" in judged) return judged.stays;
 	const memory = createTreeMemory(dir);
 	const before = await memory.holdWhileUnasked(row.path, lock, since);
@@ -675,8 +502,11 @@ async function released(
 		why = `its removal failed: ${oneLine(messageOf(error))}`;
 	}
 	try {
-		// One left standing is whole: git removes a worktree or leaves
-		// it, and its records read again as they did before the mark.
+		// One left standing has its records read again as they did
+		// before the mark, so its session's return finds it by them: a
+		// mark left stopped on a carry's record is ended by nothing. Git
+		// refuses to remove a worktree before it touches it; one stopped
+		// as it removed is said so by the line that keeps it.
 		await memory.endGoing(before, why !== undefined, lock, undefined, true);
 	} catch (error) {
 		const unended = `its record still says a removal of it is under way, since ending that failed: ${oneLine(messageOf(error))}`;
@@ -695,6 +525,7 @@ async function take(
 	asking: CarriedAsking,
 	due: readonly Row[],
 	words: Words,
+	since: number,
 ): Promise<{
 	taken: string[];
 	kept: string[];
@@ -732,7 +563,7 @@ async function take(
 			});
 			let why: string | undefined;
 			try {
-				why = await released(row, words, held.lock);
+				why = await released(asking, row, words, held.lock, since);
 			} catch (error) {
 				why = `it couldn't be judged or held for its removal: ${oneLine(messageOf(error))}`;
 			}
@@ -744,13 +575,21 @@ async function take(
 			}
 			taken.push(row.path);
 			log({ carriedTreeReleased: row.path, sessions: row.sessions });
-			for (const hypha of row.hyphae) {
-				journal(
-					hypha.dir,
-					`The machine's sweep gave back the carried tree at ${row.path}, since ${row.over}.`,
-				);
-			}
 			tell(`${named(row)}: released.`);
+			for (const hypha of row.hyphae) {
+				// The tree has gone and is said: a Journey that can't be
+				// written, as of a hypha removed since, stops no other take.
+				try {
+					journal(
+						hypha.dir,
+						`The machine's sweep gave back the carried tree at ${row.path}, since ${row.over}.`,
+					);
+				} catch (error) {
+					tell(
+						`carried tree ${row.path}: its release couldn't be written to the Journey of ${hypha.id}: ${oneLine(messageOf(error))}.`,
+					);
+				}
+			}
 		}
 	} finally {
 		held.end();
