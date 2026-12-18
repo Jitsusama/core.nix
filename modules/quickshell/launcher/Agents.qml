@@ -1390,6 +1390,10 @@ Provider {
     // the words sent at once.
     property var saidTo: ({})
 
+    // The answer last said in the journal as heard for having been shown, by its session's
+    // address and its own id (talking's heard).
+    property string heardUnpressed: ""
+
     // What a talk to the session at `address` asks with its words, for the launcher to show
     // the talk under the field as Super+S's line does: the talks shown, newest first
     // (SessionTalks.js's spoken), named by `name`; the words sent once he's said them; and, once
@@ -1438,8 +1442,19 @@ Provider {
                     .concat((saidTo[to] ?? []).slice(0, 2)) });
             },
             heard: () => {
-                if (served().some(Said.unheard))
-                    provider.heard(to);
+                const unheard = served().find(Said.unheard) ?? null;
+                if (unheard === null)
+                    return;
+                provider.heard(to);
+                // It's read with no key or click of his on it, which the journal says once
+                // for each answer, however often it's told again (Now.qml's
+                // noticesSteppedInto).
+                const which = `${to} ${unheard.id || unheard.at}`;
+                if (which === heardUnpressed)
+                    return;
+                heardUnpressed = which;
+                console.info("Now: marked heard with no key or click of his: "
+                    + `${Presented.quoted(to)} by its answer shown under the field`);
             }
         };
     }
