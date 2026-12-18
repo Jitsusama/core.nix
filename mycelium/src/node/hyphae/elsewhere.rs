@@ -180,7 +180,7 @@ pub(in crate::node) enum NoCopy {
 
 impl NoCopy {
     /// The word the list says it by.
-    const fn said(self) -> &'static str {
+    pub(super) const fn said(self) -> &'static str {
         match self {
             Self::AskAgain => "askAgain",
             Self::AskedLately => "askedLately",
