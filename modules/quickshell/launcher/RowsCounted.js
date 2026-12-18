@@ -158,8 +158,8 @@ function stood(figures) {
 function unheard(sessions, toDos, looks) {
     const none = [[sessions, "the sessions"], [toDos, "the to-dos"], [looks, "the looks"]]
         .filter(([heard]) => heard !== true).map(([, word]) => word);
-    return none.length > 1 ? `${none.slice(0, -1).join(", ")} and ${none[none.length - 1]}`
-        : none.join("");
+    const last = none.pop() ?? "";
+    return none.length > 0 ? `${none.join(", ")} and ${last}` : last;
 }
 
 // Every figure's count, zero too, with how many rows it named where that is another
@@ -216,17 +216,18 @@ function calmSince(kept, standing, unheardSaid, now) {
     return kept?.standing === standing && typeof kept.calm === "number" ? kept.calm : now;
 }
 
-// What the journal is told as the head is weighed at `now`: `standing` is what stands
-// (stood), `unheardSaid` the sources not yet heard (unheard) and `kept` what the last
-// weighing kept, {} as a shell starts. `said` is the line, or null: the first once every
-// source was heard and the rows have stood still since for `quiet`, so a source's
-// catch-up as the shell starts writes no line of its own, or once `bound` has passed
-// whatever was heard, both in milliseconds and handed in with the clock; from then a
-// line whenever what stands reads otherwise than the last line left it, and none while
-// it reads the same, the same `kept` given back. `due` is in how many milliseconds to
-// weigh again, or null once the first line is said, so one timer is set and nothing
-// wakes for a head that stands.
-function weighed(kept, standing, unheardSaid, now, quiet, bound) {
+// What the journal is told as the head is weighed: `standing` is what stands (stood),
+// `unheardSaid` the sources not yet heard (unheard) and `kept` what the last weighing
+// kept, {} as a shell starts. `said` is the line, or null: the first once every source
+// was heard and the rows have stood still since for `quiet`, so a source's catch-up as
+// the shell starts writes no line of its own, or once `bound` has passed whatever was
+// heard; from then a line whenever what stands reads otherwise than the last line left
+// it, and none while it reads the same, the same `kept` given back. `due` is in how
+// many milliseconds to weigh again, or null once the first line is said, so one timer
+// is set and nothing wakes for a head that stands. `clock` hands in the time, `now`,
+// with `quiet` and `bound`, each in milliseconds.
+function weighed(kept, standing, unheardSaid, clock) {
+    const { now, quiet, bound } = clock;
     if (typeof kept?.told === "string") {
         return kept.told === standing ? { kept, said: null, due: null }
             : { kept: { told: standing }, due: null,

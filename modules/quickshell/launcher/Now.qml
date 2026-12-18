@@ -5565,8 +5565,8 @@ Provider {
     onHeadRowsChanged: Qt.callLater(provider.headWeighed)
     onHeadUnheardChanged: Qt.callLater(provider.headWeighed)
     function headWeighed() {
-        const weighed = RowsCounted.weighed(headKept, headRows, headUnheard, Date.now(),
-            headQuiet, headBound);
+        const weighed = RowsCounted.weighed(headKept, headRows, headUnheard,
+            { now: Date.now(), quiet: headQuiet, bound: headBound });
         headKept = weighed.kept;
         if (weighed.said !== null)
             console.info(weighed.said);

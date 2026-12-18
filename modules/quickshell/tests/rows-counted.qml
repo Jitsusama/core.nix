@@ -45,7 +45,8 @@ QtObject {
     readonly property int bound: 60000
 
     function weighed(kept, standing, unheard, at) {
-        return Counted.weighed(kept, standing, unheard, at, quiet, bound);
+        return Counted.weighed(kept, standing, unheard,
+            { now: at, quiet: quiet, bound: bound });
     }
 
     // The first line of a shell that heard every source and whose rows stood still.
