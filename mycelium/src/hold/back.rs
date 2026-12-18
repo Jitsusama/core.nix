@@ -91,7 +91,26 @@ const LEFT_FOR: Duration = Duration::from_secs(60);
 /// machine; so is any file it can't tell of, and every file named
 /// otherwise.
 fn sweep(dir: &Path, left_for: Duration) {
-    let _ = (dir, left_for);
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let token = name.to_str().and_then(|name| name.strip_suffix(ENDING));
+        if !token.is_some_and(is_a_token) {
+            continue;
+        }
+        let stood = entry.metadata().and_then(|file| file.modified());
+        let old = stood.is_ok_and(|since| since.elapsed().is_ok_and(|age| age >= left_for));
+        let at = entry.path();
+        let unwaited = || {
+            std::os::unix::net::UnixStream::connect(&at)
+                .is_err_and(|error| error.kind() == io::ErrorKind::ConnectionRefused)
+        };
+        if old && unwaited() {
+            let _ = fs::remove_file(at);
+        }
+    }
 }
 
 /// A window waiting to be joined back, for as long as this is kept.
@@ -156,10 +175,17 @@ impl Awaited {
     /// [`io::ErrorKind::TimedOut`] when none came, or as the socket
     /// fails.
     pub async fn joined(self, within: Duration, by: &str) -> io::Result<UnixStream> {
-        let _ = (within, by, &self.listener);
-        Err(io::Error::other(
-            "a window's wait for the machine it asked isn't written yet",
-        ))
+        let until = Instant::now() + within;
+        loop {
+            let Ok(came) = tokio::time::timeout_at(until, self.listener.accept()).await else {
+                return Err(io::ErrorKind::TimedOut.into());
+            };
+            let (mut stream, _) = came?;
+            let named = tokio::time::timeout(NAMED_WITHIN.min(within), named(&mut stream));
+            if named.await.ok().flatten().as_deref() == Some(by) {
+                return Ok(stream);
+            }
+        }
     }
 }
 
