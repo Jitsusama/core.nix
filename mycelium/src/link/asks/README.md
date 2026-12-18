@@ -152,7 +152,8 @@ folder for each thing asked.
   framed and written, and what an end lets go of as one ends.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
-  what lets a room beside this one run here, how a run a worker this
+  what lets a machine beside this one run here, a run under a hypha
+  it was given or an act under none, how a run a worker this
   machine dialled asks is handed on strictly fenced, and what a
   node's asks are told of a machine that knows no run.
 - `senses.rs`: what a room asks to be told of an outside source its

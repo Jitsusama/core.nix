@@ -14065,7 +14065,11 @@ carry is not read. With no variable there is no path to search, so
 the words name each program whole. What it writes and how it ends
 are said as a run's are, and it ends for its asker once all that
 holds what it writes to has let go. The node bounds no act in time:
-its words bound themselves. An asker that hangs up stops the words
+its words bound themselves. The one it bounds is an act a machine
+beside this one asked where no person works: that act is held to
+what that machine's run may say and how long it may go ([A
+Link](a-link.md#a-link), a sibling's run). An asker that hangs up
+stops the words
 the node ran, as a run's, and the record says the act stopped; what
 those words started as another account, as root's work, is not the
 node's to stop and runs on. One act of a name runs on a machine at
