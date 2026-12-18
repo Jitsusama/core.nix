@@ -33,7 +33,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { spoken } from "../../lib/jobs/hand-off.ts";
 import { asText, renderToolCall } from "../../lib/ui/tool-call.ts";
-import type { AgentStop, JobEntry, Jobs } from "./jobs.ts";
+import {
+	type AgentStop,
+	type JobEntry,
+	type Jobs,
+	runningState,
+} from "./jobs.ts";
 
 /** A registry as any version built it: older ones lack `stopForAgent`. */
 export type CarriedJobs = Omit<Jobs, "stopForAgent"> &
@@ -62,10 +67,15 @@ function answer(text: string, refused = false) {
 	};
 }
 
-/** One job as the agent reads it in a list. */
+/**
+ * One job as the agent reads it in a list: one whose call stands at
+ * an approval panel says what it waits on, so it isn't taken for hung.
+ */
 function line(entry: JobEntry): string {
 	const state =
-		entry.state === "running" ? "running" : "finished, result on its way";
+		entry.state === "running"
+			? runningState(entry.spec)
+			: "finished, result on its way";
 	return `${entry.id} ${entry.spec.kind} (${state}): ${entry.spec.label}`;
 }
 

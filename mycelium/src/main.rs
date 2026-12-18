@@ -220,7 +220,10 @@ use opened_for::{for_a_hands_key, opens_for_a_hand, unsaid};
 mod piped;
 #[path = "main/reader.rs"]
 mod reader;
+#[path = "main/unheld.rs"]
+mod unheld;
 use reader::{left, reader_left};
+use unheld::not_held;
 #[path = "main/refused.rs"]
 mod refused;
 
@@ -1255,9 +1258,9 @@ enum Action {
     /// ADDRESS, on whichever machine it runs. The steer is read from
     /// input, as the harness writes one: `{"text": "..."}`, words for the session, with
     /// `"now": true` to say them in the turn under way, `"no_turn": true` to ask no turn
-    /// for them, or an `id` to open a talk whose replies come back. Or it does something,
-    /// as its `act`: pause, resume, stop or close; fill, putting its `text`
-    /// in the prompt; park, saying when it was asked as `at` and nothing but
+    /// for them, which is dropped where they claim the person, or an `id` to open a talk whose
+    /// replies come back. Or it does something, as its `act`: pause, resume, stop or close; fill,
+    /// putting its `text` in the prompt; park, saying when it was asked as `at` and nothing but
     /// who it is `from`; again, said as a park is, asking it to begin again on its own
     /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a choice's
     /// `value`, a want's words as `other`, or `"cleared": true` to clear a want; laid, naming the
@@ -4262,7 +4265,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         )?),
         Tree::Holds => return hold::listed::told(realm, &held, Exit::Refused.code()),
         Tree::Held(id) => match hold::held(&held).into_iter().find(|one| one.id == id) {
-            Some(one) => print_line(&one),
+            Some(one) => print_line(&unheld::said(&held, &one)),
             None => Err(not_held(&held, &id)),
         },
         // Asked ahead of this where the socket's choosing is known
@@ -4372,41 +4375,6 @@ fn builders_of(socket: &Path) -> Option<Vec<Builder>> {
         Ok(Ok(Response::Builders(builders))) => Some(builders),
         _ => None,
     }
-}
-
-/// That nothing is held as `id` in `dir`: how it ended and the last its
-/// program showed when its holder kept them, else where to look for what
-/// is held.
-fn not_held(dir: &Path, id: &str) -> io::Error {
-    let said = match hold::outcome::read(dir, id) {
-        Err(error) => format!("nothing is held as {id}: it ended, but how can't be read: {error}"),
-        Ok(None) => format!("nothing is held as {id}; `mycelium holds` lists what is"),
-        // What a program typed in shows may hold what was typed.
-        Ok(Some(ended)) if ended.typed && ended.tail.is_empty() => format!(
-            "nothing is held as {id}: it {} at {}; what it showed isn't kept, as a key \
-             was typed in it",
-            ended.how(),
-            ended.at,
-        ),
-        Ok(Some(ended)) if ended.tail.is_empty() => format!(
-            "nothing is held as {id}: it {} at {}, showing nothing",
-            ended.how(),
-            ended.at,
-        ),
-        // One line, as every line said is, each of its words quoted.
-        Ok(Some(ended)) => format!(
-            "nothing is held as {id}: it {} at {}, its last words: {}",
-            ended.how(),
-            ended.at,
-            ended
-                .tail
-                .iter()
-                .map(|line| format!("{line:?}"))
-                .collect::<Vec<_>>()
-                .join(", "),
-        ),
-    };
-    io::Error::new(io::ErrorKind::NotFound, said)
 }
 
 /// `realm`, once it reads as one. A realm names a socket and goes into the
@@ -8885,7 +8853,7 @@ fn ended_for(dir: &Path, id: &str, joining: Joining) -> io::Error {
                     ended.at
                 ),
                 _ => format!("nothing is held as {id}; `mycelium holds` lists what is"),
-            },
+            } + &unheld::failed_start(dir, id),
         ),
     }
 }
@@ -10515,7 +10483,7 @@ fn held_on_worker(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<
         return print_line(own).map(|()| ExitCode::SUCCESS);
     }
     match hold::held(&dir).into_iter().find(|one| one.id == id) {
-        Some(one) => print_line(&one).map(|()| ExitCode::SUCCESS),
+        Some(one) => print_line(&unheld::said(&dir, &one)).map(|()| ExitCode::SUCCESS),
         None => Err(match (own, hold::outcome::read(&dir, id)) {
             (Some(own), Ok(None)) => io::Error::other(format!(
                 "{id} isn't read from here: this runs in {}, and a session on a room \

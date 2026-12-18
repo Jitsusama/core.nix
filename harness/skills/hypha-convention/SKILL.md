@@ -180,9 +180,12 @@ piece of a hypha's work never goes to a second session on
 it. Germinate a ramus under the hypha, with a title naming
 the piece and a note saying what done is, then `inoculate`
 the ramus. Where `inoculate` starts nothing or is refused,
-as from a cloud machine, start the piece with `mesh_sprout`
-and name no hypha for it to extend: its session makes a
-hypha of its own, named for the piece.
+as from a cloud machine, germinate none and start the piece
+with `mesh_sprout`, giving its title: the tool germinates
+the ramus under the hypha and its session extends it. Where
+the ramus can't be given to the machine that session lands
+on, the piece starts as a cell that makes a hypha of its
+own, and the answer says so.
 
 ## When to Colonise a Document
 

@@ -94,7 +94,7 @@ export function whereItRuns(
  * send as written (a loop, a `$(...)`, a flag it doesn't pass on), while
  * a builder stands or `there` asks for one itself. A VM here starves the
  * person's desktop: on 30 October ten of them took it to load 43,
- * and prompts waited a minute. Anything else runs as written, a World
+ * and prompts waited a minute. Anything else runs as written, a heavy
  * tree's VM tests included, and a run-subtests run asking for a prompt
  * or kept machines, which only work here, and a timed run, known by
  * the words `told` hands of the machine's config, which is timed on

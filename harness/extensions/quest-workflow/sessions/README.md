@@ -91,7 +91,14 @@ of every session is here.
 - `one-at-the-tip.ts`: `extend` and `inoculate` refuse to put a
   second live session at a hypha's tip, read from its records and
   from the cells present on the mesh, and say how a piece of its
-  work is started: a ramus, or from a room a cell of its own.
+  work is started: a ramus, which from a room `mesh_sprout`
+  germinates by the piece's title.
+- `ramus-asked.ts`: the ramus `mesh_sprout` asks for over the bus
+  for a piece it is given a title for: a live one of that title
+  under the session's hypha, else one germinated as the tool's own
+  `germinate` makes it; and a ramus it germinated so regressed
+  where no lane began for it and no session was recorded on it,
+  with no row raised for the person's word.
 - `at-the-tip.ts`: who is live at a hypha's tip, the one judge of
   it: a record that reads live here, or a cell whose presence says
   the hypha and whose machine or node says it is there. It loads no

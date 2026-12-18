@@ -10,8 +10,8 @@ import {
 	strictSaid,
 } from "../../../../lib/internal/sandbox/strict-said.ts";
 
-// As a World cloud node grants its lanes: World's disk, its Delta token
-// for git's credential helper and its signing key.
+// As a Wharf cloud node grants its lanes: Wharf's disk, its change
+// host's token for git's credential helper and its signing key.
 const NODE = {
 	read: ["/run/world-node/delta-token", "/run/world-node/signing"],
 	write: ["/wharf"],

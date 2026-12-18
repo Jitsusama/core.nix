@@ -1,0 +1,57 @@
+# What the merge tools are built from: merge-net and changed-checks,
+# as the machine that merges runs them. One path a line, from the
+# tree's top: a file by its whole path, or a folder with its slash,
+# which names every path under it. A line opening with `#` is a
+# comment and a blank line is passed over.
+#
+# A head that moves a path named here leaves those tools behind main
+# from its merge until they are rebuilt. So `merge-net ready` follows
+# its yes for such a head with a line that sends it to the keeper of
+# main, who merges it under a hold and rebuilds the tools at the
+# merge (tools/merge-net/src/ready/pull/tools.rs), and the keeper's
+# check of whether the tools stand behind main reads this file too.
+# Both read main's copy, never a head's, so a head can't take itself
+# off the list.
+#
+# The lines are what the two packages cut their source from
+# (tools/merge-net/package.nix, tools/changed-checks/package.nix),
+# those files themselves, and the lock that pins what builds them. A
+# path a package comes to take is added here by the head that adds it
+# there.
+#
+# What is left out, though it lies in a folder beside these, is what
+# the tools read from the tree as they run and so are not built
+# from: the list of the person's side (tools/merge-net/his-side.txt),
+# the entries of the quarantine (tools/merge-net/quarantine/), this
+# list, and the lists a gate leaves checks by. A head that moves one
+# of those changes what a tool reads at its next ask and nothing it
+# is made of, so nothing is rebuilt for it. A check holds each line
+# to a path the tree holds (tools/merge-net/checks.nix).
+
+flake.lock
+
+modules/crate-reach/Cargo.toml
+modules/crate-reach/src/
+modules/quarantine-list/Cargo.toml
+modules/quarantine-list/src/
+modules/terminal-kit/Cargo.toml
+modules/terminal-kit/src/
+modules/test-pace/Cargo.toml
+modules/test-pace/src/
+
+tools/changed-checks/Cargo.lock
+tools/changed-checks/Cargo.toml
+tools/changed-checks/package.nix
+tools/changed-checks/src/
+tools/changed-checks/tests/
+
+tools/merge-net/Cargo.lock
+tools/merge-net/Cargo.toml
+tools/merge-net/at-the-merge.txt
+tools/merge-net/build.rs
+tools/merge-net/held-pulls.txt
+tools/merge-net/lock-after.txt
+tools/merge-net/must-run.txt
+tools/merge-net/package.nix
+tools/merge-net/src/
+tools/merge-net/tests/

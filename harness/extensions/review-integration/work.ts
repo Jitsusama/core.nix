@@ -53,7 +53,7 @@ import { ensuredForRound } from "./round-reads.ts";
  * than a budget: the failure it exists for is a git that blocks on a
  * prompt, and waiting on that costs the round it was protecting.
  */
-const REMOTE_PROBE_MS = 5_000;
+export const REMOTE_PROBE_MS = 5_000;
 
 /**
  * What one conversation knows of its working layer.
@@ -132,6 +132,18 @@ export function forgetWorkLayer(): void {
 	mine.configured = undefined;
 	mine.stopListening?.();
 	mine.stopListening = undefined;
+}
+
+/**
+ * The folders of the worktrees `session` asked the working layer for
+ * itself, or none where no layer answers or its records can't be read.
+ */
+export async function ownWorktreePaths(session: string): Promise<string[]> {
+	const own = await standing()
+		.work?.ownWorktrees(session)
+		// Records that can't be read name no tree to run in.
+		.catch(() => undefined);
+	return (own ?? []).map((tree) => tree.path);
 }
 
 /** Whether a change already has somewhere to read it. */
