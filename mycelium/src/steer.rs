@@ -17,6 +17,7 @@ mod answering;
 mod asked;
 mod marked;
 mod node_lays;
+mod turns;
 mod waking;
 
 use std::fs::{self, OpenOptions};
@@ -119,13 +120,7 @@ impl Steer {
             return Err("a fill has words to put in the prompt".to_owned());
         }
         acts::bare_as_said(&body, act)?;
-        // Only words go into a turn under way, so only a talk says now,
-        // and only as true, since words wait for the turn without it.
-        if let Some(now) = body.get("now")
-            && (now != &Value::Bool(true) || act.is_some())
-        {
-            return Err("only words are said now, as `\"now\": true`".to_owned());
-        }
+        turns::held_to(&body, act)?;
         answering::held_to(&body, act)?;
         names_its_writer(&body, act)?;
         if body.contains_key(TAKES) && act != Some(ordered::ACT) {
