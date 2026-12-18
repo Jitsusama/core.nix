@@ -825,14 +825,14 @@ The harness mesh's messages and presence, carried between machines:
   it. A line is written as a start ends well and at no other
   time. It goes at the look that finds its machine in the file
   `stopped`, or read stopped on a word its way in said after
-  the line's second, or named by the arming file no longer, or
+  the line's second, or that the arming file doesn't name, or
   held by the book: so a machine a hand stops stays dialled
   until its record reads stopped, and a line goes up to a look
   after its machine did. A look writes the file only where a
   line goes, and the file keeps 128 machines at the most, the
   first started let go past that. The file is followed only
   where the folder is there as the node begins, so a node that
-  has kept no look yet follows it from its next start; and
+  has kept no look follows it from its next start; and
   until its first line is laid the node's log says once that
   it can't be read, as of any such file that isn't there. How
   long each stop and each start it asked took, a start's through
