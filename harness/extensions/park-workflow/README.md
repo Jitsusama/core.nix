@@ -312,17 +312,23 @@ what follows. Its awake note says which:
   switched on awake, on 16 December. A flag beyond them, such as
   `--no-tools` or a second `--tools`, is its starter's, and holds
   the park.
-- **A sense it holds,** which the mesh refuses: its node wakes a
-  parked session each time what it senses moves, and that wake is a
-  turn, where the same word reaching it awake starts none. It holds
-  until a day's count says what those turns cost. A sense that moves
-  only as a change ends (its `state` alone, held to `merged` or
-  `closed`) holds the park as any other does: twice a made session
-  parked on one slept through its change's close, the second time on
-  a node that kept the sense through the park, so nothing has yet
-  shown a parked session woken when such a sense's term comes to
-  hold. One with a job out stays awake as anywhere, so a job's report
-  always finds it.
+- **A sense it holds that moves while what it watches is open,**
+  which the mesh refuses: its node wakes a parked session each time
+  what it senses moves, and that wake is a turn, where the same word
+  reaching it awake starts none. It holds until a day's count says
+  what those turns cost. A sense that moves only as a change ends
+  (one change's `state` alone, held to `merged` or `closed`) holds no
+  park: it wakes the session once, for the word it rests on. That
+  goes only where its node says a build that wakes a session parked
+  by its own ask for what it senses (`lib/mesh/node-wakes.ts`,
+  `sensesWakeNot`): an older node let the senses go as the session
+  parked, or kept them and woke nobody, and three times a made
+  session slept through its change's close. The wake comes a minute
+  or more after the move, at the pace the node asks its maker. On an
+  older node, or one that doesn't say its build, the sense holds the
+  park and the awake note says which. One with
+  a job out stays awake as anywhere, so a job's report always finds
+  it.
 - **A node that wouldn't wake it for a message**
   ([`node-wakes.ts`](../../lib/mesh/node-wakes.ts)): the session
   asks `mycelium machines <its machine> -o json` and stays awake

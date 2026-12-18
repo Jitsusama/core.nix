@@ -84,6 +84,7 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import { sensesWakeNot } from "../../../lib/mesh/node-wakes.ts";
 import { saidByNode } from "../../../lib/mesh/node-word.ts";
 import {
 	askedUnanswered,
@@ -98,6 +99,7 @@ import { holderSteers } from "../../../lib/mesh/parked.ts";
 import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
+import { movesOnlyAsItEnds } from "../../../lib/mesh/sense.ts";
 import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -526,13 +528,23 @@ export function onBus(m: MeshState, f: Handing) {
 		// senses moves (shown there on 16 December, 40 seconds after the
 		// move), and that wake is a turn, where the same word reaching it
 		// awake starts none. Until a day's count says what those turns
-		// cost, the clock parks none that holds a sense. Its person's Park
-		// is theirs.
-		const sensed = data.clockOnWorker === true ? m.peer.senses[0] : undefined;
-		if (sensed !== undefined) {
+		// cost, the clock parks none that holds a sense which moves while
+		// what it watches is open. One that moves only as a change ends
+		// wakes it once, for the word it rests on, and held sixteen of 47
+		// idle sessions awake on one machine: it parks where its node says
+		// a build that wakes a session parked by its own ask for what it
+		// senses, since on an older one the change ended unheard. Its
+		// person's Park is theirs.
+		const senses = data.clockOnWorker === true ? m.peer.senses : [];
+		const moving = senses.find((sense) => !movesOnlyAsItEnds(sense.said));
+		const rests = moving === undefined ? senses[0] : undefined;
+		const unwoken = rests === undefined ? undefined : sensesWakeNot(m.env);
+		if (moving !== undefined) {
 			data.refusals.push(
-				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
+				`it holds a sense (${moving.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
 			);
+		} else if (rests !== undefined && unwoken !== undefined) {
+			data.refusals.push(`it holds a sense (${rests.said}), and ${unwoken}`);
 		}
 		const self = { addresses: m.peer.addresses, ...senderIdentity() };
 		const held = m.board
