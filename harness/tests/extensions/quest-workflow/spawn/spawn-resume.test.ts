@@ -240,6 +240,49 @@ describe("spawn resume", () => {
 		);
 	});
 
+	// A strict spawner's child claims less than it is handed, and a
+	// room's node is told strict for it all the same: once the node says
+	// its hold began so, the answer must not call it unfenced and unsure.
+	it("says a session runs strict whose room's node says its hold began so, whatever was claimed", () => {
+		const started = {
+			ok: true,
+			message: "Started.",
+			details: { how: "held", began: "strict" },
+		} as const;
+
+		const said = withFence(
+			started,
+			{ kind: "none", from: "default" },
+			"strict",
+		);
+
+		expect(said.ok && said.message).toBe(
+			"Started. It runs strict, declared by nobody.",
+		);
+		expect(said.ok && said.details?.fence).toEqual({
+			kind: "strict",
+			from: "default",
+		});
+	});
+
+	it("still says a strict sandbox is unsure where no node said its hold began so", () => {
+		const started = {
+			ok: true,
+			message: "Started.",
+			details: { how: "held" },
+		} as const;
+
+		const said = withFence(
+			started,
+			{ kind: "none", from: "default" },
+			"strict",
+		);
+
+		expect(said.ok && said.message).toContain(
+			"It is handed the strict sandbox, but claimed as unfenced",
+		);
+	});
+
 	it("says nothing of a sandbox for a session a host keeps, found before anything is handed", async () => {
 		const state = buildState();
 		const ctx = fakeCtx(tmpRoot, "spawner");

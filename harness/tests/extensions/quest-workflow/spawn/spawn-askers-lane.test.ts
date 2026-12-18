@@ -11,16 +11,18 @@
  * session it reopens ran in.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-	type MakeRoomFolder,
-	type StartOnNode,
-	spawnHeld,
-	startNames,
-} from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
+import { spawnHeld } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import type { CwdSource } from "../../../../lib/internal/quest/reopening/reopen.ts";
 import { roomLaneFor } from "../../../../lib/internal/room/lane.ts";
-import type { NodeStart } from "../../../../lib/mesh/node.ts";
 import { fakeDriver } from "../../../lib/terminal/fakes.ts";
+import {
+	making,
+	named,
+	room as node,
+	ONCE,
+	ROOM as OTHER_ROOM,
+	QUEST,
+} from "../support/room-lane.ts";
 
 vi.mock("node:os", async (actual) => ({
 	...(await actual<typeof import("node:os")>()),
@@ -29,9 +31,6 @@ vi.mock("node:os", async (actual) => ({
 
 /** The room the asker is seated on, as the mock above names it. */
 const HERE = "skiff-cloud-room-pur3w9-1796385001";
-const OTHER_ROOM = "skiff-cloud-room-pur3w9-1796385722";
-const QUEST = "QEST-20261025-85PKB2";
-const ONCE = "01a241dc-57a3-7f60-8a1b-2c3d4e5ff6da";
 
 /** The asker's own lane on the room it is seated on, and a folder in it. */
 const ASKERS_LANE = "/wharf/trees/85pkb2-1205092249-559524ec";
@@ -69,36 +68,7 @@ function asking(
 	} as const;
 }
 
-/** A node that starts whatever it is asked, keeping each ask. */
-function node() {
-	const asked: NodeStart[] = [];
-	const start: StartOnNode = async (one) => {
-		asked.push(one);
-		return {
-			ok: true,
-			started: {
-				machine: one.machine,
-				held: "183beccf",
-				folder: one.folder ?? "/home/worker",
-				attach: ["mycelium", "attach", "183beccf"],
-			},
-		};
-	};
-	return { asked, start };
-}
-
-/** Folder-making that answers `answer`, keeping what it was asked to make. */
-function making(answer: Awaited<ReturnType<MakeRoomFolder>> = { ok: true }) {
-	const made: [string, string][] = [];
-	const make: MakeRoomFolder = async (machine, folder) => {
-		made.push([machine, folder]);
-		return answer;
-	};
-	return { made, make };
-}
-
 const share = async () => ({ ok: true }) as const;
-const named = () => ({ ...startNames(), nameFor: () => ONCE });
 
 describe("a start asked of another room from the asker's own lane", () => {
 	it("makes a pi a lane of its own there, and names that", async () => {

@@ -111,6 +111,10 @@
     "Measures.js"
     "Reading.js"
   ];
+  "Rehearsals.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+  ];
   "Reopening.js" = [ "Places.js" ];
   "Rides.js" = [ "Waiting.js" ];
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
@@ -123,6 +127,7 @@
     "Ostioles.js"
     "PiSource.js"
     "Places.js"
+    "Rehearsals.js"
     "Reopening.js"
     "Rides.js"
     "SessionLines.js"
@@ -192,9 +197,11 @@
     "Waiting.js"
     "WaitingWord.js"
   ];
+  "WaitingAsked.js" = [ "WaitingWord.js" ];
   "WaitingRises.js" = [
     "Waiting.js"
     "WaitingAfar.js"
+    "WaitingAsked.js"
     "WaitingWord.js"
   ];
   "WaitingWord.js" = [ "WaitingTurned.js" ];
@@ -355,6 +362,7 @@
   "launcher/Light.qml" = [ "launcher/Numbers.js" ];
   "launcher/LookStands.js" = [
     "launcher/LookCopies.js"
+    "launcher/LookPlaces.js"
     "launcher/Looks.js"
   ];
   "launcher/LookWants.js" = [

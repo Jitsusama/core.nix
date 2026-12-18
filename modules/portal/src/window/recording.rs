@@ -136,6 +136,10 @@ pub(super) struct Recorded {
     own: Option<u64>,
     /// What the row under the line says of such a cell.
     owned: Vec<String>,
+    /// The address of such a cell whose session has pi's screen
+    /// now, while the node is asked how it is joined
+    /// (`finding/screened.rs`).
+    pub(super) screen: Option<String>,
 }
 
 /// A record that stands in its cell's place.
@@ -187,6 +191,7 @@ impl Recorded {
             pours: Pouring::default(),
             own: None,
             owned: session::OWN.map(str::to_owned).to_vec(),
+            screen: None,
         }
     }
 
@@ -307,6 +312,7 @@ impl<Out: Write> Window<Out> {
             match does {
                 Does::Record(of) => self.records(of),
                 Does::Say(words) => self.says_his_line(&words),
+                Does::Screen => self.gives_it_pi_s_screen(),
                 Does::Messages { clear, newest } => self.messages(clear, newest),
                 Does::Names => self.says_which(),
                 Does::Numbers => self.says_the_letter(),

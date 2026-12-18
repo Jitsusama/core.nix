@@ -172,6 +172,14 @@ impl Says {
     }
 }
 
+/// How much an amount in the watch's words is, "about $1,590" as
+/// 1590: what a floor its harness counts is weighed against where
+/// the book that said the words holds no number beside them.
+fn amount_of(said: &str) -> Option<f64> {
+    let digits = said.trim_start_matches("about ").strip_prefix('$')?;
+    digits.replace(',', "").parse().ok()
+}
+
 /// A page being made: the realm, the cell and the place's name.
 struct Page<'r, 'a> {
     realm: &'r Realm<'a>,
@@ -291,16 +299,38 @@ impl<'a> Page<'_, 'a> {
     /// in its drawer after why the watch says none. A span its harness
     /// counts nothing over, or says nothing of, waits on the watch:
     /// what the cell's runs cost is unknown, never nothing, and the
-    /// drawer says which of the two its harness says.
-    fn own_over(&self, period: &str) -> Says {
+    /// drawer says which of the two its harness says. A floor that is
+    /// a span's inside this one, being more than this one's own count,
+    /// says last whose count it is.
+    ///
+    /// `day` is what the watch says of today in words, where it says
+    /// so and today is inside the span: the span is never said below
+    /// it, so where its harness says no floor, or one that is less, it
+    /// says the watch's today as a floor, and that it is.
+    fn own_over(&self, period: &str, day: Option<&str>) -> Says {
         let spend = &self.words().spend;
         let span = spend.word(own_cost::span_word(period));
         let with = |key: &str| {
             let word = spend.fill(key, &[("span", span)]);
             Spoken::dotted(&[self.unspent(), word])
         };
-        match own_cost::over(&self.presence()["usage"], period, self.realm.now_ms) {
-            Own::Floor(cost) => Says::Noted(Self::about(cost, true), with("ownCalls")),
+        let (usage, now) = (&self.presence()["usage"], self.realm.now_ms);
+        let own = own_cost::floor(usage, period, now);
+        // Words whose amount can't be read are weighed against no
+        // floor its harness says, which then stands.
+        let more = |said: &str| own.is_none_or(|own| amount_of(said).is_some_and(|day| day > own));
+        if let Some(said) = day.filter(|said| more(said)) {
+            return Says::Noted(cell_spend::floored(said), with("watchWithin"));
+        }
+        let within = || {
+            let inner = spend.word(own_cost::span_word(own_cost::within(usage, period, now)?));
+            Some(spend.fill("ownWithin", &[("span", span), ("within", inner)]))
+        };
+        match own_cost::over(usage, period, now) {
+            Own::Floor(cost) => {
+                let why = [with("ownCalls"), within().unwrap_or_default()];
+                Says::Noted(Self::about(cost, true), Spoken::dotted(&why))
+            }
             Own::Nothing => Says::Waits(with("ownNone")),
             Own::Older => Says::Waits(with("harnessOlder")),
             Own::Unsaid => Says::Waits(self.unspent()),
@@ -902,10 +932,16 @@ impl<'a> Page<'_, 'a> {
         let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
         // Where the watch says a figure of the cell it alone speaks;
         // where it says none, the cell's own harness may.
+        // Today is inside the week and the month, so neither is said
+        // below what the watch says of it.
+        let day = match cell_spend::over(inputs, quiet, who, "today") {
+            Span::Said(said, _) if !said.is_empty() => Some(said),
+            _ => None,
+        };
         let over = |period: &str| match cell_spend::over(inputs, quiet, who, period)
             .floor(short(period))
         {
-            Span::Unread => self.own_over(period),
+            Span::Unread => self.own_over(period, day.filter(|_| period != "hour")),
             span => Says::of(span, || self.unspent()),
         };
         let (today, hour) = (over("today"), over("hour"));

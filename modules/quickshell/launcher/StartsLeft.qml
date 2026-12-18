@@ -432,7 +432,9 @@ Scope {
     // Another shell wrote the file, as the one a switch hands over from does
     // while this one stands held beside it, and this one to it: what it says
     // is taken, unless a write of this shell's is going or owed, which is the
-    // later word, or it says no list, as a file caught half made would.
+    // later word, or it says no list, as a file caught half made would. The
+    // file is read again and waited for (its blockAllReads), so what's taken
+    // is what this change left and not the text from before it.
     function followed() {
         if (Kept.owedAtStop(keeping))
             return;
@@ -449,6 +451,10 @@ Scope {
         id: file
         path: Quickshell.statePath("agents-starts-left.json")
         blockLoading: true
+        // Every read waits for a load asked before it: blockLoading alone
+        // waits only for the first, and a read after a reload would give the
+        // text from before the change it follows.
+        blockAllReads: true
         blockWrites: false
         printErrors: false
         watchChanges: true

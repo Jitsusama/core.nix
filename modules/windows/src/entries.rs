@@ -153,7 +153,7 @@ const PORTAL: &str = "portal";
 /// the same way in two more places, which change with this one: the
 /// launcher's, for the window's keys
 /// (modules/quickshell/launcher/KeyLayers.js, `portalTitled`), and
-/// dictation's, for how it writes there (modules/dictation/src/mode.rs,
+/// dictation's, for how it writes there (modules/dictation/service/src/mode.rs,
 /// `mode`). Only the title's start counts, since a cell's name may hold
 /// the mark further on, and with no mark given no window is the
 /// portal's.

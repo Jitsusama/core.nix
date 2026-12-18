@@ -26,7 +26,7 @@ const refusedFor = () => refusedOff(QUEST);
 afterEach(() => viewedGone(QUEST));
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
-// its inbox three seconds after it starts, as it does for a person.
+// its inbox as its start ends, as it does for a person.
 describe("an ordered carry of a session that waits on its person", () => {
 	it("is refused for the row a guard laid, though the session asked it of itself", async () => {
 		const one = await seated(QUEST);

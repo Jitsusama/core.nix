@@ -477,9 +477,10 @@ mod tests {
         json!({"boot": "the-last", "sessions": [
             {"id": "01-kept", "cwd": "/home/skiff/harbour", "title": "Harbour"},
             {"id": "01-lost", "cwd": "/home/skiff/gone", "address": "GONEAW"},
-            {"id": "01-far", "cwd": "", "machine": "lighthouse", "address": "FARAWY",
+            {"id": "01-far", "cwd": "", "machine": "provider-lighthouse", "address": "FARAWY",
                 "title": "Far", "attach": ["mycelium", "attach", "FARAWY"]},
-            {"id": "01-ferried", "cwd": "/home/skiff", "carried": {"from": "far", "at": "1"}},
+            {"id": "01-ferried", "cwd": "/home/skiff",
+                "carried": {"from": "provider-far", "at": "1"}},
             {"id": "01-freed", "cwd": "/tmp", "title": "Freed",
                 "released": {"from": "attended", "at": "2"}}
         ]})
@@ -503,7 +504,8 @@ mod tests {
                 json!({"name": "01-ferried", "side": "~", "note": "carried from far",
                     "gone": false, "host": ""}),
             ],
-            "named by title, address or id; its folder from home, or gone; its machine; its way"
+            "named by title, address or id; its folder from home, or gone; its machine and \
+             the one it was carried from, each as its node calls it; its way"
         );
         assert_eq!(
             place,

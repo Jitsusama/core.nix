@@ -4,10 +4,12 @@
  * goes in it, and what stays and is named with why.
  */
 
+import { createHash } from "node:crypto";
 import {
 	chmodSync,
 	existsSync,
 	mkdirSync,
+	readFileSync,
 	statSync,
 	symlinkSync,
 } from "node:fs";
@@ -21,7 +23,7 @@ import {
 } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { cacheWorkspacesRoot } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import { folder, removeAll } from "./support/machines.ts";
-import { heldIn, wrote } from "./support/scratch-archive.ts";
+import { heldIn, writtenAt, wrote } from "./support/scratch-archive.ts";
 
 const SESSION = "0199aaaa-0000-7000-8000-00000000000a";
 const NAME = `${SESSION}.scratch.tar`;
@@ -112,6 +114,56 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			"labs/run/out.txt": "ran\n",
 			"notes.md": "what was read\n",
 		});
+	});
+
+	it("holds other bytes than the carry before it packed of a scratch that didn't change, and the same files", async () => {
+		const at = places();
+		writtenAt(wrote(at.scratch, "notes.md", "what was read\n"), 1_797_600_000);
+		writtenAt(wrote(at.scratch, "labs/out.txt", "ran\n"), 1_797_600_000);
+		const again = { ...at, into: join(at.into, "again") };
+		mkdirSync(again.into);
+		const sumOf = (folder: string) => {
+			const held = readFileSync(join(folder, NAME));
+			return createHash("sha256").update(held).digest("hex");
+		};
+
+		await packed(at);
+		await packed(again);
+
+		// A share sends a file again only where its bytes changed, and the
+		// machine a session lands on lets its copy go once it is laid.
+		expect(sumOf(again.into)).not.toBe(sumOf(at.into));
+		expect(heldIn(join(again.into, NAME))).toEqual(heldIn(join(at.into, NAME)));
+	});
+
+	it("differs from the carry before it only in the header of its first entry, where its stamp lies", async () => {
+		const at = places();
+		wrote(at.scratch, "target/debug/big.o");
+		writtenAt(wrote(at.scratch, "notes.md", "what was read\n"), 1_797_600_000);
+		writtenAt(wrote(at.scratch, "runs/last.log", "ended\n"), 1_797_600_000);
+		const again = { ...at, into: join(at.into, "again") };
+		mkdirSync(again.into);
+
+		await packed(at);
+		await packed(again);
+
+		const one = readFileSync(join(at.into, NAME));
+		const other = readFileSync(join(again.into, NAME));
+		// The field of a header that names its file's owner, to the byte
+		// of nothing that closes it.
+		const stampOf = (held: Buffer) =>
+			held.toString("latin1", 265, held.indexOf(0, 265));
+		expect(stampOf(one)).toMatch(/^[0-9a-z]+-[0-9a-f]{16}$/);
+		expect(one.indexOf(0, 265), "where its stamp ends").toBeLessThan(297);
+		expect(stampOf(other)).not.toBe(stampOf(one));
+		// The header's own sum follows its stamp; all past the block is one.
+		expect(other.subarray(512).equals(one.subarray(512)), "the rest").toBe(
+			true,
+		);
+		expect(
+			other.subarray(0, 148).equals(one.subarray(0, 148)),
+			"its name",
+		).toBe(true);
 	});
 
 	it("names once, at its top, what stays by its name", async () => {

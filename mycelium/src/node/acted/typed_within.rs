@@ -36,8 +36,8 @@
 //! is seen by one program of this machine's alone, the one that
 //! hands it on, so it lets an act run only where that program says
 //! so and the machine declares it (`../marks/keyed.rs`): else such
-//! a session is vouched only by a line sent it from the launcher,
-//! as this machine proves. The proof of a surface, of a pi and of
+//! a session is vouched only by a line sent it from the launcher
+//! or the portal, as this machine proves. The proof of a surface, of a pi and of
 //! that program holds against habit and mistake and not against a
 //! process of the person's account that no fence holds. A line vouches for every act held
 //! so that its session asks within the seconds, not for the one

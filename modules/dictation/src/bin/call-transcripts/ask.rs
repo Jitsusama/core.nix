@@ -594,20 +594,25 @@ fn room_begun(room: u64, free: u64) -> String {
 
 /// What the journal says of a room once made: how many asks it took
 /// and how many groups met one, the idle cache above the floors that
-/// the first was weighed by, how long it took, and the memory free
-/// before and after; where it was left short, by how much and why; and
-/// each group that was asked no more, with why. With the line a load
+/// the first was weighed by, how long it took, how long what the user
+/// touches waited for memory across the asks, where that was read,
+/// and the memory free before and after; where it was left short, by
+/// how much and why; and each group that was asked no more, with why. With the line a load
 /// ends in, or the line that says why none began, what a summary does
 /// to the machine is read from the journal alone.
 fn room_said(room: u64, made: &Made, took: Duration) -> String {
     let took = took.as_secs_f64();
     let asks = format!(
-        "{} asks, which {} groups met{}, in {took:.1} s",
+        "{} asks, which {} groups met{}, in {took:.1} s{}",
         made.asks,
         made.gave,
         made.idle.map_or_else(String::new, |idle| format!(
             ", of the {} MiB of idle cache above the floors",
             mib(idle)
+        )),
+        made.waited.map_or_else(String::new, |waited| format!(
+            ", what the user touches having waited {waited} millionths of a second for \
+             memory across them"
         ))
     );
     let room = match &made.short {
@@ -1420,6 +1425,7 @@ mod tests {
             idle: Some(9 * GIB),
             before: 11 * GIB,
             after: 17 * GIB + (5 << 20),
+            waited: None,
             short: None,
             out: vec![
                 "agents.slice's floor was taken from across an ask of it".to_owned(),
@@ -1445,6 +1451,7 @@ mod tests {
             idle: Some(9 * GIB + GIB / 2),
             before: GIB,
             after: 10 * GIB,
+            waited: None,
             short: Some("no group being left to ask for idle cache".to_owned()),
             out: Vec::new(),
         };
@@ -1464,6 +1471,46 @@ mod tests {
             "the summarizer has 1024 MiB of its room of 17408 MiB free after 0 asks, \
              which 0 groups met, in 0.0 s, the memory free 1024 MiB before, its groups' idle \
              cache not to be read: no group"
+        );
+    }
+
+    #[test]
+    fn the_journal_says_what_a_rooms_asks_cost_what_the_user_touches() {
+        let mut made = Made {
+            asks: 5,
+            given: 5 * GIB,
+            gave: 1,
+            idle: Some(9 * GIB),
+            before: 12 * GIB,
+            after: 17 * GIB,
+            waited: Some(412),
+            short: None,
+            out: Vec::new(),
+        };
+        assert_eq!(
+            room_said(17 * GIB, &made, Duration::from_millis(6100)),
+            "the summarizer's room of 17408 MiB is free after 5 asks, which 1 groups met, of \
+             the 9216 MiB of idle cache above the floors, in 6.1 s, what the user touches \
+             having waited 412 millionths of a second for memory across them, the memory \
+             free 12288 MiB before and 17408 MiB after",
+            "a room's line doesn't say what its asks cost what the user touches, so a live \
+             making is no measure of it"
+        );
+        made.asks = 3;
+        made.after = 15 * GIB;
+        made.waited = Some(2700);
+        made.short = Some(
+            "its asks ended for costing what the user touches more than the 2000 millionths \
+             of a second they may"
+                .to_owned(),
+        );
+        assert_eq!(
+            room_said(17 * GIB, &made, Duration::from_millis(3300)),
+            "the summarizer has 15360 MiB of its room of 17408 MiB free after 3 asks, which \
+             1 groups met, of the 9216 MiB of idle cache above the floors, in 3.3 s, what the \
+             user touches having waited 2700 millionths of a second for memory across them, \
+             the memory free 12288 MiB before, its asks ended for costing what the user \
+             touches more than the 2000 millionths of a second they may"
         );
     }
 

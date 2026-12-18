@@ -43,9 +43,11 @@ What a session does with the hold it runs in:
   started it and the record its holder keeps of it.
 - `stands.rs`: a session standing through its program's start-again.
 - `carried_from.rs`: whether such a session was carried from the
-  hold it ran in as its connection closes, so it is let go: only by
-  a carry ordered since that hold began, so one that came back in
-  a new hold stands, and is kept where it parks.
+  hold it ran in as the node lets go of it, so it is let go as its
+  connection closes and its end stands for no last word: only by a
+  carry ordered since that hold began, so one that came back in a
+  new hold stands, is kept where it parks and keeps its last word;
+  and when that hold began, kept on its connection as it presents.
 - `standing.rs`: how sessions stand here, as a worker asks it by
   their ids.
 - `went.rs`: how the hold such a session stood for went, by its id,
@@ -61,7 +63,8 @@ What a session does with the hold it runs in:
   folders the reading is made of; and the watch of those two
   folders.
 - `restarts.rs`: the end such a session says, held and not written
-  while its hold starts it again, unless it left for a carry; and
+  while its hold starts it again, unless it left that hold for a
+  carry; and
   an end written, left standing a minute past the node's hold of
   its session so a link tells the session's last word.
 - `unlike.rs`: what the socket counts as a difference between a

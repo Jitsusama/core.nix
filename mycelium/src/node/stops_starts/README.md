@@ -32,7 +32,9 @@ What `../stops_starts.rs` keeps in files of their own:
   the second file of root's that says which program moves a
   machine's sessions, where they land, and how a machine emptied
   is stopped at a later look, or left up, cordoned still, to be
-  emptied again.
+  emptied again. Its `empties/again.rs` holds how it asks
+  another landing in the same emptying for the sessions a landing
+  took no more of, and what it keeps of an emptying that left some.
 - `emptied_by.rs`: how one node alone empties a machine: which
   machines a node asks to empty in its own record, which of the
   nodes that ask a machine's own node takes and how long it keeps
@@ -87,7 +89,11 @@ What `../stops_starts.rs` keeps in files of their own:
   the mark and how seldom, which of them are asked started and
   in what order, how many may stand started by the mark, counted
   from the provider's answer alone, and that a machine so
-  started is dialled and filled while the node keeps its way.
+  started is dialled and filled while the node keeps its way;
+  that a look which keeps such a way on no answer asks for one,
+  that an ask ends as it is let go, by a panic too, what the log
+  is told of the machines the provider passed over, and what
+  stops a machine the mark started.
 - `listing.rs`: which machines the realm's placers list, as a
   start at need reads them where a reading asks at once for
   what the lists lack: that a started machine is out until a

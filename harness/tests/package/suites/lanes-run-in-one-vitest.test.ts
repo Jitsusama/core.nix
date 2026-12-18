@@ -39,13 +39,15 @@ interface Lane {
 
 /**
  * The config's lanes where `PI_HOST_WORKERS` is `count`, or unset, on a
- * machine of `cores`.
+ * machine of `cores`, and `PI_UNIT_WORKERS` is `unit`, or unset.
  */
 async function lanes(
 	count: string | undefined,
 	cores: number = MEASURED_CORES,
+	unit?: string,
 ): Promise<Lane[]> {
 	vi.stubEnv("PI_HOST_WORKERS", count);
+	vi.stubEnv("PI_UNIT_WORKERS", unit);
 	vi.resetModules();
 	vi.doMock("node:os", async (original) => ({
 		...(await original<typeof import("node:os")>()),
@@ -122,6 +124,43 @@ describe("the lanes of one vitest", () => {
 			(await lanes("96", cores)).map((lane) => lane.workers)[1];
 
 		expect([await most(63), await most(32), await most(16)]).toEqual([8, 8, 8]);
+	});
+
+	// A session's own run names no count, on a machine other work
+	// shares, so it keeps the four it always had.
+	it("run four unit files at once where nothing names a count, on any machine of eight cores or more", async () => {
+		const unit = async (cores: number, named?: string) =>
+			(await lanes(undefined, cores, named)).map((lane) => lane.workers)[0];
+
+		expect([await unit(8), await unit(16), await unit(192)]).toEqual([4, 4, 4]);
+		expect(
+			[await unit(48, ""), await unit(48, "0"), await unit(48, "many")],
+			"a word that is no count above none names none",
+		).toEqual([4, 4, 4]);
+	});
+
+	// A merge gate's unit lane on a cloud room is the one run that
+	// names a count: what its other lanes leave of the room's cores
+	// (scripts/gate-lanes.sh).
+	it("run as many unit files at once as PI_UNIT_WORKERS names, held to the machine's cores", async () => {
+		const unit = async (cores: number, named: string) =>
+			(await lanes(undefined, cores, named)).map((lane) => lane.workers)[0];
+
+		expect([
+			await unit(32, "16"),
+			await unit(48, "24"),
+			await unit(16, "64"),
+		]).toEqual([16, 24, 16]);
+	});
+
+	it("still start together where the unit lane is named a count", async () => {
+		const alone = await lanes(undefined, 32, "16");
+		const both = await lanes("5", 32, "16");
+
+		expect(refused(alone)).toEqual([]);
+		expect(refused(both)).toEqual([]);
+		expect(both.map((lane) => lane.workers)).toEqual([16, 5]);
+		expect(both.map((lane) => lane.group)).toEqual([0, 1]);
 	});
 
 	// The gate says its cores to a room's door before it starts, and

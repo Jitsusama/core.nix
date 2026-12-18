@@ -2155,7 +2155,8 @@ A run that ran nothing is no failure either: one no builder took, one whose
 builder couldn't fetch the commit's own source, or one the nix store on the
 net's machine kept from building is tried again two minutes on, fifteen times
 a round in all, then left for the next round, and the net's journal says when
-it was the store. The store keeps a run from building where it wouldn't take
+it was the store. The store keeps a run from building where no daemon
+answered at its socket, where it wouldn't take
 the run's connection, or where it couldn't clear a path to make it again
 because something on the machine held the file (nix's `cannot unlink` with
 `Device or resource busy`); the journal names the path, since a held path
@@ -2165,6 +2166,40 @@ whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A
 store that drops a connection mid-build says other
 words and fails as before.
+
+A run that ends on nix's own line `error: cannot connect to socket at`
+a path, with `Connection refused` or `No such file or directory`
+after it, found no nix daemon to ask. It is not run: it counts as no
+failure, names no merge and holds nothing, and it is sent again by
+the same count. Since every run on the machine ends so until its
+daemon is back, the run first waits, asking `nix store info` every
+fifteen seconds, until nix answers or nothing needs the run. The
+net's log says it three ways, each once for all the runs that wait:
+"this machine can't ask nix, seen since" a time of day, with the run,
+its line and its log; "this machine has not asked nix since" that time,
+once it has lasted thirty minutes, with how many runs wait and that
+main is unread since then; and "this machine asks nix again", with
+when nix answered, how long that was and how many runs ended unasked.
+The first two end on what a session can do: ask the machine's keeper
+to start its nix daemon. The time is when the net first saw a run end
+so, not when the daemon stopped. An outage that has lasted thirty
+minutes is a finding of kind `unwatched` for the net itself as well,
+written once for the outage with when it began and how many runs
+wait, since the log alone reaches no session: the log then says
+"this outage is told as a finding", or once that the finding
+couldn't be written, and each ask after tries again. Nix answering
+again is said in the log alone, which is what ends it. The running
+net holds the outage, so one restarted inside an outage counts its
+thirty minutes from the restart. Where `nix store info` answers at
+once, the line was said of another store or the daemon is back, and
+nothing is said of an outage. A run still waiting when another run's
+ask found nix back, whose own next ask finds it away again, begins
+the next outage and says so. A run sent to another machine that ends
+there on any of the store's three ways isn't counted where the plan
+counts failures there: the net's log says "the nix store on" that
+machine, why, and "so it built nothing", and the run is made here. A
+socket the net's user may not open is a machine set up wrong, which
+no wait mends, and fails as before.
 
 A round that fails before its tests run, as one does where main's checks
 can't be compared or main can't be fetched, blames no merge: it is said in the

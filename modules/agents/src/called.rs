@@ -13,7 +13,12 @@
 //! Two machines said alike would be one row twice. Where what a machine
 //! is called is also what another is called, or another's whole name,
 //! each of those says its whole name instead, which the node holds to
-//! one machine: a short name is said only where it names one.
+//! one machine: a short name is said only where it names one. Such a
+//! machine is still found by what it is called, the word Joel knows it
+//! by, as one said short is still found by its whole name.
+//!
+//! Words the node wrote itself, as why a carry waits, are passed on as
+//! it wrote them and name a machine as the node does.
 //!
 //! The shell words some lines of its own from a record of this daemon's
 //! that names a machine: where a session elsewhere lives, where new
@@ -32,14 +37,35 @@ use crate::peered::Answers;
 /// The longest a name a person can say is, as the node holds one.
 const LONGEST: usize = 64;
 
-/// What `machine`'s record says it is called, where that is a name of
-/// the node's shape: one line, not empty, of `LONGEST` characters at
-/// the most.
+/// What `machine`'s record says it is called, where that is a name a
+/// row can say: one line, not empty, of `LONGEST` characters at the
+/// most, holding nothing that [`unsayable`] names. The node holds a
+/// name to more as it reads one (mycelium's `declared`); this is the
+/// daemon's own line, for a record that came by no such reading.
 #[must_use]
 pub fn of(machine: &Value) -> Option<&str> {
     let called = machine["declared"]["called"].as_str()?.trim();
     let fits = !called.is_empty() && called.chars().count() <= LONGEST;
-    (fits && !called.chars().any(char::is_control)).then_some(called)
+    (fits && !called.chars().any(unsayable)).then_some(called)
+}
+
+/// Whether a name holding `c` is no name a row can say: one that
+/// breaks its line, one that isn't drawn and so reads as another name
+/// or turns the line it is in, or a brace, which is how a line of the
+/// launcher's words marks the part a name is filled into (said.rs).
+fn unsayable(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '{' | '}'
+                | '\u{ad}'
+                | '\u{61c}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{e0000}'..='\u{e007f}'
+        )
 }
 
 /// A record's whole name, or nothing where it says none.
@@ -53,12 +79,17 @@ fn alike(name: &str) -> String {
     name.to_lowercase()
 }
 
-/// What each of the realm's machines is said as, by its whole name:
-/// those said by another name alone. Each name is kept as its own
+/// What each of the realm's machines is called, by its whole name:
+/// those called by another name alone. Each name is kept as its own
 /// text, since a reading that borrows the records would hold whoever
 /// keeps it to their one lifetime (realm.rs).
-#[derive(Debug, Default)]
-pub struct Called(HashMap<String, String>);
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Called {
+    /// Those said as they are called, which names each alone.
+    said: HashMap<String, String>,
+    /// Those called as another is, said by their whole names.
+    alike: HashMap<String, String>,
+}
 
 impl Called {
     /// What each of `machines` is said as.
@@ -75,12 +106,25 @@ impl Called {
                 *claims.entry(name).or_default() += 1;
             }
         }
-        let said = machines.iter().filter_map(|machine| {
-            let called = of(machine)?;
+        let mut names = Self::default();
+        for machine in machines {
+            let (whole, Some(called)) = (name_of(machine), of(machine)) else {
+                continue;
+            };
+            // A record that says no name is no machine to say, and one
+            // called by its own whole name has no second name.
+            if whole.is_empty() || called == whole {
+                continue;
+            }
             let alone = claims.get(&alike(called)) == Some(&1);
-            alone.then(|| (name_of(machine).to_owned(), called.to_owned()))
-        });
-        Self(said.collect())
+            let held = if alone {
+                &mut names.said
+            } else {
+                &mut names.alike
+            };
+            held.insert(whole.to_owned(), called.to_owned());
+        }
+        names
     }
 
     /// What the machine going by `name` is said as: what it is called
@@ -88,15 +132,27 @@ impl Called {
     /// lists no more.
     #[must_use]
     pub fn said<'n>(&'n self, name: &'n str) -> &'n str {
-        self.0.get(name).map_or(name, String::as_str)
+        self.said.get(name).map_or(name, String::as_str)
     }
 
-    /// The whole name of the machine going by `name`, where it is said
-    /// as something else: what a row said by a short name is still
-    /// found by.
+    /// What the machine going by `name` is called, said so or not:
+    /// none where its node calls it nothing but its whole name.
     #[must_use]
-    pub fn whole<'n>(&self, name: &'n str) -> Option<&'n str> {
-        self.0.contains_key(name).then_some(name)
+    pub fn goes_by(&self, name: &str) -> Option<&str> {
+        let called = self.said.get(name).or_else(|| self.alike.get(name));
+        called.map(String::as_str)
+    }
+
+    /// The name of the machine going by `name` that its row doesn't
+    /// say and is still found by: its whole name where it is said as it
+    /// is called, and what it is called where it is said whole since
+    /// another is called alike.
+    #[must_use]
+    pub fn found_by<'n>(&'n self, name: &'n str) -> Option<&'n str> {
+        if self.said.contains_key(name) {
+            return Some(name);
+        }
+        self.alike.get(name).map(String::as_str)
     }
 
     /// What the machine going by `name` is called, where that is said
@@ -104,7 +160,7 @@ impl Called {
     /// beside its `machine`.
     #[must_use]
     pub fn other(&self, name: &str) -> Option<&str> {
-        self.0.get(name).map(String::as_str)
+        self.said.get(name).map(String::as_str)
     }
 }
 
@@ -182,11 +238,18 @@ mod tests {
         let called = Called::among(&listed);
         assert_eq!(
             [
-                called.whole("provider-k4t2-1700000001"),
-                called.whole("harbour")
+                called.found_by("provider-k4t2-1700000001"),
+                called.found_by("harbour")
             ],
             [Some("provider-k4t2-1700000001"), None],
             "only one said by another name is still found by its whole one"
+        );
+        assert_eq!(
+            [
+                called.goes_by("provider-k4t2-1700000001"),
+                called.goes_by("harbour")
+            ],
+            [Some("gull"), None]
         );
     }
 
@@ -210,11 +273,36 @@ mod tests {
             "tern",
             "and one called as no other is keeps its short name beside them"
         );
-        let own = [machine("tern", &json!("tern"))];
+        let listed: Vec<&Value> = machines.iter().collect();
+        let called = Called::among(&listed);
         assert_eq!(
-            said(&own, "tern"),
-            "tern",
+            ["provider-a-1", "provider-b-2", "provider-c-3", "heron"]
+                .map(|name| (called.found_by(name), called.goes_by(name))),
+            [
+                (Some("gull"), Some("gull")),
+                (Some("Gull"), Some("Gull")),
+                (Some("heron"), Some("heron")),
+                (None, None)
+            ],
+            "one said whole since another is called alike is still found by what it is called"
+        );
+        // Tern beside tern is one claim, so its own name takes nothing
+        // from it; were it two, it would say tern in place of Tern.
+        let own = [
+            machine("tern", &json!("Tern")),
+            machine("skiff", &json!("skiff")),
+        ];
+        let listed: Vec<&Value> = own.iter().collect();
+        let called = Called::among(&listed);
+        assert_eq!(
+            [called.said("tern"), called.said("skiff")],
+            ["Tern", "skiff"],
             "its own whole name is no other's"
+        );
+        assert_eq!(
+            [called.found_by("tern"), called.found_by("skiff")],
+            [Some("tern"), None],
+            "and one called exactly its whole name has no second name to be found by"
         );
     }
 
@@ -290,6 +378,10 @@ mod tests {
             json!(""),
             json!("  "),
             json!("two\nlines"),
+            json!("two\u{2028}lines"),
+            json!("heron\u{200b}"),
+            json!("\u{202e}noreh"),
+            json!("{by}"),
             json!(long),
             json!(7),
             Value::Null,
@@ -302,6 +394,19 @@ mod tests {
             said(&kept, "provider-a-1"),
             "gull",
             "without the space around it"
+        );
+        let longest = "\u{e9}".repeat(LONGEST);
+        let kept = [machine("provider-a-1", &json!(longest))];
+        assert_eq!(
+            said(&kept, "provider-a-1"),
+            longest,
+            "one of the most letters a name holds, whatever each takes to write"
+        );
+        let unnamed = [json!({"declared": {"called": "gull"}})];
+        assert_eq!(
+            said(&unnamed, ""),
+            "",
+            "a record that says no name lends what it is called to no machine unknown"
         );
     }
 
@@ -366,9 +471,15 @@ mod tests {
              called as no other is keeps its short one"
         );
         assert_eq!(
-            ["heron", "tern"].map(|name| row(name).get("keywords")),
-            [None, Some(&json!("tern"))],
-            "a row said by its whole name needs no second word to be found by"
+            ["heron", "osprey", "tern", "harbour"].map(|name| row(name).get("keywords")),
+            [
+                Some(&json!("gull")),
+                Some(&json!("gull")),
+                Some(&json!("tern")),
+                None
+            ],
+            "each is still found by the name its row doesn't say, and one with no \
+             second name needs no second word"
         );
     }
 }

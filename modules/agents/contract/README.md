@@ -260,14 +260,26 @@ the record.
   (`machine:<name>`), its place (`machine/<name>`), its drawer's key,
   what a row holds (`held`), what an ask names and what its page's
   Name copies, which its drawer folds under its identifiers. A machine's
-  row said by another name than its whole one serves the whole one as
-  `keywords`, which the shell's typing matches beside `name`, and a
-  cell is found by either name of its machine. Two machines called
-  alike, or one called as another is named, whatever the case of the
-  letters, each say their whole name: a short name is said only where
-  it names one machine, so no two rows read alike. A name of more than
-  64 characters, of more than one line or of none is passed over. Where
-  a list orders machines by name it orders them by the whole one.
+  row said by another name than its whole one, and a figure of
+  Footprint named for it, serves the whole one as `keywords`, which the
+  shell's typing matches beside `name`, and a cell is found by either
+  name of its machine. Two machines called alike, or one called as
+  another is named, whatever the case of the letters, each say their
+  whole name: a short name is said only where it names one machine, so
+  no two rows read alike. Each of those serves what it is called as its
+  `keywords`, so the word they share still finds them both and their
+  cells. A machine called exactly its whole name has no second name
+  and serves none. A name of more than 64 characters, of more than one
+  line or of none, or holding a character that isn't drawn or a brace,
+  is passed over. Where a list orders machines by name it orders them
+  by the whole one. Two things say a whole name where a short one is
+  known: words the node wrote itself, as why a carry waits ("carried
+  to petrel by Tide Tables · tern has the room"), are passed on as it
+  wrote them; and a machine the node lists no more, or says no name of
+  while it doubts its make, is said as it was named, so a row of
+  Recent or Landed may read whole after its machine is gone. A row
+  made before its machine's name was heard says it as soon as the
+  name is.
 - **Rows hold their place.** A part or a check with nothing to say reads
   "none", and one not yet read "…"; neither leaves.
 - **Colour only where wrong.** `alert` for needs you and a bad check;
@@ -1089,7 +1101,28 @@ On a cell's page as the daemon makes it today:
   today only while its `day`, its machine's own, is now's date in
   UTC. The figure's drawer says why the watch says none and then what
   the figure is, and the part's does where its Today is so said. A
-  span its harness counts nothing over, under a cent so far or ended
+  span holds the spans inside it, so no floor of it is said below
+  one of theirs: Today says the greater of its own count and This
+  Hour's, Week the greater of its own and Today's, and Month the
+  greater of its own and Week's, or of its own and Today's where the
+  week began before the month did (a week is seven days to its end,
+  a month as many as its last day's number) or the month its
+  harness counts has ended, which says nothing of when this one
+  began. A span its harness
+  counts nothing over or has no word of says the floor inside it
+  too, where there is one. A floor so taken is still one, "about
+  $104+", and its drawer says last whose count it is: "its harness
+  counts no more this week than today, which is inside it and whose
+  count this is". Every sum and the costliest lens read the same
+  floor. Where the watch says today in words and no figure of the
+  week or the month, the cell's page weighs that too: a span its
+  harness says no floor of, or a lesser one, says the watch's today
+  as a floor, "$7.88+", its drawer ending "this is what the spend
+  watch says of today, which is inside it; no more is known of this
+  week". A sum weighs each cell's harness alone, so it counts the
+  harness's floor of such a cell. A
+  span with no floor inside it that its harness counts nothing over,
+  under a cent so far or ended
   with nothing said since, says "…" and never none, since what the
   cell's runs cost is unknown: its drawer says the watch's cause and
   what is known, "its own calls cost nothing this hour, as its harness

@@ -7,7 +7,7 @@
  * carry on and rerun what still matters; and its node's, that it
  * stands in a new hold and what ran in the old one went with it. On
  * 16 December 2026 the first was said as the session started and the
- * second three seconds on, where the inboxes are first taken
+ * second three seconds on, where the inboxes were then first taken
  * (mesh-workflow's steerer), so the session acted on «rerun» before it
  * read that its commands and senses were gone.
  *

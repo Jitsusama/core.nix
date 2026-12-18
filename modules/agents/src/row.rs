@@ -423,16 +423,20 @@ fn noted(
     asks: bool,
     (words, called): (&Words, &dyn Fn(&str) -> String),
 ) -> String {
-    let machine = called(session.machine());
-    let machine = [("machine", machine.as_str())];
     let afar = relayed::on(session.presence()).is_some();
     let there = Some(words.machine.word("afar")).filter(|said| afar && !said.is_empty());
+    // One here says no machine, so what the machines are called is
+    // read only for a row of one elsewhere (inputs.rs).
     let place_said = if session.here() {
         String::new()
-    } else if !session.reachable() {
-        fill(words.machine.word("away"), &machine)
     } else {
-        fill(there.unwrap_or_else(|| words.machine.word("on")), &machine)
+        let machine = called(session.machine());
+        let machine = [("machine", machine.as_str())];
+        if session.reachable() {
+            fill(there.unwrap_or_else(|| words.machine.word("on")), &machine)
+        } else {
+            fill(words.machine.word("away"), &machine)
+        }
     };
     if session.reachable() || asks {
         joined(&[place_said.as_str(), note])

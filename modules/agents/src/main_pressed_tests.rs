@@ -741,6 +741,7 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
         ask,
         record: Value::Null,
         surface: None,
+        kept: Value::Null,
     };
     let words = give(json!({"ask": "talk", "address": "SKIFF", "text": "they said yes"}));
     assert_eq!(

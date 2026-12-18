@@ -1776,6 +1776,8 @@ ShellRoot {
         const rows = places.rowsOf("machines");
         // tern's row is named as its node calls it, petrel; its key keeps the whole name.
         const tern = named(rows, "petrel");
+        Expect.same("and it is still found by the whole name, which the row holds to be matched",
+            tern?.keywords?.text, "tern");
         Expect.same("a step into a place watched ahead finds its rows held as it's taken, says"
             + " so, and leaves no place watched ahead",
             [rows.length, places.moved, stepsInto("machines"), places.ahead,

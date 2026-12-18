@@ -1314,7 +1314,7 @@ upstream as it is and the override can then come out.
 - **Sharing the NPU.** Every job on the NPU says its OpenVINO
   `MODEL_PRIORITY`: live work on a call HIGH, what Joel waits on, such as
   dictation, MEDIUM, and background work, such as a call's transcript,
-  LOW (`Priority` in `modules/dictation/src/openvino.rs`). With a
+  LOW (`Priority` in `modules/dictation/service/src/openvino.rs`). With a
   camera's cut-out every 33 ms, a noise suppressor every 8 ms and Whisper
   transcribing a minute of speech all on the NPU at the default, the
   camera's frames

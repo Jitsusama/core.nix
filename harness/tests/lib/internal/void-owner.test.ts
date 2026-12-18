@@ -9,7 +9,7 @@ import {
 const GIT: OpenQuest = {
 	id: "QEST-20261105-2AF2DH",
 	title:
-		"Git Maintenance for World That Is Fast, Effective and Never in Joel's Way",
+		"Git Maintenance for Wharf That Is Fast, Effective and Never in Joel's Way",
 	aliases: [],
 	body: "",
 	repos: ["wharf"],

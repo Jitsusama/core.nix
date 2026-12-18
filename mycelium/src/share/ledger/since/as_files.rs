@@ -32,16 +32,16 @@ use super::keys::Deep;
 pub(super) type AsFiles = BTreeMap<String, BTreeMap<String, String>>;
 
 /// What a worker read of a file: the file's state.
-const READ: char = 'r';
+pub(super) const READ: char = 'r';
 
 /// The copy a worker's next write is built on: the file's hash.
-const HELD_BY: char = 'h';
+pub(super) const HELD_BY: char = 'h';
 
 /// The copies a worker was sent: the file's hash, alone.
-const SENT: char = 's';
+pub(super) const SENT: char = 's';
 
 /// What another machine holds of a file: the file's state.
-const THEIRS: char = 't';
+pub(super) const THEIRS: char = 't';
 
 impl Moved {
     /// This, with each value that is its file's own as `files` holds

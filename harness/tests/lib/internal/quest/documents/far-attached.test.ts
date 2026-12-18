@@ -174,7 +174,7 @@ describe("what a hypha another machine keeps attaches", () => {
 			await show(ask, `${QUEST}/${LONG}`, { title: "Kept" }),
 		);
 
-		expect(outline.message).toContain("Sections, with their sizes in bytes:");
+		expect(outline.message).toContain("Sections, each with its size in bytes");
 		expect(outline.message).toContain("- Kept (");
 		expect(outline.message).not.toContain("word word");
 		expect(section.message).toContain("The seat stays.");

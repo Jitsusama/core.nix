@@ -24,6 +24,9 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   gathering holds as parked is asked once by the node when a record of
   its own moves, and woken by its park's wake file: 0 to 30 s after the
   move, and at most once in 120 s, naming every unit that moved since.
+  A park newly held is woken too by a move its cell was never shown,
+  as one made between its last read and the gathering that first
+  holds its park.
 - `rolled.rs`: the session a cell's log rolled over from, as its
   presence names it and only where that one has gone.
 - `sensed_by.rs`: what a receptor's record says the node counted of

@@ -282,7 +282,12 @@ mod tests {
                 &json!({"cwd": "/home/x/buoy"}),
             ),
         ];
-        let served = recent(records.iter().map(Session), &nothing_shown());
+        // Its machine as its node calls it, as every row says one.
+        let shown = Shown {
+            called: &|name| name.replace("skiff", "dinghy"),
+            ..nothing_shown()
+        };
+        let served = recent(records.iter().map(Session), &shown);
         let said: Vec<_> = served
             .iter()
             .map(|one| {
@@ -299,15 +304,15 @@ mod tests {
             [
                 (
                     json!("Reef Survey"),
-                    json!("skiff \u{b7} kelp"),
+                    json!("dinghy \u{b7} kelp"),
                     json!("kelp")
                 ),
                 (
                     json!("B"),
-                    json!("skiff \u{b7} harbour/kelp"),
+                    json!("dinghy \u{b7} harbour/kelp"),
                     json!("kelp")
                 ),
-                (json!("C"), json!("skiff \u{b7} buoy"), json!("buoy")),
+                (json!("C"), json!("dinghy \u{b7} buoy"), json!("buoy")),
             ],
             "a quest named as the row is, so where it ran; else its repo or folder"
         );

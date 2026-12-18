@@ -10,6 +10,7 @@ import {
 	formatPurposeCount,
 	purposeCount,
 	sessionsGone,
+	unreachableIn,
 } from "../../scripts/purpose-count.ts";
 
 const NOW = Date.parse("2026-12-16T06:07:00.000Z");
@@ -376,6 +377,92 @@ describe("the measure's section on what cells are for", () => {
 		expect(section).toContain("Of 1 live cell on 1 machine");
 		expect(section).toContain(
 			"1 more cell is parked, put down to be woken, and counted apart.",
+		);
+	});
+
+	it("counts apart the cells on a machine the node can't reach, and says so", () => {
+		const stating = mission("Keep the site true to what ships.");
+		const counted = purposeCount(
+			[
+				presence({ machine: "osprey", quest: "QEST-20261201-AAAAA1" }),
+				presence({ machine: "osprey", quest: "QEST-20261201-AAAAA1" }),
+				presence({ machine: "skiff" }),
+				presence({ quest: "QEST-20261201-AAAAA2", mission: stating }),
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+			0,
+			new Set(),
+			new Set(["osprey", "skiff"]),
+		);
+
+		expect(counted.machines).toMatchObject([
+			{ machine: "kestrel", live: 1, stated: 1, shared: 0, unquested: 0 },
+		]);
+		expect(counted.unreachable).toEqual({ cells: 3, machines: 2 });
+		expect(formatPurposeCount(counted)).toContain(
+			"3 more cells are on 2 machines this machine's node can't reach, and are counted apart.",
+		);
+	});
+
+	it("says one cell on one machine it can't reach in the singular", () => {
+		const section = formatPurposeCount(
+			purposeCount(
+				[presence({ machine: "tern" }), presence()],
+				"kestrel",
+				NONE_ASKED,
+				NOW,
+				0,
+				new Set(),
+				new Set(["tern"]),
+			),
+		);
+
+		expect(section).toContain("Of 1 live cell on 1 machine");
+		expect(section).toContain(
+			"1 more cell is on 1 machine this machine's node can't reach, and is counted apart.",
+		);
+	});
+
+	it("says a node that listed no machines, and counts every cell as live", () => {
+		const counted = purposeCount(
+			[presence({ machine: "tern" }), presence()],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+			0,
+			new Set(),
+			"unlisted",
+		);
+
+		expect(counted.unreachable).toBeUndefined();
+		expect(formatPurposeCount(counted)).toContain(
+			"Of 2 live cells on 2 machines",
+		);
+		expect(formatPurposeCount(counted)).toContain(
+			"This machine's node listed no machines, so a cell on one it can't reach is counted among the live.",
+		);
+	});
+
+	it("reads the machines a node's listing says it can't reach", () => {
+		const listing = JSON.stringify({
+			Ok: {
+				Machines: [
+					{ name: "kestrel", state: "ready" },
+					{ name: "osprey", state: "unreachable" },
+					{ name: "skiff", state: "unreachable" },
+					{ state: "unreachable" },
+				],
+			},
+		});
+
+		expect(unreachableIn(listing)).toEqual(new Set(["osprey", "skiff"]));
+		expect(unreachableIn(undefined)).toBe("unlisted");
+		expect(unreachableIn("no listing")).toBe("unlisted");
+		expect(unreachableIn(JSON.stringify({ Err: "no node" }))).toBe("unlisted");
+		expect(unreachableIn(JSON.stringify({ Ok: { Machines: [] } }))).toEqual(
+			new Set(),
 		);
 	});
 

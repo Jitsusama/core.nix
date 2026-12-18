@@ -614,16 +614,14 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			: [];
 	// Who asked what a proposal answered, when this reply goes to them too.
 	let proposalAsker: string | undefined;
-	// An answer that names nowhere goes back to whoever asked: routed by
-	// what it says, a live check's PONG went to #all on 2026-10-25 and
-	// never reached the peer waiting on it. One whose every name could
-	// be no group names nowhere too.
+	// An answer naming nowhere, or only what can be no group, goes back to
+	// whoever asked: routed by what it says, a live check's PONG went to
+	// #all on 2026-10-25 and never reached the peer waiting on it.
 	if (chosen.length === 0 && asker && !sentBy(asker, self) && toNowhere) {
-		chosen.push(noAnswer.answerHome(asker, at.peer.signature, notes));
-		// A reply under a proposal answers the question it was proposed for
-		// when this peer was asked it, so it goes to that asker too, who
-		// would otherwise never hear it; never across a realm, where an
-		// answer is refused.
+		chosen.push(homeOf(asker.from));
+		// A reply under a proposal goes to whoever put this peer the question
+		// it was proposed for too, who would otherwise never hear it; never
+		// across a realm, where an answer is refused.
 		const proposedFor =
 			asker.proposes && asker.re ? at.transport.read(asker.re) : undefined;
 		if (
@@ -699,6 +697,8 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 				: `Not written to ${MACHINE}: ${machineText}`,
 		);
 	}
+	const toOwn = noAnswer.ownAnswerRefused(asker, wanted, at.peer.addresses);
+	if (toOwn) return toOwn;
 	// A question starts a turn in each peer it asks, and a member of a
 	// named group is asked whoever else it names: put to a group of
 	// seven on 11 December, one woke each of them to say it was not

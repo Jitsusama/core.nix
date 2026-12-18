@@ -26,6 +26,12 @@ use crate::modes::Mode;
 pub(super) const OWN: [&str; 2] = ["no screen of pi's: its record", "i opens your line to it"];
 
 impl<Out: Write> Window<Out> {
+    /// Whose words the page shown in the cell's place holds, and
+    /// none where the cell itself is shown.
+    pub(in crate::window) fn page_is(&self) -> Option<Whose> {
+        self.recorded.shown.as_ref().map(|shown| shown.whose)
+    }
+
     /// The cell of the session he reads, by its address and name:
     /// the one shown, or the one the node holds for the session
     /// whose record is. Why none, in the line's two parts, where

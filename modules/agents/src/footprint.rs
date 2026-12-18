@@ -220,7 +220,11 @@ fn most<W: PartialOrd + Default>(
             let name = survey::name_of(machine);
             let id = format!("{parent}:machine:{name}");
             let row = figure(PLACE, &id, survey.called(name), &value).under(&key);
-            Some(row.with("graph", page::bar(share)))
+            let found = survey.found_by(name).map(Value::from);
+            Some(
+                row.with("graph", page::bar(share))
+                    .with_some("keywords", found),
+            )
         })
         .collect()
 }

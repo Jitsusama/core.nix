@@ -40,6 +40,8 @@ import {
 
 const QUEST = "QEST-20261201-SHARE2";
 const OTHER = "QEST-20261202-SHARE3";
+/** The id the hypha had, or took, under the other prefix an id opens with. */
+const TWIN = "HYPH-20261201-SHARE2";
 const NOON = Date.parse("2026-12-16T12:00:00Z");
 const HOUR = 3_600_000;
 
@@ -244,6 +246,21 @@ describe("a pass over a hypha's changes", () => {
 					why: "it names another hypha, or none",
 				},
 			],
+			[[pull(1), "unread"]],
+		]);
+	});
+
+	it("reads a machine's file that names the hypha by its other id", () => {
+		fileFrom(questDir, QUEST, "osprey", [{ url: pull(1) }], {
+			written: NOON,
+			names: { quest: TWIN },
+		});
+
+		const { whole, unread } = pass();
+
+		expect([[...whole], unread, read(ownChanges(own, QUEST))]).toEqual([
+			["osprey"],
+			[],
 			[[pull(1), "unread"]],
 		]);
 	});

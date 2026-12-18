@@ -3,9 +3,8 @@
 //!
 //! A holder whose start fails keeps what it tried beside its record
 //! and tells its windows. A hold may have no window, and nothing
-//! points a reader at the file: one whose folder was gone took wake
-//! after wake, began no program at any of them, and the journal held
-//! only its runs' ends, so why its session was down was read nowhere.
+//! points a reader at the file, where the journal is what a reader
+//! of a session that is down asks first.
 //! So the journal is told as well: the program it tried and never
 //! the words, the folder it would have begun in, the system's own
 //! error and which of the two that was laid to, and, where the

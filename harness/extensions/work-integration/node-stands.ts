@@ -70,6 +70,7 @@ import {
 	realmSaid,
 	socketsToAsk,
 } from "../../lib/mesh/nodes-asked.ts";
+import { nodesMycelium } from "../../lib/mesh/nodes-program.ts";
 import {
 	freesNothingFor,
 	nodesReader,
@@ -292,7 +293,7 @@ async function readAll(
 	const bySealed = answers;
 	if (answers === undefined || short !== undefined) {
 		reader = undefined;
-		answers = await readEach(exec, "mycelium", records, sockets, asking);
+		answers = await readEach(exec, nodesMycelium(), records, sockets, asking);
 	}
 	// What the system's own reader did read is said beside the node it
 	// couldn't, and frees nothing: the node not read may hold a session

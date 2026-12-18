@@ -22,6 +22,7 @@ use crate::ready::{Served, Words, in_place};
 use crate::records::{BUDGETS, budget_records, cut, cut_budgets, kind_of, kinds, lines};
 use crate::standing::Standing;
 use crate::status::ShellAction;
+use crate::turns_asked::{Asked, Prices, Reader};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, Write};
@@ -92,6 +93,12 @@ pub enum Ask {
         id: Value,
         report: String,
     },
+    /// One session's kept turns, one by one, read when asked
+    /// (`turns_asked`).
+    Turns {
+        id: Value,
+        asked: Asked,
+    },
     /// An ask this doesn't know, or a line that isn't one.
     Unknown {
         id: Value,
@@ -153,6 +160,10 @@ pub fn ask(line: &str) -> Ask {
         "tally" => Ask::Tally {
             id,
             report: said["report"].as_str().unwrap_or_default().to_owned(),
+        },
+        "turns" => Ask::Turns {
+            id,
+            asked: Asked::of(&said),
         },
         _ => Ask::Unknown { id, ask: asked },
     }
@@ -216,6 +227,9 @@ struct Held {
     /// the report's id. None until a pass, since what was written holds
     /// none.
     tallies: BTreeMap<String, crate::report::Tally>,
+    /// What the last pass learned that prices a turn, for the ask
+    /// `turns`. None until a pass, since what was written holds none.
+    prices: Option<Prices>,
     /// Whether a pass has said the collection yet: until it has, the
     /// state is "starting".
     passed: bool,
@@ -231,6 +245,9 @@ pub struct Hub {
     since: u64,
     /// What does an act, given once the daemon can.
     doer: OnceLock<Doer>,
+    /// What reads a session's turns from the history, given by a daemon
+    /// that keeps one.
+    reader: OnceLock<Reader>,
     /// The launcher's words the rows served ready say.
     words: Words,
     /// The launcher's words for an act refused, by its code.
@@ -243,6 +260,7 @@ impl Hub {
             held: Mutex::new(Held::default()),
             since,
             doer: OnceLock::new(),
+            reader: OnceLock::new(),
             words: Words::default(),
             refusals: BTreeMap::new(),
         }
@@ -272,6 +290,40 @@ impl Hub {
     /// Gives the hub what does its acts; only the first is kept.
     pub fn doing(&self, doer: Doer) {
         let _ = self.doer.set(doer);
+    }
+
+    /// Gives the hub what reads a session's turns; only the first is
+    /// kept.
+    pub fn reading(&self, reader: Reader) {
+        let _ = self.reader.set(reader);
+    }
+
+    /// Holds what a pass learned that prices a turn: each model's ratio
+    /// of bill to list, and whether anything ever billed.
+    pub fn priced(&self, ratios: &crate::estimate::Ratios, fed: bool) {
+        let ratios = ratios.clone();
+        self.lock().prices = Some(Prices { ratios, fed });
+    }
+
+    /// A session's turns, read off the lock, since the history is
+    /// opened and read for it. A hub with nothing to read them, as one
+    /// serving only what was written, and one no pass has priced for
+    /// yet, refuse as not answering: a turn priced with no ratio would
+    /// say list prices as dollars.
+    fn turns(&self, id: &Value, asked: &Asked) -> Value {
+        let Some(reader) = self.reader.get() else {
+            return self.refused(id, "not-answering", "spend-watch reads no turns here");
+        };
+        let Some(prices) = self.lock().prices.clone() else {
+            return self.refused(id, "not-answering", "spend-watch has priced no pass yet");
+        };
+        match reader(asked, &prices) {
+            Ok(mut answer) => {
+                answer["id"] = id.clone();
+                answer
+            }
+            Err(refusal) => self.refused(id, refusal.code, &refusal.message),
+        }
     }
 
     /// Holds what the bar's piece offers, as a pass wrote it.
@@ -495,6 +547,9 @@ impl Hub {
         if let Ask::Act { id, act, line } = &asked {
             return Some(self.act(id, act, line));
         }
+        if let Ask::Turns { id, asked } = &asked {
+            return Some(self.turns(id, asked));
+        }
         let mut held = self.lock();
         Some(match asked {
             Ask::Hello { id } => json!({
@@ -560,7 +615,7 @@ impl Hub {
                 None => self.refused(&id, "no-line", &format!("no tally {report} here")),
             },
             // Answered above, off the lock.
-            Ask::Act { .. } => return None,
+            Ask::Act { .. } | Ask::Turns { .. } => return None,
         })
     }
 }

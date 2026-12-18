@@ -37,6 +37,8 @@ import { quietFor } from "../../../support/until.ts";
 
 const QUEST = "QEST-20261204-RUNS01";
 const OTHER = "QEST-20261204-RUNS02";
+/** The id the hypha had, or took, under the other prefix an id opens with. */
+const TWIN = "HYPH-20261204-RUNS01";
 const WRITTEN = new Date("2026-12-04T09:00:00.000Z");
 /** When the readers here read: a minute after the files were written. */
 const READ = new Date(WRITTEN.getTime() + 60_000);
@@ -455,6 +457,38 @@ describe("a machine's runs, kept beside a hypha's record", () => {
 		expect(kept?.dropped).toBe(1);
 	});
 
+	it("keep the rows of this machine's own file that names the hypha by its other id, and write it by this one", async () => {
+		plant(
+			"room-4",
+			table("room-4", [read(run("council-1", "correctness"))], { quest: TWIN }),
+		);
+
+		await keep(run("council-2", "judge", { startedAt: 3000 }));
+
+		const kept = (await elsewhere()).from[0];
+		expect(kept?.runs.map((row) => row.subagentId)).toEqual([
+			"correctness",
+			"judge",
+		]);
+		expect(kept?.quest).toBe(QUEST);
+	});
+
+	it("keep the rows that are runs of such a file that doesn't read whole", async () => {
+		plant("room-4", {
+			...table("room-4", [], { quest: TWIN }),
+			runs: [read(run("council-1", "correctness")), { runId: "half a row" }],
+		});
+
+		await keep(run("council-2", "judge", { startedAt: 3000 }));
+
+		const kept = (await elsewhere()).from[0];
+		expect(kept?.runs.map((row) => row.subagentId)).toEqual([
+			"correctness",
+			"judge",
+		]);
+		expect(kept?.dropped).toBe(1);
+	});
+
 	it.each([
 		["another hypha's", { quest: OTHER }],
 		["another machine's", { machine: "osprey" }],
@@ -703,6 +737,15 @@ describe("what a hypha's other machines keep of their runs", () => {
 			unread: [],
 			past: NONE_PAST,
 		});
+	});
+
+	it("reads a table that names the hypha by its other id", async () => {
+		plant("room-4", table("room-4", [], { quest: TWIN }));
+
+		const view = await elsewhere();
+
+		expect(view.from.map((from) => from.machine)).toEqual(["room-4"]);
+		expect(view.unread).toEqual([]);
 	});
 
 	it("is read with the machine written last first", async () => {

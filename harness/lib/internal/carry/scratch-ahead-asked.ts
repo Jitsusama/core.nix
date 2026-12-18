@@ -272,7 +272,10 @@ async function dropped(
 	at: AheadAt,
 ): Promise<Answer> {
 	const { quest, session, from } = asked;
-	const letGo = folderHeld({ scratch, from, session });
+	// No scratch here holds no pass, and none is made to hold one in.
+	const stands =
+		lstatSync(scratch, { throwIfNoEntry: false })?.isDirectory() === true;
+	const letGo = stands ? folderHeld({ scratch, from, session }) : () => {};
 	if (letGo === undefined) {
 		return failed(
 			`Nothing of ${session}'s passes was taken away: ${HELD_BY_ANOTHER}.`,
@@ -280,7 +283,7 @@ async function dropped(
 		);
 	}
 	try {
-		const had = passesDropped({ scratch, from, session });
+		const had = stands && passesDropped({ scratch, from, session });
 		const cut = await treesCut(at, { quest, session, from });
 		return { line: { kind: "ahead-dropped", session, had, ...cut }, code: 0 };
 	} finally {
