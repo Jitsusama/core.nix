@@ -22,6 +22,14 @@
 //! the whole of it is listed anyway, so a kernel that counted otherwise
 //! would leave a new cgroup unseen that long at most.
 //!
+//! Asking each directory its count at every walk was itself a sixth of
+//! what the sorter asked the kernel once the rest was cut. So each
+//! directory is watched (`src/stirs.rs`), and one the kernel has said
+//! nothing of since it was listed stands as listed, unasked; one it says
+//! stirred is listed again whatever it counts. A directory that can't be
+//! watched is asked its count at every walk, as all were, and so is every
+//! directory of a census that says counts of its own, as a case's does.
+//!
 //! A cgroup's processes are read at every walk: the kernel says nothing
 //! when one starts, ends or is moved. With the directories no longer
 //! listed, that read was still a quarter of the sorter's time, most of it
@@ -53,10 +61,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::kept;
+use crate::stirs::Stirs;
 
 /// How many walks of a cgroup go by before every directory under it is
-/// listed again whatever its link count: a minute of the door's, which
-/// walks each second.
+/// listed again whatever its link count and whatever the kernel said of
+/// it: a minute of the door's, which walks each second.
 pub const RELIST: u32 = 60;
 
 /// A process and the cgroup that lists it, whose path every process in it
@@ -80,12 +89,20 @@ struct Node {
     /// Its link count when the cgroups under it were last listed whole, or
     /// none when they're to be listed again.
     listed: Option<u64>,
+    /// What its directory is watched by, or none when it isn't.
+    watched: Option<i32>,
+    /// The drain of what the kernel said at which it was last listed.
+    drain: u64,
     below: Vec<Node>,
 }
 
 impl Node {
-    fn open(path: PathBuf) -> Self {
+    /// The cgroup at `path`, watched by `stirs` before anything lists it,
+    /// so one made under it as it's listed is said after.
+    fn open(path: PathBuf, stirs: Option<&Stirs>) -> Self {
         Self {
+            watched: stirs.and_then(|stirs| stirs.watch(&path)),
+            drain: 0,
             // One that can't be opened is asked by its path at each walk.
             dir: File::open(&path).ok(),
             // One that can't be opened is read by its path at each walk.
@@ -133,13 +150,26 @@ impl Node {
     /// Adds the processes in it and below it to what `walk` found, and
     /// says whether it could be read itself.
     fn walk(&mut self, walk: &mut Walk) -> bool {
-        let real = self.links();
+        let watched = walk.stirs.zip(self.watched);
+        let stirred = watched.is_some_and(|(stirs, watched)| stirs.since(watched, self.drain));
+        // What the kernel said nothing of since it was listed counts what
+        // it did then.
+        let real = if watched.is_some() && !stirred && self.listed.is_some() {
+            self.listed
+        } else {
+            self.links()
+        };
         // A removed directory an ordinary filesystem keeps readable.
         if real == Some(0) || !self.read(walk.text, walk.whole) {
             return false;
         }
         let Walk {
-            links, text, found, ..
+            links,
+            text,
+            found,
+            stirs,
+            drain,
+            ..
         } = walk;
         found.extend(
             text.split(|byte| *byte == b'\n')
@@ -147,14 +177,17 @@ impl Node {
                 .map(|pid| (pid, Rc::clone(&self.path))),
         );
         let count = links(&self.path, real).filter(|count| *count >= 2);
-        let remembered = count.is_some() && self.listed == count;
+        // One made as another went leaves the count as it was, and the
+        // kernel says both.
+        let remembered = count.is_some() && self.listed == count && !stirred;
         if !remembered {
+            self.drain = *drain;
             let listed = sub_cgroups(&self.path);
             self.below
                 .retain(|child| listed.iter().any(|path| **path == *child.path));
             for path in listed {
                 if self.below.iter().all(|child| *child.path != *path) {
-                    self.below.push(Node::open(path));
+                    self.below.push(Node::open(path, *stirs));
                 }
             }
         }
@@ -169,7 +202,7 @@ impl Node {
                 if self.below.iter().any(|child| *child.path == *path) {
                     continue;
                 }
-                let mut child = Node::open(path);
+                let mut child = Node::open(path, walk.stirs);
                 if child.walk(walk) {
                     self.below.push(child);
                 } else {
@@ -191,6 +224,10 @@ struct Walk<'a> {
     found: &'a mut Vec<Found>,
     /// Whether each list is read until the kernel says it has ended.
     whole: bool,
+    /// What the kernel says of each directory watched, where any is.
+    stirs: Option<&'a Stirs>,
+    /// The drain of what it said that this walk follows.
+    drain: u64,
 }
 
 /// What was walked, and each cgroup asked of as it was last found.
@@ -204,23 +241,33 @@ pub struct Census {
     walked: Vec<(PathBuf, Rc<[Found]>)>,
     /// What a list of processes is read into.
     text: Vec<u8>,
+    /// What the kernel says of each directory, or none where nothing is
+    /// watched.
+    stirs: Option<Stirs>,
 }
 
 impl Default for Census {
+    /// A census that watches each directory, and asks the count its
+    /// filesystem gives only of one that stirred or can't be watched.
     fn default() -> Self {
-        Self::counting(|_, real| real)
+        Self {
+            stirs: Stirs::new(),
+            ..Self::counting(|_, real| real)
+        }
     }
 }
 
 impl Census {
     /// A census that says each directory's link count with `links`, from
-    /// its path and the count its filesystem gives.
+    /// its path and the count its filesystem gives, asked at every walk:
+    /// it watches nothing.
     pub fn counting(links: impl Fn(&Path, Option<u64>) -> Option<u64> + 'static) -> Self {
         Self {
             links: Box::new(links),
             roots: Vec::new(),
             walked: Vec::new(),
             text: Vec::new(),
+            stirs: None,
         }
     }
 
@@ -247,12 +294,14 @@ impl Census {
                 .cloned()
                 .collect();
         }
+        let drain = self.stirs.as_mut().map_or(0, Stirs::drain);
+        let stirs = self.stirs.as_ref();
         let place = self
             .roots
             .iter()
             .position(|(root, _)| &*root.path == dir)
             .unwrap_or_else(|| {
-                self.roots.push((Node::open(dir.to_path_buf()), 0));
+                self.roots.push((Node::open(dir.to_path_buf(), stirs), 0));
                 self.roots.len() - 1
             });
         let (root, walks) = &mut self.roots[place];
@@ -268,6 +317,8 @@ impl Census {
             text: &mut self.text,
             found: &mut found,
             whole,
+            stirs,
+            drain,
         };
         if !root.walk(&mut walk) {
             // One that can't be read is opened anew at the next ask, as
@@ -443,6 +494,39 @@ mod tests {
             "the count stood, so the directory wasn't listed"
         );
         assert_eq!(listed, vec![(8, first), (9, second)]);
+    }
+
+    #[test]
+    fn a_watched_directory_is_listed_again_when_the_kernel_says_one_was_made_in_it() {
+        let (root, first, second) = scoped("stirred");
+        let count = Rc::new(RefCell::new(3));
+        let mut census = Census {
+            stirs: Stirs::new(),
+            ..counted(&count)
+        };
+        census.under(&root);
+        cgroup(&second, "9\n");
+        census.begin();
+        let made = sorted(census.under(&root));
+        let inner = first.join("inner");
+        cgroup(&inner, "10\n");
+        census.begin();
+        let below = sorted(census.under(&root));
+        fs::remove_dir_all(&second).unwrap();
+        census.begin();
+        let removed = sorted(census.under(&root));
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            made,
+            vec![(8, first.clone()), (9, second.clone())],
+            "the count stood, and the kernel said one was made"
+        );
+        assert_eq!(
+            below,
+            vec![(8, first.clone()), (9, second), (10, inner.clone())],
+            "one made under a cgroup found before"
+        );
+        assert_eq!(removed, vec![(8, first), (10, inner)]);
     }
 
     #[test]
