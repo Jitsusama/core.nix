@@ -527,9 +527,8 @@ her as her square rises 20 pixels over its top and level under 8
 (`Waits.looks`), it blinks at most of its rests, and it wags once as
 she's whole on her new top, which is its "now", gets up and goes
 (`Waits.hails`, `Leaps.goes`). It sits tall before its pack, and a
-letter in its jaws goes with them, a row lower and six pixels on as
-it sits, four of them out past its jaws so its chest and a foreleg show
-between letter and bag (`Waits.SAT`'s `jaws`). Every hold
+letter in its jaws goes with them, a row lower and two pixels on as
+it sits (`Waits.SAT`'s `jaws`, typed from the drawings). Every hold
 of its wait is one the script may stop at, and the want's key changes
 as her square is whole on her new top, so it's away within a tenth of
 a second. Where she turns back to a seat on the top it waits on, the
