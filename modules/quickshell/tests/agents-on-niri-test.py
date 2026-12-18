@@ -2062,14 +2062,19 @@ def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     assert [(one["act"], one["from"]) for one in told] == [("close", "joel")], told
 
 
+def in_history(shell: Shell) -> None:
+    """Open Now and step into For You's History."""
+    in_for_you(shell)
+    shell.down_to("History")
+    shell.step_in()
+
+
 def in_history_once_tried(shell: Shell) -> None:
     """Wait for To Try to leave Might Interest You, then step into For You's History."""
     in_interest(shell)
     shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
     shell.close_launcher()
-    in_for_you(shell)
-    shell.down_to("History")
-    shell.step_in()
+    in_history(shell)
 
 
 def test_landed_keeps_each_landing_and_what_to_try_waits_in_for_you_until_read(
@@ -8179,10 +8184,13 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         shell.launcher_until(lambda shown: "To Try" in shown["rows"])
         shell.down_to("To Try")
         shell.step_in()
+        # The landing every case finds laid may stand here too: no rest reads it, so it
+        # waits wherever no case before this one pressed Return on it.
+        shell.launcher_until(lambda shown: trying in shown["rows"])
+        shell.down_to(trying)
         shell.launcher_until(
             lambda shown: (
-                shown["rows"] == [trying]
-                and (shown["drawer"] or {}).get("out") is True
+                (shown["drawer"] or {}).get("out") is True
                 and shown["drawer"]["title"] == trying
             )
         )
@@ -8195,12 +8203,12 @@ def test_a_step_into_a_landing_to_try_leaves_it_unread_and_its_step_under_him(
         held = shell.showing()
         assert held["held"] == stood, f"the landing's step went from under him: {held}"
         assert held["rows"][:1] == ["Open"], f"the step's acts changed: {held}"
-        # Its Open walks to it where it lives and reads it, so it's left To Try.
+        # Its Open walks to it where it lives and reads it, so it's in History.
         shell.send_key("ret")
         shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", trying])
         shell.close_launcher()
-        in_interest(shell)
-        shell.launcher_until(lambda shown: "To Try" not in shown["rows"])
+        in_history(shell)
+        shell.launcher_until(lambda shown: trying in shown["rows"])
     finally:
         (PRESENCE / "trystp.json").unlink(missing_ok=True)
         shell.close_launcher()
@@ -8262,12 +8270,16 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
             (shown["drawer"] or {}).get("out") is True and shown["drawer"]["title"] == title
         )
 
-    def in_to_try(rows: list[str]) -> None:
+    # The landing every case finds laid may stand in To Try beside these: no rest reads
+    # it, so it waits wherever no case before this one pressed Return on it.
+    def in_to_try(waiting: list[str], read: str = "") -> None:
         in_interest(shell)
         shell.launcher_until(lambda shown: "To Try" in shown["rows"])
         shell.down_to("To Try")
         shell.step_in()
-        shell.launcher_until(lambda shown: sorted(shown["rows"]) == sorted(rows))
+        shell.launcher_until(
+            lambda shown: set(waiting) <= set(shown["rows"]) and read not in shown["rows"]
+        )
 
     try:
         in_to_try([rested, pressed])
@@ -8281,9 +8293,7 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
         shell.send_key("ret")
         shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", pressed])
         shell.close_launcher()
-        in_for_you(shell)
-        shell.down_to("History")
-        shell.step_in()
+        in_history(shell)
         shell.launcher_until(lambda shown: pressed in shown["rows"])
         history = shell.showing()["rows"]
         assert rested not in history, (
@@ -8292,11 +8302,12 @@ def test_a_thing_to_try_is_read_by_his_return_alone_wherever_the_selection_or_po
         )
         shell.close_launcher()
         # It waits in To Try until his own Return on it, which reads it.
-        in_to_try([rested])
+        in_to_try([rested], read=pressed)
+        shell.down_to(rested)
         shell.send_key("ret")
         shell.launcher_until(lambda shown: shown["held"] == ["agents", "Landed", rested])
         shell.close_launcher()
-        in_history_once_tried(shell)
+        in_history(shell)
         shell.launcher_until(lambda shown: rested in shown["rows"])
     finally:
         corner = launcher_on_niri.TO_THE_CORNER
