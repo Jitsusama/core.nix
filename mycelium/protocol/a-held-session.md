@@ -478,6 +478,32 @@ as this login reads the file. An attach asked through a machine's
 link key is told only that nothing is held, and that the session
 ended, never how.
 
+`mycelium attach --piped <id>` joins the session held as `<id>` for a
+terminal on another machine. What comes in on its input goes to the
+holder as it came, and what the holder shows goes out as it came;
+nothing else is written out. The terminal says a join's own frames
+into the stream, which ends at the holder, so this end passes them
+on unread. It is a join as any other: marked beside its hold's record
+where the holder counts none itself, and over once the holder lets go
+or its input ends, so a window that dropped is never counted as
+joined. A link key may ask it, as an attach, of a hold named by its id
+alone, and a node from before this refuses the words as no ask a key
+makes.
+
+A window on a machine that dials nothing waits to be joined back. It
+binds a socket of its own in the held folder, `<token>.back` (mode
+0600), under a token made new, sixteen digits of hex, and takes the
+one connection that comes to it as its stream to the holder. It says
+a join's own frames into that stream. `mycelium attach --back <token>`
+is what reaches that socket: what comes in on its input goes to the
+window as it came, and what the window says goes out as it came. A
+token is good for one use and ends with its socket, which is gone once
+a connection is taken or the wait ends with none, so a token said
+twice, or after its window has gone, is refused: `no window waits by
+that token: join by the token of a window that waits now`. A link key
+may ask it, as `attach-back`, by a token alone, and a node from before
+this refuses the words as no ask a key makes.
+
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,
 beside the hold's record, as `<id>.asker` (mode 0600): `{"since",
@@ -514,7 +540,22 @@ hold at all it asks nothing and says so. The cell this node's book
 of starts names as the starter
 of a start held here ends it as its starter, and the log says whose
 start it was: a hold whose program parked before any session ran has
-no session to end it. No other session ends a hold, whatever it
+no session to end it. Before the node that holds it ends a hold for
+its starter, asked at its own socket or over a link, it says one
+question to the session that runs in the hold: the ask a session
+ending with its hypha is said, for what it learnt and what it leaves
+undone, written as a line of its reply that opens `necromass:`. The
+hold ends once that session's presence says a turn ended since the ask,
+or 120 s on, the node looking as its sessions change and each second
+all the same, and a node that asked the end over a link waits that
+much longer on its answer. Nothing is asked where no session runs
+in the hold, where the hold began under 600 s ago and its session's
+presence lists no landing, or where the question can't be said; the
+log says which. The person's end asks
+nothing, nor does a session's end of its own hold, nor an end the
+worker socket's `EndStarted` asks of a lane held here, which a
+harness says only of a lane whose hypha has ended.
+No other session ends a hold, whatever it
 leads or says of itself, and a presence that names a hold or an
 orchestrator proves nothing: such a session is refused as `<machine>
 ends <held> for the session that runs in it or the cell that started
@@ -998,7 +1039,13 @@ with a `pid` of 0, and starts it again on the same terminal when a key
 is typed in a joined window, the key itself going nowhere, or when
 `<id>.wake` appears beside its record. The program is told that file's
 path in `MYCELIUM_WAKE`, and the holder takes it away once it has woken
-the program. It starts the same command again, unless the program wrote
+the program. As a parked program is to start again, its holder says
+on its own log what woke it, in one line that names its hold: a key
+or a focus in a joined window; its wake file or a steer; or nothing,
+where its pi host was gone and its holder tries it again by itself.
+The line says which of the three and no more: neither who wrote the
+wake file nor whether the file or a steer woke it.
+It starts the same command again, unless the program wrote
 `<id>.again` as it parked, a JSON list of a program and its arguments,
 which it is told the path of in `MYCELIUM_AGAIN`: so a session started
 as a bare `pi` comes back to its own conversation. That command is the

@@ -62,35 +62,35 @@ describe("findFlag", () => {
 	});
 
 	it("reads a value joined with equals and spans just the value", () => {
-		const source = "gh pr create --repo=quay/world";
+		const source = "gh pr create --repo=quay/wharf";
 		const command = at(tokenize(source).commands, 0);
 
 		const match = findFlag(command, repoSpec, "repo");
 
-		expect(match?.value).toBe("quay/world");
+		expect(match?.value).toBe("quay/wharf");
 		const span = match?.valueSpan;
-		expect(span && source.slice(span.start, span.end)).toBe("quay/world");
+		expect(span && source.slice(span.start, span.end)).toBe("quay/wharf");
 	});
 
 	it("locates a short flag value separated by a space", () => {
-		const source = "gh pr create -R quay/world";
+		const source = "gh pr create -R quay/wharf";
 		const command = at(tokenize(source).commands, 0);
 
 		const match = findFlag(command, repoSpec, "repo");
 
-		expect(match?.value).toBe("quay/world");
+		expect(match?.value).toBe("quay/wharf");
 		const span = match?.valueSpan;
-		expect(span && source.slice(span.start, span.end)).toBe("quay/world");
+		expect(span && source.slice(span.start, span.end)).toBe("quay/wharf");
 	});
 
 	it("locates a short flag value attached to the flag", () => {
-		const source = "gh pr create -Rquay/world";
+		const source = "gh pr create -Rquay/wharf";
 		const command = at(tokenize(source).commands, 0);
 
 		const match = findFlag(command, repoSpec, "repo");
 
-		expect(match?.value).toBe("quay/world");
+		expect(match?.value).toBe("quay/wharf");
 		const span = match?.valueSpan;
-		expect(span && source.slice(span.start, span.end)).toBe("quay/world");
+		expect(span && source.slice(span.start, span.end)).toBe("quay/wharf");
 	});
 });

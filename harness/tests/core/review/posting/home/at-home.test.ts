@@ -90,6 +90,23 @@ describe("the words the program takes", () => {
 		expect(asked(words)).toMatchObject({ ok: false });
 	});
 
+	it("holds a row that names repositories to them, and lets any through where it names none", () => {
+		expect(asked(["--repo", "Harbour/*", ...HOSTS, PAGE])).toMatchObject({
+			ok: true,
+			repo: "quay",
+		});
+		expect(asked([...HOSTS, "--repo", "harbour/quay", PAGE])).toMatchObject({
+			ok: true,
+		});
+		expect(asked([...HOSTS, "--repo", "harbour/pier", PAGE])).toEqual({
+			ok: false,
+			why: "harbour/quay is not on this machine's list of repositories a review is posted on for another machine",
+		});
+		expect(asked([...HOSTS, "--repo", "harbour", PAGE])).toMatchObject({
+			ok: false,
+		});
+	});
+
 	it("refuses a host its row does not list, by its whole name", () => {
 		expect(asked(["--host", "hub.com", PAGE])).toEqual({
 			ok: false,

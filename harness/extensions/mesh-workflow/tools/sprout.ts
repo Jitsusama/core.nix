@@ -347,7 +347,10 @@ const FENCE_NAMED = {
  * refuses it. A start asked strict that its node declared anything
  * else for, or said no fence of, is said to be one no stranger's text
  * goes to, since nothing then says its commands run strict. Nothing
- * where no fence was asked and none said.
+ * where no fence was asked and none said. The agent fence is said
+ * as what its node's word is: the launcher the start ran in and the
+ * doors that opens, never a sandbox round the session's own commands,
+ * which a machine's launcher may start with none.
  */
 function fenceSaid(
 	declared: DeclaredFence | undefined,
@@ -363,6 +366,9 @@ function fenceSaid(
 		return `It was asked strict and ${why}, so nothing says its commands run strict: give it no stranger's text and nothing a stranger wrote to build or run, and end it if that is what it was for.`;
 	}
 	if (declared === undefined) return undefined;
+	if (declared === "fence") {
+		return "Its node declared the agent fence for its start, not the strict one. That word names the launcher its start ran in and the doors that launcher opens, and says nothing of whether its session's own commands run in a sandbox: only the strict fence says that. Give it no stranger's text to read, build or run.";
+	}
 	return `Its node declared ${FENCE_NAMED[declared]} for its start, not the strict one: give it no stranger's text to read, build or run.`;
 }
 

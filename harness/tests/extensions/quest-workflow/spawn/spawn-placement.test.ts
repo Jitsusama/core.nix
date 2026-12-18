@@ -57,12 +57,12 @@ describe("the machine a spawn starts on", () => {
 	it("places a spawn needing cloud and a tool rather than refusing the words", async () => {
 		const { asked, place } = placing({
 			ok: true,
-			machine: "v2s-gcp-provider-a",
+			machine: "skiff-cloud-room-a",
 		});
 		const chosen = await machineFor(undefined, ["cloud", "tool=gcloud"], place);
 		expect(chosen).toEqual({
 			ok: true,
-			machine: "v2s-gcp-provider-a",
+			machine: "skiff-cloud-room-a",
 			needs: [{ kind: "cloud" }, { kind: "tool", value: "gcloud" }],
 		});
 		expect(asked).toEqual([

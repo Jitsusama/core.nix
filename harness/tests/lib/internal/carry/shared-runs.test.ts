@@ -81,8 +81,8 @@ function run(
 		thinkingLevel: "high",
 		subagentSessionIds: ["child-session"],
 		sessionId: "parent-session",
-		cwd: "/home/joel/src/world",
-		repo: "quay/world",
+		cwd: "/home/joel/src/wharf",
+		repo: "quay/wharf",
 		endedAt: 2000,
 		...more,
 	};
@@ -183,7 +183,7 @@ describe("a machine's runs, kept beside a hypha's record", () => {
 		expect(text).toContain('"runId":"council-1"');
 		expect(text).toContain('"total":1.5');
 		expect(text).not.toContain("/home/joel");
-		expect(text).not.toContain("quay/world");
+		expect(text).not.toContain("quay/wharf");
 		expect(text).not.toContain("child-session");
 		expect(text).not.toContain("subagentSessionIds");
 	});

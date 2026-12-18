@@ -239,13 +239,25 @@ impl<'s, 'a> Page<'s, 'a> {
             .acts(vec![page::step_to(&to)])
     }
 
-    /// What its cells spent today, where there is anything to say of
-    /// it: an amount, a floor where the watch has read only some of
-    /// them, and the mark of a figure unread where none it has read
-    /// spent and one is unread. None where each is read and none spent.
-    fn cells_spent(&self) -> Option<String> {
-        let sum = spend_spans::summed(&self.survey.spans, &self.cells, "today")?;
-        (!sum.whole() || sum.amount().is_some()).then(|| sum.said(self.spoken))
+    /// What its cells spent today as `seen` stands, where there is
+    /// anything to say of it, and why that is short of them, where it
+    /// is: an amount, a floor where the watch has read only some of
+    /// them or a cell says what its own calls cost, and the mark of a
+    /// figure unread where none read spent and one is unread. None
+    /// where each is read and none spent, and on a shared screen, which
+    /// is told no amount nor a mark in one's place. A collection that
+    /// read no day says its cells unread, whatever figures it holds,
+    /// as the spans under it, but for what they say themselves.
+    fn cells_spent(&self, seen: SpendSeen) -> Option<(String, Option<String>)> {
+        let spoken = self.spoken;
+        match spend_spans::told(self.survey, &self.cells, "today", seen) {
+            Some(sum) => (!sum.whole() || sum.amount().is_some())
+                .then(|| (sum.said(spoken), sum.why(spoken))),
+            None if seen == SpendSeen::Unread && !self.cells.is_empty() => {
+                Some((spoken.unread(), Some(spoken.word("agents:spend/noReading"))))
+            }
+            None => None,
+        }
     }
 
     /// Its rent, where spend-watch lists it by this name.
@@ -393,34 +405,19 @@ impl<'s, 'a> Page<'s, 'a> {
         let no_reading = || spoken.word("agents:spend/noReading");
         let marked = side.iter().any(|item| item["said"] == unread.as_str());
         let rent = marked.then(|| spoken.word(self.rent_waits()));
-        let short = || match seen {
-            SpendSeen::Read => spend_spans::summed(&self.survey.spans, &self.cells, "today")
-                .and_then(|sum| sum.why(spoken))
-                .unwrap_or_else(no_reading),
-            _ => no_reading(),
-        };
         let mut causes: Vec<String> = rent.into_iter().collect();
-        // A shared screen is told no amount, nor a mark in one's place;
-        // and a collection that read no day says its cells unread,
-        // whatever figures it holds, as the spans under it.
-        let cells = match seen {
-            SpendSeen::Hidden => None,
-            SpendSeen::Unread => (!self.cells.is_empty()).then(|| unread.clone()),
-            SpendSeen::Read => self.cells_spent(),
-        };
-        match cells {
+        match self.cells_spent(seen) {
             // Unread beside nothing, or beside rent unread, is the one
             // mark that says the part unread.
-            Some(spent) if spent == unread && marks(&side) => {
-                causes.push(short());
+            Some((spent, short)) if spent == unread && marks(&side) => {
+                causes.push(short.unwrap_or_else(no_reading));
                 if side.is_empty() {
                     side = page::unspent(spoken, SpendSeen::Unread);
                 }
             }
-            Some(spent) => {
-                if spent == unread {
-                    causes.push(short());
-                }
+            // A floor says what it is short of, as a mark does.
+            Some((spent, short)) => {
+                causes.extend(short);
                 side.push(kept(
                     spoken.say("agents:spend/itsCells", &[("spent", &spent)]),
                     1,

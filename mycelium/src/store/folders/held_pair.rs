@@ -12,6 +12,11 @@
 //! node killed between the two leaves a message named in both and
 //! never one named in neither, as a keep that writes each whole
 //! does.
+//!
+//! Once the file of what moved is written, either may be written
+//! whole alone to bring that file within its bound
+//! ([`Folders::rest_record`]): the file then holds what moved in the
+//! other, so a node killed there leaves none named in neither.
 
 use std::io;
 
@@ -123,21 +128,38 @@ impl Folders {
         Ok(())
     }
 
-    /// Writes the record kept under `name` and what is older beside
-    /// it whole as the last keep made them, what is older first, and
-    /// says nothing of either after, where this store holds that
-    /// machine's claim and a keep made them. One that can't be
-    /// written stays held, and both are written whole with the next
-    /// write-out.
-    pub(super) fn rest_pair(&self, name: &str) -> io::Result<()> {
+    /// Writes whole, alone, the record kept under `name`, or what is
+    /// `older` beside it, as the last keep made it, and says nothing
+    /// of it after: where this store holds that machine's claim and
+    /// what the keep made is written out, so the file of what moved
+    /// holds, as it was last written, all that moved in the one
+    /// left beside it. A record a keep moved since is left for the
+    /// next write-out, and one that can't be written stays said.
+    pub(super) fn rest_record(&self, name: &str, older: bool) -> io::Result<()> {
         if !self.under_claim(name) {
             return Ok(());
         }
-        self.held_keeps.doubted(name);
-        let Some(pair) = self.held_keeps.pair(name) else {
+        let Some(mut pair) = self.held_keeps.pair(name) else {
             return Ok(());
         };
-        self.write_pair(name, pair)
+        if pair.unwritten {
+            return Ok(());
+        }
+        if older {
+            let file = format!("{name}{HELD_LONG}");
+            let text = since::written(&pair.older).map_err(io::Error::other)?;
+            write_staged(&self.claims, &file, &text, |_| Ok(()))?;
+            self.together.unsay(&file);
+            pair.stood_older = Some((named(&text), pair.older.clone()));
+        } else {
+            let file = format!("{name}{HELD}");
+            let text = since::written(&pair.hour).map_err(io::Error::other)?;
+            write_staged(&self.claims, &file, &text, |_| Ok(()))?;
+            self.together.unsay(&file);
+            pair.stood = Some((named(&text), pair.hour.clone()));
+        }
+        self.held_keeps.wrote_out(name, pair);
+        Ok(())
     }
 
     /// Writes out the record kept under `name` as `pair` holds it.

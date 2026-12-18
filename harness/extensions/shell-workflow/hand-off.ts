@@ -15,8 +15,10 @@
  *
  * What is the shell's own is said here: a command is named by its first
  * line, a command piped through tail or head is told why it showed
- * nothing, and a command that keeps itself on disk (keeping.ts) says how
- * a move carries its job to a host.
+ * nothing, a command that keeps itself on disk (keeping.ts) says how
+ * a move carries its job to a host, and a command that sleeps and is
+ * read as no wait is told it holds its session where it runs
+ * (lib/internal/priority/held-sleep.ts).
  */
 
 import type {
@@ -24,6 +26,8 @@ import type {
 	AgentToolUpdateCallback,
 	EventBus,
 } from "@earendil-works/pi-coding-agent";
+import { heldSleepSaid } from "../../lib/internal/priority/held-sleep.ts";
+import { waitProgramHere } from "../../lib/internal/priority/wait-programs.ts";
 import {
 	dumpsEnvironment,
 	scrubSecrets,
@@ -121,8 +125,12 @@ export async function runOrHandOff<T>(
 	// A command that is only a timer is one any machine runs again, with
 	// the sleep it has left by then (timer-again.ts).
 	const timer = timerWorkOf(command, (call.now ?? Date.now)(), timeout);
+	// One that sleeps and is no wait is told so, in words that name
+	// nothing of the command, so they hold nothing to scrub.
+	const holds = timer ? undefined : heldSleepSaid(command, waitProgramHere);
 	return await handOff({
 		...rest,
+		...(holds !== undefined ? { holds } : {}),
 		...(timer
 			? {
 					carryOf: (signal: AbortSignal) =>

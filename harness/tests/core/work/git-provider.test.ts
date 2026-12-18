@@ -32,27 +32,27 @@ import { type TreeRequest, treeIdentity } from "../../../lib/core/work/tree.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
 
 const checkedOut: RepoLocator = {
-	key: "github:Harbour/world",
-	localPath: "/src/world",
-	remoteUrl: "https://github.com/Harbour/world.git",
+	key: "github:Harbour/wharf",
+	localPath: "/src/wharf",
+	remoteUrl: "https://github.com/Harbour/wharf.git",
 };
 const remoteOnly: RepoLocator = {
-	key: "github:Harbour/world",
-	remoteUrl: "https://github.com/Harbour/world.git",
+	key: "github:Harbour/wharf",
+	remoteUrl: "https://github.com/Harbour/wharf.git",
 };
-const unplaceable: RepoLocator = { key: "meteorite:quay/world" };
+const unplaceable: RepoLocator = { key: "wharfside:quay/wharf" };
 
 const snapshot = (repo = checkedOut): TreeRequest => ({
 	intent: "snapshot",
 	repo,
-	purpose: "Harbour/world#42",
+	purpose: "Harbour/wharf#42",
 	commit: "abc123",
 });
 /** A snapshot pinned at `commit`. */
 const pinned = (commit: string): TreeRequest => ({
 	intent: "snapshot",
 	repo: checkedOut,
-	purpose: "Harbour/world#42",
+	purpose: "Harbour/wharf#42",
 	commit,
 });
 const worktree = (
@@ -152,7 +152,7 @@ describe("createGitTreeProvider", () => {
 		expect(addition(calls)?.command).toBe("git");
 		expect(addition(calls)?.args).toEqual([
 			"-C",
-			"/src/world",
+			"/src/wharf",
 			"worktree",
 			"add",
 			"--detach",
@@ -169,7 +169,7 @@ describe("createGitTreeProvider", () => {
 
 		expect(addition(calls)?.args).toEqual([
 			"-C",
-			"/src/world",
+			"/src/wharf",
 			"worktree",
 			"add",
 			path,
@@ -189,7 +189,7 @@ describe("createGitTreeProvider", () => {
 
 		expect(addition(calls)?.args).toEqual([
 			"-C",
-			"/src/world",
+			"/src/wharf",
 			"worktree",
 			"add",
 			"--no-track",
@@ -236,14 +236,14 @@ describe("createGitTreeProvider", () => {
 			{
 				when: ["worktree"],
 				code: 128,
-				stderr: "fatal: 'main' is already used by worktree at '/src/world'",
+				stderr: "fatal: 'main' is already used by worktree at '/src/wharf'",
 			},
 		]);
 		const provider = createGitTreeProvider({ exec, stateDir: "/state" });
 
 		await expect(
 			provider.ensure({ ...worktree(), branch: "main" }),
-		).rejects.toThrow(/\/src\/world.*new branch/s);
+		).rejects.toThrow(/\/src\/wharf.*new branch/s);
 	});
 
 	it("refuses a remote's branch as the branch to work on", async () => {
@@ -400,7 +400,7 @@ describe("createGitTreeProvider", () => {
 		const fetched = calls.find((call) => call.args.includes("fetch"));
 		expect(fetched?.args).toEqual([
 			"-C",
-			"/src/world",
+			"/src/wharf",
 			"fetch",
 			"--quiet",
 			"--no-tags",
@@ -576,7 +576,7 @@ describe("createGitTreeProvider", () => {
 			const removal = calls.find((call) => call.args.includes("remove"));
 			expect(removal?.args, "removed by its real path, not forced").toEqual([
 				"-C",
-				"/src/world",
+				"/src/wharf",
 				"worktree",
 				"remove",
 				join(top, "elsewhere", treeIdentity(snapshot()).key),
@@ -659,7 +659,7 @@ describe("createGitTreeProvider", () => {
 
 		await provider.ensure(snapshot());
 
-		expect(addition(calls)?.args.slice(0, 2)).toEqual(["-C", "/src/world"]);
+		expect(addition(calls)?.args.slice(0, 2)).toEqual(["-C", "/src/wharf"]);
 	});
 
 	it("refuses a remote-only repo rather than cloning it", async () => {
@@ -670,7 +670,7 @@ describe("createGitTreeProvider", () => {
 		const provider = createGitTreeProvider({ exec, stateDir: "/state" });
 
 		await expect(provider.ensure(snapshot(remoteOnly))).rejects.toThrow(
-			/https:\/\/github.com\/Harbour\/world.git/,
+			/https:\/\/github.com\/Harbour\/wharf.git/,
 		);
 		expect(calls).toHaveLength(0);
 	});
@@ -680,7 +680,7 @@ describe("createGitTreeProvider", () => {
 		const provider = createGitTreeProvider({ exec, stateDir: "/state" });
 
 		await expect(provider.ensure(snapshot(unplaceable))).rejects.toThrow(
-			/meteorite:quay\/world/,
+			/wharfside:quay\/wharf/,
 		);
 	});
 
@@ -702,7 +702,7 @@ describe("createGitTreeProvider", () => {
 
 		await provider.release({
 			identity: treeIdentity(snapshot()),
-			path: "/state/snapshot-github-Harbour-world-abc123",
+			path: "/state/snapshot-github-Harbour-wharf-abc123",
 			providerId: provider.id,
 		});
 
@@ -718,10 +718,10 @@ describe("createGitTreeProvider", () => {
 		const removal = calls.find((call) => call.args.includes("remove"));
 		expect(removal?.args).toEqual([
 			"-C",
-			"/state/snapshot-github-Harbour-world-abc123",
+			"/state/snapshot-github-Harbour-wharf-abc123",
 			"worktree",
 			"remove",
-			"/state/snapshot-github-Harbour-world-abc123",
+			"/state/snapshot-github-Harbour-wharf-abc123",
 		]);
 	});
 });
@@ -731,7 +731,7 @@ describe("createGitTreeProvider", () => {
 // beside 20 builds, 18 ms with the builds in a subvolume of their own.
 describe("a tree cut on btrfs", () => {
 	const onBtrfs = async () => true;
-	const path = "/state/worktree-github-Harbour-world-fix-thing";
+	const path = "/state/worktree-github-Harbour-wharf-fix-thing";
 
 	it("is a subvolume of its own, made before git fills it", async () => {
 		const { exec, calls } = fakeExec([
@@ -1138,7 +1138,7 @@ describe("a tree standing where git won't read it", () => {
 
 		await expect(cut).rejects.toThrow("nothing here takes that lock away");
 		await expect(cut).rejects.toThrow(
-			"from /src/world, the clone this cut comes from, never inside it or in a folder its `.git` names",
+			"from /src/wharf, the clone this cut comes from, never inside it or in a folder its `.git` names",
 		);
 		await expect(cut).rejects.toThrow(
 			"`work tidy` says whether `work reclaim`, run from there, can set it aside",

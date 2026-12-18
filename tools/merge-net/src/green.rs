@@ -40,8 +40,8 @@
 //! run that test waits until the test is heard at a head between the
 //! two. The newest `KEPT` heads are waited on; a test still unheard
 //! at a head let go, and at each head after it, is kept with what is
-//! broken, as is a test no builder took in a round that failed, so a
-//! head begun later knows of it.
+//! broken, as is a test no builder took in its round, so a head
+//! begun later knows of it.
 //!
 //! A test that broke is forgotten once it passes at that head or a
 //! later one, in a round or behind one, is kept out by main at the
@@ -61,9 +61,11 @@
 //! off the chain, and what passed there mends no break and judges
 //! no test for a later head (`Wait::chain`).
 //!
-//! What is kept is said, never obeyed: no round, hold or search reads
-//! it, so a file that can't be read or written costs a line in the
-//! log and no round. One that isn't there yet, or can't be read, is
+//! What is kept is said, never obeyed: no hold or search reads it,
+//! and a round reads it once, where no round was handed what is
+//! broken here (`left_red`). So a file that can't be read or written
+//! costs a line in the log and no round. One that isn't there yet,
+//! or can't be read, is
 //! begun again from the runs behind rounds and the searches the
 //! settler still keeps and the holds that stand, which is said of
 //! one unread; what had broken with no hold made is forgotten with
@@ -534,9 +536,9 @@ fn change(state: &State, change: impl FnOnce(&mut Kept) -> Vec<String>) {
 /// A round begins at `head` with `behind` handed to run behind it:
 /// they may end before the round does, so they are waited on from
 /// here, and the head takes its place after those heard of before
-/// it. A round begun again at the head, as after one no builder
-/// took a test of, adds what is new to what the head waits on; a
-/// test with a result there already keeps it.
+/// it. A round begun again at the head, as after a restart cut
+/// it, adds what is new to what the head waits on; a test with a
+/// result there already keeps it.
 pub fn handed(state: &State, head: &str, behind: &[String]) {
     change(state, |kept| {
         let at = kept.at(head);
@@ -718,6 +720,22 @@ fn broken(state: &State) -> Vec<String> {
 /// builder took `unsent`: the next round compares with this head, and
 /// until it has run them at its own they are kept as unheard.
 pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[String])) {
+    ended_red(state, head, (passed, unsent), "its round failed");
+}
+
+/// The round at `head` ended with nothing failed and `unsent` taken
+/// by no builder, `passed` having passed. Its head is the next
+/// round's base as a failed round's is, and it isn't green: the
+/// next round runs them at its own.
+pub fn unsent_round(state: &State, head: &str, (passed, unsent): (&[String], &[String])) {
+    let tests = unsent.join(", ");
+    let why = format!("no builder took {tests} in its round, so the next round runs each");
+    ended_red(state, head, (passed, unsent), &why);
+}
+
+/// A round ended at `head` that didn't pass, for `why`, as its
+/// line says where nothing said the head not green before.
+fn ended_red(state: &State, head: &str, (passed, unsent): (&[String], &[String]), why: &str) {
     change(state, |kept| {
         let at = kept.at(head);
         kept.waits[at].chain = true;
@@ -731,7 +749,7 @@ pub fn failed_round(state: &State, head: &str, (passed, unsent): (&[String], &[S
             return Vec::new();
         }
         kept.waits[at].dead = true;
-        vec![format!("{} isn't green: its round failed", short(head))]
+        vec![format!("{} isn't green: {why}", short(head))]
     });
 }
 
@@ -750,5 +768,6 @@ pub fn newest(state: &State) -> Option<String> {
 }
 
 mod file;
+pub use file::left_red;
 #[cfg(test)]
 mod tests;

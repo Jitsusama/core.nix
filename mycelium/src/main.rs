@@ -27,7 +27,7 @@ use mycelium::group::Pattern;
 use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
-use mycelium::hold::journal::{Broke, SystemJournal};
+use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::launcher::{Follows, Launcher};
 use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
@@ -203,10 +203,15 @@ use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/attaching.rs"]
+mod attaching;
+use attaching::Attaching;
 #[path = "main/bulk_landing.rs"]
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/piped.rs"]
+mod piped;
 #[path = "main/reader.rs"]
 mod reader;
 use reader::{left, reader_left};
@@ -2421,48 +2426,6 @@ struct ForageAsked {
     output: Output,
 }
 
-/// Which session `attach` joins, and where.
-#[derive(clap::Args)]
-struct Attaching {
-    /// A held session's id, as `holds` lists it; or a cell's name, its
-    /// address or words of its title, as `cells` finds it. None joins
-    /// the cell that has needed you longest.
-    #[arg(conflicts_with = "host")]
-    id: Vec<String>,
-    /// The pi host holding the conversation, by its key, such as
-    /// `work-attended`.
-    #[arg(long, requires = "session")]
-    host: Option<String>,
-    /// The conversation's pi session id within that host.
-    #[arg(long, requires = "host")]
-    session: Option<String>,
-    /// The machine it runs on, when it isn't this one.
-    #[arg(long)]
-    on: Option<String>,
-    /// With `--on`, the words that join it from here, after `--`.
-    #[arg(last = true, requires = "on")]
-    words: Vec<String>,
-    /// With `--on`, the first wait to join again, in milliseconds.
-    #[arg(long, hide = true, requires = "on")]
-    first_wait: Option<u64>,
-    /// A machine this node's link reaches, to open the cell named through
-    /// while no link of this node's reaches the machine that holds it.
-    #[arg(long, conflicts_with_all = ["on", "host"])]
-    through: Option<String>,
-    /// With `--on` and a hold's id, joins it by the words this
-    /// machine's node says join it over its own link, as a machine
-    /// that reaches this one by its provider's program asks it to
-    /// for `attach --through`. It is that machine's word and no
-    /// person's, so the help lists it nowhere.
-    #[arg(
-        long,
-        hide = true,
-        requires = "on",
-        conflicts_with_all = ["words", "host", "first_wait"]
-    )]
-    through_here: bool,
-}
-
 /// What is asked of the sessions held on this machine, by the words after
 /// `holds`.
 #[derive(clap::Args)]
@@ -2615,6 +2578,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             on: None,
             host: None,
             through: None,
+            back: None,
             ..
         }) if id.is_empty() => Tree::AttachNext,
         // Every word is one name, as `cells` takes a title's.
@@ -2622,6 +2586,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             id,
             on: None,
             through: None,
+            piped: false,
             ..
         }) if !id.is_empty() => Tree::Attach(id.join(" ")),
         Action::Again { id, command } => Tree::Again {
@@ -5846,6 +5811,8 @@ fn run_as_asked(
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
+        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
@@ -10083,27 +10050,6 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     Ok(())
 }
 
-/// Says in `journal` that the attach of `session` through `host` of
-/// `realm` broke, where `left` is a fault. However a host lets a window
-/// go is no fault, one that can't be reached among them: the window
-/// says it in words of its own and its holder may wait it out.
-fn break_journalled(
-    journal: &SystemJournal,
-    realm: &str,
-    host: &str,
-    session: &str,
-    left: &io::Result<hosted_attach::Left>,
-) {
-    if let Err(why) = left {
-        journal.broke(&Broke {
-            realm: realm.to_owned(),
-            host: host.to_owned(),
-            session: session.to_owned(),
-            why: why.to_string(),
-        });
-    }
-}
-
 /// Joins what `asked` names, on another machine or through a pi host
 /// here, asking the node at `socket` whether one elsewhere has ended; a
 /// session held here is read as its tree instead.
@@ -10117,7 +10063,15 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
+        piped,
+        back,
     } = asked;
+    if piped {
+        return piped::attach_piped(realm, &id.join(" "));
+    }
+    if let Some(token) = back {
+        return piped::attach_back(realm, &token);
+    }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {
         return match (on, id) {
@@ -16309,7 +16263,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
         let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal listening");
-        super::break_journalled(
+        super::hosted::break_journalled(
             &super::SystemJournal::at(&socket),
             "harbour",
             "harbour-attended",
@@ -16344,7 +16298,7 @@ mod tests {
             super::hosted_attach::Left::Unreachable,
             super::hosted_attach::Left::Detached("the conversation closed".to_owned()),
         ] {
-            super::break_journalled(
+            super::hosted::break_journalled(
                 &super::SystemJournal::at(&socket),
                 "harbour",
                 "harbour-attended",

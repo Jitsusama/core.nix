@@ -16,7 +16,7 @@ so several asks share one connection. A direct answer also carries
 | `unwatch` | nothing; the watch with that `id` ends |
 | `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
-| `steer` with `address` and `steer`, and `surface` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there, and the `surface` the node laid where it laid one |
+| `steer` with `address` and `steer`, and `surface` where its asker says one | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there, and the `surface` the node laid where it laid one |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it; at a worker socket, what was asked of its machine's follower |
 | `carry` with `quest` and `to`, and `why` where a program asks, and `stands` where its order stands | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told, with `standsUntil` where the order stands |
 | `carry-withdrawn` with `quest` and `to` | `carried`, with `step` `withdrawn` and `sessions`, each session told that the order a program's carry left is taken back |
@@ -65,13 +65,13 @@ to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session this node holds only as a relayed stub (`Presence`, see
 The Store) is listed too once its stub says `wants` or `looks`,
-and never before. No node as built lists one yet: the listing,
-the word a watch is given of such a row, and the passing on of a
-pick for one are switched off together, until a desk that gives a
-row's choices back is on main beside them. It is listed as a
-session of the machine its `relayedFrom` names, never `here`,
-under the first name it lists that is an address or, where none
-is, its id. Its row says its
+and never before. Known wrong: no node as built lists one. The
+listing, the word a watch is given of such a row, and the passing
+on of a pick for one are switched off together, and stand so until
+a desk gives a row's choices back. It is listed as a session of
+the machine its `relayedFrom` names, never `here`, under the first
+name it lists that is an address or, where none is, its id. Its
+row says its
 `title`; its `state`, which is `unreachable` once the stub is
 marked out of reach, `ended` where it lives no more or says it
 parked, `busy` where it says so and `idle` otherwise; its
@@ -86,8 +86,8 @@ a pick made on this machine can cross to the row's session, and
 only by a surface this node proved made it (The Person's Marks,
 `SteerPassed`), so the word is `true` only where this node can
 prove a surface at all: the machine declares a program as proving
-its surfaces (`proves_surfaces`) and its kernel names the unit a
-process runs in, which a Mac's doesn't. A reader offers a row's
+its surfaces (`proves_surfaces`) and its kernel tells what a
+surface is proved by. A reader offers a row's
 choices only where the word is `true`, and where it is `false`
 shows the row with the words that open its session. Where the
 stub says `joins`, an object that says `held`, an id a holder
@@ -111,11 +111,11 @@ as a source's name. A row that was listed stays listed for as
 long as its stub is told and lives, though the stub says no want
 and no look any more: it says no `wants`, and its `at` is the one
 its row last said. So a reader that keeps an ask it read of a row
-tells a session that asks no more, its row listed without the
-ask, from one its machine tells of no more, its row listed
-nowhere. The node keeps which rows it listed in its memory alone:
-one that restarts lists a stub again once it says a want or a
-look. Only the `session` kind,
+tells two apart: a session that asks no more, whose row is listed
+without the ask, and one its machine tells of no more, whose row
+is listed nowhere. The node keeps which rows it listed in its
+memory alone: one that restarts lists a stub again once it says a
+want or a look. Only the `session` kind,
 and the `cell` and `network` kinds made of what it lists, hold such
 a row, and nothing that judges, holds, joins, carries or ends a
 session reads one: a steer to its address is refused as one to no

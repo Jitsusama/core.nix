@@ -13820,6 +13820,8 @@ impl<S: Store> Shared<S> {
 
     /// What [`Self::answer`] says of a lend, which is answered elsewhere.
     const LEND_BY: &str = "a lend is answered by `lend`";
+    /// What it says of a session's entries asked over a link, as that is.
+    const ASKED_BY: &str = "a session's entries asked over a link are answered by `entries::Asked`";
 
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
@@ -13856,9 +13858,7 @@ impl<S: Store> Shared<S> {
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
-            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
-                "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
-            ),
+            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(Self::ASKED_BY.into()),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
             Request::Fork(_) | Request::Regrow(_) => Err(regrown::ANSWERED_BY.into()),
             Request::BulkSend(_) | Request::BulkFared(_) => Err(bulk_sent::ANSWERED_BY.into()),
@@ -15524,13 +15524,9 @@ impl<S: Store> Shared<S> {
                     ender = format!("{address}, whose start it is");
                 }
             }
-            let id = held.to_owned();
-            // Who asked is kept beside how the hold ends.
-            let ends = move || end_asked(&folder, &id, &asker, own);
-            let ending = tokio::task::spawn_blocking(ends)
-                .await
-                .map_err(|error| format!("its end stopped: {error}"))?
-                .map_err(|error| format!("{held} didn't end: {error}"))?;
+            // Who asked is kept beside how the hold ends, and its
+            // starter's end asks its session for its own words first.
+            let ending = self.ended_asked(folder, held, asker, own).await?;
             said!("ended {held}, held here, for {ender}");
             return Ok(Response::Ended {
                 machine: self.machine.clone(),

@@ -612,9 +612,9 @@ The harness mesh's messages and presence, carried between machines:
   says in a line of the day's file that the cordon began, and
   asks nothing at that look. Its stop is asked no sooner than
   the third look on, three minutes or seconds under, at a look
-  where its watch would stop it still: a placer that reads the cordon sends new work there
-  last meanwhile, and the record the stop is judged by is
-  measured once the cordon stands. It asks one machine stopped
+  where its watch would stop it still: a placer that reads the cordon
+  sends new work there last meanwhile, and the record the stop is judged
+  by is measured once the cordon stands. It asks one machine stopped
   at a time and none again
   inside twenty minutes of its last asking's end. The asking
   judges anew:
