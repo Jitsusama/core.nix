@@ -142,12 +142,12 @@ describe("weighing what stays", () => {
 		];
 
 		expect(await weighStayed(at, stayed, { most: 3 })).toEqual([
-			{ path: ".vast/", why: "a hidden name" },
+			{ path: ".vast/", why: "a hidden name", unweighed: true },
 			{ path: ".small/", why: "a hidden name", bytes: 7, entries: 1 },
 		]);
 	});
 
-	it("weighs no folder once its time is past, and still reads a file's length", async () => {
+	it("weighs nothing once its time is past, and marks a folder as not weighed", async () => {
 		const at = places();
 		wrote(at.scratch, ".kept/one", "k".repeat(9));
 		wrote(at.scratch, ".env", "e".repeat(3));
@@ -158,9 +158,114 @@ describe("weighing what stays", () => {
 		const past = { until: 10, now: () => 11 };
 
 		expect(await weighStayed(at, stayed, past)).toEqual([
-			{ path: ".kept/", why: "a hidden name" },
-			{ path: ".env", why: "a hidden name", bytes: 3 },
+			{ path: ".kept/", why: "a hidden name", unweighed: true },
+			{ path: ".env", why: "a hidden name" },
 		]);
+	});
+
+	// The first the clock is asked is when the weighing begins.
+	it.each([
+		["the last of its thirty seconds", 30_000, true],
+		["a millisecond past them", 30_001, false],
+	])(
+		"weighs for thirty seconds from when it begins: at %s",
+		async (_, later, weighs) => {
+			const at = places();
+			wrote(at.scratch, ".kept/one", "k".repeat(9));
+			let asked = 0;
+			const now = () => (asked++ === 0 ? 1000 : 1000 + later);
+
+			const [kept] = await weighStayed(
+				at,
+				[{ path: ".kept/", why: WHY.hidden }],
+				{ now },
+			);
+
+			expect(kept?.bytes, "its bytes").toBe(weighs ? 9 : undefined);
+			expect(kept?.unweighed, "marked not weighed").toBe(
+				weighs ? undefined : true,
+			);
+		},
+	);
+
+	// The clock stands still for its first hundred answers and is past
+	// the time from then on: some folders are weighed before that, and
+	// sixty folders ask it more often than that.
+	it("holds every folder to the one time, so none is weighed once it is past", async () => {
+		const at = places();
+		const names = Array.from({ length: 60 }, (_, nth) => `.f${nth + 10}`);
+		for (const name of names) wrote(at.scratch, `${name}/one`, "f");
+		let asked = 0;
+		const now = () => (asked++ < 100 ? 0 : 31_000);
+
+		const weighed = await weighStayed(
+			at,
+			names.map((name) => ({ path: `${name}/`, why: WHY.hidden })),
+			{ now },
+		);
+
+		expect(weighed[0], "the first, in time").toMatchObject({ bytes: 1 });
+		expect(weighed[59], "the last, past it").toEqual({
+			path: ".f69/",
+			why: "a hidden name",
+			unweighed: true,
+		});
+	});
+
+	// Of two folders each has half the time at first. The clock says
+	// none of it is gone for its first three answers, as the first
+	// folder's share is counted, and more than half of it from then on.
+	it("weighs a folder too slow for its share of the time once the rest are", async () => {
+		const at = places();
+		wrote(at.scratch, ".slow/one", "s".repeat(5));
+		wrote(at.scratch, ".quick/one", "q".repeat(2));
+		const stayed = [
+			{ path: ".slow/", why: WHY.hidden },
+			{ path: ".quick/", why: WHY.hidden },
+		];
+		let asked = 0;
+		const now = () => (asked++ < 3 ? 0 : 600);
+
+		expect(await weighStayed(at, stayed, { until: 1000, now })).toEqual([
+			{ path: ".slow/", why: "a hidden name", bytes: 5, entries: 1 },
+			{ path: ".quick/", why: "a hidden name", bytes: 2, entries: 1 },
+		]);
+		expect(asked, "asked past the first folder's share").toBeGreaterThan(5);
+	});
+
+	// A fenced command can write the session's list and put a link
+	// where a folder stood, and a carry reads as the account.
+	it("weighs nothing through a link, on the way to a path or at its end", async () => {
+		const at = places();
+		const outside = folder(made, "outside");
+		wrote(outside, "held/one.txt", "o".repeat(40));
+		wrote(at.scratch, "real/in.txt", "in\n");
+		symlinkSync(outside, join(at.scratch, "real", "way"));
+		symlinkSync(join(outside, "held"), join(at.scratch, "to-dir"));
+		const apart = join(at.into, "apart");
+		mkdirSync(apart);
+		symlinkSync(outside, join(apart, "way"));
+		const stayed = [
+			{ path: "real/way/held/one.txt", why: "no path" },
+			{ path: "real/way/held/", why: "no path" },
+			{ path: "to-dir/", why: WHY.hidden },
+			{ path: `${apart}/way/held/`, why: WHY.hidden },
+		];
+
+		expect(await weighStayed({ ...at, apart }, stayed)).toEqual(stayed);
+	});
+
+	it("weighs under a scratch that is named through a link", async () => {
+		const at = places();
+		wrote(at.scratch, ".env", "e".repeat(3));
+		const named = join(at.into, "named");
+		symlinkSync(at.scratch, named);
+
+		expect(
+			await weighStayed({ scratch: named }, [
+				{ path: ".env", why: WHY.hidden },
+			]),
+		).toEqual([{ path: ".env", why: "a hidden name", bytes: 3 }]);
 	});
 
 	it("leaves as it was what is made again, what says its bytes, a link, the scratch itself and a path that is gone", async () => {
@@ -222,18 +327,23 @@ describe("the order a record names what stayed in", () => {
 	});
 
 	it("names the needed heaviest first, those not weighed ahead of them, and a folder left whole for its entries ahead of all", () => {
+		const whole = "past 500000 entries in all";
 		const said = saidOf([
 			hidden("a/.keep", 0),
 			hidden("b/.git/", 734_000_000),
 			{ path: "tmp/", why: WHY.tmp, needed: false, bytes: 9_000_000_000 },
-			hidden("c/.unread/"),
-			{ path: "handover-in/", why: "past 500000 entries in all" },
+			{ ...hidden("c/.unread/"), unweighed: true },
+			{ path: "a-few/", why: whole, bytes: 10 },
+			{ path: "handover-in/", why: whole, bytes: 6_000_000_000 },
+			{ path: "z-unread/", why: whole, unweighed: true },
 			hidden("d/.env", 12),
-			{ path: "one.bin", why: "past 500000 entries in all", bytes: 5 },
+			{ path: "one.bin", why: whole, bytes: 5 },
 		]);
 
 		expect(said.stayed.map((one) => one.path)).toEqual([
+			"z-unread/",
 			"handover-in/",
+			"a-few/",
 			"c/.unread/",
 			"b/.git/",
 			"d/.env",
@@ -259,6 +369,34 @@ describe("the order a record names what stayed in", () => {
 		]);
 	});
 
+	// A laying weighs nothing, and a line of a list that is no path
+	// may end as a folder does: neither is one its packing couldn't weigh.
+	it("names a folder nothing tried to weigh by its path, among those that hold none", () => {
+		const said = saidOf([hidden("b.txt"), hidden("c/"), hidden("a.txt")]);
+
+		expect(said.stayed.map((one) => one.path)).toEqual([
+			"a.txt",
+			"b.txt",
+			"c/",
+		]);
+	});
+
+	it("keeps a folder's last slash where its path is cut, and writes no mark of its weighing", () => {
+		const long = `${"n".repeat(210)}/`;
+
+		const said = saidOf([
+			{ path: long, why: "past 9 entries in all", unweighed: true },
+		]);
+
+		expect(said.stayed).toEqual([
+			{
+				path: `${"n".repeat(200)}.../`,
+				why: "past 9 entries in all",
+				needed: true,
+			},
+		]);
+	});
+
 	it("keeps the heaviest among the sixty-four it names, whatever their names", () => {
 		const dots = Array.from({ length: 70 }, (_, at) =>
 			hidden(`grp/.dot-${String(at).padStart(2, "0")}`, 1),
@@ -278,7 +416,11 @@ describe("the order a record names what stayed in", () => {
 describe("the totals a packing says of what it left", () => {
 	it("counts the needed folders it didn't weigh, and sums only the needed it did", () => {
 		const said = packedSaid([
-			{ path: "a/", why: "past 4 entries in all" },
+			{ path: "a/", why: "past 4 entries in all", unweighed: true },
+			// Neither was tried: the scratch that is no folder, and a line
+			// of the session's list that names no path.
+			{ path: "./", why: WHY.noFolder },
+			{ path: "not a path/", why: "no path" },
 			{ path: ".env", why: WHY.hidden, bytes: 30 },
 			{ path: "to-it", why: WHY.link },
 			{ path: "tmp/", why: WHY.tmp, needed: false, bytes: 5000 },
@@ -286,7 +428,7 @@ describe("the totals a packing says of what it left", () => {
 		]);
 
 		expect(said).toMatchObject({
-			stayedNeeded: 3,
+			stayedNeeded: 5,
 			stayedNeededBytes: 30,
 			stayedNeededUnweighed: 1,
 		});

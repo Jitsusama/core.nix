@@ -66,9 +66,13 @@ describe("the folder a scratch's parts are kept in, right in a scratch", () => {
 		wrote(at.scratch, "bulk/kestrel/0199aaaa.scratch.1.tar", "a part\n");
 		linked(join(at.scratch, "bulk"), "osprey", elsewhere);
 
-		expect((await packed(at))?.stayed).toEqual([
-			// The part's seven bytes; the link is an entry and holds none.
-			{ path: "bulk/", why: OTHERS, needed: true, bytes: 7, entries: 3 },
+		const said = await packed(at);
+
+		// Not weighed: the parts in it are the harness's, and no session's.
+		expect(said?.stayed).toEqual([
+			{ path: "bulk/", why: OTHERS, needed: true },
 		]);
+		expect(said).toHaveProperty("stayedNeededUnweighed", 1);
+		expect(said).not.toHaveProperty("stayedNeededBytes");
 	});
 });
