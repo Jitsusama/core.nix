@@ -14,7 +14,14 @@
  * the asker knows it:
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
- *         <install>/scripts/pi-rounds-here.ts PAGE[/commits/COMMIT]
+ *         <install>/scripts/pi-rounds-here.ts [--under PREFIX]... \
+ *         PAGE[/commits/COMMIT]
+ *
+ * One ledger folder may serve more than one realm of a machine, and a
+ * node takes a word by its host alone. So the act's own words may name
+ * what it answers for: with `--under PREFIX`, once or more, only a
+ * page that opens with one of them is answered, and any other is
+ * refused as a word in no shape. With none, any page is answered.
  *
  * It reads the ledger folder of the account it runs as and nothing
  * else, writes no file and reaches no network, so its act is one that
@@ -27,7 +34,11 @@
  */
 
 import { join } from "node:path";
-import { answered, heldHere } from "../lib/core/review/ask/rounds-there.ts";
+import {
+	answered,
+	heldHere,
+	pageAsked,
+} from "../lib/core/review/ask/rounds-there.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 
 /** How it ends where its word is no address it reads. */
@@ -42,21 +53,12 @@ function ends(code: number, why: string): never {
 	process.exit(code);
 }
 
-/** The one word asked, where it is an https address. */
-function pageAsked(words: readonly string[]): string | undefined {
-	const [page, ...more] = words;
-	if (page === undefined || more.length > 0) return undefined;
-	try {
-		return new URL(page).protocol === "https:" ? page : undefined;
-	} catch {
-		// No address: the word is refused below.
-		return undefined;
-	}
-}
-
 const page = pageAsked(process.argv.slice(2));
 if (page === undefined) {
-	ends(ENDS_MISASKED, "its one word is a change's page, an https address");
+	ends(
+		ENDS_MISASKED,
+		"its one word is a change's page, an https address under what this act answers for",
+	);
 }
 
 try {

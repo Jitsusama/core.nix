@@ -75,6 +75,29 @@ export function wordFor(page: string, head?: string): string {
 		: `${page.replace(/\/+$/, "")}/commits/${head}`;
 }
 
+/**
+ * The page the words given to the act's program ask of: its last word,
+ * where that is an https address and, where `--under PREFIX` words
+ * stand before it, opens with one of them. Nothing for any other
+ * words, which the program refuses.
+ */
+export function pageAsked(words: readonly string[]): string | undefined {
+	const page = words.at(-1);
+	const before = words.slice(0, -1);
+	const under = before.filter((_, at) => at % 2 === 1);
+	if (
+		page === undefined ||
+		before.length % 2 === 1 ||
+		before.some((word, at) => at % 2 === 0 && word !== "--under") ||
+		askedBy(page) === undefined
+	) {
+		return undefined;
+	}
+	return under.length === 0 || under.some((prefix) => page.startsWith(prefix))
+		? page
+		: undefined;
+}
+
 /** What `word` asks, or nothing where it is no https address. */
 function askedBy(word: string): Asked | undefined {
 	const head = COMMIT_UNDER.exec(word)?.[1];

@@ -124,10 +124,13 @@ describe("reading a repo mapping", () => {
 
 	it("reads the machines asked for their rounds", () => {
 		const { config, problems } = parseReviewSection({
-			roundsFrom: ["kestrel", "osprey"],
+			roundsFrom: ["kestrel", "*"],
 		});
 
-		expect(config.roundsFrom).toEqual(["kestrel", "osprey"]);
+		expect(config.roundsFrom, "a star is every machine listed").toEqual([
+			"kestrel",
+			"*",
+		]);
 		expect(problems).toEqual([]);
 	});
 

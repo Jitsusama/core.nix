@@ -1412,15 +1412,23 @@ another machine counts at the next ask and no timer stands between.
 The machines are named in the `review` section:
 
 ```json
-{ "review": { "roundsFrom": ["kestrel", "osprey"] } }
+{ "review": { "roundsFrom": ["kestrel", "*"] } }
 ```
+
+A name is one machine, and `*` is every machine the node lists, since
+a machine made for a day has a name no setting can hold. They are
+asked at once, each given 20 seconds, and a refusal that asked more
+than three counts them rather than naming each.
 
 Each is asked through this machine's node, as `mycelium act
 council-rounds --on kestrel -- PAGE/commits/HEAD`: the change's own
 page, its head commit under it. A machine answers only where its
 configuration declares that act, running `scripts/pi-rounds-here.ts`
 as the account that holds the ledger, taking one https address on the
-hosts changes live on. It hands back the ledger of the change the page
+hosts changes live on. Where one ledger folder serves more than one
+realm, the act's own words hold it to what it may answer for:
+`pi-rounds-here.ts --under https://github.com/example/ PAGE` answers
+only a page that opens with a prefix given, and with none, any. It hands back the ledger of the change the page
 names and each ledger with a round that read the commit, which is how
 a council held on a range before it was put up crosses too. An answer
 is laid only where it is a ledger of the change asked of, or of a

@@ -10,13 +10,7 @@
  * back beside the mirrors.
  */
 
-import {
-	existsSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -34,8 +28,9 @@ import {
 	councilHeld,
 	exec,
 	rangeOf,
+	topicRepo,
 } from "../../../core/review/ask/support/council-held.ts";
-import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { disposeRepo } from "../../../support/git-fixture.ts";
 
 const REPO = "github:example/tools";
 const PAGE = "https://github.com/example/tools/pull/7";
@@ -93,12 +88,7 @@ describe("asking the machines named for a change's rounds", () => {
 		rmSync(mirroredRunsDir(), { recursive: true, force: true });
 		witnessCouncilsWith(undefined);
 		asked = [];
-		repo = await freshRepo("reviewed-first-asked-there");
-		await git(repo, "switch", "-qc", "topic");
-		writeFileSync(join(repo, "one"), "one\n");
-		await git(repo, "add", "one");
-		await git(repo, "commit", "-qm", "one");
-		head = await git(repo, "rev-parse", "HEAD");
+		({ repo, head } = await topicRepo("reviewed-first-asked-there"));
 	});
 
 	afterEach(() => {
@@ -180,10 +170,22 @@ describe("asking the machines named for a change's rounds", () => {
 
 		const said = await councilFirst(exec, topic(), "marked ready");
 		expect(said, "each machine named is asked").toContain(
-			"Asked kestrel and osprey for the rounds each holds on this change: kestrel holds none; osprey holds none.",
+			"Asked kestrel and osprey for the rounds each holds on this change: kestrel and osprey hold none.",
 		);
 		expect(existsSync(mirroredRunsDir()), "an empty answer lays nothing").toBe(
 			false,
+		);
+	});
+
+	it("counts the machines asked where they are many", async () => {
+		const many = ["kestrel", "osprey", "skiff", "tern", "kestrel-2"];
+		const down = { code: 255, stderr: "mycelium act: no link\n" };
+		askRoundsBy(
+			road(many, { osprey: down, skiff: down, tern: down, "kestrel-2": down }),
+		);
+
+		expect(await councilFirst(exec, topic(), "marked ready")).toContain(
+			'Asked 5 machines for the rounds each holds on this change: osprey couldn\'t be asked ("no link"); skiff couldn\'t be asked ("no link"); tern couldn\'t be asked ("no link"); 1 more gave no ledger either; kestrel holds none.',
 		);
 	});
 

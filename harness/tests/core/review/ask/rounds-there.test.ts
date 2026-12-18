@@ -3,13 +3,7 @@
  * machine asked finds them and as the machine that asked reads them.
  */
 
-import {
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -18,9 +12,13 @@ import {
 	answered,
 	heldHere,
 	ledgersOf,
+	pageAsked,
 	wordFor,
 } from "../../../../lib/core/review/ask/rounds-there.ts";
-import type { ChangeRef } from "../../../../lib/core/review/index.ts";
+import {
+	type ChangeRef,
+	createRunStore,
+} from "../../../../lib/core/review/index.ts";
 import { councilHeld, rangeOf } from "./support/council-held.ts";
 
 const PAGE = "https://github.com/example/tools/pull/7";
@@ -49,6 +47,33 @@ describe("the word that asks a machine of a change", () => {
 	});
 });
 
+describe("the page the act's program is asked of", () => {
+	it("is its one word, an https address", () => {
+		expect(pageAsked([PAGE])).toBe(PAGE);
+		expect(pageAsked([]), "no word").toBeUndefined();
+		expect(
+			pageAsked(["http://github.com/example/tools/pull/7"]),
+		).toBeUndefined();
+		expect(pageAsked(["example/tools#7"])).toBeUndefined();
+		expect(pageAsked([PAGE, PAGE]), "two words").toBeUndefined();
+	});
+
+	it("is held under what the act's own words name", () => {
+		const under = ["--under", "https://github.com/example/"];
+
+		expect(pageAsked([...under, PAGE])).toBe(PAGE);
+		expect(
+			pageAsked(["--under", "https://elsewhere.example/", ...under, PAGE]),
+			"any one of them will do",
+		).toBe(PAGE);
+		expect(
+			pageAsked([...under, "https://github.com/other/tools/pull/7"]),
+			"a page under none is refused",
+		).toBeUndefined();
+		expect(pageAsked(["--over", "x", PAGE]), "an unknown word").toBeUndefined();
+	});
+});
+
 describe("the ledgers a machine holds that answer a word", () => {
 	let runs: string;
 	const labels = async (word: string) =>
@@ -63,13 +88,13 @@ describe("the ledgers a machine holds that answer a word", () => {
 	});
 
 	it("finds the change's ledger, whole as written", async () => {
-		await councilOn(runs, hosted("example/tools", "7"));
-		const [file = ""] = readdirSync(runs);
+		const change = hosted("example/tools", "7");
+		await councilOn(runs, change);
 
 		const held = await heldHere(runs, PAGE);
 
 		expect(JSON.parse(answered(held))).toEqual([
-			JSON.parse(readFileSync(join(runs, file), "utf8")),
+			{ change, runs: await createRunStore(runs).readOn(change) },
 		]);
 	});
 

@@ -30,8 +30,9 @@ import {
 	councilHeld,
 	exec,
 	rangeOf,
+	topicRepo,
 } from "../../../core/review/ask/support/council-held.ts";
-import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { disposeRepo } from "../../../support/git-fixture.ts";
 
 const REPO = "github:Jitsusama/mycelium";
 const OTHER = "github:Jitsusama/other";
@@ -63,11 +64,7 @@ describe("saying how old a mirrored ledger is", () => {
 		rmSync(runDir(), { recursive: true, force: true });
 		rmSync(mirroredRunsDir(), { recursive: true, force: true });
 		witnessCouncilsWith(undefined);
-		repo = await freshRepo("reviewed-first-mirror-age");
-		await git(repo, "switch", "-qc", "topic");
-		writeFileSync(join(repo, "one"), "one\n");
-		await git(repo, "add", "one");
-		await git(repo, "commit", "-qm", "one");
+		({ repo } = await topicRepo("reviewed-first-mirror-age"));
 	});
 
 	afterEach(() => {

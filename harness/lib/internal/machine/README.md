@@ -10,6 +10,8 @@ booted, and whether it has room for heavy work now.
   on a Mac its `kern.boottime`, asked of Apple's own `sysctl`.
 - **`machine.ts`**: this machine's name as its realm's other
   machines say it, its hostname's short form, and what may be one.
+- **`node.ts`**: this machine's node asked through `mycelium`: one
+  run of it, and the machines it lists.
 - **`room.ts`**: whether the machine has room now, read from its
   pressure and memory counts: for a council's round, all three bars,
   its CPU read from the agents' and Joel's slices where they can be;

@@ -89,7 +89,8 @@ export interface ReviewConfig {
 	/**
 	 * The machines asked, through this machine's node, for the rounds
 	 * each holds on a change no ledger here holds a council for
-	 * (`ask/rounds-there.ts`); none where left out.
+	 * (`ask/rounds-there.ts`), `*` standing for every machine the node
+	 * lists; none where left out.
 	 */
 	roundsFrom?: string[];
 }
@@ -253,8 +254,11 @@ function readOwn(value: unknown, problems: string[]): OwnRepository[] {
 	return own;
 }
 
-/** A machine's name, as a hostname is written. */
-const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+/** The word that names every machine this machine's node lists. */
+export const EVERY_MACHINE = "*";
+
+/** A machine's name, as a hostname is written, or the word for every one. */
+const MACHINE = /^(?:\*|[A-Za-z0-9][A-Za-z0-9._-]*)$/;
 
 /**
  * The machines asked for their rounds, read whole or not at all: a

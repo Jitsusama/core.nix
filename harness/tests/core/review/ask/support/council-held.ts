@@ -1,14 +1,18 @@
 /**
  * What a test of the own-council gate stands on: commands really run,
- * and a finished council written into a ledger.
+ * a repository with one commit to ask about, and a finished council
+ * written into a ledger.
  */
 
 import { execFile } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Exec } from "../../../../../lib/core/exec/index.ts";
 import {
 	type ChangeRef,
 	createRunStore,
 } from "../../../../../lib/core/review/index.ts";
+import { freshRepo, git } from "../../../../support/git-fixture.ts";
 
 /** Run `command` for real, as the gate's git reads want it. */
 export const exec: Exec = async (command, args) =>
@@ -21,6 +25,18 @@ export const exec: Exec = async (command, args) =>
 			}),
 		),
 	);
+
+/** A fresh repository whose branch `topic` is one commit past main, and that commit. */
+export async function topicRepo(
+	prefix: string,
+): Promise<{ repo: string; head: string }> {
+	const repo = await freshRepo(prefix);
+	await git(repo, "switch", "-qc", "topic");
+	writeFileSync(join(repo, "one"), "one\n");
+	await git(repo, "add", "one");
+	await git(repo, "commit", "-qm", "one");
+	return { repo, head: await git(repo, "rev-parse", "HEAD") };
+}
 
 /** A range of `repo` no host holds yet, as a council is held on one. */
 export function rangeOf(repo: string, ends: string): ChangeRef {
