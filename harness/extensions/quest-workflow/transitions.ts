@@ -83,7 +83,6 @@ import {
 	create,
 	focus,
 	list,
-	reclassify,
 	show,
 	unfocus,
 	unload,
@@ -133,7 +132,7 @@ import {
 } from "./verbs/shared.ts";
 import { sharedOnceMade } from "./verbs/shared-where-made.ts";
 import { stageTransition } from "./verbs/stage.ts";
-import { reparent, undo } from "./verbs/structural.ts";
+import { reclassify, reparent, undo } from "./verbs/structural.ts";
 import {
 	treeAdd,
 	treeAdopt,
