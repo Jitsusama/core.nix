@@ -200,7 +200,7 @@ impl Guard {
         let unpaid = self.delete_rest.unpaid();
         // The garbage's own pass is of the routine, so a store healthy
         // now gathers what it is offered until an hour past the last
-        // delete that left nothing for the rest.
+        // pass that deleted and left nothing it was offered.
         let gathers = watched.band == Band::Healthy && self.delete_rest.gathering(now);
         let rests = self.delete_rest.resting(now) || gathers;
         let rested = crate::band::spaces_deletes(watched.band, None, unpaid)

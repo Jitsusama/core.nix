@@ -305,7 +305,8 @@ fn a_healthy_stores_routine_deletes_are_gathered_an_hour_from_the_last() {
     assert!(!rest.gathering(hour), "held past the hour");
     // A pass whose deletes took nothing, as one Nix refused, which read
     // no links, begins none, and leaves one begun to end when it would
-    // have; so does a pass that left a batch for the rest.
+    // have, whether or not it left a batch; a pass that deleted and
+    // left a batch begins none either.
     let left = |ended| PassDeletes {
         left: true,
         ..pass_on(STORE, Band::Healthy, Some(4096), ended)
@@ -316,14 +317,29 @@ fn a_healthy_stores_routine_deletes_are_gathered_an_hour_from_the_last() {
         assert!(!none.gathering(108.0), "{unbegun:?} began one");
     }
     rest.after(pass_on(STORE, Band::Healthy, None, 200.0));
-    rest.after(left(300.0));
-    assert!(rest.gathering(hour - 0.1), "one that began none ended it");
-    assert!(!rest.gathering(hour), "one that began none began it anew");
-    // A clock set back leaves no gathering further ahead than its hour.
+    let took_none = PassDeletes {
+        listed: None,
+        ..left(300.0)
+    };
+    rest.after(took_none);
+    assert!(rest.gathering(hour - 0.1), "one that took nothing ended it");
+    assert!(!rest.gathering(hour), "one that took nothing began it anew");
+    // One that deleted and left a batch ends an hour under way, as an
+    // ask's within it does: what it left goes by the rest alone, and
+    // the last of it begins the next hour.
+    let mut drains = DeleteRest::default();
+    drains.after(pass_on(STORE, Band::Healthy, Some(4096), 100.0));
+    drains.after(left(300.0));
     assert!(
-        !rest.gathering(99.0),
-        "held past its hour by a clock set back"
+        drains.resting(307.9),
+        "what a pass left went within its rest"
     );
+    assert!(
+        !drains.gathering(308.0),
+        "what a pass left waited out an hour begun before it"
+    );
+    drains.after(pass_on(STORE, Band::Healthy, Some(4096), 400.0));
+    assert!(drains.gathering(408.0), "the last of it began no hour");
     // A delete within the hour, as an ask's, begins the hour anew.
     let mut again = DeleteRest::default();
     again.after(pass_on(STORE, Band::Healthy, Some(4096), 100.0));

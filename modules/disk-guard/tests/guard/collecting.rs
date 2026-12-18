@@ -1546,7 +1546,10 @@ fn a_store_s_garbage_that_gave_way_to_a_hold_goes_once_the_hold_ends() {
     // An hour on, past the rest its one delete earned, which is four
     // times as long as the delete took on the machine's own clock. A
     // busy machine lists a healthy store's garbage no sooner, so only a
-    // pass still due takes the second.
+    // pass still due takes the second. The pass gave way ten seconds
+    // after the case's first moment, so an hour from that moment is
+    // also within the hour a gathering begun at that pass would run,
+    // which this moment must stay short of to tell one begun.
     step_later(&mut guard, 3600.0, &BUSY);
     assert!(
         !second.exists(),
@@ -2829,31 +2832,36 @@ fn garbage_a_root_left_goes_while_a_collect_that_freed_nothing_rests() {
 fn short_of_nearly_full_a_pass_deletes_once_then_rests_four_times_as_long() {
     // On 21 November one pass of 1,532 s ran three deletes back to back,
     // finishing five to eight minutes apart, each walking Nix's links.
-    let store = Store::new();
-    let older = store.dead("aaa-older", 10.0 * DAY, 8 << 30);
-    let newer = store.dead("bbb-newer", 9.0 * DAY, 8 << 30);
-    fs::write(store.root.join("delete-slow"), "").unwrap();
-    let mut guard = store.guard(store.config("0%", "0%"));
-    store.step_until(&mut guard, |_| !older.exists());
-    assert!(
-        newer.exists(),
-        "a pass made a second delete: {:?}",
-        store.log()
-    );
-    assert!(rests(&store) > 0, "the newer wasn't kept for the rest");
-    // The delete took at least two seconds, so the next waits eight from
-    // its end, and no more than four times the whole pass's length.
-    step_later(&mut guard, 6.0, &CALM);
-    assert_eq!(
-        deletes(&store),
-        1,
-        "deleted again within its rest: {:?}",
-        store.log()
-    );
-    // The pass left a batch, so a healthy store begins no hour of
-    // gathering at it: the second goes once the rest is out.
-    let after = 4.0 * longest_pass(&store) + 3.0;
-    step_later_until(&store, &mut guard, after, &CALM, |_, _| !newer.exists());
+    // Healthy and filling alike: a filling store gathers nothing, and a
+    // healthy one's pass left a batch, so it begins no hour of gathering
+    // and the second goes once the rest is out.
+    for filling in ["0%", "100%"] {
+        let store = Store::new();
+        let older = store.dead("aaa-older", 10.0 * DAY, 8 << 30);
+        let newer = store.dead("bbb-newer", 9.0 * DAY, 8 << 30);
+        fs::write(store.root.join("delete-slow"), "").unwrap();
+        let mut guard = store.guard(store.config(filling, "0%"));
+        store.step_until(&mut guard, |_| !older.exists());
+        let log = store.log();
+        assert!(
+            newer.exists(),
+            "filling from {filling}, a pass made a second delete: {log:?}"
+        );
+        assert!(rests(&store) > 0, "the newer wasn't kept for the rest");
+        // The delete took at least two seconds, so the next waits eight
+        // from its end, and no more than four times the whole pass's
+        // length; a second on from that end is within it, however long
+        // the builder took to come back to the case.
+        step_in_rest(&store, &mut guard);
+        let log = store.log();
+        assert_eq!(
+            deletes(&store),
+            1,
+            "filling from {filling}, deleted again within its rest: {log:?}"
+        );
+        let after = 4.0 * longest_pass(&store) + 3.0;
+        step_later_until(&store, &mut guard, after, &CALM, |_, _| !newer.exists());
+    }
 }
 
 /// How long the longest pass the journal holds took, in seconds, which

@@ -70,10 +70,11 @@ pub const UNPAID_LONGEST_REST: f64 = 1800.0;
 /// for the rest, so what comes within the hour goes in one delete and
 /// Nix reads its links folder once for it. A pass whose deletes took
 /// nothing begins none, most being a delete Nix refused, which read no
-/// links; nor does one that left a batch for the rest or gave way with
-/// some unjudged, since more than a batch takes a delete each however
-/// they are spaced, and an hour between them would only keep the disk
-/// fuller. A healthy disk wants no
+/// links; nor does one that left some it was offered, for the rest or
+/// a writer of Nix's database, as it gave way or as its length cut it,
+/// and such a pass ends a gathering under way, since more than a batch
+/// takes a delete each however they are spaced, and an hour between
+/// them would only keep the disk fuller. A healthy disk wants no
 /// room, and [`DELETE_REST`] alone lets a delete of seconds bring the
 /// next within the minute: on 18 December a laptop's guard, its disk
 /// healthy all day, made 33 such passes in 24 hours, five of them in one
@@ -146,7 +147,9 @@ pub struct PassDeletes {
     /// What the listing sized the paths Nix deleted at, if it deleted any.
     pub listed: Option<u64>,
     /// Whether the pass left garbage it was offered: kept for the rest
-    /// after its last delete, or unjudged as it gave way.
+    /// after its last delete or for another process writing Nix's
+    /// database, unjudged as it gave way, or not come to as its length
+    /// cut it.
     pub left: bool,
     /// When the pass ended, in wall seconds.
     pub ended: f64,
@@ -176,13 +179,11 @@ impl DeleteRest {
 
     /// Whether what a healthy store's routine passes are offered is still
     /// gathered at `now`, [`HEALTHY_DELETES_GATHER`] from the end of the
-    /// last pass there that began a gathering. One that would end more
-    /// than that from `now` is over: none is ever begun so far ahead, so
-    /// the clock was set back, and would hold the routine as far as it
-    /// moved.
+    /// last pass there that began a gathering. It is kept by the wall
+    /// clock as the rest is, which the same pass began, so a clock set
+    /// back holds both as far as it moved.
     pub fn gathering(&self, now: f64) -> bool {
-        let within = |until: f64| now < until && until - now <= HEALTHY_DELETES_GATHER;
-        self.gathers.is_some_and(within)
+        self.gathers.is_some_and(|until| now < until)
     }
 
     /// The disk `device` measured `band`, between passes too: on the
@@ -218,10 +219,11 @@ impl DeleteRest {
     /// begins unsaid; the store's band between passes still ends one. A
     /// pass on the store's disk, healthy as it began, gathers what the
     /// routine is offered from its end where Nix deleted something, which
-    /// is when it reads its links, and the pass left nothing for the
-    /// rest; it leaves a gathering as it was where its deletes took
-    /// nothing or it left some it was offered, which goes by the rest
-    /// alone. In any other band it ends the gathering.
+    /// is when it reads its links, and the pass left nothing it was
+    /// offered; one that deleted and left some ends a gathering, so what
+    /// it left goes by the rest alone, and one whose deletes took
+    /// nothing leaves a gathering as it was. In any other band it ends
+    /// the gathering.
     pub fn after(&mut self, pass: PassDeletes) -> Option<RestBegun> {
         let took = pass.last?;
         let was = self.unpaid;
@@ -229,8 +231,9 @@ impl DeleteRest {
             self.unpaid = unpaid_after(was, pass.band, pass.listed);
             if pass.band != Band::Healthy {
                 self.gathers = None;
-            } else if pass.listed.is_some() && !pass.left {
-                self.gathers = Some(pass.ended + HEALTHY_DELETES_GATHER);
+            } else if pass.listed.is_some() {
+                let until = pass.ended + HEALTHY_DELETES_GATHER;
+                self.gathers = (!pass.left).then_some(until);
             }
         }
         let rest = delete_rest(took, self.unpaid);

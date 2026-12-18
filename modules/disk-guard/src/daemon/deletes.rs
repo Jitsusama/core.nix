@@ -69,6 +69,15 @@ pub(super) fn gathered(why: Why) -> bool {
     }
 }
 
+/// Whether a pass that ended `end` left garbage it was offered, the
+/// `left` of [`PassDeletes`]: a batch kept for the rest or for another
+/// process writing Nix's database, what it judged none of as it gave
+/// way, or what it never came to as its length cut it. A pass that
+/// reached its target was offered no more than it took.
+pub(super) fn left_some(end: &End, deletes: Deletes, gave_way_in: Option<Band>) -> bool {
+    deletes.again() || gave_way_in.is_some() || matches!(end, End::Unfinished)
+}
+
 impl Guard {
     /// How a pass on the watched filesystem `device`, made `band` for
     /// `why` and starting at `tick`, spaces its Nix deletes, or none for a
@@ -86,7 +95,9 @@ impl Guard {
         let gathers = gathered(why) && self.delete_rest.gathering(now);
         let rests = self.delete_rest.resting(now);
         self.watched.get(&device).map(|watched| {
-            // Only a disk healthy now gathers, whatever ended the last.
+            // Only a disk healthy now gathers. Each step's measure ends
+            // a gathering in any other band already, so this is a second
+            // guard, for a band that moved with no measure read.
             let resting = rests || (gathers && watched.band == Band::Healthy);
             let forecast = matches!(why, Why::Reach).then_some(band);
             let spacing = |little| crate::band::spaces_deletes(watched.band, forecast, little);
@@ -159,7 +170,7 @@ impl Guard {
             band,
             last: deletes.last,
             listed: self.listed_size(&taken),
-            left: deletes.rested || gave_way_in.is_some(),
+            left: left_some(end, deletes, gave_way_in),
             ended,
         };
         if let Some(begun) = self.delete_rest.after(pass) {
