@@ -9,13 +9,17 @@
 # its package.json. A link to an address, a scheme and `://`, or to a
 # mailbox, names no file and is passed by. What follows a `#` is a place on
 # a page and no part of the path that is looked for. Which of those places the doc meant isn't known, so
-# a path gone from one passes while another holds one of that name. A mention
+# a path gone from one passes while another holds one of that name. Where a
+# folder of check descriptions is named, each .nix file in it is read for its
+# backticked paths too, whole and not for links: it is prose in a file of
+# Nix, which names what a markdown file would. A mention
 # that names something deliberately absent (an example, a path in another
 # project's tree) is listed in the exemptions file as `file path`, the path as
 # the doc writes it, and a stale exemption fails too, so the list only shrinks.
 # A made-up tree shows each of these read and refused
 # (docs-name-what-exists-test.sh).
 # usage: docs-name-what-exists.sh <tree> <exemptions, one `file path` a line>
+#   [the folder of check descriptions, from the tree's top]
 set -euo pipefail
 
 fail() {
@@ -25,9 +29,11 @@ fail() {
 
 tree=$1
 exempt=$2
+descriptions=${3:-}
 [ -d "$tree" ] || fail "no tree at $tree"
 [ -f "$exempt" ] || fail "no exemptions at $exempt"
 cd "$tree"
+[ -z "$descriptions" ] || [ -d "$descriptions" ] || fail "no descriptions at $tree/$descriptions"
 
 missing=()
 named=()
@@ -63,12 +69,27 @@ from_its_top() {
 }
 
 docs=$(find . -name '*.md' -not -path './.git/*' | sort)
+if [ -n "$descriptions" ]; then
+  # Only those holding a backtick are read on: a folder holds a file for
+  # each check, and reading each of core's took the check half a minute.
+  # grep fails where none holds one, which is no fault.
+  docs+=$'\n'$({ find "./${descriptions%/}" -maxdepth 1 -name '*.nix' -type f \
+    -exec grep -lF '`' {} + || true; } | sort)
+fi
 while IFS= read -r file; do
   [ -n "$file" ] || continue
   file=${file#./}
   dir=$(dirname "$file")
-  # Code blocks are examples, so only prose is read.
-  prose=$(awk '/^(```|~~~)/ { fenced = !fenced; next } !fenced' "$file")
+  if [ "${file%.nix}" != "$file" ]; then
+    # A description has no code blocks and no links: it is read whole,
+    # for its paths alone.
+    prose=$(<"$file")
+    linked=
+  else
+    # Code blocks are examples, so only prose is read.
+    prose=$(awk '/^(```|~~~)/ { fenced = !fenced; next } !fenced' "$file")
+    linked=$prose
+  fi
   while IFS= read -r target; do
     [ -n "$target" ] || continue
     [ -e "$dir/$target" ] || exempted "$file" "$target" || missing+=("$file: ($target)")
@@ -77,9 +98,9 @@ while IFS= read -r file; do
       # An inline link is read whole before an address is told from a
       # path, and only a path is cut at a colon: cut first, an address
       # was left as its scheme alone and looked for as a file.
-      grep -oE '\]\([^)# ]+' <<<"$prose" | sed 's/^](//' |
+      grep -oE '\]\([^)# ]+' <<<"$linked" | sed 's/^](//' |
         grep -vE "$address" | sed 's/:.*//' || true
-      grep -E '^\[[^]]+\]: ' <<<"$prose" | awk '{ print $2 }' | sed 's/#.*//' |
+      grep -E '^\[[^]]+\]: ' <<<"$linked" | awk '{ print $2 }' | sed 's/#.*//' |
         grep -vE "$address" || true
     }
   )

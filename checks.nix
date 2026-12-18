@@ -442,10 +442,14 @@ let
   };
 
   # What each check proves, a file of its own in check-descriptions/, each a
-  # sentence however its lines are wrapped, and what in the folder isn't one
-  # (tests/repository/descriptions.nix).
-  described = import ./tests/repository/descriptions.nix { inherit lib; } ./check-descriptions;
-  inherit (described) descriptions;
+  # sentence however its lines are wrapped, read as text and only when its
+  # check is asked for (tests/repository/descriptions.nix).
+  inherit
+    ((import ./tests/repository/descriptions.nix { inherit lib; }).folder {
+      folder = ./check-descriptions;
+    })
+    descriptions
+    ;
 
   # Every jitsusama.* option a Linux machine can set, NixOS's and
   # home-manager's, read from the two Linux examples, which between them
@@ -488,21 +492,16 @@ let
         "every-check-says-what-it-proves"
         "no-name-says-a-replaced-word"
       ];
-      undescribed = lib.subtractLists (lib.attrNames descriptions) named;
-      unchecked = lib.subtractLists named (lib.attrNames descriptions);
-      wrong =
-        lib.optional (undescribed != [ ])
-          "these checks say nothing in check-descriptions/ of what they prove: ${lib.concatStringsSep ", " undescribed}"
-        ++ lib.optional (
-          unchecked != [ ]
-        ) "these descriptions in check-descriptions/ name no check: ${lib.concatStringsSep ", " unchecked}"
-        ++ described.wrong;
       all =
         entries
         // lib.mapAttrs (_: here) (onLinux {
-          every-check-says-what-it-proves =
-            holds "every-check-says-what-it-proves" "Of the checks, ${lib.concatStringsSep "; and " wrong}."
-              (wrong == [ ]);
+          # Held as a repository built on core holds its own, by the
+          # reader that gives each check its description above.
+          every-check-says-what-it-proves = self.lib.everyCheckIsDescribed pkgs {
+            name = "every-check-says-what-it-proves";
+            folder = ./check-descriptions;
+            inherit named;
+          };
 
           # Every check's name and every jitsusama.* option's says the
           # glossary's words, never a name it replaces, held as a repository

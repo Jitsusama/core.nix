@@ -705,7 +705,44 @@ package the doc lies in, the folder that holds its `package.json`. A link to
 an address or a mailbox is passed by.
 What follows a `#` in such a path is a place on a page and isn't looked
 for, though an exemption names the path as the doc writes it, so one whose path
-is there without it is stale. Code blocks aren't read.
+is there without it is stale. Code blocks aren't read. Given `descriptions`,
+the folder below from the repository's top, each backticked path one of its
+files names is held too, and exempted as `check-descriptions/<check>.nix path`.
+
+It says what each of its checks proves as core does, a file for each in a
+folder, through two more:
+
+```nix
+every-check-is-described = core.lib.everyCheckIsDescribed pkgs {
+  folder = ./check-descriptions;
+  # Every check's name, and those among them said somewhere else.
+  named = lib.attrNames checks;
+  saidElsewhere = [ ];
+  # Whether a sentence is written a clause a line.
+  clauseALine = true;
+};
+descriptions = (core.lib.checkDescriptions pkgs { folder = ./check-descriptions; }).descriptions;
+```
+
+A description is `check-descriptions/<check>.nix`, one indented string as
+nixfmt lays it: a line of two single quotes, the sentence's lines each two
+blanks in, and a line of two single quotes. It is read as text, so a slip is
+named by its file and line rather than stopping every check, and
+`descriptions` gives each file's sentence by its check's name, its lines
+joined by a blank each, for a check's `meta.description`. The check fails on
+a check with no file, but those `saidElsewhere` names; a file naming no
+check, unless `everyCheckIsNamed = false;` says the names given aren't every
+check, as on a system that builds only some; anything in the folder but its
+`README.md` that isn't a description; a line that would read otherwise as
+Nix; and the descriptions as one file back beside the folder. With
+`clauseALine` a line ends after every comma, semicolon, colon and full stop
+a blank follows outside a code span, and nowhere else, so two changes to one
+description conflict only in the same clause or the one beside it. Where the
+descriptions were rows of a Markdown table that lives on for the checks said
+elsewhere, `table = { file = ./README.md; heading = "Checks"; rows = [ ... ];
+}` holds the one table under that heading to the rows named, each by its
+first cell, so a row a rebase brings back fails rather than being read by
+nothing.
 
 Its code comments are held the same way, through another:
 
