@@ -1595,9 +1595,9 @@ Provider {
         if (Object.keys(named).length === 0)
             return rows;
         // One he cleared since is History's, and Later's again on u.
-        const saved = each => named[each.is] !== undefined && clearedAt[each.is] === undefined;
+        const stays = each => named[each.is] !== undefined && clearedAt[each.is] === undefined;
         for (const band of ["all", "due", "look", "try", "read"]) {
-            for (const one of whole[band].filter(saved))
+            for (const one of whole[band].filter(stays))
                 lay(one.is, one.make(now), { by: "you", at: named[one.is] }, band);
         }
         return rows;

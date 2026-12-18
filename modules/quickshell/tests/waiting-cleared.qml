@@ -25,14 +25,9 @@ QtObject {
     readonly property real at: Date.parse("2026-12-18T14:02:00Z")
     readonly property real hour: 3600 * 1000
 
-    // One to-do of the folder's, as mesh_wait writes it: `more` laid over
-    // what it says.
-    function folder(more) {
-        return Object.assign({ v: 2, id: "cable", quest: "QEST-20261101-AAAAAA",
-            title: "Swap the cable", why: "Only he can.", minutes: 2, ready: true,
-            steps: ["Unplug it", "Plug the new one in"], raisedAt: "2026-12-16T18:00:00.000Z",
-            doneWhen: { by: "person" } }, more);
-    }
+    // One to-do of the folder's, `more` laid over what it says
+    // (far-record.js's folder).
+    readonly property var folder: FarRecord.folder
     // One of a session on another machine, as the daemon's record says
     // it, `more` laid over its record, and as the shell reads it.
     function record(id, more) {
