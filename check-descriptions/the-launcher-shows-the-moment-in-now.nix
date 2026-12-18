@@ -132,7 +132,16 @@
   with the daemon that held it saying when he gave it and to answer again, at its side
   and in its drawer beside its session's state, its answers offered still, a mark that is
   no time saying nothing of an answer, and its row and count gone once it is kept no
-  longer;
+  longer; an ask he answered by a line typed to its session, the mark of it on its record
+  as a time, is counted in nothing that needs him and is none of the pile while its
+  session runs nothing, its row saying he answered, when, and that its session is parked,
+  paused, waking or out of reach by its record's fields and its presence, a kept one
+  holding Put It Off alone and a heard one Talk, Go To and Put It Off with no answer, no
+  words of his own and no Deal With It, a blocked run read as a question is, one that
+  bears no mark or a mark that is no time his as before, one kept that asks something
+  else unwritten to still his, and what a heard one asks beside its first still counted;
+  one so answered whose session runs says it waits for its session, also where it serves
+  no answers;
   what a session asks beside its first is a row of its own under its
   session's heading, saying that ask's line, its acts naming that ask alone, and where
   answers are served of it giving them first, each to that ask's own want and what it says,

@@ -3618,6 +3618,16 @@ ShellRoot {
             JSON.stringify([listed(), Sessions.wanting.length - wantingWas, bells() - before]));
         told(Object.assign({}, moved, { putOff: true }));
         expect("one the daemon says he put off is listed no more", listed() === "", listed());
+        // One he answered by a line typed to its session bears the mark of it as the
+        // daemon last heard it (`writtenTo`). Its record is listed still, so For You's
+        // row can say he answered (Now.qml's unheardRow), and the mark is no raising:
+        // the bell is the daemon's `rings`, which a kept record never says.
+        told(Object.assign({}, moved, { writtenTo: "2026-12-15T12:00:30.000Z" }));
+        expect("one that bears the mark of a line of his is listed still and rings nothing",
+            listed() === "MOVED1" && bells() === before
+                && Sessions.unheardAsks.some(one => one.address === "MOVED1"
+                    && one.writtenTo === "2026-12-15T12:00:30.000Z"),
+            JSON.stringify([listed(), bells() - before]));
         told(moved);
         Sessions.answerUnheard("MOVED1", { want: moved.answers.want, value: "north" },
             answer => root.unheardKept = root.unheardKept.concat([answer?.kept ?? null]));

@@ -3113,7 +3113,14 @@ launcher's own.
   out of the pile the same way while its session says so, which it does
   until its reply settles the ask; one it then asks again as it was is
   in the pile again, never kept out by the answer it took (E6N55C, the
-  same day: "never silently kept out"). That its session took his
+  same day: "never silently kept out"). One he wrote to stays out so
+  while its session runs nothing, parked, paused or out of reach, the
+  agents daemon keeping the mark as last heard: For You's row for it
+  says "answered 17:58 · its session is parked", is counted in nothing
+  that needs him and offers no answer, since a yes of his is asked for
+  once (Joel, 2026-12-18) and what cures an answer nobody runs is a
+  wake of its session, never the row asking again (DM2UB0's ruling,
+  the same day). That its session took his
   answer and that the ask is written to reach the launcher by two
   roads, so an ask stays out for twenty seconds after the first is
   heard: a letter never comes back between the two to leave again.

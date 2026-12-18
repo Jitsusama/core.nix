@@ -16,6 +16,7 @@
 import qs
 import QtQuick
 import "Ago.js" as Ago
+import "AskAnswered.js" as AskAnswered
 import "AskChanged.js" as AskChanged
 import "ForYouAsks.js" as ForYouAsks
 import "Letters.js" as Letters
@@ -121,7 +122,8 @@ QtObject {
     // wait in (modules/google/Starting.qml), so no letter names, times or
     // joins another meeting than theirs. A session's ask he has answered
     // is none of it from the moment the node has put his answer, though
-    // its session asks it still, nor one he has written to (left).
+    // its session asks it still, nor one he has written to (left), its
+    // session heard or not.
     function things() {
         const from = item => item.kind === "agent" ? "session"
             : item.toDo !== undefined ? "todo" : item.kind;
@@ -152,10 +154,18 @@ QtObject {
 
     // Whether the ask `thing` is waits on its session and on him no more (has). One
     // the daemon keeps while its session is unheard is answered through the daemon,
-    // which says of it on its own row.
+    // which says of it on its own row, so no answer the shell keeps is read for it:
+    // it waits on him no more only where its record bears the mark of a line he
+    // typed to its session (AskAnswered.unheard), which the daemon keeps as last
+    // heard. Read as his there, an ask he had answered was a letter again the
+    // moment its session dropped out of reach, asking twice for a yes that is
+    // asked for once (Joel, 2026-12-18).
     function left(thing) {
-        if (thing.from !== "session" || (thing.item.unheard ?? null) !== null)
+        if (thing.from !== "session")
             return false;
+        const kept = thing.item.unheard ?? null;
+        if (kept !== null)
+            return AskAnswered.unheard(kept) !== null;
         return has(thing.item.cell().address, wantOf(thing).want);
     }
 

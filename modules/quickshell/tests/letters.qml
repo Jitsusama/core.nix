@@ -2,7 +2,7 @@
 // own JavaScript engine, the one the shell runs it in. The
 // `super-n-opens-the-next-letter` check copies
 // modules/quickshell/launcher/Letters.js and Order.js, which it imports,
-// beside this file and runs `qml -platform offscreen letters.qml`. Each case
+// with AskAnswered.js and AskChanged.js, beside this file and runs `qml -platform offscreen letters.qml`. Each case
 // is one of E6N55C's rulings of 2026-12-15 on Joel's words of the day before:
 // what a thing wants of him sets its kind, never where it came from; his
 // answers open first, the oldest leading, then what only he can do, then
@@ -11,8 +11,11 @@
 // step and leave it lying; only what can say all six parts opens as a
 // letter; and one whose session left out what led to it says so. Then
 // the head an opened letter says above its rows: what led to it, how it
-// stands and since when, and nothing a letter doesn't have.
+// stands and since when, and nothing a letter doesn't have. And which ask
+// he answered by a line stays answered while its session runs nothing
+// (AskAnswered.js), which the pile and For You both read.
 import QtQuick
+import "AskAnswered.js" as AskAnswered
 import "AskChanged.js" as AskChanged
 import "Letters.js" as Letters
 
@@ -183,6 +186,68 @@ QtObject {
         check(failures, "an ask he has answered is none of the pile, though it's asked still",
             names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
                 { is: "c", asks: true, answered: false }])), "b c");
+    }
+
+    // An ask he answered by a line typed to its session bears the mark of it
+    // (`writtenTo`), which the agents daemon keeps as last heard while that session
+    // is parked, paused or unheard: a yes of his is asked for once (Joel,
+    // 2026-12-18), so such an ask is his no more, and its row says he answered,
+    // when, and how its session stands. Read as needing him, it came back counted
+    // and silent the moment its session dropped out of reach.
+    function answeredByLine(failures) {
+        const came = "2026-12-18T17:27:00.000Z";
+        const at = Date.parse(came);
+        const kept = fields => AskAnswered.unheard(Object.assign({ unheard: true,
+            wants: "question", also: [] }, fields));
+        check(failures, "an ask kept of an unheard session that says when his line came is "
+            + "answered, standing as its record says its session does: out of reach where "
+            + "nothing names it held or its machine is beyond reach, parked or waking where "
+            + "a presence holds it for its wake; and a block reads as a question does",
+            [kept({ writtenTo: came }), kept({ writtenTo: came, parked: true }),
+                kept({ writtenTo: came, parked: false }),
+                kept({ writtenTo: came, parked: true, beyondReach: true }),
+                kept({ writtenTo: came, wants: "blocked" })],
+            [{ at, how: "unreached" }, { at, how: "parked" }, { at, how: "waking" },
+                { at, how: "unreached" }, { at, how: "unreached" }]);
+        check(failures, "one that says no line of his came, or says one in words that are "
+            + "no time, is his as it was, however its session stands",
+            [kept({}), kept({ parked: true }), kept({ writtenTo: "" }),
+                kept({ writtenTo: "a minute ago" }), kept({ writtenTo: null }),
+                kept({ writtenTo: at }), AskAnswered.unheard(null)],
+            [null, null, null, null, null, null, null]);
+        const beside = mark => kept({ writtenTo: came,
+            also: [Object.assign({ wants: "blocked" }, mark)] });
+        check(failures, "one that asks something else beside its first, unwritten to, still "
+            + "needs him, since only its first has a row while its session is unheard; "
+            + "written to both, it is answered",
+            [beside({}), beside({ writtenTo: "soon" }), beside({ writtenTo: came })],
+            [null, null, { at, how: "unreached" }]);
+        const heard = (fields, presence, parked) =>
+            AskAnswered.heard(Object.assign({ writtenTo: came }, fields), presence, parked);
+        check(failures, "what a heard session asks that he answered by a line is answered so "
+            + "only where that session runs nothing: parked, paused, or parked while paused, "
+            + "which is paused still; one that runs is awaited, and one unwritten to is his",
+            [heard({}, { state: "parked" }, true), heard({}, { state: "idle" }, true),
+                heard({}, { state: "paused" }, false),
+                heard({}, { state: "parked", paused: true }, true),
+                heard({}, { state: "busy" }, false), heard({}, {}, false),
+                heard({ writtenTo: "" }, { state: "parked" }, true),
+                heard({ writtenTo: undefined }, { state: "paused" }, false)],
+            [{ at, how: "parked" }, { at, how: "parked" }, { at, how: "paused" },
+                { at, how: "paused" }, null, null, null, null]);
+        const words = { answeredParked: "answered {clock} \u00b7 its session is parked",
+            answeredPaused: "answered {clock} \u00b7 its session is paused",
+            answeredUnreached: "answered {clock} \u00b7 its session is out of reach",
+            answeredWaking: "answered {clock} \u00b7 its session is waking" };
+        const says = how => AskAnswered.said(how === null ? null : { at: 7, how }, words,
+            moment => `11:5${moment}`);
+        check(failures, "its row says he answered, when, and how its session stands, each "
+            + "in its own words; one that still needs him says nothing of it",
+            ["parked", "paused", "unreached", "waking", null].map(says),
+            ["answered 11:57 \u00b7 its session is parked",
+                "answered 11:57 \u00b7 its session is paused",
+                "answered 11:57 \u00b7 its session is out of reach",
+                "answered 11:57 \u00b7 its session is waking", ""]);
     }
 
     function stillness(failures) {
@@ -490,6 +555,7 @@ QtObject {
         kinds(failures);
         order(failures);
         answered(failures);
+        answeredByLine(failures);
         stillness(failures);
         steps(failures);
         parts(failures);
