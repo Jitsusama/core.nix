@@ -260,10 +260,10 @@ fn a_gate_is_lent_across_a_note_of_its_folders_that_main_moved_between_the_two_b
     // the script holds a gate back, and a page of another name does.
     let repo = scratch("lent-past-notes");
     let base = laid_as(&repo, &[(RUST, "fn a() {}\n")]);
-    let notes = NOTES_OF_THE_FOLDERS.map(|note| (note, ""));
-    let noted = laid_as(&repo, &notes);
+    let pages = NOTES_OF_THE_FOLDERS.map(|note| (note, ""));
+    let since = laid_as(&repo, &pages);
     assert_eq!(
-        regated(&repo, &base, &noted),
+        regated(&repo, &base, &since),
         Ok(()),
         "a gate was held back by a note of its folders, which it neither runs nor reads"
     );
