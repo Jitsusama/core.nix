@@ -92,18 +92,18 @@ impl Looks {
         let most = self.next;
         self.next = (most * 2).min(super::LOOK_EVERY);
         let began = Instant::now();
-        match self.watch.as_ref().map(|watch| heard(watch, most)) {
-            Some(Heard::Landed) => ended(Woke::Landed, began.elapsed().min(most)),
-            Some(Heard::Nothing) => ended(Woke::Slept, most),
+        let Some(watch) = &self.watch else {
+            thread::sleep(most);
+            return ended(Woke::Slept, most);
+        };
+        match heard(watch, most) {
+            Some(true) => ended(Woke::Landed, began.elapsed().min(most)),
+            Some(false) => ended(Woke::Slept, most),
             // A watch that ended, as its folder went, is laid again
             // at the next look, and this one is slept out.
-            Some(Heard::Ended) => {
+            None => {
                 self.watch = None;
                 thread::sleep(most.saturating_sub(began.elapsed()));
-                ended(Woke::Slept, most)
-            }
-            None => {
-                thread::sleep(most);
                 ended(Woke::Slept, most)
             }
         }
@@ -144,26 +144,17 @@ impl Looks {
 
 /// `slept`, the look's sleep having ended by `woke`, which a test
 /// reads back on its thread ([`woke`]).
-#[cfg_attr(not(test), expect(unused_variables, reason = "kept for tests alone"))]
+#[cfg(test)]
 fn ended(woke: Woke, slept: Duration) -> Duration {
-    #[cfg(test)]
     WOKE.with_borrow_mut(|all| all.push(woke));
     slept
 }
 
-/// What a watch told of within a look's sleep.
-#[cfg_attr(
-    not(target_os = "linux"),
-    expect(dead_code, reason = "only Linux gives a watch to tell of anything")
-)]
-enum Heard {
-    /// Nothing a carry waits for.
-    Nothing,
-    /// A done file or a refusal landed, or more landed than the
-    /// kernel kept to tell of.
-    Landed,
-    /// The watch ended, as it does once its folder is gone.
-    Ended,
+/// `slept`, the look's sleep having ended: what ended it is kept
+/// for a test alone to read back.
+#[cfg(not(test))]
+fn ended(_: Woke, slept: Duration) -> Duration {
+    slept
 }
 
 /// A watch on `folder` itself, never on what a link there names:
@@ -190,39 +181,40 @@ fn laid(_: &Path) -> io::Result<OwnedFd> {
 }
 
 /// Waits `within` at the longest for `watch` to tell of a done file
-/// or a refusal, passing over whatever else it tells of.
+/// or a refusal, passing over whatever else it tells of, and says
+/// whether one landed, or more than the kernel kept to tell of:
+/// nothing where the watch ended, as it does once its folder is gone.
 #[cfg(target_os = "linux")]
-fn heard(watch: &OwnedFd, within: Duration) -> Heard {
+fn heard(watch: &OwnedFd, within: Duration) -> Option<bool> {
     use rustix::event::{PollFd, PollFlags, Timespec, poll};
     let until = Instant::now() + within;
     loop {
         let left = until.saturating_duration_since(Instant::now());
-        let Ok(left) = Timespec::try_from(left) else {
-            return Heard::Ended;
-        };
+        let left = Timespec::try_from(left).ok()?;
         match poll(&mut [PollFd::new(watch, PollFlags::IN)], Some(&left)) {
-            Ok(0) => return Heard::Nothing,
+            Ok(0) => return Some(false),
             Ok(_) => match told(watch) {
-                Heard::Nothing => {}
+                Some(false) => {}
                 landed_or_ended => return landed_or_ended,
             },
             Err(rustix::io::Errno::INTR) => {}
-            Err(_) => return Heard::Ended,
+            Err(_) => return None,
         }
     }
 }
 
 /// Sleeps `within`, where no watch is ever laid to wait on.
 #[cfg(not(target_os = "linux"))]
-fn heard(_: &OwnedFd, within: Duration) -> Heard {
+fn heard(_: &OwnedFd, within: Duration) -> Option<bool> {
     thread::sleep(within);
-    Heard::Nothing
+    Some(false)
 }
 
-/// Reads all `watch` has to tell and says what it comes to: a file
-/// lands by a name that ends as a done file's or a refusal's does.
+/// Reads all `watch` has to tell and says whether a done file or a
+/// refusal landed, by a name that ends as one's does, or nothing
+/// where the watch ended.
 #[cfg(target_os = "linux")]
-fn told(watch: &OwnedFd) -> Heard {
+fn told(watch: &OwnedFd) -> Option<bool> {
     use rustix::fs::inotify::{ReadFlags, Reader};
     let gone = ReadFlags::IGNORED | ReadFlags::DELETE_SELF | ReadFlags::MOVE_SELF;
     let waited_for = |name: &std::ffi::CStr| {
@@ -231,19 +223,17 @@ fn told(watch: &OwnedFd) -> Heard {
     };
     let mut kept = [std::mem::MaybeUninit::<u8>::uninit(); 4096];
     let mut events = Reader::new(watch, &mut kept);
-    let mut heard = Heard::Nothing;
+    let mut landed = false;
     loop {
         let event = match events.next() {
             Ok(event) => event,
-            Err(rustix::io::Errno::AGAIN) => return heard,
-            Err(_) => return Heard::Ended,
+            Err(rustix::io::Errno::AGAIN) => return Some(landed),
+            Err(_) => return None,
         };
         if event.events().intersects(gone | ReadFlags::UNMOUNT) {
-            return Heard::Ended;
+            return None;
         }
         let lost = event.events().contains(ReadFlags::QUEUE_OVERFLOW);
-        if lost || event.file_name().is_some_and(waited_for) {
-            heard = Heard::Landed;
-        }
+        landed |= lost || event.file_name().is_some_and(waited_for);
     }
 }
