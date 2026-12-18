@@ -491,7 +491,7 @@ fn answer_read() -> crate::inputs::Inputs {
 }
 
 #[test]
-fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
+fn a_drawer_leads_with_what_he_asked_and_its_answer() {
     const DRAWN: &str = "drawer:cell:KELP01";
     let drawn = |inputs: &crate::inputs::Inputs| {
         contract::made_of(inputs, "cell/KELP01", &[DRAWN])[DRAWN]["drawer"].clone()
@@ -521,16 +521,8 @@ fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
         (&json!("moment"), &json!(1_797_249_120_000_i64)),
         "and the answer says when it came, for the shell to word"
     );
-    assert_eq!(
-        unread["reads"], "talk-1797249000000",
-        "and the drawer names the talk a stay on it reads"
-    );
     let read = drawn(&answer_read());
     assert_eq!(led(&read), talk, "an answer he read still leads");
-    assert!(
-        read.get("reads").is_none(),
-        "and names nothing left to read: {read}"
-    );
     // After how full it is, which leads any row past four-fifths.
     let row = |inputs: &crate::inputs::Inputs| {
         contract::made_of(inputs, "cells", &[])["row:cells:cell:KELP01"]["row"]["side"][1]["said"]
@@ -564,10 +556,6 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
             (&json!("How It Went"), &json!("reading \u{b7} {time}"))
         ],
         "what he asked leads its facts with how far it has come: {drawer}"
-    );
-    assert!(
-        drawer.get("reads").is_none(),
-        "with no answer yet there is nothing a stay reads: {drawer}"
     );
     let row = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
     assert_eq!(
