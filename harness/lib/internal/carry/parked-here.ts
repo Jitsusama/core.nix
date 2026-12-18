@@ -2,16 +2,28 @@
  * `pi-carry arrive --parked` on this machine, once the arrival has
  * ended: the session it laid is parked with no pi started
  * (parked-lands.ts), from what this machine's own files and node say,
- * or its pi is started where a step of that is refused.
+ * or it lands awake where a step of that is refused.
  *
  * It ends one of three ways. Parked: the process exits as a parking
  * pi does ({@link PARKED_EXIT}), so the hold it ran in is kept for a
- * wake. Awake: a step was refused, so this process becomes the
- * session's pi, in place, as the shell that ran an arrival became it
- * before (`pi-carry arrive … && exec pi --session <id>`); where it
- * can't be replaced the pi runs as its child, and its end is this
- * one's. Not whole: the arrival itself failed, and it exits 1 having
- * started nothing, as it always has.
+ * wake. Not whole: the arrival itself failed, and it exits 1 having
+ * started nothing, as it always has. Awake: a step was refused, and
+ * the session's pi is started as any arrival's is, by one of two.
+ *
+ * Where the arrival was asked `--say`, a launcher runs it and starts
+ * the pi itself: a worker machine's launcher builds that start whole
+ * (its environment, its extensions, its fence), and the `pi` on a
+ * session's path there starts a new session, never this one. So the
+ * landing starts nothing, says the arrival's last words as any
+ * arrival asked the same does (arrived-says.ts) and ends as that
+ * does, 0 once they are said.
+ *
+ * Asked no `--say`, nothing follows it that could start a pi, so this
+ * process becomes the session's pi, in place, as the shell a node
+ * runs an arrival in becomes it: in the folder it arrived in, and
+ * under the fence its done file says where the process itself runs
+ * under none. Where it can't be replaced the pi runs as its child,
+ * and its end is this one's.
  *
  * Either way it says one line, `{"kind": "landed", "parked"}`, with
  * the step refused and why where it isn't parked, and keeps the same
@@ -41,18 +53,21 @@ import { replaceInPlace } from "../process/replace-in-place.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { isRecord } from "../record.ts";
 import { againCommand } from "../reload/laid.ts";
+import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 import { clearParked, PARKED_EXIT, sayParked } from "../session/park.ts";
 import { markParked } from "../session/park-marker.ts";
 import { wakeNamed } from "../session/park-wake.ts";
 import { writeWhole } from "../write-whole.ts";
 import { ARRIVALS, recordRead } from "./arrival-record.ts";
 import { arrivedIn } from "./arrive.ts";
+import { arrivedSays } from "./arrived-says.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { type Landed, landParked, type NodeAsks } from "./parked-lands.ts";
 import { nodeAsksAt } from "./parked-node.ts";
 import { keptPresenceIn, presenceLanded } from "./parked-presence.ts";
 import { parkedSaidIn } from "./parked-said.ts";
+import { wakeStrays } from "./parked-wake.ts";
 import { layWarm } from "./parked-warm.ts";
 
 /** An arrival that has ended, and what its parked landing is given. */
@@ -81,8 +96,38 @@ export interface ArrivedParked {
 	readonly env?: NodeJS.ProcessEnv;
 	/** This machine's node; the one its worker socket names unless given. */
 	readonly node?: NodeAsks;
+	/**
+	 * Ends an arrival that isn't parked where a launcher starts its pi:
+	 * says the arrival's last words, answering what the process exits
+	 * with. Given, no pi is started here.
+	 */
+	readonly awake?: (() => Promise<number>) | undefined;
 	/** Starts the session's pi with `command`, answering what it ended with. */
-	readonly starts?: (command: readonly string[]) => Promise<number>;
+	readonly starts?: (
+		command: readonly string[],
+		at: StartsAt,
+	) => Promise<number>;
+}
+
+/** Where a session's pi is started, and under what. */
+export interface StartsAt {
+	/** The folder it arrived in. */
+	readonly cwd: string;
+	/**
+	 * What its `PI_SANDBOX` is set to, as its done file says its fence;
+	 * nothing where the done file says none, and it starts as this
+	 * process runs.
+	 */
+	readonly sandbox: string | undefined;
+}
+
+/** How a program is started in this process's place. */
+export interface Starting {
+	readonly env: NodeJS.ProcessEnv;
+	/** The folder it is started in; this process's own where none is given. */
+	readonly cwd?: string;
+	/** Whether this process is replaced; false runs it as a child at once. */
+	readonly replaces?: boolean;
 }
 
 /** Where a landing's own record is kept, beside the arrival's. */
@@ -109,26 +154,41 @@ function onPath(program: string, path: string | undefined): string | undefined {
 }
 
 /**
- * Starts `command` in this process's place, with `env`; where it can't
- * be replaced, as its child, wired to this process's terminal, each
- * ending signal passed on. Answers what the child ended with, 128 and
- * the signal's number where a signal ended it, or 127 where it never
- * started. Told it `replaces` nothing, it runs the child at once.
+ * Starts `command` in this process's place, as `starting` says: with
+ * its environment, in its folder. Where this process can't be
+ * replaced, it runs as its child, wired to this process's terminal,
+ * each ending signal passed on. Answers what the child ended with,
+ * 128 and the signal's number where a signal ended it, or 127 where
+ * it never started: no such program, or a folder that can't be
+ * entered, since a pi begun in another folder would not be the
+ * session's.
  */
 export function startsInPlace(
 	command: readonly string[],
-	env: NodeJS.ProcessEnv,
-	replaces = true,
+	starting: Starting,
 ): Promise<number> {
+	const { env, cwd, replaces = true } = starting;
 	const [program = "", ...words] = command;
 	const file = onPath(program, env.PATH);
 	if (file !== undefined && replaces) {
+		try {
+			if (cwd !== undefined) process.chdir(cwd);
+		} catch (error) {
+			process.stderr.write(
+				`pi-carry: ${program} wasn't started, since ${cwd} can't be entered: ${messageOf(error)}\n`,
+			);
+			return Promise.resolve(127);
+		}
 		// Node calls execve experimental and would print so on the screen.
 		process.removeAllListeners("warning");
 		replaceInPlace(process.execve?.bind(process), [file, ...words], env);
 	}
 	return new Promise((resolve) => {
-		const child = spawn(file ?? program, words, { env, stdio: "inherit" });
+		const child = spawn(file ?? program, words, {
+			env,
+			stdio: "inherit",
+			...(cwd === undefined ? {} : { cwd }),
+		});
 		const passed = (["SIGTERM", "SIGINT", "SIGHUP"] as const).map((signal) => {
 			const pass = () => child.kill(signal);
 			process.on(signal, pass);
@@ -181,8 +241,9 @@ function logPlaced(
 
 /**
  * Lands the session `arrived` brought: parked where every step goes,
- * or awake on its pi. Answers what this process exits with; it doesn't
- * answer where the pi took this process's place.
+ * or awake, its pi started by its launcher or here. Answers what this
+ * process exits with; it doesn't answer where the pi took this
+ * process's place.
  */
 export async function landedParked(arrived: ArrivedParked): Promise<number> {
 	const { session, quest, from, handover, scratch, home, say, pid } = arrived;
@@ -203,6 +264,7 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		cwd,
 		log: logPlaced(home, cwd, session),
 		warm: (parked) => layWarm({ handover, session, parked }),
+		wakeStrays: (log) => wakeStrays({ session, log, cwd, home, env }),
 		presence: (log) => {
 			const kept = keptPresenceIn(log, session, from);
 			return kept === undefined
@@ -242,9 +304,22 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		sayParked(env, pid);
 		return PARKED_EXIT;
 	}
+	if (arrived.awake !== undefined) return arrived.awake();
 	const said = parkedSaidIn(done);
 	const flags = said.lands === "parked" ? said.parked.flags : [];
-	return (arrived.starts ?? ((words) => startsInPlace(words, env)))(
-		command(flags),
-	);
+	const fence = arrivedSays("fence", { handover, session, home, scratch });
+	const starts =
+		arrived.starts ??
+		((words: readonly string[], at: StartsAt) =>
+			startsInPlace(words, {
+				env:
+					at.sandbox === undefined
+						? env
+						: { ...env, [SANDBOX_VARIABLE]: at.sandbox },
+				cwd: at.cwd,
+			}));
+	return starts(command(flags), {
+		cwd,
+		sandbox: fence === undefined || fence === "" ? undefined : fence,
+	});
 }

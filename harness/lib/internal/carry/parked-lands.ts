@@ -22,7 +22,9 @@
  * 5. `time`: a timed wake that travelled has not come yet. One whose
  *    instant has passed wakes at once: the session lands awake.
  * 6. `log`: its log is where `pi --session` finds it.
- * 7. `hold`: this machine's node says the hold this process runs in
+ * 7. `wake`: a wake of it on this machine would come back as itself,
+ *    as a pi that parks here is held to (parked-wake.ts).
+ * 8. `hold`: this machine's node says the hold this process runs in
  *    was started as this session's arrival, so the park marks no
  *    other hold: the node finds a hold by its asker's forebears, and
  *    a landing asked from inside a session's own hold would park that
@@ -31,14 +33,14 @@
  *    left and the session, with who carried it and why after them. A
  *    hold its node says is another session's own is refused whatever
  *    it was started with.
- * 8. `presence`: its last presence, as its log keeps it, is said to
+ * 9. `presence`: its last presence, as its log keeps it, is said to
  *    the node (parked-presence.ts), which judges it as a pi's.
- * 9. `named`: the node names what a wake starts the hold with, the
+ * 10. `named`: the node names what a wake starts the hold with, the
  *    session itself, as a parking session names its own.
- * 10. `marker`: its park's marker is written, this boot's, with what
+ * 11. `marker`: its park's marker is written, this boot's, with what
  *     travelled and this machine's own log, folder, wake and process,
  *     and paused where the presence said is.
- * 11. `park`: the node marks the hold parked, until the instant a
+ * 12. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
  *
@@ -68,6 +70,7 @@ export type LandingStep =
 	| "warm"
 	| "time"
 	| "log"
+	| "wake"
 	| "hold"
 	| "presence"
 	| "named"
@@ -127,6 +130,8 @@ export interface ParkedLanding {
 	readonly log: string | undefined;
 	/** Lays its cache carry (parked-warm.ts's `layWarm`). */
 	readonly warm: (parked: ParkedCame) => WarmLaid;
+	/** Why a wake of it here would not come back as itself (parked-wake.ts). */
+	readonly wakeStrays: (log: string) => string | undefined;
 	/** Its last presence as `log` keeps it, made this machine's. */
 	readonly presence: (log: string) => SaidPresence | undefined;
 	/** This machine's node, where it names a worker socket. */
@@ -302,6 +307,14 @@ async function stepped(
 	const { log } = landing;
 	if (log === undefined) {
 		return refused("log", "Its log wasn't found where it was placed.");
+	}
+	laid.step = "wake";
+	const strays = landing.wakeStrays(log);
+	if (strays !== undefined) {
+		return refused(
+			"wake",
+			`A wake of it here would not come back as itself: ${strays}.`,
+		);
 	}
 	laid.step = "hold";
 	const { node } = landing;

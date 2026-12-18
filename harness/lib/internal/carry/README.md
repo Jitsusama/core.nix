@@ -28,11 +28,15 @@ words that ask the pack, `--parked` and `--hypha`,
 `park-retired.ts` for the park it left here retired once it stands
 where it went, by `settle --retire`, the last program of its hold,
 `parked-here.ts` for an arrival asked `--parked`, which once whole
-parks the session it laid with no pi started, or becomes its pi
-where a step of that is refused, and keeps which in the scratch as
+parks the session it laid with no pi started, or where a step of
+that is refused says what `--say` asked for a launcher to start its
+pi, or asked none becomes that pi in the folder and under the fence
+it arrived with, and keeps which in the scratch as
 `arrivals/<session>.landed.json`, `parked-lands.ts` for the steps of
 that landing in their order, each refused with its name and what it
-had written taken back, `parked-said.ts` for what a done file says
+had written taken back, `parked-wake.ts` for whether a wake of it on
+a worker machine would come back as itself, as a pi that parks there
+is held to, `parked-said.ts` for what a done file says
 of a session at rest, read as text a fenced command could have
 written, `parked-warm.ts` for its cache carry and the warms sent
 while it was parked, laid from the handover only as plain files of

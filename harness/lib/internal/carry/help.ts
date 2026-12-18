@@ -103,11 +103,13 @@ Forms:
            one for each word asked, empty where one says nothing;
            with --parked, run by a node as a hold's own program,
            it then lands a session that left at rest parked, with
-           no pi started, and exits 75 as a parking pi does, or,
-           where a step of that is refused, becomes the session's
-           pi itself; its last line, of kind landed, says which,
-           with the step refused and why. It exits 1, nothing
-           started, where the session didn't arrive whole
+           no pi started, and exits 75 as a parking pi does; where
+           a step of that is refused it starts no pi and says what
+           --say asked last, for a launcher to start it, or asked
+           no --say becomes the session's pi itself; a line of
+           kind landed says which, with the step refused and why.
+           It exits 1, nothing started, where the session didn't
+           arrive whole
   where    print the folder the arrived session starts in
   fence    print what PI_SANDBOX the arrived session starts under
   settle   let go of the trees a confirmed carry left here, or of
