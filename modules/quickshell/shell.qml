@@ -23,6 +23,11 @@ ShellRoot {
         input: true
     }
     Brightness {}
+    // A copy a session makes to his clipboard is signed for a moment, above
+    // where those meters stand. Made here, it makes the singleton that
+    // answers the act's ask (CopySign.qml), which QML makes only when it's
+    // first used.
+    CopySignLine {}
     KeyboardMap {}
     Power {}
 
