@@ -27,7 +27,7 @@ fn laid_three() -> Value {
 }
 
 /// What a landing dropped answers.
-fn dropped() -> Value {
+pub(super) fn dropped() -> Value {
     json!({"LaidAhead": {"dropped": true}})
 }
 
@@ -53,7 +53,7 @@ fn kept(dir: &Path) -> Vec<Value> {
 }
 
 /// The sessions skiff's book in `dir` keeps passes of, in its order.
-fn sessions_kept(dir: &Path) -> Vec<String> {
+pub(super) fn sessions_kept(dir: &Path) -> Vec<String> {
     let session = |one: &Value| one["session"].as_str().expect("a session").to_owned();
     kept(dir).iter().map(session).collect()
 }
@@ -66,13 +66,13 @@ fn kept_of(dir: &Path, session: &str) -> Value {
 }
 
 /// Has skiff's book in `dir` keep `passes`.
-fn keeps(dir: &Path, passes: &[Value]) {
+pub(super) fn keeps(dir: &Path, passes: &[Value]) {
     fs::write(book(dir), json!(passes).to_string()).expect("the book is written");
 }
 
 /// HARBOR's passes of `session` from tern, as the book keeps them:
 /// first laid at `first`, last named at `named`, 7000 bytes as laid.
-fn passes_of(session: &str, first: &str, named: &str) -> Value {
+pub(super) fn passes_of(session: &str, first: &str, named: &str) -> Value {
     json!({
         "quest": HARBOUR, "session": session, "from": MAKER, "fence": "fence",
         "at": first, "since": named, "bytes": 7000,
@@ -80,13 +80,13 @@ fn passes_of(session: &str, first: &str, named: &str) -> Value {
 }
 
 /// A time `hours` before now, as the book writes one.
-fn hours_ago(hours: i64) -> String {
+pub(super) fn hours_ago(hours: i64) -> String {
     (jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours)).to_string()
 }
 
 /// A time well over a day ago, and after each time a session that
 /// ended here says it last said anything (`ended_on_the_machine`).
-fn long_ago() -> String {
+pub(super) fn long_ago() -> String {
     hours_ago(48)
 }
 
@@ -102,7 +102,7 @@ fn given_to_drop(session: &str) -> String {
 /// Waits until `holds`, which the taking away that runs after an ask
 /// is answered brings about, as long as a case waits; `what` says
 /// what was waited for.
-async fn until(dir: &Path, what: &str, holds: impl Fn() -> bool) {
+pub(super) async fn until(dir: &Path, what: &str, holds: impl Fn() -> bool) {
     let waiting = async {
         while !holds() {
             tokio::time::sleep(Duration::from_millis(10)).await;
