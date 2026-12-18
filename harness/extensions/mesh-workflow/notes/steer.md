@@ -65,6 +65,9 @@ before it reads the words alone. Once the first look at a
 start's inboxes has ended, that is said on the bus too, for
 whoever waited on it.
 
+Words can ask no turn at all:
+[Words That Ask No Turn](#words-that-ask-no-turn).
+
 A steer that also carries an `id` (letters, digits, `.`, `-`
 and `_`, at most 64) opens a talk: what became of it goes, one
 JSON line per change with its `at`, into
@@ -250,6 +253,62 @@ A run a steer ends, by a Stop or by a Pause landing mid-run,
 leaves away mode on: the session marks the stop as from outside its
 window (`stoppingFromOutside` in `lib/internal/away/state.ts`), so
 it is not taken for the person pressing Escape.
+
+## Words That Ask No Turn
+
+A steer of words with no act that says `"no_turn": true` only tells
+its session something, as the launcher telling it that the person
+put its ask off. A talk for that is a wake, and its cost, on a cell
+at rest, and nobody waits on an answer. So such words are handed over
+with no turn of their own, idle or in a run, paused or not, and the
+session's next model call reads them, as it reads a mesh fyi
+([`peer/no-turn.ts`](../peer/no-turn.ts)).
+
+- **Whose they are**: the machine's, whomever the file claims. A
+  file signed by the person or by nobody is read as the machine's,
+  and one a cell signed stays that cell's. They come under the
+  harness's header, which says they ask no turn, so they are no line
+  the person typed: the node is not asked to vouch them, nothing is
+  said on the bus as the person's talk, no pause of theirs lifts, no
+  move is called off, no absence of theirs ends and no close is held
+  for them as a line unanswered. Saying it only takes away, so it is
+  believed of any writer.
+- **Only as true, only on words**: any other value says nothing and
+  the words are a talk. Beside an act the field says nothing and the
+  act is taken as it was. Beside `"now": true` the words still ask no
+  turn.
+- **Kept until read**: handed over, they are a message of the
+  harness's in the session's log (`mesh-word`), so a session that
+  starts again before any call has read them still holds them.
+- **Heard, once**: the first call's answer that ends without an
+  error or a stop has read every such word written before it. Each
+  gets one `mesh-word-heard` entry in the log, with the steer's
+  `file` and the `id` it gave, so what a session was told is counted
+  from its own side, whichever start of it read the words. A steer
+  that gave an `id` has its talk say `delivered` as it is taken and
+  `heard` then; no reply is owed, so none is said, and `heard` is
+  that talk's last word.
+- **A parked session sleeps on**: no running session's look and no
+  holder in this package wakes it for such words
+  ([`lib/mesh/parked.ts`](../../../lib/mesh/parked.ts)). They wait in
+  its inbox and are handed over at the start something else brings.
+
+Known and kept:
+
+- A harness from before the field reads the words alone, as a talk:
+  they start a turn there, and wake a parked session.
+- A node passes on only the fields it knows. One from before
+  `no_turn` drops it without a word, so through such a node the words
+  ask a turn as any steer's do, and its own holder wakes a parked
+  session for them.
+- What a parking session tells a holder outside this package of its
+  steers says nothing of these words, so keeping such a session
+  asleep for them is that holder's own reading of the file.
+- Words handed into a run are held by pi until that turn's results
+  are in, so a process killed inside that turn loses them.
+- A session that takes nothing, as one being carried, is handed
+  none: its log is leaving. A talk the steer opened says `failed`
+  with why.
 
 ## Whose a Steer Is
 
