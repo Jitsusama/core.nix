@@ -64,7 +64,8 @@ use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
 pub(crate) use self::answer::{BEGAN_NONE, HOLD_RUNS};
-pub use self::arrival::parked_arriving;
+#[cfg(test)]
+pub(crate) use self::arrival::parked_arriving;
 pub(crate) use self::arrival::{arrives_ordered, arriving, parked_arrival};
 pub use self::asked::{Asked, Standing, by_no_order};
 pub use self::ground::Lent;
@@ -513,7 +514,7 @@ pub trait Hands {
     fn start(&mut self, start: Start) -> Result<Started, String>;
     /// Whether `one`, a session's done file, starts on `to` by the
     /// start that lands its session parked and starts no pi
-    /// ([`parked_arriving`]): where `to` said it lands one so, and
+    /// ([`arrival::chosen`]): where `to` said it lands one so, and
     /// the done file, read again as this carry read it, says its
     /// session was at rest. Asked only of a carry a cell or a node
     /// ordered, and never of the hypha's own done file
@@ -1700,9 +1701,11 @@ fn passed_over((quest, here): (&str, &str), skipped: &[String]) -> String {
 /// after a failure starts it twice. The quest's own done file, holding the
 /// trees no session held, arrives there too, but no session starts for it,
 /// so it isn't among those answered. Each arrives as `ordered` says, where
-/// an orchestrator ordered it. The sessions told to carry start first, then
-/// the quest's own, as the find asked of them, and only then those it
-/// couldn't ask of: a session that had ended, or one an earlier carry left.
+/// an orchestrator ordered it, and one its hands say lands parked starts
+/// by the arrival that starts no pi ([`arrival::chosen`]). The sessions
+/// told to carry start first, then the quest's own, as the find asked of
+/// them, and only then those it couldn't ask of: a session that had ended,
+/// or one an earlier carry left.
 /// One refused or unanswered doesn't stop the rest, since each told has
 /// ended on `here`; those it names fail the step once every one was asked.
 fn start_each(
@@ -1748,7 +1751,8 @@ fn start_each(
             ));
             continue;
         }
-        let started = match hands.start(arriving(quest, here, to, one, ordered)) {
+        let start = arrival::chosen(hands, (quest, here, to), one, ordered);
+        let started = match hands.start(start) {
             Ok(started) => started,
             Err(why) => {
                 failed.push(format!("{address} didn't start on {to}: {why}"));

@@ -35,6 +35,7 @@ use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Te
 mod bulk_asked;
 mod filed_under;
 mod for_a_program;
+mod lands_parked;
 mod looks;
 mod mark_named;
 pub(crate) mod may_be_given;
@@ -1343,6 +1344,12 @@ impl Hands for Through {
             }
         };
         shared.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    fn lands_parked(&mut self, one: &Done, to: &str) -> bool {
+        let lands = (self.arriving.as_ref()).is_some_and(|asks| (asks.lands_parked)(to));
+        let read = self.read.get(&one.session).map(String::as_str);
+        lands && lands_parked::said(&self.handover.join(format!("{}{DONE}", one.session)), read)
     }
 
     fn start(&mut self, start: Start) -> Result<Started, String> {
