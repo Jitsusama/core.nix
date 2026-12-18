@@ -448,6 +448,13 @@ impl<S: Store> Shared<S> {
         let launching = (within, launched, theirs.1);
         let (within, tree, own) =
             cut::within_as_declared(declared.as_ref(), (&asked, nowhere), launching, named);
+        // Its holder reads the launcher anew as each start begins, and
+        // that launcher takes the words that cut a tree, or make a
+        // folder of its own, only where they name the program it
+        // declares itself: so the holder is told which word that is,
+        // to read it with the launcher ([`hold::launcher`]).
+        let made = (tree.as_ref(), own.is_some());
+        let follows = follows.map(|read| cut::of::told(read, declared.as_ref(), &within, made));
         // A sprout's folder was judged within its asker's tree, which the
         // asker writes, so the holder enters it only as it was judged.
         let exactly = self
