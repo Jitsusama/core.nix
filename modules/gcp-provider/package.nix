@@ -446,8 +446,9 @@ assert lib.assertMsg (longestDisk <= 63)
 # A clone is asked of the cloud's API alone, so a provider told to
 # clone with no token program would fill every data disk and say
 # nothing of why.
-assert lib.assertMsg (!dataClones || apiToken != null)
-  "gcp-provider's dataClones is set with no apiToken, the program a clone is asked of the cloud by";
+assert lib.assertMsg (
+  !dataClones || apiToken != null
+) "gcp-provider's dataClones is set with no apiToken, the program a clone is asked of the cloud by";
 assert lib.assertMsg (!dataClones || longestFilled <= 63)
   "gcp-provider's namePrefix and dataDisk would name a disk kept filled for clones in ${toString longestFilled} characters, past Compute Engine's 63";
 # The made machine keeps a maker only by a plain name, and lets in no key

@@ -619,10 +619,12 @@ onLinux {
   # attached by it, and fills as it always did where there is none
   # ready or the clone isn't had, asking the zone to keep one
   # (modules/gcp-provider/a-make-reads-the-cloud-by-its-api.sh).
-  a-make-reads-the-cloud-by-its-api = pkgs.runCommandLocal "a-make-reads-the-cloud-by-its-api" inputs ''
-    ${makes ./provider.sh}
-    touch $out
-  '';
+  a-make-reads-the-cloud-by-its-api =
+    pkgs.runCommandLocal "a-make-reads-the-cloud-by-its-api" inputs
+      ''
+        ${makes ./provider.sh}
+        touch $out
+      '';
 
   # Each stop, start and release is said to the node by `mycelium made`
   # once, the provider and its asker named, a release written down in

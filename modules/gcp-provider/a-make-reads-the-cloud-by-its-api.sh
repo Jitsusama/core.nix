@@ -59,8 +59,8 @@ filling=$3
 work=$(mktemp -d)
 export HOME=${work}/home XDG_STATE_HOME=${work}/state CLOUD=${work}/cloud ASKED=${work}/asked
 export LC_ALL=C
-# Every temporary file of the provider's and the stand-ins' goes under
-# the one folder, so the end can say the token was written in none.
+# The provider and the stand-ins keep their temporary files under the
+# work folder too, which the end searches for the token.
 export TMPDIR=${work}/tmp
 state=${XDG_STATE_HOME}/kept-apart/gcp-provider
 stops=${state}/stops
@@ -78,7 +78,8 @@ fail() {
   exit 1
 }
 
-# Forgets what was asked, and counts the lines `stops` holds.
+# Forgets what the token program, curl and gcloud were asked, and
+# counts the lines `stops` holds, for `wrote` to say those after.
 lines=0
 afresh() {
   : >"${ASKED}"
@@ -187,15 +188,12 @@ created_with() {
   [[ "${last}	" = *"	${words}	"* ]]
 }
 printf 'data-standin %s\n' "${snapshot_id}" >"${state}/data-snapshot"
+# What such a make asks first: the token, then in one curl the image,
+# the snapshot and each of the four zones' filled disks.
+reads="token auth$(printf '\ncurl GET%.0s' image snapshot a b c f)"
 afresh
 filled=$(made FILL_RUNS=1) || fail "it made no place with a data snapshot kept"
-[[ "$(kinds)" = "token auth
-curl GET
-curl GET
-curl GET
-curl GET
-curl GET
-curl GET
+[[ "$(kinds)" = "${reads}
 curl POST
 compute instances create
 curl GET
@@ -268,13 +266,7 @@ ready
 filled_id=$(jq -r .id "${CLOUD}-beside/filled/${zone}/${kept_filled}")
 afresh
 cloned=$(made) || fail "it made no place of a clone of the zone's filled disk"
-[[ "$(kinds)" = "token auth
-curl GET
-curl GET
-curl GET
-curl GET
-curl GET
-curl GET
+[[ "$(kinds)" = "${reads}
 curl POST
 curl POST
 compute instances create
