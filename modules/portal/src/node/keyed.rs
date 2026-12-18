@@ -231,7 +231,7 @@ impl Keyed {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixListener;
     use std::sync::mpsc;
@@ -242,7 +242,9 @@ mod tests {
     use super::*;
     use crate::wrote::Folder;
 
-    fn went(address: &str, machine: &str) -> Went {
+    /// The word that he typed into the cell `address`, whose
+    /// session runs on `machine`.
+    pub(crate) fn went(address: &str, machine: &str) -> Went {
         let (address, machine) = (address.to_owned(), machine.to_owned());
         Went { address, machine }
     }

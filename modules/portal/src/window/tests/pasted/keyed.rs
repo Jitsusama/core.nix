@@ -3,6 +3,7 @@
 use std::sync::mpsc::{self, Receiver};
 
 use super::*;
+use crate::node::keyed::tests::went;
 use crate::node::keyed::{Keyed, Went};
 
 /// Has the window hand the test what it would say to the node,
@@ -11,11 +12,6 @@ fn hears(opened: &mut Opened) -> Receiver<Went> {
     let (tell, told) = mpsc::channel();
     opened.window.clipboard.keyed = Keyed::to(tell);
     told
-}
-
-fn went(address: &str, machine: &str) -> Went {
-    let (address, machine) = (address.to_owned(), machine.to_owned());
-    Went { address, machine }
 }
 
 #[test]
