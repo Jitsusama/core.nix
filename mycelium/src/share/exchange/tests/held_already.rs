@@ -474,3 +474,89 @@ fn the_turn_of_a_text_held_by_then_goes_to_the_next_text_this_end_still_lacks() 
         "so a wait on osprey reads tern as holding every text"
     );
 }
+
+// Only the text the maker named is held as its copy: one this end
+// holds by its turn under another hash is asked for, as the maker's
+// is the text it would else never get.
+#[test]
+fn a_text_held_by_its_turn_under_another_hash_than_the_maker_named_is_still_asked() {
+    let (osprey, skiff, tern) = made_two(true);
+    let ((mut near, mut far), asked) = named_to_tern((&osprey, &skiff, &tern), &[]);
+    let names = texts();
+    let last = names.last().expect("a text");
+    skiff.write(last, "written again on skiff\n");
+    talk_beside(&mut beside(&skiff, &tern));
+    assert_eq!(
+        tern.read(last).as_deref(),
+        Some("written again on skiff\n"),
+        "the control: skiff brought the text it wrote again, which osprey never named"
+    );
+
+    let key = format!("record/{last}");
+    let said = heard_each(heard_each(asked, &mut near), &mut far);
+    let at_once = asks_for(&said, &key);
+    let back = heard_each(said, &mut near);
+    let later = asks_for(&heard_each(back, &mut far), &key);
+    assert!(
+        at_once || later,
+        "tern asks osprey for the text it holds under another hash than osprey named"
+    );
+}
+
+// The turn is skipped for the machine that made this one alone: a
+// worker beside is asked each file in its turn as before, and told
+// of none that it is held.
+#[test]
+fn a_text_the_maker_brings_before_its_turn_on_the_link_beside_is_asked_of_the_worker_beside() {
+    let (osprey, skiff, tern) = made_two(true);
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    for name in texts() {
+        skiff.write(&name, "written on skiff\n");
+    }
+    told_by(&osprey, &skiff);
+    let asked = asked_at_a_look(&mut ends.0, &mut ends.1);
+    let queued = ends.1.to_want.get(QUEST).map_or(0, BTreeSet::len);
+    assert_eq!(
+        (asks_in(&asked), queued),
+        (ASKED_AT_ONCE, TEXTS - ASKED_AT_ONCE),
+        "the control: tern asks skiff for a round of the texts, and the rest wait their turn"
+    );
+    told_by(&osprey, &tern);
+    let keys = text_keys();
+    assert_eq!(
+        named_by(&tern, &keys),
+        named_by(&osprey, &keys),
+        "the control: osprey brought every text first"
+    );
+
+    let sent = heard_each(asked, &mut ends.0);
+    let said = heard_each(sent, &mut ends.1);
+    assert_eq!(
+        (asks_in(&said), said.len()),
+        (ASKED_AT_ONCE, ASKED_AT_ONCE),
+        "tern answers skiff's bodies with an ask for each text whose turn comes, and \
+         with no word that it holds one"
+    );
+}
+
+/// How many of `says` are a word of holding that names no file.
+fn empty_words_in(says: &[Say]) -> usize {
+    let empty = |say: &&Say| matches!(say, Say::Holds { files, .. } if files.is_empty());
+    says.iter().filter(empty).count()
+}
+
+// A turn that passes over no file says nothing of holding: the
+// asks alone go with what the bodies that freed it are answered.
+#[test]
+fn a_turn_that_passes_over_no_text_says_no_word_of_holding_that_names_no_file() {
+    let (osprey, skiff, tern) = made_two(true);
+    let ((mut near, mut far), asked) = named_to_tern((&osprey, &skiff, &tern), &[]);
+    let sent = heard_each(asked, &mut near);
+    let said = heard_each(sent, &mut far);
+    assert_eq!(
+        (asks_in(&said), empty_words_in(&said)),
+        (ASKED_AT_ONCE, 0),
+        "tern asks for a text more as each body comes, and says no word that names no file"
+    );
+}
