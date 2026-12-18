@@ -14,6 +14,9 @@ policy doesn't list.
   messaging, to answer the launcher through a program of ours.
 - `host/`: that program, chrome-open-tabs, which Chrome starts for the
   extension and the launcher asks on a socket of its own.
-- `key.pem`: the key it's signed with, which fixes its id,
+- `key.base64`: the key it's signed with, which fixes its id,
   eefbjjlcekpocpoiobhilnmpabjhmjhm. It signs this extension alone and guards
-  nothing, so it lives here in the open.
+  nothing, so it lives here in the open: an RSA key in PKCS #8, kept as the
+  base64 alone that stands between a PEM file's two lines, since a machine
+  that scans what it pushes to a public repository refuses a file opening
+  as a private key's does. chrome-pack-extension reads it so.

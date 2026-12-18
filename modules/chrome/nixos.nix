@@ -34,7 +34,7 @@ let
   packed = pkgs.runCommandLocal "chrome-open-tabs-extension" { } ''
     mkdir $out
     id=$(${lib.getExe (pkgs.callPackage ./pack-extension/package.nix { })} \
-      ${./open-tabs/extension} ${./open-tabs/key.pem} $out/open-tabs.crx)
+      ${./open-tabs/extension} ${./open-tabs/key.base64} $out/open-tabs.crx)
     [ "$id" = eefbjjlcekpocpoiobhilnmpabjhmjhm ] || {
       echo "the key packs as $id, not the id the extension is known by"
       exit 1

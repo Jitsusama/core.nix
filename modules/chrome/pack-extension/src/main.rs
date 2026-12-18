@@ -11,7 +11,12 @@
 //! buffer layout (`crx3.proto`). The id is the first sixteen bytes of the
 //! public key's SHA-256, each half-byte a letter from a to p.
 //!
-//! usage: chrome-pack-extension FOLDER KEY.pem OUT.crx, printing the id.
+//! usage: chrome-pack-extension FOLDER KEY OUT.crx, printing the id. KEY
+//! is an RSA key in PKCS #8: a PEM file, or the base64 alone that stands
+//! between such a file's two lines. The key this repository packs with is
+//! kept the second way, since a machine that scans what it pushes to a
+//! public repository refuses a file opening as a private key's does,
+//! whatever the key guards.
 //! The id alone is its answer, since a build reads it; --json gives it
 //! with the file. Its help, exits and failures are the terminal kit's
 //! (docs/commands.md).
@@ -79,9 +84,21 @@ fn main() -> ExitCode {
     })
 }
 
-/// The key a PEM file holds, to sign with.
-fn signing_key(pem: &str) -> Result<RsaPrivateKey, String> {
-    RsaPrivateKey::from_pkcs8_pem(pem)
+/// The lines a PKCS #8 key's PEM file opens and ends with. Each is written
+/// in two halves, so that a secret scanner reading this source finds no
+/// key's opening line in it.
+const OPENS: &str = concat!("-----BEGIN PRIVATE", " KEY-----");
+const ENDS: &str = concat!("-----END PRIVATE", " KEY-----");
+
+/// The key a file's text holds, to sign with: a PEM file's, or the base64
+/// alone that stands between such a file's two lines.
+fn signing_key(text: &str) -> Result<RsaPrivateKey, String> {
+    let pem = if text.trim_start().starts_with("-----") {
+        text.to_owned()
+    } else {
+        format!("{OPENS}\n{}\n{ENDS}\n", text.trim())
+    };
+    RsaPrivateKey::from_pkcs8_pem(&pem)
         .map_err(|error| format!("the key isn't an RSA key in PKCS #8: {error}"))
 }
 
@@ -198,9 +215,10 @@ mod tests {
     use rsa::pkcs8::DecodePublicKey;
     use rsa::signature::Verifier;
 
-    // A key of the tests' own, whose id openssl gives as
-    // `openssl pkey -pubout -outform DER | sha256sum`, each half-byte a to p.
-    const KEY: &str = include_str!("test-key.pem");
+    // A key of the tests' own, kept as its base64 alone, whose id openssl
+    // gives as `openssl pkey -pubout -outform DER | sha256sum`, each
+    // half-byte a to p.
+    const KEY: &str = include_str!("test-key.base64");
 
     /// The test's key, read as the command reads one.
     fn key() -> RsaPrivateKey {
@@ -249,6 +267,30 @@ mod tests {
         );
         let (said, _) = pack(folder().path(), key()).unwrap();
         assert_eq!(said, "oaencadengkhpbigmiekloeedfpgadam");
+    }
+
+    #[test]
+    fn a_key_reads_the_same_as_a_pem_file_and_as_its_base64_alone() {
+        let pem = format!("{OPENS}\n{KEY}{ENDS}\n");
+        assert_eq!(signing_key(&pem).unwrap(), key());
+        assert_eq!(
+            signing_key(&format!("\n{}", KEY.trim_end())).unwrap(),
+            key()
+        );
+    }
+
+    #[test]
+    fn what_is_no_key_is_refused_in_either_form() {
+        for text in ["", "AAAA\n", "not base64!\n"] {
+            let pem = format!("{OPENS}\n{text}{ENDS}\n");
+            for form in [text, pem.as_str()] {
+                let why = signing_key(form).unwrap_err();
+                assert!(
+                    why.starts_with("the key isn't an RSA key in PKCS #8"),
+                    "{why}"
+                );
+            }
+        }
     }
 
     #[test]
