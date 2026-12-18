@@ -850,6 +850,7 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
         "ended_with_lines_left": {
             "no_owner": {"items": 1, "quests": 1},
             "settled": {"items": 2, "quests": 1},
+            "put_at_seal": {"items": 0, "quests": 0},
         },
         "marked_open_with_nobody_and_nothing_left": 1,
         "sessions": 3,
