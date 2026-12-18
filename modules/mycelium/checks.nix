@@ -8335,23 +8335,27 @@ onLinux {
 
   # The nodes' state folder moves into a subvolume of its own only while
   # nothing writes in it, so its move is told every service that does
-  # (state-writers.nix): ordered before each, so one a timer fires waits
+  # (state-subvolume/writers.nix): ordered before each, so one a timer fires waits
   # behind it, and given each to look for running. On 18 December a
   # machine's had never moved, since the readers' rounds, which it
   # wasn't told, rewrote a record in the folder every few seconds. The
+  # nodes, the balance and the health's count are told, and the hour's
+  # runs that keep a record there where the machine declares them. The
   # readers are told to it by being declared, whichever reads, with the
   # unit that says each off; so is each daemon that says a receptor,
-  # from its own module, where the machine gives it mycelium to say it
-  # with. A timer or a path unit is never told: it writes nothing, and
+  # from its own module, where the machine gives it mycelium to say or
+  # to sense with. A timer or a path unit is never told: it writes nothing, and
   # after the move it would close a cycle (readers/ordered.sh runs that
   # order through systemd's verify, in the runs reader's check).
   mycelium-state-move-is-told-every-writer =
     let
       # An account with a desktop whose daemons are each given mycelium
-      # to say a receptor with, beside a reader of its runs, and the same
-      # account declaring nothing for Slack's or GitHub's to say.
+      # to say a receptor with, beside a reader of its runs; the same
+      # account with Slack's given it only to sense with; the same
+      # declaring nothing for Slack's or GitHub's to say; and one with
+      # the desktop's daemons in no realm, so given no mycelium at all.
       desk =
-        said:
+        mycelium: said:
         account (bareNixos [
           self.nixosModules.workstation
           self.nixosModules.graphical
@@ -8359,20 +8363,23 @@ onLinux {
             home-manager.users.someone = {
               imports = [ self.homeModules.slack ];
               jitsusama = said // {
-                mycelium = both // {
-                  senses.open = [ "runs/hand" ];
-                  readers.runs.roads.hand = "/var/lib/kept-runs/ended";
-                };
+                inherit mycelium;
               };
             };
           }
         ]);
-      saying = desk {
+      reading = both // {
+        senses.open = [ "runs/hand" ];
+        readers.runs.roads.hand = "/var/lib/kept-runs/ended";
+      };
+      saying = desk reading {
         slack.receptorHosts = [ "git.example" ];
         slack.receptorOwners.home = [ "someone" ];
         repos.receptorLogin = "someone";
       };
-      silent = desk { };
+      sensing = desk reading { slack.senseWorkspace = "work"; };
+      silent = desk reading { };
+      adrift = desk { } { };
       move = home: home.systemd.user.services.own-subvolume-local-state-mycelium;
       waits = home: home.systemd.user.services.own-subvolume-local-state-mycelium-after-quit;
       before = home: (move home).Unit.Before;
@@ -8393,11 +8400,16 @@ onLinux {
         "repos-refresh.service"
       ];
       held = {
-        "the nodes and the balance aren't told to the move" = lib.all (told bothOn) [
+        "a node, the balance or the health's count isn't told to the move" = lib.all (told bothOn) [
           "mycelium.service"
           "mycelium-other.service"
           "mycelium-balance.service"
+          "mycelium-vita.service"
         ];
+        "an hour's run that keeps a record there isn't told where it's declared, or is where it isn't" =
+          told telling "tells-unneeded-machines.service"
+          && told asking "tells-unlisted-machines.service"
+          && !lib.any (lib.hasPrefix "tells-") (before bothOn);
         "one with no reader is told one" = readers bothOn == [ ];
         "a reader declared isn't told with the unit that says it off, or more is" =
           lib.all (told runsReading) [
@@ -8416,13 +8428,19 @@ onLinux {
               saying
             ];
         "a daemon given mycelium to say a receptor with isn't told" = lib.all (told saying) daemons;
+        "Slack's daemon given mycelium only to sense with isn't told" =
+          told sensing "slack-unreads.service";
         "a daemon given none is told" =
           !lib.any (unit: lib.elem unit (before silent)) [
             "slack-unreads.service"
             "repos-refresh.service"
           ];
         "an account in no realm moves the folder" =
-          !(apart.systemd.user.services ? own-subvolume-local-state-mycelium);
+          lib.all (home: !(home.systemd.user.services ? own-subvolume-local-state-mycelium))
+            [
+              apart
+              adrift
+            ];
         "a Mac is told a writer" = !((mac both).jitsusama.subvolumes.folders ? ".local/state/mycelium");
       };
       wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);

@@ -113,7 +113,7 @@ in
     # Told mycelium, the daemon says the mail's receptor and the
     # calendar's each minute by running it, which writes their records in
     # the nodes' state folder, so that folder's move is told of it.
-    (import ../mycelium/state-writers.nix {
+    (import ../mycelium/state-subvolume/writers.nix {
       when = realm != null;
       writers = [ "google.service" ];
     })

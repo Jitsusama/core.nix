@@ -11,7 +11,7 @@
 # read in the same order and, ordered after the stand, must be found in
 # a cycle as the timer is. Such a reader may give, last, the unit that
 # moves the nodes' state folder into a subvolume of its own, which is
-# ordered before the stand and the rounds (../state-subvolume.nix): it
+# ordered before the stand and the rounds (../state-subvolume): it
 # is read beside them in the same order, and, ordered before the timer
 # or the path unit as well, must be found in a cycle, which is why its
 # move is told neither.
@@ -95,9 +95,10 @@ cycles timer
 [[ -z $moved ]] || cycles path
 if [[ -n $move ]]; then
   # Each unit it comes before is a line of its own, as an account's units are written.
+  comes=$(grep '^Before=' "$move" || true)
   for unit in "$reader.service" "$reader-stands.service"; do
-    grep -qx "Before=$unit" "$move" ||
-      fail "the move isn't ordered before $unit: $(grep '^Before=' "$move" | tr '\n' ' ')"
+    grep -qx "Before=$unit" <<<"$comes" ||
+      fail "the move isn't ordered before $unit: ${comes//$'\n'/ }"
   done
   held timer
   held path

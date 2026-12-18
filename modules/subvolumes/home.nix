@@ -133,9 +133,11 @@ in
               finds it. While one goes on running, as at a switch, the
               folder stays where it is, and the move says every one that
               does; one only starting, stopping or mid-run is waited for,
-              half a minute at most; and one standing with no process, as
-              a unit kept active once its command has exited, doesn't
-              count. Name the service, never its timer or path unit,
+              half a minute at most; and one with no process, as a unit
+              kept active once its command has exited or one that ended
+              and waits to be started again, doesn't count. Where the
+              account's manager doesn't say how they stand, the folder
+              stays. Name the service, never its timer or path unit,
               which write nothing and can't be ordered after the move. A
               writer the session waits on makes the session wait too.
             '';

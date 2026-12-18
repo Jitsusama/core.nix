@@ -103,7 +103,7 @@ in
   # folder's move is told of the refresh: the service, which its timer
   # starts, never the timer.
   imports = [
-    (import ../mycelium/state-writers.nix {
+    (import ../mycelium/state-subvolume/writers.nix {
       when = receptor != [ ];
       writers = [ "repos-refresh.service" ];
     })

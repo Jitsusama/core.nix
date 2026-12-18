@@ -15,7 +15,8 @@
 # unit is ordered after the move, so a start of it waits while the move
 # runs, and the move goes only while none of them runs. One that is only
 # passing through as the move starts, a round a timer fired or a unit
-# stopping, is waited for, half a minute at most. One exchange
+# stopping, is waited for, half a minute at most, and where the
+# account's manager doesn't say how they stand, one may be running. One exchange
 # swaps the subvolume into the folder's place, so its path always names the
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
@@ -25,6 +26,11 @@
 # runs as the account's manager starts, where removing a folder of many
 # small files whole holds up a login or a switch (home.nix says what one
 # cost).
+#
+# Long because the move, its waiter and the kept folders' removal are one
+# program home.nix packages from this one file, which its checks run as
+# it is, and each reads folders, holders, writers and counts by the same
+# functions.
 #
 # A folder left because a process held it is moved once that process
 # quits: the run starts its folder's waiter, named with --waiter, which
@@ -187,39 +193,66 @@ holding() {
 }
 
 # The writers named that go on running, and those only passing through,
-# as the last look found them.
+# as the last look found them, and whether that look was answered.
 going=()
 passing=()
+unsaid=''
+
+# Whether a process is left in the group `$1`, a unit's own or one under
+# it, by the kernel's word for the group and all beneath. A group that's
+# gone holds none; one whose word can't be read may hold one.
+populated() {
+  local events=/sys/fs/cgroup$1/cgroup.events key value
+  [ -n "$1" ] && [ -e "$events" ] || return 1
+  while read -r key value; do
+    if [ "$key" = populated ] && [ "$value" = 0 ]; then
+      return 1
+    fi
+  done < "$events"
+  return 0
+} 2> /dev/null
 
 # Sorts one writer by how systemd says it stands. One with a process may
 # write for as long as it runs. One starting, stopping or mid-run, as a
 # round a timer fired is, ends by itself or comes to run. One that stands
 # with no process, as a unit kept active once its one command has exited,
 # can't write until it's stopped, which is a change this sees; a process
-# left in its group is one all the same.
+# left in its group is one all the same. One that ended and waits to be
+# started again has none either, and that start waits behind the move.
 sorted() {
   local unit=$1 active=$2 sub=$3 group=$4
   case $active in
-  activating | deactivating | reloading | refreshing) passing+=("$unit") ;;
+  activating)
+    case $sub in
+    auto-restart | auto-restart-queued) ;;
+    *) passing+=("$unit") ;;
+    esac
+    ;;
+  deactivating | reloading | refreshing) passing+=("$unit") ;;
   active)
-    if [ "$sub" != exited ]; then
-      going+=("$unit")
-    elif [ -n "$group" ] && read -r _ < "/sys/fs/cgroup$group/cgroup.procs"; then
+    if [ "$sub" != exited ] || populated "$group"; then
       going+=("$unit")
     fi
     ;;
   *) ;;
   esac
-} 2> /dev/null
+}
 
 # Looks at every writer named, in one call, since a fork for each of a
 # folder's twenty took seconds under agents' load. systemd answers a unit
-# at a time, a blank line between two.
+# at a time, a blank line between two. A look it doesn't answer says
+# nothing of them, which is a doubt and not a writer stopped.
 look() {
-  local line unit='' active='' sub='' group=''
+  local line said unit='' active='' sub='' group=''
   going=()
   passing=()
+  unsaid=''
   [ "${#writers[@]}" -gt 0 ] || return 0
+  if ! said=$(systemctl --user show -p Id -p ActiveState -p SubState -p ControlGroup \
+    -- "${writers[@]}" 2> /dev/null) || [ -z "$said" ]; then
+    unsaid=yes
+    return 0
+  fi
   while IFS= read -r line; do
     case $line in
     Id=*) unit=${line#Id=} ;;
@@ -232,11 +265,7 @@ look() {
       ;;
     *) ;;
     esac
-  done < <(
-    systemctl --user show -p Id -p ActiveState -p SubState -p ControlGroup \
-      -- "${writers[@]}" 2> /dev/null
-    echo
-  )
+  done <<< "$said"$'\n'
 }
 
 # Says the writers the last look found going on, every one of them, so
@@ -246,6 +275,10 @@ look() {
 found() {
   local -a all=("${going[@]}")
   local count rest
+  if [ -n "$unsaid" ]; then
+    echo "a writer may be running, as the account's manager doesn't say how they stand"
+    return 0
+  fi
   [ "${#all[@]}" -gt 0 ] || all=("${passing[@]}")
   count=${#all[@]}
   case $count in
@@ -272,14 +305,17 @@ running() {
 # have had half a minute to end, or nothing when none does. A round a
 # timer fired a moment before the move ends in seconds, and every start
 # after it waits behind the move, so the wait ends at the first look that
-# finds them all stopped; one that goes on running is never waited for.
+# finds them all stopped; one that goes on running is never waited for,
+# nor is a look that wasn't answered.
 settled() {
-  local ends=$((SECONDS + 30))
-  while :; do
+  local looks
+  for ((looks = 0; looks < 30; looks++)); do
     look
-    if [ "${#going[@]}" -gt 0 ] || [ "${#passing[@]}" -eq 0 ] || [ "$SECONDS" -ge "$ends" ]; then
+    if [ -n "$unsaid" ] || [ "${#going[@]}" -gt 0 ] || [ "${#passing[@]}" -eq 0 ]; then
       break
     fi
+    # systemd has no wait for whichever of several units ends first, and
+    # a look each second is one call, against a round of a second or two.
     sleep 1
   done
   found
@@ -776,7 +812,7 @@ after_quit() {
       echo "$folder is a subvolume of its own already, so there's nothing to wait for"
       return 0
     fi
-    why=$(running)
+    why=$(settled)
     if [ -n "$why" ]; then
       echo "$why, so this waits for it to stop"
       waited=yes

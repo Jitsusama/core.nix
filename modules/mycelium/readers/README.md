@@ -71,7 +71,7 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `ordered.sh`  | the check that systemd starts a reader's stand, rounds,    |
 |               | timer and path unit at login in an order it keeps, with    |
 |               | no cycle; given the unit that moves the state folder       |
-|               | (`../state-subvolume.nix`), that the move is ordered       |
+|               | (`../state-subvolume`), that the move is ordered           |
 |               | before the rounds and the stand, and that ordering it      |
 |               | before the timer or the path unit would close a cycle      |
 

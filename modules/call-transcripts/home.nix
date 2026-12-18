@@ -151,7 +151,7 @@ in
     # Told mycelium, the daemon says the calls' receptor each minute by
     # running it, which writes the receptor's record in the nodes' state
     # folder, so that folder's move is told of it.
-    (import ../mycelium/state-writers.nix {
+    (import ../mycelium/state-subvolume/writers.nix {
       when = realm != null;
       writers = [ "call-transcripts.service" ];
     })

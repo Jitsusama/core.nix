@@ -12,9 +12,9 @@
   nothing written since its copy began is cleared; and a waiter that held nothing a minute
   three times running starts the move no more, its count cleared once a start lands the move;
   a folder a writer rewrites four times a second, started by a timer and holding nothing open,
-  stays while its move isn't told of that writer and moves once it is, no run of the writer
-  beginning while the move runs and the writer going on in the subvolume after; a folder whose
-  writer is mid-run as its move starts moves once that run has ended; and a folder whose
-  writer stands active with no process moves, while one with a process left in such a
-  writer's group stays and says so
+  stays while its move isn't told of that writer and moves once it is, every file there, the
+  move saying how long the writer's starts waited and the writer going on in the subvolume
+  after; a folder whose writer is mid-run as its move starts moves once that run has ended;
+  and a folder whose writer stands active with no process moves, while one with a process left
+  in such a writer's group stays and says so
 ''

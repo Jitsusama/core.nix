@@ -47,14 +47,15 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         unticked = { };
         passed.before = [ "passer.service" ];
         stood.before = [ "stander.service" ];
-        lingered.before = [ "lingerer.service" ];
+        strayed.before = [ "strayer.service" ];
       };
       # Stands in for a reader's rounds, which say how the reader stands by
       # writing a record in the node's state through a name beside it, and
       # hold nothing open between two: a timer starts it four times a
       # second, in a folder whose move names it and in one whose move
-      # doesn't (subvolumes-ticker.sh). The test starts the timer. systemd refuses a unit's sixth start in
-      # ten seconds, so the count is lifted, as a reader's is.
+      # doesn't (subvolumes-ticker.sh). The test starts the timer. systemd
+      # refuses a unit's sixth start in ten seconds, so the count is
+      # lifted, as a reader's is.
       systemd.user.timers.ticker.Timer = {
         OnActiveSec = "250ms";
         OnUnitInactiveSec = "250ms";
@@ -83,10 +84,10 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       };
       # The same, but its command left a process behind in the unit's
       # group, which may write for as long as it lives.
-      systemd.user.services.lingerer.Service = {
+      systemd.user.services.strayer.Service = {
         Type = "oneshot";
         RemainAfterExit = true;
-        ExecStart = pkgs.writeShellScript "lingerer" ''
+        ExecStart = pkgs.writeShellScript "strayer" ''
           ${pkgs.coreutils}/bin/sleep infinity &
         '';
       };

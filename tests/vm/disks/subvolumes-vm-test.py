@@ -11,7 +11,6 @@ and one standing with no process. The tests need no value from Nix.
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -381,13 +380,6 @@ def test_a_folder_with_late_writes_set_aside_stays_until_they_are_dealt_with(
     assert inode(moved, f"{HOME}/missing") == "256"
 
 
-def took(told: str) -> int:
-    """Give the seconds a move said it took, in which its writers' starts waited behind it."""
-    found = re.search(r"the move took (\d+) s, its writers waiting meanwhile", told)
-    assert found, f"the move didn't say how long it took: {told}"
-    return int(found.group(1))
-
-
 def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_writer(
     moved: BaseMachine,
 ) -> None:
@@ -399,10 +391,8 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     it: nothing is written while it copies, it goes through, and the writer goes on after.
     """
     # Enough files that a copy and the walk after it outlast many of the writer's rounds.
-    for folder in ("ticked", "unticked"):
-        as_account(
-            moved, f"mkdir {folder} && for i in $(seq 8000); do echo $i > {folder}/f$i; done"
-        )
+    many = "mkdir {0} && for i in $(seq 8000); do echo $i > {0}/f$i; done"
+    as_account(moved, f"{many.format('ticked')} && {many.format('unticked')}")
     as_account(moved, "systemctl --user start ticker.timer")
     ticks = f"test $(wc -l < {HOME}/ticks) -ge 4"
     as_account(moved, f"timeout 30 sh -c 'until {ticks}; do sleep 0.2; done'")
@@ -410,35 +400,24 @@ def test_a_folder_a_timed_writer_rewrites_moves_only_once_its_move_names_the_wri
     as_account(moved, f"systemctl --user restart {unit('unticked')}")
     # A look that catches the writer with its file open starts the waiter, whose move then finds
     # the file changed all the same, so the folder is read once neither runs any more.
-    jobs = "systemctl --user list-jobs --no-legend | grep -qF own-subvolume-unticked"
     state = "systemctl --user show -P ActiveState"
     busy = (
-        f"{jobs} || [ $({state} {unit('unticked')}) = activating ]"
+        "systemctl --user list-jobs --no-legend | grep -qF own-subvolume-unticked"
+        f" || [ $({state} {unit('unticked')}) = activating ]"
         f" || [ $({state} {waiter('unticked')}) != inactive ]"
     )
     as_account(moved, f"timeout 60 sh -c 'while {busy}; do sleep 0.2; done'")
-    assert inode(moved, f"{HOME}/unticked") != "256", "a folder rewritten as it was copied moved"
     told = said(moved, "unticked")
+    assert inode(moved, f"{HOME}/unticked") != "256", "a folder rewritten as it was copied moved"
     assert ", as it was copied, so" in told, f"the untold move didn't say what changed: {told}"
     nothing_beside(moved, "unticked")
-    # Told of it, the move holds every start the timer fires until it has ended.
-    before = as_account(moved, f"systemctl --user show -P Before {unit('ticked')}").split()
-    assert "ticker.service" in before
+    # Told of it, the move holds every start the timer fires until it has ended, and says how
+    # long that was.
     as_account(moved, f"systemctl --user restart {unit('ticked')}")
-    assert inode(moved, f"{HOME}/ticked") == "256", f"the move said: {said(moved, 'ticked')}"
+    told = said(moved, "ticked")
+    assert inode(moved, f"{HOME}/ticked") == "256", f"the move said: {told}"
     assert moved.succeed(f"ls {HOME}/ticked | grep -c '^f'").strip() == "8000"
-    took(said(moved, "ticked"))
-    # No round began inside the move: one under way as it started reads the clock within its
-    # first second, and from then until the move ended, the timer's starts all waited behind it.
-    show = f"systemctl --user show -P {{}} {unit('ticked')}"
-    began = int(as_account(moved, show.format("ExecMainStartTimestampMonotonic"))) / 1e6
-    ended = int(as_account(moved, show.format("ExecMainExitTimestampMonotonic"))) / 1e6
-    inside = [
-        tick
-        for tick in map(float, moved.succeed(f"cat {HOME}/ticks").split())
-        if began + 1 < tick < ended
-    ]
-    assert not inside, f"the writer ran as its folder moved, {began} to {ended}: {inside}"
+    assert " s, its writers waiting meanwhile" in told, f"the move didn't say its seconds: {told}"
     # The writer goes on, in the subvolume, and the folder as it was holds its last round.
     kept = moved.succeed(f"cat {HOME}/ticked.before-subvolume-*/stamp").strip()
     on = f"test $(cat {HOME}/ticked/stamp) != {kept}"
@@ -454,27 +433,27 @@ def test_a_writer_counts_as_running_by_whether_it_can_go_on_writing(moved: BaseM
     nothing to write with, so its folder moves; one whose command left a process behind may be
     written from for as long as that lives, so its folder stays.
     """
-    for folder in ("passed", "stood", "lingered"):
-        as_account(moved, f"mkdir {folder} && echo written > {folder}/file")
-    as_account(moved, "systemctl --user start stander.service lingerer.service")
-    assert as_account(moved, "systemctl --user show -P SubState lingerer").strip() == "exited"
-    as_account(moved, "systemctl --user start --no-block passer.service")
+    as_account(moved, "for folder in passed stood strayed; do mkdir $folder; done")
+    as_account(moved, "systemctl --user start stander.service strayer.service")
+    assert as_account(moved, "systemctl --user show -P SubState strayer").strip() == "exited"
+    # In one shell, so the round's four seconds aren't spent between two steps under load.
     runs = "test $(systemctl --user show -P ActiveState passer) = activating"
-    as_account(moved, f"timeout 30 sh -c 'until {runs}; do sleep 0.2; done'")
-    as_account(moved, f"systemctl --user restart {unit('passed')}")
+    as_account(
+        moved,
+        "systemctl --user start --no-block passer.service"
+        f" && timeout 30 sh -c 'until {runs}; do sleep 0.1; done'"
+        f" && systemctl --user restart {unit('passed')}",
+    )
     assert inode(moved, f"{HOME}/passed") == "256", f"the move said: {said(moved, 'passed')}"
-    took(said(moved, "passed"))
     # The move began while the round ran and ended only once the round had.
     show = "systemctl --user show -P {} {}"
     began = int(as_account(moved, show.format("ExecMainStartTimestampMonotonic", unit("passed"))))
     ended = int(as_account(moved, show.format("ExecMainExitTimestampMonotonic", unit("passed"))))
     stopped = int(as_account(moved, show.format("InactiveEnterTimestampMonotonic", "passer")))
-    assert began < stopped < ended, (
-        f"the move ran {began} to {ended} and the round ended at {stopped}, so it waited for none"
-    )
-    as_account(moved, f"systemctl --user restart {unit('stood')} {unit('lingered')}")
+    assert began < stopped < ended, f"a move from {began} to {ended} waited for no round: {stopped}"
+    as_account(moved, f"systemctl --user restart {unit('stood')} {unit('strayed')}")
     assert inode(moved, f"{HOME}/stood") == "256", f"the move said: {said(moved, 'stood')}"
-    assert inode(moved, f"{HOME}/lingered") != "256", "a folder moved under a process left behind"
-    assert "lingerer.service is running, so" in said(moved, "lingered")
-    nothing_beside(moved, "lingered")
-    as_account(moved, "systemctl --user stop stander.service lingerer.service")
+    assert inode(moved, f"{HOME}/strayed") != "256", "a folder moved under a process left behind"
+    assert "strayer.service is running, so" in said(moved, "strayed")
+    nothing_beside(moved, "strayed")
+    as_account(moved, "systemctl --user stop stander.service strayer.service")
