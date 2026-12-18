@@ -35,7 +35,7 @@ fn opens_as_its_record(opened: &Opened, address: &str) -> Told {
 /// A window on the gate, the mirror its second buffer and shown,
 /// opened as its own record, with what the window sends to be said
 /// kept to read.
-fn on_its_record() -> (Opened, mpsc::Receiver<Say>) {
+pub(super) fn on_its_record() -> (Opened, mpsc::Receiver<Say>) {
     let mut opened = recorded_by("echo the gate; sleep 30", RECORD);
     let (says, said) = mpsc::channel();
     opened.window.beheld.says = Some(says);
