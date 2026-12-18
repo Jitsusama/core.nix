@@ -131,6 +131,34 @@ in
       touch $out
     '';
 
+  # An answer of his that the agents daemon kept and gave to the same ask once
+  # its session raised it again is said by the daemon's record of it alone (kind
+  # `answer-passed`, with no `row`): which records are one and in what order,
+  # and what its row and drawer say, as modules/quickshell/tests/answers-passed.qml
+  # holds launcher/AnswersPassed.js to in Qt's own engine, and reads from Agents'
+  # own source, copied beside it, that a paced watch of its own names the kind
+  # and nothing asks the daemon to clear one. Its row in History, counted there
+  # alone and unrung, is held by the-launcher-shows-the-moment-in-now.
+  a-kept-answer-that-was-used-is-a-row-of-its-own =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
+    pkgs.runCommandLocal "a-kept-answer-that-was-used-is-a-row-of-its-own" { } ''
+      cp ${../tests/answers-passed.qml} answers-passed.qml
+      cp ${../launcher/AnswersPassed.js} AnswersPassed.js
+      cp ${../launcher/AnswersUngiven.js} AnswersUngiven.js
+      cp ${../launcher/Agents.qml} agents-view.txt
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml answers-passed.qml
+      touch $out
+    '';
+
   # For You weighs what needs Joel, heaviest first and ties as they came,
   # bands what needs him now apart from To Look At and To Try, the
   # heaviest first and ties the oldest first in each, says each row's
@@ -313,6 +341,19 @@ in
         echo "the shell's log said his own words of an answer that reached nobody"
         exit 1
       fi
+      # How many of his answers the agents daemon kept and used History holds,
+      # and of how many the act may have run twice, said as either moves: three
+      # as the case's records come, one of them given twice, then none as they go.
+      for wanted in \
+        "launcher: the person's answers the agents daemon kept and used, held as History's rows: 3; of them, acts that may have run twice: 1" \
+        "launcher: the person's answers the agents daemon kept and used, held as History's rows: 0; of them, acts that may have run twice: 0"; do
+        if ! grep -a -F -- "$wanted" said.log; then
+          echo "the journal didn't say: $wanted"
+          echo "what the launcher said of them:"
+          grep -a 'kept and used' said.log || true
+          exit 1
+        fi
+      done
       # Each keeping of his words refused where their session isn't heard is one
       # line, which the hour counts as refusals: the cases keep three for one
       # session, two of them as one. And none says a word of what he typed.
