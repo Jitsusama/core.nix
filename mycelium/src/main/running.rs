@@ -1,4 +1,5 @@
-//! `mycelium run`: what it takes, a run asked at a commit, which
+//! `mycelium run`: what it takes, which socket a run is asked of or
+//! whether it runs here (`run_there`), a run asked at a commit, which
 //! the one machine it names lays before it runs the command there
 //! (`mycelium::run::at_commit`), a run fed its asker's input, and a
 //! stranger's run, asked only where a machine says the words one
@@ -17,7 +18,7 @@ use mycelium::run::{at_commit, stranger};
 use mycelium::wire::{Request, Response, Run};
 
 use super::asking::Asked;
-use super::{asked_once, read_reply, run_below, run_once, taken};
+use super::{asked_once, here, read_reply, run_below, run_once, said_within_home, taken};
 
 #[derive(clap::Args)]
 pub(super) struct Running {
@@ -190,6 +191,62 @@ pub(super) fn run_at_commit(
         tell!("mycelium: {}", at_commit::refused(taken::run_refused(said)));
     };
     let code = run_where_taken(run.work.clone(), |_| run_once(socket, &run), says)?;
+    Ok(ExitCode::from(code))
+}
+
+/// Asks the node to run `command` where placement says `work` should go,
+/// writing what it writes as it comes, and ends as it ended, or as
+/// [`run_where_taken`] says where a machine turned it away. A worker machine's
+/// session can't open the node's own socket, so a run that is a
+/// session's ([`sessions_machine`]) asks the worker socket its node told it
+/// for the realm it is held in, `below` ([`run_below`]); any other asks
+/// `socket`, a refusal there said as [`taken::run_refused`] reads it.
+/// A session's run that names the machine that socket says this is,
+/// and is a command a child gives whole ([`here::a_childs`]), is run
+/// here as this command's own child and asked of no node
+/// ([`here::run_here`]).
+pub(super) fn run_there(
+    socket: &Path,
+    below: Option<&Path>,
+    asked: Running,
+) -> io::Result<ExitCode> {
+    if let Some(why) = unasked_a_strangers(socket, below, &asked)? {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(DIDNT_RUN));
+    }
+    let stranger = asked.stranger;
+    if let Some(at) = asked.commit.clone() {
+        return run_at_commit(socket, below, asked, &at);
+    }
+    if let Some(worker) = below
+        && let Some(machine) = sessions_machine(&asked)
+    {
+        if asked.input {
+            tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+        if here::a_childs(&asked) && here::machine_below(worker).as_deref() == Some(&*machine) {
+            return here::run_here(asked.command);
+        }
+        let ask = self::below(&machine, &asked);
+        return run_below(worker, &ask, ("mycelium", "took a run"));
+    }
+    let folder = said_within_home(asked.folder)?;
+    let command = asked.command;
+    if asked.input {
+        return run_fed(socket, asked.work.into(), folder, (command, stranger));
+    }
+    let ask = |work: &Work| {
+        let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
+        run_once(
+            socket,
+            &Run {
+                stranger: stranger.into(),
+                ..run
+            },
+        )
+    };
+    let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
     Ok(ExitCode::from(code))
 }
 

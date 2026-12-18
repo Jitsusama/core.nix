@@ -40,7 +40,7 @@ use mycelium::link::membership::{
 use mycelium::link::refused::Refusals;
 use mycelium::link::share_pace;
 use mycelium::node::entries_bounds::{self, QUIET_EVERY};
-use mycelium::placement::{Need, Work};
+use mycelium::placement::Need;
 use mycelium::record::Intent;
 use mycelium::share::exchange::Places;
 use mycelium::share::reached::{self, Reached};
@@ -143,6 +143,8 @@ mod acting;
 #[path = "main/below.rs"]
 mod below;
 use below::run_below;
+#[path = "main/here.rs"]
+mod here;
 #[path = "main/running.rs"]
 mod running;
 use running::Running;
@@ -181,7 +183,7 @@ mod laying;
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::{glimpse::Daemon, stops_starts};
-use running::{DIDNT_RUN, Went, run_where_taken, sessions_machine};
+use running::{DIDNT_RUN, Went, run_there, run_where_taken, sessions_machine};
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -1190,6 +1192,13 @@ enum Action {
     /// lent or paid for, a run stays there unless it needs another
     /// such machine by name, a network only such machines reach, or
     /// `cloud`, which holds it to the paid ones.
+    ///
+    /// A session on a machine lent or paid for that names the machine
+    /// it is on, with a command and nothing more, has the command run
+    /// there as this command's own child, in the folder it stands in.
+    /// What it writes, how it ends and how it is stopped are as they
+    /// are of a run on another machine, and no run is recorded for
+    /// it.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
     /// Says how a run laid before stands, by its name.
@@ -8278,51 +8287,6 @@ fn lend_serve(listen: &Path, node: PathBuf, budget: Option<String>) -> io::Resul
             () = mycelium::stop::stopped() => Ok(()),
         }
     })
-}
-
-/// Asks the node to run `command` where placement says `work` should go,
-/// writing what it writes as it comes, and ends as it ended, or as
-/// [`run_where_taken`] says where a machine turned it away. A worker machine's
-/// session can't open the node's own socket, so a run that is a
-/// session's ([`sessions_machine`]) asks the worker socket its node told it
-/// for the realm it is held in, `below` ([`run_below`]); any other asks
-/// `socket`, a refusal there said as [`taken::run_refused`] reads it.
-fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
-    if let Some(why) = running::unasked_a_strangers(socket, below, &asked)? {
-        tell!("mycelium: {why}");
-        return Ok(ExitCode::from(DIDNT_RUN));
-    }
-    let stranger = asked.stranger;
-    if let Some(at) = asked.commit.clone() {
-        return running::run_at_commit(socket, below, asked, &at);
-    }
-    if let Some(worker) = below
-        && let Some(machine) = sessions_machine(&asked)
-    {
-        if asked.input {
-            tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-        let ask = running::below(&machine, &asked);
-        return run_below(worker, &ask, ("mycelium", "took a run"));
-    }
-    let folder = said_within_home(asked.folder)?;
-    let command = asked.command;
-    if asked.input {
-        return running::run_fed(socket, asked.work.into(), folder, (command, stranger));
-    }
-    let ask = |work: &Work| {
-        let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
-        run_once(
-            socket,
-            &Run {
-                stranger: stranger.into(),
-                ..run
-            },
-        )
-    };
-    let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
-    Ok(ExitCode::from(code))
 }
 
 /// Asks the node at `socket` for `run` once, writing what it writes as

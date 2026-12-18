@@ -603,8 +603,8 @@ fn a_session_with_no_node_socket_asks_its_run_of_the_worker_socket() {
         "it prints what the run said and ends as the run did: {ran:?}"
     );
     let heard = taken(&asked);
-    let [line] = heard.as_slice() else {
-        panic!("the worker socket is asked once: {heard:?}");
+    let [_, line] = heard.as_slice() else {
+        panic!("the worker socket is asked which machine this is, then the run: {heard:?}");
     };
     let said: serde_json::Value =
         serde_json::from_str(line.strip_prefix('>').expect("a connection's first line"))

@@ -446,7 +446,9 @@ fn a_run_at_a_commit_asked_on_a_worker_machine_goes_by_its_worker_socket() {
 
 /// What a worker socket is asked by the run `said` after
 /// `mycelium run --need machine=osprey`, on a worker machine: the
-/// one ask, which is refused so the command ends.
+/// one run it asks, which is refused so the command ends. Anything
+/// else it asks there first, as which machine this is, is refused
+/// too, so the run is asked as of a socket that answers no such ask.
 fn asked_below(said: &[&str]) -> serde_json::Value {
     use std::io::{BufRead as _, Write as _};
 
@@ -454,13 +456,17 @@ fn asked_below(said: &[&str]) -> serde_json::Value {
     let (node, worker) = (dir.path().join("node.sock"), dir.path().join("worker.sock"));
     let below = std::os::unix::net::UnixListener::bind(&worker).expect("a worker socket");
     let answers = std::thread::spawn(move || {
-        let (mut session, _) = below.accept().expect("a session asks");
-        let mut asked = String::new();
-        let heard = io::BufReader::new(&session).read_line(&mut asked);
-        heard.expect("what it asks is read");
-        let refused = session.write_all(b"{\"Err\":\"osprey takes no run now\"}\n");
-        refused.expect("it is refused");
-        asked
+        loop {
+            let (mut session, _) = below.accept().expect("a session asks");
+            let mut asked = String::new();
+            let heard = io::BufReader::new(&session).read_line(&mut asked);
+            heard.expect("what it asks is read");
+            let refused = session.write_all(b"{\"Err\":\"osprey takes no run now\"}\n");
+            refused.expect("it is refused");
+            if asked.starts_with("{\"Run\"") {
+                break asked;
+            }
+        }
     });
     let line = (["mycelium", "run", "--need", "machine=osprey"].iter()).chain(said);
     let Ok(Some(Action::Run(asked))) = Command::try_parse_from(line).map(|asked| asked.action)
