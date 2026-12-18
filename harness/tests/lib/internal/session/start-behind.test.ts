@@ -38,20 +38,11 @@ const handed = () => ({
 	data: { files: false, later: [] },
 });
 
-/** The record a rolled log opens with, carrying `carried` across. */
-const rolled = (carried: Record<string, unknown>) => ({
-	type: "custom",
-	customType: "session-rollover",
-	data: { parentSession: "/logs/old.jsonl", parentLeaf: "leaf-1", carried },
-});
-
-/** A session of its own, so no case reads what another kept. */
+/** A session of its own, what the process kept of the last one forgotten. */
 let sessions = 0;
 const session = () => {
+	Reflect.deleteProperty(globalThis, Symbol.for("pi:person-behind"));
 	sessions += 1;
-	delete (globalThis as Record<symbol, unknown>)[
-		Symbol.for("pi:person-behind")
-	];
 	return { sessionManager: { getSessionId: () => `kept-${sessions}` } };
 };
 
@@ -174,7 +165,14 @@ describe("who a node said is behind a start, kept in the session's log", () => {
 
 	it("is carried by a roll to the fresh log, as the log it left kept it", async () => {
 		const carried = behindCarry([keptBehind(LAUNCHED)]);
-		const fresh = [rolled(carried)];
+		const roll = { parentSession: "/logs/old.jsonl", parentLeaf: "leaf-1" };
+		const fresh = [
+			{
+				type: "custom",
+				customType: "session-rollover",
+				data: { ...roll, carried },
+			},
+		];
 
 		expect(carried).toEqual({ "start-behind": LAUNCHED });
 		expect(behindCarry([said("go on")]), "a log that keeps none").toEqual({});
