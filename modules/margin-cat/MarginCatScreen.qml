@@ -425,9 +425,9 @@ PanelWindow {
     // layout again for any window's change, a title's too, so the same
     // seat neither sets a walk off again nor restarts its rest.
     function follow(): void {
-        const saw = Tiles.before(seen, seenOn, standsOn());
+        const saw = Tiles.before(seen, seenOn, standsOn(), present?.height);
         seen = tilesOf(space?.id);
-        if (seen.some(one => one.id === standsOn()))
+        if (Tiles.holds(seen, standsOn(), present?.height))
             seenOn = seen;
         // The keys gone from its column, they haven't rested there.
         if (wanted !== sat)
