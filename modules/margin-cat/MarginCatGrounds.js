@@ -296,8 +296,10 @@ function thuds(stood, at) {
         held: stood.held && Object.assign({}, stood.held, { y: stood.held.y + kind.down })
     });
     if (kind.shakes && stood.held === null) {
-        SHAKES.forEach((held, turn) => Mail.show(to, held, "shakes",
-            { puppy: Object.assign({}, stood.puppy, { pose: kind.shakes[turn % 2] }) }));
+        SHAKES.forEach((held, turn) => {
+            Mail.show(to, held, "shakes",
+                { puppy: Object.assign({}, stood.puppy, { pose: kind.shakes[turn % 2] }) });
+        });
     }
     return { steps: to.steps, ends: to.steps.reduce((ms, step) => ms + step.ms, 0),
         done: Mail.copied(stood) };
