@@ -22,7 +22,7 @@ const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there 
 /// [`HELD`], whoever claims it.
 const NOT_ITS: &str = "7e7e7e7e is held on tern, and this node's book doesn't name OTHER1 its \
                        starter: tell its session to end its own, or end the hypha, whose end \
-                       ends its holds; its starter or the person ends it too";
+                       ends its holds; the person ends it too";
 
 /// What a hold one session claims is answered, sent to tern, which no
 /// link reaches in these tests.
@@ -220,9 +220,9 @@ async fn a_shared_hold_elsewhere_is_said_so_to_no_cell_but_its_starter() {
 }
 
 // Words that send such a cell to the hold's starter send it to one
-// who is refused too while more than one session claims the hold.
-// These say when its starter ends it, and say it of every hold the
-// book names another's alike: of one a single session claims they
+// who is refused too while more than one session claims the hold,
+// so these send it to none, and are the same of every hold the
+// book names another's: of one a single session claims they
 // are letter for letter what they are of a shared one, so a cell
 // that isn't its starter can't tell the two apart.
 #[tokio::test]
@@ -233,6 +233,44 @@ async fn a_cell_the_book_doesnt_name_hears_the_same_of_a_hold_one_session_claims
         ends_it(&skiff.socket, P7002).await,
         Err(NOT_ITS.to_owned()),
         "a hold one session claims is refused in the words a shared one is"
+    );
+    skiff.stops().await;
+}
+
+// A cell the book doesn't name was refused with no line in the log,
+// where the refusal of a hold held here and that of a shared one each
+// say one: the log says who asked, of which hold and machine, and
+// that the book doesn't name it.
+#[tokio::test]
+async fn a_cell_the_book_doesnt_name_is_said_refused_in_the_log() {
+    let skiff = Skiff::stood();
+    skiff.claimed_by("s-lane", "LANE01").await;
+    assert_eq!(ends_it(&skiff.socket, P7002).await, Err(NOT_ITS.to_owned()));
+    let refused = "OTHER1 asked to end 7e7e7e7e on tern, refused: not its starter by this \
+                   node's book";
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| line.contains(refused)),
+        "the log says who asked and why it was refused: {said:?}"
+    );
+    skiff.stops().await;
+}
+
+// No session shows the hold, so it is said by the book alone. The
+// cell is sent to no starter there either: one it is never told,
+// that may have ended, is no way it can take.
+#[tokio::test]
+async fn a_cell_the_book_doesnt_name_is_sent_to_no_starter_of_a_hold_no_session_shows() {
+    let skiff = Skiff::stood();
+    assert_eq!(
+        ends_it(&skiff.socket, P7002).await,
+        Err(
+            "This node's book says 7e7e7e7e was started on tern, and doesn't name OTHER1 its \
+             starter: tell its session to end its own, or end the hypha, whose end ends its \
+             holds; the person ends it too"
+                .to_owned()
+        ),
+        "of a hold the book alone says, the words end on the person as of any"
     );
     skiff.stops().await;
 }

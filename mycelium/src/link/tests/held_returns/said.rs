@@ -200,8 +200,8 @@ async fn what_a_node_last_said_of_a_return_stands_while_it_cannot_say() {
     );
 }
 
-// An end may run against a node older than the ask, as a room's does
-// between a take of the one and of the other. That node answers as it
+// An end may run against a node older than the ask, as an agents' machine's
+// does between a take of the one and of the other. That node answers as it
 // answers any request it can't read, and the presence crosses all the
 // same, with neither word beside it: read once the refusal is taken
 // and a keep has asked and been refused again.

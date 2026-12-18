@@ -1,5 +1,5 @@
 /**
- * The harness's files in a carry an orchestrator orders, as mycelium
+ * The harness's files in a carry a session asks of itself, as mycelium
  * reads them: the refusal beside the done file, and the steer that tells
  * an arriving session who carried it and why.
  */
@@ -150,8 +150,8 @@ describe("refusing an ordered carry", () => {
 });
 
 describe("telling an arriving session who carried it", () => {
-	// Another session's own address is an orchestrator's like any other:
-	// one on no quest signs with it.
+	// Only a node from before a session carried only itself arrives one
+	// stamped with another session's address, a quest's or its own.
 	it.each([
 		["a quest's address", "WCJQSG"],
 		["another session's own address", "A727363D"],
@@ -175,13 +175,13 @@ describe("telling an arriving session who carried it", () => {
 			expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 			expect(steer).not.toHaveProperty("act");
 			expect(steer?.text).toBe(
-				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by}, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may. Carry on where you left off.`,
+				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by} asked the mycelium node to, and the node checked that it may. Carry on where you left off.`,
 			);
 		},
 	);
 
 	// ISXEG8's condition 3: a carry the node chose is said as the node's.
-	it("says a node's own carry as that node's, never an orchestrator's", () => {
+	it("says a node's own carry as that node's", () => {
 		const root = folder(made, "steer");
 
 		tellCarried(root, {
@@ -198,7 +198,7 @@ describe("telling an arriving session who carried it", () => {
 		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 		// The reason is the node's own, said once; nothing more is claimed.
 		expect(steer?.text).toBe(
-			"This session was carried here from osprey by node@osprey, for osprey has stalled for ten minutes and skiff has room. The person didn't carry it, and no orchestrator ordered it: the mycelium node on osprey chose to, on its own. Carry on where you left off.",
+			"This session was carried here from osprey by node@osprey, for osprey has stalled for ten minutes and skiff has room. The person didn't carry it: the mycelium node on osprey chose to, on its own. Carry on where you left off.",
 		);
 	});
 
@@ -221,7 +221,7 @@ describe("telling an arriving session who carried it", () => {
 		).steers;
 		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 		expect(steer?.text).toBe(
-			"This session was carried here from osprey at the asking of mover.service on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: a program on heron that gave its name as mover.service asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.",
+			"This session was carried here from osprey at the asking of mover.service on heron, for osprey is being put away. The person didn't carry it: a program on heron that gave its name as mover.service asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.",
 		);
 	});
 
@@ -263,7 +263,7 @@ describe("telling an arriving session who carried it", () => {
 			"1",
 		).steers;
 		expect(steer?.text).toBe(
-			`This session was carried here from osprey at the asking of ${unit} on heron, for osprey is being put away. The person didn't carry it, and no orchestrator ordered it: a program on heron that gave its name as ${unit} asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.`,
+			`This session was carried here from osprey at the asking of ${unit} on heron, for osprey is being put away. The person didn't carry it: a program on heron that gave its name as ${unit} asked the mycelium node on osprey to, and the node checked that the ask came from heron and that it may. Carry on where you left off.`,
 		);
 	});
 
@@ -288,7 +288,7 @@ describe("telling an arriving session who carried it", () => {
 	});
 
 	// A pin: only a node stamps who asked; another's reason is its own.
-	it("reads no program from an orchestrator's reason that opens as a node's stamp does", () => {
+	it("reads no program from another session's reason that opens as a node's stamp does", () => {
 		const root = folder(made, "steer");
 
 		tellCarried(root, {
@@ -303,7 +303,7 @@ describe("telling an arriving session who carried it", () => {
 			"1",
 		).steers;
 		expect(steer?.text).toBe(
-			"This session was carried here from osprey by WCJQSG, for asked by mover.service on heron: osprey is being put away. The person didn't carry it: WCJQSG, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may. Carry on where you left off.",
+			"This session was carried here from osprey by WCJQSG, for asked by mover.service on heron: osprey is being put away. The person didn't carry it: WCJQSG asked the mycelium node to, and the node checked that it may. Carry on where you left off.",
 		);
 	});
 
@@ -323,7 +323,7 @@ describe("telling an arriving session who carried it", () => {
 			"1",
 		).steers;
 		expect(steer?.text).toBe(
-			"This session was carried here from osprey by node@osprey, for asked by nobody it could name. The person didn't carry it, and no orchestrator ordered it: the mycelium node on osprey chose to, on its own. Carry on where you left off.",
+			"This session was carried here from osprey by node@osprey, for asked by nobody it could name. The person didn't carry it: the mycelium node on osprey chose to, on its own. Carry on where you left off.",
 		);
 	});
 
@@ -331,33 +331,30 @@ describe("telling an arriving session who carried it", () => {
 	it.each([
 		["as the node stamps it", sessionAddress(SESSION)],
 		["in small letters", sessionAddress(SESSION).toLowerCase()],
-	])(
-		"says a session's own carry as its own, never an orchestrator's, its address %s",
-		(_how, by) => {
-			const root = folder(made, "steer");
+	])("says a session's own carry as its own, its address %s", (_how, by) => {
+		const root = folder(made, "steer");
 
-			tellCarried(root, {
-				session: SESSION,
-				from: "osprey",
-				by,
-				why: "its build needs more cores",
-			});
+		tellCarried(root, {
+			session: SESSION,
+			from: "osprey",
+			by,
+			why: "its build needs more cores",
+		});
 
-			const [steer] = takeSteers(
-				inboxOf(root, sessionAddress(SESSION)),
-				"1",
-			).steers;
-			expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
-			expect(steer?.text).toBe(
-				"This session was carried here from osprey at its own asking, for its build needs more cores. The person didn't carry it, and no orchestrator ordered it: this session asked to be carried itself, and the mycelium node checked that it was the one asking. Carry on where you left off.",
-			);
-		},
-	);
+		const [steer] = takeSteers(
+			inboxOf(root, sessionAddress(SESSION)),
+			"1",
+		).steers;
+		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
+		expect(steer?.text).toBe(
+			"This session was carried here from osprey at its own asking, for its build needs more cores. The person didn't carry it: this session asked to be carried itself, and the mycelium node checked that it was the one asking. Carry on where you left off.",
+		);
+	});
 
 	// A session on a quest goes by its quest's address, and the node
 	// stamps the carry it asked of itself with the address it goes by.
-	// Read as an order, it told the session that the orchestrator above
-	// its quest ordered a carry nobody ordered.
+	// Read as another's, it told the session that a session above its
+	// quest ordered a carry nobody ordered.
 	it.each([
 		["as the node stamps it", "SEAT01"],
 		["in small letters", "seat01"],
@@ -380,18 +377,17 @@ describe("telling an arriving session who carried it", () => {
 			).steers;
 			expect(more).toEqual([]);
 			expect(steer?.text).toBe(
-				"This session was carried here from osprey at its own asking, for its build needs more cores. The person didn't carry it, and no orchestrator ordered it: this session asked to be carried itself, and the mycelium node checked that it was the one asking. Carry on where you left off.",
+				"This session was carried here from osprey at its own asking, for its build needs more cores. The person didn't carry it: this session asked to be carried itself, and the mycelium node checked that it was the one asking. Carry on where you left off.",
 			);
 		},
 	);
 
-	// An orchestrator's quest sits above the session's, so its address
-	// is never the one the session goes by.
+	// Another quest's address is never the one the session goes by.
 	it.each([
 		["a quest above its own", "WCJQSG", QUEST],
 		["its quest's address, where no quest is said", "SEAT01", undefined],
 	])(
-		"says an order as an order for a session on a quest: %s",
+		"says another session's asking as that session's for a session on a quest: %s",
 		(_whose, by, quest) => {
 			const root = folder(made, "steer");
 
@@ -408,14 +404,14 @@ describe("telling an arriving session who carried it", () => {
 				"1",
 			).steers;
 			expect(steer?.text).toBe(
-				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by}, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may. Carry on where you left off.`,
+				`This session was carried here from osprey by ${by}, for its camera work needs the Mac. The person didn't carry it: ${by} asked the mycelium node to, and the node checked that it may. Carry on where you left off.`,
 			);
 		},
 	);
 });
 
 describe("who an arrival says carried it", () => {
-	it("an orchestrator's address in capitals, or the node of the machine it left as written", () => {
+	it("an address in capitals, or the node of the machine it left as written", () => {
 		expect(carriedBy("wcjqsg", "osprey")).toBe("WCJQSG");
 		expect(carriedBy("node@osprey", "osprey")).toBe("node@osprey");
 		expect(carriedBy("node@Osprey-2", "Osprey-2")).toBe("node@Osprey-2");

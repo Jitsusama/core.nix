@@ -321,9 +321,9 @@ impl Teller {
     }
 
     /// Whether no row of this teller's was said to be cut before, as
-    /// it is from now ([`Told::cut`]): a room that tells more
-    /// addresses than a row keeps tells so of each such session at
-    /// each move of its state, and the log says it once a link.
+    /// it is from now ([`Told::cut`]): a machine that tells more addresses
+    /// than a row keeps tells so of each such session at each move of its
+    /// state, and the log says it once a link.
     pub fn first_cut(&self) -> bool {
         !self.cut_said.swap(true, Ordering::Relaxed)
     }
@@ -384,7 +384,7 @@ pub struct Told {
 /// link, that is in this node's `book`. Answers why not otherwise, in
 /// words that end a log line that began with who told of which
 /// session. Of more addresses than a row says, each one an address
-/// may be, the row keeps those a room of this build would have told
+/// may be, the row keeps those a machine of this build would have told
 /// ([`row_says`], [`Told::cut`]); more than a presence is judged by
 /// are refused uncounted past their number, since no node says so
 /// many and a frame's size would else be all that bounds the walk.
@@ -489,7 +489,7 @@ impl Told {
 
     /// Whether a link of this node's own says who lives on its
     /// machine, where `linked` says one reaches it now: the word is
-    /// let go then with nothing said, since its room tells of each
+    /// let go then with nothing said, since its machine tells of each
     /// machine it links until it hears which this node reaches.
     #[must_use]
     pub fn heard_here(&self, linked: impl Fn(&str) -> bool) -> bool {

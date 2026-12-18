@@ -19,7 +19,7 @@ mod uses;
 // A machine's own sessions, asked over its link.
 mod sessions_here;
 
-/// What skiff, a room kestrel made, answers each ask of `asks` that
+/// What skiff, a machine kestrel made, answers each ask of `asks` that
 /// `carrier` makes by the lines `asked`, as JSON, and what its node
 /// was asked for them.
 pub(super) async fn stands_asked_of_skiff(

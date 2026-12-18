@@ -30,33 +30,7 @@ import {
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import { giveSteer, inboxOf } from "../../../lib/mesh/steer.ts";
 import { until } from "../../support/until.ts";
-
-const parked: Presence = {
-	session: "s-parked",
-	addresses: ["85PKB2", "8859FF67"],
-	groups: ["#quest/wcjqsg"],
-	worksOn: "The Harness, Part of the Machine",
-	owns: ["agentic-harness.pi"],
-	busy: false,
-	state: "parked",
-	at: "2026-11-06T16:00:00.000Z",
-};
-
-function message(over: Partial<Message> = {}): Message {
-	return {
-		v: 1,
-		id: "2-80ECO2-1-aaaa",
-		at: "2026-11-06T16:05:00.000Z",
-		from: "80ECO2",
-		to: ["@85PKB2"],
-		text: "by when can you land it?",
-		intent: "question",
-		pid: 7,
-		...over,
-	};
-}
-
-const nothing = () => undefined;
+import { message, nothing, parked } from "./support/parked.ts";
 
 /** The session's other address, its own beside its quest's. */
 const OWN = "8859FF67";

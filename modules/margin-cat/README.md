@@ -175,10 +175,12 @@ wide top the trot ran to 9.2, and there it drops in now.
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
 
-The bag is a canvas pack, laid wider and taller than a letter (Joel,
-2026-12-16: "the mailbag is smaller than the letters"). Worn, it hangs
-across the puppy's trunk under its back's line, its head, back, tail
-and legs its own (19:24Z: "the bag on his back doesn't look great");
+The bag is one canvas pack, 20 pixels by 12, the same pixels laid and
+worn, wider and taller than a letter (Joel, 2026-12-16: "the mailbag is
+smaller than the letters"; 2026-12-17: "Even his bag changes sizes when
+it is on or off him"). Worn, it rides across the puppy's back, eight
+rows over its back's line and four lapping (2026-12-16 19:24Z: "the bag
+on his back doesn't look great");
 it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
 pile, so no layer changes as it goes by. A letter in its jaws is drawn
@@ -313,7 +315,7 @@ with its bag on; in that turn the ledge is drawn at her seat to be and
 the puppy counted from there with no step of its own, drawn past her
 top's end to the screen's edge (`Follows.heads`), and it sets off after
 her (`Follows.runs`): turned to her first where it faced away, then
-along the tops to the bag's place by her seat, 46 pixels out, where it
+along the tops to the bag's place by her seat, 44 pixels out, where it
 halts with one wag, its hail, and lays the pile out again as ever. It
 jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
@@ -484,7 +486,8 @@ step that can't be cut short, stood there its head doesn't go after
 her, and it's held mid-stride while she tarries behind it on its top;
 a hop of over 1.9 seconds, a top under 64 pixels wide on its
 way or more than one arc to a floating window, and it goes by the air;
-and its own top closed under it as it waits there isn't handled.
+and its own top closed under it as it waits there apart from her
+isn't handled (afoot on the ledge's level it falls, below).
 
 The row keeps the ground under it as windows change
 (`MarginCatGrounds.js`). The ledge knew its top only as the tile it
@@ -501,14 +504,29 @@ and judges nothing until they're heard:
   way is found from it. She fallen or ridden to a seat on another
   level with no way said, that seat is her seat to be
   (`Grounds.leaves`), so it goes after her by the edge or the tops.
-- While she sits there with no seat said and that top stands, as for
-  the moment niri takes her window into a column, the row lies as it
-  lay and nothing is packed. Away, in the overview or a shared screen,
-  it's gone with her as ever.
+- While she's there with no seat said, sat or on a wander along her
+  top and not leaving (`Grounds.stays`), as for the moment niri takes
+  her window into a column, the row lies as it lay and nothing is
+  packed, for as long as that lasts and by no clock: a slow niri is no
+  reason to take the pile away. Heard, with no top under it at its
+  level, its ground is gone and that beats the hold: it falls. Away,
+  in the overview or a shared screen, it's gone with her as ever.
+- The puppy packed and on its feet on the ledge's level, nothing laid,
+  is all there is of the row (`Grounds.afoot`), and its own square is
+  what's asked a top, on the last of a way round to her too. Its top
+  standing as she sits unsaid, its run to her plays on to its halt
+  (the ledge's `strays` counts her sat unsaid as no change of mind).
+  Its top gone, it falls at once where it is,
+  stood with its bag on (`Grounds.halted`), in its drop, by itself and
+  onto the highest ground under it, and is held there, the floor
+  being nobody's tile, until her seat is said; then it goes on by the
+  ways there are. On a real niri under load (2026-12-17) it was gone
+  in that frame, and then ran on, hailed and stood where no window
+  was.
 - With no top under it and she gone from her seat, the row falls as
   one piece (`Grounds.falls`): letters, laid bag and puppy keep their
-  places to one another and go down beside her, at her fall's weight
-  or under the edge of a window niri grows into the place, the puppy
+  places to one another and go down beside her, at her height however
+  she comes down and at her fall's weight left to themselves, the puppy
   in its seated fall, and land where she does, it down on its
   haunches five frames and then as it was. A lying letter so moves
   with its ground gone, all of the row at one speed, and no other way
@@ -525,7 +543,10 @@ Her window made narrower than the row is no ground gone: her seat is
 level with it yet, and it goes to her along her top. Known wrong: a
 row part off the glass is judged by the part on it; and a window
 between her top's end and both edges leaves the puppy no round from
-the floor, and it springs.
+the floor, and it springs; its top is asked only as her screen says
+the tiles anew, so a top that stands under it and ends short of its
+halt lets it run on off its end; and waiting apart on a top of its
+own that's closed, it stands there yet.
 
 On a move between workspaces the row rides off with the one she left
 (below), and the puppy comes in behind her on the next

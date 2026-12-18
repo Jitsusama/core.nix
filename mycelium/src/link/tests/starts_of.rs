@@ -1,11 +1,11 @@
-//! A room's starts asked stopped, resumed or listed over a link: the
-//! end of a room's link hands the ask to its node only for the machine
-//! that made the room, over a key a hand pinned, as it hands on a
-//! stop's record ([`super::stops_kept`]).
+//! A machine's starts asked stopped, resumed or listed over a link: the end
+//! of a machine's link hands the ask to its node only for the machine that
+//! made the machine, over a key a hand pinned, as it hands on a stop's
+//! record ([`super::stops_kept`]).
 //!
 //! The person stops agents starting sessions at the node of the
-//! machine they work at. A room's node took that word from nobody,
-//! since no login of the person's is on a room, so agents there went
+//! machine they work at. An agents' machine's node took that word from
+//! nobody, since no login of the person's is on one, so agents there went
 //! on starting sessions.
 
 use super::*;
@@ -32,7 +32,7 @@ fn answering_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<Value> {
     asks
 }
 
-/// What skiff, a room kestrel made, answers `carrier`'s asks that its
+/// What skiff, a machine kestrel made, answers `carrier`'s asks that its
 /// starts be stopped, listed and resumed, each as JSON, and what its
 /// node was asked for them.
 async fn starts_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {

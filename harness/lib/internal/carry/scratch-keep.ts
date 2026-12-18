@@ -11,9 +11,10 @@
  * path it names goes: a folder with all it holds, or one file.
  *
  * The list takes a path out of «made again» and out of nothing else.
- * A hidden name, a name for a secret, a link, a checkout and the
- * harness's own names stay whatever it says, on the way to a path as
- * at it, and each such path is named as staying and needed.
+ * A hidden name where it stays (scratch-goes.ts), a name for a
+ * secret, a link, a checkout and the harness's own names stay
+ * whatever it says, on the way to a path as at it, and each such
+ * path is named as staying and needed.
  *
  * It is a stranger's list on both machines: a fenced command can
  * write one, and the machine a scratch lands on reads it from the
@@ -38,7 +39,7 @@
 import type { Dirent } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { type Stayed, WHY, whyNotLaid } from "./scratch-goes.ts";
+import { type AlsoGoes, type Stayed, WHY, whyNotLaid } from "./scratch-goes.ts";
 import { openingOf } from "./scratch-tagged.ts";
 
 /** The list's name, right in a scratch. */
@@ -163,12 +164,15 @@ const stoodAt = (at: string) => lstat(at).catch(() => undefined);
  * says, or a link or a checkout stands on the way, the folder left
  * among them, since one left by its name was asked for no checkout;
  * or nothing where it isn't there, which is asked first, so a line
- * holds no machine for what its spelling alone would keep.
+ * holds no machine for what its spelling alone would keep. A hidden
+ * name on the way stays unless `lays` says the machine the carry
+ * goes to lays one.
  */
 export async function keptAt(
 	scratch: string,
 	under: string,
 	line: string,
+	lays: AlsoGoes,
 ): Promise<Entry | Stayed | undefined> {
 	const parts = line.split("/");
 	if ((await stoodAt(join(scratch, ...parts))) === undefined) return undefined;
@@ -185,7 +189,7 @@ export async function keptAt(
 	}
 	const stood = await stoodAt(join(scratch, ...parts));
 	if (stood === undefined) return undefined;
-	const why = whyNotLaid(line, true);
+	const why = whyNotLaid(line, true, lays);
 	if (why !== undefined) return { path: line, why, needed: true };
 	return {
 		name: parts.at(-1) ?? line,

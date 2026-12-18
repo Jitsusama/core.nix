@@ -568,19 +568,17 @@ export async function whatStaysUnnamed(
 }
 
 /**
- * Tells the session of `walk`'s carry, through `note`, and whoever
- * ordered it, through `orderer`, which repositories it names nowhere;
- * nothing where there are none, and nothing is walked where there is
- * no way to say it. A carry never stops for what it says, so a read
- * or a telling that throws says nothing and the work goes all the
- * same, the other still told.
+ * Tells the session of `walk`'s carry, through `note`, which
+ * repositories it names nowhere; nothing where there are none, and
+ * nothing is walked where there is no way to say it. A carry never
+ * stops for what it says, so a read or a telling that throws says
+ * nothing and the work goes all the same.
  */
 export async function tellOfUnnamed(
 	walk: Walk,
 	note: ((text: string) => void | Promise<void>) | undefined,
-	orderer?: (text: string) => void | Promise<void>,
 ): Promise<void> {
-	if (note === undefined && orderer === undefined) return;
+	if (note === undefined) return;
 	let said: string | undefined;
 	try {
 		said = await whatStaysUnnamed(walk);
@@ -590,12 +588,10 @@ export async function tellOfUnnamed(
 	}
 	if (said === undefined) return;
 	const text = automatedText("a carry names none of these", said);
-	for (const tell of [note, orderer]) {
-		try {
-			await tell?.(text);
-		} catch {
-			// Untold, the carry goes on, and the other is still told.
-		}
+	try {
+		await note(text);
+	} catch {
+		// Untold, the carry goes on.
 	}
 }
 
@@ -615,7 +611,6 @@ export interface Tellings {
 	/** The home folder; the user's when absent. */
 	readonly home?: string;
 	readonly note?: (text: string) => void | Promise<void>;
-	readonly orderer?: (text: string) => void | Promise<void>;
 }
 
 /**
@@ -629,7 +624,7 @@ export async function tellOfUnnamedBy(
 	named: readonly string[],
 	tellings: Tellings,
 ): Promise<void> {
-	if (tellings.note === undefined && tellings.orderer === undefined) return;
+	if (tellings.note === undefined) return;
 	await tellOfUnnamed(
 		{
 			exec: readsBounded(),
@@ -644,6 +639,5 @@ export async function tellOfUnnamedBy(
 			here: thisMachine(),
 		},
 		tellings.note,
-		tellings.orderer,
 	);
 }

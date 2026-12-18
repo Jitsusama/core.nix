@@ -163,11 +163,45 @@ export interface RestoreOptions {
 	readonly waitsMs: number;
 	/** What the log is cut back to once it is folded in, in bytes. */
 	readonly logBytes: number;
+	/** How often at most the log is asked to fold in, each ask waiting as a step does. */
+	readonly folds: number;
 	/**
 	 * Asked after each step but the last: a reason ends the restore
 	 * there, the database as it was.
 	 */
 	readonly between?: () => Promise<string | undefined>;
+}
+
+/** How a fold of a database's log into its file ended. */
+export interface Folded {
+	/** How often the fold was asked. */
+	readonly folds: number;
+	/** Whether the last ask left nothing in the log. */
+	readonly folded: boolean;
+}
+
+/** How a restore ended. */
+export interface Restored extends Folded {
+	/** The reason `between` gave, where one ended the restore. */
+	readonly left?: string;
+}
+
+/**
+ * Fold `db`'s log into its file and cut the log, asking at most `most`
+ * times. An ask waits the connection's own busy timeout for whoever
+ * holds the log, and says so in its answer rather than by failing: a
+ * reader that began before the log's last frame was written holds the
+ * fold off for as long as its read stands. An ask that fails is
+ * counted as one that left the log.
+ */
+export async function foldLog(db: Db, most: number): Promise<Folded> {
+	for (let folds = 1; ; folds += 1) {
+		const answer = await db
+			.all<{ busy: number }>("PRAGMA wal_checkpoint(TRUNCATE)")
+			.catch(() => []);
+		if (answer[0]?.busy === 0) return { folds, folded: true };
+		if (folds >= most) return { folds, folded: false };
+	}
 }
 
 /**
@@ -177,14 +211,16 @@ export interface RestoreOptions {
  * at its next statement, and a restore ended before its last step
  * leaves the old. Answers with the reason `between` gave, where it
  * gave one. The log is then folded into the file, which cuts the file
- * to its new size; where a reader holds the log, a later writer's
- * checkpoint does.
+ * to its new size, and the answer says whether it was: where a reader
+ * held the log through every ask, the database reads as the new one
+ * and its file is folded by whoever next asks with no reader in the
+ * way, or closes it last.
  */
 export async function restoreDb(
 	dbPath: string,
 	from: string,
 	options: RestoreOptions,
-): Promise<string | undefined> {
+): Promise<Restored> {
 	const database = await driverOpen(dbPath, {});
 	const db = handle(database);
 	try {
@@ -227,8 +263,8 @@ export async function restoreDb(
 		}
 		// After a restore ended early too: the steps it undid stand in the
 		// log until it is cut.
-		await db.all("PRAGMA wal_checkpoint(TRUNCATE)").catch(() => undefined);
-		return reason;
+		const folded = await foldLog(db, options.folds);
+		return reason === undefined ? folded : { ...folded, left: reason };
 	} finally {
 		await db.close().catch(() => undefined);
 	}

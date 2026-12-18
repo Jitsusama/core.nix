@@ -61,7 +61,9 @@ presence written on the asker's machine says its hypha's status, as
 of its last publish, and no field anywhere says a hypha was handed
 on: either is read only from the hypha's record, a read at every
 need on the person's machine, which waits on a wake counted of such
-a cell. A cell named by address is woken as before: this changes
+a cell. Such a cell is still passed by where one word many cells work
+on found it ([A Need Takes No Cell by One Common Word](need-one-word.md)).
+A cell named by address is woken as before: this changes
 only where a need goes by its words.
 
 What it costs: a count is as the node asked holds it, so a parked

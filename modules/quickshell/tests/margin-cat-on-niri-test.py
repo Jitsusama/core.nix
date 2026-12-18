@@ -124,7 +124,7 @@ BYTE, RGB, RGBA = 8, 2, 6
 # (modules/margin-cat/MarginCatLetters.js's FIRST and SEAT, MarginCatMail.js's LIES), and how
 # many of those pixels her drawing is across; and how much further out each letter under the
 # top one begins (MarginCatLetters.js's FAN).
-FIRST, SEAT, LAIN, SQUARE = 14, 76, 80, 32
+FIRST, SEAT, LAIN, SQUARE = 14, 74, 78, 32
 FAN = 5
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
@@ -2502,6 +2502,53 @@ def rounds_a_stack(shell: Shell, upper: Json, lower: Json) -> list[str]:
     return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
 
 
+def landed_on_her_row(said: str) -> bool:
+    """Say whether a report has the puppy landing on her top, in over the screen's edge."""
+    at = placed(said)
+    return (
+        at is not None
+        and at["ledge"]["puppy"] is not None
+        and at["ledge"]["beat"] == "follows"
+        and at["ledge"]["puppy"]["pose"].endswith("Landing")
+    )
+
+
+def falls_off_a_row_put_out(shell: Shell, upper: Json, lower: Json) -> list[str]:
+    """Put her window out of its stack under the puppy; say each report with it gone or flown.
+
+    She climbs to the upper row and comes down again, and the puppy goes round by the screen's
+    edge after her. As it lands on the lower row's top, in over the edge on the last of its
+    way to her, that window is put out of the column: nothing is left at that level, and what
+    was on it stood and ran on in the air (the view's case; a real niri showed the laid row's
+    fall there, 2026-12-18). It falls where it is, or by a slow machine the row it has begun
+    to lay falls with it, lands on the floor, and goes from there under the windows to the
+    screen's edge her top's end is by and in at her level. The window is taken back into the
+    column after, the pile on its lower row as it was. It gives each report with the puppy
+    gone, or dropping or springing but in its fall, and says so where nothing fell.
+    """
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {upper['id']}")
+    laid_beside(shell, upper, since, letters=2)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {lower['id']}")
+    heard(shell, landed_on_her_row, since)
+    out = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-right")
+    laid_beside(shell, lower, out, letters=2)
+    said, _ = shell.said_since(out)
+    back = shell.mark()
+    shell.as_account("niri msg action consume-or-expel-window-left")
+    heard(shell, flush_on_a_lower_row(lower), back)
+    laid_beside(shell, lower, back, letters=2)
+    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    fell = [at for at in seen if at is not None and at["ledge"]["beat"] == "falls"]
+    gone = [f"{at['ledge']}" for at in seen if at is not None and at["ledge"]["puppy"] is None]
+    flown = by_the_top([at for at in seen if at is None or at["ledge"]["beat"] != "falls"])
+    return gone + flown + ([] if fell else ["nothing fell with the row put out from under it"])
+
+
 def laid_on_the_floor(letters: int) -> Callable[[str], bool]:
     """Say whether a report has her sat on the floor, this many letters laid, the puppy by."""
 
@@ -2631,8 +2678,10 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
     scrolls as it runs after her (scrolled_as_it_runs). Its first coming, and its going with
     no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge),
-    to a window alone mid-glass too (bounds_to_a_lone_window). At the end the windows under
-    her are closed, and the row goes down with her (keeps_its_ground).
+    to a window alone mid-glass too (bounds_to_a_lone_window). Her window put out of its
+    stack from under the puppy as it comes round to her, it falls and goes on from the floor
+    (falls_off_a_row_put_out). At the end the windows under her are closed, and the row goes
+    down with her (keeps_its_ground).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2662,6 +2711,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     laid_beside(shell, lower, since, letters=2)
     over += rounds_a_stack(shell, first, lower)
     assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
+    aground = falls_off_a_row_put_out(shell, first, lower)
+    assert not aground, "her window was put out from under the puppy:\n" + "\n".join(aground)
     wake(shell)
     shell.as_account("niri msg action focus-workspace-down")
     since = shell.mark()

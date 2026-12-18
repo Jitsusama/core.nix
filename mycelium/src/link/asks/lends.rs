@@ -45,7 +45,7 @@ pub(in crate::link) fn handing_through<'a>(
 
 /// What this machine was handed to lend itself, where the node that
 /// keeps this end holds it and lends by no file: lent to none but a
-/// room beside this one ([`End::lend_beside`]).
+/// machine beside this one ([`End::lend_beside`]).
 pub(in crate::link) fn hand_of(starting: Option<&Starting>) -> Option<Arc<Lender>> {
     starting
         .and_then(|starting| starting.lender.clone())
@@ -71,7 +71,7 @@ pub(in crate::link) fn lends_to(
 }
 
 /// What this machine's node at `node` answers a lend that `from`, a
-/// room beside `here` whose link this end is, asks of what `here` was
+/// machine beside `here` whose link this end is, asks of what `here` was
 /// handed: each line as it comes. The node takes it only from a link's
 /// end, and its lender says what it refuses. Letting the answers go
 /// hangs up on the node, which lets the lend go. A node that can't be
@@ -194,7 +194,7 @@ impl<S: Store> End<S> {
     /// The lender knows the machine by this link's other end, and holds it
     /// to the same budgets as a worker; an end whose name no make of
     /// this node's booked is lent by no lend that names it whole, a
-    /// key its link came in by or not. A room beside this one that
+    /// key its link came in by or not. A machine beside this one that
     /// something proved is lent what this machine was handed instead
     /// ([`Self::lend_beside`]).
     pub(in crate::link) fn lend_here(&mut self, ask: u64, lend: Lend) {
@@ -222,17 +222,16 @@ impl<S: Store> End<S> {
         self.hand_answers(ask, answers);
     }
 
-    /// Lends the other end, a room beside this one that a pinned key or
+    /// Lends the other end, a machine beside this one that a pinned key or
     /// a line of this node's SSH file proved
-    /// ([`Self::hears_a_proven_sibling`]), what this machine was handed
-    /// to lend itself, and nothing else: no lend file's, and nothing
-    /// borrowed on from the machine this one borrows from, so a loan is
-    /// never lent on. An end its node keeps holds that hand and answers
-    /// by it; one the other machine dialled, which SSH started apart
-    /// from the node, asks its node for it ([`lent_by_node`]). Either
-    /// way the lender counts it in this machine's day and under the
-    /// other's name, and says every refusal, so the other machine asks
-    /// the next room.
+    /// ([`Self::hears_a_proven_sibling`]), what this machine was handed to
+    /// lend itself, and nothing else: no lend file's, and nothing borrowed
+    /// on from the machine this one borrows from, so a loan is never lent
+    /// on. An end its node keeps holds that hand and answers by it; one the
+    /// other machine dialled, which SSH started apart from the node, asks
+    /// its node for it ([`lent_by_node`]). Either way the lender counts it
+    /// in this machine's day and under the other's name, and says every
+    /// refusal, so the other machine asks the next machine.
     fn lend_beside(&mut self, ask: u64, lend: Lend) {
         let answers = match (&self.hand, self.node.clone()) {
             (Some(hand), _) => {

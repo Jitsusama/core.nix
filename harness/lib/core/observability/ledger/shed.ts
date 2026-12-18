@@ -42,6 +42,7 @@ import {
 	type Made,
 	madeIn,
 	PIECE_ROWS,
+	type Put,
 	type RebuildAsks,
 	rebuildLedger,
 	tablesOf,
@@ -95,15 +96,13 @@ export interface ShedTable {
 }
 
 /** What a shedding did. */
-export interface Shed {
+export interface Shed extends Partial<Put> {
 	/** The times rows were shed before. */
 	readonly before: Required<ShedMarks>;
 	/** The tables shed, in order; none where it paused, since nothing was. */
 	readonly tables: readonly ShedTable[];
 	/** Why it ended with the ledger as it was, where it did. */
 	readonly paused?: string;
-	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
-	readonly heldMs?: number;
 }
 
 /** How one table is shed. */
@@ -483,7 +482,8 @@ export async function shedLedger(
 			};
 		},
 	);
-	return "paused" in rebuilt
-		? { before, tables: [], paused: rebuilt.paused }
-		: { before, tables: rebuilt.built.tables, heldMs: rebuilt.heldMs };
+	if ("paused" in rebuilt)
+		return { before, tables: [], paused: rebuilt.paused };
+	const { built, ...put } = rebuilt;
+	return { before, tables: built.tables, ...put };
 }

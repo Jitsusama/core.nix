@@ -109,8 +109,8 @@ const AIRS = { lands: 5, settles: 6, gathers: 5 };
 // down for the ground, landed in a squash, gathered and sprung, and the
 // wag it settles with; and with a letter, how many rows off its ground
 // the letter's top edge is in each (`jaws`), as glyphs.nix says of them:
-// on the ground as it falls legs out and as it lands, four rows up as
-// its legs come down, six as it springs.
+// two rows up as it falls legs out, three as its legs come down, on the
+// ground as it lands, six as it springs.
 const ALOFT = {
     bag: { drops: ["puppyPostingDroppingA", "puppyPostingDroppingB"],
         lands: "puppyPostingLanding", gathers: "puppyPostingSquatting",
@@ -118,7 +118,7 @@ const ALOFT = {
     both: { drops: ["puppyBearingDroppingA", "puppyBearingDroppingB"],
         lands: "puppyBearingLanding", gathers: "puppyBearingSquatting",
         springs: "puppyBearingSpringing", settles: Mail.DRAWN.halts.both,
-        jaws: { drops: [0, -4], lands: 0, gathers: Mail.CARRIED, springs: -6 } }
+        jaws: { drops: [-2, -3], lands: 0, gathers: Mail.CARRIED, springs: -6 } }
 };
 
 // One step of its way as Trots.way gives them, held `frames`, as it's

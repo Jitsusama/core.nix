@@ -120,7 +120,7 @@ impl Fed {
 /// `ask`'s, a piece of output only once `window` lets it, until it ends or
 /// `stop` is dropped, which hangs up on the node and so stops it. A
 /// refusal names `here`, since the asker reads it as its own node's
-/// otherwise, and the person's run sent to a room as an agent's would
+/// otherwise, and the person's run sent to a machine as an agent's would
 /// read as refused by the machine that sent it. A run that is fed
 /// has each piece of its input from `fed` written to the node
 /// meanwhile ([`feed`]); a node from before the word, which refuses

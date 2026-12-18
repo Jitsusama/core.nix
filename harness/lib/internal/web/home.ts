@@ -44,7 +44,7 @@ function mycelium(
 	words: readonly string[],
 	limits: { wallMs: number; mostBytes: number },
 	signal?: AbortSignal,
-	input?: string,
+	input?: string | Uint8Array,
 ): Promise<Ran> {
 	return new Promise((answer) => {
 		const child = execFile(
