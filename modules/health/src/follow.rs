@@ -2,7 +2,9 @@
 //! the day, tallies what they say, and keeps the day's file current every
 //! half minute, so `health` and `cadence day` read it without asking
 //! anything that runs. Each half minute it also looks at the lid, which no
-//! journal tells of when it's wrong.
+//! journal tells of when it's wrong. The journal's followers are heard a
+//! beat of half a minute at a time and held asleep between
+//! (`source/beat.rs`), so a line is in the day's file within a minute.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -253,8 +255,8 @@ impl Follower {
         }
     }
 
-    /// Keep what each watched program's copies hold now, at `at`, and the
-    /// parent of the most defunct children.
+    /// Keep the parent of the most defunct children at `at`, and, every
+    /// five minutes, what each watched program's copies hold (`memory::EVERY`).
     pub fn mind(&mut self, at: i64) {
         if self.proc.is_none() && !self.asks_ps {
             return;
@@ -262,19 +264,22 @@ impl Follower {
         if date_of(at, &self.zone) != self.day.date {
             return;
         }
-        // Every watched program is kept each look, none running when none
-        // was seen, so one that stopped doesn't go on showing its last.
-        let mut seen = self
-            .proc
-            .as_deref()
-            .map_or_else(memory::asked, memory::look);
-        for name in memory::WATCHED {
-            let copies = seen.remove(name).unwrap_or_default();
-            self.day
-                .memory
-                .entry(name.to_owned())
-                .or_default()
-                .saw(at, &copies);
+        if memory::due(&self.day.memory, at) {
+            // Every watched program is kept each look at memory, none
+            // running when none was seen, so one that stopped doesn't go
+            // on showing its last.
+            let mut seen = self
+                .proc
+                .as_deref()
+                .map_or_else(memory::asked, memory::look);
+            for name in memory::WATCHED {
+                let copies = seen.remove(name).unwrap_or_default();
+                self.day
+                    .memory
+                    .entry(name.to_owned())
+                    .or_default()
+                    .saw(at, &copies);
+            }
         }
         let worst = self
             .proc
@@ -640,8 +645,9 @@ pub fn follow(into: &Path) -> io::Result<()> {
     // What health ends on once the run returns well, kept out of the run's
     // own error, which a stop says.
     let mut ended = None;
-    // A stop ends the followers as the run writes the day, then health,
-    // within `WRITES_WITHIN` of the stop (`signals.rs`).
+    // A stop ends the followers, whose last lines the run hears out before
+    // it writes the day, then health, within `WRITES_WITHIN` of the stop
+    // (`signals.rs`).
     signals::until_stopped(followers.ender(), || {
         ended = Some(ended_by(
             source.start(&now, &lines, &followers),
@@ -656,6 +662,7 @@ pub fn follow(into: &Path) -> io::Result<()> {
             signals::rest,
             lid::look,
             signals::stopping,
+            || followers.heard_out(),
             &FAILS,
             &NOTICES,
         )

@@ -2841,6 +2841,13 @@ in
     console = "p";
     means = "a printer, with its ink and the pages it has printed";
   };
+  # A door with its padlock, since the padlock alone is locked's and the
+  # session's.
+  doorLock = {
+    glyph = nerd "f10af";
+    console = "d";
+    means = "a door lock, with its bolt and battery";
+  };
   phone = {
     glyph = nerd "f011c";
     console = "t";

@@ -1114,8 +1114,11 @@ longer, and a session let go so whose presence is read again,
 failing still, is said anew. Each node that
 lists a session judges its mission so, from the presence it holds of
 it: a link carries a presence's words as its session wrote them, and
-no node's judging of them (A Link), and a stub of a session, which
-says only who it is, says no mission.
+no node's judging of them (A Link). A stub of a session says its
+mission only where that is one of this shape, as its session said
+it, and the node it lands on judges it as any other; a stub from a
+node from before this, one of a session on a quest kept home and
+one passed on of another machine's session say none.
 
 A reader takes a record's `mission` and never `presence.mission`,
 which is the unjudged word: a record's `presence` is its session's

@@ -22,6 +22,7 @@
 //! home devices NAME apps ...       a TV's apps, or open or close one; an Apple TV's, or open one
 //! home devices NAME wake           wake a TV from standby
 //! home devices NAME power WORD     set a TV or Apple TV on or to standby
+//! home devices NAME lock|unlock    throw or draw a lock's bolt (locks.rs)
 //! ```
 //!
 //! The same commands answer as `net home`, so the network's help leads
@@ -33,6 +34,7 @@
 
 pub mod act;
 mod commands;
+pub mod locks;
 pub mod rows;
 pub mod told;
 mod views;
@@ -69,6 +71,8 @@ pub enum Kind {
     /// and the pages it has printed, read from its own pages (hp).
     /// Printing or changing a setting waits on Joel's yes.
     Printer,
+    /// A door lock, reached over Bluetooth rather than the network.
+    Lock,
 }
 
 impl Kind {
@@ -80,6 +84,7 @@ impl Kind {
             Self::Television => "TV",
             Self::GameConsole => "game console",
             Self::Printer => "printer",
+            Self::Lock => "lock",
         }
     }
 }
@@ -346,6 +351,7 @@ fn said(network: &Network, place: &Place, device: &Device) -> Value {
         ),
         Kind::GameConsole => made(device.vendor.as_deref(), device.model.as_deref()),
         Kind::Printer => json!(device.printer),
+        Kind::Lock => Value::Null,
     };
     answer["figures"] = figures;
     answer["network"] = json!(entry(network, device));
@@ -386,6 +392,11 @@ pub fn devices_json(network: &Network) -> Value {
         away(network)
             .iter()
             .map(|(place, off)| said_away(place, off)),
+    );
+    places.extend(
+        locks::places(network)
+            .iter()
+            .map(|(place, lock)| locks::said(place, lock)),
     );
     answered(json!({
         "schema": "net.home/1",

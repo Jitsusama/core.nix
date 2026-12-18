@@ -194,6 +194,10 @@ in
     };
   };
 
+  # Whether the machine's nodes read a level said as `name`, for a
+  # module that says a source with one (said.nix).
+  inherit readsNames;
+
   # Whether a cell may sense a ref of a repository named here.
   sensed = words != [ ] && opened != [ ];
 

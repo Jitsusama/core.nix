@@ -713,8 +713,8 @@ mod tests {
             devices: read_back(&house, "device"),
             links: read_back(&house, "link"),
             internet: read_back(&house, "internet").into_iter().next(),
-            concerns: Vec::new(),
             offline: read_back(&house, "away"),
+            ..Network::default()
         };
         crate::room::work_out(&mut network);
         for device in &network.devices {
