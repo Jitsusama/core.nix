@@ -509,19 +509,33 @@ pub struct Standing {
 #[must_use]
 pub fn standing(dir: &Path) -> Vec<Standing> {
     let parked = super::super::held(dir).into_iter().filter(|one| one.parked);
-    let mut frozen: Vec<Standing> = parked
-        .filter_map(|one| {
-            let pid = frozen_pid(dir, &one.id)?;
-            let (since, keeps) = (scope::since(pid, &one.id), scope::keeps(pid, &one.id));
-            Some(Standing {
-                id: one.id,
-                since,
-                keeps,
-            })
-        })
-        .collect();
+    let mut frozen: Vec<Standing> = parked.filter_map(|one| stood(dir, one.id)).collect();
     frozen.sort_by(|one, other| (one.since, &one.id).cmp(&(other.since, &other.id)));
     frozen
+}
+
+/// The hold `id` in `dir` as one whose record names a program frozen.
+fn stood(dir: &Path, id: String) -> Option<Standing> {
+    let pid = frozen_pid(dir, &id)?;
+    let (since, keeps) = (scope::since(pid, &id), scope::keeps(pid, &id));
+    Some(Standing { id, since, keeps })
+}
+
+/// Each hold in `dir` whose record names a program frozen and whose
+/// holder serves it no longer, as a holder killed outright leaves
+/// one that takes no hang-up: no listing of what is held names it,
+/// so nothing wakes or ends its program but who asks this ([`end`]).
+#[must_use]
+pub fn left(dir: &Path) -> Vec<Standing> {
+    let records = super::super::records(dir).into_iter();
+    let ids = records.filter_map(|path| Some(path.file_stem()?.to_str()?.to_owned()));
+    let named: Vec<Standing> = ids.filter_map(|id| stood(dir, id)).collect();
+    if named.is_empty() {
+        return named;
+    }
+    let held = super::super::held(dir);
+    let served = |one: &Standing| held.iter().any(|held| held.id == one.id);
+    named.into_iter().filter(|one| !served(one)).collect()
 }
 
 /// The bytes of memory the frozen program of the hold `id` in `dir`

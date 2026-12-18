@@ -564,6 +564,32 @@ async fn a_look_ends_the_frozen_a_machine_short_of_memory_needs_back() {
     );
 }
 
+// The freeze's own VM test, 18 December 2026: a holder killed
+// outright left its frozen program stopped where no listing of what
+// is held names it, so no end asked of its hold reached it. The
+// node's look is what finds it, and ends it.
+#[tokio::test]
+async fn a_look_ends_the_frozen_program_of_a_hold_whose_holder_has_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = machine(dir.path(), true);
+    let ended = both_frozen(&machine);
+    let holdings = Holdings::default();
+    holdings.let_go_ended(&machine);
+    assert!(
+        taken(&ended).is_empty(),
+        "each holder serves its hold: none ends"
+    );
+
+    fs::remove_file(machine.held.join(format!("{BESIDE}.sock"))).expect("its socket goes");
+    holdings.let_go_ended(&machine);
+    assert_eq!(taken(&ended), [BESIDE], "the one whose holder went ends");
+    let said = crate::lines::said().join("\n");
+    assert!(
+        said.contains("hold b0b0d1ce's frozen program was ended as its holder had gone"),
+        "and the log says which, and why: {said}"
+    );
+}
+
 // Term 3 of the ask: a program stopped under one harness would wake
 // as the old one after another was laid, where every start since
 // runs the new. So a harness laid anew ends each frozen program, its

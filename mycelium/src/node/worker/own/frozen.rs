@@ -137,10 +137,15 @@ pub(super) fn laid_anew<S>(shared: &Shared<S>) {
 }
 
 /// What a look of `shared`'s node at its holds does for those frozen:
-/// reads the lay, which ends them all where a harness was laid since
-/// ([`laid_anew`]), and ends the longest frozen where the machine is
-/// short of memory ([`shed`]). Nothing is read where none is frozen.
+/// ends each whose holder has gone, which nothing else would
+/// ([`frozen::left`]), reads the lay, which ends them all where a
+/// harness was laid since ([`laid_anew`]), and ends the longest
+/// frozen where the machine is short of memory ([`shed`]). Past the
+/// records, nothing is read where none is frozen.
 pub(in super::super) fn looked<S: Store>(shared: &Shared<S>) {
+    for one in frozen::left(&shared.held) {
+        ends(shared, &one, "as its holder had gone");
+    }
     if frozen::standing(&shared.held).is_empty() {
         return;
     }

@@ -32,7 +32,9 @@ The parts of `../holder.rs` kept apart from it:
   the same program run again, only where it would start what was to
   start as it froze; and each end of a frozen program, which leaves
   the hold plain parked: by a claim answered, another command named,
-  the hold's end, its own death, or whoever needs its memory.
+  the hold's end, its own death, or whoever needs its memory; and
+  the holds a holder that went left a program frozen in, which no
+  list of what is held names, for their node to end.
 - `proxy.rs`: where the agents' proxy's socket is, the one agent a
   held program may sign with: in the runtime folder the person's
   environment names, else the holder's own.

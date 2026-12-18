@@ -31,6 +31,8 @@ NODE = f"/run/user/1000/mycelium/{REALM}.sock"
 COUNTS = 'n=0; while :; do n=$((n + 1)); echo "$$ $n" > "$0.tmp"; mv "$0.tmp" "$0"; sleep 0.2; done'
 # A holder answers a frame, a wake or an end within seconds on a host busy with other tests.
 FOLLOWING = dt.timedelta(minutes=1)
+# A node looks at its holds as one changes and each minute, so a look comes within two.
+LOOKED = dt.timedelta(minutes=3)
 
 
 def own(machine: BaseMachine, command: str, *, succeed: bool = True) -> str:
@@ -188,14 +190,20 @@ def test_a_frozen_program_ends_with_its_hold(hold: Hold) -> None:
 
 
 @pytest.mark.usefixtures("node")
-def test_a_frozen_program_whose_holder_was_killed_ends_with_its_hold(machine: BaseMachine) -> None:
-    """A holder killed while its program is frozen leaves it for the hold's end, which ends it."""
+def test_a_frozen_program_whose_holder_was_killed_is_ended_by_its_node(
+    machine: BaseMachine,
+) -> None:
+    """A holder killed while its program is frozen leaves it for its node's look, which ends it."""
     # The kernel hangs up a killed holder's terminal, which ends a frozen program that takes the
-    # hang-up as most do. One that takes none, as this one, is left frozen with no holder.
+    # hang-up as most do. One that takes none, as this one, is left frozen with no holder, in a
+    # hold no list names: an end asked by its id reaches nothing, and the node's look finds it.
     left = Hold(machine, "left", first="trap '' HUP; ")
     pid = left.frozen()
     machine.succeed(f"kill -KILL {left.record()['holder']}")
     machine.succeed(f"test -e /proc/{pid}")
     assert left.stands_still(), "the program counted on once its holder was killed"
-    own(machine, f"mycelium --realm {REALM} holds {left.id} end")
-    machine.wait_until_fails(f"test -e /proc/{pid}", timeout=FOLLOWING)
+    machine.wait_until_fails(f"test -e /proc/{pid}", timeout=LOOKED)
+    said = f"hold {left.id}'s frozen program was ended as its holder had gone"
+    machine.wait_until_succeeds(
+        f"journalctl --no-pager | grep -F {shlex.quote(said)}", timeout=FOLLOWING
+    )

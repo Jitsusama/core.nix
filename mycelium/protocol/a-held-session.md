@@ -1587,7 +1587,9 @@ reads the program's end, tells the journal as of any run's end, says
 none`, and the hold stays parked. A holder that is killed has its
 terminal hung up by the kernel, which ends a frozen program that
 neither handles a hang-up nor ignores it; one that does either is
-left frozen with no holder. A hold ended by its id whose holder
+left frozen with no holder, in a hold no list names, until its node's
+next look at its holds ends it (The Worker Socket). A hold ended by
+its id whose holder
 was killed has the program its record names as frozen ended first, by
 that group and only where the kernel says the process stands in it,
 so none outlives its hold stopped. A service manager that reloads

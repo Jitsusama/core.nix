@@ -894,7 +894,11 @@ one frozen longest first: as many as give back what is in use past
 three fifths, counted by the memory no file backs in each one's scope,
 and one a look while tasks stall. A harness laid for the machine's
 sessions since a program froze ends it too, with every other frozen
-there, as the node next reads which is laid. An ended program leaves
+there, as the node next reads which is laid. A look ends as well the
+frozen program of a hold whose holder serves it at no socket, as one
+killed outright leaves a program that takes no hang-up: no list of
+what is held names that hold, so nothing else reaches it. An ended
+program leaves
 its hold parked, with nothing lost, since a park's writing came first,
 and its next wake starts it as from any park. The node's log says
 each freeze and each end with the bytes the program kept.

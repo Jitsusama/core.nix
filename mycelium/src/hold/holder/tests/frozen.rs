@@ -594,6 +594,28 @@ async fn no_program_outlives_its_hold_frozen() {
     );
 }
 
+// The freeze's own VM test, 18 December 2026: a holder killed
+// outright left a program that takes no hang-up stopped for good, in
+// a hold no listing named, so nothing would ever have ended it.
+#[tokio::test]
+async fn a_frozen_program_whose_holder_serves_it_no_longer_is_named_as_left() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let _stood = gives(root.path(), Stood::default());
+    let (dir, held, _holder) = holding_sh(root.path()).await;
+    let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+    freezes(&mut window, &dir).await;
+    assert!(
+        frozen::left(&dir).is_empty(),
+        "wanted: none named as left while its holder serves it"
+    );
+
+    // A holder killed outright answers at no socket, and its record
+    // stands as it last wrote it.
+    fs::remove_file(socket(&dir, ID)).expect("its socket goes");
+    let left: Vec<String> = (frozen::left(&dir).into_iter()).map(|one| one.id).collect();
+    assert_eq!(left, [ID], "wanted: the hold whose holder went, named");
+}
+
 #[tokio::test]
 async fn what_is_frozen_is_read_only_of_a_parked_hold() {
     let root = tempfile::tempdir().expect("a temporary folder");

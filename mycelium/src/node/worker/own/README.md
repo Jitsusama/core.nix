@@ -21,8 +21,8 @@ What `../own.rs` keeps apart from itself:
   marked parked, its holder doesn't say it freezes, or the machine
   is short of memory. And the frozen its node ends again, each left
   plain parked: the longest frozen first where the machine is short
-  of memory, at the looks it makes of its holds, and every one where
-  a harness was laid since.
+  of memory, at the looks it makes of its holds, every one where
+  a harness was laid since, and one whose holder has gone.
 - `launched.rs`: what bounds a command a session names for its
   own hold: the fence its node said of the hold, and its holder's
   own words, read where the kernel shows them, which must tell it
