@@ -27,7 +27,7 @@ import {
 	refusalOf,
 } from "../../../../lib/internal/carry/lands.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { QUEST, SESSION } from "./support/arriving.ts";
+import { leavesFrom, QUEST, SESSION } from "./support/arriving.ts";
 import * as machines from "./support/machines.ts";
 import { PLACE, roomOf } from "./support/room.ts";
 
@@ -45,6 +45,7 @@ const UNHELD = "1".repeat(40);
 /** The machine asked: a home, the work tool's trees in it and its records. */
 function landing(more: Partial<Landing> = {}): Landing {
 	const home = folder(made, "arriving");
+	const handovers = join(folder(made, "scratch"), QUEST, "handover");
 	return {
 		exec,
 		home,
@@ -52,7 +53,8 @@ function landing(more: Partial<Landing> = {}): Landing {
 		records: join(folder(made, "state"), "cut"),
 		machine: HERE,
 		session: SESSION,
-		handover: join(folder(made, "scratch"), QUEST, "handover", "kestrel"),
+		handover: join(handovers, "kestrel"),
+		leftFrom: join(handovers, HERE),
 		runsHere: () => false,
 		now: () => new Date("2026-12-18T05:00:00.000Z"),
 		...more,
@@ -72,6 +74,23 @@ async function withApp(more: Partial<Landing> = {}) {
 	const here = landing(more);
 	const origin = await bareOrigin(made);
 	return { here, origin, ...(await standsAt(here, origin, "src", "app")) };
+}
+
+/** A machine a session left a tree on, and what it would come back with. */
+type Left = Awaited<ReturnType<typeof leftAhead>>;
+
+/**
+ * A machine the session left with its tree at `~/src/app` on `topic`,
+ * as the work tool's records and its own done file say, asked a
+ * moment later of that branch wound back by a commit: `back`, which
+ * the machine holds.
+ */
+async function leftAhead() {
+	const stood = await withApp({ now: () => new Date(Date.now() + 1000) });
+	const { here, tree } = stood;
+	recorded(here, tree, SESSION);
+	await leavesFrom(made, here.home, tree, here.leftFrom ?? "");
+	return { ...stood, back: await git(tree, "rev-parse", "topic~1") };
 }
 
 /** A tree asked of at `path`, on `topic` at `head`. */
@@ -182,6 +201,51 @@ describe("a machine asked what it would refuse of a session's trees", () => {
 		]);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(ahead);
 	});
+
+	it("refuses nothing of a branch there that would give way: the session's own, standing where its leaving of this machine left it, and keeps nothing yet", async () => {
+		const { here, origin, tree, head, back } = await leftAhead();
+
+		const refusals = await asks(here, app(origin, back));
+
+		expect(refusals).toEqual([]);
+		expect(await git(tree, "rev-parse", "topic")).toBe(head);
+		expect(
+			await git(tree, "for-each-ref", "refs/pi-aside/"),
+			"the refs kept aside, which an arrival makes and an ask doesn't",
+		).toBe("");
+	});
+
+	it.each([
+		[
+			"a commit was made on it here since the session left",
+			async ({ tree }: Left) => {
+				await commit(tree, "more.txt", "made here since\n");
+				return {};
+			},
+		],
+		[
+			"a pi here runs the session by now",
+			async () => ({ runsHere: () => true }),
+		],
+		["something works in the tree", async () => ({ working: () => [4242] })],
+		[
+			"the work tool's records name another session on the tree too",
+			async ({ here, tree }: Left) => {
+				recorded(here, tree, "01a19222-other");
+				return {};
+			},
+		],
+	])(
+		"says a branch there that the session left stays where %s",
+		async (_why, changes) => {
+			const left = await leftAhead();
+			const here = { ...left.here, ...(await changes(left)) };
+
+			expect(await asks(here, app(left.origin, left.back))).toEqual([
+				"osprey: ~/src/app holds its branch with commits the one to carry lacks: take them in first, or carry to another machine.",
+			]);
+		},
+	);
 
 	it("says nothing of a branch there where the machine doesn't hold the commit to carry", async () => {
 		const { here, origin } = await withApp();

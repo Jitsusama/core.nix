@@ -22,7 +22,6 @@ import {
 	type Arriving,
 	arrive,
 } from "../../../../lib/internal/carry/arrive.ts";
-import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import { tellGaveWay } from "../../../../lib/internal/carry/left-here.ts";
 import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
@@ -30,7 +29,13 @@ import { standOnBranch } from "../../../../lib/internal/carry/settle-tree.ts";
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { fakeClock, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
+import {
+	fakeClock,
+	leavesFrom,
+	QUEST,
+	SESSION,
+	scratchOf,
+} from "./support/arriving.ts";
 import * as machines from "./support/machines.ts";
 
 const { bareOrigin, cloneAt, commit, exec, folder, removeAll } = machines;
@@ -77,21 +82,8 @@ async function began(place = join("src", "app")): Promise<Away> {
 }
 
 /** Carries the session from `home`, where it holds `tree`, into `into`. */
-async function leaves(home: string, tree: string, into: string) {
-	const file = join(folder(made, "sessions"), `2026-11-07_${SESSION}.jsonl`);
-	writeFileSync(
-		file,
-		`${JSON.stringify({ type: "session", id: SESSION, cwd: tree })}\n`,
-	);
-	await carryAway({
-		exec,
-		into,
-		home,
-		quest: QUEST,
-		session: { id: SESSION, cwd: tree, file },
-		trees: [tree],
-	});
-}
+const leaves = (home: string, tree: string, into: string) =>
+	leavesFrom(made, home, tree, into);
 
 /** The machine the session comes back to: its home, its records and its notes. */
 function landing() {
