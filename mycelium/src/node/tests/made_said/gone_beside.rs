@@ -7,6 +7,7 @@
 //! that the book lets it go for good; any other answer keeps
 //! nothing, and a place no such link named is refused as it was.
 
+use super::released::no_make_at;
 use super::*;
 
 /// A node on skiff whose book holds no make and whose one provider
@@ -122,4 +123,22 @@ async fn a_release_said_of_a_machine_its_provider_doesnt_say_gone_keeps_nothing(
             "and no line is written"
         );
     }
+}
+
+// The node dials only a place a link over its own provider's way
+// named a machine at, so the word is no way to have it run its
+// provider at a place of the asker's choosing.
+#[tokio::test]
+async fn a_release_said_of_a_place_no_link_named_a_machine_at_is_refused_as_it_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asked = dir.path().join("asked");
+    let link = format!("echo \"$2\" >> '{}'\nexit 1", asked.display());
+    let shared = osprey_beside(dir.path(), &link);
+
+    assert_eq!(
+        maker_says(&shared, ("wren-place", "released", BY), made::PERSON).await,
+        no_make_at("wren-place"),
+        "no machine is known at the place"
+    );
+    assert!(!asked.exists(), "and its provider is asked nothing");
 }
