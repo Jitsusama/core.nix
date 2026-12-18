@@ -31,10 +31,17 @@ const WAY: &str = "ask for it again, or carry the session with no pass";
 /// nothing of the scratch: it names the session's trees alone.
 pub const NO_SCRATCH: &str = "its pass names its trees and holds nothing of its scratch";
 
-/// `said`, another program's words, with no control character as
-/// itself, by its two ends where it is longer than `most` characters.
-fn quoted(said: &str, most: usize) -> String {
-    short(&crate::declared::controls_escaped(said.trim()), most)
+/// The refusal that opens with `opens`, says `said`, another
+/// program's words, and ends on the way: `said` with no control
+/// character as itself, and by its two ends where the refusal
+/// would else reach [`MOST`] characters, so short names leave it
+/// whole and the longest leave it the least room.
+fn with_why(opens: &str, said: &str) -> String {
+    let ends = format!("; {WAY}");
+    let taken = opens.chars().count() + ends.chars().count();
+    let room = (MOST - 1).saturating_sub(taken);
+    let said = short(&crate::declared::controls_escaped(said.trim()), room);
+    format!("{opens}{said}{ends}")
 }
 
 /// What `here` says where its session's harness packed no pass
@@ -42,8 +49,7 @@ fn quoted(said: &str, most: usize) -> String {
 #[must_use]
 pub fn unpacked(here: &str, of: &Asked, why: &str) -> String {
     let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 80);
-    format!("{here} packed no pass ahead of {session}: {why}; {WAY}")
+    with_why(&format!("{here} packed no pass ahead of {session}: "), why)
 }
 
 /// What is said where the landing laid no pass `pass`, for `why`,
@@ -51,8 +57,7 @@ pub fn unpacked(here: &str, of: &Asked, why: &str) -> String {
 #[must_use]
 pub fn unlaid(of: &Asked, pass: u64, why: &str) -> String {
     let (to, session) = (short(&of.to, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 70);
-    format!("{to} laid no pass {pass} of {session}: {why}; {WAY}")
+    with_why(&format!("{to} laid no pass {pass} of {session}: "), why)
 }
 
 /// What is said where the landing says another pass stands there
@@ -122,6 +127,6 @@ pub fn stood_still(here: &str, of: &Asked, pass: u64) -> String {
 #[must_use]
 pub fn unkept(here: &str, of: &Asked, pass: u64, why: &str) -> String {
     let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 50);
-    format!("{here}'s harness kept no pass {pass} of {session} as landed: {why}; {WAY}")
+    let opens = format!("{here}'s harness kept no pass {pass} of {session} as landed: ");
+    with_why(&opens, why)
 }

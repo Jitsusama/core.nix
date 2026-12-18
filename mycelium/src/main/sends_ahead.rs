@@ -18,7 +18,7 @@ use super::print_line;
 /// What this machine's node at `socket` says came of the pass `of`,
 /// asked of it once and waited on to the pass's end. A node that
 /// answers nothing whole, or what is no answer to a pass, is a pass
-/// that failed, in the words of what read it.
+/// that failed, said as this command's own.
 fn taken(socket: &Path, of: &Asked) -> Outcome {
     let asked = Request::SendAhead(SendAhead {
         quest: of.quest.clone(),
@@ -33,8 +33,19 @@ fn taken(socket: &Path, of: &Asked) -> Outcome {
         },
         Ok(Ok(_)) => Outcome::Failed(no_answer(of)),
         Ok(Err(why)) => Outcome::Failed(why),
-        Err(error) => Outcome::Failed(error.to_string()),
+        Err(error) => Outcome::Failed(unanswered(of, &error)),
     }
+}
+
+/// What is said where the node couldn't be asked, or was asked and
+/// went before it answered, for `error`.
+fn unanswered(of: &Asked, error: &io::Error) -> String {
+    format!(
+        "this machine's node gave no answer to a pass ahead of {}: {}; ask for it again, or \
+         carry the session with no pass",
+        mycelium::bulk::refusals::short(&of.session, 40),
+        mycelium::bulk::refusals::short(&error.to_string(), 80)
+    )
 }
 
 /// What is said where the node answered a pass with what says
