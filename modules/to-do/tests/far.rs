@@ -13,7 +13,8 @@
 //! is found of one and his word on one in no
 //! file and never standing for a to-do of the folder's that takes its
 //! key, an act on the far one he was shown refused once it has, his
-//! done on one holding for that saying of it alone, one whose session
+//! done on one standing through its to-do said again until its session
+//! took it, one whose session
 //! goes by no address offered its put-off alone, his done handed
 //! to its session through the node, sent again by itself once refused,
 //! and one that session turns back waiting on him again, saying why;
@@ -952,21 +953,24 @@ fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
     );
 }
 
-// His done is on one saying of a to-do: its session counts each time it
-// says the to-do anew, and one raised again waits on him again. A to-do
-// of a session that goes by no address of an address's shape is listed,
-// but a done on it could be told to nobody, so it offers its put-off
-// alone.
+// His done is not undone by a raising alone (DM2UB0, 2026-12-18): its
+// session counts each time it says the to-do anew, and while no word
+// has come that the session took his done, one said again asking the
+// same stays done and his done is sent for the saying said now. Once
+// its session took the done, one it says again waits on him again. A
+// to-do of a session that goes by no address of an address's shape is
+// listed, but a done on it could be told to nobody, so it offers its
+// put-off alone.
 #[test]
-fn his_done_is_on_one_saying_and_a_session_with_no_address_offers_a_put_off_alone() {
+fn his_done_stands_until_its_session_took_it_and_a_session_with_no_address_offers_a_put_off() {
     let dir = tempfile::tempdir().unwrap().keep();
-    let says = node(&dir.join("node.sock"));
+    let (says, steers) = node_steering(&dir.join("node.sock"));
     let again = |count: u64| {
         let more = json!({"done": "person", "ready": true, "said": count});
         elsewhere(&json!([said("again", &more)]))
     };
     says.send(again(1)).expect("the stand-in node runs");
-    let daemon = following(dir, &json!([]));
+    let (daemon, journal) = following_heard(dir, &json!([]));
     let mut client = daemon.client();
     let mut held = BTreeMap::new();
     take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
@@ -989,19 +993,57 @@ fn his_done_is_on_one_saying_and_a_session_with_no_address_offers_a_put_off_alon
         "his done on its first saying: {answer}"
     );
     told(&mut client, &mut held, |held| state(held) == "done");
+    // The waits only bound how long a daemon that never sends is
+    // waited on. The stand-in node refuses the first steer it is asked.
+    let wait = Duration::from_secs(30);
+    let refused = steers.recv_timeout(wait).unwrap_or_default();
+    assert_eq!(
+        refused["steer"]["raised"], 1,
+        "his done is sent for the saying he answered: {refused}"
+    );
     says.send(again(2)).expect("the stand-in node runs");
+    let sent = std::iter::from_fn(|| steers.recv_timeout(wait).ok());
+    let borne = sent.take(3).find(|steer| steer["steer"]["raised"] == 2);
+    let borne = borne.unwrap_or_default();
+    assert_eq!(
+        (&borne["address"], &borne["steer"]["want"], &borne["steer"]["value"]),
+        (&json!("SKIFF1"), &json!("to-do:QEST-F:again"), &json!("done")),
+        "said again by a session no word of whose taking had come, his done is sent \
+         to it for the saying it says now: {borne}"
+    );
+    let stands = heard_until(&journal, "stands though").pop().unwrap_or_default();
+    assert_eq!(
+        stands,
+        "<6>the done given on \"QEST-F:again\" stands though the session SKIFF1 says that \
+         to-do again: no word that the session took the done had come, so the done is \
+         sent to it again for the saying it says now, and the to-do stays done for the \
+         person",
+        "and the journal is told so"
+    );
+    says.send(talked(&borne["steer"]["id"], "delivered", ""))
+        .expect("the stand-in node runs");
+    heard_until(&journal, "was taken");
+    let mut afresh = BTreeMap::new();
+    take(&mut afresh, &daemon.client().ask(&json!({"id": 1, "ask": "watch"})));
+    assert_eq!(
+        (state(&afresh), state(&held)),
+        (json!("done"), json!("done")),
+        "and it stays done for him all the while"
+    );
+    says.send(again(3)).expect("the stand-in node runs");
     told(&mut client, &mut held, |held| state(held) == "now");
     assert_eq!(
         held["to-do:QEST-F:again"].get("joel"),
         None,
-        "said anew by its session, it waits on him again"
+        "said again by its session after that session took his done, it waits on him \
+         again"
     );
     let late = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(
         late["error"]["code"], "changed",
         "and a press on its row as it read before that saying is refused: {late}"
     );
-    let mut nameless = again(2);
+    let mut nameless = again(3);
     nameless[0]["address"] = json!("a-session-id-and-no-address");
     says.send(nameless).expect("the stand-in node runs");
     told(&mut client, &mut held, |held| {

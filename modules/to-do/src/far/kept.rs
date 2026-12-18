@@ -714,6 +714,8 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
         at: done.get("at")?.as_u64()?,
         owed: flag("owed"),
         rests: flag("rests"),
+        known: None,
+        borne: false,
     })
 }
 

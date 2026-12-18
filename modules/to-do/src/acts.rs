@@ -62,12 +62,16 @@ pub type Wake = Box<dyn Fn() + Send + Sync>;
 
 /// Joel's word on a to-do a session on another machine said: which
 /// saying of the to-do it was given on, and what settled.json would
-/// keep of it.
+/// keep of it; how that to-do was `known` done then, where it said;
+/// and whether it is a done `borne` on to a saying he never pressed
+/// (acts/borne.rs).
 struct Far {
     raised: u64,
     field: &'static str,
     said: String,
     at: u64,
+    known: Option<String>,
+    borne: bool,
 }
 
 impl Far {
@@ -87,8 +91,10 @@ impl Far {
 /// beside that to-do on this machine's disk (far/kept.rs), so it holds
 /// through the daemon starting again: which saying it was given on, in
 /// what words, when, whether it is still `owed` its session and
-/// `rests`, that session having ended, and the `id` its send bore
-/// where it was handed over and awaits its session's word.
+/// `rests`, that session having ended, the `id` its send bore
+/// where it was handed over and awaits its session's word, how its
+/// to-do was `known` done, and whether it was `borne` on to that
+/// saying (acts/borne.rs).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
     pub key: String,
@@ -99,6 +105,8 @@ pub struct Answered {
     pub owed: bool,
     pub rests: bool,
     pub id: Option<String>,
+    pub known: Option<String>,
+    pub borne: bool,
 }
 
 /// Owes `done` its session through `sends`, resting where that session
@@ -155,7 +163,8 @@ pub struct Acts {
 /// it gives none; whether that session is `named`: it gives both an
 /// address and a name, so his done on its to-do has somewhere to be
 /// told; whether it is `gone`, ended as the node says it, so nothing
-/// reaches it; and what the to-do says (stream.rs's `said`).
+/// reaches it; what the to-do says (stream.rs's `said`); and how it
+/// is `known` done, where it says (stream.rs's `done_word`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
     pub of: String,
@@ -163,6 +172,7 @@ pub struct Sayer {
     pub named: bool,
     pub gone: bool,
     pub said: String,
+    pub known: Option<String>,
 }
 
 impl Sayer {
@@ -195,6 +205,7 @@ pub fn sayer(item: &Value) -> Sayer {
         named: !address.is_empty() && !session.is_empty(),
         gone: word("state") == "ended",
         said: said(item),
+        known: done_word(item),
     }
 }
 
@@ -312,6 +323,8 @@ impl Acts {
                 owed: rests.is_some(),
                 rests: rests.unwrap_or(false),
                 id,
+                known: word.known.clone(),
+                borne: word.borne,
             }
         });
         answered.collect()
@@ -330,6 +343,8 @@ impl Acts {
                 field: "done",
                 said: one.said.clone(),
                 at: one.at,
+                known: one.known.clone(),
+                borne: one.borne,
             };
             let done = word.done(&one.key, &one.of);
             far.insert((one.key.clone(), one.of.clone()), word);
@@ -666,6 +681,8 @@ impl Acts {
             field,
             said,
             at,
+            known: says.known.clone(),
+            borne: false,
         };
         let owed = (field == "done").then(|| word.done(item, &says.of));
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
@@ -750,6 +767,7 @@ fn now_ms() -> u64 {
 }
 
 mod back;
+mod borne;
 mod passed;
 mod turned;
 pub use passed::Holds;
