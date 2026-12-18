@@ -2,7 +2,8 @@
 //! that machine's node as a strictly fenced agent's, whatever it
 //! says of who asks, so the node places it as it places a run
 //! asked there; and one fed its asker's input or naming a folder is
-//! refused saying what works.
+//! refused saying what works, and counted once for each ask that
+//! differs, however often the worker asks it.
 //!
 //! The person's words, 11 December 2026: "we need to support running
 //! commands across machines connected to the mycelium. not being
@@ -174,4 +175,128 @@ async fn a_dialled_workers_run_fed_input_or_naming_a_folder_is_refused_saying_wh
             "the log says the refusal: {why}"
         );
     }
+}
+
+/// A run tern asks skiff that is fed its asker's input for `command`.
+fn fed_for(command: &str) -> Run {
+    asked_saying(json!({"command": [], "fed": {"command": [command], "bytes": 3}}))
+}
+
+/// How many of the refusals counted on this thread are a run's.
+fn runs_counted() -> usize {
+    let counted = crate::unlike::counted_here();
+    counted.iter().filter(|kind| **kind == "link:run").count()
+}
+
+// A caller that asks again what it was refused meets one difference,
+// however often it knocks: a worker asked the machine that dialled
+// it the same fed run every twenty seconds, and the count took each
+// knock as a refusal more, so one loop read as a pain of the
+// machine. Each is refused and said in the log as ever. Three asks
+// that differ are three differences, and reach the bar.
+#[tokio::test]
+async fn a_run_a_worker_asks_again_alike_is_refused_each_time_and_counted_once() {
+    let again: Vec<Run> = (0..180).map(|_| fed_for("cat")).collect();
+    let before = crate::lines::said().len();
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, again).await;
+    assert_eq!(failed.len(), 180, "each is refused as it is asked");
+    assert!(
+        handed.is_empty(),
+        "and its node is asked nothing: {handed:?}"
+    );
+    let refusal = "run: refused a run tern, a worker this machine dialled, asked: it is fed";
+    let said = crate::lines::said();
+    let logged = said[before..].iter().filter(|line| line.contains(refusal));
+    assert_eq!(logged.count(), 180, "the log says each refusal");
+    assert_eq!(
+        runs_counted(),
+        1,
+        "one ask refused, however often it was asked"
+    );
+
+    // On a link of its own, which counts afresh what it refuses.
+    let differing = vec![
+        fed_for("cat"),
+        fed_for("tee"),
+        fed_for("cat"),
+        asked_saying(json!({"folder": "/srv/rows"})),
+        fed_for("tee"),
+        asked_saying(json!({"folder": "/srv/rows"})),
+    ];
+    let (failed, _) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, differing).await;
+    assert_eq!(failed.len(), 6, "each of these is refused too");
+    let bar = usize::try_from(crate::unlike::BAR).expect("a bar that fits");
+    assert_eq!(
+        runs_counted(),
+        1 + bar,
+        "three asks that differ are counted each once, which is the bar"
+    );
+}
+
+// Two asks are alike where they name one command, one folder, one
+// command to be fed for and one act: one that differs in any of
+// those is another ask, counted for itself, and none of them again.
+#[tokio::test]
+async fn runs_a_worker_asks_that_differ_in_what_they_ask_are_each_counted() {
+    let act = |name: &str| json!({"name": name, "asker": "tern/lane01"});
+    let fed = json!({"command": ["cat"], "bytes": 3});
+    let differing = [
+        json!({"folder": "/srv/rows"}),
+        json!({"folder": "/srv/logs"}),
+        json!({"folder": "/srv/rows", "command": ["ls"]}),
+        json!({"folder": "/srv/rows", "command": [], "act": act("restarts-file-events")}),
+        json!({"folder": "/srv/rows", "command": [], "act": act("reads-file-events")}),
+        json!({"folder": "/srv/rows", "command": [], "fed": fed}),
+    ];
+    let twice = differing.iter().chain(&differing).cloned();
+    let asked: Vec<Run> = twice.map(asked_saying).collect();
+    let (failed, _) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, asked).await;
+    assert_eq!(failed.len(), 12, "each is refused, both times it is asked");
+    assert_eq!(
+        runs_counted(),
+        6,
+        "each that differs is counted once, and none again"
+    );
+}
+
+// An end keeps so many differing asks as counted and no more: one
+// past them is counted each time it is asked, as every refusal was
+// before any was kept.
+#[tokio::test]
+async fn a_run_refused_past_the_asks_an_end_keeps_is_counted_each_time() {
+    let kept = 64;
+    let once: Vec<Run> = (0..=kept)
+        .map(|nth| fed_for(&format!("cat-{nth}")))
+        .collect();
+    let asked: Vec<Run> = once.iter().chain(&once).cloned().collect();
+    let (failed, _) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, asked).await;
+    assert_eq!(failed.len(), 2 * (kept + 1), "each is refused");
+    assert_eq!(
+        runs_counted(),
+        kept + 2,
+        "each kept is counted once, and the one past them both times it was asked"
+    );
+}
+
+// A worker machine beside this one that asks again what it was
+// refused is counted as a worker this machine dialled is.
+#[tokio::test]
+async fn a_run_a_worker_beside_asks_again_alike_is_counted_once() {
+    let fed = || Run {
+        by: Some(By::Agent(Kind::Fence)),
+        quest: Some(GIVEN.to_owned()),
+        ..fed_for("cat")
+    };
+    let asked = vec![fed(), fed(), fed()];
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::ByKey, asked).await;
+    assert_eq!(failed.len(), 3, "each is refused as it is asked");
+    assert!(
+        handed.is_empty(),
+        "and its node is asked nothing: {handed:?}"
+    );
+    assert_eq!(
+        runs_counted(),
+        1,
+        "one ask refused, however often it was asked"
+    );
 }
