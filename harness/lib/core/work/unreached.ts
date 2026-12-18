@@ -53,12 +53,22 @@ export function unreached(result: ExecResult): boolean {
 	);
 }
 
+/** How long the second try of an unreached push waits. */
+const FIRST_WAIT_MS = 1000;
+
 /**
- * How long each further try of an unreached push waits, in
- * milliseconds: four more tries over fifteen seconds. A host that
- * turns down half its connections takes one of five 31 times in 32.
+ * How many more tries an unreached push gets, each waiting twice as
+ * long as the one before: five tries in all, over fifteen seconds. A
+ * host that turns away half of what comes takes one of five 31 times
+ * in 32.
  */
-export const TRIES_AGAIN_AFTER_MS: readonly number[] = [1000, 2000, 4000, 8000];
+const FURTHER_TRIES = 4;
+
+/** How long each further try waits, in milliseconds, in order. */
+const WAITS: readonly number[] = Array.from(
+	{ length: FURTHER_TRIES },
+	(_, nth) => FIRST_WAIT_MS * 2 ** nth,
+);
 
 /** Waits `ms` before a further try. */
 export type Waits = (ms: number) => Promise<void>;
@@ -78,8 +88,8 @@ export interface Reached {
 }
 
 /**
- * Makes `push`, and makes it again after each wait of
- * `TRIES_AGAIN_AFTER_MS` for as long as its host never takes it up.
+ * Makes `push`, and makes it again after one, two, four and eight
+ * seconds for as long as its host never takes it up.
  * A try that ends any other way, well or badly, is the last.
  */
 export async function reaching(
@@ -88,7 +98,7 @@ export async function reaching(
 ): Promise<Reached> {
 	let result = await push();
 	let turnedAway = 0;
-	for (const ms of TRIES_AGAIN_AFTER_MS) {
+	for (const ms of WAITS) {
 		if (!unreached(result)) return { result, turnedAway };
 		turnedAway += 1;
 		await waits(ms);
@@ -96,7 +106,7 @@ export async function reaching(
 	}
 	if (!unreached(result)) return { result, turnedAway };
 	turnedAway += 1;
-	const seconds = TRIES_AGAIN_AFTER_MS.reduce((sum, ms) => sum + ms, 0) / 1000;
+	const seconds = WAITS.reduce((sum, ms) => sum + ms, 0) / 1000;
 	return {
 		result,
 		turnedAway,

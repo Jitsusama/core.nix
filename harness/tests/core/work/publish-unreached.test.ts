@@ -8,13 +8,12 @@
 import { describe, expect, it } from "vitest";
 import type { Exec, ExecResult } from "../../../lib/core/exec/index.ts";
 import { createGitPublisher } from "../../../lib/core/work/publish.ts";
-import {
-	reachedLate,
-	TRIES_AGAIN_AFTER_MS,
-	unreached,
-} from "../../../lib/core/work/unreached.ts";
+import { reachedLate, unreached } from "../../../lib/core/work/unreached.ts";
 
 const TREE = "/trees/topic";
+
+/** The waits before the second, third, fourth and fifth tries. */
+const WAITS = [1000, 2000, 4000, 8000];
 
 /** A failed push that said `stderr`. */
 const failed = (stderr: string): ExecResult => ({
@@ -82,7 +81,7 @@ describe("publishing a branch whose remote's host never took the push up", () =>
 		expect(pushed).toHaveLength(3);
 		expect(pushed[1]).toBe(pushed[0]);
 		expect(pushed[2]).toBe(pushed[0]);
-		expect(waited).toEqual(TRIES_AGAIN_AFTER_MS.slice(0, 2));
+		expect(waited).toEqual(WAITS.slice(0, 2));
 		expect(outcome).toMatchObject({
 			kind: "published",
 			branch: "topic",
@@ -102,7 +101,7 @@ describe("publishing a branch whose remote's host never took the push up", () =>
 	});
 
 	it("stops once every wait is spent, and says that nothing reached the remote", async () => {
-		const every = TRIES_AGAIN_AFTER_MS.length + 1;
+		const every = WAITS.length + 1;
 		const { exec, pushed, waited, waits } = pushing(
 			Array.from({ length: every + 1 }, () => REFUSED),
 		);
@@ -110,7 +109,7 @@ describe("publishing a branch whose remote's host never took the push up", () =>
 		const outcome = await createGitPublisher({ exec, waits }).push(TREE);
 
 		expect(pushed).toHaveLength(every);
-		expect(waited).toEqual(TRIES_AGAIN_AFTER_MS);
+		expect(waited).toEqual(WAITS);
 		expect(outcome).toEqual({
 			kind: "refused",
 			branch: "topic",
@@ -188,11 +187,17 @@ describe("a push its host never took up, by git's words", () => {
 			"fatal: unable to access 'https://host.example/r.git/': The requested URL returned error: 502\n",
 		],
 	])("reads %s as one", (_what, stderr) => {
-		expect(unreached(failed(stderr))).toBe(true);
+		expect(
+			unreached(failed(stderr)),
+			`a push that failed saying «${stderr.trim()}» was never taken up`,
+		).toBe(true);
 	});
 
 	it("reads no push that went as one, whatever it printed", () => {
-		expect(unreached({ ...REFUSED, code: 0 })).toBe(false);
+		expect(
+			unreached({ ...REFUSED, code: 0 }),
+			"a push that exited 0 was taken up, whatever it printed",
+		).toBe(false);
 	});
 });
 
