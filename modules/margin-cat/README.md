@@ -645,9 +645,9 @@ top's height first; it lands at its gallop with no stand, takes each
 gap between tops in a jump and unlevel tops by a hop beside a side, as
 it goes after her on them (`Hops.heads`), and comes down through its
 trot for the last 64 pixels to its halt at the bag's place, the letter
-somebody waits on in its jaws all the way. On his laptop it halts 2.9
-to 3.7 seconds after the mail came, two or three windows side by side.
-On his desk monitor two windows side by side are 3.8 to 4.7 seconds.
+somebody waits on in its jaws all the way. On his laptop it halts 3.2
+seconds after the mail came across three windows side by side (a real
+niri, 2026-12-18) and 3.6 along two of two thirds.
 A way of over six seconds isn't taken (`Comes.LONGEST`, a cap and not
 its pace): then, as where no top ends beside that edge, it drops in
 beside her as above. Its laying out after is under 2.6
