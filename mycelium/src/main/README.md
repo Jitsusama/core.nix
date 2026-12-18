@@ -112,6 +112,8 @@ than fewer, longer ones.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
+- `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
+  command says of a node from before a sprout asked it.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the

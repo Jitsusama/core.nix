@@ -442,7 +442,7 @@ describe("the folder a lane begins in on a cloud room", () => {
 
 	it("is a lane's own where the spawn named the room's trees themselves, or a folder beside them", async () => {
 		const folder = roomLaneFor(QUEST, ONCE);
-		for (const cwd of ["/wharf/trees", "/wharf/trees/", "/wharf/src/world"]) {
+		for (const cwd of ["/wharf/trees", "/wharf/trees/", "/wharf/src/wharf"]) {
 			const { asked, start } = room();
 			const { made, make } = making();
 			await spawnHeld(

@@ -539,6 +539,17 @@ left Landed naming the change before.
     line, so one that reminds a cell of its mission counts and a
     question put in other words is missed. It gives back a count and
     no word of any line.
+- It counts from that record, too, the lines of the last whole day
+  that ask a cell where it stands or what holds it, beside those
+  that ask what it is for, each line one kind and each cell asked
+  by its address (`lib/internal/session/own-lines-asking.ts`,
+  `scripts/asks-of-cells.ts`). Joel on 17 December, to one cell:
+  «what is stalling you». The strip and the launcher's rows are held
+  to that count, and its aim is a day of none.
+  - Each machine counts the lines its own sessions read and writes
+    the day as numbers where a run from another machine may read
+    them, so the realm's day is the machines' rows added with no
+    line leaving the machine it was typed on.
 - A fleet's subagent is never given the tool, since nobody watches its
   screen and its standing is its parent's to say; it is told none of
   the notes, is never sent back and has no line kept.

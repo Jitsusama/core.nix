@@ -44,7 +44,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::{FailedHere, Shared, stands};
-use crate::carry::{HOLD_RUNS, kept, ordered, settle, through};
+use crate::carry::{BEGAN_NONE, HOLD_RUNS, kept, ordered, settle, through};
 use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
@@ -240,15 +240,21 @@ impl Asking {
 const HOLD_PARKED: &str = "parked, is its arrival's or names it";
 
 impl<S: Store> Shared<S> {
-    /// What `to`'s node says no with, asked through this node's link
-    /// with it whether the arrival of `session`, started there in the
-    /// hold `held`, began no session ([`crate::wire::Request::Unbegun`]):
-    /// for a carry this node carries on, whose wait to see that start
-    /// run ran out. Nothing where it said yes, or no link stands, or
-    /// no answer came in time.
+    /// What `to`'s node says, asked through this node's link with it
+    /// whether the arrival of `session`, started there in the hold
+    /// `held`, began no session ([`crate::wire::Request::Unbegun`]):
+    /// for a carry this node carries on, as it waits to see that
+    /// start run. Its no in its own words, and its yes in the words
+    /// a carry reads one by ([`BEGAN_NONE`]), which no no reaches a
+    /// carry in. Nothing where no link stands or no answer came in
+    /// time. The yes ends that carry's wait and starts nothing here:
+    /// a session comes back only on the yes that node gives this
+    /// node's own asking after the failed carry
+    /// ([`Self::asked_unbegun`]).
     pub(super) async fn arrival_said(&self, to: &str, session: &str, held: &str) -> Option<String> {
         match self.asks.unbegun(to, session, Some(held)).await {
-            Ok(Err(no)) => Some(no),
+            Ok(Err(no)) => Some(no).filter(|no| no != BEGAN_NONE),
+            Ok(Ok(Response::Noted)) => Some(BEGAN_NONE.to_owned()),
             Ok(Ok(_)) | Err(_) => None,
         }
     }

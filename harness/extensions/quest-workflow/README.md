@@ -331,7 +331,14 @@ shipped and tested.
   process, so the hypha's own record and the stop are read again
   once it has answered. A live hypha's `tree-release`, and a
   forced one, hand over `say` alone, and the built-in provider
-  reads neither. `tree-adopt`'s
+  reads neither. Once its provider has answered, a `tree-release`
+  looks at the tree's folder before the hypha's record goes
+  (`verbs/tree-ended.ts`): where it still stands the tree is
+  refused as not released, its record kept for a second release to
+  name it by and the release noted as blocked, and the answer says
+  what the folder holds at its top and which provider to tell. A
+  hypha's pruning at its end still takes the provider's answer as
+  the tree gone. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving
@@ -1574,8 +1581,11 @@ how the place's cloud machines are laid out
 (`lib/internal/workplace/room.ts`): the root each keeps what its
 sessions share under, the bare repository there that marks one, any
 further folders under the root whose repositories pi's git accepts,
-each of plain parts, and the opening each cloud machine's name has,
-by which one is known from afar. Untold or unread, a machine goes by
+each of plain parts, the opening each cloud machine's name has, by
+which one is known from afar, and the path under each home folder by
+which the trees are reached, which names the folder a carry lays a
+heavy checkout's tree in and the trees a ledger names by their zone.
+Untold or unread, a machine goes by
 the layout the package held before a config could say
 (`lib/internal/room/layout-told-before.ts`), and the report says
 which. Told another root on a machine that layout marks, the report

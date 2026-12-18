@@ -4,7 +4,7 @@
 # master_bound and masters_of, $1): each master binds a socket of its
 # own named for its start, and the place's socket is a link to the
 # newest. A call rides the newest while it is younger than its bound,
-# a link's half an hour and any other call's eleven hours, and is given
+# a link's five hours and any other call's eleven hours, and is given
 # a master of its own past it, the older left standing to its riders
 # (KP0L6A 6e1092d5, 3aa97734). A socket no process holds is cleared at
 # the next start, and `masters` says each master's account, start, age,
@@ -37,6 +37,11 @@ for f in master_start master_age master_bound masters_of held; do
   [[ -n "${body}" ]] || fail "have no ${f} in provider.sh"
   eval "${body}"
 done
+# The bound reach gives a link's call, in seconds, as its text says it:
+# the cases below ask master_start with it, so a bound moved there is
+# the one held to here.
+rides_to=$(text reach | sed -n 's/^    fresh=\([0-9][0-9]*\)$/\1/p')
+[[ "${rides_to}" =~ ^[0-9]+$ ]] || fail "read no one bound for a link in reach: ${rides_to}"
 
 # What a machine's name opens with, which masters_of reads, as
 # provider.sh takes it from its settings.
@@ -112,32 +117,47 @@ turn() {
 }
 
 # The first call stands a link's master and the place's socket names it.
-master_start "${socket}" true 10m '' 1800 l mycelium@room-1 -o Compression=yes
+master_start "${socket}" true 10m '' "${rides_to}" l mycelium@room-1 -o Compression=yes
 [[ -L "${socket}" ]] || fail "laid no link at the place's socket"
 first=$(readlink "${socket}")
 [[ "${first}" =~ ^[0-9a-f]+l-room-1$ ]] || fail "named a link's master ${first}, not its start, l and the place"
 n=$(count)
 [[ "${n}" = 1 ]] || fail "stood other than one master for the first call"
 # A call while it is young rides it.
-master_start "${socket}" true 10m '' 1800 l mycelium@room-1 -o Compression=yes
+master_start "${socket}" true 10m '' "${rides_to}" l mycelium@room-1 -o Compression=yes
 n=$(count)
 to=$(readlink "${socket}")
 [[ "${n}" = 1 && "${to}" = "${first}" ]] || fail "stood a second master beside a young one"
 
-# A master 2,000 seconds old: a link is given its own, and the old one
-# stands on; any other call rides it.
+# A master 2,000 seconds old: a link begun again rides it, as it did
+# the link before, and so does any other call.
 old=$(printf '%x' $((now - 2000)))l-room-1
 stand "${masters}/${old}"
 ln -sfn "${old}" "${socket}"
 master_start "${socket}" true 10m '' 39600 '' mycelium@room-1
 to=$(readlink "${socket}")
 [[ "${to}" = "${old}" ]] || fail "gave a call other than a link a master of its own under eleven hours"
-turn
-master_start "${socket}" true 10m '' 1800 l mycelium@room-1
+master_start "${socket}" true 10m '' "${rides_to}" l mycelium@room-1
 to=$(readlink "${socket}")
-[[ "${to}" != "${old}" ]] || fail "left a link on a master past half an hour"
-listens "${masters}/${old}" || fail "ended an older master its riders still hold"
-[[ -S "${masters}/${old}" ]] || fail "took away the socket of an older master its riders still hold"
+[[ "${to}" = "${old}" ]] || fail "gave a link a master of its own beside one 2,000 s old"
+
+# A master 200 seconds past a link's bound: a link is given its own,
+# and the old ones stand on; any other call rides it.
+past=$(printf '%x' $((now - rides_to - 200)))l-room-1
+stand "${masters}/${past}"
+ln -sfn "${past}" "${socket}"
+master_start "${socket}" true 10m '' 39600 '' mycelium@room-1
+to=$(readlink "${socket}")
+[[ "${to}" = "${past}" ]] ||
+  fail "gave a call other than a link a master of its own under eleven hours"
+turn
+master_start "${socket}" true 10m '' "${rides_to}" l mycelium@room-1
+to=$(readlink "${socket}")
+[[ "${to}" != "${past}" ]] || fail "left a link on a master past its bound of ${rides_to} s"
+listens "${masters}/${past}" || fail "ended an older master its riders still hold"
+[[ -S "${masters}/${past}" ]] ||
+  fail "took away the socket of an older master its riders still hold"
+listens "${masters}/${old}" || fail "ended the oldest master, which its riders still hold"
 age=$(master_age "${socket}")
 ((age < 5)) || fail "said a master just stood as ${age} s old"
 
@@ -161,14 +181,14 @@ for _ in {1..50}; do
 done
 ln -sfn "${gone}" "${socket}"
 turn
-master_start "${socket}" true 10m '' 1800 l mycelium@room-1
+master_start "${socket}" true 10m '' "${rides_to}" l mycelium@room-1
 [[ ! -e "${masters}/${gone}" ]] || fail "kept a socket no process holds"
 to=$(readlink "${socket}")
 [[ "${to}" != "${gone}" ]] || fail "left the place's socket naming a master gone"
 
 # A master from before the links, bound at the place's socket itself:
-# its age is its socket's, and a link past half an hour is given its
-# own in place of it.
+# its age is its socket's, and a call past a bound of half an hour is
+# given its own in place of it.
 worker=${masters}/room-1-worker
 stand "${worker}"
 touch -h -d "@$((now - 4000))" "${worker}"

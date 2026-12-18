@@ -497,7 +497,11 @@ by the head's writer; and the line is taken at the log's word, as the rest
 of the log is. The log alone is still the pass. The checks left
 are built on what merged, by the set mycelium's keeper lays at the newest
 main that moved the crate, which may hold several merges and is where what
-only an optimised or a static build shows is found.
+only an optimised or a static build shows is found. The crate's test
+programs that read a file by its path are not given up: they run before the
+merge in the checks of `mycelium/nix/checks.nix` that run tests once their
+lints end, and the check `no-check-left-unbuilt-runs-what-the-gate-leaves`
+fails where a list here leaves one of those unbuilt.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name
