@@ -113,6 +113,16 @@ function stays(now) {
         && !(now.departing || now.moving || now.riding || now.held || now.landed);
 }
 
+// Whether the row lingers where it's `laid`: her seat is said elsewhere, her
+// `home`, and she sits by the row yet, not set off. The puppy packs as she
+// sets off for a seat and not as one is said (E6N55C, 2026-12-18), since the
+// keys may go on a while and she sits them out: packed at the first of them
+// it stood laden beside a cat who hadn't stirred.
+function lingers(home, laid, now) {
+    return Boolean(home && laid && now.sitting) && stays(now)
+        && Letters.there(now.place, laid) && !Letters.there(laid, home);
+}
+
 // Where a row that's `hers` (laid by her, or the puppy afoot on her
 // top) is drawn as niri moves her own window with her on it, from what
 // she does `now`: at her place, each frame, for as long as her screen
