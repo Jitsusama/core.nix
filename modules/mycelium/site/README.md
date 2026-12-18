@@ -6,7 +6,7 @@ live from the machine's mycelium node through the local sites'
 which leaves this note behind.
 
 Every cell sits where its talk puts it: talk pulls two cells together and
-every cell pushes every other away. No group, quest, machine or hub is
+every cell pushes every other away. No group, hypha, machine or hub is
 drawn. It was redrawn so on 12 December 2026, to a drawing Joel said yes to
 that day, in the look he took for Code (the web-design skill's
 `interface.md`, The Look He Accepted).
@@ -697,12 +697,12 @@ room scrolls inside itself.
 
 What a cell is for, and its plans, are its forage's (the node's `forage`
 kind, read in `forage.ts`), which the node serves only for the cells of
-the machine at hand that work on a quest, so a cell of another machine, or
-one on no quest, says neither and leaves no room for them. They came here
+the machine at hand that work on a hypha, so a cell of another machine, or
+one on no hypha, says neither and leaves no room for them. They came here
 on 12 December 2026 from a page of their own at `/forage/`, which went.
 
-- Its purpose is the first sentence of its quest's Summary, after its
-  ways out. A quest may write a paragraph there, so the page cuts it at two
+- Its purpose is the first sentence of its hypha's Summary, after its
+  ways out. A hypha may write a paragraph there, so the page cuts it at two
   lines, as `mycelium forage` cuts it in a terminal; its whole text stays
   in the page, up to the node's own 280 characters.
 - Each document it keeps is a row, plans first, then research, briefs and
@@ -714,7 +714,7 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   strip draws twenty bars at the most: a plan of more draws twenty, filled
   in its share, with one ticked step still a bar and one left still a gap.
   Past seven documents, six are rows and the rest are counted.
-- Both are its quest's own words, a stranger's: written as text, never as
+- Both are its hypha's own words, a stranger's: written as text, never as
   markup, and marked `data-said-by`, so the page's checks read them as
   quoted and not as its own; the purpose is a `blockquote`, since a
   paragraph of the page's own standing there would be the page explaining

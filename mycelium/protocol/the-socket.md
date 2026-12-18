@@ -122,7 +122,7 @@ keyed, and costs its ask that word alone.
 | `{"EndedFrom": {"from", "ended"}}` | `"Noted"` where this node's book keeps each end the node of the machine `from` said of its own holds, on the start this node counted, from the end of its link with `from` alone, or an `Err` saying why not (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree`, `handed_back`, `pushed`, `clean` or `drop`, is read, and nothing is judged or kept by it (A Held Session) |
-| `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
+| `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since, or a hold a carry's arrival began whose line says its session left started by `cell`, heard standing on `from` (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | an `Err`: a node ends nothing for the orchestrator of a starter that has ended, whom `orphaned` names, and reads the ask as an ask of its own, so that a client from before this is refused in words (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?, "cores"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on", "with"?}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone, or `with` the one word its row says it takes; any other word is refused as no request |
@@ -137,6 +137,7 @@ keyed, and costs its ask that word alone.
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
 | `{"Sense": {"senses", "after"}}` | `"Sensing"`, then `{"seq", "told"}`: how each unit beneath `senses` stands, then a line as one moves, of this node's own `cells` and `machines` alone (Cells and Machines Are Sensed Too) |
+| `{"Senseable": {"address"?}}` | `{"Senseable": {"fence", "sources"}}`, what may be sensed on this machine: each source by name with its `units`, `fields`, `about`, `means` and, as `open`, the units of the table open to the asker: every unit to the person's own login; those open to its fence to a session proved to be the one at `address`; and to any other asker those open to every session. It is refused to nobody (Sensing) |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
@@ -1009,7 +1010,10 @@ relayed, the cell the relay named, where a link's key proved the
 relay; and of a start that brought a session in or back, none. It
 says that cell as the hold's starter, to its own readers and to a
 link's end that asks, and weighs nothing by it: it ends no hold for
-that cell, tells it of none and counts no start toward it. So a
+that cell, tells it of none and counts no start toward it. A carry
+of the session in that hold keeps the cell on its line as the
+starter the session leaves with, and the machine it lands on books
+it the starter of the hold there (A Held Session). So a
 reader takes no `started_by` it reads as leave for anything: which
 cell may end a hold, read what it holds or have a start counted
 toward it is a node's to answer, by its own book. A held session says
@@ -1426,6 +1430,40 @@ home. `log_bytes` is that file's length, read with the scope and kept
 as long, and `null` where no such file is found, several go by the
 id, or what is named so is a link: it is never nought. A hidden file
 is no log, and no other folder is looked in.
+
+Beside them too `uses` says `trees`, what the session's work trees
+hold on its machine's disk, as `{"at", "bytes", "whole"}`. A node
+walks no tree: it reads the one file the machine's disk guard keeps
+its counts in, 4 MiB of it at the most, and the records the sessions'
+harness keeps of each tree its broker cut and the sessions holding
+it. A session's trees are those a record names it a holder of,
+which is the word of the account the sessions run as and holds no
+session to anything: the figure is to be shown, and nothing decided by
+it. Each tree is counted as the folder that is the tree or holds it,
+the deepest such, among those a class of the guard's that declares the
+part `trees` counts apart, each a folder straight in the class's one
+root; a folder is counted once however many of the session's trees lie
+in it. `bytes` is what the guard says those folders hold of their own,
+summed: a tree two sessions hold, or a folder a tree of each lies in,
+is in each one's, and where the guard counts apart what folders share,
+what a tree shares with another folder is in none. `at` is when the
+oldest count that holds one of them ended, which may be a day old or
+more, and of a session no count holds a tree of, when the oldest count
+of trees read ended. `whole` is `false` where `bytes` is a floor:
+a count that holds one of them says it isn't whole, a tree is in
+no count, as one cut since the count is, or the records name less
+than is there, as where one wasn't read or names a tree that stands
+and can't be made a work tree of. A session that holds no tree says
+`bytes` 0, and a tree that is gone is no tree. `trees` is `null`,
+which is not nought, where the machine's guard keeps no such file,
+the file is past reading, no class it counts declares the part
+`trees` or no reading is made yet; it is absent from a node from
+before the key, and `null` where a later node passes that node's
+answer on. A reading of the file and the records is made on a thread
+of its own and kept a minute, and a list asked inside it says that
+reading again. The list that finds none so young has the next made
+and waits a quarter of a second for it at the most: one that takes
+longer is said by a later list, and the last is said until then.
 
 A
 held session of this machine's has as its `window` the latest window
@@ -5007,15 +5045,16 @@ facts are a line of their own in the same file, `{"hash", "facts"}`:
 `facts` a machine's facts as placing read them, and `hash` the first
 16 hex letters of the SHA-256 of them as JSON. A node writes a
 machine's facts before the first line of a day that names them, since
-a day's file is read alone, and again once what moved in them runs
-past 1024 bytes or, laid over them, would not read back as the very
-machine placing read, or once 1000 lines have named them, so facts
-lost to a torn write cost a machine no more lines than that. A reader
-lays each patch over the facts of its hash. A line that names a hash
-its file doesn't say before it is passed over, and `placements` says
-on its error output, once for the file, how many such lines it holds
-and which hashes they named. A line kept by a node from before this,
-which says each machine whole in `machines`, is read as it stands.
+a day's file is read alone. It writes them again once what moved in
+them runs past 1024 bytes or, laid over them, would not read back as
+the very machine placing read, and once 1000 lines have named them,
+so facts lost to a torn write cost a machine no more lines than that.
+A reader lays each patch over the facts of its hash. A line that names
+a hash its file doesn't say before it is passed over, and `placements`
+says on its error output, once for the file, how many such lines it
+holds and which hashes they named. A line kept by a node from before
+this, which says each machine whole in `machines`, is read as it
+stands.
 A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
@@ -5032,7 +5071,8 @@ When a day's file is
 first written, and as a node keeps its first line, the files of days
 more than 3 before it are let go, so the log holds about three days;
 `mycelium placements` asked for more hours than that judges what is
-kept.
+kept. Only a plain file named as a day goes, and the node's log says
+each one that goes and how many bytes it held.
 A processor reading that isn't a number counts as none, so every
 `headroom` is a number.
 
@@ -6073,7 +6113,19 @@ nothing; where what keeps the make linked runs still, that dials it as
 its wait ends, 60 s at the most where the machine linked ever and 600
 s where it never has, and where one of its dials says the machine
 stopped within 60 s of the word, the make is dialled once more, and
-once only. `released` has the book keep the make released, its why
+once only. `started` of a place the book holds no make standing at
+is kept where a way this node keeps reaches the machine there, as
+a line of a links file names one made beside the node: the machine
+is the one a link over the way this node's provider has to the
+place said last. Each way to it is then dialled at once: one whose
+way in said the machine stopped is dialled once more, a link let
+rest is dialled again, and one waiting out a drawn wait is dialled
+early. Each waits 2 s after a dial that fails, for 60 s from the
+word or until a link to the machine stands, four machines so at a
+time (A Link). The word
+moves no record, so the machine reads as that dial says, and keeps
+no way for its asker. `released` has the book keep the make
+released, its why
 `its maker says it is released (BY)`, and the machine leave the
 realm's machines, where nothing keeps the make linked. `kept` is
 false, and nothing is refused or lost, since the way in says the same
@@ -6092,7 +6144,9 @@ says its realm may hide this realm's make, whichever realm wrote
 it, and another realm's release ends no doubt here), the book
 saying so already, in words
 that name the place and no machine; for `started` while
-this node is itself letting the make go; for `stopped` and `started`
+this node is itself letting the make go, and for `started` of a
+machine made beside the node that a link holds, nothing
+more being dialled; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
 alone, the later make's machine as it was; and for `stopped` of a make
@@ -6100,8 +6154,12 @@ that stands under the name of the machine that keeps copies of the
 quests this machine shares, a release of such a make being kept in the
 book alone. A word is refused, in words that end on what its asker can
 do: where the place or `by` doesn't read as above; where the book
-holds no make standing at the place, a release said once more apart,
-so a place the book never held is refused whatever is said of it, or
+holds no make standing at the place, a release said once more and a
+start that a way kept takes up, as above, apart, so a place the
+book never held is refused whatever is said of it, a start among
+them where no machine is known at the place, no way kept
+reaches that machine or its name is the one of the machine that
+keeps copies of the hyphae this machine shares, or
 can't be read; `started` of a
 make whose time is up, whose provider the node is not declared to ask,
 or that stands under the name of the machine that keeps copies of the
@@ -8202,8 +8260,14 @@ leads to, read at each proof; and the process is still the one that
 connected. On a Mac, whose kernel keeps no control groups, the unit
 declared is a label of launchd's: the process runs the declared
 program, its own memory holds that label, launchd itself started it,
-and the kernel's own number for the process is the same before
-those three are read and after. That program answers for each
+launchd itself names it as the process it runs as that label in the
+account's login, and the kernel's own number for the process is the
+same before those four are read and after. Launchd is asked by
+`launchctl print` of the label in that login's domain. What the
+command writes holds the login's environment, so the node reads two
+of its lines, the one that says launchd runs the job and the one that
+names the job's process, and keeps, logs and sends nothing else of
+it. That program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
@@ -8238,7 +8302,14 @@ launchd's, not DECLARED, which this machine declares as proving its
 surfaces`; `this machine's kernel tells nothing of launchd, which
 would have started its asker`; `its asker holds launchd's label
 DECLARED, which this machine declares as proving its surfaces, but
-launchd didn't start it itself`. FOUND and LED are written with
+launchd didn't start it itself`; `launchd names no process that it
+runs as DECLARED, which this machine declares as proving its
+surfaces`, where that command can't be run, ends badly, as it does
+of a label launchd knows no job of, or names no one process of a
+job launchd says it runs; `its
+asker holds launchd's label DECLARED, which this machine declares
+as proving its surfaces, but launchd runs another process as that
+label`. FOUND and LED are written with
 each line break and each letter that draws nothing as its escape,
 such as
 `\n`: a process names the unit it runs in and the path of its
@@ -9655,7 +9726,8 @@ Itself says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
-as `other`, and which showing of it as `raised`, `at`, `from`, a
+as `other` or `"cleared": true`, and which showing of it as `raised`,
+`at`, `from`, a
 talk's `id`, and of words with no act `now` or `no_turn`, each only
 as `true`), into the
 steer inbox of the session going by `address` on the machine it runs on:
@@ -9691,7 +9763,8 @@ A `laid` tells a session that an ask it raised for the person lies at
 the person's side, said once by whatever lays it there. It names that
 ask as its `want` and which showing of it as `raised`; it answers
 nothing, so one naming no `want`, no `raised` that is a count, or a
-`look`, a `value` or `other`, is refused in words of its own. The node
+`look`, a `value`, `other` or `cleared`, is refused in words of its
+own. The node
 only delivers it. It asks nothing of its session, so a node wakes no
 parked session for one and counts it as no steer that waits; but it
 tells the session what it doesn't hold, so it is written to the inbox
@@ -9705,8 +9778,11 @@ next turn, whatever brings it, and takes none for them. Each is said
 only as `true` and only of words, and the two never together:
 otherwise the steer is refused whole, saying
 ``only words ask no turn, as `"no_turn": true` ``,
-``words are said now or ask no turn, never both`` or the standing
-words of `now`. Words that ask no turn are written to the inbox
+``words are said now or ask no turn, never both`` or
+``only words are said now, as `"now": true` ``.
+A `no_turn` that isn't `true`, or that is said beside `now`, is
+refused only on words that don't claim the person.
+Words that ask no turn are written to the inbox
 saying so, by the node first asked and by each link's far end they
 cross. A node wakes no parked session for them and counts them as no
 steer that waits, as it does a `laid`, and writes them to the inbox
@@ -9718,6 +9794,22 @@ the steer was first asked: the words are written without it, wake a
 parked session and take a turn, as any words do, and nothing is
 refused, so whoever says them can't tell. A holder from before it
 wakes its session for words that say it.
+Words that claim the person keep their turn. Where a steer of words
+whose `from` names nobody, `joel` or `person`, in any case, says
+`no_turn`, whatever the field's value, the node whose socket takes the
+steer drops the field and tells the words as it would without it. They
+wake a parked session and take a turn, and nothing is refused for the
+field. A link's far end drops it too where a node from before this
+handed the steer on. The log counts each such steer on a line opening
+`` `no_turn` dropped from words that claim the person `` that names the
+surface the node proved asked it, or that a link handed it over: each
+of the first twenty since the node began is said, and each hundredth
+after, with its count. A node from before this keeps the field on such
+words. A writer leaves `no_turn` out of words whose `from` claims the
+person, whether it says them to a node or lays them as an inbox file
+itself. A parked session's holder reads an inbox file as the harness
+does (A Held Session), and wakes its session for none that says
+`"no_turn": true` with no `act`, whoever the file says it is from.
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
@@ -9745,6 +9837,29 @@ an answer naming no showing is its harness's.
 A node from before this word passes every `raised`
 over so, at a link's far end as where the steer was first asked, so
 nothing is refused for it and no order of nodes is owed.
+An answer gives one of three things and no two of them: a choice's
+`value`, the person's words as `other`, or `"cleared": true`, which
+gives neither. Its ask is cleared with no yes and no no, and what its
+session does with that is its harness's. A cleared answer names a
+`want`, never a `look`, and which showing it clears as a `raised`
+that is a count; it says `cleared` only as `true`, and no `value` or
+`other` beside it. Otherwise the steer is refused whole, saying
+``an answer is cleared only as `"cleared": true` ``,
+``a cleared answer gives no choice and no words``,
+``only a want is cleared, never a look`` or
+``a cleared answer names the showing it clears, as `raised` ``; and
+`cleared` beside any other act, or none, is refused as a `want`
+there is. The node writes a cleared answer and wakes a parked
+session for it as it does any answer, bearing who asked as any does.
+It grants nothing. It is no pick of a shown choice, so a node asked
+to pass one on for another machine's session turns it back (The
+Person's Marks, `SteerPassed`). It is no line the person typed,
+since `typed` is said only of words. And the command a node runs for
+a secret ask (A Worker's Secret Ask) is neither answered nor ended
+by it. A node from before this word refuses it, at a link's far end
+as where the steer was first asked, saying
+`an answer gives a choice's value or the person's words`, and
+nothing of it is written.
 A steer's `surface`, beside its `address`, is which of the person's
 surfaces asks it, as its asker says it: one word as a sprout's is
 (`"Sprout"`'s `surface`, above), proved as a sprout's is, of the
@@ -13160,9 +13275,10 @@ done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
 seconds, "hyphae": [ids], "takes": {"https": [hosts]}, "hands":
-true}}`, a name being one to 64 small letters, digits and dashes,
-`does`, `apart_s`, `hyphae`, `takes` and `hands` each left out
-where the machine names none. The
+true, "typed_within_s": seconds}}`, a name being one to 64 small
+letters, digits and dashes, `does`, `apart_s`, `hyphae`, `takes`,
+`hands` and `typed_within_s` each left out where the machine names
+none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
 and only where the first of an act's words is a whole path. It
@@ -13177,21 +13293,30 @@ account, which holds more than a fenced asker's does. A
 row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
-read as an act held apart by nothing, and so is one that holds any
-key but `runs`, `does`, `apart_s`, `hyphae`, `takes` and `hands`: a
-key read
+read as an act held apart by nothing, so is one whose
+`typed_within_s` is anything but such a number, which is never read
+as an act run for an asker the person didn't write to, and so is
+one that holds any
+key but `runs`, `does`, `apart_s`, `hyphae`, `takes`, `hands` and
+`typed_within_s`: a key read
 past is
 one of them misspelt as soon as it is anything, and an act run unheld is worse
-than an act not run. The node's log says each of those two, once for
+than an act not run. The node's log says each of those three, once for
 what the row holds, again when that changes and again where the row
 was read in between, and not at each read: as `the act <name> isn't
 read, so it's left out: its "apart_s" holds <what it held>, and the
 seconds its runs are held apart are a whole number from 1 to
-4294967295, or the key is left out`, and as `the act <name> isn't
+4294967295, or the key is left out`, as `the act <name> isn't read,
+so it's left out: its "typed_within_s" holds <what it held>, and the
+seconds since the person's line that it runs within are a whole
+number from 1 to 4294967295, or the key is left out`, and as `the
+act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does", "apart_s", "hyphae", "takes" and "hands" and no
-other`, the first such key as
-they sort, said before its `apart_s` where both are so, what it held
+"runs", "does", "apart_s", "hyphae", "takes", "hands" and
+"typed_within_s" and no other`, the
+first such key as
+they sort, said before its `apart_s` where both are so, and its
+`apart_s` before its `typed_within_s`, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
 is kept in the node's memory alone, so a node started again says
 each once more. So a new key of a row goes in two steps: the nodes
@@ -13482,6 +13607,74 @@ above, so a row says it only once no node that reads it is from before
 the key; and the machine sent to takes the file only where its own
 mycelium knows a handed file.
 
+An act whose row says `typed_within_s` runs only for the session
+the person is writing to: one the node of the machine that declares
+the act itself saw them write to, at most that many seconds ago. It
+is for an act that does something before the person or in their
+name, as one that opens a page on the machine they sit at, and it is
+judged on the machine that declares the act, after the act's hyphae
+and before anything runs, by nothing the ask or the asking node says
+but the address of the session that asks. The node holds a line of
+the person's to a session in two ways and no other, each seen by
+itself. One is a steer it took at its own socket, saw the person's
+own login say, laid `typed` on and proved the surface of (The
+Person's Marks), once that steer was written into an inbox here or
+answered as told by the link that took it to the session's machine:
+it holds it for each session the steer was routed to, by the address
+the session is listed under and that machine. The other is a line a
+session's own pi said typed at the node's own socket (`Typed`),
+where the node read that session's commands as fenced away from its
+pi (`fenced`): unfenced, a command could have been the pi. It holds
+no line on any other word: not a steer told on a link's end's word,
+not a mark another node keeps, and not a line typed at a worker
+socket, which is marked unfenced always. One time is kept for an
+address, the newest, read on the node's own clocks as the line is
+held, the one that never runs back and the time of day, the longer
+age of the two being the line's so that a machine's sleep is
+counted, in memory alone and 4096 addresses at most, the oldest
+going first. So a node that started again holds
+none, and refuses every such act until the person next writes to its
+asker. The session is found by its address and, together, the
+machine the ask came from or the worker it says it was asked on, so
+a session of the same address on another machine lets nothing. The
+person asking at the node's own socket is no session and is held to
+no line: an act they ask runs. An asker the node judged strictly
+fenced itself, or one a machine it didn't dial says is, is refused
+whatever line the node holds, as `<machine> runs <name> only for a
+session the person sent a line to, and no strictly fenced session is
+taken as one, so nothing is run: ask it from a session fenced looser
+than strict`: such an asker reads what is not the person's. A
+worker the node dialled has all it asks read as strict here, and
+stops its own strict holds at its worker socket. An ask that names
+no session, as one a link carried with no address or with one in no
+address's shape, and an agent's no session was proved for, is
+refused as `<machine> runs <name> only for a session the person sent
+a line to, and its node was told no session's address for this ask,
+so nothing is run: ask it from a session's own tools`. A session
+the node holds no line to is refused as `<machine> runs <name> only
+within <seconds> s of the person's line to <address> from there,
+and its node saw none since it started at <HH:MM:SS>Z. Tell the
+person's steward what it would do, or ask again once the person
+writes to <address> from there`, the time said as an act held
+apart says one; and one whose newest line is older, as `<machine>
+runs <name> only within <seconds> s of the person's line to <address>
+from there, and the newest its node saw was <seconds> s ago. Tell
+the person's steward what it would do, or ask again once the person
+writes to <address> from there`. Neither names a command
+for the person: a session can't make them write. What it doesn't
+hold. A line the person types in a window joined to a session on
+another machine passes no program of this node's, so it lets
+nothing run: such a session is vouched only by a line sent it from
+a surface this machine proves. The proof of a surface and of a pi
+holds against habit and mistake, not against a process of the
+person's account that no fence holds (The Person's Marks). The
+address of a session on another machine is that machine's node's
+word. And a line vouches for every act so held that its session
+asks within the seconds, not for the one thing the line asked for,
+so a row names few. A node from before the key leaves a row that
+says it out, above, so a row says it only once every node that
+reads it runs such a build.
+
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says
 what would mend it and whose that is to bring about, that no ask
@@ -13509,9 +13702,10 @@ counted the same; as `<machine> declares an act
 named <name> that its node doesn't read, so it isn't run: <why>. What
 mends it is <what>, which is for whoever keeps <machine> to bring
 about. No ask runs <name> there until then:` then the telling, where
-its row is left out for its `apart_s` or for a key no row holds,
+its row is left out for its `apart_s`, for its `typed_within_s` or
+for a key no row holds,
 `<why>` what the log's line says after its colon, and `<what>`
-`<machine>'s configuration declaring it so` for its `apart_s` and
+`<machine>'s configuration declaring it so` for either's seconds and
 `<machine>'s configuration declaring it by those keys alone, or a
 build of mycelium there that reads that one` for a key; as
 `<machine> declares no acts,

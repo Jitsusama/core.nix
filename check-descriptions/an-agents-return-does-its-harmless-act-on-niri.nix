@@ -30,7 +30,7 @@
   before the last, its rows kept from the shell's start and read again looking at no
   landing twice, and a landing to try stepped into from For You stays unread; Carried lists
   each carry newest first, carries an arrived one back in one act, and a carry under way
-  goes by its quest's title and never into For You; a folder filling the disk offers its
+  goes by its hypha's title and never into For You; a folder filling the disk offers its
   session as Agents says it; a link's talk, network, place, machine, carry and look each
   open what they name and nothing, or a foot saying why, for what the realm lacks, open
   nothing over the launcher or the line he has up, drop every key at first and take Return

@@ -1,6 +1,7 @@
 //! A way a node keeps, as its budget of dials counts it, and the
-//! minute one a links file named while the node ran waits the least
-//! in before each dial (RETRIES.md, rule 2).
+//! minute one a links file named while the node ran, or one whose
+//! machine the node was told is started, waits the least in before
+//! each dial (RETRIES.md, rule 2).
 //!
 //! A machine just started is named to a node that runs before its
 //! sshd listens. An attempt that is out as its sshd first listens
@@ -11,6 +12,14 @@
 //! start doubling only as the minute ends: left to double inside it,
 //! the wait of a way whose dials fail at once would stand at ten
 //! minutes by then.
+//!
+//! A machine stopped and started again is named by no change of a
+//! links file: its way stood all along, failing, and waits ten
+//! minutes between dials by the time the machine is said started.
+//! The one dial made at that word fell before the machine's sshd
+//! listened, and a home listed the machine ready 252 seconds after
+//! it was asked for. So the word begins the minute too
+//! ([`Budget::started`]).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -35,11 +44,13 @@ pub const NAMED_MOST: usize = 4;
 
 /// The ways that wait the least now, each by the name the budget
 /// counts it by with when its minute began, and when a link to each
-/// machine was last seen to stand, kept [`NAMED_FOR`].
+/// machine was last seen to stand and when each was last said
+/// started, each kept [`NAMED_FOR`].
 #[derive(Debug, Default)]
 pub(super) struct Lately {
     least: BTreeMap<String, Instant>,
     stood: BTreeMap<String, Instant>,
+    started: BTreeMap<String, Instant>,
 }
 
 /// What a way that asks whether it waits the least is answered.
@@ -71,6 +82,32 @@ impl Lately {
         self.least.remove(machine);
     }
 
+    /// Notes that `machine` was said started as of `now`.
+    fn started(&mut self, machine: &str, now: Instant) {
+        self.started.insert(machine.to_owned(), now);
+    }
+
+    /// When `machine` was last said started, where that was within
+    /// [`NAMED_FOR`] of `now`.
+    fn said_started(&mut self, machine: &str, now: Instant) -> Option<Instant> {
+        self.started.retain(|_, said| now < *said + NAMED_FOR);
+        self.started.get(machine).copied()
+    }
+
+    /// Lets go what a way counted as `was` held as its minute begins
+    /// anew for `machine`, said started at `said`, but what another
+    /// way to the machine holds from that same word: so two ways to
+    /// one machine are one of those that wait the least, and the log
+    /// is told of the word once.
+    fn begins_anew(&mut self, was: Option<&str>, machine: &str, said: Instant) {
+        if let Some(was) = was.filter(|was| *was != machine) {
+            self.least.remove(was);
+        }
+        if (self.least.get(machine)).is_some_and(|began| *began < said) {
+            self.least.remove(machine);
+        }
+    }
+
     /// Whether the way counted as `machine`, whose minute began at
     /// `since`, waits the least as of `now`.
     fn answers(&mut self, machine: &str, since: Instant, now: Instant) -> Least {
@@ -91,11 +128,15 @@ impl Lately {
     }
 }
 
-/// The minute a way named while its node ran waits the least in.
+/// The minute a way named while its node ran, or one whose machine
+/// was said started, waits the least in.
 #[derive(Debug)]
 struct Minute {
-    /// When the node began to keep the way.
+    /// When the node began to keep the way, or when its machine was
+    /// last said started where that was later.
     since: Instant,
+    /// Whether it began as the machine was said started.
+    started: bool,
     /// The name the budget counted the way by as it first waited,
     /// which a link that stands is told by too: a way that keeps no
     /// machine's name until its link says hello is counted by
@@ -121,6 +162,7 @@ impl Way {
     pub(super) fn kept(budget: Budget, write: u64) -> Self {
         let minute = (write > 1).then(|| Minute {
             since: Instant::now(),
+            started: false,
             counted_as: None,
             said_full: false,
         });
@@ -138,7 +180,10 @@ impl Way {
     /// stands where that is sooner: [`NAMED_MOST`] ways at one time,
     /// one more waiting as any way does. A way the node keeps anew
     /// as its machine's rest ends is such a way wherever its file's
-    /// text changed since the node started, and no other is.
+    /// text changed since the node started, and no other is. Any
+    /// way to a machine said started ([`Budget::started`]) waits so
+    /// too, for [`NAMED_FOR`] from that word, among the same
+    /// [`NAMED_MOST`].
     #[must_use]
     pub fn drawn(
         &mut self,
@@ -155,21 +200,48 @@ impl Way {
 
     /// Whether this way to `machine` waits `least` and no more now,
     /// said in the log as it first does and as it first finds as
-    /// many doing so as may.
+    /// many doing so as may. Its minute begins anew where the
+    /// machine was said started since it began, or since it ended.
     fn waits_the_least(&mut self, machine: &str, least: Duration) -> bool {
+        let now = Instant::now();
+        let mut paced = self.budget.paced();
+        let said = paced.lately.said_started(machine, now);
+        let since = self.minute.as_ref().map(|minute| minute.since);
+        if let Some(said) = said.filter(|said| since.is_none_or(|since| since < *said)) {
+            let was = self.minute.take().and_then(|minute| minute.counted_as);
+            paced.lately.begins_anew(was.as_deref(), machine, said);
+            self.minute = Some(Minute {
+                since: said,
+                started: true,
+                counted_as: None,
+                said_full: false,
+            });
+        }
         let Some(minute) = &mut self.minute else {
             return false;
         };
         let counted_as = (minute.counted_as).get_or_insert_with(|| machine.to_owned());
-        let (since, now) = (minute.since, Instant::now());
-        let found = self.budget.paced().lately.answers(counted_as, since, now);
+        let found = paced.lately.answers(counted_as, minute.since, now);
+        drop(paced);
         let full = found == Least::Full && !std::mem::replace(&mut minute.said_full, true);
         let (within, least) = (NAMED_FOR.as_secs(), least.as_secs());
-        if found == Least::Begun {
+        let started = minute.started;
+        if found == Least::Begun && started {
+            said!(
+                "{machine} was said started, so until its link stands or {within} s have \
+                 passed it is dialled again {least} s after each dial that fails, and no \
+                 wait longer than that is drawn"
+            );
+        } else if found == Least::Begun {
             said!(
                 "{machine} was named while this node runs, so until its link stands or \
                  {within} s have passed it is dialled again {least} s after each dial that \
                  fails, and no wait longer than that is drawn"
+            );
+        } else if full && started {
+            said!(
+                "{machine} was said started, but {NAMED_MOST} ways are dialled again \
+                 {least} s after each dial that fails already, so it waits as any way does"
             );
         } else if full {
             said!(
@@ -181,6 +253,26 @@ impl Way {
             self.minute = None;
         }
         matches!(found, Least::Begun | Least::Kept)
+    }
+}
+
+impl Budget {
+    /// Notes that `machine` was said started as of now, by the name
+    /// its ways are dialled as: each way to it waits the least from
+    /// now as a way named while the node runs does
+    /// ([`Way::drawn`]), and one waiting out a drawn wait is told
+    /// as an ask of its turn at a window tells it ([`Self::watch`]),
+    /// whatever was dialled early for such an ask before: a way
+    /// that failed for hours waits ten minutes between dials, and
+    /// the word may come inside the ten an ask's early dial holds
+    /// the next off. A way at rest or standing aside waits on
+    /// neither, so whoever says the word dials those itself.
+    pub fn started(&self, machine: &str) {
+        let mut paced = self.paced();
+        paced.lately.started(machine, Instant::now());
+        paced.watched.remove(machine);
+        drop(paced);
+        self.watch(machine);
     }
 }
 

@@ -37,7 +37,7 @@ import { sessionCwd } from "../../../lib/core/session/index.ts";
 import type { HomeRoad } from "../../../lib/core/web/at-home.ts";
 import { SANDBOX_VARIABLE } from "../../../lib/internal/sandbox/sandbox.ts";
 import { homeRoad } from "../../../lib/internal/web/home.ts";
-import { reviewExec } from "../commands.ts";
+import { HOST_WRITES } from "../engine.ts";
 import { GLYPH } from "../render.ts";
 import { pageOf } from "./draft-at-home.ts";
 import { confirmWrite } from "./offer-gates.ts";
@@ -113,8 +113,11 @@ export async function runUpdate(
 			`${GLYPH.target} ${change.label}\n\nThe host merges the base into the pull's branch, where it says the pull is open and the account signed in wrote it.`,
 		);
 		if (!decision.approved) return declined(decision, "Left as it was.");
+		// The ask is a write to the pull's repository, so it runs in a
+		// checkout of it, as the provider's writes do.
+		const exec = await HOST_WRITES.execFor(change.repo);
 		const here = await updateAtHome(
-			{ exec: reviewExec, record: recordedIn(writtenForMachinesFile()) },
+			{ exec, record: recordedIn(writtenForMachinesFile()) },
 			["--host", new URL(page).hostname, page],
 		);
 		if ("out" in here) return say(updatedSaid(change.label, here.updated));

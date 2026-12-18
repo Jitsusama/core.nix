@@ -1,0 +1,7 @@
+{
+	"name": "HOLD_WAITED_MS",
+	"where": "lib/internal/carry/trees-ahead-held.ts",
+	"number": 60000,
+	"unit": "ms",
+	"why": "How long an ask waits for another ask of its session to end before it cuts nothing: twenty trees were cut ahead in ten seconds under load on 18 December 2026, and half of an ask's two minutes is left to cut in after the longest wait."
+}

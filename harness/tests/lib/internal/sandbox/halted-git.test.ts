@@ -431,7 +431,7 @@ function later(
 	return { status: ended.status, said: ended.stderr };
 }
 
-// Council 000016 on #2688 (F19, F26): a World rebase waits its turn in
+// Council 000016 on #2688 (F19, F26): a Wharf rebase waits its turn in
 // the machine's queue, minutes to hours after the guard's look.
 describe("a git that waits its turn to carry a halted rebase on", () => {
 	it("runs where what the rebase keeps is as it was read", async () => {

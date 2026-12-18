@@ -235,8 +235,14 @@ describe("overriding a roster for one round", () => {
 		// Spreading whatever arrived let a caller rename a participant
 		// through a door meant for settings, and a changed id would slip
 		// past the collision check that runs only over a whole roster.
+		// Beside a setting it does name, since an entry that sets nothing
+		// is refused.
 		const over = overrideRoster(ROSTER, {
-			hawk: { id: "owl", colour: "red" } as ParticipantOverride,
+			hawk: {
+				id: "owl",
+				colour: "red",
+				thinkingLevel: "low",
+			} as ParticipantOverride,
 		});
 
 		expect(over).toEqual({
@@ -246,10 +252,21 @@ describe("overriding a roster for one round", () => {
 						id: "hawk",
 						persona: "architect",
 						model: "anthropic/claude-opus-5",
+						thinkingLevel: "low",
 					},
 					{ id: "owl", persona: "test-skeptic", thinkingLevel: "high" },
 				],
 			}),
+		});
+	});
+
+	it("reads an entry of nothing but what it doesn't take as setting nothing", () => {
+		const over = overrideRoster(ROSTER, {
+			hawk: { id: "owl", colour: "red" } as ParticipantOverride,
+		});
+
+		expect(over).toEqual({
+			refusal: expect.stringContaining('`who` sets nothing for "hawk"'),
 		});
 	});
 });

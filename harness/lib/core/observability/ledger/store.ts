@@ -33,7 +33,17 @@ import {
 	total,
 	verifierOutcomes,
 } from "./reports.ts";
-import { addColumns, SESSION_COLUMNS, shapeLedger } from "./shape.ts";
+import {
+	holdsRoles,
+	type MoveRead,
+	type MoveUnread,
+	movesUnread,
+	recordMove,
+	recordRole,
+	rolesUnread,
+	type SessionRoles,
+} from "./session-roles.ts";
+import { shapeLedger } from "./shape.ts";
 import { type ShedMarks, shedMarks } from "./shed.ts";
 import { type LedgerPages, LOG_BYTES } from "./shrink.ts";
 import type {
@@ -65,6 +75,7 @@ export {
 	openLedgerReader,
 } from "./reader.ts";
 export type { CostDimension, CostSlice, LedgerTotal } from "./reports.ts";
+export type { MoveRead } from "./session-roles.ts";
 export {
 	type GivesBack,
 	givesBack,
@@ -89,22 +100,9 @@ export interface RecordOutcome {
 }
 
 /** A content-addressed store of billable turns. */
-export interface TurnStore {
+export interface TurnStore extends SessionRoles {
 	recordTurns(turns: readonly TurnRecord[]): Promise<RecordOutcome>;
 	recordSession(session: SessionRecord): Promise<void>;
-	/**
-	 * The sessions the ledger holds no word of a role for: no log of
-	 * theirs has been read for the role each was started under.
-	 */
-	rolesUnread(): Promise<string[]>;
-	/**
-	 * Keep the role each of these sessions was started under, as its
-	 * log says: the role's name, or null where it was started under
-	 * none. Kept once, on the session's own row, which no shedding
-	 * takes: a session that has its word keeps it, and one the ledger
-	 * has no row for is given one.
-	 */
-	recordRoles(started: ReadonlyMap<string, string | null>): Promise<void>;
 	recordCalls(calls: readonly ToolCallRecord[]): Promise<RecordOutcome>;
 	queryCalls(): Promise<ToolCallRecord[]>;
 	/** Arguments asked more than once in one session, heaviest first. */
@@ -202,12 +200,6 @@ const UNREAD_TABLE = "sightings";
 const RECORD_SESSION = sqlFile(
 	new URL("./record-session.sql", import.meta.url),
 );
-
-/**
- * What a session started under no role keeps as its role, so that null
- * stays free for a session no log was read for (shape.ts).
- */
-const NO_ROLE_KEPT = "";
 
 /** Bound variables per probe, well inside SQLite's default ceiling. */
 const PROBE_CHUNK = 500;
@@ -585,46 +577,33 @@ class SqliteTurnStore implements TurnStore {
 		]);
 	}
 
-	/**
-	 * See that the ledger holds a session's role before it is read or
-	 * written. A harness from before roles may write the ledger anew
-	 * under a store that holds it open, and the new file's sessions
-	 * have no such column.
-	 */
-	private async holdsRoles(): Promise<void> {
-		await addColumns(this.db, "sessions", SESSION_COLUMNS);
-	}
-
 	async rolesUnread(): Promise<string[]> {
-		await this.holdsRoles();
-		const rows = await this.db.all<{ session_id: string }>(
-			"SELECT session_id FROM sessions WHERE role IS NULL ORDER BY session_id",
-		);
-		return rows.map((row) => row.session_id);
+		await holdsRoles(this.db);
+		return await rolesUnread(this.db);
 	}
 
 	async recordRoles(
 		started: ReadonlyMap<string, string | null>,
 	): Promise<void> {
-		// The same statement in either shape: a session's row is a table
-		// under its own name in both, and a numbered one numbers itself.
-		await this.holdsRoles();
-		await this.eachWritten([...started], async ([sessionId, role]) => {
-			const { changes } = await this.db.run(
-				`INSERT INTO sessions (session_id, role) VALUES (?, ?)
-					ON CONFLICT (session_id) DO UPDATE SET role = excluded.role
-					WHERE sessions.role IS NULL`,
-				[sessionId, role ?? NO_ROLE_KEPT],
-			);
-			return changes;
-		});
+		await holdsRoles(this.db);
+		await this.eachWritten([...started], (one) => recordRole(this.db, one));
+	}
+
+	async movesUnread(): Promise<MoveUnread[]> {
+		await holdsRoles(this.db);
+		return await movesUnread(this.db);
+	}
+
+	async recordMoves(read: readonly MoveRead[]): Promise<void> {
+		await holdsRoles(this.db);
+		await this.eachWritten(read, (one) => recordMove(this.db, one));
 	}
 
 	async costBy(
 		dimension: CostDimension,
 		within?: CostDimension,
 	): Promise<CostSlice[]> {
-		if (dimension === "role" || within === "role") await this.holdsRoles();
+		if (dimension === "role" || within === "role") await holdsRoles(this.db);
 		return await costBy(this.db, dimension, within);
 	}
 

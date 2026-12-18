@@ -11,12 +11,22 @@
  * answer to a want says here, for as long as the want takes it, what
  * the node laid on the steer.
  *
+ * A take may tell its session of the answer in a line of its own, as
+ * a row held for the person's word does, and that line starts the
+ * session on the act. Where the answer was kept before it was handed
+ * on (lib/mesh/steer-kept.ts), the line is where its age has to be
+ * said: a message after it is read once the act is done. So whatever
+ * tells a session of an answer reads here what to say of its keeping
+ * ({@link keptAtTake}), and whoever gave the answer reads whether it
+ * was said ({@link toldAtTake}), to say it no second time.
+ *
  * Kept in a session's cell and not in this module: a reload loads the
  * module afresh while an approval raised by the old copy still stands,
  * and its take must read what the new copy's giver said.
  */
 
-import { sessionCell } from "../../core/session/index.ts";
+import { type SessionRef, sessionCell } from "../../core/session/index.ts";
+import { type KeptAnswer, keptPassedSaid } from "../../mesh/steer-kept.ts";
 
 /** What of an answer's steer says who gave it (lib/mesh/steer.ts). */
 export interface Giver {
@@ -24,9 +34,16 @@ export interface Giver {
 	readonly asked?: { readonly surface?: string | undefined } | undefined;
 	/** Whether a page said it. */
 	readonly page?: true | undefined;
+	/** How it was kept before it was handed on, where the steer says. */
+	readonly kept?: KeptAnswer | undefined;
+	/** The want it answers, whose id ends with when its ask began. */
+	readonly want?: string | undefined;
 }
 
 const GIVER = "agentic-harness.answer-giver";
+
+/** The session cell keeping the giver whose answer's keeping a take last said. */
+const TOLD = "agentic-harness.answer-kept-told";
 
 /** What `take` answers, run while `giver` is who gives the answer it takes. */
 export function givenBy<T>(giver: Giver, take: () => T): T {
@@ -51,4 +68,29 @@ export function givenBy<T>(giver: Giver, take: () => T): T {
 export function givenAtWindow(): boolean {
 	const giver = sessionCell<Giver>(GIVER).get();
 	return giver?.asked?.surface !== undefined && giver.page !== true;
+}
+
+/**
+ * What the line that tells a session of the answer being taken now
+ * says after its own words, where that answer was kept before it
+ * reached the session: when it was given, how long before, the ask it
+ * answered and to weigh it by that age, after a space. Nothing where
+ * it was handed on at once, names no second it was given, or nobody
+ * said who gives it. Reading it notes the answer as told.
+ */
+export function keptAtTake(): string {
+	const giver = sessionCell<Giver>(GIVER).get();
+	const said = giver === undefined ? undefined : keptPassedSaid(giver);
+	if (giver === undefined || said === undefined) return "";
+	sessionCell<Giver>(TOLD).set(giver);
+	return ` ${said}`;
+}
+
+/**
+ * Whether a line of the take that took `giver`'s answer, in the
+ * session `session` names or the ambient one, said how long it was
+ * kept: that very answer, and no other of the same words.
+ */
+export function toldAtTake(giver: Giver, session?: SessionRef): boolean {
+	return sessionCell<Giver>(TOLD, session).get() === giver;
 }

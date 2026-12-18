@@ -285,10 +285,12 @@ def a_cell_up_to_take_a_turn_holds_its_quest(kept: Kept) -> None:
 
 def a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said(kept: Kept) -> None:
     names = ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF", "GGGGGG", "HHHHHH")
-    kept.lists([quest(name, 1) for name in (*names, "IIIIII")])
+    kept.lists([quest(name, 1) for name in (*names, "IIIIII", "JJJJJJ")])
     far = session("BBBBBB", "BBBBBB", "unreachable", "cloud-7")
-    # As a node says a cell that parked before its machine went out of reach.
+    # As a node says a cell that parked before its machine went out of reach: a dormant
+    # cell, in the minute its machine's node starts again.
     napped = session("FFFFFF", "FFFFFF", "unreachable", "laptop") | {"parked": True}
+    long_napped = session("JJJJJJ", "JJJJJJ", "unreachable", "cloud-9") | {"parked": True}
     kept.node_says(
         [
             session("AAAAAA", "AAAAAA", "dormant", "laptop"),
@@ -297,6 +299,7 @@ def a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said(kept: Kept) ->
             session("DDDDDD", "DDDDDD", "unreachable"),
             session("EEEEEE", "EEEEEE", "unreachable") | {"unreachable_since": "at no time"},
             napped | {"unreachable_since": ago(1)},
+            long_napped | {"unreachable_since": ago(31)},
             session("GGGGGG", "GGGGGG", "paused") | {"parked": True},
             # Out of reach since an hour ahead of this clock, as a clock put right leaves one.
             session("HHHHHH", "HHHHHH", "unreachable") | {"unreachable_since": ago(-60)},
@@ -307,8 +310,11 @@ def a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said(kept: Kept) ->
     )
     record = kept.written()
     assert counted(record) == ((6, 6), (6, 6))
-    assert record.split("\n")[4] == "OPEN WORK WHOSE CELL IS DORMANT: 1 item in 1 hypha"
-    assert "its cell FFFFFF is unreachable and parked on laptop\n" in record
+    assert record.split("\n")[4] == "OPEN WORK WHOSE CELL IS DORMANT: 2 items in 2 hyphae"
+    listed, dormant = record.split("ITS CELL IS DORMANT: 2 items in 2 hyphae\n")
+    assert "[FFFFFF]" not in listed, "a dormant cell a minute out of reach has an owner"
+    assert "its cell FFFFFF is unreachable and parked on laptop\n" in dormant
+    assert "its cell JJJJJJ is unreachable and parked on cloud-9\n" in listed
     assert "its cell GGGGGG is paused and parked on desk\n" in record
     assert "[HHHHHH]" in record, "a cell out of reach since a time yet to come holds nothing"
     assert "[IIIIII]" not in record, "a mark a few minutes ahead of this clock still holds"

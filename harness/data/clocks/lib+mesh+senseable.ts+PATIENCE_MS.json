@@ -1,0 +1,7 @@
+{
+	"name": "PATIENCE_MS",
+	"where": "lib/mesh/senseable.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long this machine's node gets to say what may be sensed here. The node answers from what it holds, with no read of a source, so one that hasn't answered by then is said as not having answered in time, and the session goes by the tool's own words rather than waiting on it."
+}

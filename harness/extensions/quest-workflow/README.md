@@ -382,8 +382,12 @@ shipped and tested.
 - **One live session at a tip**: `extend` and `inoculate` refuse to
   put a second live session on a hypha, and say to germinate a ramus
   for a piece of its work, or on a room to start it with
-  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
-  `sessions/at-the-tip.ts`). A session
+  `mesh_sprout` and the piece's title (`sessions/one-at-the-tip.ts`,
+  judged by `sessions/at-the-tip.ts`). That call asks here, over the
+  bus, for the ramus: a live one of that title under the session's
+  hypha, else one germinated as the tool's own `germinate` makes it,
+  and for it to be regressed where no lane began for it
+  (`sessions/ramus-asked.ts`). A session
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the
@@ -579,15 +583,20 @@ shipped and tested.
   the spawner's model and its first words in the one request; a
   resumable one is adopted from its log and told nothing, so a note
   beside it is refused, as is adopting a session still live. It goes
-  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`,
-  `machine`, `needs` and `command` are refused beside it, and so is a
-  hypha whose needs place it on another machine. A host that refuses
-  names its code; one that never answers, or answers something
-  unreadable, leaves the outcome unknown, and nothing is retried or
-  opened in its place. A dry run calls nothing. `reopen-sessions`
-  refuses `host`. An attended host's answer gives the words that
-  view the session: `mycelium --realm <realm> attach --host <key>
-  --session <id>`.
+  alone: `terminal`, `layout`, a `spawn-*` verb, `nesting`, `needs`
+  and `command` are refused beside it. A host runs sessions on its own
+  machine alone, so a `machine` beside it that names this machine is
+  taken as `host` alone, which the answer says, and stands where the
+  hypha's needs would, as a machine named with no host does. One
+  naming another machine is refused, as is a hypha whose needs place
+  it on another where the call names none: each refusal ends on
+  leaving `host` out to start there. A host that
+  refuses names its code; one that never answers, or answers
+  something unreadable, leaves the outcome unknown, and nothing is
+  retried or opened in its place. A dry run calls nothing.
+  `reopen-sessions` refuses `host`. An attended host's answer gives
+  the words that view the session: `mycelium --realm <realm> attach
+  --host <key> --session <id>`.
 - **Spawn into a host by default**: `spawnHost` in the config's
   `quest-workflow` section (`off`, the default, `attended` or
   `background`) sends a plain `inoculate` to that host as if it named
@@ -769,7 +778,15 @@ shipped and tested.
   and `pi-fence census` says it. Said with the id of a hypha
   whose session was begun fenced by default, it begins that
   session again with none, on its own conversation and log, from
-  its next start. A reopen, a start on another machine, a room,
+  its next start. Where that session has ended, so the call itself
+  starts it, its node is first asked to lower the fence it kept
+  for it (`lib/internal/fence/fence-begun-again.ts`), by which it judges the
+  session's senses: a no starts nothing and leaves the session
+  listed as it was, and the answer quotes a lowering for its
+  caller to send the risk desk, or says what stays refused where
+  the node is older than the ask or none answers. A session a
+  host or a holder still has is reached as before, its node
+  asked nothing. A reopen, a start on another machine, a room,
   a machine whose declaration says pi fences itself
   (`lib/internal/fence/fence-machine-says.ts`)
   and a command that isn't pi are as they were. One the launcher
@@ -1077,7 +1094,7 @@ while it waits its turn leaves without running.
   outline says how to search for either of two words, and a
   hypha's list of its documents says each is read by `show`
   with its id.
-- A hypha a room wasn't given (`verbs/far.ts`): a room's own
+- A hypha a room wasn't given (`verbs/far/`): a room's own
   files are the hyphae it was given, and any other is kept by
   the machine the room hangs from. Where the machine names a
   node's worker socket and its files hold nothing by an id,
@@ -1136,6 +1153,15 @@ while it waits its turn leaves without running.
   the keeping machine's files say, are refused in words that
   name that machine and `hypha show ID`. On a machine that
   names neither a worker socket nor a realm nothing is asked.
+  `autolyse` and `regress` of such a hypha close nothing, since
+  whose work a hypha is can be judged only from what the machine
+  that keeps its record holds: its README, its sessions' logs
+  and its node's word on who asked their start. Their refusal
+  says, for each hypha named that this machine's files hold no
+  record of, the machine its node says keeps it and the cells
+  the mesh shows there, to ask one to close it by `mesh_send`
+  (`verbs/far/close.ts`); the node's no, its silence or a
+  machine that names no node is said in that place.
 - The gates are guards under the guard policy:
   `quest-record`, `quest-owned-fields` and
   `quest-plan-stage` block. `quest-document-read` and
@@ -1404,6 +1430,29 @@ while it waits its turn leaves without running.
   no line of theirs does. The answer and the hypha's Journey
   quote their yes and say when it was written
   (`sessions/answered-in-log.ts`).
+- A hypha a cell asked for that is autolysed with lines
+  unticked puts them to that cell
+  (`lib/internal/quest/documents/unticked-at-seal.ts`): every
+  unticked box of its README and its documents, whole, in one
+  message to the address its record names as asker, sent as a
+  finding over the mesh's road for harness code
+  (`lib/mesh/address-road.ts`) once the seal has gone on. The
+  sealed README's front matter keeps that it did, for a reader
+  of open work: `unticked-put-to` (the asker's address, then
+  each holder's, comma-separated), `unticked-put-as` (the
+  message), `unticked-put-at` and `unticked-count`; its Journey
+  says it in a line. A line its cell ended `(held by ADDRESS)`,
+  the address in capitals as the mesh writes one, before
+  sealing is that cell's word of who holds it: it goes to the
+  asker as written, is said in a Journey line of its own, and
+  its holder is named in `unticked-put-to`. Where the lines go
+  nowhere, as from a session off the mesh or to an address no
+  live cell answers to, the hypha is sealed all the same, no
+  key is written, what an earlier seal kept of its put is taken
+  off, and the Journey and the answer say they were put to
+  nobody and why. A hypha the person asked for, one whose
+  record names no cell, one closed by id from another session
+  and one with nothing unticked are sealed as they were.
 - A session on screen ends itself once its hypha has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows

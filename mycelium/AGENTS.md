@@ -61,8 +61,10 @@ says what crosses between machines and how clients speak to a node.
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
 - A page of `protocol/` says what is so now: no date, no person, no
-  incident. An older node is «a node from before this», and a head
-  that changes what a page describes changes the page with it.
+  incident, and no word of before or after («still», «yet»,
+  «already», «then», «no longer»). An older node is «a node from
+  before this», and a head that changes what a page describes
+  changes the page with it.
 - A page's prose wraps at 72; a link or a code line may run past.
 - A refusal is under 240 characters, names its machine first and
   ends on a way that works.

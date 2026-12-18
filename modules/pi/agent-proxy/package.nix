@@ -8,17 +8,12 @@
 rustPlatform.buildRustPackage rec {
   pname = "pi-agent-proxy";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
+  src = import ../../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [
       ../../terminal-kit/Cargo.toml
-      ../../terminal-kit/src
       ../../test-pace/Cargo.toml
-      ../../test-pace/src
     ];
   };
   sourceRoot = "${src.name}/pi/agent-proxy";

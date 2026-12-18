@@ -339,7 +339,7 @@ describe("walks of Wharf's objects among themselves", () => {
 	});
 
 	it("reads a fetch of main asked to walk from Ridge as one no answer may take", () => {
-		// World's push gate lets such a fetch reach Ridge (wharf#2613391),
+		// Wharf's push gate lets such a fetch reach Ridge (wharf#2613391),
 		// so it must run git rather than take an answered turn.
 		for (const fetching of [
 			"WORLD_GIT_WALK_FROM_DELTA=1 git fetch origin main",

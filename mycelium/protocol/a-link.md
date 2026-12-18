@@ -2252,7 +2252,11 @@ The lines are:
     with the word as it was said and wakes no session, and a parked
     session's holder there wakes it for none of them. A far end from
     before `no_turn` keeps only the fields it knows, so there the
-    words take a turn as any do. A steer may be heard ahead of the
+    words take a turn as any do. Words that claim the person lose the
+    field at the socket that takes their steer (The Socket), so a far
+    end meets it on such words only where a node from before this
+    handed them on, and drops it there, its log counting it. A steer
+    may be heard ahead of the
     shares said before it, where nothing said between them keeps its
     place (see `Machine`), and an end pacing what it shares sends one
     ahead of the files it has yet to send (see `Want`). So a steer
@@ -2653,7 +2657,11 @@ The lines are:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. When a done file was written is the time it
+    wrote a refusal since. A machine another made says `timed` too of
+    a carry its node carried on that has ended: what the carry took,
+    as that node's timings keep it, in at most 768 bytes (Carrying a
+    Quest, How Long Each Act Took).
+    When a done file was written is the time it
     says, its `at`, where it names the session it is filed as and that
     time is no more than two seconds ahead of this machine's clock;
     one saying no such time, as an older harness writes it, was
@@ -5802,8 +5810,9 @@ Three seams shape a link:
   `--vias-file` line names is dialled again at the first read that
   finds the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line, or it reads stopped until the node starts again
-  or a take names it.
+  rewrites its line or says the start at the node's own socket (a
+  maker's word, The Socket), or it reads stopped until the node
+  starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. Either is dialled once more as a take asked of
@@ -5824,7 +5833,9 @@ Three seams shape a link:
   standing aside: once each is, no dial is on its way. A take the
   node passes on by itself is no such take, and dials none. While
   its way in goes on saying stopped, such a machine is dialled by no
-  ask but a take of it, and by no clock but the one wait after a
+  ask but a take of it, by no word but a start its provider's
+  program says of it at the node's own socket (a maker's word, The
+  Socket), and by no clock but the one wait after a
   node's start, below, which a way waits again where a rest of its
   machine's link ends with the way's word of it kept; a way whose
   word was not kept, as one given by `--via`, is dialled at once as

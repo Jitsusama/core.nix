@@ -1,5 +1,5 @@
 /**
- * Taking back the snapshots another provider cut, as World's are, from
+ * Taking back the snapshots another provider cut, as Wharf's are, from
  * the live sessions that pinned them and left them unasked for a day.
  * Until 5 December only a session's end let one go, and one session on
  * a Mac held 2,100 of them with the disk 96% full.
@@ -630,7 +630,7 @@ describe("a provider's snapshot a live session holds", () => {
 		).toBeUndefined();
 	});
 
-	// World files one tree under two keys, and each record dates its own
+	// Wharf files one tree under two keys, and each record dates its own
 	// asks.
 	it.each<readonly [string, object]>([
 		["whose session ended", { owners: [ENDED] }],

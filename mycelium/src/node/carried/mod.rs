@@ -13,6 +13,9 @@
 //!   beside it, owed the machine that made it past its day: which
 //!   that machine heard, and those laid apart for the end that tells
 //!   it, until it has heard them and a day after.
+//! - `timed.rs`: what a made machine's node tells of how long a
+//!   carry of its own took, once it has ended: the line its timings
+//!   keep of it, bounded.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -84,6 +87,7 @@ mod settle_asked;
 mod shared_from;
 mod stopped;
 mod sworn_beside;
+mod timed;
 pub(super) mod together;
 mod told;
 mod told_beside;

@@ -22,7 +22,9 @@ Pieces, so a change to one piece touches that piece's note.
   There).
 - **Message:** what a peer sends, signed with its address and
   stamped by the mesh with an id and a time. Its short id is
-  the id's last part, shown in brackets (`[2f95756a]`).
+  the id's last eight characters, shown in brackets
+  (`[2f95756a]`). Before them the id's last part may name the
+  peers the message concerns (see Where the Mesh Lives).
 - **Reply:** a message that answers another (`re`). An answer
   to a peer's own message is taken as sent to it, wherever it
   went, and its depth is how many answers down the thread it
@@ -452,7 +454,43 @@ Pieces, so a change to one piece touches that piece's note.
   begun looser. The answer says the fence the node declared for
   the lane, its `fence` key, and says of a lane asked strict and
   declared anything else, or nothing, that no stranger's text
-  goes to it. Loaded on demand.
+  goes to it.
+  A call from a session on a cloud machine may give the piece's
+  `title`, for a piece of the hypha that session extends
+  (`tools/sprout-ramus.ts`). The tool then asks the hypha
+  workflow, over the bus, for a ramus of that title under the
+  hypha, the words as its note: a live one that stands there is
+  named, else one is germinated, and the session stays where it
+  is. The sprout names the ramus and asks that the machine its
+  lane lands on be given it to write before anything starts
+  there (`--quest=ID --give`, `lib/mesh/sprout-ramus.ts`), and
+  names no id for a hypha to be made under, since the lane makes
+  none: its first words, the node's own, tell it to extend the
+  ramus. No road fails for it. A machine whose mycelium prints
+  no word for giving a hypha germinates none, and the piece
+  starts as a cell of its own. Where its parser refuses either
+  word all the same, or its node refuses in the clause `so
+  nothing was started`, as one from before `give`, one that
+  can't give the ramus and a node's own socket each do, the
+  ramus germinated for it is regressed and the piece is asked
+  again naming no hypha, under a name of its own, as a cell that
+  makes a hypha of its own; the answer says what the piece
+  became, what became of the ramus and, last and in marks, the
+  node's words. An ask again under that name names no ramus,
+  whatever title it brings. That clause is read only where it
+  closes the refusal's opening, the asked node's own words, and
+  is the only tell until a node's answer carries a key that says
+  nothing began. One such refusal starts the piece no other way:
+  a session extends the ramus already, and the answer says
+  which. Any other refusal, and an ask that may have started,
+  leaves the ramus standing and asks nothing more, since a lane
+  may have begun for it, and the answer says how to regress it.
+  With no ramus to name, since the session extends no hypha or
+  none was germinated, the piece starts as a cell of its own and
+  the answer says why. From a session that asks its
+  node's own socket a title starts nothing, since that node
+  gives no hypha on a sprout: the answer says to germinate the
+  ramus and `hypha inoculate` it. Loaded on demand.
 - `mesh_sense`: ask for word of something outside the machine
   rather than polling it ([`mesh_sense`](notes/mesh-sense.md)).
   Loaded on demand.
@@ -629,7 +667,26 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   leaving the node running. The envelope is
   `{ v, id, at, from, to, intent, text, pid }`, with `re`,
   `supersedes` and `invite` when they apply; a reader ignores
-  fields it does not know. A `.read-<address>` marker
+  fields it does not know. Every session hears every file
+  land, so a message's id says who it concerns where its
+  sender can tell (`lib/mesh/hearers.ts`): the addresses it
+  is to, and for an answer the peers its question reached and
+  the one that asked, each followed by a `t`, before the
+  id's eight hex digits
+  (`<stamp>-<from>-<pid>-<address>t<address>t<8 hex>`). A
+  session none of them is, with none of them parked beside
+  it, passes the file by on its name, as it lands and at
+  each look after: nothing of it is read or parsed. An id
+  names nobody where the message is a hold or ends one,
+  replaces another, goes to a named group or to everyone
+  here, answers a question that can't be read or was put to
+  a group, or concerns more than six; such a file, and every
+  file of a session on a harness from before this, is read
+  by every session as before. The peers parked here are
+  kept between landings and read again when the markers'
+  folder changes and at each minute's look
+  (`lib/mesh/parked-here.ts`), so a message carried in for
+  one still wakes it. A `.read-<address>` marker
   per peer records the last message it was handed, so a reload
   catches up on what arrived while it was away; a peer that
   has never read catches up on the last hour. A catch-up lists

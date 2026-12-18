@@ -1,0 +1,7 @@
+{
+	"name": "LOWER_PATIENCE_MS",
+	"where": "lib/mesh/fence-lowering.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long a start that begins a session again with none waits on this machine's node to answer whether it lowered the fence it kept for the session. The node judges from what it holds and writes one small file, as a placement does, so shorter would read a loaded node's yes as no answer and start a session whose lowering nobody was told of; longer, and a node that hangs holds a spawn's answer that long before the session starts as it did before the ask."
+}

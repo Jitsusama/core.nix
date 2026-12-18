@@ -28,7 +28,8 @@ carry_said() {
 # What the node asked says of the carry of the session of an id, in
 # a list whose word of that session is its own machine's node's
 # (`listed`): `{"carry": …}` on one line, the carry `null` where it
-# says none, and `null` alone where the list is the node's own.
+# says none, and `null` alone of a session the list has on another
+# machine, whose record is the node's own.
 carry_told() {
 	jq -c --arg id "$1" '[.Ok.Sessions[]? | select(.id == $id) | .told][0]'
 }
@@ -128,7 +129,13 @@ ended_at() {
 # digit and this shell can sum; a larger one doesn't read.
 # Under `laid` and `unlaid` comes a line of the files and bytes that
 # came; then `count`, a tab and how many paths that may be needed
-# stayed on the machine left; then a line for each path that stayed,
+# stayed on the machine left; then `awaited`, a tab and the name of
+# the archive of the session's scratch, where the laying's own list
+# names it among its first sixty-four as one that may be needed and
+# that wasn't there (a why that opens `the archive isn't here`, the
+# one a later landing mends): never by the packing's list, which is
+# the done file's word, nor for a count that doesn't read; then a
+# line for each path that stayed,
 # the laying's first, 64 at the most: `needed`, or `design` where the
 # arrival says the path isn't needed (`needed: false`: it stays by
 # design), a tab, the path, a tab and its why; and `more`, a tab and how many more stayed
@@ -140,9 +147,11 @@ ended_at() {
 # character in them, so no tab, and 200 characters each at the most.
 scratch_came() {
 	local file="$arrivals/$1/outbox.from-${3:-$to}/$2.arrival.json"
-	jq -r '
+	jq -r --arg archive "$2.scratch.tar" '
 		def plain: tostring | gsub("\\p{Cc}"; " ") | .[0:200];
 		def whole: type == "number" and . >= 0 and . == floor and . < 9007199254740992;
+		def absent: .path == $archive and .needed != false
+			and ((.why // "") | tostring | startswith("the archive isn\u0027t here"));
 		def of($one; $many): if . == 1 then "1 " + $one else "\(.) " + $many end;
 		if (type != "object") or (has("scratch") | not) then "unsaid"
 		else .scratch as $s
@@ -166,6 +175,7 @@ scratch_came() {
 		| (if $s.laid then "laid" else "unlaid" end),
 			($s.files | of("file"; "files")) + ", " + ($s.bytes | of("byte"; "bytes")),
 			"count\t\($needed)",
+			($laying[0:64] | select(any(absent)) | "awaited\t" + $archive),
 			($named[]
 				| (if $doubted or .needed != false then "needed" else "design" end)
 				+ "\t" + (.path | plain) + "\t" + (.why // "it says no why" | plain)),

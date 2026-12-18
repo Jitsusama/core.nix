@@ -670,6 +670,9 @@ export function scrubSecrets(
 		scrubbed = parts.join(scrubbedMark(name));
 	}
 	for (const shape of SHAPES) {
+		// Asked first, which makes nothing: nearly no text holds a shape,
+		// and a replace that finds none still makes its list of finds.
+		if (scrubbed.search(shape.pattern) < 0) continue;
 		scrubbed = scrubbed.replace(shape.pattern, (...match: unknown[]) => {
 			kinds.push(shape.kind);
 			const [before = "", after = ""] = match
@@ -681,9 +684,11 @@ export function scrubSecrets(
 	// A terminal, and the word scan, read a bare escape and a mark's
 	// bracket as one sequence: dropped before the scan and after it.
 	if (kinds.length) scrubbed = unescapedMarks(scrubbed);
-	const marked = new Set(kinds);
-	if (options.environment) scrubbed = scrubDump(scrubbed, kinds, marked);
-	else if (dumped) scrubbed = scrubDumpedLines(scrubbed, kinds, marked);
+	if (options.environment) {
+		scrubbed = scrubDump(scrubbed, kinds, new Set(kinds));
+	} else if (dumped) {
+		scrubbed = scrubDumpedLines(scrubbed, kinds, new Set(kinds));
+	}
 	if (options.partial === true) {
 		scrubbed = scrubOpenLine(scrubbed, kinds, options.environment === true);
 	}

@@ -68,8 +68,8 @@ describe("pi-carry settle --tree", () => {
 			});
 			expect(
 				whole.lines.map((line) => (line as { kind: string }).kind),
-				"the whole carry's settle speaks of the temporary folder too",
-			).toEqual(["tree", "scratch", "settled"]);
+				"the whole carry's settle speaks of the temporary folder too, and of its record",
+			).toEqual(["tree", "scratch", "settled", "record"]);
 		},
 	);
 

@@ -180,9 +180,12 @@ piece of a hypha's work never goes to a second session on
 it. Germinate a ramus under the hypha, with a title naming
 the piece and a note saying what done is, then `inoculate`
 the ramus. Where `inoculate` starts nothing or is refused,
-as from a cloud machine, start the piece with `mesh_sprout`
-and name no hypha for it to extend: its session makes a
-hypha of its own, named for the piece.
+as from a cloud machine, germinate none and start the piece
+with `mesh_sprout`, giving its title: the tool germinates
+the ramus under the hypha and its session extends it. Where
+the ramus can't be given to the machine that session lands
+on, the piece starts as a cell that makes a hypha of its
+own, and the answer says so.
 
 ## When to Colonise a Document
 
@@ -423,6 +426,14 @@ changes anything:
 - `inoculate` starts a session on a hypha no live session
   extends, in a terminal
   in the person's default layout; `layout` names another.
+  `host` set to `attended` or `background` starts it in
+  this machine's shared pi host instead, a `background`
+  one with no window on the person's screen. A host runs
+  sessions on its own machine alone: `machine` beside
+  `host` may name this machine, and the call then goes as
+  `host` alone, while one naming another machine is
+  refused. To start on another machine, name it and leave
+  `host` out.
   Pass `dryRun` to see where it would open first.
 
 To resume a prior session, run `recent` and copy the
@@ -476,6 +487,13 @@ the status sweep, which removes each one's whole scratch
 folder too. `undo` brings back a sweep's status and
 growth, never a scratch folder, so a `dryRun` first names
 the folders it would remove. `regress` needs a `reason`.
+
+A hypha a cell asked for that is autolysed with lines
+unticked sends them, whole, to that cell, and its record
+keeps that it did. Where another cell holds one of those
+lines, end the line `(held by ADDRESS)`, the address in
+capitals, before autolysing: the record then names that
+holder beside the asker.
 
 A document's ending has its own words, `sporulate` and
 `abort`: they act on the focused document, or on the one

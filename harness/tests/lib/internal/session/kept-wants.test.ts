@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	carriedWants,
 	type KeptWant,
+	readCounted,
 	readKept,
 	readTaken,
 	standingWants,
@@ -206,6 +207,40 @@ describe("the question a session took back, kept beside what stands", () => {
 
 		expect(readKept("s-1", dir)).toEqual([question]);
 	});
+});
+
+describe("the count a kept want was last raised under", () => {
+	const counted: KeptWant = {
+		kind: "question",
+		said: "Which of the two?",
+		since: SINCE,
+		raised: 1797575873293,
+	};
+
+	it("is read apart from what the want says", () => {
+		writeKept("sess-counted", [counted], dir);
+
+		const { raised: _count, ...said } = counted;
+		expect(readKept("sess-counted", dir)).toEqual([said]);
+		expect(readCounted("sess-counted", dir)).toEqual([counted]);
+	});
+
+	it("goes with the want its carry names, and lands with it", () => {
+		writeKept("sess-counted", [counted], dir);
+
+		const named = standingWants("sess-counted", dir);
+
+		expect(carriedWants(named, NOW)).toEqual([counted]);
+	});
+
+	it.each([0, -4, 1.5, "7", null])(
+		"is none where a done file says %j",
+		(raised) => {
+			const [kept] = carriedWants([{ ...counted, raised }], NOW);
+
+			expect(kept).not.toHaveProperty("raised");
+		},
+	);
 });
 
 describe("the wants a done file names, as where it lands keeps them", () => {

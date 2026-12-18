@@ -1,0 +1,7 @@
+{
+	"name": "HOLD_LOOK_MS",
+	"where": "lib/internal/carry/trees-ahead-held.ts",
+	"number": 100,
+	"unit": "ms",
+	"why": "How often an ask that waits for another of its session looks whether its hold is gone: one look is a file opened, and a tenth of a second is little against the seconds a cut takes."
+}
