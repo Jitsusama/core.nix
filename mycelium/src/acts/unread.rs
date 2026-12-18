@@ -39,12 +39,13 @@ use serde::Deserialize;
 use super::{Act, TELLS, apart, most_a_line, named, typed_within};
 
 /// The keys a row may hold, each one an [`Act`] reads.
-const KEYS: [&str; 8] = [
+const KEYS: [&str; 9] = [
     "runs",
     "does",
     "apart_s",
     "hyphae",
     "takes",
+    "asker",
     "hands",
     "typed_within_s",
     "most_a_line",
@@ -118,8 +119,8 @@ impl Cause {
         match self {
             Self::Key(key) => format!(
                 "its row holds the key {key}, and a row holds \"runs\", \"does\", \
-                 \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\" and \
-                 \"most_a_line\" and no other"
+                 \"apart_s\", \"hyphae\", \"takes\", \"asker\", \"hands\", \
+                 \"typed_within_s\" and \"most_a_line\" and no other"
             ),
             Self::Apart(held) => format!(
                 "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \

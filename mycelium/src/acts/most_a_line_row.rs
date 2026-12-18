@@ -145,8 +145,8 @@ fn a_row_left_out_for_a_key_no_row_holds_is_told_most_a_line_among_those_one_may
     assert!(
         why.contains(
             "its row holds the key \"most_a_lines\", and a row holds \"runs\", \"does\", \
-             \"apart_s\", \"hyphae\", \"takes\", \"hands\", \"typed_within_s\" and \
-             \"most_a_line\" and no other"
+             \"apart_s\", \"hyphae\", \"takes\", \"asker\", \"hands\", \"typed_within_s\" \
+             and \"most_a_line\" and no other"
         ),
         "{why}"
     );

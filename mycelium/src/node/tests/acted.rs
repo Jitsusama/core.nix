@@ -13,10 +13,10 @@ use super::*;
 // Kept apart for this file's length: an act a worker this machine
 // dialled asks, an act refused, one whose machine declares how far
 // apart its runs are held, one it declares for named hyphae, one it
-// declares as taking a word, one it declares as fed, one it
-// declares for a session the person wrote to, the portal's word
-// that their keys went to one, and one it declares as run so often
-// for each line of theirs.
+// declares as taking a word, one it declares as fed, one it declares
+// as told its asker, one it declares for a session the person wrote
+// to, the portal's word that their keys went to one, and one it
+// declares as run so often for each line of theirs.
 mod dialled;
 mod handed;
 mod held_apart;
@@ -27,6 +27,7 @@ mod refused;
 mod takes_input;
 mod takes_path;
 mod takes_word;
+mod told_asker;
 mod typed_within;
 
 /// Where `name` is found on the path, as the store holds it.
