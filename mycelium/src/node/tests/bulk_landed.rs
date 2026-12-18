@@ -254,12 +254,12 @@ async fn laid_as(many: usize) -> String {
 // scratch it lays: for that session's hypha, told where the hyphae's
 // scratch lies and the worker socket, neither of which a run's shell
 // has of itself, and in the fence the session's arrival was vouched
-// in here. A scratch of one part lands before its session is listed:
-// on 18 December 2026 one landed 82 ms after its arrival's hold
-// began, the node listed no such session and so laid the run
-// strictly, where the scratch can't be written, and it ended 1. The
-// node's own book keeps the start of the hold that arrival runs in,
-// and that start says the fence the session came in.
+// in here. A scratch of one part lands before its session is listed,
+// within a tenth of a second of its arrival's hold beginning: a node
+// that reads the fence from its list of sessions finds none, lays
+// the run strictly, where the scratch can't be written, and the run
+// ends 1. The node's own book keeps the start of the hold that
+// arrival runs in, and that start says the fence the session came in.
 #[tokio::test]
 async fn a_scratch_landed_before_its_session_is_listed_is_laid_in_the_fence_its_arrival_came_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
