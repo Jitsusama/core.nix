@@ -110,6 +110,16 @@ fn an_asker<'de, D: serde::Deserializer<'de>>(said: D) -> Result<String, D::Erro
 }
 
 /// The entries asked of a session's log, for [`super::Request::Entries`].
+///
+/// Say the entries of the log a session writes, as the reader
+/// of the machine that runs it says them: this machine's, or
+/// that of another machine, asked over the link that reaches
+/// it. Answered [`super::Response::Entering`], which names
+/// that machine, and then an [`Entered`] a line until one ends
+/// it. Only the person's own login is answered. An asker that
+/// hangs up, or says anything more, ends the reader.
+/// A variant of its own: a node too old to know it refuses it
+/// whole.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entries {
     /// The session, by its id.

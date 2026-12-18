@@ -17,7 +17,7 @@ import {
 
 const claimed: FailureContext = {
 	provider: { id: "github" },
-	repo: { key: "github:quay/world" },
+	repo: { key: "github:quay/wharf" },
 	via: "claim",
 };
 

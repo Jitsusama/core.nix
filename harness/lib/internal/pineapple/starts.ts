@@ -51,7 +51,7 @@ const HOST_UNIT = /^(?:pi-host|pi-conversation|mycelium-pi)[-*@]|^pi-\*/;
 
 /** The harness's scripts that start a host or move conversations into one. */
 const HOST_SCRIPT =
-	/(?:^|\/)(?:host-(?:cutover|drain|release|take-up|join)|pi-host|pi-carry)\.(?:ts|mjs)$/;
+	/(?:^|\/)(?:host-(?:cutover|drain|release|take-up|join)|pi-host|pi-carry(?:-run)?)\.(?:ts|mjs)$/;
 
 /** Programs that start pi, a host of conversations, or a carried session. */
 const PI_PROGRAMS = new Set(["pi", "pi-host", "pi-carry"]);

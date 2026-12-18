@@ -24,12 +24,38 @@ const WAITING_BYTES: u64 = 64 * 1024;
 /// The state the kernel's table gives an established connection.
 const ESTABLISHED: &str = "01";
 
-/// Whether any connection in `/proc/net/tcp` or `tcp6` under `proc` has
-/// data waiting to go to a distant address.
+/// Whether a distant connection has data waiting. Keep the text read
+/// when the diagnostic socket is unavailable or proc is a stand-in.
 pub fn read(proc: &Path) -> bool {
+    if proc == Path::new("/proc")
+        && let Ok(messages) = crate::kernel::established()
+        && let Some(waiting) = messages
+            .iter()
+            .try_fold(false, |any, msg| Some(any || queued(msg)?))
+    {
+        return waiting;
+    }
     ["net/tcp", "net/tcp6"]
         .iter()
         .any(|table| fs::read_to_string(proc.join(table)).is_ok_and(|text| waiting(&text)))
+}
+
+/// The peer address and send queue of an `inet_diag_msg`. Addresses are
+/// in network order, but `idiag_wqueue` is in native bytes, as in proc.
+fn queued(msg: &[u8]) -> Option<bool> {
+    let bytes = u32::from_ne_bytes(msg.get(60..64)?.try_into().ok()?);
+    if msg[1] != 1 || u64::from(bytes) < WAITING_BYTES {
+        return Some(false);
+    }
+    let peer = match i32::from(msg[0]) {
+        libc::AF_INET => IpAddr::V4(Ipv4Addr::from(<[u8; 4]>::try_from(&msg[24..28]).ok()?)),
+        libc::AF_INET6 => {
+            let v6 = Ipv6Addr::from(<[u8; 16]>::try_from(&msg[24..40]).ok()?);
+            v6.to_ipv4_mapped().map_or(IpAddr::V6(v6), IpAddr::V4)
+        }
+        _ => return None,
+    };
+    Some(distant(peer))
 }
 
 /// Whether a table in the kernel's text holds a connection waiting.
@@ -117,6 +143,31 @@ fn distant(ip: IpAddr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_binary_queue_is_the_send_queue_of_an_established_distant_connection() {
+        let mut msg = [0_u8; 72];
+        msg[0] = 2;
+        msg[1] = 1;
+        msg[24..28].copy_from_slice(&[192, 0, 2, 7]);
+        msg[56..60].copy_from_slice(&100_000_u32.to_ne_bytes());
+        msg[60..64].copy_from_slice(&65_535_u32.to_ne_bytes());
+        assert_eq!(queued(&msg), Some(false), "only the receive queue is full");
+        msg[60..64].copy_from_slice(&65_536_u32.to_ne_bytes());
+        assert_eq!(queued(&msg), Some(true), "at the threshold");
+        msg[0] = 10;
+        msg[24..40].copy_from_slice(&Ipv4Addr::LOCALHOST.to_ipv6_mapped().octets());
+        assert_eq!(queued(&msg), Some(false), "mapped loopback");
+        msg[24..40].copy_from_slice(&"2001:db8::1".parse::<Ipv6Addr>().unwrap().octets());
+        assert_eq!(queued(&msg), Some(true), "distant IPv6");
+        msg[1] = 10;
+        assert_eq!(queued(&msg), Some(false), "listener");
+        assert_eq!(
+            queued(&msg[..60]),
+            None,
+            "short reply needs the text fallback"
+        );
+    }
 
     const HEADER: &str = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when \
                           retrnsmt   uid  timeout inode";

@@ -147,6 +147,15 @@ impl Looks {
         // Each change to it is whole whether or not its thread went on.
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    /// What `mend` answers, run while no look is under way and none
+    /// begins or keeps what it read; none, with `mend` not run, while
+    /// one is, since a look under way may keep what it read before
+    /// `mend` over what `mend` kept.
+    pub(super) fn at_rest<T>(&self, mend: impl FnOnce() -> T) -> Option<T> {
+        let held = self.held();
+        (held.under_way == 0).then(mend)
+    }
 }
 
 /// Whether a count that rose from `before` to `after` passed one, ten

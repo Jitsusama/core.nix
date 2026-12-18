@@ -3,6 +3,7 @@
   "apart": ["near"],
   "fields": {
     "answer": ["maybe", "no", "none", "waiting", "yes"],
+    "change": ["changed", "gone", "made"],
     "ends": "time",
     "events": "count",
     "guests": "count",
@@ -12,6 +13,23 @@
     "soon": "count",
     "starts": "time",
     "state": ["coming", "gone", "on", "over"],
-    "underway": "count"
+    "underway": "count",
+    "waiting": "count"
+  },
+  "about": "The person's calendar over the seven days to come: calendar/WORD/events is the calendar whole, which calendar/WORD names too, calendar/WORD/events/ID one meeting, ID/STAMP one of a series, and calendar/WORD-near only whether a meeting is near. No title, person or place leaves, so read the meeting itself once told.",
+  "means": {
+    "answer": "The person's own answer to the meeting.",
+    "change": "What sort the move timed by moved was: a meeting made, gone or changed, and the first of the three where one round found several.",
+    "ends": "When the meeting ends.",
+    "events": "How many meetings are on or to come, all-day ones and those the person declined aside.",
+    "guests": "How many besides the person are on the meeting.",
+    "moved": "When a meeting was last found added, gone or changed in its times, its people or the person's answer.",
+    "near": "yes while a meeting is on or starts within ten minutes, no otherwise, and unknown where the calendar can't be told.",
+    "since": "When near last turned.",
+    "soon": "How many meetings start within ten minutes.",
+    "starts": "When the meeting starts.",
+    "state": "coming, on or over by the clock, and gone for a meeting that isn't held.",
+    "underway": "How many meetings are on now.",
+    "waiting": "How many meetings wait on the person's answer."
   }
 }

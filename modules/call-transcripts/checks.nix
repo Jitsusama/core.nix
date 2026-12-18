@@ -204,7 +204,7 @@ onLinux {
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
         units = map (shape: [ [ "desk" ] ] ++ shape) grammar.units;
-        inherit (grammar) fields;
+        inherit (grammar) fields about means;
       };
       round = (services sensing).sense-reader-calls;
       started = lib.splitString " " (toString round.Service.ExecStart);
@@ -257,7 +257,7 @@ onLinux {
   # The table a machine that senses the calls gives its node, handed to
   # the node of the mycelium locked here, started on it, with each line
   # as calls-senses hands one (the calls whole, a call on, being written,
-  # written, summed up and gone; src/bin/calls-senses/sense.rs) and a
+  # written, summed up and gone, of each sort; src/bin/calls-senses/sense.rs) and a
   # line of every shape with every field senses.json says, plain and at
   # the longest stamp and time and the largest count written here. The
   # reader's own cases hold it to those bounds, and its stand-in for the
@@ -308,6 +308,7 @@ onLinux {
         ;
       call = state: {
         inherit state;
+        sort = "meet";
         starts = plain.time;
         ends = "2026-12-16T12:30:00Z";
       };
@@ -316,11 +317,13 @@ onLinux {
         (said "calls" {
           underway = 1;
           latest = plain.stamp;
+          sort = "tuple";
           ended = "2026-12-16T12:30:00Z";
           summed = plain.stamp;
         })
         (said "calls/1797422401.000" {
           state = "on";
+          sort = "other";
           starts = plain.time;
         })
         (said "calls/1797422402.000" (call "writing"))
@@ -335,6 +338,7 @@ onLinux {
         (one { title = "planted-words"; })
         (one { starts = "planted words"; })
         (one { state = "planted"; })
+        (one { sort = "planted"; })
         (one { latest = "planted words"; })
         (one { underway = "many"; })
         (builtins.toJSON {

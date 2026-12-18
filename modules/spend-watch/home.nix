@@ -379,7 +379,7 @@ in
           kind = "review";
         }
       ];
-      defaultText = lib.literalMD "a swarm's homes in each quest's workspace, and review transcripts";
+      defaultText = lib.literalMD "a swarm's homes in each hypha's workspace, and review transcripts";
     };
 
     machine = lib.mkOption {

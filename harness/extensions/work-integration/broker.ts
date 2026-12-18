@@ -62,6 +62,7 @@ import { checkoutFolders } from "../../lib/internal/priority/told.ts";
 import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import type { SpacedOwner } from "../../lib/internal/process-ticks.ts";
 import { roomConfinement } from "../../lib/internal/room/place.ts";
+import { repositoryHomesHere } from "../../lib/internal/room/repository-homes.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
 import type { Staging } from "../../lib/internal/sandbox/staged-back.ts";
 import {
@@ -76,7 +77,6 @@ import {
 	treeRecordDir,
 } from "../../lib/internal/work-records.ts";
 import { createFleetLedger } from "../../lib/subagent/fleet.ts";
-import { repositoryHomesHere } from "./repository-homes.ts";
 import { logSweep } from "./sweep.ts";
 import { useSigns } from "./use-signs.ts";
 
@@ -94,7 +94,7 @@ export function treeDir(): string {
  * over pi's interface and waits for keys that never reach it. A call
  * that can be stopped gets git carrying its signal, so Escape ends git
  * itself rather than only the promise waiting on it. Heavy work, as a
- * push or fetch of World, waits its turn in the machine's queue as the
+ * push or fetch of a heavy checkout, waits its turn in the machine's queue as the
  * bash tool's does, on a clock that counts the wait.
  */
 export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {

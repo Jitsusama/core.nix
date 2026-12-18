@@ -63,6 +63,8 @@ QUEST = re.compile(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}")
 PART = re.compile(r"open-quests-(?:left-|lines-)?[ab]-\d\d+\.json")
 # A cell's address as the node takes one, which it compares without regard to case.
 ADDRESS = re.compile(r"[0-9A-Za-z]{1,32}")
+# A message's id, as a seal keeps the one that put a hypha's unticked lines to cells.
+MESSAGE = re.compile(r"[0-9a-f]{8}")
 # A session's id, as open-quests.py passes one on and a node says one of a cell.
 SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{3,63}")
 STAMP = "%Y-%m-%dT%H:%MZ"
@@ -271,6 +273,25 @@ def tied(quest: Json) -> list[tuple[str, str]]:
     return found
 
 
+def put_to(quest: Json) -> tuple[list[str], str]:
+    """Give the cells an ended hypha's seal put its unticked lines to, and the message's id.
+
+    The list says both as the hypha's README keeps them. Addresses said in any shape but a
+    list of them name nobody, since a list short of a cell would settle that cell's lines.
+    """
+    put = quest.get("put")
+    if not isinstance(put, dict):
+        return [], ""
+    to = put.get("to")
+    if not isinstance(to, list) or not to:
+        return [], ""
+    if not all(isinstance(one, str) and ADDRESS.fullmatch(one) for one in to):
+        return [], ""
+    message = put.get("as")
+    said = message if isinstance(message, str) and MESSAGE.fullmatch(message) else ""
+    return list(dict.fromkeys(one.upper() for one in to)), said
+
+
 def growth(quest: Json) -> str:
     """Give a hypha's mark as the hypha tool says it, or `unmarked` for one unknown."""
     mark = marked(quest)
@@ -339,9 +360,11 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         return None
     # A session holds its quest by how it stands alone. Its address and its machine are
     # only said beside it, so one that names neither in a shape this reads still holds.
-    # One its node says parked runs no longer however it stands, as the node's own reading
+    # One its node says parked takes no turn however it stands, as the node's own reading
     # of who lives has it (mycelium/src/networks/doubled.rs): paused and since parked, or
-    # parked before its machine went out of reach.
+    # parked before its machine went out of reach. That last is a dormant cell in the
+    # minute its machine's node starts again, so it is dormant as it was while it went
+    # out of reach lately, and holds nothing past that.
     parked = line.get("parked") is True
     far = standing == FAR and lately(line.get("unreachable_since"), now)
     return Cell(
@@ -351,7 +374,7 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         quest=quest if its_quest(quest) else "",
         session=session if isinstance(session, str) and SESSION.fullmatch(session) else "",
         up=not parked and (standing in UP or far),
-        dormant=not parked and standing == DORMANT,
+        dormant=far if parked else standing == DORMANT,
         reached=standing != FAR,
     )
 

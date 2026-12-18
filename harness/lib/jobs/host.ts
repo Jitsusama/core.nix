@@ -29,6 +29,15 @@ export interface JobSpec {
 	 * only as it ends.
 	 */
 	readonly shown?: () => JobShown;
+	/**
+	 * What the work waits on now, where it waits on something other
+	 * than itself, in the words its state is said in: `waits on the
+	 * person's approval of` and each guard whose panel a call of its
+	 * stands at. Nothing while it only runs. A job says it in place of
+	 * `running`, so its session doesn't take it for hung. Asking
+	 * changes nothing.
+	 */
+	readonly waitsOn?: () => string | undefined;
 }
 
 /** What a running job has shown so far, as it may be said. */

@@ -346,7 +346,9 @@ worker machine's word and no person's, so `attach --help` doesn't list
 it, and under a pinned key it is refused as no ask a key makes.
 The words a node says open a session it lists of a relayed stub
 say `--through-here` too, to the machine whose node told the stub,
-over whatever way the node's link says runs a command there ([The Daemon
+where the node's link says a provider's program runs a command
+there; where SSH does, they ask as a pinned key reads it, with no
+such word ([The Daemon
 Interface](the-socket/the-daemon-interface.md#the-daemon-interface)).
 
 WORKER opens none where it lacks one of three. The first is its
@@ -380,7 +382,37 @@ word by a build from before the mark bears none
 and reads as laid, so a worker machine made before then has its record
 checked against its maker's own record of making it before it
 takes a build that serves this ask, as before its node runs
-`--unattended`. The other two are told to the maker's key alone
+`--unattended`.
+
+A key that isn't the maker's is opened a session all the same where
+three things hold: a hand pinned it, its line saying neither that it
+came from a way nor that its machine keeps copies; WORKER keeps no
+machine as the one that made it; and WORKER's node joins that
+session by a provider's program, which is any program its words run
+that isn't named `ssh`. A machine that lends others was made by
+none, and a machine of the person's own that dials it is
+told of the sessions on the machines it lends only as stubs ([The
+Daemon Interface](the-socket/the-daemon-interface.md#the-daemon-interface)),
+so a window there is opened through the machine that lends them. A
+hand's line is the person's word of which machine holds the key,
+and a provider's program reaches only what this machine's own
+provider lends it, where SSH reaches whatever machine a way named.
+So such a key is opened a session its node joins by that program
+and no other; a way's key, one whose line says its machine keeps
+copies, and any key on a machine another made, are told what any
+key not the maker's is. What isn't opened is told in one
+sentence, ``this machine opens a session on another for a key a hand
+pinned only where a provider's program reaches that machine, and
+none joins ID on MACHINE: look with `mycelium sessions` ``, whether
+WORKER's node reads no such hold, says no words for it now or joins
+it over SSH, so the ask is no way to learn what is held where. The
+last is a key asking what it may not: it is kept in
+`refused-keys.jsonl` as any refusal is, as `this machine opens a
+session on another for a key a hand pinned only where a provider's
+program reaches that machine; NAME asked for one on MACHINE, which
+is joined over SSH`.
+
+The other two are told to the maker's key alone
 and kept nowhere, as a hold that isn't there is to a key that
 attaches: its node reads no session held by ID on MACHINE, or
 MACHINE is WORKER itself; or its node says no words for it, as while
@@ -584,7 +616,12 @@ first four by id. A carry moves a session and starts none. As a
 node keeps a carry of a session from its machine, the person's or
 one ordered, it keeps on the carry's line, as `starter`, the cell its
 book names as starting the hold of its own that session runs in
-then. An ordered carry, and one a node makes to ease its machine,
+then. Of a hold whose start another machine relayed to it, which
+its book names no starter of, that is the cell its line keeps as
+asking the start, where a link's key proved the relay: a cell that
+sprouts a lane on the machine beside its own is counted where it
+asked, and its lane would else leave with no starter. An ordered
+carry, and one a node makes to ease its machine,
 read that hold of the process its presence names as its owner, once
 they prove it so, whatever its presence says of a host or a wake
 file, and keep no starter where that process owns another session
@@ -747,6 +784,45 @@ ends what a hold sprouted (The Worker Socket): nothing it sprouted,
 and nothing the hold asked sprouted; the answer is of the hold
 asked, which the asking node holds it to; and the log names both
 holds.
+
+A lane moves between machines too: its machine is emptied and its
+session carried to another, where it stands in a hold the starter's
+machine relayed no start of. A worker machine's node, asked by a
+cell to end a lane it sprouted (`EndStarted`, The Worker Socket),
+asks the end where it hears the lane stand. Its book's line of the
+start keeps the sessions that named its hold; where it hears those
+all standing in one hold, on a machine that is neither the one the
+start landed on nor its own, it sends the end to that machine for
+that hold, in place of the machine the start landed on. What it
+hears is each presence's own word, so it only says where to ask,
+and a hold heard that is no id, or two holds heard, send the end
+where the start landed; so does a lane heard in another hold on
+the machine it landed on, which that machine follows from the id
+asked, as above. The machine asked ends the hold for that
+cell by its own reading alone. The newest line its book keeps of
+the hold names the cell as the starter its session left with
+(`left_started_by`), which it keeps only of an arrival relayed
+over a link a key proved, on the word of the machine the session
+left: that machine could end the lane itself, so its word gives
+the cell no more than it held. Its book names that cell the hold's
+starter and no other, and no two sessions claim the hold. And it
+hears a session that goes by that cell's address stand, busy or
+idle, on the machine whose link the end came over, which is the
+link's word and never a machine the ask names. Anything else is
+refused in the words that refuse an end of no start relayed from
+the asking machine, `<machine> ends <held> for its starter only
+where it took it as a start relayed from <from> or as an arrival
+that starter began, and its book says neither landed as it`, which
+say the rule and nothing of the hold, so an asker learns nothing of
+a hold that is another cell's. The asking node answers its cell of
+the id it asked and the machine the lane ended on, and its log
+names the hold ended. A lane whose carry was kept before the node
+it left said the asker of a relayed start on a carry's line left
+with no starter, and only its own session and the person end it;
+so does one whose starter has itself moved to a machine the lane's
+does not hear it on, and one carried to its starter's own machine.
+An end asked at a node's own socket goes where a presence shows
+the hold asked or the book says it landed.
 
 Once the cell the book names as a hold's starter has ended, that
 hold's end passes to nobody: its own session ends it, and the
@@ -1115,7 +1191,9 @@ may also write
 which steers wake it. While it is parked its holder watches each of
 those folders, not recursively, and wakes it as a steer lands there
 whose `act` is one of `acts`, a `resume` with `text` when
-`resumeWithWords`, or `text` with no `act` when `talk`; it looks once as
+`resumeWithWords`, or `text` with no `act` when `talk`; and never for
+words that say `"no_turn": true` with no `act`, which ask no turn
+(The Socket), whatever `talk` says; it looks once as
 the watch begins, and the look a second watches for an inbox made later.
 The steer stays for the program to take, and the file is taken away once
 it has woken the program; a holder that finds none, or can't read it,
@@ -1133,6 +1211,39 @@ Socket). One that can't
 start again stays parked and says why on its terminal, and the next
 wake tries again, with any command named since. A parked program is no
 work: it keeps no machine awake and holds up no handover.
+
+A holder whose start of its parked program fails keeps what it tried
+beside its record, as `<id>.unstarted` (mode 0600): `{"id", "at",
+"named"?, "program", "words", "error", "errno"?, "failed", "build"?,
+"as_held"?}`. `program` is the first of the words it started, the
+launcher's where it starts through one, cut to 200 characters, and
+`words` is how many they were, never the words themselves. `error` is
+the system's words, as a first start that fails keeps them in its
+tail, cut to 400 characters, and `errno` is its number. `failed` is
+whether it was the `program` or the `folder` it starts in. `named` is
+which naming gave the command, `next`, `again` or `resume`, left out
+where it was the record's own. `at` is when, and `build` is the path
+the holder's own program runs from.
+
+The holder falls back where three things hold: the command that
+failed was one named for the hold, its program and not its folder
+failed, and the command its record held before names the same
+session. It then starts that command in its place and puts its record
+back to it: `as_held` says `started` where that started, and its
+terminal says the program named, the error, that it starts as it was
+held before and where what it tried is kept; `unstarted` where that
+failed too, and it stays parked saying both. It falls back to no
+command that names no session or another, since a first command run
+again would begin its work a second time: such a hold stays parked as
+above, its record keeping the command named, and its terminal says
+the program, the error and the file. The file stands through a
+fall-back's start, and goes when a command named for the hold next
+starts, when a hold is taken again as that id, or past a week, as
+`<id>.ended` does. It crosses no link. `mycelium holds <id>` says it
+as `unstarted` in the hold's line, and of a hold that has ended it
+and `attach` say, after how it ended, `its last start that failed was
+of PROGRAM at TIME: ERROR`, to a machine asking over its link key
+too.
 
 A program that wrote `<id>.wake` itself before it exited with 75
 restarts: its holder starts it again at once, and it stands parked

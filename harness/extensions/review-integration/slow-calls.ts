@@ -2,7 +2,7 @@
  * A line for every review command, and every ledger read, that runs
  * past a few seconds, so a slow refusal names its own cause.
  *
- * On 2 December two World proposals were refused after 314 s and
+ * On 2 December two heavy proposals were refused after 314 s and
  * 368 s, and nothing said which of the gate's twenty-odd git calls or
  * its ledger read of some 11,600 files took the time. Each slow one is
  * now appended to `slow-calls.jsonl` in the review state folder: when,

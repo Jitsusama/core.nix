@@ -233,7 +233,7 @@ pub fn rules(pin: &Pin) -> [String; 2] {
 }
 
 /// The pin chain as `table`'s transaction writes it: emptied, then the
-/// pin's rules where there is one. Written with the sets every few
+/// pin's rules where there is one. Checked with the sets every few
 /// seconds, since a switch loads the table afresh, the chain empty.
 pub fn chain(table: &str, pinned: Option<&Pin>) -> String {
     let mut out = format!("flush chain inet {table} pin\n");

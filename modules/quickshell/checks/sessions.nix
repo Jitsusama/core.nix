@@ -1,7 +1,8 @@
 # The checks of the sessions kitty, reopening sessions where they were, and
 # the connections to the node they are read from, which the folder's
 # checks.nix gathers with every other place's; its opening comment says why
-# each place keeps its own.
+# each place keeps its own. Those of a session started from the launcher
+# are in session-starts.nix, gathered at this file's end.
 {
   account,
   copied,
@@ -296,7 +297,8 @@ in
   # that keep outside words in them, SessionReturns.js to who brings
   # back each session a boot ended, WantRaisings.js to which raising of
   # its want an ask is, WantMoves.js to what a start moved of one, and
-  # WantTurns.js to the one bell of an ask whose answer was turned back.
+  # WantTurns.js to the one bell of an ask whose answer was turned back
+  # and to the line of a refused watch of the asks he answered.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -311,6 +313,7 @@ in
         "SessionLines.js"
         "SessionReturns.js"
         "SessionStarts.js"
+        "StartHolder.js"
         "StartRealm.js"
         "Viewers.js"
         "WantMoves.js"
@@ -399,10 +402,23 @@ in
           wants: "bell.oga", answered: "answer.oga", player: "ring", calls: "on-a-call"
         })
       '';
+      # For You's holding (ForYouHolds.qml) is the shell's own here, so a case reads the
+      # count it makes of the sessions (tests/sessions.qml's anAnsweredAskStaysGone):
+      # beside them it reads the notices kept and what he can do now, none of either.
+      # What he can do now is the case's to say anew, which makes again every list of
+      # the sessions that ask.
+      notices = singleton "Notices.qml" ''
+        property var live: ({})
+        property var resting: ({})
+        property var history: []
+        function mark(id, read) {}
+      '';
+      waiting = singleton "WaitingOnYou.qml" ''
+        property var standing: ({})
+        readonly property var now: []
+      '';
       inherit (reopenStandIns)
         quiet
-        notices
-        waiting
         report
         ;
     in
@@ -412,6 +428,7 @@ in
       export PATH=$XDG_STATE_HOME/bin:$PATH
       ${copied [
         "Daemon.qml"
+        "ForYouHolds.qml"
         "PiSource.qml"
         "Sessions.qml"
       ]}
@@ -684,80 +701,6 @@ in
     goToCaseHeard "a-rows-reopen-is-shown-in-an-ostiole" ../tests/sessions-row-reopen-shows.qml ""
       (wroteIn ../tests/sessions-row-reopen-ends.txt);
 
-  # A start begun with no window shows nothing until its pi runs, so each
-  # end of the press is told the launcher's foot, and the same start
-  # pressed while the first is due begins nothing
-  # (modules/quickshell/tests/sessions-start-says-its-end.qml), with niri,
-  # the node and the one address stood in.
-  a-start-with-no-window-says-how-it-ends =
-    goToCaseHeard "a-start-with-no-window-says-how-it-ends" ../tests/sessions-start-says-its-end.qml ""
-      (wroteIn ../tests/sessions-start-ends.txt);
-
-  # A session begun with no window whose hold ends before its pi says it
-  # runs is said ended, at the launcher's foot where a press of his began
-  # it, and let go, so it may be begun again at once
-  # (modules/quickshell/tests/sessions-begun-ends-unseen.qml), with niri,
-  # the node and the one address stood in.
-  a-session-begun-that-ends-unseen-says-so =
-    goToCaseHeard "a-session-begun-that-ends-unseen-says-so" ../tests/sessions-begun-ends-unseen.qml ""
-      (wroteIn ../tests/sessions-begun-ends.txt);
-
-  # A fresh session the harness hands over is asked of its spawn decider before
-  # a window opens (modules/quickshell/tests/sessions-spawn-decides.qml), with
-  # niri and the decider stood in.
-  a-spawn-kept-in-the-background-opens-no-window =
-    let
-      inherit (reopenStandIns)
-        niri
-        options
-        quiet
-        notices
-        waiting
-        report
-        ;
-    in
-    # Kept in Nix because each line copies a file Nix gives it beside the
-    # cases, or sets what Quickshell runs them with.
-    pkgs.runCommandLocal "a-spawn-kept-in-the-background-opens-no-window" { } ''
-      export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
-      ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
-      ${copied [
-        "Daemon.qml"
-        "PiSource.qml"
-        "Sessions.qml"
-      ]}
-      cp ${waiting} WaitingOnYou.qml
-      cp ${report} Report.qml
-      cp ${../tests/sessions-spawn-decides.qml} shell.qml
-      cp ${../../../tests/lib/Expect.js} Expect.js
-      cp ${../../../tests/lib/Watch.js} Watch.js
-      cp ${niri} Niri.qml
-      cp ${options} Options.qml
-      cp ${quiet} Quiet.qml
-      cp ${away} Away.qml
-      cp ${notices} Notices.qml
-      export SPAWN_DECIDE=${../tests/stand-ins/spawn-decide.sh} DECIDED=$PWD/decided
-      touch $DECIDED
-      # The pi the machine names, as the shell's unit tells it, with a
-      # quote and a space in it for the shell's quoting to carry.
-      export MACHINES_PI="/a/machine's own/pi"
-      mkdir -p $HOME/.config/pi/agentic-harness.pi
-      # The harness keeps each extension's settings under sections
-      # (lib/internal/config/loader.ts), as Joel's own file does.
-      echo '{"version": 1, "sections": {"quest-workflow": {"startHost": "attended"}}}' \
-        > $HOME/.config/pi/agentic-harness.pi/config.json
-      export PATH=${lib.makeBinPath [ pkgs.bash ]}:$PATH
-      export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
-      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium $XDG_RUNTIME_DIR/pi-sessions
-      # The sessions' kitty's pid, as its unit writes it, so each viewer is
-      # judged by the pid that drew it, as on Joel's desktop.
-      echo 4242 > $XDG_RUNTIME_DIR/pi-sessions/kitty.pid
-      export FONTCONFIG_FILE=${noFonts}
-      ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
-      touch $out
-    '';
-
   # A monitor plugged back in takes back the workspace niri kept on the laptop's
   # screen, even when niri is late to say the monitor is there
   # (modules/quickshell/tests/sessions-screen-comes-home.qml), with niri stood in.
@@ -780,4 +723,20 @@ in
   # (modules/quickshell/tests/sessions-boot-reopens.qml), with niri and the
   # agents daemon stood in.
   a-boot-brings-his-windows-back = screensCase "a-boot-brings-his-windows-back" ../tests/sessions-boot-reopens.qml;
+}
+# The checks of a session started from the launcher, run under the harness
+# and stand-ins above.
+// import ./session-starts.nix {
+  inherit
+    away
+    copied
+    goToCaseHeard
+    lib
+    noFonts
+    pkgs
+    qs
+    reopenStandIns
+    shellFolderLint
+    wroteIn
+    ;
 }

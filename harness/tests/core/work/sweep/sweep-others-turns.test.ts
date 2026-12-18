@@ -1,5 +1,5 @@
 /**
- * The turns the sweep gives the other providers' ended trees, as World's
+ * The turns the sweep gives the other providers' ended trees, as Wharf's
  * are: those never judged first, then the least recently judged. The
  * file that keeps them is tested in `sweep-turns.test.ts`.
  */

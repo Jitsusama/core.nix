@@ -2247,7 +2247,16 @@ The lines are:
     steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
-    they wait for that turn to end. A steer may be heard ahead of the
+    they wait for that turn to end. Words with `"no_turn": true` ask
+    no turn of their session (The Socket): the far end writes them
+    with the word as it was said and wakes no session, and a parked
+    session's holder there wakes it for none of them. A far end from
+    before `no_turn` keeps only the fields it knows, so there the
+    words take a turn as any do. Words that claim the person lose the
+    field at the socket that takes their steer (The Socket), so a far
+    end meets it on such words only where a node from before this
+    handed them on, and drops it there, its log counting it. A steer
+    may be heard ahead of the
     shares said before it, where nothing said between them keeps its
     place (see `Machine`), and an end pacing what it shares sends one
     ahead of the files it has yet to send (see `Want`). So a steer
@@ -2648,7 +2657,11 @@ The lines are:
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
-    wrote a refusal since. When a done file was written is the time it
+    wrote a refusal since. A machine another made says `timed` too of
+    a carry its node carried on that has ended: what the carry took,
+    as that node's timings keep it, in at most 768 bytes (Carrying a
+    Quest, How Long Each Act Took).
+    When a done file was written is the time it
     says, its `at`, where it names the session it is filed as and that
     time is no more than two seconds ahead of this machine's clock;
     one saying no such time, as an older harness writes it, was
@@ -3738,8 +3751,13 @@ The lines are:
     one of a unit whose cell `fences` says runs in `"strict"`, or says
     nothing of, only where its table opens it to every cell, however
     fenced, so a cell that reads strangers' text is told no more on
-    a worker machine than at home. A unit whose source says, under
-    `stays`, the unit's first part after its source is opened so
+    a worker machine than at home. A unit of `cells` or `machines`,
+    which the node lists of itself and no list names, is told
+    whatever `fences` says of it, as it is open to every cell at
+    home; a node from before this names one in `shut` where
+    `fences` says `"fence"` or `"none"`, and tells it where
+    `fences` says `"strict"` or nothing. A unit whose source says,
+    under `stays`, the unit's first part after its source is opened so
     too, and a line of it is told only where the node's judge of
     what leaves its machine shows each session the unit's second
     part names to be the realm's work
@@ -5054,7 +5072,9 @@ Three seams shape a link:
   ID`, which may end `--by person` or `--by agent`, or
   `mycelium --realm REALM attach --on MACHINE ID`, each in
   plain words; the last joins a session held on another machine
-  through this one, for the machine that made this one alone ([A Held
+  through this one, for the machine that made this one, or for one
+  whose key a hand pinned here where this machine keeps no maker
+  and its node joins that session by a provider's program ([A Held
   Session](a-held-session.md#a-held-session)). The `--by` word says
   whose the view asked on the other machine is, and is the word of
   whatever holds that machine's key: said an agent's, the command
@@ -5112,8 +5132,10 @@ Three seams shape a link:
   any way's. A build from before the name reads any word as set.
   Nor is a session on another machine opened
   through HERE for it ([A Held Session](a-held-session.md#a-held-session)): `attach
-  --on` is served to the machine that made this one, which a way's
-  key isn't, so it is told what any key not the maker's is, and why
+  --on` is served to the machine that made this one, and of what a
+  provider's program reaches, on a machine none made, to a key a hand
+  pinned, neither of which a way's key is, so it is told that this
+  machine opens one for its maker alone, and why
   is kept among the keys refused, `this machine opens a session on
   another only for the machine that made it, and NAME's key here was
   pinned from a way passed on to this machine, which is the word of
@@ -5793,8 +5815,9 @@ Three seams shape a link:
   `--vias-file` line names is dialled again at the first read that
   finds the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line, or it reads stopped until the node starts again
-  or a take names it.
+  rewrites its line or says the start at the node's own socket (a
+  maker's word, The Socket), or it reads stopped until the node
+  starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. Either is dialled once more as a take asked of
@@ -5815,7 +5838,9 @@ Three seams shape a link:
   standing aside: once each is, no dial is on its way. A take the
   node passes on by itself is no such take, and dials none. While
   its way in goes on saying stopped, such a machine is dialled by no
-  ask but a take of it, and by no clock but the one wait after a
+  ask but a take of it, by no word but a start its provider's
+  program says of it at the node's own socket (a maker's word, The
+  Socket), and by no clock but the one wait after a
   node's start, below, which a way waits again where a rest of its
   machine's link ends with the way's word of it kept; a way whose
   word was not kept, as one given by `--via`, is dialled at once as

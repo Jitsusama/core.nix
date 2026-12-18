@@ -10,4 +10,6 @@ pointer, the harness's own log beside it, and a search of one another
 machine keeps, asked of a node file by file), the list a node answers
 of what a far hypha attaches, and the lines the person
 typed that a hypha holds whole beside the Journey's files, with the
-state its cell sets against each.
+state its cell sets against each, and the unticked lines a hypha a cell
+asked for leaves at its seal, put whole to that cell
+(`unticked-at-seal.ts`).

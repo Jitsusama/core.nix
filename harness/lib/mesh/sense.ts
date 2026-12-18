@@ -59,6 +59,16 @@ const VALUE = /^[A-Za-z0-9._:/()][A-Za-z0-9._\-:/()]{0,99}$/;
 /** The term whose values name fields rather than what a field holds. */
 const ON = "on";
 
+/**
+ * The term that names fields too, each one a term of the same sense
+ * holds to values: the sense is told only as one of them comes into
+ * what its term names, and not at each move while it holds.
+ */
+const INTO = "into";
+
+/** The terms that are a sense's own, which no field goes by. */
+const OWN: readonly string[] = [ON, INTO];
+
 /** What follows `sense@` in an id: letters, digits and `._:+-`. */
 const ID_STAMP = /^[A-Za-z0-9._:+-]+$/;
 
@@ -97,44 +107,6 @@ export interface Sense {
 	 * session next starts. A node reads a want's id, kind and said alone.
 	 */
 	readonly watch?: true;
-}
-
-/** The source whose units are changes, and how many parts name one. */
-const CHANGES = "changes";
-const ONE_CHANGE_PARTS = 4;
-
-/** The field that says how a change stands, and the values that end it. */
-const STATE = "state";
-const ENDED = new Set(["merged", "closed"]);
-
-/**
- * Whether a sense moves only as what it watches ends: it names one
- * change, wants word of its `state` alone, and holds that state to
- * merged or closed. Such a sense tells its cell once, of the end the
- * cell rests on; any other may move while its change is open, as often
- * as a stranger pushes to it. The fields and values are the node's to
- * judge, so one that reads otherwise is taken as moving freely.
- */
-export function movesOnlyAsItEnds(said: string): boolean {
-	const line = spaced(said);
-	if (senseRefusal(line) !== undefined) return false;
-	const [unit = "", ...terms] = line.split(" ");
-	const [source, ...parts] = unit.split("/");
-	if (source !== CHANGES || parts.length !== ONE_CHANGE_PARTS) return false;
-	const held = new Map(
-		terms.map((term) => {
-			const at = term.indexOf("=");
-			return [term.slice(0, at), term.slice(at + 1).split(",")] as const;
-		}),
-	);
-	const on = held.get(ON) ?? [];
-	const states = held.get(STATE) ?? [];
-	return (
-		on.length === 1 &&
-		on[0] === STATE &&
-		states.length > 0 &&
-		states.every((state) => ENDED.has(state))
-	);
 }
 
 /** A sense's line with one space between its unit and each term. */
@@ -178,12 +150,30 @@ function termRefusal(term: string, named: Set<string>): string | undefined {
 	if (bad !== undefined) {
 		return `a value is 1 to 100 letters, digits and ._-:/(), opening with no dash, and ${key}'s "${bad}" is not`;
 	}
-	const field =
-		key === ON ? values.find((value) => !KEY.test(value)) : undefined;
+	const field = OWN.includes(key)
+		? values.find((value) => !KEY.test(value))
+		: undefined;
 	if (field !== undefined) {
-		return `on names fields, each 1 to 16 lowercase letters, and "${field}" is not one`;
+		return `${key} names fields, each 1 to 16 lowercase letters, and "${field}" is not one`;
 	}
 	return undefined;
+}
+
+/**
+ * Why the `into` among `terms` is not one, or nothing when it is or
+ * none is said: each field it names has a term of its own, since what
+ * a field came into is what that term names.
+ */
+function intoRefusal(terms: readonly string[]): string | undefined {
+	const keys = terms.map((term) => term.slice(0, term.indexOf("=")));
+	const into = terms.find((term) => term.startsWith(`${INTO}=`)) ?? "";
+	const bare = into
+		.slice(INTO.length + 1)
+		.split(",")
+		.find((field) => OWN.includes(field) || !keys.includes(field));
+	return into === "" || bare === undefined
+		? undefined
+		: `into names fields that each have a term of their own, and ${bare} has none`;
 }
 
 /**
@@ -206,7 +196,7 @@ export function senseRefusal(said: string): string | undefined {
 		const why = termRefusal(term, named);
 		if (why !== undefined) return why;
 	}
-	return undefined;
+	return intoRefusal(terms);
 }
 
 /**

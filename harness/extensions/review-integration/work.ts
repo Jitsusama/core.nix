@@ -53,7 +53,7 @@ import { ensuredForRound } from "./round-reads.ts";
  * than a budget: the failure it exists for is a git that blocks on a
  * prompt, and waiting on that costs the round it was protecting.
  */
-const REMOTE_PROBE_MS = 5_000;
+export const REMOTE_PROBE_MS = 5_000;
 
 /**
  * What one conversation knows of its working layer.
@@ -132,6 +132,18 @@ export function forgetWorkLayer(): void {
 	mine.configured = undefined;
 	mine.stopListening?.();
 	mine.stopListening = undefined;
+}
+
+/**
+ * The folders of the worktrees `session` asked the working layer for
+ * itself, or none where no layer answers or its records can't be read.
+ */
+export async function ownWorktreePaths(session: string): Promise<string[]> {
+	const own = await standing()
+		.work?.ownWorktrees(session)
+		// Records that can't be read name no tree to run in.
+		.catch(() => undefined);
+	return (own ?? []).map((tree) => tree.path);
 }
 
 /** Whether a change already has somewhere to read it. */
@@ -323,10 +335,10 @@ export function saidOfTree(tree: ReadableTree): string | undefined {
  * The files a round's tree must hold: each a change writes, as it
  * stands at the head, once each.
  *
- * A provider may cut a tree sparse, as World's does, holding only the
+ * A provider may cut a tree sparse, as a heavy checkout's does, holding only the
  * top-level files and the zones it is asked for. Asked for no files, it
  * handed reviewers a tree without the change in it, so they read
- * nothing of what they were asked about (2MWIBZ, 25 Nov, two World
+ * nothing of what they were asked about (2MWIBZ, 25 Nov, two such
  * councils). A file the change deletes has no head side to read, and
  * its old path can name a zone the head no longer has, which a provider
  * would refuse, so only the head's paths are asked for.
@@ -758,7 +770,7 @@ export async function treeForRound(
 			return fallbackAt(choice, commit, why);
 		}
 		// Asked once more for the commit alone. A provider refusing the
-		// files (World's, for a file in no zone) still has the commit to
+		// files (a heavy checkout's, for a file in no zone) still has the commit to
 		// give, and a round at the commit without some files reads more
 		// than one refused, or one sent to a checkout at another commit.
 		const { paths: _files, ...whole } = asked.request;

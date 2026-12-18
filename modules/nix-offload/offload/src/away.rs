@@ -24,6 +24,7 @@
 //! this machine's hardware.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -53,6 +54,12 @@ impl Named {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         Self(said)
+    }
+
+    /// Whether `file` was read as what the home module writes, and not
+    /// as one that names nothing for being unread or written otherwise.
+    pub fn written(&self) -> bool {
+        self.0.is_object()
     }
 
     /// The word it names as `name`, or none where it names none there.
@@ -111,7 +118,18 @@ pub fn sends_away(config: &Path) -> Option<Away> {
         return None;
     }
     let file = config.join(NAMED);
-    if !file.exists() {
+    // The name is asked for, not what it leads to: the home module lays
+    // the file as a link into the store, and one whose end is gone, or
+    // that can't be followed, is still the machine having said so. Only a
+    // name that isn't there says nothing, as one under a path part that
+    // is no folder isn't, on a machine that never laid the file.
+    let absent = |error: io::Error| {
+        matches!(
+            error.kind(),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+        )
+    };
+    if fs::symlink_metadata(&file).is_err_and(absent) {
         return None;
     }
     let named = Named::of(&file);
@@ -195,6 +213,27 @@ mod tests {
                 "a file holding {text:?} didn't say the machine sends its builds away"
             );
         }
+    }
+
+    #[test]
+    fn a_link_whose_end_is_gone_still_says_so() {
+        // The home module lays the file as a link into the store, so the
+        // file gone wrong a machine is likeliest to meet is one whose
+        // store path is gone, which read as a machine that never said so.
+        let config = config(None);
+        let file = config.path().join(NAMED);
+        fs::create_dir_all(file.parent().expect("its folder")).expect("its folder is made");
+        std::os::unix::fs::symlink(config.path().join("gone"), &file).expect("a link");
+        assert_eq!(sends_away(config.path()), Some(Away::default()));
+    }
+
+    #[test]
+    fn a_name_under_what_is_no_folder_says_nothing() {
+        // A machine that never laid the file, whose config path runs
+        // through a plain file, never said it sends its builds away.
+        let config = config(None);
+        fs::write(config.path().join("nix-offload"), "").expect("a plain file");
+        assert_eq!(sends_away(config.path()), None);
     }
 
     #[test]

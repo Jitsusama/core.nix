@@ -571,7 +571,7 @@ async function memoryPressureFelt(
  * did on 26 October, or just under it: at 16:50 on 2 December
  * agents.slice stood 10 MB under its 31.3 GB high, with 8.6 million
  * high events, so a test of over it never set the slice aside and its
- * own stall held World's walks all day (WCJQSG).
+ * own stall held a heavy checkout's walks all day (WCJQSG).
  */
 const HELD_WITHIN = 0.01;
 

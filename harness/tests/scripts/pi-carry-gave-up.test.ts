@@ -152,7 +152,10 @@ describe("pi-carry, arriving", () => {
 			{
 				arrive: {
 					ms: expect.any(Number),
-					steps: [{ step: "wait", ms: expect.any(Number) }],
+					steps: ["loaded", "wait"].map((step) => ({
+						step,
+						ms: expect.any(Number),
+					})),
 					failed: "wait",
 				},
 			},

@@ -76,6 +76,8 @@ fn entry(name: &OsStr, said: &rustix::io::Result<Statx>, device: u64) -> Option<
     };
     let said = match said {
         Ok(said) => said,
+        // Met not at all, so a walk's note of the folders gone since
+        // they were listed counts none of these: it says the least.
         Err(Errno::NOENT) => return None,
         Err(error) => {
             entry.kind = Kind::Unread(error.raw_os_error());

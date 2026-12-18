@@ -4,6 +4,7 @@
 {
   callPackage,
   coreutils,
+  findutils,
   niri,
   wl-clipboard,
   writeShellApplication,
@@ -24,6 +25,7 @@ writeShellApplication {
   name = "copy-text";
   runtimeInputs = [
     coreutils
+    findutils
     held
     niri
     (callPackage ./desktop-session.nix { })

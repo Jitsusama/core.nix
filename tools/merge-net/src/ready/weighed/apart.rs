@@ -63,8 +63,25 @@
 //! beside it (`apart/lines.rs`): the stops a night of fast moves
 //! repeats most were the ones nobody could count.
 //!
+//! One move is answered by more than its paths: of the file of held
+//! figures (`tests/rules/held-counts.nix`), by main under the
+//! weighing or by the head. On 18 December #15215 lowered the
+//! figure of repeated lines from 36943 to 36315 while heads were
+//! weighed that it never touched. Each stood past the move by its
+//! paths, with a count the lower figure no longer held, and main
+//! went over until #15236 put the figure back. So the held counts
+//! are made again for such a yes, at what the head lands as on the
+//! main that is, before it is said to stand (`held/recount.rs`). A
+//! count the head raises over its figure there stops the yes, and
+//! the move is kept under the word of a stop with what the count
+//! said. A count that can't be made leaves standing, said uncounted,
+//! the yes of a head that doesn't move the figures, as a kept yes
+//! stands (`pull/still.rs`); a head that moves them is weighed
+//! again, since nothing else read its figures against that main.
+//!
 //! What this gives up: two changes that each fit under a whole-tree
-//! figure and land within one weighing redden main. The net judges
+//! figure and land within one weighing redden main, where neither
+//! they nor main moved the file of figures. The net judges
 //! that main after the merge and says its red to both writers, as it
 //! does of two that land between a yes and its merge, which no
 //! weighing closed. Each yes that stood so is kept as a line of
@@ -86,6 +103,8 @@ use std::process::ExitCode;
 
 use super::{heard_through, named};
 use crate::ready::harness;
+use crate::ready::merged::held::FIGURES;
+use crate::ready::merged::held::recount::{Counted, counted_weighed};
 use crate::ready::plainly;
 use crate::state::{State, now, short};
 
@@ -93,7 +112,7 @@ mod lines;
 mod names;
 mod yes;
 
-use lines::{CLASH, leant_line, met_line, shared_in_a_crate, stopped_line};
+use lines::{CLASH, counts_said, leant_line, met_line, shared_in_a_crate, stopped_line};
 pub(super) use lines::{STOPPED, UNJUDGED};
 pub(in crate::ready) use names::ruled;
 use names::{
@@ -132,8 +151,10 @@ pub fn begun(last: bool) {
     LAST.set(last);
 }
 
-/// A head main left alone, and what main moved.
-type Alone = (Moves, String);
+/// A head main left alone, what main moved, and, where the head
+/// moves the file of held figures or main moved it, whether the
+/// head does.
+type Alone = (Moves, String, Option<bool>);
 
 /// What a move of main under a weighing did to its head.
 enum Left {
@@ -216,7 +237,13 @@ fn left_alone(
         return Ok(stop(why));
     }
     let kinds = [under(&head, CRATE), gated, builder(&head)];
-    Ok(Left::Alone(((head.len(), kinds, pages), named(&main))))
+    let figures = |files: &[String]| files.iter().any(|file| file == FIGURES);
+    let counted = (figures(&head) || figures(&main)).then(|| figures(&head));
+    Ok(Left::Alone((
+        (head.len(), kinds, pages),
+        named(&main),
+        counted,
+    )))
 }
 
 /// The move of main that one ask's yes, of the head at `commit` in
@@ -241,10 +268,10 @@ struct Stood {
     /// apart, how the move met the harness's gate, or that it
     /// stopped the yes another way.
     on: &'static str,
-    /// What stopped the yes, as the head was told it, where a path
-    /// or a merge did: a move names its first few files only, so
-    /// the one that stopped the yes may be none of them, and one
-    /// word is kept for every such stop.
+    /// What stopped the yes, as the head was told it, where a path,
+    /// a merge or a held count did: a move names its first few
+    /// files only, so the one that stopped the yes may be none of
+    /// them, and one word is kept for every such stop.
     why: Option<String>,
 }
 
@@ -276,8 +303,22 @@ impl<'a> Past<'a> {
     /// What is said where the yes weighed at the main `at` stands
     /// though origin's main is now `is`; nothing where main's move has
     /// the head weighed again, which is told with `tell`, with what
-    /// stopped the yes or that the move couldn't be read.
+    /// stopped the yes or that the move couldn't be read. A yes that
+    /// stands past a move of the file of held figures has the held
+    /// counts made again first, and what they say told.
     pub fn said(&self, at: &str, is: &str, tell: &dyn Fn(&str)) -> Option<String> {
+        self.said_by(at, is, tell, &counted_weighed)
+    }
+
+    /// [`Past::said`], the held counts made again by `count`, which
+    /// is given the head and the main that is.
+    fn said_by(
+        &self,
+        at: &str,
+        is: &str,
+        tell: &dyn Fn(&str),
+        count: &dyn Fn(&str, &str) -> Counted,
+    ) -> Option<String> {
         let keep = |moved: String, on: &'static str, why: Option<String>| {
             let mains = (at.to_owned(), is.to_owned());
             let stood = Stood {
@@ -288,10 +329,26 @@ impl<'a> Past<'a> {
             };
             self.stood.replace(Some(stood));
         };
+        let stop = |why: String, moved: String| -> Option<String> {
+            tell(&stopped_line(&why, (at, is)));
+            keep(moved, STOPPED, Some(why));
+            None
+        };
         match left_alone(&self.repo, self.commit, (at, is), self.gate.as_deref()) {
-            Ok(Left::Alone((files, moved))) => {
-                keep(moved, kept_under(&files), None);
-                Some(line(&files, at, is))
+            Ok(Left::Alone((files, moved, figures))) => {
+                // Paths can't say what a move of the figures did to a
+                // count, so it is made before the yes is said.
+                let counts = figures.map(|heads| counts_said(heads, count(self.commit, is)));
+                match counts.transpose() {
+                    Ok(said) => {
+                        if let Some(said) = said {
+                            tell(&said);
+                        }
+                        keep(moved, kept_under(&files), None);
+                        Some(line(&files, at, is))
+                    }
+                    Err(why) => stop(why, moved),
+                }
             }
             Ok(Left::Met(how, moved)) => {
                 keep(moved, how.word(), None);
@@ -303,11 +360,7 @@ impl<'a> Past<'a> {
                 tell(&leant_line(of, (at, is), LAST.get()));
                 None
             }
-            Ok(Left::Stopped(why, moved)) => {
-                tell(&stopped_line(&why, (at, is)));
-                keep(moved, STOPPED, Some(why));
-                None
-            }
+            Ok(Left::Stopped(why, moved)) => stop(why, moved),
             Err(why) => {
                 let again = if LAST.get() {
                     ""
@@ -345,6 +398,9 @@ impl<'a> Past<'a> {
         answer
     }
 }
+
+#[cfg(test)]
+mod counts;
 
 #[cfg(test)]
 mod paths;

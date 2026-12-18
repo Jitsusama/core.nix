@@ -254,7 +254,8 @@ interface Into {
 	readonly bounds: Bounds;
 	/**
 	 * Set where each file is flushed to the disk before it takes its
-	 * name: what it came in is taken away, so it is the only copy.
+	 * name, and one standing that holds what comes where it stands:
+	 * what it came in is taken away, so it is the only copy.
 	 */
 	readonly durable?: true;
 }
@@ -689,7 +690,8 @@ function layFile(entry: TarEntry, body: Body, now: number, laid: Laid): void {
 	const folder = folderFor(within, laid);
 	if (folder === undefined) return;
 	const name = basename(path);
-	const kept = whyKept(nameIn(folder, name, laid), entry, body, now);
+	const sure = laid.durable;
+	const kept = whyKept(nameIn(folder, name, laid), entry, body, { now, sure });
 	if (typeof kept === "string") {
 		laid.stayed.push({ path, why: kept });
 		return;
@@ -713,14 +715,14 @@ function whyKept(
 	at: string,
 	entry: TarEntry,
 	body: Body,
-	now: number,
+	{ now, sure }: { readonly now: number; readonly sure: boolean },
 ): string | boolean {
 	const stood = lstatSync(at, { throwIfNoEntry: false });
 	if (stood === undefined) return false;
 	if (stood.isSymbolicLink()) return "a link stands at its name here";
 	if (stood.isDirectory()) return "a folder stands at its name here";
 	if (!stood.isFile()) return `what stands at its name here is ${WHY.other}`;
-	if (stood.size === body.size && holds(at, body)) return true;
+	if (stood.size === body.size && holds(at, body, sure)) return true;
 	const comes = entry.modified * 1000;
 	if (comes > now) return WHY.ahead;
 	return stood.mtimeMs > comes ? WHY.newer : false;
@@ -729,9 +731,9 @@ function whyKept(
 /**
  * Whether the plain file at `at` holds the bytes of `body`, read
  * through no link and waiting on no pipe, whatever was put there
- * since the look.
+ * since the look; one that does is flushed where `sure` is set.
  */
-function holds(at: string, body: Body): boolean {
+function holds(at: string, body: Body, sure: boolean): boolean {
 	let file: number;
 	try {
 		file = openSync(at, READ_AS_FILE);
@@ -749,6 +751,7 @@ function holds(at: string, body: Body): boolean {
 			if (got !== comes.length || !stands.equals(comes)) return false;
 			at += got;
 		}
+		if (sure) fsyncSync(file);
 		return true;
 	} finally {
 		closeSync(file);
@@ -782,7 +785,8 @@ function writeBeside(writing: Writing, laid: Laid): boolean {
 			}
 		}
 		futimesSync(file, now / 1000, modified / 1000);
-		if (laid.durable) fsyncSync(file);
+		// Dated ahead, it is never laid over (WHY.ahead), so never left short.
+		if (laid.durable || modified === now) fsyncSync(file);
 	} catch (error) {
 		rmSync(beside, { force: true });
 		throw error;

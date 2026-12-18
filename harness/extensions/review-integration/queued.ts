@@ -2,10 +2,10 @@
  * Changes this session sent to a merge queue, said landed once they merge.
  *
  * A change merged when asked is said landed at once (offer-merge.ts). One sent to
- * a queue, as every World change is, by a `/merge` comment or a merge the
+ * a queue, as a heavy checkout's every change is, by a `/merge` comment or a merge the
  * backend answers as enqueued, merges minutes or hours later, after its
  * batch's checks. Nothing said those: on 8 November the landings record
- * held 320 changes and not one of World's, though one World quest alone had
+ * held 320 changes and not one of a heavy checkout's, though one such quest alone had
  * put up 32 (80ECO2 [a624bb26]), so tokens per landing couldn't be measured
  * for most of the spend.
  *
@@ -103,10 +103,13 @@ function keep(list: readonly Queued[]): void {
 /** Note a change sent to a queue, so it is said landed once it merges. */
 export function noteQueued(
 	change: ChangeRef,
-	carried: Pick<Queued, "person" | "noticeKind" | "undo" | "checkout"> = {},
+	carried: Pick<
+		Queued,
+		"person" | "noticeKind" | "undo" | "wrong" | "checkout"
+	> = {},
 	now: number = Date.now(),
 ): void {
-	const { person, noticeKind, undo, checkout } = carried;
+	const { person, noticeKind, undo, wrong, checkout } = carried;
 	const others = queuedHere().filter(
 		(one) => one.change.label !== change.label,
 	);
@@ -118,6 +121,7 @@ export function noteQueued(
 			...(person ? { person } : {}),
 			...(noticeKind ? { noticeKind } : {}),
 			...(undo ? { undo } : {}),
+			...(wrong ? { wrong } : {}),
 			...(checkout ? { checkout } : {}),
 		},
 	]);
@@ -176,6 +180,9 @@ export async function settleQueued(
 				undo:
 					(typeof one.undo === "string" && one.undo.trim()) ||
 					undoOf({ commit: seen.mergeCommit, onto: seen.base }),
+				// The file is whatever was written to it: bound again as it is
+				// said, and nothing where it holds no words.
+				wrong: typeof one.wrong === "string" ? one.wrong : undefined,
 				...(seen.mergeCommit ? { commit: seen.mergeCommit } : {}),
 				...(seen.base ? { onto: seen.base } : {}),
 				areas: areasOf(seen.files ?? []),

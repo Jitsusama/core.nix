@@ -72,6 +72,7 @@ import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
 import { manyHands, standOnBranch, standsAsCarried } from "./settle-tree.ts";
 import type { AloneOrBeside, InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
+import { strayAhead, takenUpAhead } from "./trees-ahead-mark.ts";
 import { cloningAt, twinOf } from "./twin.ts";
 import { twinCloned } from "./twin-objects.ts";
 
@@ -391,7 +392,14 @@ export async function arriveTree(
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
-	return gate.beside(() => stands(readied));
+	return gate.beside(async () => {
+		// One that stood cut ahead is read first: it must hold git's files alone.
+		const stray =
+			readied.ahead === true ? await strayAhead(readied.git) : undefined;
+		return stray === undefined
+			? stands(readied)
+			: { ...line, did: "refused", why: stray };
+	});
 }
 
 /** A gate that holds nothing back: each piece of work goes as it is asked. */
@@ -560,6 +568,13 @@ async function readyTree(
 			? undefined
 			: (folder: string) =>
 					fencedExec(inFence, folder, CATCHING_UP, here.stopped);
+	// One cut ahead of its carry is taken up as one cut here a moment ago.
+	const ahead = await takenUpAhead(exec, tree, path, here);
+	if (ahead !== undefined) {
+		return "why" in ahead
+			? no(ahead.why)
+			: { kind: "cut", git: gitIn(exec, path), ...ahead };
+	}
 	if (!existsSync(path)) {
 		// The tree isn't there yet: within judges it where it would be made.
 		if (within(path, here.trees)) {

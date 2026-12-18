@@ -31,6 +31,7 @@ import {
 import { thisMachine } from "../../../../lib/internal/machine/machine.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
+import { naming, records, repository } from "./support/named-homes.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 /**
@@ -53,35 +54,6 @@ async function anotherProcess(install?: string) {
 		guardsGitFolder: fence.guardsGitFolder,
 		namedRepositoryHomes: homes.namedRepositoryHomes,
 	};
-}
-
-/** Where pi records which folder each named home first was, under `home`. */
-function records(home: string): string {
-	return join(home, ".local", "state", "pi", "agentic-harness.pi", "fence");
-}
-
-/** Write the person's settings under `home`, naming `homes`. */
-function naming(home: string, homes: unknown): void {
-	const folder = join(home, ".config", "pi", "agentic-harness.pi");
-	mkdirSync(folder, { recursive: true });
-	writeFileSync(
-		join(folder, "config.json"),
-		JSON.stringify({
-			version: 1,
-			sections: { fence: { repositoryHomes: homes } },
-		}),
-	);
-}
-
-/** A plain repository's git folder at `path`, as a clone leaves one. */
-function repository(path: string): string {
-	const git = join(path, ".git");
-	for (const folder of ["objects", "refs", "hooks", "info"]) {
-		mkdirSync(join(git, folder), { recursive: true });
-	}
-	writeFileSync(join(git, "HEAD"), "ref: refs/heads/main\n");
-	writeFileSync(join(git, "config"), "[core]\n");
-	return git;
 }
 
 /**

@@ -573,8 +573,8 @@ describe("a machine's grants over what the fence covers after them", () => {
 	);
 });
 
-describe("a World cloud node's grants, as its file is laid", () => {
-	/** The grants file a World cloud node lays, its tokens' folders only read. */
+describe("a Wharf cloud node's grants, as its file is laid", () => {
+	/** The grants file a Wharf cloud node lays, its tokens' folders only read. */
 	const NODE_FILE = {
 		read: [
 			"/run/worker-signing",
