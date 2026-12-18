@@ -147,7 +147,10 @@ passed='^git-upkeep: (came to try [0-9]+ over [0-9]+ s later than it was due|was
 # follows the roots is then what it repacked.
 finished='^git-upkeep: repositories found: [0-9]+ in [0-9]+ s under [0-9]+ roots; repacked: '
 # A read that fails part way is a log it can't read, and no line found
-# is none: grep's own end of 1 says only that.
+# is none: grep's own end of 1 says only that. The wrapper sets
+# pipefail too; it is said here since this line rests on it, or a tail
+# that failed would pass for an empty log.
+set -o pipefail
 lines=$(tail -c "${reads}" -- "${log}" | tr -d '\0' | { grep -a -E -- "${judged}" || (($? == 1)); }) || unread
 while IFS= read -r line; do
 	if [[ ${line} =~ ${opening} ]]; then
