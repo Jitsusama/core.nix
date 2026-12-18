@@ -148,6 +148,13 @@ in
   imports = [
     people
     quickshell
+    # Told mycelium, the daemon says the calls' receptor each minute by
+    # running it, which writes the receptor's record in the nodes' state
+    # folder, so that folder's move is told of it.
+    (import ../mycelium/state-subvolume/writers.nix {
+      when = realm != null;
+      writers = [ "call-transcripts.service" ];
+    })
     # Given the mycelium this was, with the identity a path import has,
     # as flake.nix gives a module what it takes.
     {

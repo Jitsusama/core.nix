@@ -196,6 +196,13 @@ in
     ./source.nix
     people
     quickshell
+    # Told mycelium, slack-unreads says its receptor each half minute by
+    # running it, which writes the receptor's record in the nodes' state
+    # folder, so that folder's move is told of it.
+    (import ../mycelium/state-subvolume/writers.nix {
+      when = says || senses;
+      writers = [ "slack-unreads.service" ];
+    })
   ];
 
   config = {
