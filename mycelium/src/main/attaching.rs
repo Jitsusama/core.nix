@@ -116,6 +116,8 @@ mod tests {
     // again, as much as a person's window. Only a row for a session
     // on a machine that dialled this one's link has that to ask, so
     // the ask is made behind the row's word and by no other join.
+    // The word is a row's, of a hold on another machine: it is taken
+    // with `--on` alone, and a join that says none of it is as it was.
     #[test]
     fn a_join_asks_to_be_joined_back_only_where_its_row_said_the_word() {
         let held = rejoin::Target::Held("5e55".to_owned());
@@ -136,12 +138,6 @@ mod tests {
         assert_eq!(asked_back(true, &hosted), None, "a pi host's is no hold");
         let unshaped = rejoin::Target::Held("5e55; reboot".to_owned());
         assert_eq!(asked_back(true, &unshaped), None, "nor is a word no id");
-    }
-
-    // The word is a row's, of a hold on another machine: it is taken
-    // with `--on` alone, and a join that says none of it is as it was.
-    #[test]
-    fn the_word_that_asks_to_be_joined_back_is_taken_with_a_machine_alone() {
         assert_eq!(says_the_word(&["--on", "skiff", "5e55"]), Some(false));
         let with_it = ["--on", "skiff", "5e55", "--joined-back"];
         assert_eq!(says_the_word(&with_it), Some(true));
