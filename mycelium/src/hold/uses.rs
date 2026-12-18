@@ -34,9 +34,12 @@
 //!
 //! Beside the scope's counts a reading says the bytes its session's
 //! own log holds on the machine's disk ([`log`]), read with the
-//! scope and kept as long.
+//! scope and kept as long; and a list says what the session's work
+//! trees hold there ([`trees`]), read of its disk guard's counts
+//! and kept by a clock of its own.
 
 mod log;
+pub mod trees;
 
 use std::collections::HashMap;
 use std::io::Read as _;
@@ -96,6 +99,10 @@ pub struct Uses {
     /// the node finds no one log of that session.
     #[serde(default)]
     pub log_bytes: Option<u64>,
+    /// What its session's work trees hold on the machine's disk, or
+    /// none where its disk guard keeps no count of trees.
+    #[serde(default)]
+    pub trees: Option<trees::Trees>,
 }
 
 /// Where a laying looks for a session's log.
@@ -234,6 +241,7 @@ fn read(root: &Path, procs: &Path, held: &Held) -> Option<Uses> {
         written_bytes: io.as_deref().and_then(|io| summed(io, "wbytes=")),
         processes,
         log_bytes: None,
+        trees: None,
     })
 }
 
