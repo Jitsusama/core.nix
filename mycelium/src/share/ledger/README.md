@@ -15,6 +15,10 @@ What `../ledger.rs` keeps in files of their own:
 - `held_back.rs`: the ledgers a process changed and has yet to
   write: how a change is held back, and how long a ledger may
   stand so.
+- `journey.rs`: a ledger's journey, left in the ledger's file
+  and out of memory until a link that merges against it asks:
+  how it is read then, and how each write of the ledger's text
+  writes it all the same.
 - `lacked.rs`: a file of the record named for another machine
   that stands on this machine's disk other than the ledger holds
   it: no change of this machine's, so a look enters nothing of

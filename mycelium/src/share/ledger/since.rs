@@ -616,14 +616,17 @@ pub(super) fn read_on(path: &Path, json: &Stamp) -> io::Result<Option<Arc<Ledger
 /// of what moved in it since the disk's, where a line holds that
 /// ([`kept_as_line`]), and whole where none does ([`written_whole`]);
 /// and keeps it as read, so the next hold need not read what was
-/// written. Nothing of it is held back unwritten after
-/// ([`super::Held::keep_soon`]).
+/// written: without the text of a journey it set, which the whole
+/// then holds ([`super::journey`]). Nothing of it is held back
+/// unwritten after ([`super::Held::keep_soon`]).
 pub(super) fn keep(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
     #[cfg(test)]
     super::KEPT.with(|kept| kept.set(kept.get() + 1));
-    if !kept_as_line(path, &ledger)? {
-        written_whole(path, &ledger)?;
-    }
+    let ledger = if kept_as_line(path, &ledger)? {
+        ledger
+    } else {
+        written_whole(path, &ledger)?
+    };
     super::unwritten().remove(path);
     // Read while the ledger is held, so no other writer comes
     // between. The ledger is written by then, so a stamp that can't
@@ -687,8 +690,11 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
 /// file of lines is taken away, the link a line laid there or a
 /// file a build from before the journal kept; such a file that
 /// can't be taken away follows another whole from then on, and is
-/// passed over. Lines a read passed over are kept for a hand.
-fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
+/// passed over. Lines a read passed over are kept for a hand. A
+/// journey left in the file at `path` is read from it as the text
+/// is made, before that file is written over, and it answers the
+/// ledger as it is kept as read from then ([`super::journey`]).
+fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<Arc<Ledger>> {
     let known = (stood().get(path)).map(|known| (known.number, known.lines, known.journal));
     let (before, lines, journal) = known.unwrap_or_default();
     let passed = lines.filter(|lines| lines.aside > 0);
@@ -716,6 +722,7 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
         follows: false,
         aside: 0,
     });
+    let kept = super::journey::kept_at(path, ledger);
     // Read after the rename, which moves a file's change time.
     match fs::metadata(path) {
         Ok(found) => {
@@ -725,7 +732,7 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
                 parted: false,
                 lines: left,
                 journal: Laid::default(),
-                ledger: Arc::clone(ledger),
+                ledger: Arc::clone(&kept),
             };
             stood().insert(path.to_owned(), written);
         }
@@ -733,7 +740,7 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
             stood().remove(path);
         }
     }
-    Ok(())
+    Ok(kept)
 }
 
 /// Takes away the lines of the ledger at `path`, and any file of

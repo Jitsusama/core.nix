@@ -28,9 +28,10 @@ thread_local! {
 /// so what its stamp stands for is what is read. The copy kept as
 /// read is shared rather than copied: copying and dropping whole
 /// ledgers, of up to 7.3 MB, once took a third of a node's time. It
-/// answers to read again where the ledger was written under the
-/// read of it and of the file it names ([`apart::joined`]) or of
-/// its lines ([`since::joined`]).
+/// holds no text of the ledger's journey, which is left in the file
+/// ([`super::journey`]). It answers to read again where the ledger
+/// was written under the read of it and of the file it names
+/// ([`apart::joined`]) or of its lines ([`since::joined`]).
 pub(super) fn once(path: &Path) -> io::Result<ControlFlow<Option<Arc<Ledger>>>> {
     let asked = match fs::metadata(path) {
         Ok(found) => Stamp::of(&found),
@@ -57,9 +58,10 @@ pub(super) fn once(path: &Path) -> io::Result<ControlFlow<Option<Arc<Ledger>>>> 
     let stamp = Stamp::of(&file.metadata()?);
     let (number, ledger) = numbered(&mut file)?;
     let whole = (number, ledger.apart.is_some());
-    let Some(ledger) = apart::joined(path, &file, &stamp, ledger)? else {
+    let Some(mut ledger) = apart::joined(path, &file, &stamp, ledger)? else {
         return Ok(ControlFlow::Continue(()));
     };
+    ledger.journey.leave_in(path);
     Ok(match since::joined(path, &stamp, whole, ledger)? {
         Some(ledger) => ControlFlow::Break(Some(read_as(path, stamp, ledger))),
         None => ControlFlow::Continue(()),

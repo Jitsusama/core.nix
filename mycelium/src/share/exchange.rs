@@ -6618,17 +6618,15 @@ impl Exchange {
         }
     }
 
-    /// What a journey of quest `id` the other end wrote apart is joined
-    /// against: for a worker, this end's journey as the worker last held
-    /// it on this link ([`Self::hold_journey`]), where that is the copy
-    /// `ledger` says its write was built on, and for a node the journey
-    /// last taken or merged. None where neither is held.
-    fn journey_base<'a>(&'a self, id: &str, ledger: &'a Ledger) -> Option<&'a str> {
-        if !self.worker {
-            return ledger.journey.as_deref();
-        }
-        let (hash, text) = self.held_journeys.get(id)?;
-        (ledger.built_on(&self.other, JOURNEY) == Some(hash.as_str())).then_some(text.as_str())
+    /// What a journey of quest `id` written apart is joined against: for a
+    /// worker, this end's as it last held it here ([`Self::hold_journey`]),
+    /// where `ledger` says its write was built on it; for a node, `ledger`'s.
+    fn journey_base<'a>(&'a self, id: &str, ledger: &'a Ledger) -> io::Result<Option<&'a str>> {
+        let on = ledger.built_on(&self.other, JOURNEY);
+        let held = self.held_journeys.get(id);
+        let held = held.filter(|held| on == Some(held.0.as_str()));
+        let held = self.worker.then(|| held.map(|held| held.1.as_str()));
+        held.map_or_else(|| ledger.journey.read(), Ok)
     }
 
     /// How many files this end has asked of the other, or will ask in
@@ -11088,14 +11086,14 @@ impl Exchange {
     /// end is not held as older than it is. One that proved none is
     /// left as it is and kept as weighed, which the log says of a
     /// file that names a place under this home folder or is too long
-    /// to read. One that can't be read now is weighed as it is next
-    /// heard of; so is one past what is left of [`WEIGHED_BYTES`] for
-    /// this `Holds`, and no file after it is read for this one but a
-    /// journey held against the kept one. All of it only at the word
-    /// of an end that is no worker, nor a worker beside this one:
-    /// which text this end's own bytes are read as is how they cross
-    /// to every other machine, and a worker's word must choose none
-    /// of that.
+    /// to read. One that can't be read now, as a journey whose kept
+    /// text can't, is weighed as it is next heard of; so is one past
+    /// what is left of [`WEIGHED_BYTES`] for this `Holds`, and no file
+    /// after it is read for this one but a journey held against the
+    /// kept one. All of it only at the word of an end that is no
+    /// worker, nor a worker beside this one: which text this end's own
+    /// bytes are read as is how they cross to every other machine, and
+    /// a worker's word must choose none of that.
     fn heals(
         &mut self,
         (id, key): (&str, &str),
@@ -11116,7 +11114,9 @@ impl Exchange {
         }
         let landing = ours.version.seen_of(&self.machine, &theirs.version);
         let stands = landing.against(&theirs.version);
-        let base = ledger.journey.as_deref().filter(|_| key == JOURNEY);
+        let kept = (key == JOURNEY).then(|| ledger.journey.read()).transpose();
+        let Ok(kept) = kept else { return false };
+        let base = kept.flatten();
         let base = base.map(|base| (content(base.as_bytes()).hash, base));
         // Two texts at one version: the kept journey is not what the
         // other end's is a newer or an older text of.
@@ -12258,7 +12258,7 @@ impl Exchange {
                 }
             }
         }
-        ledger.journey = text;
+        ledger.journey = text.into();
     }
 
     /// How the other end's copy of file `key` of quest `id`, `theirs`
@@ -12288,7 +12288,7 @@ impl Exchange {
         if let Some(whole) = joined {
             return Ok(whole);
         }
-        let base = self.journey_base(id, ledger);
+        let base = self.journey_base(id, ledger)?;
         let whole = self.read_settled(settled, (quest, shared), body, base)?;
         let sent = (body, theirs.hash.as_deref());
         let whole = self.keeping_front(id, (quest, shared), whole, sent);
@@ -12663,7 +12663,7 @@ impl Exchange {
                 let hash = Some(content(merged.as_bytes()).hash);
                 // A worker's merge moves no base a node's is joined on.
                 if is_journey(&shared) && !self.worker {
-                    held.ledger.journey = Some(merged);
+                    held.ledger.journey = Some(merged).into();
                 }
                 Some(Entry {
                     hash,
@@ -29723,7 +29723,7 @@ mod tests {
         let state = &skiff.places.state;
         let on_disk = || crate::stand_in::ledgers::on_disk(state, QUEST);
         crate::stand_in::ledgers::kept_by_another(state, QUEST, |ledger| {
-            ledger.journey = Some("# Theirs\n".to_owned());
+            ledger.journey = Some("# Theirs\n".to_owned()).into();
         });
         let marked = |ledger: &Ledger| {
             let read = (ledger.read.get("tern")).is_some_and(|read| read.contains_key(&key));
