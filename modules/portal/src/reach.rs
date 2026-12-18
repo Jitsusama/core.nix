@@ -289,7 +289,7 @@ pub fn sprouting(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Se
             Sprouting::Start(new, from) => {
                 let read = || Places::here(reach.asks());
                 let (within, took) = asked_in(&kept, read, &new);
-                let started = sprout::start(reach.asks(), &within);
+                let started = sprout::start(reach.asks(), &reach.node.socket, &within);
                 Answered::Sprouted(Box::new(from), new, took, started)
             }
             // Tab has the node asked where none are kept; a letter

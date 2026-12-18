@@ -17,12 +17,13 @@
 //! the words names where, and so does `++in=PLACE` before them for
 //! any other folder or place, as the command's `--in` does.
 //!
-//! The agents daemon is asked first, where one listens, and the
-//! command only where it isn't there to ask (agents.rs): the daemon
-//! tells the node that the window asked, where the command tells
-//! it of no surface of his, and a start says which of the two it
-//! was asked by. Work whose session pi is to draw nothing of is
-//! the command's alone to ask, by its own word for it (draws.rs).
+//! The agents daemon is asked first, where one listens (agents.rs),
+//! then the node itself on its socket (node.rs), and the command
+//! only where neither is there to ask: the daemon tells the node
+//! that the window asked and the window's own line says so, where
+//! the command tells it of no surface of his, and a start says
+//! which it was asked by. Work whose session pi is to draw nothing
+//! of is the command's alone to ask, by its own word (draws.rs).
 //!
 //! The work is asked to need a cloud machine (`--need=cloud`), since
 //! the window has no word for a machine: the node weighs how new a
@@ -72,8 +73,10 @@ use crate::shell::{self, Unanswered};
 
 pub(crate) mod agents;
 mod draws;
+mod node;
 
 use draws::Draws;
+use node::Doors;
 
 /// The node's own command, as Joel's machines have it on their path.
 const MYCELIUM: &str = "mycelium";
@@ -164,6 +167,8 @@ pub struct Started {
 pub enum Road {
     /// The agents daemon, which tells the node the window asked.
     Agents,
+    /// The node itself, on its socket, told that the window asks.
+    Node,
     /// The node's own command, which tells it of no surface of his.
     Command,
 }
@@ -199,8 +204,9 @@ fn words(asks: Asks, sprout: &Sprout, (cloud, draws): (Cloud, Draws)) -> Vec<Str
     asked.chain(place).chain(work).collect()
 }
 
-/// Has the node start new work, held in no window, asked from his
-/// home folder, which the command reads as no repository.
+/// Has the node, which listens at `node`, start new work, held in
+/// no window, asked from his home folder, which the command reads
+/// as no repository.
 ///
 /// # Errors
 ///
@@ -209,16 +215,16 @@ fn words(asks: Asks, sprout: &Sprout, (cloud, draws): (Cloud, Draws)) -> Vec<Str
 /// for a place that names none (`unnamed`), that the command
 /// didn't run, or that it hadn't answered in time, which isn't that
 /// nothing started.
-pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
-    started(asks, sprout, Command::new(MYCELIUM), |name| {
-        std::env::var_os(name)
-    })
+pub fn start(asks: Asks, node: &Path, sprout: &Sprout) -> Result<Started, Vec<String>> {
+    let set = |name: &str| std::env::var_os(name);
+    started(asks, Some(node), sprout, Command::new(MYCELIUM), set)
 }
 
 /// Has it started as `start` does, by the command `mycelium` runs,
 /// what the login's variables hold read through `set`.
 fn started(
     asks: Asks,
+    node: Option<&Path>,
     sprout: &Sprout,
     mycelium: Command,
     set: impl Fn(&str) -> Option<OsString>,
@@ -228,14 +234,18 @@ fn started(
     let journal = Journal::login(set(journal::ELSEWHERE));
     let from = home.as_deref();
     let drawn = (sprout, Draws::said(set(draws::SCREEN)));
-    by_either(door.as_deref(), mycelium, &journal, asks, drawn, from)
+    let doors = Doors {
+        agents: door.as_deref(),
+        node,
+    };
+    by_either(doors, mycelium, &journal, asks, drawn, from)
 }
 
 /// Asks for the work on a cloud machine, as `start` does, and once
 /// more with no such need where the node says no cloud machine
 /// takes it and none is made for it, telling `journal` why.
 fn by_either(
-    door: Option<&Path>,
+    doors: Doors,
     mycelium: Command,
     journal: &Journal,
     asks: Asks,
@@ -244,17 +254,11 @@ fn by_either(
 ) -> Result<Started, Vec<String>> {
     let again = twin(&mycelium);
     let needing = (sprout, Cloud::Needed, draws);
-    match by_road(door, mycelium, journal, asks, needing, from) {
+    match by_road(doors, mycelium, journal, asks, needing, from) {
         Err(why) if cloudless(&why) => {
             journal.sprouted_with_no_cloud(&why[1..].join(" "));
-            by_road(
-                door,
-                again,
-                journal,
-                asks,
-                (sprout, Cloud::Unasked, draws),
-                from,
-            )
+            let unasked = (sprout, Cloud::Unasked, draws);
+            by_road(doors, again, journal, asks, unasked, from)
         }
         answered => answered,
     }
@@ -274,12 +278,13 @@ fn cloudless(why: &[String]) -> bool {
     why.first().is_some_and(|said| said == CLOUDLESS)
 }
 
-/// Asks the agents daemon listening at `door` for the work and,
-/// where it isn't there to ask or the work's session is one pi
-/// draws nothing of, the command `mycelium` runs, telling
-/// `journal` why the command was asked.
+/// Asks the agents daemon behind `doors` for the work; where it
+/// isn't there to ask, the node itself (node.rs); and where that
+/// isn't either, or the work's session is one pi draws nothing
+/// of, the command `mycelium` runs, telling `journal` which was
+/// asked and why.
 fn by_road(
-    door: Option<&Path>,
+    doors: Doors,
     mycelium: Command,
     journal: &Journal,
     asks: Asks,
@@ -288,15 +293,18 @@ fn by_road(
 ) -> Result<Started, Vec<String>> {
     let (work, cloud, draws) = sprout;
     let daemon = match draws {
-        Draws::Pi => agents::ask(door, asks, (work, cloud), agents::ANSWERS),
+        Draws::Pi => agents::ask(doors.agents, asks, (work, cloud), agents::ANSWERS),
         Draws::Nothing => agents::Asked::Absent(draws::UNASKED.to_owned()),
     };
     match daemon {
         agents::Asked::Answered(answered) => answered,
-        agents::Asked::Absent(why) => {
-            journal.sprouted_by_command(&why);
-            asked(mycelium, asks, sprout, from, ANSWERS)
-        }
+        agents::Asked::Absent(why) => match node::asked(doors.node, sprout, journal, why) {
+            Ok(answered) => answered,
+            Err(why) => {
+                journal.sprouted_by_command(&why);
+                asked(mycelium, asks, sprout, from, ANSWERS)
+            }
+        },
     }
 }
 
@@ -473,7 +481,8 @@ mod tests {
         sprout: &Sprout,
         from: Option<&Path>,
     ) -> Result<Started, Vec<String>> {
-        super::by_either(door, mycelium, journal, asks, (sprout, Draws::Pi), from)
+        let doors = Doors::daemon(door);
+        super::by_either(doors, mycelium, journal, asks, (sprout, Draws::Pi), from)
     }
 
     /// Asks the command for work so.

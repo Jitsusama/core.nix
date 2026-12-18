@@ -99,6 +99,18 @@ impl Journal {
         self.send(Weight::Said, &message, &fields);
     }
 
+    /// Says that new work is asked of the node itself, on its own
+    /// socket, and `why` the agents daemon wasn't there to ask it of.
+    pub fn sprouted_by_node(&self, why: &str) {
+        let why = kept(why);
+        let message = format!("new work is asked of the node itself, not through agents: {why}");
+        let fields = [
+            ("PORTAL_SPROUT_BY", "node".to_owned()),
+            ("PORTAL_AGENTS", why),
+        ];
+        self.send(Weight::Said, &message, &fields);
+    }
+
     /// Says that new work is asked again with no need for a cloud
     /// machine, and `why` the node said none took it.
     pub fn sprouted_with_no_cloud(&self, why: &str) {

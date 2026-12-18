@@ -184,22 +184,25 @@ that zone after `++in=` on the line itself, which is left with nothing run;
 unless `:Sprout`, the first letters of a folder of his home and Tab write
 that folder bare, as the line reads one said first, with no `++in=`;
 unless `:Sprout!`, some work and Return have the row under the line ask
-where it begins before the node's command is asked;
+where it begins before the node is asked;
 unless letters no place holds have the line say no place matches them,
 and the line emptied have it ask again; unless the letters of a zone's
 last step list that zone over the one that only begins with them, though
 the command lists it after, Tab writes it, and Return has the line say the
 machine that work started on, and then, no key pressed, the window titled
-by the cell of that work, which takes the portal running the node's command
-with the work as its last word, here the stand-in for it
-(mycelium-standing-in.py), asking it where work can begin, putting first
-the place named whole, giving it the zone he chose by its name, finding
-the cell by the hold that command answered, and opening it;
+by the cell of that work, which takes the portal asking the node's command,
+here the stand-in for it (mycelium-standing-in.py), where work can begin,
+putting first the place named whole, asking the node for the work on its
+own socket as the window, no agents daemon being here, with the zone he
+chose by its name, finding the cell by the hold the node answered, and
+opening it;
 unless, on that cell, `:Sprout` and work that names no place and has no
 machine to run on have the line say it isn't sprouted and the node's why;
 unless `:Sprout` and other such work have the row under the line say it is
-sprouting with no repository, counted in seconds, until the stand-in node
-is told the work starts, then, once a command line opened and left puts
+sprouting with no repository, counted in seconds, asked by the node's
+command as the socket's line takes no place by a word for work that needs
+no cloud machine, until the stand-in node is told the work starts, then,
+once a command line opened and left puts
 the line's note away, that its cell isn't here yet, counted on; unless,
 three minutes from that start and no key pressed, the line says no cell
 came and that it's listed once it's here; and unless, the stand-in node
@@ -385,8 +388,8 @@ DOES = ("Reading what the build said", "Cutting the next build")
 CHOSEN = "steward"
 LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # What starts new work from the command line, the work in the words the
-# stand-in node names its cell by; what the line says once the stand-in for
-# the node's command answers, the stand-in node's machine; and the title
+# stand-in node names its cell by; what the line says once the stand-in
+# node answers on its socket, that node's machine; and the title
 # that node gives the cell of that work.
 SPROUTS = ":Sprout! Tidy the Old Room"
 SPROUTED_ON = "sprouted on kestrel"
@@ -2437,7 +2440,7 @@ def seconds(desk: Desk, of: str) -> int | None:
 def to_no_place(desk: Desk, pictures: Path, socket: Path, on: str) -> None:
     """Start work that names no place, and hold the line to what becomes of each.
 
-    The node's command says such work needs a repository, so the portal asks again with
+    The node says on its socket that such work needs a repository, so the portal asks again with
     none, no key pressed. One work has no machine to run on, and the line says the node's
     why. The other no cloud machine takes, said by the node's code, so the portal asks
     once more for no cloud machine, no key pressed, and nothing else starts it here; it

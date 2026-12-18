@@ -41,6 +41,12 @@ a moment later; this answers as the command does once a session is
 present, that it `Started`, with the machine and the hold the node said,
 which is all the portal has to find the cell by.
 
+The window asks the node's own socket for new work where no agents daemon
+is there to ask, and the command only for what that socket's line doesn't
+take. The stand-in node answers such a line by running this with the same
+work in the command's words, so what becomes of each work is said here once
+whichever road it was asked by.
+
 A `run` is what the portal asks to have a command run on a cell's machine.
 No other machine is here, so the command is run on this one, in the folder
 named, and what it prints and how it ends are the run's own, as the command

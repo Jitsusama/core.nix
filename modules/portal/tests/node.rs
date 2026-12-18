@@ -754,7 +754,7 @@ fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
         "at": "2026-12-08T12:00:00.000Z", "value": " keep\tit", "raised": 4});
     assert_eq!(
         heard(&told, "the steer"),
-        json!({"id": 2, "ask": "steer", "address": "GATE01", "steer": steer})
+        json!({"id": 2, "ask": "steer", "address": "GATE01", "steer": steer, "surface": "portal"})
     );
 }
 
@@ -767,7 +767,7 @@ fn a_cell_is_closed_by_its_person_s_steer_and_a_refusal_is_said_in_the_node_s_wo
     // node spells one, and from nobody but him.
     assert_eq!(
         heard(&told, "the steer"),
-        json!({"id": 2, "ask": "steer", "address": "GATE01",
+        json!({"id": 2, "ask": "steer", "address": "GATE01", "surface": "portal",
             "steer": {"act": "close", "from": "joel"}})
     );
     let (_folder, node, _told) = answering(|asked| {
