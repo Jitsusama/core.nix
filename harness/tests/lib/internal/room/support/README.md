@@ -18,7 +18,10 @@ What the tests of a room's session folders share.
   nobody's and one of another shape) and a hypha's record; a pass of
   the sweep over it as its records stand, with what it said to
   sessions and wrote in the Journey; what every take of one of its
-  folders asks, for a test's own take to add to; and the list a
-  pass wrote, a folder's name against the rest of its line. `lanes-pass.test.ts`,
-  `lanes-pass-aside.test.ts` and `lanes-pass-kept.test.ts` run
-  their passes through it.
+  folders asks, for a test's own take to add to; the reading a
+  pass sets aside a folder no record speaks for by, every folder
+  unwritten eight days unless a test says otherwise; and the list a
+  pass wrote, a folder's name against the rest of its line.
+  `lanes-pass.test.ts`, `lanes-pass-aside.test.ts`,
+  `lanes-pass-kept.test.ts` and `lanes-pass-unrecorded.test.ts` run
+  their passes through it, and `lane-unrecorded.test.ts` reads by it.

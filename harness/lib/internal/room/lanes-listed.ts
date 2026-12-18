@@ -18,6 +18,21 @@
  * whose records couldn't be read whole, is not known. What a folder
  * is judged says nothing of who stands in it now, which whatever
  * takes one asks of the machine apart (`lane-goes.ts`).
+ *
+ * Of the folders not known, one is marked as a folder no record
+ * speaks for: one no record names a session for at all, and one
+ * every session of which either ended or is a session no record
+ * speaks for, which the node says nothing for good of, no hypha's
+ * record names and whose own record here is neither open nor
+ * parked. No record will ever say more of such a folder, so it
+ * would stand not known for good: three of the four folders on one
+ * machine on 18 December 2026, 1.4 GB of them from 3 December. The
+ * mark says only that the records are silent, and what is done on
+ * it reads the folder's own writes and the machine apart
+ * (`lane-unrecorded.ts`). A session a record does speak for and
+ * doesn't settle, as one a hypha not sealed names or whose own
+ * record was never closed, is not marked, and its folder waits on
+ * that record.
  */
 
 import type { Standing } from "../../core/work/node-stands.ts";
@@ -46,6 +61,12 @@ export interface SessionJudged {
 	readonly id: string;
 	readonly is: "lives" | "ended" | "unknown";
 	readonly by: string;
+	/**
+	 * That no record speaks for it: the node says nothing for good of
+	 * it, no hypha's record names it, and its own record here is
+	 * neither open nor parked.
+	 */
+	readonly unrecorded?: true;
 }
 
 /** What a folder is judged: an ended session's, a living one's, or not known. */
@@ -57,6 +78,13 @@ export interface LaneJudged {
 	readonly is: LaneIs;
 	readonly why: string;
 	readonly sessions: readonly SessionJudged[];
+	/**
+	 * That it is not known and no record speaks for it: none names a
+	 * session for it, or every session named for it ended or is one no
+	 * record speaks for. Never set where the records or the node
+	 * weren't read whole.
+	 */
+	readonly unrecorded?: true;
 }
 
 /** A judged folder with what a list says of it beside. */
@@ -111,10 +139,13 @@ export function sessionJudged(read: SessionRead): SessionJudged {
 				: hyphae.length === 0
 					? "no hypha's record here names it"
 					: "a hypha that names it is not sealed";
+	const silent =
+		record !== "open" && record !== "parked" && hyphae.length === 0;
 	return {
 		id,
 		is: "unknown",
 		by: `the node says nothing of it, and ${unsaid}`,
+		...(silent ? { unrecorded: true as const } : {}),
 	};
 }
 
@@ -129,17 +160,19 @@ export function laneJudged(
 	unread?: string,
 ): LaneJudged {
 	const sessions = reads.map(sessionJudged);
-	const judged = (is: LaneIs, why: string): LaneJudged => ({
+	const judged = (is: LaneIs, why: string, unrecorded = false): LaneJudged => ({
 		folder,
 		is,
 		why,
 		sessions,
+		...(unrecorded ? { unrecorded: true as const } : {}),
 	});
 	if (unread !== undefined) return judged("not known", unread);
 	if (sessions.length === 0) {
 		return judged(
 			"not known",
 			"no record on this machine names a session that began in it",
+			true,
 		);
 	}
 	const living = sessions.find((one) => one.is === "lives");
@@ -151,6 +184,7 @@ export function laneJudged(
 		return judged(
 			"not known",
 			`whether session ${untold.id} ended can't be told: ${untold.by}`,
+			sessions.every((one) => one.is === "ended" || one.unrecorded === true),
 		);
 	}
 	return judged("ended", "every session that began in it ended");

@@ -24,6 +24,16 @@
  *   a node older than the rules notes one, reads as `unknown`, and the
  *   harness's own records decide.
  *
+ * A folder no record speaks for is set aside only on a pass whose
+ * node answered (`lib/internal/room/lane-unrecorded.ts`). Where the
+ * records name no session to ask it of, it is asked of an id no
+ * session bears ({@link nodeAnswers}), by the same reader at the
+ * same sockets under the same check, so an answer says the node
+ * was read and nothing else. And since such a folder's own session
+ * is one no record names, the node is asked for every session it
+ * knows ({@link nodeKnows}), so the pass can ask it how those whose
+ * ids end as the folder's name does stand.
+ *
  * A session asked of is named by an id of a session's shape, and the
  * ids follow `--`, so a record can't hand the reader an option. An
  * answer is taken whole or not at all; every failure is said in words
@@ -37,6 +47,7 @@ import {
 } from "../../../lib/core/work/node-stands.ts";
 import { WORKER_SOCKET_FOLDER } from "../../../lib/internal/fence/fence-worker-socket.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import type { NodeKnown } from "../../../lib/internal/room/lane-unrecorded-node.ts";
 import { nodeSockets } from "../../../lib/mesh/node.ts";
 import { realmSaid, socketsToAsk } from "../../../lib/mesh/nodes-asked.ts";
 import {
@@ -74,6 +85,9 @@ const SESSION_ID =
 
 /** Whether `id` is of a session's id's shape, so a node may be asked of it. */
 export const isSessionId = (id: string): boolean => SESSION_ID.test(id);
+
+/** An id of a session's shape that no session bears: a start makes none in its first millisecond. */
+const NO_SESSION = "00000000-0000-7000-8000-000000000000";
 
 /** How a node's word was asked for, as the check handed in reads it. */
 export interface WordAskedOf {
@@ -220,6 +234,110 @@ export async function nodeSays(
 		answers.push(said);
 	}
 	return standingsTogether(answers);
+}
+
+/**
+ * Why this machine's nodes didn't each answer an ask just now, or
+ * nothing where every one did: each is asked how a session nobody
+ * bears stands, as {@link nodeSays} asks of any, and an answer that
+ * says nothing of it is no answer.
+ */
+export async function nodeAnswers(
+	sight: NodeSight,
+): Promise<string | undefined> {
+	const said = await nodeSays(sight, [NO_SESSION]);
+	return typeof said === "string" ? said : undefined;
+}
+
+/**
+ * The sessions of a session's shape that a node's answer lists,
+ * each with whether it lists it as ended, or nothing where it lists
+ * none readably. Only the state `ended` is one, and never where the
+ * session's presence says parked: the node holds a session parked
+ * between turns, its process gone, as ended too, on whatever
+ * machine, and that one lives (`lib/mesh/liveness.ts`). Any other
+ * state, or none, is a session it doesn't say ended.
+ */
+function sessionsListed(stdout: string): NodeKnown[] | undefined {
+	let said: unknown;
+	try {
+		said = JSON.parse(stdout);
+	} catch {
+		// Not the reader's answer: nothing of it is read.
+		return undefined;
+	}
+	const ok = isRecord(said) ? said.Ok : undefined;
+	const sessions = isRecord(ok) ? ok.Sessions : undefined;
+	if (!Array.isArray(sessions)) return undefined;
+	const listed: NodeKnown[] = [];
+	for (const one of sessions) {
+		const id = isRecord(one) ? one.id : undefined;
+		if (!isRecord(one) || typeof id !== "string") return undefined;
+		// One of another shape is no session a start made a folder for.
+		if (SESSION_ID.test(id)) {
+			const presence = isRecord(one.presence) ? one.presence.state : undefined;
+			listed.push({
+				id,
+				ended: one.state === "ended" && presence !== "parked",
+			});
+		}
+	}
+	return listed;
+}
+
+/**
+ * Every session this machine's nodes know of, on whatever machine,
+ * as ended only where every node that lists it lists it so, or why
+ * they couldn't all be read: asked by the reader
+ * {@link nodeSays} asks, at the same sockets, under the same check
+ * of its runner's. A list that left a session out would leave it
+ * unasked of, so it is held to what a word that lets a folder go
+ * is: a pass reads it to find the sessions no record here names,
+ * and asks how each stands by {@link nodeSays}.
+ */
+export async function nodeKnows(
+	sight: NodeSight,
+): Promise<NodeKnown[] | string> {
+	const reader = (sight.reader ?? systemsMycelium)();
+	if (reader === undefined) {
+		return "the system's own profile holds no node's reader this account may run, so the node wasn't asked which sessions it knows";
+	}
+	const sockets = socketsHere(sight);
+	if (sockets.length === 0) {
+		return "no node's socket stands on this machine, so none could be asked which sessions it knows";
+	}
+	const frees =
+		sight.frees ??
+		(() => "its runner handed in no check of how the node is asked");
+	const unsound = frees({ reader, sockets, own: nodeSockets(sight.env) });
+	if (unsound !== undefined) {
+		return `the node's list of sessions lets no folder go here: ${unsound}`;
+	}
+	const exec = sight.exec ?? spawnExec({ timeoutMs: NODE_PATIENCE_MS });
+	const workers = sight.workers ?? WORKER_SOCKET_FOLDER;
+	const known = new Map<string, boolean>();
+	for (const socket of sockets) {
+		const realm = realmSaid(sight.env, socket, workers);
+		const ran = await exec(reader, [
+			"sessions",
+			"--socket",
+			socket,
+			...realm,
+			"-o",
+			"json",
+		]);
+		if (ran.code !== 0) {
+			return `the node at ${socket} didn't say which sessions it knows (exit ${ran.code}): ${firstLine(ran.stderr)}`;
+		}
+		const listed = sessionsListed(ran.stdout);
+		if (listed === undefined) {
+			return `the node at ${socket} answered what isn't read here of which sessions it knows`;
+		}
+		for (const { id, ended } of listed) {
+			known.set(id, ended && (known.get(id) ?? true));
+		}
+	}
+	return [...known].map(([id, ended]) => ({ id, ended }));
 }
 
 /**

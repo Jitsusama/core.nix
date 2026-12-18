@@ -72,6 +72,13 @@ export function laneShaped(name: string): boolean {
 }
 
 /**
+ * The eight characters a session's id, or a lane's name, ends in:
+ * those a start names a session's folder by.
+ */
+export const tailOf = (name: string): string =>
+	name.replace(/-/g, "").slice(-8).toLowerCase();
+
+/**
  * Whether `folder` is the one a spawn names for `session`: right in
  * the room's trees, of a lane's shape, and named by that session's
  * own id, for whatever hypha it was made.

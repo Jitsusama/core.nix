@@ -104,6 +104,20 @@ describe("a keep whose folder went", () => {
 		]);
 	});
 
+	it("is said to be of no session where its folder's note names none, as that of a folder no record spoke for does", async () => {
+		const at = await keptAside({ ...NOTE, session: "" });
+		const went = NOW + 8 * DAY;
+		folderWent(at, went);
+
+		const first = await passAt(at, went + KEPT_FOR_MS);
+
+		expect(first.lines).toHaveLength(1);
+		expect(first.lines[0]).toContain(
+			`The git work kept at ${at.keep.at}, of the folder ${NOTE.stood} on kestrel, is past the 30 days it is kept for`,
+		);
+		expect(first.lines[0]).not.toContain("a spawn made for session");
+	});
+
 	it("is taken whole by the first pass a day after it was named, its line naming its path, its bytes and its heads, and its name's empty folder goes with it", async () => {
 		const at = await keptAside();
 		folderWent(at, NOW);

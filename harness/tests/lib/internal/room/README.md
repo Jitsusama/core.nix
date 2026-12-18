@@ -66,7 +66,10 @@ machine reads it, and where its sessions keep the work tool's trees.
   in its note and its hypha's Journey, or the folder kept aside.
 - **`lanes-listed.test.ts`**: a lane's folder judged an ended
   session's, a living one's or not known by what the node and the
-  harness's records say of its sessions, and its line in a list.
+  harness's records say of its sessions, its line in a list, and
+  which of those not known no record speaks for: never one a record
+  says lives, a hypha not sealed names, or whose records weren't
+  read whole.
 - **`lanes-pass.test.ts`**: the sweep's pass over a room's lanes:
   every one listed, an ended session's taken after its capture, a
   living session's left and said to it once, one not known left
@@ -98,4 +101,55 @@ machine reads it, and where its sessions keep the work tool's trees.
 - **`lanes-pass-kept.test.ts`**: at that pass, the keeps and those
   rows judged once after its folders and said in its line, and
   never by a pass that stands down or wrote no list.
+- **`lane-missed.test.ts`**: a folder set aside as one no record
+  spoke for that a session asked back: kept after the rows already
+  there, said while it stands and never once it has gone, and a
+  file that doesn't read left as it is and said in a line.
+- **`lane-unrecorded.test.ts`**: a folder no record speaks for,
+  by itself: its newest write over real files, through no link and
+  never whole where the walk was cut short; which folder may be set
+  aside and what each failed reading keeps; the move undone where
+  something came to stand or was written in it, its note saying it
+  is still to be put back until its readings are made, and said as
+  set aside where it can't be undone; and what a pass keeps of what
+  it read and said.
+- **`lane-unrecorded-owed.test.ts`**: such a folder lying aside
+  with a note that says it is still to be put back: put back by
+  the pass after one stopped between its move and its readings,
+  whatever that pass can read of the machine, with no saying kept
+  of it; left aside where its note says it stood anywhere but at
+  its own name under the trees, or by a pass that stands down,
+  and never gone, its quiet days begun again, while a folder lies
+  at its name, as one whose readings were made never is either.
+- **`lane-unrecorded-node.test.ts`**: the node asked of such a
+  folder: which sessions it is asked of, those a record names for
+  it and those this machine keeps a log of among them, which
+  standings keep the folder, one it lists as anything but ended
+  whatever it says of that one, one it says nothing of that a
+  handover marks as carried from here, and every failed asking
+  thrown.
+- **`lanes-here.test.ts`**: a mount lying in a folder, tree records
+  that can't be read, who they say holds which tree and the throw
+  where one didn't read or they changed while they were read, the
+  sessions a machine keeps a log of in either store and two
+  folders down, thrown where none stands or one wasn't read whole,
+  a session a handover marks as carried from the machine and not
+  come back, and a folder's bytes counted for a while.
+- **`lanes-pass-sayings.test.ts`**: that a pass said such a folder
+  would be set aside, kept beside the list: forgotten as the next
+  pass begins, before it reads its sessions, and kept again at its
+  end, so the pass after one stopped before its end says it anew;
+  none set aside by a pass that couldn't take the sayings out;
+  forgotten by a pass that stands down and finds somebody in the
+  folder or wrote no list; and the file left as it is by a pass
+  that holds no lock, one a whole pass forgets beside it
+  included.
+- **`lanes-pass-unrecorded.test.ts`**: at that pass, a folder no
+  record speaks for: only said by the first pass that finds it
+  unwritten seven days, set aside whole with its note by a pass on
+  a later day, said anew after any pass that didn't find it so,
+  and kept where a session of it lives or a record or the node
+  speaks for it, something was written inside seven days, the
+  node, the age or who stands in it went unread, or the pass
+  stands down or has run past its minutes.
 - **`support/`**: the room, the pass and the keeps these share.

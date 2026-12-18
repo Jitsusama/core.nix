@@ -383,7 +383,7 @@ describe("the sweep's pass over the session folders under a room's trees", () =>
 		const passed = await lanesPass(ask);
 
 		expect(lanesLine(passed)).toContain(
-			" not known; its list couldn't be written to ",
+			" kept where they stand); its list couldn't be written to ",
 		);
 		expect(lanesLine(passed)).not.toContain("took no more");
 	});

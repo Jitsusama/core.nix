@@ -200,6 +200,10 @@ folder is moved aside, and leaves one that holds work or can't be
 told of, at any age, counted with its bytes, named where an input
 is queued, the first twelve, and where it is the first that can't
 be told of. One with no store goes by its age and is counted.
+loggedSessionIds() is every conversation the machine keeps a
+session log of, in pi's told store and the account's own, or
+nothing where none stands or one wasn't read whole; the sweep of
+session folders asks it too (`lib/internal/room/lanes-here.ts`).
 countEngineFolders() tallies folders
 and the bytes of their files under the one thing the disk says of
 each: held by a roster; rosters unread; unheld and written within a

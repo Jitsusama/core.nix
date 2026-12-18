@@ -103,8 +103,12 @@
  * trees, takes an ended session's that nobody stands in after its
  * capture, sets one aside whole with a note where it holds more than
  * a capture keeps, keeps whole the git work of those set aside, takes
- * them once it's kept and their quiet days have passed, and tells a living
- * session of its own once (extensions/quest-workflow/sessions/lanes-swept.ts).
+ * them once it's kept and their quiet days have passed, tells a living
+ * session of its own once, and of a folder no record speaks for,
+ * unwritten seven days with nothing standing in it, says in a line
+ * of its own that it would set it aside, and sets it aside whole
+ * with a note at a pass on a later day, where the node answered
+ * (extensions/quest-workflow/sessions/lanes-swept.ts).
  * Then it lists each tree of a hypha that is sealed or seven days without
  * a live cell, and asks that hypha's own release of those listed a day
  * before (pi-sweep-hypha-trees.ts), and each tree a carry brought, giving
@@ -129,7 +133,8 @@
  * Given `--folders` it sweeps nothing, takes no turn at the lock and
  * lists every folder under the trees (work-integration/sweep-folders.ts).
  * Given `--session-folders` it makes that last pass alone, and given
- * `--session-folders=list` the pass lists and takes none. Given
+ * `--session-folders=list` the pass lists and takes none, saying
+ * which folders a pass would set aside and counting none as said. Given
  * `--temp-folders` it makes the pass over sealed hyphae's temporary
  * folders alone, and given `--temp-folders=list` that pass lists
  * and takes none. Given

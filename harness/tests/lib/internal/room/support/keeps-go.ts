@@ -29,18 +29,19 @@ export const BY_WENT = "the day its folder went";
  * What a file of these tests sets up once: the folders its tests
  * make, removed after each, and a folder set aside among them whose
  * one repository holds a commit no remote has, kept at NOW, with its
- * hypha's record.
+ * hypha's record; by `note` where the folder's own isn't the one
+ * every test shares.
  */
 export function keepsKept() {
 	const { made, aside } = asides();
-	const keptAside = async () => {
+	const keptAside = async (note: typeof NOTE = NOTE) => {
 		const set = await aside();
 		const head = await commit(set.clone, "work.txt", "only here\n");
 		const record = join(folder(made, "quests"), "QEST-20261205-ABC123");
 		mkdirSync(record);
 		writeFileSync(join(record, "README.md"), "# A hypha\n");
 		const keep = keepOf(
-			await workKept(set.asking, set.at, { ...NOTE, record }),
+			await workKept(set.asking, set.at, { ...note, record }),
 		);
 		return { ...set, head, record, keep, place: dirname(set.at) };
 	};

@@ -43,7 +43,22 @@ of every session is here.
   living session
   gets it back, under the same lock, by the sweeper's
   `--session-folders-back=NAME`, and is read from then on as a
-  session of that folder. `scripts/pi-sweep.ts` runs it.
+  session of that folder. A folder not known that no record speaks
+  for is set aside the same way once nothing was written in it for
+  seven days, nothing stands in it, the node answered that pass
+  and, asked of the folder itself, speaks for no session of it,
+  the first pass that finds it so only saying, in a line of its
+  own, that it would be, and a pass on a later day setting it
+  aside, where no pass between kept it or was stopped before its
+  end; one a pass was stopped over between its move and the
+  readings made after it is put back by the next
+  (`lib/internal/room/lane-unrecorded.ts`);
+  a session that asks for one of those back is kept in a file
+  beside the list and said in a line of every pass while the
+  folder stands again, the sign that a living session's record was
+  missed. `scripts/pi-sweep.ts` runs it. Known wrong: that file
+  keeps a row for a folder that has since gone, and no pass drops
+  one, so it only grows, by a line a folder asked back so.
 - `lanes-kept-go.ts`: what outlasts such a folder, at the same
   pass and under its lock: a keep of git work past its thirty days
   is named in the pass's line and its hypha's Journey, and taken
@@ -65,7 +80,15 @@ of every session is here.
   counted only by the rules its node noted it by. It asks every
   worker socket the machine laid and tells the reader each one's
   realm where the environment names none, as a timer's run does
-  (`lib/mesh/nodes-asked.ts`).
+  (`lib/mesh/nodes-asked.ts`). Where a pass names no session to
+  ask of, it asks them of an id no session bears, the same way, to
+  hear whether they answer at all: no folder no record speaks for
+  is set aside on a pass whose node didn't. And it asks them which
+  sessions they know and whether each is listed as ended, which
+  one whose presence says parked never is, under the same check,
+  so the pass can ask how those stand whose ids end as such a
+  folder's name does, and keep the folder of one listed as
+  anything else.
 - `asker-at-birth.ts`: who a hypha says asked for it as it is made:
   the person where the run that makes it is on a line of theirs,
   else the hypha its session is on, whose work it then is and whose
