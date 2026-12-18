@@ -16,6 +16,8 @@ use super::*;
 
 // An arrival that lands parked, read as the ordered arrival it is.
 mod lands_parked;
+// The lines a session took where it left, said on that arrival.
+mod lines_settled;
 
 /// The quest the sessions these tests carry are in.
 const QUEST: &str = "QEST-20261107-HARBOR";
