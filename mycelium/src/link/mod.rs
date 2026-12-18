@@ -16865,15 +16865,15 @@ mod tests {
         );
     }
 
-    /// Hears a keep of skiff's link pass, the `n`th a test waits on:
-    /// the machine a keep says last, past a message skiff says first,
-    /// so every frame said before the keep is read by then.
+    /// Hears a keep of skiff's link pass, the `n`th a test waits on: time
+    /// passes only as the link stands idle, to a moment past its keep, which
+    /// so held all the far end said; a message skiff says then ends its frames.
     async fn a_keep_heard(skiff: &Memory, lines: &mut FarLines, n: usize) {
+        time_passes(KEEP_EVERY + Duration::from_millis(1)).await;
         let marker = recent(0, "16V6F4", 1_000 + n);
         said(skiff, &marker, "@CIJMZQ");
-        heard_until(lines, |frame| message_of(frame, &marker)).await;
-        tokio::time::advance(KEEP_EVERY).await;
-        heard_until(lines, |frame| matches!(frame, Frame::Machine(_))).await;
+        let heard = heard_until(lines, |frame| message_of(frame, &marker)).await;
+        assert!(heard.iter().any(|f| matches!(f, Frame::Machine(_))));
     }
 
     /// Has `skiff` hold back the `n`th message sent hours ago for a
