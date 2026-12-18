@@ -572,7 +572,13 @@ in
   # doesn't ring, one that left his list, was forgotten and rises again
   # does, one said again while its row stands doesn't, and one its
   # session renamed doesn't, whose notice the stand-in for the notices
-  # is told stands. Two runs more over one state folder hold one he
+  # is told stands. One run more, over a state folder whose
+  # settled.json (modules/quickshell/tests/waiting-afar-heard-settled.json)
+  # holds his done on the folder's own: its session says it again asking
+  # the same, the node telling that raising before the stand-in daemon,
+  # whose record says done throughout, and it shows no row and rings
+  # nothing. Two runs more over
+  # one state folder hold one he
   # never answered whose ask changes: its steps changing rings once and
   # its row is told what changed, its deadline alone rings nothing, and
   # retitled while no shell ran it rings as the next begins. Every run
@@ -621,6 +627,10 @@ in
       ${ran "left" "left"}
       ${ran "resaid" "resaid"}
       ${ran "renamed" "renamed"}
+      mkdir -p $TMPDIR/stands/mission
+      cp ${../tests/waiting-afar-heard-settled.json} $TMPDIR/stands/mission/settled.json
+      chmod u+w $TMPDIR/stands/mission/settled.json
+      ${ran "stands" "stands"}
       ${ran "changed" "changed"}
       case "$failed" in
       *changed*) echo "the restarted run wasn't made: the changed, whose state it is, failed" ;;

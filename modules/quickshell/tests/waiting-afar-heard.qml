@@ -15,10 +15,13 @@ pragma ComponentBehavior: Bound
 // runs it three times more, each over a state folder of its own, for
 // when a notice is given (DM2UB0, 2026-12-18: as a row rises on his
 // list, once): left, resaid and renamed, as `risesStages` says each.
+// And once more, over a state folder where he has said the folder's own
+// done, for a to-do he marked done that its session says again asking
+// the same: it shows no row and gives no notice.
 // And twice more over one state folder, for one he never answered
 // whose ask changes: changed, and restarted, a shell begun after it
 // changed again while none ran.
-// Long because its cases are the stages of seven runs over the one
+// Long because its cases are the stages of eight runs over the one
 // stand-in node and to-do daemon, which each of them needs whole.
 import qs
 import Quickshell
@@ -133,19 +136,37 @@ ShellRoot {
     readonly property var anewRaised: far("anew", { minutes: 7, said: 4,
         raisedAt: "2026-12-16T09:00:00.000Z" })
 
+    // The folder's own in the stands run, which he said done as it was
+    // first raised (the check lays that done in settled.json): as the
+    // node serves it raised at `raisedAt`, and as the to-do daemon's
+    // record tells it, done by his word, with `more` laid over it.
+    readonly property string raisedFirst: "2026-12-16T08:00:00.000Z"
+    readonly property string raisedAgain: "2026-12-16T09:00:00.000Z"
+    function homeSaid(raisedAt, heard) {
+        return { key: "waiting:slack:home", kind: "waiting", heard: heard, id: "home",
+            title: "Home", ready: true, minutes: 1, raisedAt: raisedAt };
+    }
+    function homeDone(raisedAt, more) {
+        return Object.assign({ key: "to-do:slack:home", kind: "to-do", state: "done", order: 0,
+            ready: false, item: { id: "home", quest: "slack", title: "Home", ready: true,
+                minutes: 1, raisedAt: raisedAt }, joel: { said: "done", at: 1000 } }, more);
+    }
+
     // What the node serves: one to-do of the folder's own, of no quest,
     // and the one quest of the two its index holds.
-    property var waitingRecords: run === "restarted" ? [homeRetitled]
+    property var waitingRecords: run === "stands" ? [homeSaid(raisedFirst, 1)]
+        : run === "restarted" ? [homeRetitled]
         : [{ key: "waiting:slack:home", kind: "waiting", heard: 1,
             id: "home", title: "Home", ready: true, minutes: 1 }]
     readonly property var questRecords: [{ key: `quest:${listed}`, kind: "quest", heard: 1,
         id: listed, title: "Agents Place", status: "active" }]
     // What the to-do daemon serves as each run begins: the folder's own
     // record among them, which For You never reads from it.
-    readonly property var toDoRecords: [{ key: "to-do:slack:home", kind: "to-do", state: "now",
-        order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
-        .concat(again ? [sign, review, fresh, anewRaised, last]
-            : run === "first" ? [sign, wait, third, ends, unrung] : [])
+    readonly property var toDoRecords: run === "stands" ? [homeDone(raisedFirst, {})]
+        : [{ key: "to-do:slack:home", kind: "to-do", state: "now",
+            order: 0, ready: true, item: { id: "home", quest: "slack", title: "Home" } }]
+            .concat(again ? [sign, review, fresh, anewRaised, last]
+                : run === "first" ? [sign, wait, third, ends, unrung] : [])
 
     property var nodeWatches: ({})
     property var toDoWatch: null
@@ -251,6 +272,12 @@ ShellRoot {
             root.heard();
         }
         function onNoticedChanged() {
+            root.heard();
+        }
+        function onAskedChanged() {
+            root.heard();
+        }
+        function onBackKeptChanged() {
             root.heard();
         }
         function onUnkept(each, how) {
@@ -791,6 +818,49 @@ ShellRoot {
                     + " what changed adds up for its row",
                     [notices, WaitingOnYou.changedOf(item("home"))?.names],
                     [["Home by the gate"], ["steps", "title"]]);
+                return held();
+            }
+        },
+        // One he marked done that its session says again, asking the
+        // same, while the to-do daemon bears his done on: the raising
+        // reaches the shell by the node before the daemon has moved his
+        // done to it in settled.json, and the daemon's record says done
+        // throughout. A far one rings after each telling, so what the
+        // telling made of the folder's own has been weighed by then.
+        stands: {
+            "the node and the daemon to be heard": () => {
+                if (WaitingOnYou.afarHeard === null || WaitingOnYou.backKept === null)
+                    return false;
+                Expect.same("one he said done stands in no list and rings nothing",
+                    [ids(WaitingOnYou.items), notices], [[], []]);
+                root.waiting = "the one he said done to be said again";
+                tell(nodeWatches.waiting, [homeSaid(raisedAgain, 2)]);
+                return true;
+            },
+            "the one he said done to be said again": () => {
+                if (WaitingOnYou.asked[0]?.raisedAt !== raisedAgain)
+                    return false;
+                root.waiting = "the next to-do to ring after the raising";
+                tell(toDoWatch, [review]);
+                return true;
+            },
+            "the next to-do to ring after the raising": () => {
+                if (!notices.includes("Do review"))
+                    return false;
+                Expect.same("a to-do he marked done, said again asking the same, shows no row and"
+                    + " gives no notice in the moment before the daemon has moved his done to"
+                    + " that raising: the next bell is the next to-do's",
+                    [ids(WaitingOnYou.items), notices], [["review"], ["Do review"]]);
+                root.waiting = "the next to-do to ring after the daemon read the raising";
+                tell(toDoWatch, [homeDone(raisedAgain, {}), fresh]);
+                return true;
+            },
+            "the next to-do to ring after the daemon read the raising": () => {
+                if (!notices.includes("Do fresh"))
+                    return false;
+                Expect.same("nor once the daemon tells it at that raising, done by his word still",
+                    [ids(WaitingOnYou.items), notices],
+                    [["review", "fresh"], ["Do review", "Do fresh"]]);
                 return held();
             }
         }

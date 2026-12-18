@@ -19,6 +19,8 @@
   told what changed, its deadline alone moving rings nothing, and retitled while no shell
   ran it rings as the next begins, a far one that stood unanswered rings nothing as the
   shell and the daemon start again, and one his done hides, a far one and the folder's own, stays
-  remembered as another is forgotten,
+  remembered as another is forgotten, the folder's own that he marked done and its session
+  says again asking the same shows no row and gives no notice, in the moment before the
+  daemon has moved his done to that raising and after,
   and the journal says each in its words
 ''
