@@ -391,6 +391,24 @@ looks_at() {
 	fi
 }
 
+# Whether the lines of what stayed of a session's scratch
+# (`scratch_came`'s, from its third on) name the archive of that
+# scratch, by the session's id, as one that may be needed. An
+# arrival names it so where the session came on ahead of the
+# archive, or where the archive landed and wasn't laid, and either
+# way the session's own pi lays it at a later look. The name is the
+# whole path, so another session's archive and a file a session
+# named alike under a folder of its scratch are none.
+archive_follows() {
+	local line
+	for line in "${@:2}"; do
+		if [[ "$line" == "needed$tab$1.scratch.tar$tab"* ]]; then
+			return 0
+		fi
+	done
+	return 1
+}
+
 # What comes of the carry of an id, looked at for the last time: where
 # its session stood by the list then and what it said of this carry.
 # One that refused is asked again as the run next goes round, however
@@ -399,9 +417,9 @@ looks_at() {
 # file doesn't say it came whole, or whose scratch that file says
 # wasn't laid there or says in a way that doesn't read, stops the
 # run's asking. Any other moved, and so did one whose scratch isn't
-# laid there only because its archive is still to land
-# (`archive_follows`): the row kept of that archive bars the machine
-# left until a run reads it laid (laid-late.sh).
+# laid there and whose arrival names that scratch's own archive
+# among what stayed (`archive_follows`): the row kept of the archive
+# bars the machine left until a run reads it laid (laid-late.sh).
 ends_one() {
 	local id=$1 stood=$2 its=$3 said took asked whole scratch kept ended=""
 	local address=${out_address[$id]} quest=${out_quest[$id]}
