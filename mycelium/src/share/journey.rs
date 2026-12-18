@@ -8,8 +8,40 @@
 //! took out stays out, and the entries are ordered newest first again,
 //! the other end's new ones above this end's on the same day. An end
 //! that may only add, as a worker is, takes none of this end's out.
+//!
+//! The harness now keeps a quest's journey as a file for each day and
+//! machine, `attachments/journey/YYYY-MM-DD-from-MACHINE.md` in its
+//! record, which only the sessions on that machine add to
+//! ([`day_kept_by`]). Its entries open as a journey's do, the day
+//! followed by a time, `- **YYYY-MM-DD HH:MM +HH:MM**:`, and two copies
+//! of one are joined as the union of their entries ([`day_joined`]).
 
 use std::collections::HashSet;
+
+/// The machine whose sessions keep the journal of one day at `path` of
+/// a quest's record: one under `attachments/journey/` named exactly a
+/// date as `YYYY-MM-DD`, `-from-`, the machine's name whole and `.md`.
+/// None in a folder under the journey's is one, and none for a machine
+/// whose name would name a folder.
+#[must_use]
+pub fn day_kept_by(path: &str) -> Option<&str> {
+    let name = path.strip_prefix("attachments/journey/")?;
+    let (day, machine) = name.strip_suffix(".md")?.split_once("-from-")?;
+    let dated = day.len() == 10
+        && day.bytes().enumerate().all(|(at, byte)| match at {
+            4 | 7 => byte == b'-',
+            _ => byte.is_ascii_digit(),
+        });
+    (dated && !machine.is_empty() && !machine.contains('/')).then_some(machine)
+}
+
+/// Whether file `key` of a quest is the journal a session on `worker`
+/// keeps of one day ([`day_kept_by`]), under its record. No name that
+/// only begins or ends as that does is one.
+#[must_use]
+pub fn own_day(key: &str, worker: &str) -> bool {
+    key.strip_prefix("record/").and_then(day_kept_by) == Some(worker)
+}
 
 /// The journey both ends' changes make, from `ours` and `theirs` and the
 /// last version both had, `base`; with no `base`, the union of the two.
@@ -32,6 +64,31 @@ pub fn added(base: Option<&str>, ours: &str, theirs: &str) -> Option<String> {
     let whole = |text: &str| text.is_empty() || text.ends_with('\n');
     (split(ours).0 == split(theirs).0 && whole(ours) && whole(theirs))
         .then(|| joined(base, ours, theirs, true))
+}
+
+/// The journal of one day that the entries of `ours` and `theirs` make:
+/// each entry either holds, once, newest first by the time it opens
+/// with, the other end's above this end's where two open alike. Nothing
+/// is taken out, as nothing says which copy is the later.
+///
+/// None where the two can't be joined with nothing lost, as [`added`]
+/// says: text above the first entry that only one holds, or a copy that
+/// ends short of a line's end.
+#[must_use]
+pub fn day_joined(ours: &str, theirs: &str) -> Option<String> {
+    let (heading, held) = split_by(ours, is_timed);
+    let (their_heading, sent) = split_by(theirs, is_timed);
+    let whole = |text: &str| text.is_empty() || text.ends_with('\n');
+    if heading != their_heading || !whole(ours) || !whole(theirs) {
+        return None;
+    }
+    let known: HashSet<&str> = held.iter().copied().collect();
+    let added = sent.into_iter().filter(|entry| !known.contains(entry));
+    let mut entries: Vec<&str> = added.chain(held.iter().copied()).collect();
+    entries.sort_by(|one, other| time(other).cmp(time(one)));
+    let mut text = heading.to_owned();
+    text.extend(entries);
+    Some(text)
 }
 
 /// `ours` and `theirs` joined against `base`, as [`merged`] says, the
@@ -72,8 +129,14 @@ fn joined(base: Option<&str>, ours: &str, theirs: &str, only_adds: bool) -> Stri
 /// The heading, everything before the first entry, and each entry with
 /// the lines that follow it.
 fn split(text: &str) -> (&str, Vec<&str>) {
+    split_by(text, is_entry)
+}
+
+/// `text` split as [`split`] says, an entry being what begins at a line
+/// that `opens` one.
+fn split_by(text: &str, opens: fn(&str) -> bool) -> (&str, Vec<&str>) {
     let starts: Vec<usize> = line_starts(text)
-        .filter(|&start| is_entry(&text[start..]))
+        .filter(|&start| opens(&text[start..]))
         .collect();
     let Some(&first) = starts.first() else {
         return (text, Vec::new());
@@ -98,6 +161,22 @@ fn is_entry(line: &str) -> bool {
 /// The day an entry is dated, which sorts as text.
 fn day(entry: &str) -> &str {
     entry.get(4..14).unwrap_or_default()
+}
+
+/// Whether a line opens an entry of a day's journal: as a journey's
+/// does, or with more on its line between the day and the `**:`, as a
+/// time is.
+fn is_timed(line: &str) -> bool {
+    let rest = line.lines().next().and_then(|line| line.get(14..));
+    let timed = |rest: &str| rest.starts_with(' ') && rest.contains("**:");
+    line.starts_with("- **") && rest.is_some_and(|rest| rest.starts_with("**:") || timed(rest))
+}
+
+/// The day and time an entry of a day's journal opens with, which sort
+/// as text in the journal of one machine.
+fn time(entry: &str) -> &str {
+    let opened = entry.get(4..).and_then(|rest| rest.split_once("**:"));
+    opened.map_or("", |(time, _)| time)
 }
 
 #[cfg(test)]
