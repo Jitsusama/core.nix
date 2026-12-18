@@ -2,7 +2,9 @@
 //! sessions it holds, titled and named by the quests it serves. The
 //! teams are made again at each word a session says to them, and no
 //! such word moves a quest, so the quests are kept by address as
-//! they were last read, until their own watch is told of a change.
+//! they were last read, until their own watch is told of a change:
+//! of each, only what the teams read of it ([`team::READ_OF_A_QUEST`]),
+//! as a quest whole and parsed is many times that.
 
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -23,7 +25,7 @@ use crate::store::Store;
 #[derive(Default)]
 pub(super) struct Quests(Mutex<Option<(u64, Named)>>);
 
-/// Quests' records by the address each says.
+/// What the teams read of each quest, by the address the quest says.
 type Named = Arc<BTreeMap<String, Value>>;
 
 impl<S: Store> Shared<S> {
@@ -47,8 +49,8 @@ impl<S: Store> Shared<S> {
 
     /// The quests the node serves, by address: the ones last read
     /// while the quests' watch has been told of nothing since, and
-    /// else read now, every one parsed once. None is kept where it
-    /// serves no quests.
+    /// else read now, every one parsed once and kept as the few
+    /// fields the teams read. None is kept where it serves no quests.
     pub(super) fn quests_named(&self) -> Named {
         let told = self.served.told("quest").map(|told| *told.borrow());
         let mut kept = self.quests.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -62,7 +64,10 @@ impl<S: Store> Shared<S> {
         let named = |quest: &daemon::Record| {
             let quest = quest.value();
             let address = quest.get("address")?.as_str()?.to_owned();
-            Some((address, quest))
+            let read = team::READ_OF_A_QUEST
+                .iter()
+                .filter_map(|field| Some(((*field).to_owned(), quest.get(*field)?.clone())));
+            Some((address, Value::Object(read.collect())))
         };
         let quests = self.served.records("quest").unwrap_or_default();
         let quests: Named = Arc::new(quests.values().filter_map(named).collect());

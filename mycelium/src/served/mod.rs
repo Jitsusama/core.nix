@@ -516,11 +516,11 @@ impl Served {
 
     /// Every record of `kind` it holds now, by key, or none for a kind it
     /// doesn't serve: all of them, as the node's own judgements read them,
-    /// each as its bytes, which its asker parses to read a field.
+    /// each the very bytes kept, which its asker parses to read a field.
     #[must_use]
     pub fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
         self.sources.get(kind)?;
-        let held = self.lock().get(kind).map(Kept::handed);
+        let held = self.lock().get(kind).map(|kept| kept.records.clone());
         Some(held.unwrap_or_default())
     }
 
@@ -552,7 +552,7 @@ impl Served {
     #[must_use]
     pub fn shown(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
         let records = self.records(kind)?;
-        let acts = self.lock().get(kind).map(Kept::acts);
+        let acts = self.lock().get(kind).map(|kept| kept.acts.clone());
         Some(self.unless_done(kind, records, &acts.unwrap_or_default()))
     }
 
