@@ -3,7 +3,7 @@
 //!
 //! A person stops their agents by a word, and each session reads the
 //! records of those stops from a folder on its own machine
-//! ([`crate::stop_kept`]). A room's folder is its node's account's to
+//! ([`crate::stop_kept`]). A machine's folder is its node's account's to
 //! write and no session's, and the machine the person works at had no
 //! road into it. So that machine asks over its link
 //! ([`super::Frame::Stops`]), and this end hands the ask to its own
@@ -19,13 +19,12 @@ use crate::wire::Response;
 
 impl<S: Store> End<S> {
     /// Refuses the stop's record an end weighed as a worker asked
-    /// kept or dropped as `ask`, a room beside this one among them,
-    /// as all else such an end asks is refused, and says so in this
-    /// end's log: the node is asked nothing, so no other log holds
-    /// that a room tried to keep or drop a stop here. The id is said
-    /// only where it is one a file is named by. It is answered as
-    /// every asker this machine doesn't take for its maker is
-    /// ([`Ended::NotItsMaker`]).
+    /// kept or dropped as `ask`, a machine beside this one among them, as
+    /// all else such an end asks is refused, and says so in this end's log:
+    /// the node is asked nothing, so no other log holds that a machine
+    /// tried to keep or drop a stop here. The id is said only where it is
+    /// one a file is named by. It is answered as every asker this machine
+    /// doesn't take for its maker is ([`Ended::NotItsMaker`]).
     pub(super) fn stop_refused(&self, ask: u64, act: &Act) -> Refused {
         let why = self.does_nothing("keeps and drops no stop's record for");
         let (here, other) = (&self.here, &self.other);
@@ -53,16 +52,15 @@ impl<S: Store> End<S> {
     /// this machine's node, and answers how that ended. It is handed
     /// on only where the link's key proved the other end and this
     /// machine's record names that machine as the one that made it
-    /// ([`Self::vouches_for_its_maker`]): a room beside this one, a
-    /// key proved or not, keeps no stop here and drops none, nor does
-    /// an end that only says which machine it is, nor one whose key a
-    /// way passed on to this machine pinned, whatever name it is
-    /// under. What it gives: a stop holds a room's sessions and a
-    /// drop frees them, and only the machine the person works at,
-    /// proved, has either done. The node judges again who hands it
-    /// the word. Each refusal is said in this end's own words, names
-    /// nothing the asker chose but its machine, and is answered as
-    /// [`Ended::NotItsMaker`].
+    /// ([`Self::vouches_for_its_maker`]): a machine beside this one, a key
+    /// proved or not, keeps no stop here and drops none, nor does an end
+    /// that only says which machine it is, nor one whose key a way passed
+    /// on to this machine pinned, whatever name it is under. What it gives:
+    /// a stop holds a machine's sessions and a drop frees them, and only
+    /// the machine the person works at, proved, has either done. The node
+    /// judges again who hands it the word. Each refusal is said in this
+    /// end's own words, names nothing the asker chose but its machine, and
+    /// is answered as [`Ended::NotItsMaker`].
     pub(super) fn stops(&self, ask: u64, act: Act) {
         let word = word(&act);
         let (here, other) = (&self.here, &self.other);

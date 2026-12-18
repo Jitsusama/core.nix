@@ -17,7 +17,7 @@ export type HeldBy = "person" | "cell" | undefined;
  * Who holds a session held by `held` once it takes `one`. The person's
  * pause stands until their own resume, stop or talk; a cell's hold
  * adds nothing to theirs, and stands until a resume or anyone's words.
- * A carry an orchestrator ordered changes nothing. It reads no times,
+ * A carry a session asked of itself changes nothing. It reads no times,
  * so a steer pausing would drop as stale counts here.
  */
 export function heldAfter(

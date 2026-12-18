@@ -339,8 +339,8 @@ async fn an_ask_that_says_no_cell_made_it_of_an_end_too_old_for_it_is_told_why_a
 }
 
 // A run says an agent asks it wherever its node couldn't tell who
-// did, and the person's own run is sent to a room as an agent's
-// with who asked beside it, so neither says a cell made it.
+// did, and the person's own run is sent to a machine as an agent's with who
+// asked beside it, so neither says a cell made it.
 #[tokio::test]
 async fn a_run_of_an_end_too_old_for_it_is_told_why_alone_whoever_it_says_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");

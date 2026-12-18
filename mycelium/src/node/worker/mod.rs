@@ -207,10 +207,8 @@ impl Holdings {
     }
 }
 
-/// Serves one client of the worker socket: a presence and what it sends,
-/// or a watch, as its first line asks. A client of any account but the
-/// one it `answers`, or one the kernel won't name a process for, is
-/// refused.
+/// Serves one client of the worker socket, as the kernel names it
+/// ([`serve_named`]).
 pub(super) async fn serve<S: Store>(
     stream: UnixStream,
     shared: Shared<S>,
@@ -218,24 +216,60 @@ pub(super) async fn serve<S: Store>(
     holdings: Holdings,
 ) {
     let its = stream.peer_cred().ok().map(|its| (its.uid(), its.pid()));
+    serve_named(stream, shared, answers, holdings, its).await;
+}
+
+/// Serves one client of the worker socket, which the kernel names
+/// `its`, by its account and its process. A client of an account the
+/// machine's declaration names for programs is served that account's
+/// two asks ([`socket::Program`]), and one of the account the socket
+/// `answers` as a session's process is ([`serve_session`]). One of
+/// any other account, or one the kernel won't name a process for, is
+/// refused.
+async fn serve_named<S: Store>(
+    stream: UnixStream,
+    shared: Shared<S>,
+    answers: socket::Answers,
+    holdings: Holdings,
+    its: Option<(u32, Option<i32>)>,
+) {
     let (reading, mut writing) = stream.into_split();
-    let pid = match socket::client(answers.uid, its) {
-        Ok(pid) => pid,
+    let lines = BufReader::new(reading).lines();
+    if let Some(program) = socket::Program::of(&shared, answers.uid, its) {
+        return program.keep(&shared, lines, writing).await;
+    }
+    match socket::client(answers.uid, its) {
+        Ok(pid) => serve_session(shared, answers, holdings, pid, (lines, writing)).await,
+        // A client that hung up already hears nothing either way.
         Err(why) => {
-            // A client that hung up already hears nothing either way.
             let _ = write(&mut writing, &Reply::Err(why.to_owned())).await;
-            return;
         }
-    };
+    }
+}
+
+/// Serves the process `pid` of the account the socket answers: a
+/// presence and what it sends, or a watch, as its first line asks.
+/// One that asks as a program is refused, since no session says as
+/// one ([`socket::no_session_as_a_program`]).
+async fn serve_session<S: Store>(
+    shared: Shared<S>,
+    answers: socket::Answers,
+    holdings: Holdings,
+    pid: i32,
+    (mut lines, mut writing): (tokio::io::Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+) {
     // When it started, read before it says anything, so a process that
     // later takes its number isn't read as it ([`reads`]).
     let client = (pid, super::start_taken(pid, &shared.processes, "worker"));
-    let mut lines = BufReader::new(reading).lines();
     let Some(line) = shared.at_start.next(&mut lines, &before_read::WORKER).await else {
         return;
     };
     if let Some(read) = reads::First::of(&line) {
         return reads::keep(read, &shared, client, lines, writing).await;
+    }
+    if let Some(why) = socket::no_session_as_a_program(&line, &shared.machine) {
+        let _ = write(&mut writing, &Reply::Err(why)).await;
+        return;
     }
     match asks::opening(line) {
         Ok(Asked::Presence { presence }) => {

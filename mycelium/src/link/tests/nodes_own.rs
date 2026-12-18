@@ -46,8 +46,8 @@ enum LetIn {
 }
 
 /// A link of skiff's with `machine`, a worker, over a connection as
-/// `shaped` makes it, let in as `by` says, the room having said its
-/// hello and that it has nothing: skiff's store and the room's two
+/// `shaped` makes it, let in as `by` says, the machine having said its
+/// hello and that it has nothing: skiff's store and the machine's two
 /// halves of the link.
 async fn skiff_hearing_a_worker(
     machine: &'static str,
@@ -123,9 +123,10 @@ fn booked_by_a_make(connection: Connection) -> Connection {
 }
 
 /// What skiff keeps of a finding sand-box-1's node signs with its
-/// name, the room reached over a connection as `shaped` makes it and
-/// let in as `by` says: who it is from and which worker said it. A room is named with dashes and its node
-/// says its name with each an underscore, as the 97 were signed.
+/// name, the machine reached over a connection as `shaped` makes it and let
+/// in as `by` says: who it is from and which worker said it. A machine is
+/// named with dashes and its node says its name with each an underscore, as
+/// the 97 were signed.
 async fn kept_of_its_node(shaped: Shaped, by: LetIn) -> Option<(String, String)> {
     let (skiff, _reading, mut writing) = skiff_hearing_a_worker("sand-box-1", shaped, by).await;
     let (nodes, after) = (recent(0, "MYCELIUM", 1), recent(0, "SAK9FZ", 2));
@@ -148,15 +149,15 @@ async fn kept_of_its_node(shaped: Shaped, by: LetIn) -> Option<(String, String)>
     ))
 }
 
-/// What is kept of a room's node's line taken as it comes: under
-/// the node's name, labelled the worker's as any line of its is.
+/// What is kept of a machine's node's line taken as it comes: under the
+/// node's name, labelled the worker's as any line of its is.
 fn as_its_nodes() -> (String, String) {
     ("mycelium@sand_box_1".to_owned(), "sand-box-1".to_owned())
 }
 
-// The machine that made a room reaches it by a provider's program,
-// over a way its make booked under the room's name: how home
-// reaches every room.
+// The machine that made an agents' machine reaches it by a provider's
+// program, over a way its make booked under that machine's name: how home
+// reaches every machine it made.
 #[tokio::test]
 async fn a_machine_its_makers_program_reached_has_its_node_heard_under_its_name() {
     assert_eq!(
@@ -176,8 +177,8 @@ async fn a_worker_a_key_pinned_to_its_name_let_in_has_its_node_heard_under_its_n
 }
 
 // A key pinned from a way passed on is the word of whichever machine
-// passed the way on, so a room beside could pin its own key to a
-// name and be heard as that machine's node.
+// passed the way on, so a machine beside could pin its own key to a name
+// and be heard as that machine's node.
 #[tokio::test]
 async fn a_worker_let_in_by_a_key_pinned_from_a_way_passed_on_speaks_as_no_node() {
     assert_eq!(

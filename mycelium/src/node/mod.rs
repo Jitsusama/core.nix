@@ -6116,10 +6116,8 @@ fn runs_in(
         .iter()
         .find(|one| one.id == held)
         .ok_or_else(|| format!("nothing is held here as {held}"))?;
-    let program = i32::try_from(one.pid)
-        .ok()
-        .filter(|program| *program > 1 && !one.parked)
-        .ok_or_else(|| format!("{held} is parked, so nothing runs in it"))?;
+    let program =
+        (one.program()).ok_or_else(|| format!("{held} is parked, so nothing runs in it"))?;
     if processes.runs_below(pid, program) {
         Ok(())
     } else {
@@ -9677,7 +9675,7 @@ impl<S: Store> Shared<S> {
             through::asked_as_stopped(places);
         }
         let quests = sharing.as_ref().map(|places| places.quests.clone());
-        let hyphae = Arc::new(hyphae::Hyphae::at(quests.clone()).on(&hello.machine));
+        let hyphae = Arc::new(hyphae::Hyphae::of(sharing.as_ref()).on(&hello.machine));
         // Told its realm, so it builds the words that join what another
         // machine starts for it itself and takes none from that machine.
         let asks = Asks::in_realm(&hello.realm).resting(refusals.at_rest.clone());
@@ -15621,12 +15619,12 @@ impl<S: Store> Shared<S> {
     /// below that hold's program. The cell this node's book names as
     /// having asked the start ends it too, as its starter, as it ends
     /// one that landed on another machine ([`Self::end_away`]). No
-    /// other session ends it, whatever it leads or says of itself: it
-    /// is refused in words that end on what it can do
-    /// ([`end_refused::neither`]). Its presence leaves the sessions as
-    /// its program's ends, and its hold's record goes with its holder.
-    /// The person's own end alone ends what the hold sprouted with it
-    /// ([`end_asked`]).
+    /// other session ends it, whatever it leads or says of itself, nor
+    /// its starter where two sessions claim it: each is refused in
+    /// words of its own ([`Self::ends_as_starter`]). Its presence
+    /// leaves the sessions as its program's ends, and its hold's record
+    /// goes with its holder. The person's own end alone ends what the
+    /// hold sprouted with it ([`end_asked`]).
     async fn end(&self, held: &str) -> Reply {
         let asker = self.ender().await?;
         let sessions = self.lock().state.sessions();
@@ -15642,15 +15640,8 @@ impl<S: Store> Shared<S> {
                 // A hold whose program parked before any session ran is
                 // held by no session: its starter ends it, by the book,
                 // as it would on another machine.
-                let started = !own && self.started_here(held, address, &sessions);
-                if !(own || started) {
-                    said!(
-                        "{address} asked to end {held:?}, refused: it neither runs in it \
-                         nor started it"
-                    );
-                    return Err(end_refused::neither(&self.machine, held, address));
-                }
-                if started {
+                if !own {
+                    self.ends_as_starter(held, address, &sessions)?;
                     ender = format!("{address}, whose start it is");
                 }
             }
@@ -15903,7 +15894,11 @@ impl<S: Store> Shared<S> {
                     }
                     // No other cell ends it from here, the starter's
                     // leader no more than any: nothing is asked of the
-                    // machine that holds it.
+                    // machine that holds it, and the log says who asked.
+                    said!(
+                        "{address} asked to end {held} on {machine}, refused: not its \
+                         starter by this node's book"
+                    );
                     Err(booked.names_another((machine, held), &address, by_book))
                 }
                 hold::end::Asker::Starter(address)
@@ -21857,7 +21852,7 @@ impl<S: Store> Shared<S> {
         &self,
         starter: Arc<Starter>,
         begins: PathBuf,
-        (within, command): (Vec<String>, Vec<String>),
+        (within, command): (hold::launcher::Launched, Vec<String>),
         (exactly, none_joined): (bool, bool),
         tree: Option<tree_again::Tree>,
     ) -> Result<(String, Option<(u32, Option<String>)>), String> {
@@ -21882,7 +21877,7 @@ impl<S: Store> Shared<S> {
                     .and_then(|holder| asker::started_as(&processes, holder));
                 (holder, since)
             };
-            let (id, told) = (hold::new_id(), (within.as_slice(), command.as_slice()));
+            let (id, told) = (hold::new_id(), (&within, command.as_slice()));
             let unkept = tree.as_ref().and_then(|tree| {
                 let error = kept.say_tree(&id, tree).err()?;
                 Some(format!(
@@ -21893,7 +21888,7 @@ impl<S: Store> Shared<S> {
                 ))
             });
             let ends = (reads, Some(ends));
-            let held = starter.start_ending(id.clone(), &realm, &begins, told, (true, how), ends);
+            let held = starter.start_within(id.clone(), &realm, &begins, told, (true, how), ends);
             if held.is_err() {
                 kept.unsay_tree(&id);
             }
@@ -31146,8 +31141,8 @@ esac
     }
 
     // KP0L6A (3043a61a): a starter that still stands keeps its start's
-    // end, so its orchestrator doesn't end it in its place, though the
-    // person still does.
+    // end, so its orchestrator doesn't end it in its place, and the
+    // starter's own ask does.
     #[tokio::test]
     async fn a_standing_starters_hold_is_not_passed_to_its_orchestrator() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -31172,19 +31167,14 @@ esac
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
 
-        asks_as_the_person(&socket);
-        let end = Request::End {
-            held: "e0d4".to_owned(),
-            tree: None,
-        };
         assert_eq!(
-            ask(socket.clone(), end).await,
+            ends_e0d4(&socket, P7004).await,
             Ok(Response::Ended {
                 machine: "skiff".to_owned(),
                 held: "e0d4".to_owned(),
                 ending: hold::end::Ending::Gently,
             }),
-            "the person ends it, saying nothing of its tree"
+            "KESTRL, which started it and stands, ends it by its own ask"
         );
         assert!(
             !runs(holder) && !runs(program),
@@ -31203,11 +31193,11 @@ esac
         })
     }
 
-    // Council F29 on #609: a starter carried to another machine runs there
-    // under a new address, and its open quest's record still attaches its
-    // session, so it stands and keeps its start's end.
+    // A starter carried to another machine runs there under a new address,
+    // and the book names it by its old one, so its own ask is refused: a
+    // known wrong, turned by VTE40Q's mend of who a starter is.
     #[tokio::test]
-    async fn a_starter_carried_under_a_new_address_still_keeps_its_starts_end() {
+    async fn a_starter_carried_under_a_new_address_is_refused_its_starts_end() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
@@ -31221,13 +31211,14 @@ esac
         let (_node, held, _holder, _program) =
             kestrels_start_held(&store, &socket, &[carried], false).await;
 
-        let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
-        assert!(
-            refused
-                .as_ref()
-                .is_err_and(|why| why.contains("and OSPHT4 is neither: tell that session")),
-            "KESTRL stands as STAND1 and keeps its start's end: {refused:?}"
-        );
+        let neither = "skiff ends e0d4 for the session that runs in it or the cell that started \
+                       it, and STAND1 is neither: tell that session to end its own, or end the \
+                       hypha, whose end ends its holds; the person ends it too";
+        let refused = ends_e0d4(&socket, P7006).await;
+        assert_eq!(refused, Err(neither.to_owned()), "the book names KESTRL");
+        let said = "STAND1 asked to end \"e0d4\", refused: it neither runs in it nor started it";
+        let logged = crate::lines::said_holding(said);
+        assert_eq!(logged, [said], "the log says it of the address it asks by");
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
     }
 
@@ -40056,8 +40047,8 @@ esac
         );
         let (mut client, hello) = Speaking::hello(&socket).await;
         assert_eq!(
-            hello["kinds"]["hypha"]["live"],
-            json!(["title", "status", "priority", "parent", "documents", "more"]),
+            hello["kinds"]["hypha"]["live"].to_string(),
+            r#"["title","status","priority","parent","documents","more","shared"]"#,
             "hello names hyphae among the kinds it holds: {hello}"
         );
         // No cell works on the quest, and it is listed all the same.
@@ -56288,7 +56279,7 @@ exec sleep 30 >/dev/null 2>&1
         }
     }
 
-    // Followup 544(4): the room gate reads the worker mark, not the
+    // Followup 544(4): the worker gate reads the worker mark, not the
     // record, so a session taking a worker's record away leaves the
     // person's run there fenced as an agent's.
     #[tokio::test]

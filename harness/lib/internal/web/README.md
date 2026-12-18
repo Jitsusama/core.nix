@@ -15,7 +15,9 @@ profile of theirs.
 - **`home.ts`**: the road a read takes to the person's own machine:
   the machine that made this one, as its node lists it, asked through
   `mycelium`; none for a machine no machine made, or a strict
-  session.
+  session. What that machine writes for this one takes the same
+  road (`lib/core/review/posting/home/`), with what the act is fed,
+  text or bytes, written to its standard input.
 - **`page-at-home.ts`**: what the program a home machine's act runs
   (`scripts/pi-page-at-home.ts`) is asked, held to the hosts its row
   lists, and whether the page it read ended on a sign-in.

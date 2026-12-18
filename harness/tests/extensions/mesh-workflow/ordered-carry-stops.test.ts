@@ -117,7 +117,7 @@ describe("the waits an ordered carry's close stops", () => {
 		expect(one.noted).toEqual([]);
 		expect(one.did).toEqual([
 			"carry to skiff",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 });
@@ -378,7 +378,7 @@ describe("an ordered carry a step of fails", () => {
 		one.ordering.turnEnded();
 
 		expect(told).toContain(
-			"Carried to skiff, as WCJQSG ordered for its camera work needs the Mac, but it couldn't close here: the engine is gone. Each run here is stopped, so the two never both work.",
+			"Carried to skiff, as it asked itself for its camera work needs the Mac, but it couldn't close here: the engine is gone. Each run here is stopped, so the two never both work.",
 		);
 		expect(one.did.at(-1)).toBe("abort");
 		expect(told.at(-1), "a turn's end says why too").toBe(
@@ -477,14 +477,14 @@ describe("an ordered carry a step of fails", () => {
 		]);
 		expect(one.did).toEqual([
 			"note",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 });
 
 describe("an ordered carry's close", () => {
 	const UNCLOSED =
-		"Carried to skiff, as WCJQSG ordered for its camera work needs the Mac, but it couldn't close here:";
+		"Carried to skiff, as it asked itself for its camera work needs the Mac, but it couldn't close here:";
 	const STOPPED =
 		"This run is stopped: the session was carried to skiff and runs there.";
 
@@ -688,7 +688,7 @@ describe("an ordered carry's close", () => {
 		land?.();
 
 		const after =
-			"Carried to skiff, as WCJQSG ordered for its camera work needs the Mac, and it closed here after all.";
+			"Carried to skiff, as it asked itself for its camera work needs the Mac, and it closed here after all.";
 		expect(
 			told.filter((line) => line === after),
 			"once",
@@ -710,7 +710,7 @@ describe("an ordered carry's close", () => {
 		await one.ordering.order(ORDER);
 
 		const after =
-			"Carried to skiff, as WCJQSG ordered for its camera work needs the Mac, and it closed here after all.";
+			"Carried to skiff, as it asked itself for its camera work needs the Mac, and it closed here after all.";
 		expect(told.filter((line) => line.startsWith(UNCLOSED))).toEqual([
 			`${UNCLOSED} the engine stalled. Each run here is stopped, so the two never both work.`,
 		]);

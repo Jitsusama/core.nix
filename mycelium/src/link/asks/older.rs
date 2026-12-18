@@ -168,14 +168,13 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
 /// orchestrator, naming the machine. Any other is answered `why`
 /// alone, as it was. Four of those this machine's node reads whole,
 /// or by its last words, to tell a build from before the ask from
-/// an ask unanswered: how a session stands, a room's starts, a stop
-/// kept and a quest by no view's name. The rest this machine's node
-/// or the person asks, or may: a node's own goes into its log, and
-/// the person has no orchestrator to tell, so the ending would tell
-/// neither what to do ([`a_cells`]). A `why` that ends on who is
-/// told already, as that of a start nobody attends does
-/// ([`too_old_for`]), is answered alone too, a cell's as any
-/// other's, so nobody is told whom to tell twice.
+/// an ask unanswered: how a session stands, a machine's starts, a stop kept
+/// and a quest by no view's name. The rest this machine's node or the
+/// person asks, or may: a node's own goes into its log, and the person has
+/// no orchestrator to tell, so the ending would tell neither what to do
+/// ([`a_cells`]). A `why` that ends on who is told already, as that of a
+/// start nobody attends does ([`too_old_for`]), is answered alone too, a
+/// cell's as any other's, so nobody is told whom to tell twice.
 pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String {
     if !a_cells(asked) || why.ends_with(crate::acts::TELLS) {
         return why.to_owned();
@@ -200,7 +199,7 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
 /// entries naming no asker, a quest's view, whose `by` is words for a
 /// log, and a run, whatever it says: its node says an agent asks it
 /// wherever it couldn't tell who did, and sends the person's own to
-/// a room as an agent's.
+/// a machine as an agent's.
 fn a_cells(asked: &Asked) -> bool {
     match asked {
         Asked::Start(start) | Asked::Reopen(start) => start

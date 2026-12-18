@@ -197,7 +197,7 @@ use ways::crossing::ways_of;
 
 /// How often this end says again that the sessions it carried here still
 /// stand, so a copy nothing keeps saying so can be judged gone, and says
-/// again what its machine is, whose room changes by the minute.
+/// again what its machine is, whose machine changes by the minute.
 pub(crate) const KEEP_EVERY: Duration = Duration::from_secs(60);
 
 /// How long a link waits on an end that says its machine each minute
@@ -230,7 +230,7 @@ pub enum Ending {
 enum Reached {
     /// Nothing: it is what it declares.
     AsItDeclares,
-    /// A worker ([`Connection::worker`]), as a maker reaches a room.
+    /// A worker ([`Connection::worker`]), as a maker reaches a machine.
     AsAWorker,
     /// The machine that keeps copies ([`Connection::keeps_copies`]):
     /// a worker by its way in too, and shared with as the link was
@@ -335,15 +335,15 @@ fn keeps_copies_said(machine: &str, address: Option<&str>, held: &dial::Held) ->
 }
 
 /// Whom an end carries quests with, by what each machine declares of
-/// itself, whichever end dialled. A machine that is a worker, as a room
-/// is, carries them only with an end that has declared itself none, as
-/// the machine it works for does: rooms link with one another, and each
-/// served the others every quest it held, so a quest given to one room
-/// spread to them all. A machine that is no worker carries them with
-/// every end, each given only what is shared with it: an end that
-/// declares itself a worker, or has yet to declare anything, is served
-/// as a worker is ([`Exchange::for_worker`]), so a room that dials its
-/// home takes no more through it than the home gave it.
+/// itself, whichever end dialled. A machine that is a worker, as an agents'
+/// machine is, carries them only with an end that has declared itself none,
+/// as the machine it works for does: agents' machines link with one
+/// another, and each served the others every quest it held, so a quest
+/// given to one machine spread to them all. A machine that is no worker
+/// carries them with every end, each given only what is shared with it: an
+/// end that declares itself a worker, or has yet to declare anything, is
+/// served as a worker is ([`Exchange::for_worker`]), so a machine that
+/// dials its home takes no more through it than the home gave it.
 ///
 /// The other end's word for what it is decides nothing else, since a
 /// worker is one by its way in alone. Here it is bounded: a link is let
@@ -360,10 +360,10 @@ fn keeps_copies_said(machine: &str, address: Option<&str>, held: &dial::Held) ->
 ///
 /// The way in that made a machine decides at both its ends, whatever
 /// either declares or comes to. An end that reached the other as a
-/// worker ([`Connection::worker`]), as a maker reaches a room, serves
-/// it what it was given from the link's opening, as that way in served
-/// it before this rule: a new room's node is often slow to answer as
-/// its first link opens, and a machine that makes rooms may itself
+/// worker ([`Connection::worker`]), as a maker reaches a machine, serves it
+/// what it was given from the link's opening, as that way in served it
+/// before this rule: a new machine's node is often slow to answer as its
+/// first link opens, and a machine that makes agents' machines may itself
 /// declare a cost. And the end that said in its hello that it releases
 /// this machine is taken for the one that made it, so a worker's end
 /// shares with it as with its home, though that end declares itself a
@@ -546,7 +546,7 @@ impl Homed {
     /// through a short silence of its node's and goes after it, or at
     /// once where its node answered that it declares `nothing`. A worker
     /// stays one through either, and one held by its reach stays held,
-    /// as this end's own machine does ([`Self::said`]): a room whose
+    /// as this end's own machine does ([`Self::said`]): a machine whose
     /// declaration reads as nothing for one keep would otherwise be
     /// shared with as the person's own.
     fn heard(
@@ -587,9 +587,9 @@ impl Homed {
             _ if matches!(self.reached, Reached::AsAWorker) => Some(Carrying::AsMade),
             (Here::Lasting, There::Worker | There::Unsaid) => Some(Carrying::AsWorker),
             (Here::Lasting, There::Held) => Some(Carrying::AsHeld),
-            // Two workers, neither of which made the other, as two rooms
-            // of one home are: a carry from one to the other hands over
-            // between them, and nothing else of any quest crosses.
+            // Two workers, neither of which made the other, as two agents'
+            // machines of one home are: a carry from one to the other hands
+            // over between them, and nothing else of any quest crosses.
             (Here::Worker, There::Worker) => Some(Carrying::ForCarries),
             (Here::Lasting, There::Unheard | There::Awaited)
             | (Here::Asking | Here::Unsaid | Here::Held | Here::Worker, _) => None,
@@ -641,12 +641,11 @@ impl Homed {
     /// ([`End::passing`]). A machine that declares itself a worker
     /// passes none on to an end that takes its words as a worker's: the
     /// end that made it, its home whatever that declares, or one that
-    /// declares itself a worker too, as a sibling room does. Such an
-    /// end takes from it only what a session of its own said. To an end
-    /// that didn't make it and declares no worker it passes each on, as
-    /// a lasting machine does to every end. While this end's node has
-    /// yet to say what its machine declares, or the other end has, each
-    /// waits.
+    /// declares itself a worker too, as a sibling machine does. Such an end
+    /// takes from it only what a session of its own said. To an end that
+    /// didn't make it and declares no worker it passes each on, as a
+    /// lasting machine does to every end. While this end's node has yet to
+    /// say what its machine declares, or the other end has, each waits.
     const fn passing(&self) -> Passing {
         let there = match (self.made, self.there) {
             (true, _) | (false, There::Worker) => Passing::NoneOn,
@@ -694,25 +693,25 @@ impl Homed {
     /// quest with it ([`Self::now`]), so a session's own words of a
     /// quest go whole where the quest's own files would and nowhere
     /// else. That is a lasting machine's end with one that says it
-    /// is no worker or declares nothing, a room's with one that says
-    /// it is no worker, and a room's with the machine that made it.
-    /// One that has yet to say what it is may be a room, as may one
-    /// whose node is slow to answer, and one that declares itself a
-    /// worker is one, whichever end dialled and whatever its hello
-    /// says of who made whom: each is told as a room is, the first
-    /// two until their word comes. Nor does one read all that
-    /// declares nothing only because it `hears` no facts, and so
-    /// can say none: its hello's word is no node's answer, and this
-    /// end withholds each quest above from it for good.
+    /// is no worker or declares nothing, a machine's with one that says it
+    /// is no worker, and a machine's with the machine that made it. One
+    /// that has yet to say what it is may be an agents' machine, as may one
+    /// whose node is slow to answer, and one that declares itself a worker
+    /// is one, whichever end dialled and whatever its hello says of who
+    /// made whom: each is told as an agents' machine is, the first two
+    /// until their word comes. Nor does one read all that declares nothing
+    /// only because it `hears` no facts, and so can say none: its hello's
+    /// word is no node's answer, and this end withholds each quest above
+    /// from it for good.
     ///
     /// Nothing proves what an end says of itself over such a link,
     /// and three words are taken as said, as the share takes them.
-    /// A room whose record names no machine that made it takes the
-    /// other end's hello at its word there; an end that says falsely
-    /// it is no worker is taken at its word too; and so is one whose
-    /// node says it declares nothing, to a lasting machine, which
-    /// shares with it as with the person's own but for each quest
-    /// shared only for those under it. Each reads all.
+    /// A machine whose record names no machine that made it takes the other
+    /// end's hello at its word there; an end that says falsely it is no
+    /// worker is taken at its word too; and so is one whose node says it
+    /// declares nothing, to a lasting machine, which shares with it as with
+    /// the person's own but for each quest shared only for those under it.
+    /// Each reads all.
     const fn reads_all(&self, hears: bool) -> bool {
         matches!(self.now(), Some(Carrying::AsMade))
             && (hears || !matches!(self.there, There::Nothing))
@@ -723,13 +722,12 @@ impl Homed {
     /// machine, or this machine is no worker by what it declares, or
     /// the other has said it is none. A machine that declares itself a
     /// worker drops the word from another that does
-    /// ([`End::refused_of_worker`]), and the names of a room's talks
-    /// are no sibling's to hear. So where either has yet to say what
-    /// it is the telling waits for that word, rather than go on a
-    /// guess. One that `hears` no facts never says what it is, and
-    /// stands as declaring nothing from its hello on
-    /// ([`There::opening`]), which is no word of its own: it is told
-    /// only by the first two.
+    /// ([`End::refused_of_worker`]), and the names of a machine's talks are
+    /// no sibling's to hear. So where either has yet to say what it is the
+    /// telling waits for that word, rather than go on a guess. One that
+    /// `hears` no facts never says what it is, and stands as declaring
+    /// nothing from its hello on ([`There::opening`]), which is no word of
+    /// its own: it is told only by the first two.
     const fn tells_talks(&self, hears: bool) -> bool {
         self.made
             || matches!(self.here, Here::Unjudged | Here::Lasting)
@@ -756,7 +754,7 @@ impl Homed {
     /// that takes facts says its machine as the link opens, ahead of
     /// anything it asks, so the machine a worker works for is refused
     /// nothing for that; one that asks first is some other worker, or a
-    /// build no room links with.
+    /// build no machine links with.
     ///
     /// A lasting machine weighs a worker by its way in alone, so one
     /// that costs money and is the person's own still asks of it.
@@ -788,8 +786,8 @@ impl Homed {
         }
     }
 
-    /// Whether both machines declare themselves workers, as two rooms
-    /// that link each other do.
+    /// Whether both machines declare themselves workers, as two agents'
+    /// machines that link each other do.
     const fn both_work(&self) -> bool {
         matches!((self.here, self.there), (Here::Worker, There::Worker))
     }
@@ -800,7 +798,7 @@ impl Homed {
     /// the other end, which didn't make it, said its machine and has
     /// yet to say what that declares, or is held by its reach too,
     /// whether or not it went on to speak of a quest. It may be a
-    /// worker whose node is slow to answer, and a room that links its
+    /// worker whose node is slow to answer, and a machine that links its
     /// siblings is asked nothing by them. A held end refuses so one
     /// yet to say its machine too, whose every word a worker's end
     /// weighs as a worker's ([`Self::hears_a_worker`]). The machine a
@@ -1216,7 +1214,7 @@ async fn run_paced<S: Store>(
     // or its week if held for a hold, and what it let go within the week.
     let held_back = HeldBack::kept_for(&store, &other.machine, worker);
     // As it stood before admission, which marks a machine never linked
-    // as of now. Admission comes before `asked_of`: the room gate reads
+    // as of now. Admission comes before `asked_of`: the worker gate reads
     // the worker mark it sets as soon as the node can ask anything of
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
@@ -2294,15 +2292,14 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
 /// ([`membership::Pinned::FromAWay`]), and whether its word was set
 /// aside. Such a key is the word of whichever machine passed the way
 /// on, under whatever name that machine chose, the maker's among
-/// them, and a room beside this one may be the first to say a way
-/// under that name. So its `releases` reads as unsaid to all that
-/// reads the hello after, as one said over a link this node dialled
-/// does ([`taken`]) and whatever this machine's record names: it is
-/// kept as no maker where none is kept, and where the record names
-/// it its told carries, its word of who was given a quest and the
-/// ways it passes on are kept as any machine's that made nobody
-/// here. It tells as the end that made a machine does all the same,
-/// so what was kept of it is let go as the link opens
+/// them, and a machine beside this one may be the first to say a way under
+/// that name. So its `releases` reads as unsaid to all that reads the hello
+/// after, as one said over a link this node dialled does ([`taken`]) and
+/// whatever this machine's record names: it is kept as no maker where none
+/// is kept, and where the record names it its told carries, its word of who
+/// was given a quest and the ways it passes on are kept as any machine's
+/// that made nobody here. It tells as the end that made a machine does all
+/// the same, so what was kept of it is let go as the link opens
 /// ([`Arrivals::Unsaid`]), but for what bears the maker's mark,
 /// which no word of such an end lets go ([`End::put_told`]). The
 /// log says so.
@@ -2331,18 +2328,17 @@ fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
 /// ([`Exchange::made_by_another`]) the word reads as unsaid to all
 /// that reads the hello after, as one said over a link this node
 /// dialled does ([`taken`]), and the log says so: the end is weighed
-/// by what it declares, a worker as a room beside this one and a
-/// lasting machine as any that made nobody here, and neither is told
-/// of a handover. A record that names none or can't be read, and a
-/// node that shares no quests and so keeps none, leave the word
-/// standing for all but a take, which is weighed by the record as
-/// read at each ([`End::unread_at_a_take`]), which PROTOCOL.md says a
-/// machine's making closes. The
-/// last it gives back is whether the record spoke against the word.
-/// The log says how a record that is itself the wrong one is
-/// mended, and names `here` as the machine whose record it is: over
-/// a link the other end dialled the line is this process's, which
-/// that end's dial says on in its own log ([`dial`]).
+/// by what it declares, a worker as a machine beside this one and a lasting
+/// machine as any that made nobody here, and neither is told of a handover.
+/// A record that names none or can't be read, and a node that shares no
+/// quests and so keeps none, leave the word standing for all but a take,
+/// which is weighed by the record as read at each
+/// ([`End::unread_at_a_take`]), which PROTOCOL.md says a machine's making
+/// closes. The last it gives back is whether the record spoke against the
+/// word. The log says how a record that is itself the wrong one is mended,
+/// and names `here` as the machine whose record it is: over a link the
+/// other end dialled the line is this process's, which that end's dial says
+/// on in its own log ([`dial`]).
 fn weighed(
     exchange: Option<Exchange>,
     other: Hello,
@@ -2618,7 +2614,7 @@ const STOOD_WITHIN: Duration = Duration::from_secs(5 * 60);
 ///
 /// A link killed outright, or stopped with its node, marks no drop,
 /// and one that held no session marks none out of reach either, so
-/// the marks alone would name a room that died so until a newer link
+/// the marks alone would name a machine that died so until a newer link
 /// with it was let in. The mark of when it last stood moves each
 /// minute while it does, and stops with it.
 fn links_standing(store: &impl Store, there: &str, now: i64) -> Vec<String> {
@@ -2838,8 +2834,8 @@ struct ToldHome {
     /// itself after that tells it anew where that moves
     /// ([`End::reads_moved`]).
     all: Option<bool>,
-    /// Whether the log was told that it is told as a room is, and
-    /// what each end is taken to be: it is said once a link.
+    /// Whether the log was told that it is told as an agents' machine is,
+    /// and what each end is taken to be: it is said once a link.
     logged: bool,
 }
 
@@ -3038,7 +3034,7 @@ struct End<S: Store> {
     /// this machine pays for, though its node made it for the person.
     lender: Lending,
     /// What this machine was handed to lend itself, held where its node
-    /// keeps this end, for a room beside it ([`Self::lend_beside`]).
+    /// keeps this end, for a machine beside it ([`Self::lend_beside`]).
     hand: Option<Arc<Lender>>,
     /// The quests the other end asks of this machine's node, as many as
     /// are answered at once and what the log said of them.
@@ -3334,7 +3330,7 @@ struct End<S: Store> {
     told_by_id: VecDeque<(i64, String)>,
     /// When this link opened, in milliseconds of the wall clock, which
     /// tells a worker's word said since from one its catch-up brings,
-    /// and this machine's node one link's asks of what a room senses
+    /// and this machine's node one link's asks of what a machine senses
     /// from the next's ([`Self::senses_here`]).
     opened: i64,
     /// Each session the other end wasn't told of as a stub and the log
@@ -3351,7 +3347,7 @@ struct End<S: Store> {
     shown_gone: shown::Gone,
     /// Each session a word of which, as living on another machine,
     /// this end let go and said so here: one is said once for as long
-    /// as the link stands or until a word of it is kept, since a room
+    /// as the link stands or until a word of it is kept, since a machine
     /// says such a word again each time its session's state moves.
     shown_refused: HashSet<String>,
     /// How many sessions living on machines this one links itself the
@@ -3722,18 +3718,17 @@ impl<S: Store> End<S> {
     /// under this machine's node's own name is refused as a receptor's
     /// is, unless this machine holds its id already: only that node
     /// says such a line, and it says it here, so one new to this
-    /// machine is none it said, and kept it would lie where a seat
-    /// reads at its next turn. One held already is answered as held
-    /// and never put: a put would lay it, and wake for it, were the
-    /// line let go, or moved to its day's folder, between the look
-    /// and the put. One whose id no store keeps a record under is
-    /// refused here, in this machine's words: the store's own quote
-    /// the id whole, and the line that says a word refused says its
-    /// id as any line does ([`id_said`]). One sent before anything this link could bring
-    /// ([`Self::brings_none_so_old`]) is filed in its day's folder
-    /// and is no line this frame kept either: nobody is woken for
-    /// it, the log counts it ([`Self::say_filed`]), and the name it
-    /// was signed with is told ([`Self::tell_filed`]).
+    /// machine is none it said, and kept it would lie where a session reads
+    /// at its next turn. One held already is answered as held and never
+    /// put: a put would lay it, and wake for it, were the line let go, or
+    /// moved to its day's folder, between the look and the put. One whose
+    /// id no store keeps a record under is refused here, in this machine's
+    /// words: the store's own quote the id whole, and the line that says a
+    /// word refused says its id as any line does ([`id_said`]). One sent
+    /// before anything this link could bring ([`Self::brings_none_so_old`])
+    /// is filed in its day's folder and is no line this frame kept either:
+    /// nobody is woken for it, the log counts it ([`Self::say_filed`]), and
+    /// the name it was signed with is told ([`Self::tell_filed`]).
     async fn hear_message(&mut self, id: &str, body: &Value, path: Vec<String>) {
         self.has.heard(id);
         // Noted before it is kept, so the node, which looks a minute
@@ -4246,7 +4241,7 @@ impl<S: Store> End<S> {
             // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no hypha for")),
-            // A sibling room's run is judged as it's answered
+            // A sibling machine's run is judged as it's answered
             // ([`Self::run_for_a_sibling`]), by the word of the end
             // that made this machine, and one a worker this machine
             // dialled asks is handed to its node strictly fenced
@@ -4257,7 +4252,7 @@ impl<S: Store> End<S> {
             // Only a home node tells of another machine's session, so a
             // worker's presence marked as one is a word it can't say:
             // one a home node hears is kept for its list alone where
-            // it says who lives on a room the worker links itself
+            // it says who lives on a machine the worker links itself
             // ([`Self::shown_or_dropped`]).
             Frame::Presence { session, body, .. } if body.get(stubs::RELAYED_FROM).is_some() => {
                 let bare = says_its_body_alone(frame);
@@ -4319,7 +4314,7 @@ impl<S: Store> End<S> {
             Frame::Hello(_)
             | Frame::Have { .. }
             // Judged as it's answered ([`Self::stood`]), by what proved
-            // the link: a room beside this one may ask as its maker may.
+            // the link: a machine beside this one may ask as its maker may.
             | Frame::Stood { .. }
             // Judged as it's answered ([`Self::unbegun`]), by what
             // proved the link, and again by this machine's node: a
@@ -4946,10 +4941,10 @@ impl<S: Store> End<S> {
     /// Whether the other end is asked and asks nothing back, and has
     /// its words kept as a worker's: it is one by its way in
     /// ([`Connection::worker`]), or both machines declare themselves
-    /// workers ([`Homed::hears_a_worker`]), as two rooms that link each
-    /// other do. A room let another room in as it lets in a peer, and
-    /// took of it all a peer may ask: a start, a steer, a run, an end,
-    /// a word that holds its sessions, a word said as any session's.
+    /// workers ([`Homed::hears_a_worker`]), as two agents' machines that
+    /// link each other do. A machine let another machine in as it lets in a
+    /// peer, and took of it all a peer may ask: a start, a steer, a run, an
+    /// end, a word that holds its sessions, a word said as any session's.
     ///
     /// Only what is taken goes by it. What this end sends the other
     /// goes by [`Self::sends_to_a_worker`], and how it holds that end's
@@ -5003,12 +4998,11 @@ impl<S: Store> End<S> {
         format!("{why}: {waits}")
     }
 
-    /// `why` as [`Self::unproved`] says it, of what only a room
-    /// beside this one is let: with what would prove the other end
-    /// only where that proof alone is wanting, so a worker of this
-    /// machine, and an end heard before either says it is a room,
-    /// are told nothing that proof would not lift
-    /// ([`Self::hears_a_proven_sibling`]).
+    /// `why` as [`Self::unproved`] says it, of what only a machine beside
+    /// this one is let: with what would prove the other end only where that
+    /// proof alone is wanting, so a worker of this machine, and an end
+    /// heard before either says it is an agents' machine, are told nothing
+    /// that proof would not lift ([`Self::hears_a_proven_sibling`]).
     fn unproved_beside(&self, why: String) -> String {
         if self.worker || !self.homed.siblings() {
             return why;
@@ -5095,16 +5089,16 @@ impl<S: Store> End<S> {
     /// one nor is its worker by its way in ([`Homed::siblings`]), and
     /// either the key its link came in by proved its name
     /// ([`Self::proven`]) or it is the machine this node's own dial of
-    /// a line of its SSH file reached ([`Dialled::Line`]). Of two rooms
+    /// a line of its SSH file reached ([`Dialled::Line`]). Of two machines
     /// only one dials, so one half alone would hold for half of every
     /// pair.
     ///
     /// The dialled half proves a place, not a name: the name is the
     /// one that line's far end first said, held to the line after. On
-    /// a room each line of that file is its maker's word, and its host
-    /// key is told by the same hand. A line written from a way another
-    /// machine passed on reads the same here, so the name said is held
-    /// to the ways this node keeps as the link opens, and again as
+    /// an agents' machine each line of that file is its maker's word, and
+    /// its host key is told by the same hand. A line written from a way
+    /// another machine passed on reads the same here, so the name said is
+    /// held to the ways this node keeps as the link opens, and again as
     /// they change where they spoke against it ([`reached::Unheld`]);
     /// and a line of the file written from those ways proves no
     /// sibling until one of them bears its name out
@@ -5116,12 +5110,12 @@ impl<S: Store> End<S> {
     /// Whether what this end sends the other is judged as a send to a
     /// worker is ([`usable`]): the other is one by its way in, or both
     /// machines declare themselves workers and this one's count of
-    /// sessions holds ([`Homed::tells_few`]), as between two rooms that
-    /// link each other. A worker keeps only its own sessions' messages
-    /// and passes none on, so one for a group none of its sessions
-    /// hears, or for a peer none of them says it is, is of no use
-    /// there, and a room that links its siblings sent each of them
-    /// every such line it held.
+    /// sessions holds ([`Homed::tells_few`]), as between two machines that
+    /// link each other. A worker keeps only its own sessions' messages and
+    /// passes none on, so one for a group none of its sessions hears, or
+    /// for a peer none of them says it is, is of no use there, and a
+    /// machine that links its siblings sent each of them every such line it
+    /// held.
     ///
     /// Not so a machine a reach holds, though this end tells it few:
     /// it may be one of the person's own. Its lines alone are judged
@@ -5134,7 +5128,7 @@ impl<S: Store> End<S> {
     /// one kept as a worker's word (`worker`) or marked as it was kept
     /// ([`heard_from`]). A worker's home, and each sibling it links,
     /// hears every machine's words from that machine or from its home,
-    /// so a room that sent on what it heard said each back to the home
+    /// so a machine that sent on what it heard said each back to the home
     /// that said it, and to every sibling, to be refused there as a
     /// word a worker can't write over: 161,907 times in a day by one
     /// home's journal. Such an end takes only what a session of this
@@ -5400,7 +5394,7 @@ impl<S: Store> End<S> {
 
     /// Judges again the far end of a line of this node's SSH file
     /// that the ways kept spoke against as the link opened, since
-    /// nothing it says over the link can mend them: a room given an
+    /// nothing it says over the link can mend them: a machine given an
     /// address one gone within the day held reads so until its own
     /// way is kept, and would for the link's life. Once they speak
     /// against it no longer it is the machine its line reaches, as if
@@ -5538,14 +5532,14 @@ impl<S: Store> End<S> {
         // Whether the person is at it is kept only of the machine
         // that made this one, over a link a key proved, with when
         // this end heard it, whatever it said of that; of any other
-        // machine none is kept: a seat on a room reads its maker's
-        // alone ([`facts::Machine::here_mark`]). A node too slow to
-        // answer its end has it say its machine as the end measures
-        // it, which reads no mark: that takes back none, and what
-        // was kept of its maker stands with when it was heard, since
-        // a room that kept no mark would read the person as here.
-        // Only a frame the node answered, one that declares or says
-        // it declares nothing, says there is none.
+        // machine none is kept: a session on an agents' machine reads its
+        // maker's alone ([`facts::Machine::here_mark`]). A node too slow to
+        // answer its end has it say its machine as the end measures it,
+        // which reads no mark: that takes back none, and what was kept of
+        // its maker stands with when it was heard, since a machine that
+        // kept no mark would read the person as here. Only a frame the node
+        // answered, one that declares or says it declares nothing, says
+        // there is none.
         let makers = self.homed.made && self.proven;
         let answered = said.declares_nothing || said.declared.is_some();
         said.here_mark = match said.here_mark.take().filter(|_| makers) {
@@ -5843,7 +5837,7 @@ impl<S: Store> End<S> {
     /// Whether this end says back, with its machine, which of the
     /// machines the other end said it links this node's own links
     /// reach too: an end of a node that tells stubs, with a worker
-    /// that said it links some, or was said some back before. A room
+    /// that said it links some, or was said some back before. A machine
     /// tells the machine that made it who lives on each machine it
     /// links that this names none of ([`Self::beside_into`]), which
     /// the node keeps for its list alone ([`shown`]), so it is told
@@ -5898,8 +5892,8 @@ impl<S: Store> End<S> {
         // Said back, one stays said as long as the worker says it
         // links it, through a drop of this node's own link with it
         // shorter than an end is held: the node holds its sessions
-        // out of reach meanwhile, so a room's word of them would be
-        // let go, each said here, and taken back as the link returns.
+        // out of reach meanwhile, so a machine's word of them would be let
+        // go, each said here, and taken back as the link returns.
         let stands = |machine: &str| {
             if back {
                 there.contains(machine)
@@ -6343,9 +6337,9 @@ impl<S: Store> End<S> {
         if stubs.is_none() {
             self.relink(&reading, writing).await?;
         }
-        // A room beside this one is told as a worker is: whole only
-        // what works with a session of its own, or that one of its
-        // own leads. So is a machine held by its reach.
+        // A machine beside this one is told as a worker is: whole only what
+        // works with a session of its own, or that one of its own leads. So
+        // is a machine held by its reach.
         let interest = if self.worker {
             Some(interest::Interest::of(&reading, &self.other))
         } else if self.homed.told_as_beside() {
@@ -6482,8 +6476,8 @@ impl<S: Store> End<S> {
     /// Leaves in `living`, this machine's sessions, no more than a
     /// worker tells another ([`Self::most_between_workers`]) where this
     /// end tells few ([`Homed::tells_few`]), as a home
-    /// tells a room no more of another room's: those the other end was
-    /// told before keep their place, so one new can't end a living
+    /// tells a machine no more of another machine's: those the other end
+    /// was told before keep their place, so one new can't end a living
     /// session there, the rest go in the order of their ids, and each
     /// left out is named to the log once while it is. One told before
     /// and left out now ends at the other end, as one that ended here
@@ -6635,12 +6629,11 @@ impl<S: Store> End<S> {
         // the end is known to be.
         let read_moved = self.reads_moved();
         // The opening pass told an end yet to say its machine whole.
-        // One heard since to be a room beside this one, or to be one
-        // no longer, is told each session again now and on no pace:
-        // what it was told whole isn't its to hold as a room. A
-        // worker by its way in never turns: it is told by what its
-        // sessions work in from the first pass, before which this
-        // end's own machine goes.
+        // One heard since to be a machine beside this one, or to be one no
+        // longer, is told each session again now and on no pace: what it
+        // was told whole isn't its to hold as a machine beside. A worker by
+        // its way in never turns: it is told by what its sessions work in
+        // from the first pass, before which this end's own machine goes.
         let turned = !self.worker && self.judging.interest.is_some() != self.homed.told_as_beside();
         if turned {
             self.pacing.unsent();
@@ -6684,8 +6677,8 @@ impl<S: Store> End<S> {
     /// where the other end made this machine and hasn't said its own
     /// links reach that machine too ([`Self::tells_maker`],
     /// [`stubs::beside`]), and answers which went in. The node that
-    /// made a room keeps them for its list alone ([`shown`]), so it
-    /// need link no room itself to list who lives there. One told
+    /// made an agents' machine keeps them for its list alone ([`shown`]),
+    /// so it need link no machine itself to list who lives there. One told
     /// before and not put in now is ended there as any session told
     /// is ([`Self::send_presence`]).
     fn beside_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
@@ -6769,15 +6762,14 @@ impl<S: Store> End<S> {
     }
 
     /// `session`'s `body` as the other end reads it: a worker, or a
-    /// room beside this one, whose `interest` says what its own
-    /// sessions work in, as far as it reads the session
-    /// ([`Self::reads`]; a room beside as [`interest::Reads::beside`]
-    /// says, and whole one its own `started_by` too), but a `stub` of a session
-    /// living elsewhere as it was made, cut already; and an end that
-    /// is no worker by its way in whole or, of one told `light`, as
-    /// who it is alone, but for what a quest kept home keeps from
-    /// every end this one wouldn't share every quest with
-    /// ([`Homed::reads_all`]), as a room beside this one.
+    /// machine beside this one, whose `interest` says what its own sessions
+    /// work in, as far as it reads the session ([`Self::reads`]; a machine
+    /// beside as [`interest::Reads::beside`] says, and whole one its own
+    /// `started_by` too), but a `stub` of a session living elsewhere as it
+    /// was made, cut already; and an end that is no worker by its way in
+    /// whole or, of one told `light`, as who it is alone, but for what a
+    /// quest kept home keeps from every end this one wouldn't share every
+    /// quest with ([`Homed::reads_all`]), as a machine beside this one.
     fn as_read(
         &mut self,
         session: &str,
@@ -6791,9 +6783,9 @@ impl<S: Store> End<S> {
         match interest {
             Some(_) if stub && !light => Arc::clone(body),
             Some(interest) => {
-                // A room beside this one works with what one of its
-                // own started, by this node's book, as with what
-                // names one as leading it.
+                // A machine beside this one works with what one of its own
+                // started, by this node's book, as with what names one as
+                // leading it.
                 let wanted = interest.works_with(body, started_by);
                 let reads = self.reads(body, !light && wanted);
                 let reads = if self.worker { reads } else { reads.beside() };
@@ -6804,9 +6796,9 @@ impl<S: Store> End<S> {
                 self.cuts.of(session, body, reads)
             }
             // An end that is no worker by its way in and may be a
-            // room all the same. No gift opens a session to it: a
-            // gift is to a machine by its name, which only a
-            // worker's way in holds an end to.
+            // machine all the same. No gift opens a session to it: a gift
+            // is to a machine by its name, which only a worker's way in
+            // holds an end to.
             None if !stub && !all && self.reads(body, false) == home => {
                 self.say_told_as_a_machine();
                 self.cuts.of(session, body, home)
@@ -6816,11 +6808,11 @@ impl<S: Store> End<S> {
     }
 
     /// Tells the log, once a link, that the other end is told a
-    /// session on a quest kept home as a room is though it is no
-    /// worker by its way in, and what each end is taken to be: either
-    /// end has yet to say what its machine is, or the other end can
-    /// say nothing, or declares nothing to a room. The person's other
-    /// machine, its node or this one slow to answer or a declaration
+    /// session on a quest kept home as an agents' machine is though it is
+    /// no worker by its way in, and what each end is taken to be: either
+    /// end has yet to say what its machine is, or the other end can say
+    /// nothing, or declares nothing to an agents' machine. The person's
+    /// other machine, its node or this one slow to answer or a declaration
     /// unread, then goes without the words of each such session, and
     /// nothing else would show why, or which end to look at. The
     /// words hold as well where neither end has more to say as where
@@ -6865,25 +6857,23 @@ impl<S: Store> End<S> {
         moved
     }
 
-    /// How far the room at the other end reads the session of this
-    /// machine saying `body`, which it reads whole where it is
-    /// `wanted` ([`interest::Interest::wants`]) and else as a stub.
-    /// Of a session on a quest this machine keeps home a stub says
-    /// nothing in the session's own words
-    /// ([`interest::Reads::Home`]), and the room's want counts for
-    /// nothing unless the person gave it that quest: what a worker
-    /// wants it says itself, of its own sessions, and a stub tells it
-    /// the id to say. A quest this machine holds nothing of is kept
-    /// so too, since no mark of it is here to read ([`Mark::Absent`]).
-    /// Of such a quest a gift counts for nothing either where the
-    /// room began it: it is given a quest to write by naming one
-    /// this machine doesn't know ([`Places::begin_for`]), a mark
-    /// that reads as a person's and is none, and a room names any
-    /// id it likes, one a stub told it among them. A quest it began
-    /// that this machine holds a copy of is its own, files and all,
-    /// and a session on it goes whole to it whatever that copy has
-    /// come to keep home. A machine that shares no quests keeps none
-    /// home.
+    /// How far the machine at the other end reads the session of this
+    /// machine saying `body`, which it reads whole where it is `wanted`
+    /// ([`interest::Interest::wants`]) and else as a stub. Of a session on
+    /// a quest this machine keeps home a stub says nothing in the session's
+    /// own words ([`interest::Reads::Home`]), and the machine's want counts
+    /// for nothing unless the person gave it that quest: what a worker
+    /// wants it says itself, of its own sessions, and a stub tells it the
+    /// id to say. A quest this machine holds nothing of is kept so too,
+    /// since no mark of it is here to read ([`Mark::Absent`]). Of such a
+    /// quest a gift counts for nothing either where the machine began it:
+    /// it is given a quest to write by naming one this machine doesn't know
+    /// ([`Places::begin_for`]), a mark that reads as a person's and is
+    /// none, and a machine names any id it likes, one a stub told it among
+    /// them. A quest it began that this machine holds a copy of is its own,
+    /// files and all, and a session on it goes whole to it whatever that
+    /// copy has come to keep home. A machine that shares no quests keeps
+    /// none home.
     fn reads(&self, body: &Value, wanted: bool) -> interest::Reads {
         // No gift is read for the machine that keeps copies, whose
         // name is its own word: its link pins none.
@@ -6895,7 +6885,7 @@ impl<S: Store> End<S> {
             Some((places, quest, mark)) => {
                 // A gift is to a machine by its name, which only a
                 // worker's way in holds an end to: no gift opens a
-                // session to a room beside this one.
+                // session to a machine beside this one.
                 let given = wanted
                     && self.lent()
                     && places.given_by_a_person(&self.other, quest)
@@ -6906,15 +6896,14 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Whether the quest `quest` is kept home from a room told a stub
-    /// of a session on it that lives on `machine`: where this
-    /// machine's copy is marked, or can't be read
-    /// ([`Mark::Home`]), and, of a session living on a machine that
-    /// is no worker, where this machine holds nothing of the quest
-    /// to read a mark from. A quest a room began that nobody took up
-    /// here is the room's to name; one this machine knows, as the
-    /// share does ([`Places::knows`]), is none it began: one shared
-    /// here, given that room or taken up from it is kept though
+    /// Whether the quest `quest` is kept home from a machine told a stub of
+    /// a session on it that lives on `machine`: where this machine's copy
+    /// is marked, or can't be read ([`Mark::Home`]), and, of a session
+    /// living on a machine that is no worker, where this machine holds
+    /// nothing of the quest to read a mark from. A quest a machine began
+    /// that nobody took up here is the machine's to name; one this machine
+    /// knows, as the share does ([`Places::knows`]), is none it began: one
+    /// shared here, given that machine or taken up from it is kept though
     /// nothing of it is here just now, as while the share moves its
     /// copy aside.
     fn kept_from_machines(&self, quest: &str, machine: &str) -> bool {
@@ -8035,8 +8024,8 @@ mod tests {
     }
 
     /// `by` over a link a key pinned to `far`'s name let in, as a
-    /// room's link with the machine that made it is: only such an
-    /// end's word that it made a machine is heard.
+    /// machine's link with the machine that made it is: only such an end's
+    /// word that it made a machine is heard.
     fn keyed<M>(by: M, far: &str) -> Proven<M> {
         Proven {
             by,
@@ -8243,9 +8232,9 @@ mod tests {
         );
     }
 
-    // A room's word of a session on the room beside it is one of what
+    // A machine's word of a session on the machine beside it is one of what
     // an end says of its sessions, so it goes ahead of the facts said
-    // before it, though those are what name that room as one the end
+    // before it, though those are what name that machine as one the end
     // links. With a share, such facts, the word and a steer waiting,
     // the word and the steer are heard first, in the order they were
     // said, and neither waits out the share.
@@ -10479,8 +10468,8 @@ mod tests {
         // them all; one stamped nine minutes from now; and two past
         // the ten, at twenty minutes and at a day. The link judges
         // them by its clock as it opens, which is later than this
-        // one by however long the room stalls, so the one past the
-        // ten is ten more past it.
+        // one by however long the machine stalls, so the one past the ten
+        // is ten more past it.
         let short = [format!("{at}-s1"), format!("{}-s2", at + 1)];
         let tied = [
             long_id(at + 2, "ta", MIB - 3),
@@ -11852,7 +11841,7 @@ mod tests {
     // A session's strip is what the person's launcher shows above its
     // window, and each standing call writes it. It was in neither
     // list, so it crossed with every session a worker reads whole and
-    // each call on home sent that session again to every such room.
+    // each call on home sent that session again to every such machine.
     #[tokio::test(start_paused = true)]
     async fn a_change_of_a_sessions_strip_alone_sends_a_worker_nothing() {
         let skiff = Memory::default();
@@ -11907,8 +11896,8 @@ mod tests {
     }
 
     // The pin beside it, holding on the code before it: over a link
-    // that is no worker's, as a room's to its home is, where the
-    // launcher reads it, a session's strip still crosses, and goes
+    // that is no worker's, as an agents' machine's to its home is, where
+    // the launcher reads it, a session's strip still crosses, and goes
     // again as it changes. Neither end here declares what it is: the
     // cut goes by the link's being a worker's alone.
     #[tokio::test(start_paused = true)]
@@ -12205,8 +12194,8 @@ mod tests {
     // A worker reads whole a session that works in a quest one of its
     // own sessions says it works on, and a worker says what it likes
     // of its own sessions: the id of a quest kept home is one a stub
-    // tells it, so by saying it back a room read the session whole,
-    // its title and what it is doing with it.
+    // tells it, so by saying it back a machine read the session whole, its
+    // title and what it is doing with it.
     #[tokio::test(start_paused = true)]
     async fn a_worker_reads_no_name_of_a_quest_kept_home_by_saying_it_works_on_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12248,7 +12237,7 @@ mod tests {
     // nothing of, and is given it to write by that word alone, which
     // is no person's gift though its mark reads as one. The id of a
     // quest this machine holds nothing of is one a stub tells a
-    // room: by naming it as a quest it began, a room read that
+    // machine: by naming it as a quest it began, a machine read that
     // quest's session whole.
     #[tokio::test(start_paused = true)]
     async fn a_worker_reads_no_session_whole_by_beginning_a_quest_this_machine_holds_nothing_of() {
@@ -12296,7 +12285,7 @@ mod tests {
 
     // A presence from before presences said their quest names it only
     // among what its session owns, and the node reads its quest from
-    // there: so must what is kept from a room.
+    // there: so must what is kept from a machine.
     #[tokio::test(start_paused = true)]
     async fn a_worker_is_told_no_name_of_a_quest_kept_home_a_session_only_owns() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12367,7 +12356,7 @@ mod tests {
     // A home node tells a worker a stub of each session living on its
     // other machines, and a stub says the session's title. A session
     // of the person's other machine with a quest loaded that this one
-    // keeps home said that quest's title to every room so; and so did
+    // keeps home said that quest's title to every machine so; and so did
     // one on a quest this node holds nothing of, whose mark, if it
     // has one, the node can't read.
     #[tokio::test]
@@ -12467,11 +12456,11 @@ mod tests {
         }
     }
 
-    // Two rooms that link each other are no workers by their way in,
-    // and each tells the other its sessions whole, or as who each is
-    // past those it tells whole. A room given a quest kept home holds
-    // the mark in its own copy, and told a sibling given nothing the
-    // quest's name either way.
+    // Two machines that link each other are no workers by their way in, and
+    // each tells the other its sessions whole, or as who each is past those
+    // it tells whole. A machine given a quest kept home holds the mark in
+    // its own copy, and told a sibling given nothing the quest's name
+    // either way.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_a_sibling_no_name_of_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12509,11 +12498,11 @@ mod tests {
         );
     }
 
-    // A room that links a sibling is no worker by its way in, and
-    // what the other end is comes only with its word. One that said
-    // its machine and never what that declares, as an end whose node
-    // is slow to answer does, may be a room, and was told a session
-    // on a quest kept home whole from the link's first pass on.
+    // A machine that links a sibling is no worker by its way in, and what
+    // the other end is comes only with its word. One that said its machine
+    // and never what that declares, as an end whose node is slow to answer
+    // does, may be an agents' machine, and was told a session on a quest
+    // kept home whole from the link's first pass on.
     #[tokio::test(start_paused = true)]
     async fn an_end_that_has_yet_to_say_what_it_is_reads_no_name_of_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12541,10 +12530,10 @@ mod tests {
         );
     }
 
-    // A room that dials a lasting machine is no worker by its way in
-    // at that machine's end, and says itself that it is one: its word
-    // is the only one there is, and a session on a quest kept home
-    // went to it whole.
+    // A machine that dials a lasting machine is no worker by its way in at
+    // that machine's end, and says itself that it is one: its word is the
+    // only one there is, and a session on a quest kept home went to it
+    // whole.
     #[tokio::test(start_paused = true)]
     async fn a_worker_machine_that_dialled_a_lasting_machine_reads_no_name_of_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12570,10 +12559,10 @@ mod tests {
         );
     }
 
-    // A carry's own seat is this node's doing and no word of the
-    // person's: a room seated on a quest kept home for a carry that
-    // says one of its sessions works on it reads no session on it
-    // whole by that.
+    // A carry's own gift of a session is this node's doing and no word of
+    // the person's: a machine given a session on a quest kept home for a
+    // carry that says one of its sessions works on it reads no session on
+    // it whole by that.
     #[tokio::test(start_paused = true)]
     async fn a_carrys_session_opens_no_session_on_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12610,7 +12599,7 @@ mod tests {
     }
 
     // A quest is marked while links stand, and nothing of presence
-    // need move as it is: the words a room was told before are taken
+    // need move as it is: the words a machine was told before are taken
     // back within two minutes, the link telling of presence each
     // minute at the least.
     #[tokio::test(start_paused = true)]
@@ -12809,11 +12798,11 @@ mod tests {
         heard
     }
 
-    // A room shares no quest with an end beside it whose node answers
-    // that it declares nothing, as a room's does whose declaration
-    // isn't laid as its link opens: such an end read a session on a
-    // quest kept home whole all the same, and nothing in the log
-    // said what it was told as.
+    // A machine shares no quest with an end beside it whose node answers
+    // that it declares nothing, as an agents' machine's does whose
+    // declaration isn't laid as its link opens: such an end read a session
+    // on a quest kept home whole all the same, and nothing in the log said
+    // what it was told as.
     #[tokio::test(start_paused = true)]
     async fn an_end_that_declares_nothing_reads_no_name_of_a_quest_a_machine_keeps_home() {
         let mut said = opening("tern").to_vec();
@@ -12882,7 +12871,7 @@ mod tests {
         );
     }
 
-    // A room whose record names the machine that made it weighs any
+    // A machine whose record names the machine that made it weighs any
     // other end that says it did as a worker: such an end read a
     // session on a quest kept home whole by its hello's word.
     #[tokio::test(start_paused = true)]
@@ -12949,7 +12938,7 @@ mod tests {
     }
 
     // The same last word went whole to an end that is no worker by
-    // its way in, a room beside this one among them.
+    // its way in, a machine beside this one among them.
     #[tokio::test(start_paused = true)]
     async fn a_kept_home_sessions_last_word_tells_a_machine_beside_it_no_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -12984,7 +12973,7 @@ mod tests {
     // leads out of the quests to a README that keeps nothing home,
     // nor the plain name of a folder among the quests that is no
     // quest's. The title of a session saying either went to every
-    // room.
+    // machine.
     #[tokio::test(start_paused = true)]
     async fn a_worker_is_told_no_name_by_words_for_a_quest_that_name_a_file_and_no_quest() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13025,10 +13014,10 @@ mod tests {
         }
     }
 
-    // A session says its quest in its own words, and a room's session
-    // in the room's: words that can be no quest's id name no quest a
-    // room began, and no file to look for. The title of a session
-    // saying such words went to every other room.
+    // A session says its quest in its own words, and a machine's session in
+    // the machine's: words that can be no quest's id name no quest a
+    // machine began, and no file to look for. The title of a session saying
+    // such words went to every other machine.
     #[tokio::test]
     async fn a_worker_is_told_no_title_of_a_session_whose_quest_can_be_no_quests_id() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13046,10 +13035,10 @@ mod tests {
         );
     }
 
-    // A quest a room began that this node took up is the person's
-    // from then on, and is known here though the person took its
-    // copy away since: its session's title went to every other room
-    // as a quest the room alone names.
+    // A quest a machine began that this node took up is the person's from
+    // then on, and is known here though the person took its copy away
+    // since: its session's title went to every other machine as a quest the
+    // machine alone names.
     #[tokio::test]
     async fn a_worker_is_told_no_title_of_a_machines_session_on_a_quest_taken_up_here() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13143,7 +13132,7 @@ mod tests {
 
     // A home node's stub of a session living through another link
     // went whole, its title and its fence with it, to every end that
-    // is no worker by its way in: a room that dialled the node among
+    // is no worker by its way in: a machine that dialled the node among
     // them, which says itself that it is one.
     #[tokio::test]
     async fn a_machine_that_dialled_a_home_node_is_told_a_stub_as_a_worker_is() {
@@ -13174,8 +13163,8 @@ mod tests {
 
     // A home node's stubs of one reading are made once, and whether a
     // quest is kept home is no part of a reading: a mark laid with
-    // nothing of presence moving left the title in every room's stub
-    // of another machine's session for as long as nothing moved.
+    // nothing of presence moving left the title in every machine's stub of
+    // another machine's session for as long as nothing moved.
     #[tokio::test(start_paused = true)]
     async fn a_mark_laid_takes_the_title_from_a_stub_with_nothing_moving() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13212,7 +13201,7 @@ mod tests {
         // of whose own sessions works on it, reads a session on it
         // whole, as it does any quest it works in: the gift is this
         // machine's own record of the person's word, and what the
-        // mark keeps from a room it keeps from none given the quest.
+        // mark keeps from a machine it keeps from none given the quest.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let places = places_keeping_home(dir.path());
         places.give("tern", KEPT_HOME).expect("given to tern");
@@ -13299,7 +13288,7 @@ mod tests {
         // Pins that the person's other machines, which are no workers
         // by their way in and declare themselves none, read a session
         // on a quest kept home as they read any: what is kept home is
-        // kept from rooms.
+        // kept from machines.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let row = row_on("kept", KEPT_HOME, "A Title Kept Home");
@@ -13322,11 +13311,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_worker_is_told_the_title_of_a_machines_session_on_a_quest_not_held_here() {
-        // Pins that a home node's stub names a room's session on a
-        // quest the node holds nothing of, as one the room began that
-        // nobody took up here is: nothing here marks it, a room given
-        // a quest kept home is given it from here, and a room's own
-        // quests are named to rooms.
+        // Pins that a home node's stub names a machine's session on a quest
+        // the node holds nothing of, as one the machine began that nobody
+        // took up here is: nothing here marks it, a machine given a quest
+        // kept home is given it from here, and a machine's own quests are
+        // named to machines.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kestrel, wren) = (Memory::default(), Memory::default(), Memory::default());
         let begun = row_on("wren01", "QEST-20261116-ABSENT", "A Title Begun On A Room");
@@ -13343,9 +13332,9 @@ mod tests {
     }
 
     // The share moves a quest's copy aside by rename, so a quest this
-    // node gave a room may be gone from here for a moment, and one a
-    // room was given is none the room began: its session's title is
-    // the quest's, and went to every other room.
+    // node gave a machine may be gone from here for a moment, and one a
+    // machine was given is none the machine began: its session's title is
+    // the quest's, and went to every other machine.
     #[tokio::test]
     async fn a_worker_is_told_no_title_of_a_machines_session_on_a_quest_given_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13366,11 +13355,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_lasting_machine_that_links_a_worker_reads_its_kept_home_session_whole_at_once() {
-        // Pins that a lasting machine linking a room it didn't make,
-        // which says what it is only after the room's first pass,
-        // holds a session on a quest kept home whole before anything
-        // else of presence goes, with nothing of the session moving
-        // and no pace waited out.
+        // Pins that a lasting machine linking a machine it didn't make,
+        // which says what it is only after the machine's first pass, holds
+        // a session on a quest kept home whole before anything else of
+        // presence goes, with nothing of the session moving and no pace
+        // waited out.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let _places = places_keeping_home(dir.path());
@@ -13409,11 +13398,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn the_machine_that_made_a_worker_machine_reads_its_session_on_a_quest_kept_home_whole() {
-        // Pins that a room tells the machine that made it, which its
-        // record names and whose key let it in, a session on a quest
-        // kept home whole, whatever that machine declares: a room's
-        // home is the person's own machine, and is told every
-        // session of its room.
+        // Pins that a machine tells the machine that made it, which its
+        // record names and whose key let it in, a session on a quest kept
+        // home whole, whatever that machine declares: a machine's home is
+        // the person's own machine, and is told every session of its
+        // machine.
         let said = maker_opening(Some(tern_declaring(Some(declares(false)))));
         let record = (Some("tern"), true);
         let heard = heard_by_an_end_let_in_as_no_worker(&declares(true), record, &said).await;
@@ -13461,11 +13450,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_machine_made_by_a_worker_tells_it_a_session_on_a_quest_kept_home_whole() {
-        // Pins that a room tells the machine its record names as the
-        // one that made it a session on a quest kept home whole where
-        // that machine declares itself a worker too, as a room that
-        // made another does: it is the record and the key that make
-        // it the room's home, not what it declares.
+        // Pins that a machine tells the machine its record names as the one
+        // that made it a session on a quest kept home whole where that
+        // machine declares itself a worker too, as a machine that made
+        // another does: it is the record and the key that make it the
+        // machine's home, not what it declares.
         let said = maker_opening(Some(tern_declaring(Some(declares(true)))));
         let record = (Some("tern"), true);
         let heard = heard_by_an_end_let_in_as_no_worker(&declares(true), record, &said).await;
@@ -13619,9 +13608,9 @@ mod tests {
         );
     }
 
-    // A room's link to the machine that made it sends as to no
-    // worker: a launcher may run there, and it hears each step on the
-    // pace, with what the session has used.
+    // A machine's link to the machine that made it sends as to no worker: a
+    // launcher may run there, and it hears each step on the pace, with what
+    // the session has used.
     #[tokio::test(start_paused = true)]
     async fn a_worker_machine_tells_the_machine_that_made_it_each_step_on_the_pace() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13659,7 +13648,7 @@ mod tests {
         );
     }
 
-    // A room's node dates a far lane's idleness by when its last turn
+    // A machine's node dates a far lane's idleness by when its last turn
     // ended. A turn that came and went inside one pace leaves the
     // session idle as it was last said, with nothing else moved, and
     // still goes on the pace.
@@ -13703,9 +13692,9 @@ mod tests {
         );
     }
 
-    /// Skiff's end of a link to tern, a sibling room, opened and
-    /// heard as far as skiff's session `lane01`, which says `first`,
-    /// and tern's machine kept.
+    /// Skiff's end of a link to tern, a sibling machine, opened and heard
+    /// as far as skiff's session `lane01`, which says `first`, and tern's
+    /// machine kept.
     async fn sibling_told_of(
         store: &Memory,
         dir: &std::path::Path,
@@ -13721,11 +13710,11 @@ mod tests {
         (lines, far)
     }
 
-    /// Tern's words as its link with skiff, a room beside it, opens:
-    /// its machine, and a session of its own that names `lane01` as
-    /// its steward, so skiff tells it that session whole.
-    /// Then waits until skiff keeps both and two paces have passed,
-    /// so what `lines` hears from there on is of what moves.
+    /// Tern's words as its link with skiff, a machine beside it, opens: its
+    /// machine, and a session of its own that names `lane01` as its
+    /// steward, so skiff tells it that session whole. Then waits until
+    /// skiff keeps both and two paces have passed, so what `lines` hears
+    /// from there on is of what moves.
     async fn settled_beside(
         store: &Memory,
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
@@ -13752,7 +13741,7 @@ mod tests {
     // A node takes a session as at work where its presence says so by
     // `busy` or by `state` alone. One that said only `state` read as
     // idle to a link, which then read when its last call ended, as a
-    // room's idle judge needs of an idle one: so it went to a sibling
+    // machine's idle judge needs of an idle one: so it went to a sibling
     // again at each call.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_a_sibling_no_step_of_a_session_at_work_by_its_state_alone() {
@@ -13781,10 +13770,10 @@ mod tests {
         );
     }
 
-    // A room's team records read whether a far session is paused, so
-    // of what only a launcher reads that one field goes to a sibling
-    // that works with the session, and on the pace: a pause said
-    // alone once waited ten minutes to reach it.
+    // A machine's team records read whether a far session is paused, so of
+    // what only a launcher reads that one field goes to a sibling that
+    // works with the session, and on the pace: a pause said alone once
+    // waited ten minutes to reach it.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_a_sibling_on_the_pace_that_a_session_is_paused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13818,9 +13807,8 @@ mod tests {
         );
     }
 
-    /// What tern, a sibling room, says as its link with skiff opens:
-    /// its machine, and a session of its own, `tern01`, as `terns`
-    /// says it.
+    /// What tern, a sibling machine, says as its link with skiff opens: its
+    /// machine, and a session of its own, `tern01`, as `terns` says it.
     fn sibling_opening(terns: Value) -> Vec<Frame> {
         let mut said = opening("tern").to_vec();
         said.push(tern_declaring(Some(declares(true))));
@@ -13855,12 +13843,11 @@ mod tests {
         last.unwrap_or_else(|| panic!("{session} was never said: {heard:?}"))
     }
 
-    // A room told each sibling it links up to 64 of its sessions
-    // whole, with what each has used, the lines it pins and its
-    // fence, whatever the sibling's own sessions work in. A home
-    // tells a room whole only a session that works with one of the
-    // room's, and rooms with no home between them should say no more
-    // of each other.
+    // A machine told each sibling it links up to 64 of its sessions whole,
+    // with what each has used, the lines it pins and its fence, whatever
+    // the sibling's own sessions work in. A home tells a machine whole only
+    // a session that works with one of the machine's, and machines with no
+    // home between them should say no more of each other.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_a_sibling_whole_only_a_session_that_works_with_one_of_its_own() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13914,8 +13901,8 @@ mod tests {
                 "a sibling was told {field} of a session that works with none of its own: {apart}"
             );
         }
-        // What a room's node acts on of a far session goes with each
-        // it is told of, whoever works with it.
+        // What a machine's node acts on of a far session goes with each it
+        // is told of, whoever works with it.
         assert_eq!(apart["paused"], false, "whether it is paused: {apart}");
         assert_eq!(apart["waits"], json!([]), "what it waits on: {apart}");
         assert_eq!(
@@ -13925,12 +13912,12 @@ mod tests {
         );
     }
 
-    // A room's opening pass goes before the other end has said its
+    // A machine's opening pass goes before the other end has said its
     // machine, which may be a lasting one, so it tells up to 64 of its
-    // sessions whole. Once the other says it is a worker each goes
-    // again as a room beside this one reads it, though nothing else
-    // has moved: a room that said its machine and no session held
-    // every fence it was told as the link opened.
+    // sessions whole. Once the other says it is a worker each goes again as
+    // a machine beside this one reads it, though nothing else has moved: a
+    // machine that said its machine and no session held every fence it was
+    // told as the link opened.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_a_sibling_again_as_it_reads_once_it_says_it_is_a_worker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -13974,12 +13961,11 @@ mod tests {
         }
     }
 
-    // A hub on one room starts lanes on the rooms beside it, and its
-    // node dates each lane's idleness by when its last turn ended,
-    // holds its idle notice while it waits on something of its own,
-    // and counts it stuck where it is paused. So the hub's room reads
-    // whole a lane that names the hub as its steward, though
-    // they share no quest.
+    // A hub on one machine starts lanes on the machines beside it, and its
+    // node dates each lane's idleness by when its last turn ended, holds
+    // its idle notice while it waits on something of its own, and counts it
+    // stuck where it is paused. So the hub's machine reads whole a lane
+    // that names the hub as its steward, though they share no quest.
     #[tokio::test(start_paused = true)]
     async fn a_hubs_machine_reads_whole_the_lane_that_names_it_on_a_machine_beside() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -14038,7 +14024,7 @@ mod tests {
     // An end says its machine after its Have and before its sessions:
     // what the machine declares decides how the other end weighs all
     // it says after, so a session said ahead of it is weighed as a
-    // worker's by a room that never made the teller.
+    // worker's by a machine that never made the teller.
     #[tokio::test(start_paused = true)]
     async fn a_worker_by_its_way_in_hears_this_ends_machine_ahead_of_its_sessions() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -14074,13 +14060,12 @@ mod tests {
         );
     }
 
-    // A room's node tells a lane's starter and its owner that it is
-    // idle, by its own book of the starts it relayed, whatever the
-    // lane says of itself and whether or not the room beside can
-    // tell who started it. So what that node acts on goes with every
-    // session a room beside is told of: whether it waits on
-    // something of its own, whether it is paused and when its last
-    // turn ended.
+    // A machine's node tells a lane's starter and its owner that it is
+    // idle, by its own book of the starts it relayed, whatever the lane
+    // says of itself and whether or not the machine beside can tell who
+    // started it. So what that node acts on goes with every session a
+    // machine beside is told of: whether it waits on something of its own,
+    // whether it is paused and when its last turn ended.
     #[tokio::test(start_paused = true)]
     async fn a_machine_beside_reads_of_any_session_what_its_node_acts_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -14108,8 +14093,8 @@ mod tests {
         );
     }
 
-    // A hub reads what the lanes it leads on a room beside are doing,
-    // as its list of peers shows each: more than its node acts on.
+    // A hub reads what the lanes it leads on a machine beside are doing, as
+    // its list of peers shows each: more than its node acts on.
     #[tokio::test(start_paused = true)]
     async fn a_hubs_worker_machine_reads_what_the_lane_that_names_it_is_doing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -14131,10 +14116,10 @@ mod tests {
         );
     }
 
-    // A room made by the machine that tells it runs no launcher and
-    // its node watches no lane of that machine's, so of a session it
-    // works with it is told neither whether it is paused nor when
-    // its last turn ended, which a room beside the teller is.
+    // A machine made by the machine that tells it runs no launcher and its
+    // node watches no lane of that machine's, so of a session it works with
+    // it is told neither whether it is paused nor when its last turn ended,
+    // which a machine beside the teller is.
     #[tokio::test(start_paused = true)]
     async fn a_worker_by_its_way_in_is_told_no_pause_and_no_last_turn_of_one_it_works_with() {
         let skiff = Memory::default();
@@ -14171,9 +14156,9 @@ mod tests {
         }
     }
 
-    // A home tells a room whole each of its own sessions that shares a
-    // quest with one of the room's, less what only a launcher reads:
-    // its step and what it waits on went with it, at each step.
+    // A home tells a machine whole each of its own sessions that shares a
+    // quest with one of the machine's, less what only a launcher reads: its
+    // step and what it waits on went with it, at each step.
     #[tokio::test(start_paused = true)]
     async fn a_worker_is_told_a_session_it_works_with_again_only_as_what_it_acts_on_moves() {
         let skiff = Memory::default();
@@ -14545,8 +14530,9 @@ mod tests {
         // as a presence the mesh reads that names the machine it lives
         // on, and that what its own session then says to that address
         // lands on the other worker, and the answer back on it. On 4
-        // December a seat on one room was refused each send to a seat on
-        // another: the home node told neither room of the other's.
+        // December a session on one machine was refused each send to a
+        // session on another: the home node told neither machine of the
+        // other's.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kestrel, wren) = (Memory::default(), Memory::default(), Memory::default());
         kestrel.start_here(
@@ -15141,11 +15127,11 @@ mod tests {
         );
     }
 
-    // A word that isn't written still says which machines the room
-    // links, and the stubs told on its link are chosen of those: a
-    // room that says it links a machine no longer is told that
-    // machine's sessions again, once the hold on them is spent
-    // ([`stubs::Spared`]), though its record waits for the keep.
+    // A word that isn't written still says which machines the machine
+    // links, and the stubs told on its link are chosen of those: a machine
+    // that says it links a machine no longer is told that machine's
+    // sessions again, once the hold on them is spent ([`stubs::Spared`]),
+    // though its record waits for the keep.
     #[tokio::test]
     async fn a_word_that_is_not_written_still_moves_the_stubs_its_link_is_told() {
         // The clock stands still, so the hold is let by, not waited out.
@@ -15191,7 +15177,7 @@ mod tests {
     }
 
     /// Skiff's end of a link as a home node keeps it with kestrel, a
-    /// room, opened by kestrel and told of `session` since: the end,
+    /// machine, opened by kestrel and told of `session` since: the end,
     /// kestrel's half to say on and what kestrel hears.
     async fn home_with_a_made(
         skiff: &Memory,
@@ -15367,10 +15353,9 @@ mod tests {
         );
     }
 
-    // What the hold costs, and that it ends: a room that truly links
-    // a machine no longer is told that machine's sessions once it
-    // has said so for as long as the hold, twenty seconds, and not
-    // before.
+    // What the hold costs, and that it ends: a machine that truly links a
+    // machine no longer is told that machine's sessions once it has said so
+    // for as long as the hold, twenty seconds, and not before.
     #[tokio::test(start_paused = true)]
     async fn a_home_end_tells_a_machines_sessions_once_a_worker_machine_stayed_without_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -15400,11 +15385,11 @@ mod tests {
         );
     }
 
-    // The other way a machine a room links comes to be told: more of
-    // its sessions are held here than one worker tells another whole.
-    // A machine at that many, a session of it starting and ending,
-    // crossed it at each, and each crossing told the room 64 sessions
-    // or ended them.
+    // The other way a machine that another links comes to be told: more of
+    // its sessions are held here than one worker tells another whole. A
+    // machine at that many, a session of it starting and ending, crossed it
+    // at each, and each crossing told the machine 64 sessions or ended
+    // them.
     #[tokio::test(start_paused = true)]
     async fn a_home_end_says_nothing_of_a_machine_back_over_its_most_soon() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -15494,7 +15479,7 @@ mod tests {
         );
     }
 
-    /// Has kestrel, the room `far_writing` speaks for, say it links
+    /// Has kestrel, the machine `far_writing` speaks for, say it links
     /// wren, which holds one session more than its most at skiff, and
     /// ends that one: wren is at its most, so kestrel is spared its
     /// stubs, each heard ended over `lines`.
@@ -15588,9 +15573,8 @@ mod tests {
 
     // One left out after a line was said waits for the next, which a
     // keep says once ten minutes have passed since the last, however
-    // many lines came before: a session started on a room at its
-    // most is one line a link in ten minutes, not one at once on
-    // each.
+    // many lines came before: a session started on a machine at its most is
+    // one line a link in ten minutes, not one at once on each.
     #[tokio::test(start_paused = true)]
     async fn a_home_end_says_those_left_untold_since_no_sooner_than_ten_minutes_on() {
         let before = crate::lines::said().len();
@@ -15807,8 +15791,8 @@ mod tests {
             "a room that said nothing of tern is told its new session at once, whatever \
              another room's link holds: {took:?}"
         );
-        // And the hold did run on the first room's link meanwhile:
-        // it hears of that session only once its hold is past.
+        // And the hold did run on the first machine's link meanwhile: it
+        // hears of that session only once its hold is past.
         time_passes(stubs::SPARED_FOR.saturating_sub(2 * LOOK_EVERY)).await;
         heard_until(&mut lines, |frame| presence_of(frame, "tern02")).await;
         let held = given_at.elapsed();
@@ -15820,10 +15804,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_home_end_keeps_only_so_many_of_the_machines_a_worker_machine_says_it_links() {
-        // Proves the end hearing which machines a room links bounds
-        // what it keeps of them, 256 names, each as a machine is
-        // named: a room's word otherwise grew its record here without
-        // end, or put a name there that is none.
+        // Proves the end hearing which machines a machine links bounds what
+        // it keeps of them, 256 names, each as a machine is named: a
+        // machine's word otherwise grew its record here without end, or put
+        // a name there that is none.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (_skiff_end, _far_reading, mut far_writing) =
@@ -17864,12 +17848,13 @@ mod tests {
         opening(machine).into_iter().chain(said).collect()
     }
 
-    // A home tells a room of each session living through its other links,
-    // and a sibling room that links this one says its own first. Each such
-    // stub was refused in the log as not home's to say, once a session at
-    // every link open: 2,628 lines on one room, of nothing wrong. A node
-    // keeps its records in folders, so the refusal those give is the one
-    // that must be told apart, as well as the one the tests' store gives.
+    // A home tells a machine of each session living through its other
+    // links, and a sibling machine that links this one says its own first.
+    // Each such stub was refused in the log as not home's to say, once a
+    // session at every link open: 2,628 lines on one machine, of nothing
+    // wrong. A node keeps its records in folders, so the refusal those give
+    // is the one that must be told apart, as well as the one the tests'
+    // store gives.
     #[test]
     fn a_stub_behind_its_machines_own_word_is_told_to_no_log() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -18323,10 +18308,10 @@ mod tests {
         );
     }
 
-    // Two rooms that link each other are each a worker to the other, and
-    // a worker may speak for no name a session living elsewhere answers
-    // to. Home's stub of a room's session answers to that session's id
-    // and address, so the room's own word of it was dropped as taken.
+    // Two machines that link each other are each a worker to the other, and
+    // a worker may speak for no name a session living elsewhere answers to.
+    // Home's stub of a machine's session answers to that session's id and
+    // address, so the machine's own word of it was dropped as taken.
     #[tokio::test]
     async fn a_worker_speaks_for_its_session_over_a_stub_that_names_its_machine() {
         let skiff = Memory::default();
@@ -19226,7 +19211,7 @@ mod tests {
         );
     }
 
-    // An end that measures in its node's place said no build, so a room
+    // An end that measures in its node's place said no build, so a machine
     // whose node restarted on a take, or took over five seconds to
     // answer, read as saying none at the moment a person looked to see
     // whom the take had reached.
@@ -19465,7 +19450,7 @@ mod tests {
         );
     }
 
-    // Followup 544(9): the room gate reads the worker mark as soon as the
+    // Followup 544(9): the worker gate reads the worker mark as soon as the
     // node can ask anything of a machine, so the link's admission marks it
     // before the link offers the node its asks.
     #[tokio::test]
@@ -20660,10 +20645,10 @@ mod tests {
     }
 
     // And the name it went by is its quest's, which the session
-    // that sits on that quest since goes by too, here or on a room:
-    // held for the one that ended, it was kept from a worker's
-    // session for as long as the pi that left it ran, a day at
-    // most, and so was one another machine's word says ended.
+    // that sits on that quest since goes by too, here or on a machine: held
+    // for the one that ended, it was kept from a worker's session for as
+    // long as the pi that left it ran, a day at most, and so was one
+    // another machine's word says ended.
     #[tokio::test]
     async fn a_session_whose_word_says_it_ended_holds_no_name_against_a_workers_word() {
         let skiff = Memory::default();
@@ -21467,8 +21452,8 @@ mod tests {
         heard
     }
 
-    /// Who asks skiff, a room kestrel made, to carry a quest away,
-    /// and who opens the link a start and a run are asked over
+    /// Who asks skiff, a machine kestrel made, to carry a quest away, and
+    /// who opens the link a start and a run are asked over
     /// ([`made_said_of`]), where `Unchecked` is as `Maker`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Carrier {
@@ -21481,13 +21466,13 @@ mod tests {
         Unkeyed,
         /// kestrel as the far end of a line skiff's own dial reached.
         Line,
-        /// tern, a room beside skiff, over a link its key proved.
+        /// tern, a machine beside skiff, over a link its key proved.
         Sibling,
-        /// osprey, a machine of the person's that made no room, over
-        /// a link its key proved.
+        /// osprey, a machine of the person's that made no agents' machine,
+        /// over a link its key proved.
         Peer,
-        /// tern, a room beside skiff, over a link its key proved,
-        /// its hello saying its way in releases skiff.
+        /// tern, a machine beside skiff, over a link its key proved, its
+        /// hello saying its way in releases skiff.
         Claimant,
         /// kestrel as `Maker`, skiff's record of its maker naming
         /// osprey.
@@ -21506,7 +21491,7 @@ mod tests {
         Homing,
     }
 
-    /// Skiff, a room kestrel made that keeps what it keeps in `kept`,
+    /// Skiff, a machine kestrel made that keeps what it keeps in `kept`,
     /// its link opened by `carrier` as that one opens it and its node
     /// asked as `starting` says: what skiff's end says, and where it
     /// is told.
@@ -21565,9 +21550,10 @@ mod tests {
         let opening = if carrier == Carrier::Sibling {
             tern_opening(Some(declares(true)))
         } else {
-            // As the machine that made a room says hello over its own
-            // dial, and any of the person's says what it declares; a
-            // room beside skiff that says it made it declares a worker.
+            // As the machine that made an agents' machine says hello over
+            // its own dial, and any of the person's says what it declares;
+            // a machine beside skiff that says it made it declares a
+            // worker.
             let unsaid = matches!(carrier, Carrier::Line | Carrier::Peer | Carrier::Unkept);
             let hello = Hello {
                 releases: !unsaid,
@@ -21643,10 +21629,10 @@ mod tests {
         heard
     }
 
-    /// What skiff, a room kestrel made, answers `carrier`'s ask that
-    /// it carry a quest to `carrier`'s own machine, and each ask its
-    /// node was put from that ask on. The node refuses each
-    /// ([`refusing_node`]), so a carry that reaches it ends there.
+    /// What skiff, a machine kestrel made, answers `carrier`'s ask that it
+    /// carry a quest to `carrier`'s own machine, and each ask its node was
+    /// put from that ask on. The node refuses each ([`refusing_node`]), so
+    /// a carry that reaches it ends there.
     async fn carry_back_asked_of_skiff(carrier: Carrier) -> (String, Vec<String>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("worker");
@@ -21674,8 +21660,8 @@ mod tests {
         (why, std::iter::from_fn(|| heard.try_recv().ok()).collect())
     }
 
-    /// What skiff, a room kestrel made, answers `carrier`'s ask that
-    /// it carry a quest's seat to wren for a program on `carrier`'s
+    /// What skiff, a machine kestrel made, answers `carrier`'s ask that it
+    /// carry a quest's session to wren for a program on `carrier`'s
     /// machine, said with the person's mark where `checked`, and
     /// each ask its node was put from that ask on. The frame is read
     /// from its words, as an end reads one, so an end from before
@@ -21733,8 +21719,8 @@ mod tests {
     // mark it is refused whole: no node both saw the person ask and
     // asks for a program. And it is taken only from the machine kept
     // as having made this one, over a link a key a hand pinned
-    // proved. Each is refused before the room's node is asked
-    // anything, so no seat is told.
+    // proved. Each is refused before the machine's node is asked anything,
+    // so no session is told.
     #[tokio::test]
     async fn a_programs_carry_is_taken_from_its_maker_alone_and_never_with_the_persons_mark() {
         let (why, asked) = programs_carry_asked_of_skiff(Carrier::Maker, true).await;
@@ -21768,9 +21754,9 @@ mod tests {
         );
     }
 
-    // A carry asked back to the asking machine reaches the room's
-    // node where that machine is one of the person's that made no
-    // room, and its end hears skiff as no worker by its way in.
+    // A carry asked back to the asking machine reaches the machine's node
+    // where that machine is one of the person's that made no machine, and
+    // its end hears skiff as no worker by its way in.
     #[tokio::test]
     async fn a_carry_back_to_a_machine_that_made_no_worker_reaches_the_workers_node() {
         let (why, asked) = carry_back_asked_of_skiff(Carrier::Peer).await;
@@ -21818,7 +21804,7 @@ mod tests {
     }
 
     // A maker whose hello says `homes` starts the arrivals of the
-    // carry it asked back, so the room's end hands that carry to its
+    // carry it asked back, so the machine's end hands that carry to its
     // node as any other.
     #[tokio::test]
     async fn a_machine_carries_back_to_a_maker_that_says_it_starts_what_it_asked_back() {
@@ -21908,7 +21894,7 @@ mod tests {
     async fn a_carry_a_machine_beside_asks_saying_it_made_this_one_is_unproven_by_the_record() {
         the_makers_is_proven().await;
         // The record names kestrel, so tern's word that it made skiff
-        // reads as unsaid ([`weighed`]) and tern is a room beside it.
+        // reads as unsaid ([`weighed`]) and tern is a machine beside it.
         let (why, marked) = carry_asked_of_skiff(Carrier::Claimant).await;
         assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
         assert_eq!(
@@ -22126,7 +22112,7 @@ mod tests {
             (vec![false], Vec::new()),
             "a link that came in by no pinned key"
         );
-        // A room beside skiff's start reaches its node as a sibling's,
+        // A machine beside skiff's start reaches its node as a sibling's,
         // and its run, which names no quest, doesn't.
         assert_eq!(
             made_said_of(Carrier::Sibling).await,
@@ -24123,11 +24109,11 @@ mod tests {
         );
     }
 
-    // Two rooms linked to each other and to home: a room's word comes
+    // Two machines linked to each other and to home: a machine's word comes
     // to its sibling twice, passed on by home, which the sibling keeps
-    // marked as heard from home, and said by the room itself over the
-    // two rooms' own link. Whichever comes second is the same words,
-    // and home's first had the room's own said as written over.
+    // marked as heard from home, and said by the machine itself over the
+    // two machines' own link. Whichever comes second is the same words, and
+    // home's first had the machine's own said as written over.
     #[tokio::test]
     async fn a_workers_words_another_machine_passed_on_first_are_let_go_unsaid() {
         let skiff = Memory::default();
@@ -24538,7 +24524,7 @@ mod tests {
     async fn a_session_whose_word_waits_still_frees_what_was_held_for_the_address_it_said() {
         // Proves what a worker's session says it is reached by counts
         // though its presence isn't taken: a session that stands
-        // through another worker still, as one carried between rooms
+        // through another worker still, as one carried between machines
         // does until its end there is carried out, has its word here
         // wait, and a message for an address it said, which no presence
         // names, goes to it at once and not before.
@@ -24577,10 +24563,10 @@ mod tests {
     async fn a_workers_session_kept_without_its_name_still_gets_what_is_sent_to_it() {
         // Proves a message goes to a worker whose session says the
         // address it is for though this end kept that session without
-        // the name: a seat's successor on a room, while the seat's last
-        // session still stands on a machine out of reach ten minutes,
-        // of which this node has seen one, is kept without the seat's
-        // address and hears it on its room all the same; and that no
+        // the name: a session's successor on a machine, while the session's
+        // last session still stands on a machine out of reach ten minutes,
+        // of which this node has seen one, is kept without the session's
+        // address and hears it on its machine all the same; and that no
         // other worker's session having said it, the message waits.
         let skiff = Memory::default();
         skiff
@@ -27255,7 +27241,7 @@ mod tests {
         // either, and is no word said on skiff.
         skiff.send_here(&ids[7], heard_from(own(&ids[7]), "kestrel"));
         says(&mut far_writing, &opening("tern")).await;
-        // Tern says back: skiff's own word as a room beside keeps it,
+        // Tern says back: skiff's own word as a machine beside keeps it,
         // twice, once with a mark of its choosing; osprey's with a
         // null `omni`, with such a mark, and to an end that keeps it
         // marked. Then other words: osprey's aimed elsewhere, skiff's
@@ -30807,8 +30793,8 @@ mod tests {
         .await;
     }
 
-    // Links that drop and come back by turns, as a room's all do
-    // after it restarts or as a pair is taken over, each came back as
+    // Links that drop and come back by turns, as an agents' machine's all
+    // do after it restarts or as a pair is taken over, each came back as
     // one the last written lacked, and each was written.
     #[tokio::test]
     async fn a_link_gained_is_written_with_those_the_last_written_linked() {
@@ -31192,7 +31178,7 @@ mod tests {
         );
     }
 
-    // A link lays what it keeps in the folder a seat reads at its next
+    // A link lays what it keeps in the folder a session reads at its next
     // turn, whoever woke it, so a line under this node's name that a
     // far end made up must not be kept at all. One this machine holds
     // already is its node's own, carried back, and stays held.
@@ -32002,7 +31988,7 @@ mod tests {
         }
     }
 
-    // A room this node's own program reached at the place it names
+    // A machine this node's own program reached at the place it names
     // itself as has its fences handed on, and is still lent nothing
     // by a lend that names it whole: no make booked the name.
     #[tokio::test]
@@ -32605,13 +32591,12 @@ mod tests {
         handing_tern(dir).feeding(Some(Feeds::new(fed, declarers)))
     }
 
-    // A room whose budget is refused is why a take-back carries
-    // tokens, and the one test of that arm with a machine fed handed
-    // the function its answer. Through a handing itself: the look of a
-    // refused budget is of a machine fed, so its take-back carries the
-    // token, and a cut after it is said at the next look, where one
-    // recorded as fed nothing would wait out the pace, the room
-    // keeping its token until then.
+    // A machine whose budget is refused is why a take-back carries tokens,
+    // and the one test of that arm with a machine fed handed the function
+    // its answer. Through a handing itself: the look of a refused budget is
+    // of a machine fed, so its take-back carries the token, and a cut after
+    // it is said at the next look, where one recorded as fed nothing would
+    // wait out the pace, the machine keeping its token until then.
     #[tokio::test]
     async fn a_cut_after_a_refused_budgets_take_back_that_fed_is_said_at_the_next_look() {
         use crate::lend::lender::{Cut, cut};
@@ -33382,7 +33367,7 @@ mod tests {
         let skiff = Memory::default();
         let began = tokio::time::Instant::now();
         // Its maker declares itself a worker here, so nothing but its
-        // having made the room has it told.
+        // having made the machine has it told.
         let maker = Far {
             costs: Some(true),
             ..HOME
@@ -33417,7 +33402,7 @@ mod tests {
         );
     }
 
-    // Each of two rooms that link told the other its talks, and each
+    // Each of two machines that link told the other its talks, and each
     // dropped the other's word with a line in its log, at every link.
     #[tokio::test(start_paused = true)]
     async fn two_machines_that_link_say_no_talk_for_the_other_to_drop() {
@@ -33478,9 +33463,9 @@ mod tests {
         );
     }
 
-    // An end that has yet to say its machine may be a sibling room, so
-    // a room's talks wait for its word rather than go on a guess: one
-    // that says it is no worker is told each at the next look, once.
+    // An end that has yet to say its machine may be a sibling machine, so a
+    // machine's talks wait for its word rather than go on a guess: one that
+    // says it is no worker is told each at the next look, once.
     #[tokio::test(start_paused = true)]
     async fn an_end_that_says_it_is_no_worker_is_told_a_machines_talks_then_and_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -33565,7 +33550,7 @@ mod tests {
         until_file(&talk, "{\"a\":1}\n{\"b\":2}\n").await;
 
         // The same of an end that is no worker by its way in, whose
-        // talks no reading judges: the home that made a room.
+        // talks no reading judges: the home that made an agents' machine.
         let kept = dir.path().join("worker");
         steer::open_talk(&kept.join("inboxes"), "GAPS02", "t1").expect("its talk opened");
         let machine = Memory::default();
@@ -35270,10 +35255,10 @@ mod tests {
         );
     }
 
-    // 6 Dec, the mend of a room's unreadable file: a room whose node
-    // can't read a file it holds said it had handed over all the same,
-    // its look's failure only logged, and its home, waiting on no file,
-    // would have let the room go with the one copy of it.
+    // 6 Dec, the mend of a machine's unreadable file: a machine whose node
+    // can't read a file it holds said it had handed over all the same, its
+    // look's failure only logged, and its home, waiting on no file, would
+    // have let the machine go with the one copy of it.
     #[tokio::test(start_paused = true)]
     async fn a_leaving_machine_hands_over_only_once_it_can_read_all_it_holds() {
         const KEY: &str = "record/attachments/own.txt";
@@ -35288,7 +35273,7 @@ mod tests {
         )
         .expect("what skiff declares is written");
         let home = top_and_child(dir.path(), None);
-        // A seat's own file in the child, kept from skiff's node.
+        // A session's own file in the child, kept from skiff's node.
         let readme = home.quests.join(CHILD).join("README.md");
         let own = home.quests.join(CHILD).join("attachments/own.txt");
         std::fs::create_dir_all(own.parent().expect("a file has a folder")).expect("made");
@@ -35777,9 +35762,9 @@ mod tests {
             .any(|frame| names(frame, CHILD) || carries_of(frame, CHILD))
     }
 
-    // A room dials other rooms, and each served the others every quest
-    // it held, so a quest given to one room spread to all of them. A
-    // room's home is the one end that says it is no worker.
+    // A machine dials other machines, and each served the others every
+    // quest it held, so a quest given to one machine spread to all of them.
+    // A machine's home is the one end that says it is no worker.
     #[tokio::test(start_paused = true)]
     async fn a_worker_shares_quests_only_with_an_end_that_declares_no_worker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -35859,7 +35844,7 @@ mod tests {
     }
 
     // A home with no declaration written says its node declares nothing.
-    // Its rooms shared no quest with it and never handed over, so they
+    // Its machines shared no quest with it and never handed over, so they
     // left with their files unsent. The end that said in its hello that
     // it releases a machine made it, and a worker shares with that end
     // whatever it declares; no other end is known so.
@@ -35897,7 +35882,7 @@ mod tests {
 
     /// skiff's end as [`skiff_ending`] runs it, over a link skiff made by
     /// a way in that makes the other end a worker, as a maker reaches a
-    /// room through a provider's program.
+    /// machine through a provider's program.
     fn skiff_reaching_a_worker(starting: Starting, home: Places) -> SkiffEnding {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
@@ -35943,11 +35928,11 @@ mod tests {
             && shared.iter().any(|frame| carries_of(frame, CHILD))
     }
 
-    // A machine that makes rooms may itself declare a cost, as a room
-    // that makes a room does. The room it made then took it for one more
-    // worker and shared nothing with it, and kept its handover back, so
-    // it stood until its make ran out. The end that made a worker is its
-    // home whatever it declares.
+    // A machine that makes agents' machines may itself declare a cost, as
+    // an agents' machine that makes an agents' machine does. The machine it
+    // made then took it for one more worker and shared nothing with it, and
+    // kept its handover back, so it stood until its make ran out. The end
+    // that made a worker is its home whatever it declares.
     #[tokio::test(start_paused = true)]
     async fn a_made_machine_shares_with_its_maker_whatever_either_declares() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -36042,7 +36027,7 @@ mod tests {
     }
 
     // The same end before its node has answered what the machine
-    // declares, as a new room's is as its first link opens. What it said
+    // declares, as a new machine's is as its first link opens. What it said
     // of why it shared nothing read as waiting on the other end.
     #[tokio::test(start_paused = true)]
     async fn a_made_machine_whose_node_is_silent_takes_no_hellos_word_for_who_made_it() {
@@ -36199,7 +36184,8 @@ mod tests {
     }
 
     /// What an end says as its link opens that says in its hello that
-    /// it made skiff and declares itself a worker, as a room does.
+    /// it made skiff and declares itself a worker, as an agents' machine
+    /// does.
     fn a_made_saying_it_made_skiff() -> Vec<Frame> {
         maker_opening(Some(tern_declaring(Some(declares(true)))))
     }
@@ -36252,7 +36238,7 @@ mod tests {
     /// machine is taken as unsaid against the record.
     const AGAINST_ITS_RECORD: &str = "whose record names another as the machine that made it";
 
-    // The same end is told of skiff's sessions as a room beside it is:
+    // The same end is told of skiff's sessions as a machine beside it is:
     // no more whole than a worker tells another, the rest as who each
     // is alone. As skiff's home it was told every one whole.
     #[tokio::test(start_paused = true)]
@@ -36293,7 +36279,7 @@ mod tests {
         json!({"session": "wren01", "addresses": [], "groups": []})
     }
 
-    /// skiff's end of a link with tern, on a room whose own link with
+    /// skiff's end of a link with tern, on a machine whose own link with
     /// wren stands and whose store holds wren's one session: heard up
     /// to its saying that it links wren.
     async fn skiff_linking_wren(store: &Memory, dir: &std::path::Path) -> SkiffEnding {
@@ -36355,7 +36341,7 @@ mod tests {
 
     // The wait is as long as an end is held and no longer: a sibling
     // whose last session truly ended is said gone at the first look
-    // after, so its home tells the room of it as any other again.
+    // after, so its home tells the machine of it as any other again.
     #[tokio::test(start_paused = true)]
     async fn a_machine_says_a_sibling_gone_once_it_stayed_out_as_long_as_an_end_is_held() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -36376,10 +36362,10 @@ mod tests {
         );
     }
 
-    // While a room says it links a sibling, its home tells it no stub
-    // of the sibling's sessions. So the wait stands only while the
-    // room's own link with the sibling does: one that drops leaves the
-    // room no word of those sessions but its home's, at once.
+    // While a machine says it links a sibling, its home tells it no stub of
+    // the sibling's sessions. So the wait stands only while the machine's
+    // own link with the sibling does: one that drops leaves the machine no
+    // word of those sessions but its home's, at once.
     #[tokio::test(start_paused = true)]
     async fn a_machine_says_a_sibling_gone_at_once_whose_link_dropped_holding_its_session() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -36399,12 +36385,11 @@ mod tests {
         );
     }
 
-    // A room's own node that stops, as to take a build, ends its links
-    // with no drop marked and marks each session held through them out
-    // of reach (`store::stop_seeing_out_of_reach`), and the room's end
-    // with its home runs on apart. So no wait stands for a machine a
-    // session of which is held out of reach, whatever the links' marks
-    // say.
+    // A machine's own node that stops, as to take a build, ends its links
+    // with no drop marked and marks each session held through them out of
+    // reach (`store::stop_seeing_out_of_reach`), and the machine's end with
+    // its home runs on apart. So no wait stands for a machine a session of
+    // which is held out of reach, whatever the links' marks say.
     #[tokio::test(start_paused = true)]
     async fn a_machine_says_a_sibling_gone_at_once_whose_session_went_out_of_reach_unmarked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -36520,10 +36505,10 @@ mod tests {
         );
     }
 
-    // A room can hold many lanes, and a home node keeps no more of one
-    // machine's sessions from one room than a link is told of one
-    // machine's (`stubs::MOST_FROM`). So a room tells no more, the
-    // first by their ids.
+    // A machine can hold many lanes, and a home node keeps no more of one
+    // machine's sessions from one machine than a link is told of one
+    // machine's (`stubs::MOST_FROM`). So a machine tells no more, the first
+    // by their ids.
     #[tokio::test(start_paused = true)]
     async fn a_machine_tells_its_maker_of_no_more_of_one_machine_than_a_link_is_told() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -36603,10 +36588,10 @@ mod tests {
         );
     }
 
-    // The names go to the machine that made the room alone, which
-    // made every room it could hear named: never to a desk that made
-    // nobody here, to a room beside it, nor to an end whose word that
-    // it made this room no pinned key backs.
+    // The names go to the machine that made this one alone, which made
+    // every machine it could hear named: never to a desk that made nobody
+    // here, to a machine beside it, nor to an end whose word that it made
+    // this machine no pinned key backs.
     #[tokio::test(start_paused = true)]
     async fn a_worker_machine_names_them_to_no_end_but_the_machine_that_made_it() {
         for far in [DESK, BY_NO_KEY, SIBLING] {
@@ -36634,7 +36619,7 @@ mod tests {
 
     // A link killed outright, or stopped with its node, marks no drop
     // (`link_stands`), and where it held no session nothing is marked
-    // out of reach either: a room that died so would be named for as
+    // out of reach either: a machine that died so would be named for as
     // long as no newer link with it was let in, and the machine that
     // made both would take it to stand. A link that stands is marked
     // so each minute, so one not marked for five is named no longer,
@@ -36665,7 +36650,7 @@ mod tests {
     }
 
     // The names are read as an end says its machine, each minute, and
-    // not as each link moves: a room whose links drop and return by
+    // not as each link moves: a machine whose links drop and return by
     // turns, as all do after its node restarts, would else say its
     // machine anew at each, and the machine hearing it writes a
     // record for each word that says more than the last. So a link
@@ -37056,7 +37041,7 @@ mod tests {
         }
     }
 
-    /// Skiff's end with kestrel, a room it made, on a skiff that tells
+    /// Skiff's end with kestrel, a machine it made, on a skiff that tells
     /// stubs and whose own links reach wren and tern, a session of
     /// each held as its machine says it: heard up to its saying which
     /// of the machines kestrel said it links, gull and wren, its own
@@ -37085,12 +37070,12 @@ mod tests {
         (lines, far, skiff_end)
     }
 
-    // A room tells the machine that made it who lives on the rooms it
-    // links, but for those that machine says its own links reach. So a
-    // node that tells stubs says back, of the machines a room said it
-    // links, each its own links reach, and no machine the room didn't
-    // name: it is told of no session it hears of itself, and a room
-    // learns no machine's name by it.
+    // A machine tells the machine that made it who lives on the machines it
+    // links, but for those that machine says its own links reach. So a node
+    // that tells stubs says back, of the machines a machine said it links,
+    // each its own links reach, and no machine the machine didn't name: it
+    // is told of no session it hears of itself, and a machine learns no
+    // machine's name by it.
     #[tokio::test(start_paused = true)]
     async fn a_home_end_says_back_which_of_a_machines_links_its_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -37247,9 +37232,9 @@ mod tests {
 
     // A sibling's node that takes a build says each session ended and
     // then drops its link: nothing is held through it by then, and the
-    // room is still not left the time an end is held with no word of
-    // its sessions from anywhere. Nothing tells of the drop, so a look
-    // finds it.
+    // machine is still not left the time an end is held with no word of its
+    // sessions from anywhere. Nothing tells of the drop, so a look finds
+    // it.
     #[tokio::test(start_paused = true)]
     async fn a_worker_says_a_sibling_gone_in_a_look_whose_link_dropped_after_its_session_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -37289,10 +37274,10 @@ mod tests {
         );
     }
 
-    // A room's link with a sibling drops and is dialled again many
-    // times a day, and each drop is marked: only one since the last
-    // link was let in says no link stands, or the wait would stand for
-    // no machine whose link ever dropped.
+    // A machine's link with a sibling drops and is dialled again many times
+    // a day, and each drop is marked: only one since the last link was let
+    // in says no link stands, or the wait would stand for no machine whose
+    // link ever dropped.
     #[test]
     fn a_link_let_in_since_the_last_dropped_stands() {
         let store = Memory::default();
@@ -37324,7 +37309,7 @@ mod tests {
         );
     }
 
-    /// Whether skiff, a leaving room whose record names kestrel as the
+    /// Whether skiff, a leaving machine whose record names kestrel as the
     /// machine that made it, says it has handed over to tern, which a
     /// pinned key let in, says in its hello that it made skiff and
     /// declares what `declared` says: through two keeps, each closed
@@ -37379,7 +37364,7 @@ mod tests {
 
     // A machine says it has handed over only to the end that made it,
     // which lets it go. One that said so in its hello against the
-    // record was told, a room beside it among them.
+    // record was told, a machine beside it among them.
     #[tokio::test(start_paused = true)]
     async fn a_leaving_machine_hands_over_to_no_sibling_that_says_it_made_it_against_its_record() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -37390,7 +37375,7 @@ mod tests {
     }
 
     // Nor is a lasting machine the record speaks against, with which a
-    // room shares its quests as with any lasting machine.
+    // machine shares its quests as with any lasting machine.
     #[tokio::test(start_paused = true)]
     async fn a_leaving_worker_machine_hands_over_to_no_lasting_machine_its_record_speaks_against() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -37701,7 +37686,7 @@ mod tests {
     }
 
     // The maker's end of the same link. One that declared a cost, or
-    // whose node had yet to answer, gave the room it made none of the
+    // whose node had yet to answer, gave the machine it made none of the
     // quests given to it, where a worker's way in served them from the
     // opening before this rule.
     #[tokio::test(start_paused = true)]
@@ -37887,7 +37872,7 @@ mod tests {
     }
 
     // Both ends as they run, neither played by hand: a maker that
-    // declares a cost and the room it made, which declares one too.
+    // declares a cost and the machine it made, which declares one too.
     #[tokio::test(start_paused = true)]
     async fn a_maker_that_declares_a_cost_gives_the_worker_machine_it_made_what_it_was_given() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -37960,9 +37945,9 @@ mod tests {
         );
     }
 
-    // A room that dialled its home was served as any machine of the
+    // A machine that dialled its home was served as any machine of the
     // person's is, so it took every quest the home shares, the ones given
-    // to other rooms among them.
+    // to other machines among them.
     #[tokio::test(start_paused = true)]
     async fn a_lasting_machine_serves_an_end_not_declared_no_worker_only_what_it_was_given() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38038,9 +38023,9 @@ mod tests {
 
     // A link another machine dialled asks its node what the machine
     // declares, and a node restarting, or slow, doesn't answer. Such an
-    // end is the one a room runs for every room that dials it, and the
-    // one a lasting machine runs for its like. Taken for lasting, it
-    // would serve a room all that was given under that room's name;
+    // end is the one a machine runs for every machine that dials it, and
+    // the one a lasting machine runs for its like. Taken for lasting, it
+    // would serve a machine all that was given under that machine's name;
     // speaking of quests at once, it would be served as a worker by its
     // like, which takes nothing it says. So it says nothing of a quest
     // for a keep, and is taken for a worker after it.
@@ -38242,9 +38227,9 @@ mod tests {
         );
     }
 
-    // A room whose declaration reads as nothing for one keep says so. A
-    // lasting machine that took that at its word ended the link, and
-    // shared with the room as the person's own on the next.
+    // A machine whose declaration reads as nothing for one keep says so. A
+    // lasting machine that took that at its word ended the link, and shared
+    // with the machine as the person's own on the next.
     #[tokio::test(start_paused = true)]
     async fn a_lasting_machine_serves_a_worker_as_one_though_it_comes_to_declare_nothing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38264,8 +38249,8 @@ mod tests {
         );
     }
 
-    // A declaration that can't be read reads as none, and a room taken
-    // for a lasting machine on one bad read would share with every room.
+    // A declaration that can't be read reads as none, and a machine taken
+    // for a lasting machine on one bad read would share with every machine.
     #[tokio::test(start_paused = true)]
     async fn a_worker_whose_declaration_reads_as_nothing_stays_a_worker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38308,7 +38293,7 @@ mod tests {
     /// where kestrel would keep the child. A skiff that declares nothing
     /// is the machine that made kestrel, and says in its hello that it
     /// releases it, as a home with no declaration written does over the
-    /// program that reaches its room.
+    /// program that reaches its machine.
     fn skiff_linked_with_a_worker(
         places: &std::path::Path,
         skiff: Option<&crate::declared::Declared>,
@@ -38379,7 +38364,7 @@ mod tests {
         tokio::spawn(async move {
             let kestrel_end = connection(far_reading, far_writing);
             // Kestrel let the link in by a key pinned to skiff, as a
-            // room lets in the machine that made it.
+            // machine lets in the machine that made it.
             let by_key = Proven {
                 by: realm("kestrel"),
                 far: "skiff".to_owned(),
@@ -38411,7 +38396,7 @@ mod tests {
     /// to a machine it made is let in by none.
     const KEYED: bool = true;
 
-    /// The most machines an end names as given one quest, and a room
+    /// The most machines an end names as given one quest, and a machine
     /// keeps, as PROTOCOL.md says.
     const MOST_NAMED_GIVEN: usize = 32;
 
@@ -38564,9 +38549,9 @@ mod tests {
             "a name its maker leaves out is taken out, and no word but this one"
         );
 
-        // What is no machine's mesh name, the room itself, the end
-        // that says so, a quest its maker doesn't say it shares, and
-        // names past the most a quest; said twice over.
+        // What is no machine's mesh name, the machine itself, the end that
+        // says so, a quest its maker doesn't say it shares, and names past
+        // the most a quest; said twice over.
         let before = crate::lines::said().len();
         let mut many: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
             .map(|i| format!("rook-{i:02}"))
@@ -38609,7 +38594,7 @@ mod tests {
         );
 
         // Its maker says its shares with no such word, as one too old
-        // to say it does: the room then keeps no sibling.
+        // to say it does: the machine then keeps no sibling.
         maker.hear(shares_naming(&json!({}))).expect("heard");
         assert!(
             !kept("rook-00") && !kept("wren") && carry.exists(),
@@ -38793,8 +38778,8 @@ mod tests {
         );
     }
 
-    /// The most quests a room reaches and isn't served that an end
-    /// names the holders of, and a room keeps, as PROTOCOL.md says.
+    /// The most quests a machine reaches and isn't served that an end names
+    /// the holders of, and a machine keeps, as PROTOCOL.md says.
     const MOST_REACHED: usize = 256;
 
     /// What `exchange` says of the machines beside the other end
@@ -38912,7 +38897,7 @@ mod tests {
             let said = said[before..].iter();
             said.filter(|line| line.contains(words)).cloned().collect()
         };
-        // More rooms than the most a quest reach osprey's quest.
+        // More machines than the most a quest reach osprey's quest.
         let many = top_and_child(&dir.path().join("many"), None);
         many.offer(TOP, &[]).expect("the quest above shared too");
         many.give("osprey", CHILD).expect("given to osprey");
@@ -38937,7 +38922,7 @@ mod tests {
         for n in 0..MOST_REACHED + 2 {
             (wide.give("osprey", &under_top(&wide, n))).expect("given to osprey");
         }
-        // And more rooms than the most a quest hold one of them.
+        // And more machines than the most a quest hold one of them.
         let held = "QEST-20261201-R00000";
         for i in 0..MOST_NAMED_GIVEN + 2 {
             (wide.give(&format!("rook-{i:02}"), held)).expect("given to a room");
@@ -38989,10 +38974,10 @@ mod tests {
         );
     }
 
-    /// Skiff's end of a link to tern, a room skiff made for an agent,
-    /// as skiff's node keeps it in its own process beside the links
-    /// `asks` holds, sharing `home`'s quests kept in `dir`; what is
-    /// given back is tern's end.
+    /// Skiff's end of a link to tern, a machine skiff made for an agent, as
+    /// skiff's node keeps it in its own process beside the links `asks`
+    /// holds, sharing `home`'s quests kept in `dir`; what is given back is
+    /// tern's end.
     fn skiff_keeping_tern(
         dir: &std::path::Path,
         asks: &starts::Asks,
@@ -39060,7 +39045,7 @@ mod tests {
         beside_heard_within(ends, said, looks, 12).await
     }
 
-    /// The rooms named of more than the most a quest, `rook-00` on,
+    /// The machines named of more than the most a quest, `rook-00` on,
     /// where a link reaches those of `linked` and no other: those
     /// first, then the first by name, in the order they cross in.
     fn made_named(linked: &[usize]) -> Value {
@@ -39080,8 +39065,9 @@ mod tests {
         std::fs::write(marks.join(quest), "").expect("the mark");
     }
 
-    /// Gives `quest` in `home` to two rooms more than the most a quest are
-    /// named, `rook-00` on: after osprey by name, an order three cases need.
+    /// Gives `quest` in `home` to two machines more than the most a quest
+    /// are named, `rook-00` on: after osprey by name, an order three cases
+    /// need.
     fn given_to_machines(home: &Places, quest: &str) {
         for i in 0..MOST_NAMED_GIVEN + 2 {
             (home.give(&format!("rook-{i:02}"), quest)).expect("given to a room");
@@ -39135,8 +39121,8 @@ mod tests {
     /// holds, on the runtime it makes.
     async fn linked_machines_are_named_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        // Tern is served the child, which more rooms than the most
-        // were given.
+        // Tern is served the child, which more machines than the most were
+        // given.
         let given = top_and_child(&dir.path().join("given"), Some("tern"));
         given_to_machines(&given, CHILD);
         // It is served the child, which as many reach by the quest
@@ -39153,8 +39139,8 @@ mod tests {
         given_to_machines(&held, &under);
         let (mut named, mut later, mut last) = (Vec::new(), Vec::new(), Vec::new());
         for (home, kept) in [(given, "given"), (reached, "reached"), (held, "held")] {
-            // Skiff's node keeps a link to the last room by name and
-            // to one before it, and to no other.
+            // Skiff's node keeps a link to the last machine by name and to
+            // one before it, and to no other.
             let asks = starts::Asks::default();
             let _linked = (kept_link(&asks, "rook-33"), kept_link(&asks, "rook-20"));
             let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join(kept), &asks, home);
@@ -39283,7 +39269,7 @@ mod tests {
             "the log says which were named as the link opened, and again once a room \
              linked"
         );
-        // A room named already links: the order alone moves.
+        // A machine named already links: the order alone moves.
         let _named = kept_link(&asks, "rook-05");
         let again = beside_heard((&mut lines, &mut far), Vec::new(), &mut looks).await;
         assert_eq!(again, None, "the same set is said no second time");
@@ -39297,7 +39283,7 @@ mod tests {
             "a machine the node keeps no link to is named no sooner"
         );
 
-        // Fewer rooms than the most: a link that comes moves nothing.
+        // Fewer machines than the most: a link that comes moves nothing.
         let few = top_and_child(&dir.path().join("few"), Some("tern"));
         for machine in ["rook-00", "rook-01", "rook-02"] {
             few.give(machine, CHILD).expect("given to a room");
@@ -39342,7 +39328,7 @@ mod tests {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let home = top_and_child(&dir.path().join("many"), Some("tern"));
             given_to_machines(&home, CHILD);
-            // Skiff's node keeps a link to every room but the first.
+            // Skiff's node keeps a link to every machine but the first.
             let asks = starts::Asks::default();
             let machines = (1..MOST_NAMED_GIVEN + 2).map(|i| format!("rook-{i:02}"));
             let _linked: Vec<_> = machines.map(|name| kept_link(&asks, &name)).collect();
@@ -39366,10 +39352,10 @@ mod tests {
     }
 
     /// Skiff's end of a link to tern as [`skiff_keeping_tern`] makes
-    /// it, sharing a quest more rooms than the most were given, once
-    /// skiff's node keeps a link to the last of them by name and
-    /// tern has heard that room named: the link's far end, the looks
-    /// counted so far, and the link kept to the room.
+    /// it, sharing a quest more machines than the most were given, once
+    /// skiff's node keeps a link to the last of them by name and tern has
+    /// heard that machine named: the link's far end, the looks counted so
+    /// far, and the link kept to the machine.
     async fn tern_told_the_last_machine(
         dir: &std::path::Path,
         asks: &starts::Asks,
@@ -39443,11 +39429,11 @@ mod tests {
         looking_on_one().block_on(async {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let asks = starts::Asks::default();
-            // The node keeps two links to one room and one of them
-            // goes: the room is linked for as long as the other stands.
+            // The node keeps two links to one machine and one of them goes:
+            // the machine is linked for as long as the other stands.
             let _held = kept_link(&asks, "rook-32");
             drop(kept_link(&asks, "rook-32"));
-            // Its link to the last room by name stood two hundred
+            // Its link to the last machine by name stood two hundred
             // seconds, and went a hundred before its link to tern is
             // made.
             let last = kept_link(&asks, "rook-33");
@@ -39507,10 +39493,10 @@ mod tests {
     async fn two_machines_gone_keep_each_its_place_for_its_own_time_on_a_link_made_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asks = starts::Asks::default();
-        // The node keeps two links to one room and a link to the
-        // last by name. One of the two goes at once, the last room's
-        // two hundred seconds on, and the other of the two forty
-        // after that: sixty before the node's link to tern is made.
+        // The node keeps two links to one machine and a link to the last by
+        // name. One of the two goes at once, the last machine's two hundred
+        // seconds on, and the other of the two forty after that: sixty
+        // before the node's link to tern is made.
         let held = kept_link(&asks, "rook-32");
         drop(kept_link(&asks, "rook-32"));
         let last = kept_link(&asks, "rook-33");
@@ -39533,8 +39519,8 @@ mod tests {
             "the room that went first is not forgotten as the next goes"
         );
         assert!(looks <= 2, "said as the link opens: after {looks} looks");
-        // The last room went a hundred seconds before the link was
-        // made, and the other sixty.
+        // The last machine went a hundred seconds before the link was made,
+        // and the other sixty.
         for (gone, left) in [(50, [32].as_slice()), (90, [].as_slice())] {
             let ends = (&mut lines, &mut far);
             let quiet = gone - 3 - looks;
@@ -39568,10 +39554,9 @@ mod tests {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let home = top_and_child(dir.path(), Some("tern"));
             given_to_machines(&home, CHILD);
-            // Skiff's node keeps a link to every room but the first,
-            // one more than an end names, and its link to the first
-            // of them by name went ten seconds before its link to
-            // tern is made.
+            // Skiff's node keeps a link to every machine but the first, one
+            // more than an end names, and its link to the first of them by
+            // name went ten seconds before its link to tern is made.
             let asks = starts::Asks::default();
             let first = kept_link(&asks, "rook-01");
             let machines = (2..MOST_NAMED_GIVEN + 2).map(|i| format!("rook-{i:02}"));
@@ -39656,8 +39641,8 @@ mod tests {
             let home = top_and_child(dir.path(), Some("tern"));
             home.offer(TOP, &[]).expect("the quest above shared too");
             given_to_machines(&home, CHILD);
-            // The quest above is given to as many, the last room by
-            // name not among them.
+            // The quest above is given to as many, the last machine by name
+            // not among them.
             for i in (0..=MOST_NAMED_GIVEN).chain([40]) {
                 (home.give(&format!("rook-{i:02}"), TOP)).expect("given to a room");
             }
@@ -39681,7 +39666,7 @@ mod tests {
                 again, None,
                 "nothing moves over two looks at the marks and more"
             );
-            // A room given both quests links: each cut names one more
+            // A machine given both quests links: each cut names one more
             // linked, and the first quest still speaks for both.
             let _next = kept_link(&asks, "rook-32");
             let ends = (&mut lines, &mut far);
@@ -39811,11 +39796,11 @@ mod tests {
         let home = top_and_child(&dir.path().join("skiff"), None);
         home.offer(TOP, &[]).expect("the quest above shared too");
         // Osprey is served sixty-five quests under the top, and each
-        // of sixty-four rooms holds a mark: the last two by name the
-        // top's, so they reach every one, and the rest a quest of no
-        // kin. With the two quests osprey isn't served that is 4,162
-        // judgements, taken by machine and then by quest: osprey's
-        // two, then sixty-five a room.
+        // of sixty-four machines holds a mark: the last two by name the
+        // top's, so they reach every one, and the rest a quest of no kin.
+        // With the two quests osprey isn't served that is 4,162 judgements,
+        // taken by machine and then by quest: osprey's two, then sixty-five
+        // a machine.
         let mut served = vec![CHILD.to_owned()];
         served.extend((0..64).map(|n| under_top(&home, n)));
         for quest in &served {
@@ -39927,7 +39912,7 @@ mod tests {
         let (skiff, wren) = (hello_of("skiff", true), hello_of("wren", false));
         let mut to_wren = exchange_with(home, &skiff, &wren, true, !KEYED);
         // Four looks that judge go round all that is held, and the
-        // last room's two come last of it.
+        // last machine's two come last of it.
         let (_, first) = beside_said(&mut to_wren).expect("said");
         assert_eq!(first, Value::Null, "none reaches a quest of wren's yet");
         for look in 2..4 {
@@ -40117,8 +40102,8 @@ mod tests {
         );
     }
 
-    // Two ends as they run, neither played by hand: rooms share nothing
-    // with each other, a room takes what its home gave it, and nothing
+    // Two ends as they run, neither played by hand: machines share nothing
+    // with each other, a machine takes what its home gave it, and nothing
     // the home didn't.
     #[tokio::test(start_paused = true)]
     async fn two_workers_share_no_quest_and_a_worker_takes_what_its_home_gave_it() {
@@ -40159,7 +40144,7 @@ mod tests {
     /// A quest skiff shares beside the child, which it gave no one.
     const UNCARRIED: &str = "QEST-20261116-KEEPME";
 
-    /// Two rooms of one home as their nodes run them, neither played by
+    /// Two machines of one home as their nodes run them, neither played by
     /// hand, both under `places`: skiff and kestrel each declare
     /// themselves a worker, and neither made the other. Skiff shares
     /// the child, which it gave kestrel as a carry's share does, with a
@@ -40230,13 +40215,13 @@ mod tests {
         kestrel
     }
 
-    // A carry from one room to another sent its handover home and out
-    // again, since two rooms shared nothing, and stood still while
-    // home's link was down. Two ends as they run, neither played by
-    // hand: what the leaving room left in its own folder of the
-    // handover stands on the room that holds the mark, with nothing
-    // else of that quest and nothing of another, and a room that holds
-    // no mark takes nothing.
+    // A carry from one machine to another sent its handover home and out
+    // again, since two machines shared nothing, and stood still while
+    // home's link was down. Two ends as they run, neither played by hand:
+    // what the leaving machine left in its own folder of the handover
+    // stands on the machine that holds the mark, with nothing else of that
+    // quest and nothing of another, and a machine that holds no mark takes
+    // nothing.
     #[tokio::test(start_paused = true)]
     async fn two_machines_hand_a_carrys_handover_to_each_other_and_nothing_else() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -40274,7 +40259,8 @@ mod tests {
 
     /// Runs `machine`'s end of a link over `pipe` as its node does, on
     /// `store`, sharing `shares`, its machine kept in `dir` and declaring
-    /// that it `costs` money, as a room does, or that it doesn't.
+    /// that it `costs` money, as an agents' machine does, or that it
+    /// doesn't.
     fn declaring_end(
         end: (&Memory, &'static str),
         pipe: DuplexStream,
@@ -40392,8 +40378,8 @@ mod tests {
         }
         kestrel.start_here("gull01", lane("gull01"), true);
         let kept = |machine: &str| dir.path().join(machine);
-        // skiff and kestrel each declare a cost, as rooms do; tern, a
-        // lasting machine, declares none, and gave skiff the child.
+        // skiff and kestrel each declare a cost, as agents' machines do;
+        // tern, a lasting machine, declares none, and gave skiff the child.
         let quests = places_in(&kept("skiff"));
         let (near, far) = tokio::io::duplex(1 << 16);
         let _to_kestrel = declaring_end(
@@ -40515,7 +40501,7 @@ mod tests {
         }
         kestrel.start_here("gull01", lane("gull01"), true);
         let kept = |machine: &str| dir.path().join(machine);
-        // Each declares a cost, as rooms do.
+        // Each declares a cost, as agents' machines do.
         let linked = || {
             let (near, far) = tokio::io::duplex(1 << 16);
             let end = |store, machine, pipe| {
@@ -40693,8 +40679,8 @@ mod tests {
         };
         let refused = |does: &str| Err(format!("skiff {does} a worker"));
 
-        // skiff declares a cost, as a room does, and so does tern, which
-        // skiff's node let in as it lets in a peer.
+        // skiff declares a cost, as an agents' machine does, and so does
+        // tern, which skiff's node let in as it lets in a peer.
         let kept = dir.path().join("workers");
         let skiff = Memory::default();
         let (near, far) = tokio::io::duplex(1 << 16);
@@ -40821,9 +40807,9 @@ mod tests {
     const BY_A_PROGRAM: &str = "skiff dialled tern by a provider's program, which proves no \
         worker beside it, as a link tern dials by a key skiff's key file pins to its name would";
 
-    /// What skiff, a room, answers a start tern asks it marked as the
-    /// person's carry, and what skiff's node was asked to start, if it
-    /// was, as [`a_made_asked`] tells both.
+    /// What skiff, an agents' machine, answers a start tern asks it marked
+    /// as the person's carry, and what skiff's node was asked to start, if
+    /// it was, as [`a_made_asked`] tells both.
     async fn a_start_asked_of_a_machine(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
@@ -40852,12 +40838,12 @@ mod tests {
         asks
     }
 
-    /// What skiff, a room, answers a start numbered 1 that tern asks
-    /// it marked as the person's carry, and each of `also`, said after
+    /// What skiff, an agents' machine, answers a start numbered 1 that tern
+    /// asks it marked as the person's carry, and each of `also`, said after
     /// it, a run by why it failed; and what skiff's node was asked to
-    /// start, if it was: the machine it is from, the start, and whether
-    /// the end says a key proved that machine. tern declares that it
-    /// `costs` money, as a room does, or that it doesn't; skiff's end
+    /// start, if it was: the machine it is from, the start, and whether the
+    /// end says a key proved that machine. tern declares that it `costs`
+    /// money, as an agents' machine does, or that it doesn't; skiff's end
     /// judges tern by `membership` over a connection as `shaped` makes
     /// it, and answers the gates of a worker named wren where
     /// `answers_gates`.
@@ -40969,8 +40955,8 @@ mod tests {
     }
 
     /// What skiff answers as [`a_machine_heard_opening`] tells, a
-    /// room or not and keeping what `skiff` says of which machine
-    /// made it.
+    /// machine or not and keeping what `skiff` says of which machine made
+    /// it.
     async fn a_machine_heard_keeping(
         skiff: (bool, Kept),
         membership: impl Membership + 'static,
@@ -41087,8 +41073,8 @@ mod tests {
         (answers, asked)
     }
 
-    /// What skiff, a room, answers tern's end of h-1 for `by`, said
-    /// after its start as [`a_made_asked`] tells, and the end skiff's
+    /// What skiff, an agents' machine, answers tern's end of h-1 for `by`,
+    /// said after its start as [`a_made_asked`] tells, and the end skiff's
     /// node was asked, if it was asked one.
     async fn an_end_asked_of_a_machine(
         membership: impl Membership + 'static,
@@ -41172,7 +41158,7 @@ mod tests {
         );
 
         // A proven sibling ends nothing for the person, whose word no
-        // room's is, nor for an ended starter's orchestrator.
+        // machine's is, nor for an ended starter's orchestrator.
         let orphaned = hold::end::Asker::Orphaned(hold::end::Orphaned {
             starter: "TERN01".to_owned(),
             ender: "WCJQSG".to_owned(),
@@ -41210,13 +41196,13 @@ mod tests {
         ])
     }
 
-    /// What skiff, a room, answers a harness tern, a room something
-    /// proved to it, asks it to take.
+    /// What skiff, an agents' machine, answers a harness tern, a machine
+    /// something proved to it, asks it to take.
     const NO_HARNESS_PASSED: &str = "skiff takes no harness for tern, a room beside it: a room \
                                      passes on only a build of mycelium it proved";
 
-    /// What skiff, a room, answers `take`, which tern asks it as 2
-    /// after its start as [`a_made_asked`] tells, saying that its node
+    /// What skiff, an agents' machine, answers `take`, which tern asks it
+    /// as 2 after its start as [`a_made_asked`] tells, saying that its node
     /// proved the build and passes it on, and the take skiff's node
     /// was asked, if it was asked one.
     async fn a_take_asked_of_a_made(
@@ -41236,8 +41222,8 @@ mod tests {
         a_made_asked_to_take(membership, shaped, declaring, take).await
     }
 
-    /// What skiff, a room, answers `take`, which tern asks it as 2
-    /// after its start as [`a_made_asked`] tells, and the take skiff's
+    /// What skiff, an agents' machine, answers `take`, which tern asks it
+    /// as 2 after its start as [`a_made_asked`] tells, and the take skiff's
     /// node was asked, if it was asked one.
     async fn a_made_asked_to_take(
         membership: impl Membership + 'static,
@@ -41302,7 +41288,7 @@ mod tests {
             let (reply, taken) = by_a_line(("wren", Mycelium)).await;
             assert_eq!((reply, taken), (Err(a_thirds.to_owned()), None));
         }
-        // A line this node dialled proves a take only of a room beside
+        // A line this node dialled proves a take only of a machine beside
         // it: a lasting machine that line reached is no sibling, and
         // no key proved it.
         let (reply, taken) =
@@ -41384,7 +41370,7 @@ mod tests {
             }
             serde_json::from_value::<Frame>(json!({"Take": take})).expect("a take reads")
         };
-        // A room beside this one passes a build on that goes onward.
+        // A machine beside this one passes a build on that goes onward.
         let proven = Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -41539,8 +41525,8 @@ mod tests {
             assert_eq!(word, written, "{said:?}");
         }
 
-        // The word adds to what proved the room, and stands in for
-        // none of it: a sibling nothing proved is refused as before.
+        // The word adds to what proved the machine, and stands in for none
+        // of it: a sibling nothing proved is refused as before.
         let take = a_take_said(Some(true));
         let (reply, taken) =
             a_made_asked_to_take(member("skiff"), |end| end, (true, false), take).await;
@@ -41617,10 +41603,10 @@ mod tests {
     }
 
     /// How a refusal ends where no ask of a worker's does what was
-    /// asked, and where none of a room's does, each ahead of what is
-    /// told. Neither a worker's start nor a room's run says that a
-    /// cell asked it, so its asker is told what a session does and
-    /// never to do it.
+    /// asked, and where none of a machine's does, each ahead of what is
+    /// told. Neither a worker's start nor a machine's run says that a cell
+    /// asked it, so its asker is told what a session does and never to do
+    /// it.
     const NO_WORKERS: &str = "no ask of a worker's lifts that, and that isn't the person's to do \
                               by hand: a session that meets this tells its orchestrator, as a \
                               finding, that ";
@@ -41632,7 +41618,7 @@ mod tests {
     const GIVEN: &str = "QEST-20261124-GIVEN1";
 
     /// What skiff keeps of what the machine that made it said tern, a
-    /// room beside it, was given.
+    /// machine beside it, was given.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Word {
         /// That kestrel made skiff, and said tern was given [`GIVEN`].
@@ -41676,7 +41662,7 @@ mod tests {
         AsItsWorker,
     }
 
-    /// A run as a room's node says a packed one of a session in
+    /// A run as an agents' machine's node says a packed one of a session in
     /// `quest` across a link: an agent's, through its machine's door.
     fn packed(quest: Option<&str>) -> Run {
         let command = [
@@ -41736,8 +41722,8 @@ mod tests {
         }
     }
 
-    /// What skiff, a room kestrel made, says of each of `runs` as
-    /// tern, a room too, asks it: why it failed, which for one handed
+    /// What skiff, a machine kestrel made, says of each of `runs` as tern,
+    /// an agents' machine too, asks it: why it failed, which for one handed
     /// on is that skiff's node refused it; and each run that node was
     /// handed. tern is proven to skiff as `reached` says, and skiff
     /// keeps of what tern was given what `word` says.
@@ -42171,14 +42157,14 @@ mod tests {
     }
 
     /// Whether `run` says the word that a link's end let it on which
-    /// machine made both rooms, read as the wire says it.
+    /// machine made both machines, read as the wire says it.
     fn says_made_alike(run: &Run) -> bool {
         let said = serde_json::to_value(run).expect("a run says itself");
         said.get("made_alike") == Some(&json!(true))
     }
 
     /// `run`, saying too that a link's end let it on which machine
-    /// made both rooms, in the wire's own words.
+    /// made both machines, in the wire's own words.
     fn marked_made_alike(run: Run) -> Run {
         let mut said = serde_json::to_value(run).expect("a run says itself");
         said["made_alike"] = json!(true);
@@ -42255,14 +42241,13 @@ mod tests {
     }
 
     // What lets such a run is this machine's own record of its maker
-    // held against the word the asking room's node said of its own,
-    // so each that fails lets nothing: a room that says another
-    // machine made it, or none, or said one and then none; a record
-    // this machine doesn't keep; and the machine the record names,
-    // whose run is its maker's and no room's. The room is told what
-    // it was told before there was a second word, so it learns
-    // nothing of which machine this one keeps; the log says which
-    // failed.
+    // held against the word the asking machine's node said of its own, so
+    // each that fails lets nothing: a machine that says another machine
+    // made it, or none, or said one and then none; a record this machine
+    // doesn't keep; and the machine the record names, whose run is its
+    // maker's and no machine's. The machine is told what it was told before
+    // there was a second word, so it learns nothing of which machine this
+    // one keeps; the log says which failed.
     #[tokio::test]
     async fn a_sibling_machine_is_let_no_run_where_its_word_of_its_maker_or_the_record_fails() {
         let ungiven = format!(
@@ -42393,7 +42378,7 @@ mod tests {
 
     // Only the end that hands a run to its node says which word let
     // it: what a far end says of that is dropped as the run is heard,
-    // so no room marks its own run as let on which machine made it.
+    // so no machine marks its own run as let on which machine made it.
     #[tokio::test]
     async fn a_far_ends_word_that_its_run_was_let_as_made_alike_is_dropped_as_heard() {
         let runs = vec![marked_made_alike(packed(Some(GIVEN)))];
@@ -42411,9 +42396,9 @@ mod tests {
     }
 
     // One word or the other, never both: a node from before the
-    // second reads a run marked both as one its maker gave the room a
+    // second reads a run marked both as one its maker gave the machine a
     // part in, and begins it in the scratch of the quest named. So a
-    // room given the quest runs for it as before, whatever it says of
+    // machine given the quest runs for it as before, whatever it says of
     // its maker, and one given no part is never said to have been.
     #[tokio::test]
     async fn a_sibling_machines_run_is_never_marked_both_as_given_and_as_made_alike() {
@@ -42500,13 +42485,12 @@ mod tests {
         }
     }
 
-    /// What skiff, a room, first answers a lend tern asks of it over a
-    /// link, and each line skiff's node was asked meanwhile. Skiff's end
-    /// judges tern by `membership` over a connection as `shaped` makes
-    /// it and holds `hand`, as an end skiff's node keeps holds what
-    /// skiff was handed. Its node answers a lend asked for a room
-    /// beside it that tern has had enough, and all else that it starts
-    /// nothing.
+    /// What skiff, an agents' machine, first answers a lend tern asks of it
+    /// over a link, and each line skiff's node was asked meanwhile. Skiff's
+    /// end judges tern by `membership` over a connection as `shaped` makes
+    /// it and holds `hand`, as an end skiff's node keeps holds what skiff
+    /// was handed. Its node answers a lend asked for a machine beside it
+    /// that tern has had enough, and all else that it starts nothing.
     async fn a_lend_asked_of_a_machine(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
@@ -42618,8 +42602,8 @@ mod tests {
         };
         let none = Vec::<Value>::new();
 
-        // An end the room beside dialled, which a key proved: SSH runs
-        // it apart from the node, so it asks the node, naming the room.
+        // An end the machine beside dialled, which a key proved: SSH runs
+        // it apart from the node, so it asks the node, naming the machine.
         let (lent, heard) = a_lend_asked_of_a_machine(proven(), |end| end, None).await;
         assert_eq!(
             refusal(&lent),
@@ -42664,7 +42648,7 @@ mod tests {
         );
         assert_eq!(lends_beside(&heard), none, "and no node is asked");
 
-        // A room nothing proved is lent nothing, by neither.
+        // A machine nothing proved is lent nothing, by neither.
         let (lent, heard) = a_lend_asked_of_a_machine(member("skiff"), |end| end, hand()).await;
         let (status, why) = refusal(&lent);
         assert_eq!(status, 403, "a room no key or line proved: {why}");
@@ -42719,7 +42703,7 @@ mod tests {
         }
     }
 
-    /// What skiff, a room whose end carries its node's asks of tern,
+    /// What skiff, a machine whose end carries its node's asks of tern,
     /// first answers its node's ask that tern lend, and whether the
     /// lend left for tern instead, which answers nothing here. Skiff's
     /// end judges tern by `membership` over a connection as `shaped`
@@ -42831,8 +42815,9 @@ mod tests {
             "as is one its node's dial of a line reached: {said:?}"
         );
 
-        // Whatever an end nothing proved declares it is, a room, a
-        // lasting machine or nothing at all, its word opens nothing.
+        // Whatever an end nothing proved declares it is, an agents'
+        // machine, a lasting machine or nothing at all, its word opens
+        // nothing.
         for declared in [a_worker(), Some(declares(false)), None] {
             let unproven = a_lend_skiff_asks_of_tern(member("skiff"), |end| end, declared.clone());
             let (said, went) = unproven.await;
@@ -42907,8 +42892,8 @@ mod tests {
         assert!(relayed.is_none(), "and its node is asked nothing");
     }
 
-    // The same piece, the other half of each pair: of two rooms only the
-    // larger name dials, so on that room the sibling's end is the node's
+    // The same piece, the other half of each pair: of two machines only the
+    // larger name dials, so on that machine the sibling's end is the node's
     // own dial of a line of its SSH file, which no key came in by.
     #[tokio::test]
     async fn a_machine_lets_in_a_start_from_a_sibling_it_dialled_over_a_line_of_its_ssh_file() {
@@ -42957,7 +42942,7 @@ mod tests {
         );
         assert!(relayed.is_none(), "and hands its node nothing");
 
-        // A room neither let in by its key nor dialled over such a line
+        // A machine neither let in by its key nor dialled over such a line
         // is refused, and told why.
         let (reply, relayed) =
             a_start_asked_of_a_machine(member("skiff"), |end| end, (true, false)).await;
@@ -43166,7 +43151,7 @@ mod tests {
         })
     }
 
-    /// What skiff's node answers an ask of what a room senses.
+    /// What skiff's node answers an ask of what a machine senses.
     fn sensed() -> Response {
         Response::MachineSensed {
             lines: vec![json!({"unit": SENSED, "fields": {"replies": "3"}})],
@@ -43176,7 +43161,7 @@ mod tests {
     }
 
     /// A node at `socket` that tells of each ask it hears of what a
-    /// room senses and answers it `answer`. With none it holds each
+    /// machine senses and answers it `answer`. With none it holds each
     /// until its asker hangs up, and tells then of the source asked.
     fn senses_node(
         socket: &std::path::Path,
@@ -43238,7 +43223,7 @@ mod tests {
     }
 
     /// skiff linked by tern as `room` says, skiff's node answering what
-    /// a room senses as `answer` says ([`senses_node`]), and tern's
+    /// a machine senses as `answer` says ([`senses_node`]), and tern's
     /// opening words said.
     async fn skiff_sensing_for(how: How, answer: Option<Reply>) -> Sensed {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -43332,7 +43317,7 @@ mod tests {
     {
         for how in [How::Worker, How::Made] {
             let mut sensing = skiff_sensing_for(how, Some(Ok(sensed()))).await;
-            // A frame that names a room names it to nobody.
+            // A frame that names a machine names it to nobody.
             let asked = senses_asked(1, "threads", &[SENSED]);
             let mut asked = serde_json::to_value(asked).expect("a frame");
             asked["Senses"]["room"] = json!("wren");
@@ -44182,7 +44167,7 @@ mod tests {
         );
     }
 
-    /// A room's quests kept in `dir`, each held and shared in its own
+    /// A machine's quests kept in `dir`, each held and shared in its own
     /// right, as one it took from the machine that made it.
     fn made_holding(dir: &std::path::Path, quests: &[&str]) -> Places {
         let here = places_in(dir);
@@ -44199,8 +44184,8 @@ mod tests {
 
     /// Has \`room\` hear the machine that made it, osprey, say that it
     /// shares \`quests\` with it and which other machines were \`given\`
-    /// each, as that word crosses: the record is kept by the room's
-    /// own keeping, and osprey as the machine that made it.
+    /// each, as that word crosses: the record is kept by the machine's own
+    /// keeping, and osprey as the machine that made it.
     fn maker_says(machine: &Places, quests: &[&str], given: &Value) {
         let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
         let mut maker = exchange_with(machine.clone(), &skiff, &osprey, false, KEYED);
@@ -44221,7 +44206,7 @@ mod tests {
         shaped: fn(Connection) -> Connection,
     }
 
-    /// A room, which tern linked by a key of its own.
+    /// A machine, which tern linked by a key of its own.
     const A_MADE: Stood = Stood {
         declares: Some(true),
         keyed: true,
@@ -44303,8 +44288,8 @@ mod tests {
         (asks, BufReader::new(far_reading).lines(), far_writing, end)
     }
 
-    /// Skiff, a room that declares itself a worker and shares \`here\`,
-    /// linked by a key of tern's own: a room beside it that declares
+    /// Skiff, a machine that declares itself a worker and shares \`here\`,
+    /// linked by a key of tern's own: a machine beside it that declares
     /// itself one too and that neither made nor was made by it.
     async fn skiff_beside_tern(kept: &std::path::Path, here: Places) -> BesideLink {
         skiff_linked_by_tern(kept, here, A_MADE, &tern_opening(Some(declares(true)))).await
@@ -44355,7 +44340,7 @@ mod tests {
             .collect()
     }
 
-    /// What skiff tells a room beside it of a quest it doesn't reach.
+    /// What skiff tells a machine beside it of a quest it doesn't reach.
     const BESIDE: &str = "skiff answers tern, a machine beside it, for a hypha skiff shares \
                           still that the machine that made skiff said tern was given too or \
                           reaches, and this is none. Ask the machine that gave it";
@@ -44510,7 +44495,7 @@ mod tests {
         // who was given the quest, and so a record that names osprey.
         // The one row that keeps none has tern the first that says
         // it made skiff; said against osprey's, as the row after
-        // says it, the word is unsaid and tern a room beside
+        // says it, the word is unsaid and tern an agents' machine beside
         // ([`weighed`]).
         for (name, stood, opening, refused, recorded) in [
             ("beside", A_MADE, &machine, None, true),
@@ -44563,7 +44548,7 @@ mod tests {
         }
     }
 
-    /// What skiff tells a room beside it that nothing proved.
+    /// What skiff tells a machine beside it that nothing proved.
     const UNKEYED: &str = "skiff answers a machine beside it only over a link that came in by \
                            that machine's own key, or one it dialled by a line of its SSH \
                            file, and this one with tern is neither";
@@ -44621,7 +44606,7 @@ mod tests {
             ),
             ("a program's dial", a_programs, &machine, Some(None)),
             ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
-            // A room that says it made skiff.
+            // A machine that says it made skiff.
             ("a maker's word", dialled, &maker, None),
         ] {
             let kept = dir.path().join(name);
@@ -45040,8 +45025,8 @@ mod tests {
         );
     }
 
-    /// Skiff, a room that declares itself a worker, whose node dialled
-    /// tern, a room beside it that declares itself one too, over a
+    /// Skiff, a machine that declares itself a worker, whose node dialled
+    /// tern, a machine beside it that declares itself one too, over a
     /// connection `shaped` so: the far end's lines and writing, and
     /// the asks of skiff's node, once it reaches tern through the link
     /// and skiff's end has said, and so knows, that it is a worker.
@@ -45162,7 +45147,7 @@ mod tests {
 
         // No test stands an end that has yet to hear what its
         // machine declares, so the judge is asked itself, as the
-        // one that answers a room beside is.
+        // one that answers a machine beside is.
         for here in [Here::Asking, Here::Unsaid, Here::Worker] {
             let sent = sends_a_quest(here, true);
             assert_eq!(sent, Sends::Quest, "{here:?}, over a proven link");
@@ -45189,7 +45174,7 @@ mod tests {
     // Two mutants walked past: an end that framed every take its node
     // asks as passed on, and one that framed none so. The dialling
     // end writes the word only for a build its node says it proved
-    // and passes on, since a room beside takes a build by that word.
+    // and passes on, since a machine beside takes a build by that word.
     #[tokio::test]
     async fn a_dialling_end_frames_a_take_as_passed_on_only_where_its_node_passed_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -45268,7 +45253,7 @@ mod tests {
 
         // What a client asks still crosses, for the far end to judge:
         // a maker's dial by a program proves no name either, and its
-        // take of the room it made goes by that.
+        // take of the machine it made goes by that.
         let mut asking = std::pin::pin!(asks.take("tern", take()));
         let heard = tokio::select! {
             biased;
@@ -45386,7 +45371,7 @@ mod tests {
         );
     }
 
-    /// The word of a take that goes onward to every room, as it is
+    /// The word of a take that goes onward to every machine, as it is
     /// written.
     fn every_machine() -> Value {
         json!({"onward": true, "to_all": true})
@@ -45441,7 +45426,7 @@ mod tests {
                 "the end answers it itself, passed on or not ({passed})"
             );
         }
-        // And the link still carries the next take, which names a room.
+        // And the link still carries the next take, which names a machine.
         let named = a_take_worded(&json!({"to": ["wren"]}));
         let mut asking = std::pin::pin!(asks.take("tern", named));
         let heard = tokio::select! {
@@ -46179,7 +46164,7 @@ mod tests {
         let store = skiff.clone();
         let _end = tokio::spawn(async move {
             let (reading, writing) = tokio::io::split(near);
-            // A room is reached as a worker by its way in.
+            // A machine is reached as a worker by its way in.
             let made = Connection {
                 releases: true,
                 worker: true,
@@ -46262,7 +46247,7 @@ mod tests {
     /// it shares under `kept`: the test's end has said it is
     /// `machine`, that its way in releases skiff, as the end that
     /// made it does, and that `living` lives there. Skiff let the
-    /// link in by a key pinned to `machine`, as a room lets in the
+    /// link in by a key pinned to `machine`, as a machine lets in the
     /// machine that made it.
     async fn says_it_made_skiff(
         skiff: &Memory,
@@ -46422,7 +46407,7 @@ mod tests {
         // pin let in would have taken its name.
         hangs_up((kestrels_reading, kestrel, kestrels)).await;
 
-        // A room beside passed on a way under kestrel's name, and the
+        // A machine beside passed on a way under kestrel's name, and the
         // key it said lets this end in as kestrel.
         let said = ("kestrel", "merlin");
         let (_again_reading, mut again, _) =
@@ -46463,8 +46448,8 @@ mod tests {
     // name is proved no better than its own: a key a hand pinned
     // takes over from any, and an end no such key proved from
     // another such, as a provider's way in that links again does,
-    // or a room beside that this node dials by a line and that
-    // dials it by a way passed on.
+    // or a machine beside that this node dials by a line and that dials it
+    // by a way passed on.
     #[tokio::test(start_paused = true)]
     async fn a_newer_link_takes_over_from_one_proved_no_better() {
         use LetInBy::{AHandsPin, AWaysPin, SkiffsOwnLine, Unkeyed};
@@ -47185,7 +47170,7 @@ mod tests {
         }
     }
 
-    /// The quest tern carries to skiff where a room asks an arrival.
+    /// The quest tern carries to skiff where a machine asks an arrival.
     const CARRIED: &str = "QEST-20261124-SKIFF1";
 
     /// The start a carry of [`CARRIED`] from the machine `from` gives
@@ -47231,7 +47216,7 @@ mod tests {
         Apart,
         /// Skiff's node dials tern so, as a machine it made for the
         /// person, and each machine says it declares itself no
-        /// worker, as a person's own machine and the room it made do.
+        /// worker, as a person's own machine and the machine it made do.
         Made,
     }
 
@@ -47267,7 +47252,7 @@ mod tests {
     }
 
     impl Back<'_> {
-        /// Tern a room skiff made and dials, asked to carry
+        /// Tern an agents' machine skiff made and dials, asked to carry
         /// [`CARRIED`] back to skiff for the person, that carry not
         /// yet answered, and skiff answering no gates: its node lists
         /// the session each case here brings and the quest's own
@@ -48414,9 +48399,9 @@ mod tests {
         asks
     }
 
-    /// What skiff, a room, answers each of `starts` as tern, a room
-    /// too, asks it, skiff keeping `told` as the carries each machine
-    /// told it; its link's key proving tern where `proven` says so,
+    /// What skiff, an agents' machine, answers each of `starts` as tern, a
+    /// machine too, asks it, skiff keeping `told` as the carries each
+    /// machine told it; its link's key proving tern where `proven` says so,
     /// and tern its own worker by its way in where `worker` does; and
     /// each ask skiff's node was handed.
     async fn arrivals_asked_of_skiff(
@@ -48443,7 +48428,7 @@ mod tests {
     }
 
     /// What skiff keeps of the machine that made it, where a sibling
-    /// room asks it an arrival.
+    /// machine asks it an arrival.
     #[derive(Debug, Clone, Copy)]
     enum MadeBy<'a> {
         /// Its file of that machine says this.
@@ -48485,9 +48470,9 @@ mod tests {
     }
 
     /// As [`arrivals_asked_made`], tern proven to skiff as `by` says.
-    /// Tern's end says it carries no seat's own arrival, as an end
-    /// older than that word says nothing of it, so each of these is
-    /// answered as it was before the word.
+    /// Tern's end says it carries no session's own arrival, as an end older
+    /// than that word says nothing of it, so each of these is answered as
+    /// it was before the word.
     async fn arrivals_asked_proven(
         made_by: MadeBy<'_>,
         machines: bool,
@@ -48503,7 +48488,7 @@ mod tests {
     enum Own {
         /// Nothing: skiff only reaches the quest.
         Reaches,
-        /// It shares the quest, as a room given it does.
+        /// It shares the quest, as a machine given it does.
         Shares,
         /// It shared the quest, and a person stopped that here.
         Stopped,
@@ -48565,7 +48550,7 @@ mod tests {
         GivenBackCarried,
         /// As [`Self::Given`], the gift one to write.
         GivenToWrite,
-        /// As [`Self::Given`], the gift a seat.
+        /// As [`Self::Given`], the gift for a session.
         GivenASession,
         /// As [`Self::Given`], and a carry out of skiff then gave tern
         /// the quest to write, over the person's gift.
@@ -48709,7 +48694,7 @@ mod tests {
             gifts_held_until: None,
             bids: Bids::Started,
         };
-        /// Tern's end says it carries a seat's own arrival, and skiff
+        /// Tern's end says it carries a session's own arrival, and skiff
         /// keeps its maker's word that tern was given [`CARRIED`],
         /// which skiff shares too.
         const GIVEN: Self = SessionOwn {
@@ -49251,7 +49236,7 @@ mod tests {
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let asked = || vec![arrival("tern", "skiff", "s1")];
         let made = MadeBy::Kept("kestrel");
-        // No carry was told: the line proves the room and lets nothing.
+        // No carry was told: the line proves the machine and lets nothing.
         let (answers, handed, marked) =
             arrivals_asked_proven(made, true, &[], (Proof::Line, false), asked()).await;
         let untold = "skiff starts no arrival for tern: nothing skiff read says the end that \
@@ -49479,7 +49464,7 @@ mod tests {
             // made on the maker's word and never ahead of it.
             assert!(!marked, "nor is its handover marked: {told:?}");
         }
-        // A room that is skiff's own worker by its way in is no sibling:
+        // A machine that is skiff's own worker by its way in is no sibling:
         // it is refused the arrival as it is any start, told carry or
         // none.
         let told = [("kestrel", told_to_skiff(mins(5)))];
@@ -49489,9 +49474,9 @@ mod tests {
         assert!(handed.is_empty(), "and nothing is started: {handed:?}");
     }
 
-    /// The arrival of `session`, a seat that carried itself from tern
-    /// to skiff with [`CARRIED`] by the order of the cell `by`, for
-    /// `why`: no carry of the person's, so it bears no mark of one.
+    /// The arrival of `session`, a session that carried itself from tern to
+    /// skiff with [`CARRIED`] by the order of the cell `by`, for `why`: no
+    /// carry of the person's, so it bears no mark of one.
     fn own_arrival(session: &str, by: &str, why: &str) -> Start {
         let one = crate::carry::Done {
             session: session.to_owned(),
@@ -49512,7 +49497,7 @@ mod tests {
                           QEST-20261124-SKIFF1 from tern to it";
 
     /// Skiff's refusal of an arrival tern asked, for `why`, as it
-    /// words one to an end that says it carries a seat's own.
+    /// words one to an end that says it carries a session's own.
     fn nothing_started(why: &str) -> Reply {
         let opens = crate::wire::NOTHING_STARTED;
         Err(format!("{opens}skiff starts no arrival for tern: {why}"))
@@ -49525,7 +49510,7 @@ mod tests {
     #[tokio::test]
     async fn a_sessions_own_arrival_starts_where_its_maker_gave_the_asking_machine_its_quest() {
         let made = || MadeBy::Kept("kestrel");
-        // It says it may cost, which no agent's start a room asks may.
+        // It says it may cost, which no agent's start a machine asks may.
         let asked = || {
             let mut start = own_arrival("s1", "ORCH01", "its room is full");
             start.may_cost = true;
@@ -49533,7 +49518,7 @@ mod tests {
         };
         let keyed = (Proof::Key, false);
         let started = |reply: &Reply| matches!(reply, Ok(Response::Started(started)) if started.held == "arrived");
-        // Of two rooms only one dials, so the word lets it whichever
+        // Of two machines only one dials, so the word lets it whichever
         // proved tern: the key its link came in by, or skiff's own
         // dial of its line, with gates to answer or none.
         for by in [Proof::Key, Proof::Line, Proof::GatedLine] {
@@ -49578,8 +49563,8 @@ mod tests {
             "the log says whose word let it, and that no carry was told: {said:?}"
         );
         // An end that says nothing of seats is one from before this
-        // word: it parks no seat toward skiff, and is answered as
-        // it was, word for word.
+        // word: it parks no session toward skiff, and is answered as it
+        // was, word for word.
         let older = SessionOwn {
             said: false,
             ..SessionOwn::GIVEN
@@ -49648,8 +49633,8 @@ mod tests {
             said.contains(&let_in),
             "the log names the node as who it says ordered it: {said:?}"
         );
-        // Wren's node orders no seat of tern's, though wren is a
-        // machine and its node's name is shaped the same.
+        // Wren's node orders no session of tern's, though wren is a machine
+        // and its node's name is shaped the same.
         let other = (asked("node@wren"), SessionOwn::GIVEN);
         let (answers, handed, marked) =
             arrivals_asked_own(made(), true, &[], (Proof::Key, false), other).await;
@@ -49662,9 +49647,9 @@ mod tests {
             handed.is_empty() && !marked,
             "and nothing is started or marked for it: {handed:?}"
         );
-        // Tern can't say its seat left wren to name wren's node: the
-        // machine an arrival says it left is held to the room that
-        // asks before who ordered it is read.
+        // Tern can't say its session left wren to name wren's node: the
+        // machine an arrival says it left is held to the machine that asks
+        // before who ordered it is read.
         let one = crate::carry::Done {
             session: "s1".to_owned(),
             started_before: None,
@@ -49853,12 +49838,12 @@ mod tests {
         }
     }
 
-    /// What skiff's log keeps of a seat's own arrival of a quest it
+    /// What skiff's log keeps of a session's own arrival of a quest it
     /// shares none of in its own right.
     const SHARES_NONE: &str =
         "skiff shares none of QEST-20261124-SKIFF1 itself, so it starts no seat of it";
 
-    /// Has tern, given the quest by skiff's maker, ask skiff a seat's
+    /// Has tern, given the quest by skiff's maker, ask skiff a session's
     /// own arrival where skiff keeps of the quest what `own` says,
     /// and holds that none starts, that tern is told only that no
     /// carry was told for it, and that skiff's log keeps why besides,
@@ -49973,8 +49958,8 @@ mod tests {
     async fn the_persons_carry_arrives_as_it_did_between_two_machines_that_say_sessions() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
-        // Tern says the word and was given nothing, as a room is that
-        // only the person's carry goes to.
+        // Tern says the word and was given nothing, as an agents' machine
+        // is that only the person's carry goes to.
         let said = SessionOwn {
             given: &[],
             ..SessionOwn::GIVEN
@@ -50111,8 +50096,8 @@ mod tests {
                 "nothing is started, and no mark is put back: {how:?} {handed:?}"
             );
         }
-        // A person's gift of the quest to that room on this machine is
-        // the newer word, and lets its seats arrive again.
+        // A person's gift of the quest to that machine on this machine is
+        // the newer word, and lets its sessions arrive again.
         let (answers, handed, marked) =
             arrivals_asked_own(made(), true, &[], keyed, (asked(), took(Took::Given))).await;
         assert!(
@@ -50185,11 +50170,11 @@ mod tests {
         assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
     }
 
-    // The taking back is told a room only where all else would have
-    // let its seat arrive: one its maker gave nothing, or whose quest
-    // skiff only reaches, hears that no carry was told and no more,
-    // since the rest is what this machine keeps. And a time that
-    // can't be read refuses a seat's own as it does a told carry.
+    // The taking back is told a machine only where all else would have let
+    // its session arrive: one its maker gave nothing, or whose quest skiff
+    // only reaches, hears that no carry was told and no more, since the
+    // rest is what this machine keeps. And a time that can't be read
+    // refuses a session's own as it does a told carry.
     #[tokio::test]
     async fn a_taking_back_is_told_a_machine_only_where_all_else_let_its_session_arrive() {
         let made = || MadeBy::Kept("kestrel");
@@ -50495,7 +50480,7 @@ mod tests {
             (MadeBy::Kept("kestrel"), vec![gulls(5)], untold),
             (MadeBy::Kept("kestrel"), vec![gulls(5), kestrels(61)], late),
             (MadeBy::Kept("osprey"), vec![kestrels(5)], untold),
-            // The room that asks is never the end whose word lets it.
+            // The machine that asks is never the end whose word lets it.
             (
                 MadeBy::Kept("tern"),
                 vec![("tern", told_to_skiff(mins(5)))],
@@ -50603,9 +50588,10 @@ mod tests {
     async fn a_worker_sends_another_worker_only_what_its_sessions_can_use() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let id = |n: usize| recent(0, "TIDE01", n);
-        // skiff declares a cost, as a room does, and so does tern, which
-        // skiff's node let in as it lets in a peer. A session of skiff's
-        // own hears the crew, so that group is known, and not on tern.
+        // skiff declares a cost, as an agents' machine does, and so does
+        // tern, which skiff's node let in as it lets in a peer. A session
+        // of skiff's own hears the crew, so that group is known, and not on
+        // tern.
         let kept = dir.path().join("workers");
         let skiff = Memory::default();
         let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "groups": ["#crew"]});
@@ -50756,8 +50742,8 @@ mod tests {
     /// skiff, as its hello says, whether skiff reached it as a worker
     /// by its way in, whether the key its link came in by `proved` it
     /// that machine, whether it declares that it costs money, as
-    /// a room does, or nothing through a silence, and whether it says
-    /// a person works at it, or says neither.
+    /// a machine does, or nothing through a silence, and whether it says a
+    /// person works at it, or says neither.
     #[derive(Clone, Copy)]
     struct Far {
         machine: &'static str,
@@ -50799,7 +50785,7 @@ mod tests {
         ..HOME
     };
 
-    /// Wren, a sibling room: it declares a worker, as skiff may, and
+    /// Wren, a sibling machine: it declares a worker, as skiff may, and
     /// neither made the other.
     const SIBLING: Far = Far {
         machine: "wren",
@@ -50994,7 +50980,7 @@ mod tests {
         skiff
     }
 
-    /// A skiff among rooms, linked a minute ago with each machine it
+    /// A skiff among machines, linked a minute ago with each machine it
     /// comes to link: its own session answers to TIDE01, and it holds
     /// a session of wren's, which answers to WREN09.
     fn skiff_among_machines() -> Memory {
@@ -51007,7 +50993,7 @@ mod tests {
         skiff
     }
 
-    /// The lines a skiff among rooms holds, by who said each and how it
+    /// The lines a skiff among machines holds, by who said each and how it
     /// came by it, each for wren's session and for a group.
     struct SkiffsLines {
         /// Said by a session of its home's, and heard from its home,
@@ -51101,9 +51087,9 @@ mod tests {
         }
     }
 
-    /// A skiff among rooms, kept in `kept` and declaring that it
-    /// `costs` money or doesn't, holding its lines, and what it says of
-    /// them to `far` through its link's first two minutes.
+    /// A skiff among machines, kept in `kept` and declaring that it `costs`
+    /// money or doesn't, holding its lines, and what it says of them to
+    /// `far` through its link's first two minutes.
     async fn passed_on(
         (kept, costs): (&std::path::Path, bool),
         far: Far,
@@ -51183,7 +51169,7 @@ mod tests {
     }
 
     // The same as its home links it again: each link made again offered
-    // every line within reach, so a room linked again said hours of its
+    // every line within reach, so a machine linked again said hours of its
     // home's own words back at once.
     #[tokio::test(start_paused = true)]
     async fn a_worker_linked_again_passes_on_no_word_it_heard_before() {
@@ -51214,7 +51200,7 @@ mod tests {
         );
     }
 
-    /// A skiff among rooms that holds two sessions of heron's, one
+    /// A skiff among machines that holds two sessions of heron's, one
     /// answering to HER0N7 and one to QUEST1, which a session of its
     /// own answers to too, and five lines said within the minute,
     /// each kept as a session's own machine keeps one, with no word
@@ -51366,11 +51352,11 @@ mod tests {
         (said, went)
     }
 
-    // What a catch-up says of the lines a room keeps as its own, by
-    // who answers to each one's sender, to the ends that take its
-    // words as a peer's: a machine it reached as a worker, which may
-    // link no other, and a lasting machine that didn't make it. Each
-    // is said every one, once, whoever answers to its sender.
+    // What a catch-up says of the lines a machine keeps as its own, by who
+    // answers to each one's sender, to the ends that take its words as a
+    // peer's: a machine it reached as a worker, which may link no other,
+    // and a lasting machine that didn't make it. Each is said every one,
+    // once, whoever answers to its sender.
     #[tokio::test(start_paused = true)]
     async fn a_catch_up_says_an_end_that_takes_a_machines_words_as_a_peers_each_line_it_keeps() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -51572,7 +51558,7 @@ mod tests {
         );
     }
 
-    /// A skiff among rooms that holds one session of heron's, which
+    /// A skiff among machines that holds one session of heron's, which
     /// answered to EBB3D1 and whose own word says it ended, and four
     /// lines said within the minute, each kept with no word of a
     /// link it was heard over: said as its own session, under the
@@ -51679,14 +51665,14 @@ mod tests {
         }
     }
 
-    /// A skiff among rooms that holds three sessions of other
-    /// machines and three lines said within the minute, each kept
-    /// with no word of a link it was heard over. Two sessions of
-    /// gull's answer to EBB3D1: `lane-e1`, whose own word says it
-    /// ended, and `lane-e2`, which stands. One of heron's, `lane-7`,
-    /// answers to HER0N7 and stands, and skiff is marked as having
-    /// had heron out of reach for twenty minutes. The lines are
-    /// said as skiff's own session, under EBB3D1 and under HER0N7.
+    /// A skiff among machines that holds three sessions of other machines
+    /// and three lines said within the minute, each kept with no word of a
+    /// link it was heard over. Two sessions of gull's answer to EBB3D1:
+    /// `lane-e1`, whose own word says it ended, and `lane-e2`, which
+    /// stands. One of heron's, `lane-7`, answers to HER0N7 and stands, and
+    /// skiff is marked as having had heron out of reach for twenty minutes.
+    /// The lines are said as skiff's own session, under EBB3D1 and under
+    /// HER0N7.
     fn skiff_holding_one_ended_beside_one_standing() -> (Memory, [String; 3]) {
         skiff_holding_one_ended_beside("lane-e2", "HER0N7")
     }
@@ -51948,7 +51934,7 @@ mod tests {
         heard.iter().filter(|frame| message_of(frame, id)).count()
     }
 
-    /// A skiff among rooms whose own session has said a line to wren's
+    /// A skiff among machines whose own session has said a line to wren's
     /// session alone, the `n`th, and that line's id.
     fn skiff_said_to_wrens(n: usize) -> (Memory, String) {
         let skiff = skiff_among_machines();
@@ -52479,7 +52465,7 @@ mod tests {
         let heard = keeps_until_went(&mut lines, &ahead, 60).await;
         assert_eq!(times_in_all(&heard, &ahead), 60, "each went once");
 
-        // Its seat comes back, and the far end reads no more.
+        // Its session comes back, and the far end reads no more.
         skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let ended = tokio::time::timeout(SILENT_AFTER + PATIENCE, end).await;
         assert!(ended.is_ok(), "the link ended on a write nothing took");
@@ -52788,7 +52774,7 @@ mod tests {
     const HOUR: i64 = 60 * 60 * 1_000;
 
     /// Half an hour: before the reach of a link to a machine linked
-    /// a minute ago, and within the hour before it that a room which
+    /// a minute ago, and within the hour before it that a machine which
     /// kept no mark reads back.
     const HALF: i64 = HOUR / 2;
 
@@ -52856,7 +52842,7 @@ mod tests {
             "a keep its home wasn't heard since the one before marked the reading"
         );
         // The link stands on, its home heard after each keep, until
-        // the room's log says the reading is marked.
+        // the machine's log says the reading is marked.
         for keep in 1..60 {
             if marked() {
                 break;
@@ -52930,10 +52916,10 @@ mod tests {
         );
     }
 
-    // And a room that kept a mark reads on from it as before, a
-    // day back at most: the mark says what its home was sent, so
-    // what was said since is owed however old, and a reading cut
-    // short is read on from its last slice.
+    // And a machine that kept a mark reads on from it as before, a day back
+    // at most: the mark says what its home was sent, so what was said since
+    // is owed however old, and a reading cut short is read on from its last
+    // slice.
     #[tokio::test(start_paused = true)]
     async fn a_machine_that_kept_a_mark_reads_on_from_it_a_day_back_at_most() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53716,11 +53702,11 @@ mod tests {
         }
     }
 
-    // The same read: the cured room's log said it judged again the 0
-    // it held back as 32 of its lines went in that second. Where the
-    // hello already says the far end made this machine, the opening
-    // sent each line the last link kept as held before the log
-    // counted them, so the count was of what was left.
+    // The same read: the cured machine's log said it judged again the 0 it
+    // held back as 32 of its lines went in that second. Where the hello
+    // already says the far end made this machine, the opening sent each
+    // line the last link kept as held before the log counted them, so the
+    // count was of what was left.
     #[tokio::test(start_paused = true)]
     async fn the_log_counts_what_the_last_link_held_back_from_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53860,9 +53846,9 @@ mod tests {
     }
 
     // The proof's hold: home was refused for twelve minutes, and what
-    // the rooms' seats said meanwhile lay at home only once the rooms'
-    // nodes were started again. Nothing starts again here: one store
-    // and two links.
+    // the machines' sessions said meanwhile lay at home only once the
+    // machines' nodes were started again. Nothing starts again here: one
+    // store and two links.
     #[tokio::test(start_paused = true)]
     async fn a_word_said_while_no_link_stood_goes_at_the_first_link_after() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53937,10 +53923,10 @@ mod tests {
     }
 
     // The machine a person works at holds the word then, and says it
-    // on to the room its peer lives on where that room's Have named
-    // none of it, since it can't know the rooms' own link carried it.
-    // That room keeps the one copy it has and says nothing of the
-    // other, whichever came first.
+    // on to the machine its peer lives on where that machine's Have named
+    // none of it, since it can't know the machines' own link carried it.
+    // That machine keeps the one copy it has and says nothing of the other,
+    // whichever came first.
     #[tokio::test(start_paused = true)]
     async fn a_word_a_machine_holds_is_kept_once_and_refused_in_no_line_when_it_comes_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -54005,9 +53991,9 @@ mod tests {
         );
     }
 
-    // What a room heard over a link is its sender's to tell a machine
-    // a person works at, which holds it from that machine or will: a
-    // room that said each on again was refused 161,907 times in a day.
+    // What a machine heard over a link is its sender's to tell a machine a
+    // person works at, which holds it from that machine or will: a machine
+    // that said each on again was refused 161,907 times in a day.
     #[tokio::test(start_paused = true)]
     async fn a_word_a_machine_heard_goes_where_a_person_works_from_its_sender_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -54026,9 +54012,9 @@ mod tests {
 
         // Kept as gull's word, for wren's session: a machine a person
         // works at that made nobody here is passed what it can use, as
-        // ever, and no more of what this room heard. This half alone
-        // fails where a heard word is sent as the room's own: its
-        // home, above, is passed no heard word by an older rule.
+        // ever, and no more of what this machine heard. This half alone
+        // fails where a heard word is sent as the machine's own: its home,
+        // above, is passed no heard word by an older rule.
         let skiff = skiff_among_machines();
         let (wrens, body) = line_to(1, "GU11ED", "@WREN09");
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
@@ -54045,9 +54031,9 @@ mod tests {
     }
 
     // The rule is a worker's toward the machine that made it and a
-    // machine a person works at, and no other end's: a room beside is
-    // sent what it can use, whatever it says of itself, and so is an
-    // end that made no room here and says no person works at it or
+    // machine a person works at, and no other end's: a machine beside is
+    // sent what it can use, whatever it says of itself, and so is an end
+    // that made no agents' machine here and says no person works at it or
     // has yet to say, and a lasting machine sends as ever.
     #[tokio::test(start_paused = true)]
     async fn a_machines_own_word_for_a_machine_beside_it_is_held_back_from_every_other_end() {
@@ -54224,8 +54210,8 @@ mod tests {
         let machine = dir.path().join("worker");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
-        // A desk that made no room here: the machine that made one
-        // is sent each line whatever it says of a person.
+        // A desk that made no agents' machine here: the machine that made
+        // one is sent each line whatever it says of a person.
         let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let unattended = Far {
             attended: Some(false),
@@ -54552,8 +54538,8 @@ mod tests {
                 "the path a room's own word is said with: {id}"
             );
         }
-        // A room beside it is sent to as a worker is, and reads no
-        // path: the word names none.
+        // A machine beside it is sent to as a worker is, and reads no path:
+        // the word names none.
         let (_end, mut lines, _writing) =
             skiff_linking(&skiff, (&dir.path().join("beside"), true), SIBLING).await;
         let heard = keeps_until(&mut lines, |heard| times(heard, &said[1].0) > 0).await;
@@ -55491,7 +55477,7 @@ mod tests {
         );
     }
 
-    /// Gull, a room skiff's node dialled, so reached as a worker.
+    /// Gull, a machine skiff's node dialled, so reached as a worker.
     const DIALLED: Far = Far {
         machine: "gull",
         reached_as_a_worker: true,
@@ -55632,12 +55618,11 @@ mod tests {
 
     // And whose word it is: a worker's, of a line its frame is the
     // first to bring, which this end keeps as said on that worker. A
-    // line this machine holds as another room's is refused before
-    // any path is read, since a worker can't write over it; one said
-    // under an id its words don't carry is never kept; and a machine
-    // not heard as a worker sends what it heard as well as what it
-    // said, marked as a worker's word or not, so its path is passed
-    // over.
+    // line this machine holds as another machine's is refused before any
+    // path is read, since a worker can't write over it; one said under an
+    // id its words don't carry is never kept; and a machine not heard as a
+    // worker sends what it heard as well as what it said, marked as a
+    // worker's word or not, so its path is passed over.
     #[tokio::test(start_paused = true)]
     async fn a_path_is_taken_of_a_worker_for_its_own_line_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -56067,7 +56052,7 @@ mod tests {
         );
     }
 
-    // An older room says it has handed over to every end. One that heard
+    // An older machine says it has handed over to every end. One that heard
     // nothing it holds, sharing no quest with it, would let it go with
     // its files untaken.
     #[tokio::test(start_paused = true)]
@@ -57201,15 +57186,14 @@ mod tests {
     }
 
     /// What [`standing_node`] answers each ask, a line of its own: a
-    /// room no take brought its build to.
+    /// machine no take brought its build to.
     const STOOD: &str = "{\"Ok\":{\"Stood\":{\"machine\":\"skiff\",\"at\":\"2026-12-07T06:00:00Z\",\
         \"path\":null,\"commit\":null,\"revision\":null,\"since\":\"2026-12-07T05:00:00Z\",\
         \"took\":null,\"passed_on\":null,\"proved\":null,\"restarts\":null,\"went_back\":null,\
         \"before\":null,\"now\":3,\"lender\":\"tern\",\"kept\":null}}}\n";
 
-    /// What skiff, a room kestrel made, answers `carrier`'s ask of
-    /// how its take went, as JSON, and what its node was asked for
-    /// it.
+    /// What skiff, a machine kestrel made, answers `carrier`'s ask of how
+    /// its take went, as JSON, and what its node was asked for it.
     async fn stood_asked_of_skiff(carrier: Carrier) -> (Value, Vec<Value>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("worker");
@@ -57245,8 +57229,8 @@ mod tests {
             Carrier::Another,
             Carrier::Unread,
             Carrier::Unkept,
-            // Of two rooms only one dials, so the key alone would
-            // leave the one that dialled answering the other nothing.
+            // Of two machines only one dials, so the key alone would leave
+            // the one that dialled answering the other nothing.
             Carrier::Line,
         ] {
             let before = crate::lines::said().len();
@@ -57421,7 +57405,7 @@ mod tests {
     const BRAKED: &str =
         "{\"Ok\":{\"Stays\":{\"machine\":\"skiff\",\"stands\":\"as skiff read it\"}}}\n";
 
-    /// What skiff, a room kestrel made, answers `carrier`'s asks that
+    /// What skiff, a machine kestrel made, answers `carrier`'s asks that
     /// its mark be laid and then lifted, each as JSON, and what its
     /// node was asked for them.
     async fn brake_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
@@ -57581,11 +57565,10 @@ mod tests {
         }
     }
 
-    /// What skiff, a room kestrel made, answers `carrier`'s asks
-    /// whether the arrival of a session began no session there, by
-    /// its session alone and then with the hold its start was
-    /// answered with, each as JSON, and what its node was asked for
-    /// them.
+    /// What skiff, a machine kestrel made, answers `carrier`'s asks whether
+    /// the arrival of a session began no session there, by its session
+    /// alone and then with the hold its start was answered with, each as
+    /// JSON, and what its node was asked for them.
     async fn arrival_asked_after_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
         let asked = "{\"Unbegun\":{\"ask\":1,\"session\":\"s-harbour\"}}\n\
                      {\"Unbegun\":{\"ask\":2,\"session\":\"s-harbour\",\"held\":\"0a1b2c3d\"}}\n";
@@ -58301,7 +58284,7 @@ mod tests {
         }
         // And the one its node dialled by a program at the place tern
         // names itself as, which is how the machine that keeps the
-        // rooms reaches each: asked, and its answer handed on.
+        // machines reaches each: asked, and its answer handed on.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("worker");
         let (mut lines, mut far, asks) =
@@ -58562,7 +58545,7 @@ mod tests {
                 "{word}: and its log says why"
             );
         }
-        // Naming the room stands in for nothing that proves who asks.
+        // Naming the machine stands in for nothing that proves who asks.
         let take = a_take_tern_was_asked(&named);
         let (reply, taken) =
             a_made_asked_to_take(member("skiff"), |end| end, (true, false), take).await;
@@ -58595,8 +58578,8 @@ mod tests {
                        reads as having made it";
         let before = said_times(said_so);
         let take = a_take_tern_was_asked(&json!({"to": ["skiff", "wren"]}));
-        // Tern says it declares itself no worker, as a room's end says
-        // of a declaration it couldn't read a minute ago.
+        // Tern says it declares itself no worker, as an agents' machine's
+        // end says of a declaration it couldn't read a minute ago.
         let (reply, taken) = a_made_asked_to_take(keyed, |end| end, (false, false), take).await;
         assert_eq!(reply, Err("it starts nothing".to_owned()), "the node's");
         let told = serde_json::to_value(taken.expect("its node is asked")).expect("it writes");
@@ -58633,8 +58616,9 @@ mod tests {
             };
             let before = said_times(said_so);
             let take = a_take_tern_was_asked(&word);
-            // Tern says it declares itself no worker, as a room's end
-            // says of a declaration it couldn't read a minute ago.
+            // Tern says it declares itself no worker, as an agents'
+            // machine's end says of a declaration it couldn't read a minute
+            // ago.
             let (reply, taken) = a_made_asked_to_take(keyed, |end| end, (false, false), take).await;
             assert_eq!(
                 reply,
@@ -58657,8 +58641,8 @@ mod tests {
 
     /// What skiff's node is told of `word`'s take as tern asks it,
     /// whether as one passed on, or why skiff's end refused it:
-    /// skiff a room or a machine that lasts as `room` says, tern
-    /// declaring itself a worker as `costs` says, and tern's hello
+    /// skiff an agents' machine or a machine that lasts as `room` says,
+    /// tern declaring itself a worker as `costs` says, and tern's hello
     /// saying its way in releases skiff as `made` says, as the
     /// machine that made it says over a key a hand pinned.
     async fn told_of_a_take(
@@ -58724,8 +58708,8 @@ mod tests {
         let plain = || json!({});
         let passed = || json!({"passed": true});
         let named = || json!({"to": ["skiff", "wren"]});
-        // Skiff a room, tern a worker, tern says it made skiff; the
-        // take's word; and what skiff's node is told, or why it is
+        // Skiff an agents' machine, tern a worker, tern says it made skiff;
+        // the take's word; and what skiff's node is told, or why it is
         // refused. Skiff keeps no record of which machine made it
         // until tern says so, and a record kept on an end's first
         // word isn't read, so tern's take is weighed as where it
@@ -59004,8 +58988,8 @@ mod tests {
         let by_name = json!({"to": ["skiff", "wren"]});
         let proved = json!({"passed": true});
         let proved_for_these = json!({"passed": true, "to": ["skiff", "wren"]});
-        // Whether tern says it is a room; the take's word; what the
-        // end says of whether a room vouched for it.
+        // Whether tern says it is an agents' machine; the take's word; what
+        // the end says of whether a machine vouched for it.
         let rows = [
             (true, &by_name, Some(json!(false))),
             (false, &by_name, Some(json!(false))),
@@ -59037,7 +59021,7 @@ mod tests {
 
     /// The three words a take says in the table, each with what
     /// skiff's node is told of it from tern where tern never said it
-    /// made skiff, or why it is refused: skiff a room and tern
+    /// made skiff, or why it is refused: skiff an agents' machine and tern
     /// declaring itself a worker as `worker` and `costs` say.
     fn told_where_unsaid(worker: bool, costs: bool) -> [(Value, Result<bool, String>); 3] {
         let neither = "skiff takes a build of mycelium from tern, a room beside it, only where \
@@ -59081,12 +59065,11 @@ mod tests {
         }
     }
 
-    /// What skiff's node, a room's, is told of two takes that name
-    /// it, each as one passed on or not: tern a worker whose hello
-    /// says its way in releases skiff, over a key a hand pinned.
-    /// Skiff keeps `kept` of which machine made it as the link
-    /// opens, and `between` is done in the folder of its state once
-    /// the first take is answered.
+    /// What skiff's node, a machine's, is told of two takes that name it,
+    /// each as one passed on or not: tern a worker whose hello says its way
+    /// in releases skiff, over a key a hand pinned. Skiff keeps `kept` of
+    /// which machine made it as the link opens, and `between` is done in
+    /// the folder of its state once the first take is answered.
     async fn told_of_two_takes(
         kept: Kept,
         between: impl FnOnce(&std::path::Path) + Send + 'static,
@@ -59465,7 +59448,7 @@ mod tests {
     /// and the update tern asks after it, whether its node was told
     /// the take as one passed on, and whether the update reached
     /// its node: tern a worker whose hello says its way in releases
-    /// skiff, a room keeping `kept` of which machine made it.
+    /// skiff, a machine keeping `kept` of which machine made it.
     async fn a_take_then_an_update(kept: Kept) -> (Reply, Reply, Option<bool>, bool) {
         let keyed = Proven {
             by: member("skiff"),
@@ -59744,10 +59727,10 @@ mod tests {
         tern_declaring(Some(declares(true)))
     }
 
-    // The same order: the build a room asks of a room beside it is
-    // held there by the mark the machine that made that room lays
-    // over its link, so a room is asked only where its end says it
-    // hands that brake on, and only over a link that proved it.
+    // The same order: the build a machine asks of a machine beside it is
+    // held there by the mark that machine's maker lays over its link, so a
+    // machine is asked only where its end says it hands that brake on, and
+    // only over a link that proved it.
     #[tokio::test]
     async fn a_machine_asks_a_machine_beside_it_a_build_only_where_a_brake_can_hold_it() {
         let says_all = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
@@ -59887,7 +59870,7 @@ mod tests {
     }
 
     // And while an end has yet to say what its machine is, or what
-    // that declares, whether it is a room beside this one isn't
+    // that declares, whether it is an agents' machine beside this one isn't
     // known: it is asked nothing yet, and the asker is told to ask
     // again, which crosses once the end says it is a worker.
     #[tokio::test]
@@ -60006,8 +59989,8 @@ mod tests {
 
     // A take its node hands an end with no word that it was asked
     // by name is the other machine's to judge, as it always was: a
-    // machine that lasts asks whichever machine it names, a room
-    // beside it or not, and so does whatever its node let by.
+    // machine that lasts asks whichever machine it names, a machine beside
+    // it or not, and so does whatever its node let by.
     #[tokio::test]
     async fn a_take_its_node_says_nothing_of_crosses_to_whatever_machine_it_names() {
         let says_all = serde_json::to_value(realm("tern").hello()).expect("a hello writes");

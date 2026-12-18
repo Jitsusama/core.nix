@@ -61,8 +61,8 @@ fn a_worker_reads_whole_the_cells_of_its_quests_and_those_above_and_below() {
         "another worker's quest, and groups no quest's, aren't the worker's"
     );
 
-    // A room beside this one reads whole what one of its own
-    // leads as well; a worker by its way in is told as ever.
+    // A machine beside this one reads whole what one of its own leads as
+    // well; a worker by its way in is told as ever.
     let stewarded = json!({"stewardedBy": "LaNe", "groups": []});
     let beside = Interest::beside(&reading(), "tern");
     assert!(beside.wants(&stewarded), "one it stewards, however spelled");
@@ -156,8 +156,8 @@ fn a_wanted_session_goes_whole_but_for_the_launchers_fields() {
         })
     );
 
-    // A room beside this one is told two things more of it:
-    // whether it is paused and when its last turn ended.
+    // A machine beside this one is told two things more of it: whether it
+    // is paused and when its last turn ended.
     let mut said = body();
     said["paused"] = json!(true);
     said["usage"] = json!({"context": 3, "turns": {"today": 9, "last": {"at": "then"}}});
@@ -171,7 +171,7 @@ fn a_wanted_session_goes_whole_but_for_the_launchers_fields() {
         "usage that says no last turn says nothing to a room beside"
     );
     assert_eq!(Reads::Whole.beside(), Reads::Beside);
-    // What a room's node acts on goes with a stub as well.
+    // What a machine's node acts on goes with a stub as well.
     let mut waiting = said.clone();
     waiting["waits"] = json!(["a build"]);
     let mut stub = cut(&body(), Reads::Stub);

@@ -246,9 +246,13 @@ impl Stood {
     /// `out` says: handed as an answer, it went under the talk
     /// minted for that moment (`Kept::to_give`), which is tied to
     /// the ask. His words alone and words under the header are
-    /// talks, which answer no ask and say nothing back.
+    /// talks, which answer no ask and say nothing back, but for
+    /// his words alone that name a raising, which go as an answer
+    /// under that talk too (`Kept::to_give`).
     pub(super) fn tied(&mut self, out: Out, tried_ms: i64) {
-        if out == Out::Answer {
+        let kept = self.answer.as_ref();
+        let named = out == Out::Said && kept.is_some_and(|answer| answer["raised"].is_number());
+        if out == Out::Answer || named {
             let gave = self
                 .answer
                 .as_ref()

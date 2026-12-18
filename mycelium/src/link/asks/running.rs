@@ -1,7 +1,7 @@
 //! The running of what another machine asks: the runs and lends an
 //! end carries, a run handed to this machine's node, what lets a
-//! room beside this one run here, what a run says sent back, and
-//! what a node's asks are told of a machine that knows no run.
+//! machine beside this one run here, what a run says sent back, and what a
+//! node's asks are told of a machine that knows no run.
 
 use crate::lend::{BACKLOG, Lent};
 use crate::link::asks::roads::Unrun;
@@ -216,14 +216,13 @@ impl Wrote {
     }
 }
 
-/// What lets a sibling room's run ([`End::lets_a_run`]).
+/// What lets a sibling machine's run ([`End::lets_a_run`]).
 enum LetBy {
-    /// The machine that made this one said the room was given the
-    /// quest named, this one.
+    /// The machine that made this one said the sibling was given the quest
+    /// named, this one.
     Given(String),
-    /// The same machine made both rooms, and this one's maker gave
-    /// the room no part in the quest it names
-    /// ([`End::made_alike`]).
+    /// The same machine made both machines, and this one's maker gave the
+    /// sibling no part in the quest it names ([`End::made_alike`]).
     MadeAlike,
 }
 
@@ -232,9 +231,8 @@ enum LetBy {
 /// agent's, and the machine it came from is the one at the other end,
 /// whatever it says. That a link's end proved it (`proven`), and that
 /// the machine that made this one asked it (`made`), and that it is
-/// let on the word of which machine made both rooms (`made_alike`),
-/// are this end's words alone, so what the other end said of any is
-/// dropped.
+/// let on the word of which machine made both machines (`made_alike`), are
+/// this end's words alone, so what the other end said of any is dropped.
 pub(in crate::link) fn arrived(mut run: Run, from: &str) -> Run {
     run.by
         .get_or_insert(crate::wire::By::Agent(crate::declared::Kind::Strict));
@@ -400,7 +398,7 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Whether what the other end asks is weighed as a sibling room's:
+    /// Whether what the other end asks is weighed as a sibling machine's:
     /// each end said its machine declares itself a worker, the other
     /// end didn't say it made this one, and it is no worker of this
     /// machine by its way in. A machine this one made for the person
@@ -410,17 +408,15 @@ impl<S: Store> End<S> {
         !self.worker && self.homed.siblings()
     }
 
-    /// Answers a run a sibling room asks ([`Self::asks_as_a_sibling`]):
-    /// handed to this machine's node where all [`Self::lets_a_run`]
-    /// names holds, as a strictly fenced agent's whatever fence it
-    /// said, declaring none, and marked `proven`, the word by which a
-    /// node tells this run from any other asked from another machine.
-    /// One that misses any of it is refused saying which, never run
-    /// narrower, and the log says either way, naming the room that
-    /// asked and, where it is let, the quest and how its command
-    /// begins.
-    /// One that is fed is refused before any of that: no room
-    /// beside this one feeds a run here yet.
+    /// Answers a run a sibling machine asks ([`Self::asks_as_a_sibling`]):
+    /// handed to this machine's node where all [`Self::lets_a_run`] names
+    /// holds, as a strictly fenced agent's whatever fence it said,
+    /// declaring none, and marked `proven`, the word by which a node tells
+    /// this run from any other asked from another machine. One that misses
+    /// any of it is refused saying which, never run narrower, and the log
+    /// says either way, naming the machine that asked and, where it is let,
+    /// the quest and how its command begins. One that is fed is refused
+    /// before any of that: no machine beside this one feeds a run here yet.
     pub(in crate::link) fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
@@ -479,29 +475,27 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// The quest a sibling room's run is let for, or why it isn't. A
-    /// pinned key proved that room, the key its link came in by or
-    /// this node's dial of a line of its SSH file
-    /// ([`Self::hears_a_proven_sibling`]), which proves the place
-    /// reached and leaves the name its own first word. The run is an
-    /// agent's, or
+    /// The quest a sibling machine's run is let for, or why it isn't. A
+    /// pinned key proved that machine, the key its link came in by or this
+    /// node's dial of a line of its SSH file
+    /// ([`Self::hears_a_proven_sibling`]), which proves the place reached
+    /// and leaves the name its own first word. The run is an agent's, or
     /// says nobody and so was taken as one ([`arrived`]): never the
-    /// person's, nor one they asked. It needs nothing of a machine or
-    /// this one by name, prefers and tolerates nothing, and names no
-    /// folder, so it runs where this machine's node puts it. And it
-    /// names a quest that the machine kept as having made this one
-    /// said that room was given ([`Places::sibling_given`]): that
-    /// record is its maker's word, kept on this machine's disk, and
-    /// never the asking room's, so a room is run nothing for a quest
-    /// its maker gave it no part in, nor for any where this machine
-    /// keeps no such record or its link shares no quests. Why the
-    /// record couldn't be read goes to the log alone. Where its maker
-    /// gave the room no part in that quest, the run is let all the
-    /// same where the same machine made both rooms
-    /// ([`Self::made_alike`]), marked as that and for no quest; why
-    /// it isn't goes to the log alone, and the room is told only
-    /// that it was given no part. It is let so too where the room
-    /// was given the quest and this machine doesn't share it itself
+    /// person's, nor one they asked. It needs nothing of a machine or this
+    /// one by name, prefers and tolerates nothing, and names no folder, so
+    /// it runs where this machine's node puts it. And it names a quest that
+    /// the machine kept as having made this one said that machine was given
+    /// ([`Places::sibling_given`]): that record is its maker's word, kept
+    /// on this machine's disk, and never the asking machine's, so a machine
+    /// is run nothing for a quest its maker gave it no part in, nor for any
+    /// where this machine keeps no such record or its link shares no
+    /// quests. Why the record couldn't be read goes to the log alone. Where
+    /// its maker gave the machine no part in that quest, the run is let all
+    /// the same where the same machine made both machines
+    /// ([`Self::made_alike`]), marked as that and for no quest; why it
+    /// isn't goes to the log alone, and the machine is told only that it
+    /// was given no part. It is let so too where the machine was given the
+    /// quest and this machine doesn't share it itself
     /// ([`Self::given_or_made_alike`]).
     fn lets_a_run(&self, run: &Run) -> Result<LetBy, Unrun> {
         let (machine, here) = (&self.other, &self.here);
@@ -602,16 +596,16 @@ impl<S: Store> End<S> {
     }
 
     /// How a run is let for `quest`, which this machine's maker said
-    /// the room at the other end was given. Its node runs one let as
-    /// given only for a quest this machine shares itself, read here
-    /// as that node reads it ([`crate::node::shared_here`]), and
-    /// refuses it otherwise; the machine that makes rooms shares a
-    /// seat's quest with that seat's room alone, so the room beside
-    /// seldom does. So where this machine doesn't share it, or its
-    /// ledger can't be read, the run is let on which machine made
-    /// both rooms where that holds ([`Self::made_alike`]), for no
-    /// quest; where it doesn't, it goes on as given, as it did before
-    /// there was a second word, and the node says what it said then.
+    /// the machine at the other end was given. Its node runs one let as
+    /// given only for a quest this machine shares itself, read here as that
+    /// node reads it ([`crate::node::shared_here`]), and refuses it
+    /// otherwise; the machine that makes agents' machines shares a
+    /// session's quest with that session's machine alone, so the machine
+    /// beside seldom does. So where this machine doesn't share it, or its
+    /// ledger can't be read, the run is let on which machine made both
+    /// machines where that holds ([`Self::made_alike`]), for no quest;
+    /// where it doesn't, it goes on as given, as it did before there was a
+    /// second word, and the node says what it said then.
     fn given_or_made_alike(&self, places: &Places, quest: &str) -> LetBy {
         let (machine, here) = (&self.other, &self.here);
         let unshared = match crate::node::shared_here(places, quest) {
@@ -628,20 +622,19 @@ impl<S: Store> End<S> {
         })
     }
 
-    /// Lets the room at the other end run on the word of which
-    /// machine made both, or says why not, for the log alone: said to
-    /// that room, it would tell which machine this one keeps as its
-    /// maker. This machine keeps a record of the machine that made it
-    /// ([`Places::maker`]), read as the run is weighed, and laid as
-    /// it was made, not kept on the first word of an end that said it
-    /// made it ([`Places::maker_said_first`]). That machine
-    /// isn't the other end, whose run is its maker's and no room's.
-    /// And the other end last said over this link that the same
-    /// machine made it ([`Self::said_maker`]), held to the very name
-    /// the record reads, so by the rule that record is read by. The
-    /// other end is proved as any sibling is
-    /// ([`Self::hears_a_proven_sibling`]): by the key its link came
-    /// in by, or by this node's own dial of a line of its SSH file,
+    /// Lets the machine at the other end run on the word of which machine
+    /// made both, or says why not, for the log alone: said to that machine,
+    /// it would tell which machine this one keeps as its maker. This
+    /// machine keeps a record of the machine that made it
+    /// ([`Places::maker`]), read as the run is weighed, and laid as it was
+    /// made, not kept on the first word of an end that said it made it
+    /// ([`Places::maker_said_first`]). That machine isn't the other end,
+    /// whose run is its maker's and no machine's. And the other end last
+    /// said over this link that the same machine made it
+    /// ([`Self::said_maker`]), held to the very name the record reads, so
+    /// by the rule that record is read by. The other end is proved as any
+    /// sibling is ([`Self::hears_a_proven_sibling`]): by the key its link
+    /// came in by, or by this node's own dial of a line of its SSH file,
     /// which proves the place reached and not its name. Which
     /// machine made it is its own word, so what this lets is only
     /// what the node bounds for a run so marked

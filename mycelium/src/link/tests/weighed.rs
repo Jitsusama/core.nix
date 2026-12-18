@@ -15,7 +15,7 @@ use super::*;
 mod given;
 mod on_its_word;
 
-/// What stands between tern and skiff where tern weighs a seat's own
+/// What stands between tern and skiff where tern weighs a session's own
 /// arrival that skiff's maker gave it the quest of.
 const WEIGHED: SessionOwn<'static> = SessionOwn {
     bids: Bids::Weighed,
@@ -143,7 +143,7 @@ async fn only_a_machine_besides_arrival_is_weighed() {
     let made = || MadeBy::Kept("kestrel");
     let unweighed = "only the arrival of a carried session is weighed, and only for a room \
                      beside this one once both have said what they declare";
-    // Any other start of a room beside is answered by other steps.
+    // Any other start of a machine beside is answered by other steps.
     let mut plain = own_arrival("s1", "ORCH01", "its room is full");
     plain.command = vec!["true".to_owned()];
     let keyed = (Proof::Key, false);
@@ -155,7 +155,7 @@ async fn only_a_machine_besides_arrival_is_weighed() {
         "a start that is no arrival"
     );
     assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
-    // A worker of skiff's by its way in is no room beside it.
+    // A worker of skiff's by its way in is no machine beside it.
     let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
     let worker = (Proof::Key, true);
     let (answers, handed, marked) =

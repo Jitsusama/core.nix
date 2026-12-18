@@ -132,16 +132,6 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		expect(asked).toEqual([SEAT]);
 	});
 
-	it("takes no quest whose README names one above it by a quest's id and another by none", () => {
-		const store = {
-			[LEAD]: readme(LEAD),
-			[HUB]: readme(HUB, LEAD, "orchestratedBy: ../../elsewhere\n"),
-			[SEAT]: readme(SEAT, HUB),
-		};
-
-		expect(readmesAbove(SEAT, reader(store))).toEqual([]);
-	});
-
 	it("takes a README of the longest a carry takes, and none a character longer", () => {
 		const longest = readmeOf(HUB, ABOVE_LARGEST);
 		const seat = readme(SEAT, HUB);
@@ -157,7 +147,9 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		).toEqual([]);
 	});
 
-	it("takes the orchestrator a quest names from outside its parents, before them", () => {
+	// Until 17 December a carry took the README a hypha named as
+	// `orchestratedBy` too. No session is led, so the name places nothing.
+	it("takes none a README names as `orchestratedBy`, only its parents", () => {
 		const store = {
 			[OUTSIDE]: readme(
 				OUTSIDE,
@@ -171,7 +163,6 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		};
 
 		expect(readmesAbove(SEAT, reader(store))).toEqual([
-			{ quest: OUTSIDE, readme: store[OUTSIDE] },
 			{ quest: HUB, readme: store[HUB] },
 			{ quest: LEAD, readme: store[LEAD] },
 		]);
@@ -192,11 +183,11 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		]);
 	});
 
-	it("takes the orchestrator a quest above it names, and what is above that", () => {
+	it("takes the hypha one above it works to, and what is above that", () => {
 		const store = {
 			[LEAD]: readme(LEAD),
-			[OUTSIDE]: readme(OUTSIDE, LEAD, "orchestrator: true\n"),
-			[HUB]: readme(HUB, undefined, `orchestratedBy: ${OUTSIDE}\n`),
+			[OUTSIDE]: readme(OUTSIDE, LEAD),
+			[HUB]: readme(HUB, undefined, `works-to: ${OUTSIDE}\n`),
 			[SEAT]: readme(SEAT, HUB),
 		};
 
@@ -207,10 +198,10 @@ describe("the READMEs above a quest, gathered for a carry", () => {
 		]);
 	});
 
-	it("goes on up the parents where the orchestrator named isn't here", () => {
+	it("goes on up the parents where the hypha it works to isn't here", () => {
 		const store = {
 			[HUB]: readme(HUB),
-			[SEAT]: readme(SEAT, HUB, `orchestratedBy: ${OUTSIDE}\n`),
+			[SEAT]: readme(SEAT, HUB, `works-to: ${OUTSIDE}\n`),
 		};
 
 		expect(readmesAbove(SEAT, reader(store)).map((one) => one.quest)).toEqual([
@@ -324,16 +315,8 @@ describe("the READMEs a done file names", () => {
 		);
 	});
 
-	it("leave out one whose README names a parent or an orchestrator by no quest's id", () => {
-		expect(
-			aboveIn([
-				{ quest: HUB, readme: readme(HUB, "../..") },
-				{
-					quest: LEAD,
-					readme: readme(LEAD, undefined, "orchestratedBy: ../../elsewhere\n"),
-				},
-			]),
-		).toEqual([]);
+	it("leave out one whose README names a parent by no quest's id", () => {
+		expect(aboveIn([{ quest: HUB, readme: readme(HUB, "../..") }])).toEqual([]);
 	});
 
 	it("are of the longest a carry takes, and none a character longer", () => {

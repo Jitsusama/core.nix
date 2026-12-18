@@ -49,6 +49,7 @@ import {
 	type WantMarks,
 } from "../../lib/internal/session/first-since.ts";
 import {
+	cameFor,
 	isKept,
 	KEPT_FOR_MS,
 	type KeptKind,
@@ -81,6 +82,7 @@ import { askedOnlyByClosing } from "./asking.ts";
 import type { Folded } from "./folded.ts";
 import {
 	type AskedAgain,
+	changedOf,
 	type KeptCause,
 	type OverCause,
 	outcomeOf,
@@ -276,6 +278,12 @@ export interface KeptWants extends OwnWants {
 	 * whose row is the look's. Only a question's session is told.
 	 */
 	written(at: Date, kind?: KeptKind): boolean;
+	/**
+	 * Keep `at` as when something of its person's first came for the
+	 * question: their key on an approval of the session's, which marks
+	 * and says nothing (approval-key.ts). Answers whether it was kept.
+	 */
+	keyCame(at: Date): boolean;
 	/**
 	 * Take the mark off the question and the block their line was
 	 * written to, since the run that line started ended with no reply
@@ -502,15 +510,8 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 	};
 	/** Log that `stood` gave way to the line `asked` at `now`: a count, as a fold is. */
 	const logChanged = (stood: KeptWant, asked: string, now: Date) => {
-		const { said, since, firstSince, heardAt } = stood;
-		const gave = { said, since, at: now.toISOString() };
 		try {
-			store.askedAgain?.({
-				asked,
-				taken: firstSince ? { ...gave, firstSince } : gave,
-				changed: true,
-				...(heardAt ? { changedAfterPersonsWord: heardAt } : {}),
-			});
+			store.askedAgain?.(changedOf(stood, asked, now));
 		} catch {
 			// Unwritten: one fewer is counted.
 		}
@@ -709,17 +710,23 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		},
 		written(at, kind = "question") {
 			session();
-			const kept = held.get(kind);
-			const theirs = kept?.answered !== true && kept?.look === undefined;
-			if (kept === undefined || !theirs) return false;
+			const kept = cameFor(held.get(kind), at);
+			if (kept === undefined) return false;
 			if (kind === "question") store.written?.(kept.said);
 			if (kept.writtenTo !== undefined) return true;
-			const came = at.toISOString();
-			const next = { ...kept, writtenTo: came, heardAt: kept.heardAt ?? came };
+			const next = { ...kept, writtenTo: at.toISOString() };
 			held.set(kind, next);
 			sayKept(next);
 			save();
 			return true;
+		},
+		keyCame(at) {
+			session();
+			const stood = held.get("question");
+			const next = cameFor(stood, at);
+			if (next === undefined || stood?.heardAt !== undefined) return false;
+			held.set("question", next);
+			return save();
 		},
 		unwritten(cause, now = new Date(), parts = undefined) {
 			session();

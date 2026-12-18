@@ -391,16 +391,16 @@ describe("pi-carry", () => {
 	// travels but the work, wherever a secret sits on the leaving machine.
 	it.each([
 		[
-			"an orchestrator",
+			"another session, by a node from before a session carried only itself,",
 			"WCJQSG",
 			"by WCJQSG",
-			"the orchestrator above its hypha",
+			"WCJQSG asked the mycelium node to",
 		],
 		[
 			"the node of the machine it left",
 			`node@${thisMachine()}`,
 			`by node@${thisMachine()}`,
-			"no orchestrator ordered it",
+			"chose to, on its own",
 		],
 		[
 			"the session itself",

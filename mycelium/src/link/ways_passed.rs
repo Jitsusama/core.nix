@@ -103,7 +103,7 @@ pub enum Maker {
     Another(String),
     /// Another machine, by the name kept of it on an end's own first
     /// word that it made this one, or by a record whose mark of that
-    /// couldn't be looked for ([`Places::maker_said_first`]): a room
+    /// couldn't be looked for ([`Places::maker_said_first`]): a machine
     /// beside this one may say that word before its maker does. It
     /// is the maker wherever [`Self::Another`] is, but that an end
     /// nothing held to its name makes no way heard from it its own,
@@ -1725,9 +1725,9 @@ mod tests {
 
     // The maker is the one end trusted for every name, so its word
     // takes back a record another end's word holds as it does one
-    // its machine's own word holds: else a room that said a way
-    // first, or took it while the maker was silent, would keep the
-    // maker's name off it for as long as it went on saying it.
+    // its machine's own word holds: else a machine that said a way first,
+    // or took it while the maker was silent, would keep the maker's name
+    // off it for as long as it went on saying it.
     #[test]
     fn the_makers_word_takes_back_a_record_heard_from_another_end() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -1829,7 +1829,7 @@ mod tests {
         );
     }
 
-    // Pinned beside it: to an end this machine did not make, a room
+    // Pinned beside it: to an end this machine did not make, a machine
     // beside it or the machine that made it, every way held is said
     // on as before, whoever it was heard from but that end.
     #[test]
@@ -2084,11 +2084,11 @@ mod tests {
     // its name ahead: the far end of this machine's own dial of a
     // line its file names nothing for. The place it is reached at
     // is the word of whoever wrote the line, not the maker's, so
-    // the room that dials passes on what the room it dialled says
-    // once the maker has said that room's way, however the
-    // maker's record was kept. The cut as narrowed to ends held
-    // ahead took it, and the same two cases of a dialled room
-    // went red at its gate a second time.
+    // the machine that dials passes on what the machine it dialled says
+    // once the maker has said that machine's way, however the maker's
+    // record was kept. The cut as narrowed to ends held ahead took it, and
+    // the same two cases of a dialled machine went red at its gate a second
+    // time.
     #[test]
     fn an_end_no_ways_key_let_in_passes_ways_on_though_a_first_word_maker_says_its_way() {
         let dir = tempfile::tempdir().expect("a temporary folder");

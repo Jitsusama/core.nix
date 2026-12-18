@@ -523,7 +523,13 @@ The lines are:
    it: where a peer it is sent to (`@` and an address) or a member of a
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
-   answers (`re`) a message from a peer there; where it answers any,
+   answers (`re`) a message from a peer there; where it answers a
+   line a node said under its own name, as it says one for a program
+   that is no session (The Socket), and the other end is that node's
+   machine, or is no worker, which may pass it on to that machine,
+   and which keeps one that this machine's own node said and passes
+   it nowhere;
+   where it answers any,
    this end reached the other as a worker, or both are workers and
    the link proved the other, and a message sent to the
    address that signed the answer would go there; or where its
@@ -6072,7 +6078,12 @@ Three seams shape a link:
   held its session stands, so another worker's presence of that
   session, as one carried from the one to the other says, waits and
   is kept once the first one's goes, rather than dropped for the id
-  it shares. It waits 106 seconds at most from when it is first said:
+  it shares. It waits for no end where the newest carry of the
+  session the first worker's node told of is its carry to the
+  second, and the second's node told of none of it since: the first
+  worker's word of the session is let go as the second's is kept,
+  and an end the first says afterwards ends nothing. Any other waits
+  106 seconds at most from when it is first said:
   the 24 seconds the first worker's end may come after it, the 20
   that end is held, the 60 it is held again where the first worker's
   link is made anew inside those and its `Have` leaves the session

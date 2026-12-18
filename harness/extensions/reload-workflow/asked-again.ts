@@ -74,7 +74,7 @@ export interface AskedSeat {
 	 * Start the seat again, by the follower's own steps; answers why it
 	 * stays where it does. Its person at its window keeps it where `own`.
 	 */
-	readonly go: (settled: boolean, own: boolean) => Promise<string | undefined>;
+	readonly go: (own: boolean) => Promise<string | undefined>;
 	/** Whether its node is being asked or it is on its way out already. */
 	readonly busy: () => boolean;
 	/** What it has out that the start takes up, named, if anything. */
@@ -183,7 +183,7 @@ export function answersAsks(seat: AskedSeat): Asked {
 				waits(holds);
 				return;
 			}
-			const stayed = await seat.go(settled, own());
+			const stayed = await seat.go(own());
 			// Leaving, said as it quit; or its runtime has gone, and the one
 			// a reload made holds its asks.
 			if (stayed === undefined || stayed === seat.gone) return;

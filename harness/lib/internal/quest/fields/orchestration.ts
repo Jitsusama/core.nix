@@ -1,13 +1,12 @@
 /**
- * Where a hypha sits under the person's steward, and the two marks a
+ * Where a hypha sits under the person's steward, and the mark a
  * README may still bear from before the orchestrator's mark was retired.
  *
  * No hypha's session answers to another's. A hypha marked
- * `orchestrator: true`, or one that names another as `orchestratedBy`,
- * says so only in its own README: the mark is read to clear it
- * ({@link orchestrates}) and the name to take the README it names
- * along with a carry ({@link namedOrchestrator}), and neither places a
- * hypha above another.
+ * `orchestrator: true` says so only in its own README: the mark is
+ * read to clear it ({@link orchestrates}) and places no hypha above
+ * another. A README that names another as `orchestratedBy` keeps the
+ * name as any unknown key, read by nothing.
  *
  * The person's steward is found by walking up `parent` to the nearest
  * hypha marked `steward: true`, with no address wired anywhere.
@@ -52,14 +51,6 @@ export function orchestrates(fm: QuestFrontMatter): boolean {
  */
 export function stewards(fm: QuestFrontMatter): boolean {
 	return fm.steward === true;
-}
-
-/** The hypha a README names as `orchestratedBy`, where it names one. */
-export function namedOrchestrator(fm: QuestFrontMatter): string | undefined {
-	const named = fm.orchestratedBy ?? fm._extra?.orchestratedBy;
-	return typeof named === "string" && named.trim() !== ""
-		? named.trim()
-		: undefined;
 }
 
 /**
