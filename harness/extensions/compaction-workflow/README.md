@@ -845,9 +845,12 @@ and keeps sessions its own way:
   request ended, with where it goes in `lib/compaction/last-end.ts`.
 - `as-it-goes.ts`: the three changes to a request before it is kept,
   in their order: the trim, the last end's marker, and the standing
-  text of a session's first request cut before its folder so sessions
-  in other folders read the part they share, with where it is cut in
-  `lib/compaction/folder-breakpoint.ts`.
+  text cut before the session's folder.
+- `folder-cut.ts`: the standing text of a session's first request cut
+  before its folder, so sessions in other folders read the part they
+  share, and of every later turn of a session whose first went cut,
+  which its log says, so its thinking stays bound; with where it is
+  cut in `lib/compaction/folder-breakpoint.ts`.
 - `head.ts`: the session's first head, put back ahead of each request,
   with what changed in `lib/internal/session/first-head.ts`.
 - `pi-summary.ts`: the `pi` provider, pi's own summariser.
