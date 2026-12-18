@@ -1594,6 +1594,46 @@ from the worker that sprouted it, told as a carry that left that
 worker (Carrying a Quest). Known wrong: it reaches the worker that
 sprouted it by no road but that machine.
 
+A session's ahead file crosses between two such workers on a mark
+of its own, with no gift made and no carry ordered. A session's
+scratch is sent to the machine it will land on before its carry
+(The Bulk Road), and that machine takes a part only where it holds
+the file that names it: `<session>.ahead.json`, in the own folder,
+of the quest's handover, of the worker the session leaves. That
+worker's node binds the file to one worker by writing
+`<session>.ahead.bound` beside it, a line each: the session, the
+worker it is bound to, and the hash of the ahead file as it
+stands. Once the mark is laid, its link to that worker looks
+whole, says the file, and sends it when asked, only under the hash
+the mark holds when the link reads it, and only while the mark
+names that worker: a file written again is said again once it is
+bound again. Nothing else of the handover and nothing of the
+record leaves by it, the mark included. A mark the node didn't
+write itself since it began binds nothing: the handover is a
+session's to write. The node keeps what it bound in memory alone,
+1,024 sessions a worker at most, and binds no session past that.
+The mark leaves with what it binds: it is taken away, and the node
+lets it go, at the whole look of that link that finds the ahead
+file gone, the quest given to that worker, as a carry's share
+gives it, which says the whole folder after that, or the quest not
+shared there; and a mark whose ahead file is gone is taken away as
+its folder is next bound in. The worker it is bound to never reads
+the mark. It takes the file only from the link whose other end is
+the worker that folder names, only where it takes that worker's
+own writing of the quest, by its maker's word that the worker
+writes it or by its `on-its-word` mark, and only one under 256 KiB
+that it asked for under the hash it was said with; any other is
+let be, as a file it never asked for is. Where the handover is
+marked as taken from that worker for a carry, the file crosses
+with the rest of it. What a worker said of an ahead file before
+such a word stood is kept on their link, in memory, the newest of
+each session and 1,024 sessions at most, and heard at a whole look
+after it stands. Known wrong: a node begun again binds nothing
+until a pass is bound anew; an ahead file asked for under a mark
+that is laid again before it is sent is sent only once the new
+mark is found; and a worker that has stopped naming the quest on
+the link is asked for no ahead file of it.
+
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
 pinned key proved, one let in by a key pinned to that end's name as

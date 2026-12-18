@@ -85,6 +85,7 @@ mod took_said;
 
 use above_kept::ABOVE;
 pub use begun_listed::{BegunListed, TookUp};
+pub use bound_ahead::{AHEAD, AHEAD_LARGEST, BOUND};
 use carry_named::names_read;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
@@ -4468,6 +4469,8 @@ struct Beside {
     direct: BTreeMap<String, bool>,
     /// Whether the log was told that word can't be read.
     unread: bool,
+    /// The sessions' ahead files it said it holds ([`bound_ahead`]).
+    ahead: bound_ahead::Heard,
 }
 
 /// The start of the key of each file under `machine`'s own folder of a
@@ -5561,6 +5564,7 @@ impl Exchange {
             || self.places.given(&self.other, id)
             || self.serves_above(id)
             || self.says_record_beside(id)
+            || self.names_ahead(id)
     }
 
     /// The quests this machine shares that are said and served to the
@@ -5584,6 +5588,7 @@ impl Exchange {
         let listed = listed.map(|mut given| {
             given.extend(self.untaken.above.iter().cloned());
             given.extend(self.named_beside());
+            given.extend(self.named_ahead());
             given
         });
         let Some(given) = listed else {
@@ -7176,6 +7181,7 @@ impl Exchange {
         self.read_beside();
         turns.extend(self.hear_marked_since());
         turns.extend(self.hear_record_kept());
+        turns.extend(self.ahead_looked_whole());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
