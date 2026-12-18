@@ -105,13 +105,17 @@ PlaceCase {
         printErrors: false
     }
 
+    // A view handed here is read as its file is now: its reload's load is
+    // waited for, where a read alone would say what the load before held.
     function lines(view) {
         view.reload();
+        view.waitForJob();
         return view.text().split("\n").filter(line => line !== "").length;
     }
 
     function answerOf(view) {
         view.reload();
+        view.waitForJob();
         try {
             return JSON.parse(view.text());
         } catch (_unread) {

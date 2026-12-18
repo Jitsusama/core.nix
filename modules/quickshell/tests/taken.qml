@@ -45,7 +45,8 @@ ShellRoot {
         id: asked
 
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/screen-text-asked`
-        blockLoading: true
+        // Every read waits, so one after a reload says what's written now.
+        blockAllReads: true
         printErrors: false
     }
 
