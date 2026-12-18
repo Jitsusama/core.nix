@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2312 # each is a test: a command that fails gives what fails its comparison.
 # The check a-make-starts-what-follows-it: gcp-provider, asked as a node
 # asks it through stand-in-gcloud.sh and stand-in-systemd-run.sh, with a
 # stand-in for the program package.nix's `afterMake` names, which writes
