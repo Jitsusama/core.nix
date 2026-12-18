@@ -731,4 +731,26 @@ mod tests {
         }
         assert!(!Processes.inside(dir.path()), "and once closed, nothing is");
     }
+
+    // A folder made writable gives its owner all it needs to empty it,
+    // whatever its mode kept from the owner before.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_only_its_group_could_write_is_made_writable_to_go() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        let closed = scratch.join("gate");
+        fs::create_dir_all(&closed).expect("made");
+        fs::write(closed.join("run.log"), "a run\n").expect("written");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o070)).expect("closed");
+
+        let taken = take_away(&scratch, &Said(false));
+
+        assert!(
+            matches!(taken, Removal::Removed),
+            "wanted a folder its owner had no bit of made writable and taken, not {taken:?}"
+        );
+        assert!(!scratch.exists(), "and nothing of the scratch is left");
+    }
 }
