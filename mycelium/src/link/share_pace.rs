@@ -173,6 +173,7 @@ use serde::Deserialize;
 use crate::share::exchange::Say;
 
 pub use crate::link::sending::allowance::Allowance;
+use crate::link::sending::rate_said::RateSaid;
 use crate::link::sending::yields::Yields;
 
 /// How often the pace asks whether the person is at the machine.
@@ -518,21 +519,6 @@ impl Rates {
     }
 }
 
-/// The rates as a node says them of its links' shares, after "go".
-impl fmt::Display for Rates {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "at most {} bytes a minute while the person is at the machine and ",
-            self.here
-        )?;
-        match self.away {
-            Some(away) => write!(f, "{away} bytes a minute while away"),
-            None => f.write_str("unpaced while away"),
-        }
-    }
-}
-
 /// The pace every link of this process sends files at: one allowance at a
 /// time, the person's while they are there and the one for while they are
 /// away otherwise, each begun afresh as they come or go.
@@ -564,6 +550,8 @@ struct State {
     /// When the ask after the person now out began, while one is.
     asking_since: Option<Duration>,
     here: bool,
+    /// What the log holds of the person coming and going.
+    rate_said: RateSaid,
     /// How many times the settings were told again. An ask begun
     /// before a telling answers nothing after it: it asked the way
     /// before.
@@ -604,6 +592,7 @@ impl Pace {
                 asked_at: None,
                 asking_since: None,
                 here: true,
+                rate_said: RateSaid::default(),
                 told: 0,
                 late: false,
                 said_given_up: None,
@@ -886,7 +875,9 @@ impl Pace {
     /// otherwise as last learned. `out_for` is how long an ask may have
     /// been out before they are taken as there: [`ANSWER_HOLDS_FOR`] to
     /// a link due to ask, no time to one that gave up on its own ask,
-    /// and to the others no ask is ever out too long.
+    /// and to the others no ask is ever out too long. A send that
+    /// finds the person gone or back says so in the log, with the
+    /// rate shares go at from then ([`RateSaid::says`]).
     fn counted(
         &self,
         bytes: u64,
@@ -914,6 +905,10 @@ impl Pace {
                     .of(here)
                     .map(|per_minute| Allowance::new(per_minute, now));
             }
+        }
+        let (here, rate) = (state.here, state.rates.of(state.here));
+        if let Some(line) = state.rate_said.says(here, rate, now) {
+            said!("{line}");
         }
         state
             .allowance
