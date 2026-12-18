@@ -86,11 +86,11 @@ async fn a_worker_that_asks_to_have_a_window_joined_back_is_refused_as_one() {
     let mut node = braking_node(&starting.node);
     let (near, far) = tokio::io::duplex(1 << 16);
     let (reading, writing) = tokio::io::split(near);
+    let worker = Connection {
+        worker: true,
+        ..connection(reading, writing)
+    };
     tokio::spawn(async move {
-        let worker = Connection {
-            worker: true,
-            ..connection(reading, writing)
-        };
         let (store, here, starting) = (Memory::default(), Some(here), Some(starting));
         run(store, &realm("skiff"), worker, here, starting).await
     });

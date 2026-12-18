@@ -55,9 +55,9 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::Unlend { .. }
         | Frame::Settle { .. }
         | Frame::Hypha { .. }
-        | Frame::JoinBack(_)
         | Frame::Chemosense { .. }
         | Frame::Senses(_)
+        | Frame::JoinBack(_)
         | Frame::Entries { .. }
         | Frame::Unentries { .. }
         | Frame::Start { .. }
