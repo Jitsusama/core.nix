@@ -318,7 +318,7 @@ Joel, 2026-11-13 17:22: "it would not be able to drop down near the center
 of a window below. we need it to be very believable"
 
 - Held by `margin-cat-journeys.qml`: "falls from"
-- Held by `margin-cat.qml`: "and in no face from there to its seat, never a fall"
+- Held by `margin-cat.qml`: "in no face from there to its seat, never a fall"
 
 ### Resized Windows
 
@@ -1575,8 +1575,9 @@ like shit". Drawn over him now, whole.
   degrees on from the one before"
 - Held by `margin-cat-journeys.qml`: "sprung up from the floor by the screen's edge her paws
   are to her window"
-- Held by `margin-cat.qml`: "a column told at the screen's foot, or under it, holds it nowhere"
-- Held by `margin-cat-rides.qml`: "taken into the column beside it, it rides with it to its new row"
+- Held by `margin-cat.qml`: "at the screen's foot, or under it, holds it nowhere"
+- Held by `margin-cat-rides.qml`: "rides with it to its new row"
+- Held by `margin-cat-rides.qml`: "across its window, carried in"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from

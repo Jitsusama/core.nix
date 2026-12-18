@@ -160,6 +160,16 @@ QtObject {
         const names = way => way.beats.map(beat => beat.name);
         expect("the window over its row not told shrunk yet, it rides with its own all the same",
             [names(early), early.beats[0].to], [names(rode), { x: 316, y: 399 }]);
+        // Its window wider than the column that takes it, it stood across it past where
+        // that column ends: its window's edge carries it in, whole on its row (his laptop's
+        // sizes, a window two thirds across taken into a third: it rode nothing, grabbed
+        // the column's corner as its window left and climbed down the side after it).
+        const wide = Object.assign({}, hers, { width: 900 });
+        const carried = Paths.walk({ x: 878, y: 7 }, { x: 212, y: 399 }, among({ hurried: true,
+            cols: Paths.columns(stacked, 0), before: Paths.columns([beside, wide], 0) }));
+        expect("taken into a column narrower than where it stood across its window, carried in",
+            [names(carried), carried.beats[0].to],
+            [["rides", "turns", "goes", "lands"], { x: 408, y: 399 }]);
     }
 
     // A row of its column closed under it, and the window over it grown

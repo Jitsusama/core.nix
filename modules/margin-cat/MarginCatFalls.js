@@ -194,7 +194,8 @@ function rides(way, cols, at) {
         to = { x: Routes.sideX(column, held.side, at), y: Math.min(Math.max(way.y,
             column.top - at.tall), column.bottom - at.tall) };
     } else {
-        const id = was.rows[held.row].id;
+        const stood = was.rows[held.row];
+        const id = stood.id;
         // The row it sat on closed, it rides no other: niri may have
         // moved the row below up into its place before the shell heard of
         // the close, and drops() has it fall ahead of the window over it.
@@ -202,9 +203,18 @@ function rides(way, cols, at) {
             return;
         }
         const row = column.rows.find(one => id !== undefined && one.id === id);
-        const middle = way.x + column.left - was.left + at.wide / 2;
-        if (row && middle >= column.left && middle <= column.right) {
-            to = { x: middle - at.wide / 2, y: Routes.stands(row.top, at) };
+        const across = way.x + column.left - was.left;
+        const middle = across + at.wide / 2;
+        const over = middle >= column.left && middle <= column.right;
+        // Its window taken into a column, or put out of one, narrower than where it stood
+        // across it (niri's place for its row changed), the window's edge carries it in,
+        // whole on its row: it goes with the window it's perched on (Joel, 2026-12-16
+        // 06:19Z), which is under it all the way. A window only made narrower, in its own
+        // place, has left from under it, as it did.
+        const moved = row && (row.row !== stood.row || row.column !== stood.column);
+        const whole = Math.min(Math.max(across, column.left), column.right - at.wide);
+        if (row && (over || moved)) {
+            to = { x: over ? across : whole, y: Routes.stands(row.top, at) };
             room = column.rows.indexOf(row) > 0 || (row.row ?? 1) > 1 ? 0 : room;
         }
     }
