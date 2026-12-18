@@ -127,7 +127,9 @@ describe("a commit read against the machine's list", () => {
 		await git(repo, "add", "-A");
 
 		expect(await said("docs: see wiki.tideline.inner.example")).toBeUndefined();
-		expect(asked).toEqual([["-C", repo, "remote", "-v"]]);
+		expect(asked, "git is asked its remotes and nothing else").toEqual([
+			["-C", repo, "remote", "-v"],
+		]);
 	});
 
 	it("is read where a second remote is public, or one repository is named whole", async () => {
@@ -137,6 +139,47 @@ describe("a commit read against the machine's list", () => {
 		expect(await refused("docs: see wiki.tideline.inner.example")).toContain(
 			"a public remote, quay.example/reef/Tern,",
 		);
+	});
+
+	it("is read where git fetches only part of its public remote", async () => {
+		await git(repo, "config", "remote.origin.promisor", "true");
+		await git(repo, "config", "remote.origin.partialclonefilter", "blob:none");
+
+		expect(await refused("docs: see wiki.tideline.inner.example")).toContain(
+			"line 1 of the message",
+		);
+	});
+
+	it("reads the whole tree of a commit made in a folder of it, each path named from the top", async () => {
+		lay("src/quay.ts", "export const quay = 1;\n");
+		lay("notes/new.md", "see tideline.inner.example\n");
+		lay("src/deploy/wharf.yml", "steps: []\n");
+
+		const objection = await publicCommitObjection(
+			exec,
+			{ dir: join(repo, "src"), message: CLEAN, stages: [] },
+			TOLD,
+		);
+
+		expect(objection).toEqual({
+			refusal: expect.stringMatching(
+				/- notes\/new\.md line 1, by the rule inner-host\n- the path src\/deploy\/wharf\.yml, by/u,
+			),
+		});
+	});
+
+	it("goes unread, and says so, where git can't say what it takes", async () => {
+		const real = exec;
+		exec = (command, args) =>
+			args.includes("diff")
+				? Promise.resolve({ code: 128, stdout: "", stderr: "fatal" })
+				: real(command, args);
+
+		expect(await said("docs: see wiki.tideline.inner.example")).toEqual({
+			unread: expect.stringMatching(
+				/^Git didn't say what the commit in .* takes, so it was not read .* as quay\.example\/tideline\/skiff is\./u,
+			),
+		});
 	});
 
 	it("goes through where it holds nothing the list names", async () => {

@@ -154,9 +154,8 @@ async function linesOf(dir: string, path: string): Promise<AddedLine[]> {
 }
 
 /**
- * What the commit takes of the tree at `dir`, or nothing where git
- * can't say what is staged there, as in no repository: the commit
- * fails there too.
+ * What the commit takes of the tree whose top is `dir`, or nothing
+ * where git can't say what is staged there.
  */
 async function taken(
 	exec: Exec,
@@ -285,16 +284,28 @@ export async function publicCommitObjection(
 				"This machine reads a commit bound for a public remote before it is made, and can't tell which folder this one runs in. Name the folder plainly, as `git -C FOLDER commit`, and commit again.",
 		};
 	}
+	// In no repository git names no remote, and the commit fails there
+	// too. A remote git fetches part of is named with its filter after.
 	const remotes = await exec("git", ["-C", dir, "remote", "-v"]);
 	if (remotes.code !== 0) return undefined;
 	const bound = remotes.stdout
 		.split("\n")
-		.map((line) => /^\S+\t(.+) \(push\)$/u.exec(line)?.[1])
+		.map((line) => /^\S+\t(.+) \(push\)(?: \[.*\])?$/u.exec(line)?.[1])
 		.map((url) => (url === undefined ? undefined : remoteName(url)))
 		.find((name) => name !== undefined && isPublic(name, list.remotes));
 	if (bound === undefined) return undefined;
-	const takes = await taken(exec, dir, commit.stages);
-	if (takes === undefined) return undefined;
+	// Git names a diff's paths from the tree's top, and untracked files
+	// from the folder it runs in, so all of it is asked at the top.
+	const top = await exec("git", ["-C", dir, "rev-parse", "--show-toplevel"]);
+	const takes =
+		top.code === 0
+			? await taken(exec, top.stdout.trim(), commit.stages)
+			: undefined;
+	if (takes === undefined) {
+		return {
+			unread: `Git didn't say what the commit in ${dir} takes, so it was not read against this machine's list for commits bound for a public remote, as ${bound} is. Read what it holds against what such a remote may be sent before it is pushed.`,
+		};
+	}
 	const found = matches(list.refuse, commit.message, takes);
 	return found.length === 0
 		? undefined
