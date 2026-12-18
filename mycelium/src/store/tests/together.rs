@@ -27,6 +27,8 @@ use crate::store::Store;
 use crate::store::folders::Folders;
 use crate::store::folders::together::{holds_here, older_here, unwritten_for_here};
 
+mod let_go;
+
 /// A store that writes what moves in its claims together, over
 /// folders of its own, and its claims folder.
 pub(super) fn together() -> (tempfile::TempDir, Folders, PathBuf) {
@@ -193,7 +195,7 @@ fn what_moved_is_written_out_once_the_oldest_of_it_is_a_minute_old_and_nothing_a
 // A link ends with its claim, and a node that stops ends each link:
 // so one that stops in order leaves each record saying everything,
 // for a link apart that claims the machine next and for a build
-// that knows nothing of the file.
+// that knows nothing of the file. What else moved waits its turn.
 #[test]
 fn a_claim_let_go_writes_its_machines_records_whole() {
     let (dir, store, claims) = together();
@@ -207,10 +209,12 @@ fn a_claim_let_go_writes_its_machines_records_whole() {
         "2000",
         "the machine's record says everything once its claim is let go"
     );
+    assert_eq!(written(&claims), None, "and the file waits its turn");
+    store.write_together().expect("written out");
     let said = text(&claims, "moved.together");
     assert!(
         said.contains("\"kestrel.linked\"") && !said.contains("\"tern.linked\""),
-        "and what else moved is written out, with nothing of that machine: {said}"
+        "where what else moved is written out, with nothing of that machine: {said}"
     );
     assert_eq!(
         apart(&dir).linked_until("kestrel"),
