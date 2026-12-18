@@ -527,11 +527,11 @@ QtObject {
         // and why, first.
         const phrases = { nobody: "nobody's watching this", waitedFor: "waiting {span}",
             back: "back \u00b7 {why}", backAnewDone: "asked again since you said done",
-            backAnewPutOff: "asked again since you put it off",
+            backAnewPutOff: "asked again since you saved it for later",
             backChangedDone: "{changed} changed since you said done",
-            backChangedPutOff: "{changed} changed since you put it off",
+            backChangedPutOff: "{changed} changed since you saved it for later",
             backUnreadDone: "what it asked when you said done can't be read",
-            backUnreadPutOff: "what it asked when you put it off can't be read",
+            backUnreadPutOff: "what it asked when you saved it for later can't be read",
             backTurned: "its session turned your done back",
             backTurnedChanged: "its session turned your done back, and {changed} changed"
                 + " since you said done",
@@ -543,23 +543,24 @@ QtObject {
             now: Date.parse("2026-12-17T09:00:00Z") };
         expect("a row back for a changed ask leads with what changed",
             NeedsYou.note(back[0].item, phrases, told),
-            "back \u00b7 its steps and its deadline changed since you put it off"
+            "back \u00b7 its steps and its deadline changed since you saved it for later"
                 + " \u00b7 waiting 15 h");
         expect("one thing changed is said alone",
             NeedsYou.backWhy({ how: "done", anew: false, changed: ["done"] }, phrases),
             "how it's known done changed since you said done");
         expect("three are said as a list",
             NeedsYou.backWhy({ how: "notNow", anew: false, changed: ["title", "steps", "at"] },
-                phrases), "its title, its steps and its time changed since you put it off");
+                phrases),
+            "its title, its steps and its time changed since you saved it for later");
         expect("one raised anew says it was asked again",
             [NeedsYou.note(anew[0].item, phrases, told),
                 NeedsYou.backWhy({ how: "notNow", anew: true, changed: [] }, phrases)],
             ["back \u00b7 asked again since you said done \u00b7 waiting 4 h",
-                "asked again since you put it off"]);
+                "asked again since you saved it for later"]);
         expect("one whose kept ask can't be read says so",
             [NeedsYou.backWhy({ how: "notNow", anew: false, changed: [] }, phrases),
                 NeedsYou.backWhy({ how: "done", anew: false, changed: [] }, phrases)],
-            ["what it asked when you put it off can't be read",
+            ["what it asked when you saved it for later can't be read",
                 "what it asked when you said done can't be read"]);
         // One whose session turned his done back (modules/to-do's
         // acts/turned.rs) says so in that session's own why, which the

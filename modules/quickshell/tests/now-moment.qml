@@ -11048,6 +11048,24 @@ ShellRoot {
         WaitingOnYou.worded = [];
         WaitingOnYou.asked = [];
         WaitingOnYou.settled = {};
+        // One back under his save says so as the save is named: why it is
+        // back, and in its drawer when he saved it, under that name.
+        const backs = back => {
+            WaitingOnYou.now = [Object.assign(toDo("Sign In"), { back })];
+            const facts = laid().find(row => row.name === "Sign In").drawer().facts;
+            return [facts.find(fact => fact.label === "Back")?.value,
+                facts.some(fact => fact.label === "You Saved It for Later")];
+        };
+        const at = Date.parse("2026-12-17T09:00:00Z");
+        same("a to-do back under his save says it was saved for later, asked again, asking "
+            + "otherwise or unread, and its drawer says when under that name",
+            [backs({ how: "notNow", at, anew: true, changed: [] }),
+                backs({ how: "notNow", at, anew: false, changed: ["steps"] }),
+                backs({ how: "notNow", at, anew: false, changed: [] })],
+            [["asked again since you saved it for later", true],
+                ["its steps changed since you saved it for later", true],
+                ["what it asked when you saved it for later can't be read", true]]);
+        WaitingOnYou.now = [toDo("Sign In")];
         // An entry with no save among its acts is saved by its name: out
         // of its menu and the count, in Later, and back by ss there.
         agents.forYou = [{ row: { key: "given:plain", name: "Change Passwords",

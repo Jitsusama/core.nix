@@ -115,8 +115,8 @@ pub struct Known<'a> {
     /// The theme's mark for the shape a session's team is drawn by, by
     /// pi's id for the session leading it (shape.rs).
     pub shape: &'a dyn Fn(&str) -> Option<&'static str>,
-    /// Whether Joel put off what a session wants of him, for the hour
-    /// Put It Off holds it (wants.rs's `PutOff`).
+    /// Whether Joel set aside what a session wants of him: put off for
+    /// an hour, or saved for later with none (wants.rs's `PutOff`).
     pub put_off: &'a dyn Fn(Session) -> bool,
     /// The realm's map, by its address, where the daemon was told of one
     /// (`--map`): each session's place on it hangs from there. None where

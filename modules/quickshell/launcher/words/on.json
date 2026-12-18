@@ -463,11 +463,11 @@
         "waitedFor": "waiting {span}",
         "back": "back \u00b7 {why}",
         "backAnewDone": "asked again since you said done",
-        "backAnewPutOff": "asked again since you put it off",
+        "backAnewPutOff": "asked again since you saved it for later",
         "backChangedDone": "{changed} changed since you said done",
-        "backChangedPutOff": "{changed} changed since you put it off",
+        "backChangedPutOff": "{changed} changed since you saved it for later",
         "backUnreadDone": "what it asked when you said done can't be read",
-        "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "backUnreadPutOff": "what it asked when you saved it for later can't be read",
         "backTurned": "its session turned your done back",
         "backTurnedChanged": "its session turned your done back, and {changed} changed since you said done",
         "changedUnanswered": "{changed} changed since it first asked",
@@ -659,7 +659,7 @@
     {
       "id": "on:waiting:putOff",
       "in": "on:waiting",
-      "name": "You Put It Off"
+      "name": "You Saved It for Later"
     },
     {
       "id": "on:waiting:changed",
