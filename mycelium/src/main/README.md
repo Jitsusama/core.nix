@@ -130,6 +130,9 @@ than fewer, longer ones.
   the line to type alone.
 - `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
   command says of a node from before a sprout asked it.
+- `sprout_refused.rs`: how `mycelium sprout` refuses what it never
+  asks a node, or asks no more of one: as a failure, its refusal
+  printed first as a socket answers one where JSON is asked for.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the

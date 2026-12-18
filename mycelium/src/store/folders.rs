@@ -45,6 +45,7 @@ use super::{Carried, Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod asked;
 mod cases;
 mod gone;
 mod heard;
@@ -450,6 +451,8 @@ struct Counted {
     refusing_folder: std::sync::atomic::AtomicBool,
     /// Each listing of the messages kept.
     messages_listed: AtomicU64,
+    /// Each opening of a folder of the mesh's by its name.
+    opened: AtomicU64,
 }
 
 /// What the scans of the presence folder keep of where they fell short.
@@ -1561,6 +1564,8 @@ impl Folders {
     /// own while put aside, and put back with what it held, would be
     /// read so.
     fn folder(&self, name: &str) -> io::Result<Folder> {
+        #[cfg(test)]
+        (self.counted.opened).fetch_add(1, Ordering::Relaxed);
         self.asks_again();
         let root = Folder::open(&self.dir, &[])?;
         let folder = root.folder(name)?;
@@ -1913,16 +1918,7 @@ impl Store for Folders {
     }
 
     fn message(&self, id: &str) -> Option<Value> {
-        let file = format!("{}.json", safe(id).ok()?);
-        let messages = self.folder("messages").ok()?;
-        if messages.closed() {
-            return self.taken(&messages, id, &file);
-        }
-        // A copy kept while the folder was closed goes before a file
-        // that may have been laid over its message then.
-        (self.lingering(&file))
-            .or_else(|| read_in(&messages, &file))
-            .or_else(|| read_in(&moved(&messages, id)?, &file))
+        self.message_asked(id)
     }
 
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool> {
@@ -3930,6 +3926,7 @@ mod tests {
 
     use super::*;
 
+    mod asked;
     #[cfg(target_os = "linux")]
     mod copied;
     pub(super) mod lagged;

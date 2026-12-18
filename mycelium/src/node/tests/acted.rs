@@ -14,13 +14,14 @@ use super::*;
 // dialled asks, an act refused, one whose machine declares how far
 // apart its runs are held, one it declares for named hyphae, one it
 // declares as taking a word, one it declares for a session the
-// person wrote to, and the portal's word that their keys went to
-// one.
+// person wrote to, the portal's word that their keys went to one,
+// and one it declares as run so often for each line of theirs.
 mod dialled;
 mod handed;
 mod held_apart;
 mod hyphae;
 mod keyed;
+mod most_a_line;
 mod refused;
 mod takes_word;
 mod typed_within;

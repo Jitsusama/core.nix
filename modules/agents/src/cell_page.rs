@@ -922,12 +922,19 @@ impl<'a> Page<'_, 'a> {
         if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
             part["graph"] = graph.clone();
         }
-        // What its own quest delivered, as the daily measure last wrote
-        // it: no amount, so it stands while the screen is shared too.
+        // What its own quest delivered and, under that, what the hyphae
+        // under it did, as the daily measure last wrote them. Their
+        // rows say counts and no amount, so they stand while the screen
+        // is shared too; their drawers then leave their amounts out.
         let parent = self.key(PART);
         let under = (self.place.as_str(), parent.as_str());
-        let delivered = delivered::row(&words.places, &inputs.missions, who.quest, now, under);
-        vec![
+        let asked = delivered::Asked {
+            quest: who.quest,
+            now_ms: now,
+            sharing: inputs.sharing,
+        };
+        let delivered = delivered::rows(&words.places, &inputs.missions, &asked, under);
+        let mut rows = vec![
             part,
             figure("spend:today", "spend:today", today),
             figure("spend:hour", "spend:hour", hour),
@@ -950,8 +957,9 @@ impl<'a> Page<'_, 'a> {
                 }
                 None => figure("spend:budget", "budget", why("budgetUnnamed")),
             },
-            delivered,
-        ]
+        ];
+        rows.extend(delivered);
+        rows
     }
 
     /// Why a figure of the day isn't said, or nothing at all while the

@@ -11,7 +11,8 @@ const PAST_A_DRAW: Duration = rousing::DRAWN_WITHIN.saturating_add(GATHERED_EVER
 
 /// With [`PAST_A_DRAW`] before it, past the least time between two
 /// wakes of a cell, by one turn of the gathering.
-const PAST_WOKEN_APART: Duration = rousing::WOKEN_APART.saturating_sub(rousing::DRAWN_WITHIN);
+const PAST_WOKEN_APART_AFTER_A_DRAW: Duration =
+    rousing::WOKEN_APART.saturating_sub(rousing::DRAWN_WITHIN);
 
 /// Past the least time between two wakes and the longest draw, by one
 /// turn of the gathering.
@@ -268,7 +269,7 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
         1,
         "no cell is woken twice in two minutes"
     );
-    tokio::time::sleep(PAST_WOKEN_APART).await;
+    tokio::time::sleep(PAST_WOKEN_APART_AFTER_A_DRAW).await;
     assert_eq!(
         asked(&shared).len(),
         2,

@@ -43,6 +43,41 @@ export function machinesHoldingScratch(
 	return [...machines].sort();
 }
 
+/** Where mycelium keeps its share record of the quest `questId`. */
+function shareRecordOf(questId: string, env: NodeJS.ProcessEnv): string {
+	const state = env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+	return join(state, "mycelium", "shared", `${questId}.json`);
+}
+
+/**
+ * The folders of the quest's scratch that mycelium's share record
+ * names for sharing, by name: a file removed from one is held as
+ * deleted and taken away on every machine sharing it. None where the
+ * quest was never shared, and `unread` where a record is there that
+ * doesn't read, so its asker can't say which are.
+ */
+export function sharedScratchFolders(
+	questId: string,
+	env: NodeJS.ProcessEnv = process.env,
+): readonly string[] | "unread" {
+	let text: string;
+	try {
+		text = readFileSync(shareRecordOf(questId, env), "utf8");
+	} catch (error) {
+		const none = (error as NodeJS.ErrnoException).code === "ENOENT";
+		return none ? [] : "unread";
+	}
+	try {
+		const record = asRecord(JSON.parse(text));
+		const named = record?.scratch ?? [];
+		if (record === undefined || !Array.isArray(named)) return "unread";
+		return named.every((name) => typeof name === "string") ? named : "unread";
+	} catch {
+		// A record mycelium is mid-way writing.
+		return "unread";
+	}
+}
+
 /**
  * The machines mycelium's share record says hold a copy of the quest's
  * scratch, read from its state folder; none when the quest was never
@@ -52,15 +87,9 @@ export function sharedScratchMachines(
 	questId: string,
 	env: NodeJS.ProcessEnv = process.env,
 ): string[] {
-	const state = env.XDG_STATE_HOME || join(homedir(), ".local", "state");
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(
-			readFileSync(
-				join(state, "mycelium", "shared", `${questId}.json`),
-				"utf8",
-			),
-		);
+		parsed = JSON.parse(readFileSync(shareRecordOf(questId, env), "utf8"));
 	} catch {
 		// Never shared, or a record mycelium is mid-way writing: either
 		// way it names no machine this can trust.

@@ -13,18 +13,25 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { takeBackAsked } from "../../../extensions/away-workflow/take-back.ts";
-import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { setGuardReportSink } from "../../../lib/guardian/report.ts";
+import { takeBackAsked } from "../../../../extensions/away-workflow/take-back.ts";
+import { approvalUnder } from "../../../../lib/guardian/apply.ts";
+import { setGuardReportSink } from "../../../../lib/guardian/report.ts";
 import {
 	resetUnanswered,
 	standingAsks,
-} from "../../../lib/guardian/unanswered.ts";
-import { forgetWanted } from "../../../lib/guardian/wanted.ts";
-import { hold, resetAway, snapshot } from "../../../lib/internal/away/state.ts";
-import { sessionWants, waitedOn } from "../../../lib/internal/session/wants.ts";
-import { declareApproval } from "../../lib/guardian/declared-approval.ts";
-import { until } from "../../support/until.ts";
+} from "../../../../lib/guardian/unanswered.ts";
+import { forgetWanted } from "../../../../lib/guardian/wanted.ts";
+import {
+	hold,
+	resetAway,
+	snapshot,
+} from "../../../../lib/internal/away/state.ts";
+import {
+	sessionWants,
+	waitedOn,
+} from "../../../../lib/internal/session/wants.ts";
+import { declareApproval } from "../../../lib/guardian/declared-approval.ts";
+import { until } from "../../../support/until.ts";
 
 const GUARD = "t-panel-back";
 const SEND = "Send message to #ops";

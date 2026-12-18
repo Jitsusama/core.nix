@@ -61,6 +61,7 @@ row of a call no source names, a case no test declares, and a count of
 | `share _ --to _ --wait --read` | `a_share_takes_the_writing_back_only_when_asked_by_name` | |
 | `share _ --to _ --wait --seat` | `a_share_gives_a_machine_a_session_and_says_the_gift_as_it_stands` | Its case runs it with `--within 1` beside. |
 | `sprout -- _` | `a_node_from_before_a_sprout_named_its_quest_is_asked_once_and_the_command_says_what_works` | Run as a worker machine's session told a worker socket, which a stand-in from before the key answers. |
+| `sprout --in _ -- _` | `a_lane_refused_at_home_ends_as_failed_and_the_sprout_it_names_begins_one` | Said by the node a sprout was asked of, of the machine that would begin its start at home; the case runs it as a worker machine's session told a worker socket, which a stand-in answers. |
 | `ssh --acts` | `the_acts_are_listed_with_no_realm_said` | |
 | `ssh --from` | unrun 20JEF4 | No case runs it and reads it answered. |
 | `stands _` | `a_worker_machines_session_asks_the_worker_socket_it_was_told_by_the_same_line` | |

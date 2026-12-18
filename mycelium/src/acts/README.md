@@ -21,6 +21,18 @@ What `../acts.rs` keeps apart from itself:
   told of the rows left out; and a row that can't be read at all, or
   is keyed by the name the library's reader of a value keeps to
   itself, costs the rows beside it nothing.
+- `most_a_line.rs`: the most runs an act begins for one line of the
+  person's to whoever asks it where its machine declares that
+  (`most_a_line`). The number a row may name, what one in no shape
+  held, and a row that names it with no seconds since the person's
+  line, which is no act. What the node counts is the node's to keep
+  (`../node/acted/most_a_line.rs`), and what refuses the ask past
+  the number is in `typed_within.rs`. Its cases are in
+  `most_a_line_row.rs` and with the node's.
+- `most_a_line_row.rs`: the cases of a row that names the most runs
+  a line lets: read as an act where they are a whole number above
+  none beside the seconds since that line, and left out, its cause
+  said, in any other shape or with no such seconds.
 - `names_hyphae.rs`: the cases of a row that names the hyphae its
   act runs for: read as an act where each is a hypha's id, and run
   for no one, its asker told what mends it, where it names none or
@@ -43,7 +55,8 @@ What `../acts.rs` keeps apart from itself:
   node's log, and what refuses a strictly fenced asker, an ask that
   names no session, and a session the node saw no line to or none
   new enough, or none since its machine's mark said the person went
-  away. What the node saw is the node's to keep
+  away, and one that spent the runs its row lets a line
+  (`most_a_line`). What the node saw is the node's to keep
   (`../node/marks/written.rs`). Its cases are in
   `typed_within_row.rs` and with the node's.
 - `typed_within_row.rs`: the cases of a row that names the seconds
@@ -52,7 +65,8 @@ What `../acts.rs` keeps apart from itself:
   shape.
 - `unread.rs`: the rows of a declaration as the node reads them, the
   acts and each row left out for its seconds apart, for its seconds
-  since the person's line or for a key no row holds: the cause, the
+  since the person's line, for the most runs it says such a line
+  lets or for a key no row holds: the cause, the
   line the log keeps of it once for what the row holds, and what
   refuses its asker.
 - `refused.rs`: what refuses an act for what its machine's declaration

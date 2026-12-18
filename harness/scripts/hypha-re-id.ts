@@ -34,23 +34,44 @@
  * once a realm), or that the machine runs no node (`--no-node`), which
  * asks none. Keep the printout: it is the record of what moved.
  *
- *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]
+ * Nothing of a pass undoes a move, so a run that writes first keeps
+ * each record it is about to move whole, as it stands, in a folder of
+ * its own under the one named (`--backup DIR`), reads every file of
+ * the copy against the record, and then moves those records and no
+ * other. `--only ID` holds a run to one record, so the first on a
+ * machine can be read back before the rest move. A hypha the
+ * machine's configuration names by its old id (the files
+ * `hyphae-named-REALM` of the account's mycelium configuration, one
+ * `ID<tab>where` a line) is left, since no pass reaches the file that
+ * names it.
+ *
+ *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node]
+ *     [--only ID] [--write --backup DIR]
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { everyRealmsDir, sharedQuestsRoot } from "../lib/internal/paths.ts";
-import { formatPass, reIdPass } from "../lib/internal/quest/re-id/pass.ts";
+import { newIdOf } from "../lib/internal/quest/re-id/mentions.ts";
+import {
+	formatPass,
+	reIdPass,
+	reIdPassKept,
+} from "../lib/internal/quest/re-id/pass.ts";
 import { questsSessionsAreOn } from "../lib/internal/quest/sessions/loaded.ts";
 import {
 	cacheWorkspacesRoot,
 	questWorkspacesRoot,
 } from "../lib/internal/quest/workspace/workspace-root.ts";
+import { count } from "../lib/ui/count.ts";
 
 const USAGE =
-	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]";
+	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--only ID] [--write --backup DIR]";
+
+const NO_BACKUP =
+	"Nothing is renamed: no folder was named to keep each record whole in before it moves. Name one that outlives this session with --backup DIR, then run it again.";
 
 /** How long the node is given to list its machines or its hyphae. */
 const LIST_MS = 20_000;
@@ -72,6 +93,10 @@ export interface Asked {
 	 * as where no folder of its shares is at hand and the node says.
 	 */
 	readonly askNode: boolean;
+	/** The one record the run is held to, by its old id. */
+	readonly only?: string;
+	/** The folder each record about to move is kept whole under. */
+	readonly backup?: string;
 	readonly refused?: string;
 }
 
@@ -130,14 +155,19 @@ export function asked(
 	const none = { noNode: false, askNode: false };
 	const named: string[] = [];
 	const flags = new Set<string>();
+	const said: { only?: string; backup?: string } = {};
 	for (let at = 0; at < args.length; at += 1) {
 		const word = args[at] ?? "";
-		const folder = args[at + 1];
-		if (word === "--shared" && folder !== undefined) {
-			named.push(folder);
-			at += 1;
-		} else if (["--write", "--no-node"].includes(word)) flags.add(word);
-		else return { write: false, shared: named, ...none, refused: USAGE };
+		const next = args[at + 1];
+		if (word === "--shared" && next !== undefined) named.push(next);
+		else if (word === "--backup" && next !== undefined) said.backup = next;
+		else if (word === "--only" && newIdOf(next ?? "") !== undefined)
+			said.only = next;
+		else if (["--write", "--no-node"].includes(word)) {
+			flags.add(word);
+			continue;
+		} else return { write: false, shared: named, ...none, refused: USAGE };
+		at += 1;
 	}
 	const write = flags.has("--write");
 	const noNode = flags.has("--no-node");
@@ -145,6 +175,8 @@ export function asked(
 		return { write, shared: named, noNode, askNode: false, refused: USAGE };
 	const shared = named.length > 0 || noNode ? named : [...found];
 	const askNode = shared.length === 0 && !noNode && nodeSays;
+	if (write && said.backup === undefined)
+		return { write, shared, noNode, askNode, refused: NO_BACKUP };
 	if (write && shared.length === 0 && !noNode && !nodeSays)
 		return {
 			write,
@@ -154,7 +186,50 @@ export function asked(
 			refused:
 				"Nothing is renamed: this account's state folder holds no folder of a node's shares and this machine's node doesn't say which records it shares, so name the folder the node keeps with --shared, once a realm, or say --no-node on a machine that runs none.",
 		};
-	return { write, shared, noNode, askNode };
+	return { write, shared, noNode, askNode, ...said };
+}
+
+/**
+ * The hyphae the account's mycelium configuration under `config`
+ * names by their whole ids, each with where it names it, and the
+ * files that said so: every `hyphae-named-REALM` there, one
+ * `ID<tab>where` a line. An account with no such file names none.
+ */
+export function namedIn(config: string): {
+	named: Map<string, string>;
+	files: string[];
+} {
+	const dir = join(config, "mycelium");
+	const named = new Map<string, string>();
+	let files: string[] = [];
+	try {
+		files = readdirSync(dir)
+			.filter((name) => name.startsWith("hyphae-named-"))
+			.sort()
+			.map((name) => join(dir, name));
+	} catch {
+		return { named, files };
+	}
+	for (const file of files)
+		for (const line of readFileSync(file, "utf8").split("\n")) {
+			const [id, where] = line.split("\t");
+			if (id !== undefined && id !== "" && !named.has(id))
+				named.set(id, where ?? file);
+		}
+	return { named, files };
+}
+
+/** The configuration home of the account this runs as. */
+function configHome(): string {
+	return process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+}
+
+/** This instant as a folder's name: its day and time in UTC, to the second. */
+function stamp(): string {
+	return new Date()
+		.toISOString()
+		.replace(/[-:]/gu, "")
+		.replace(/\.\d+Z$/u, "Z");
 }
 
 /**
@@ -275,16 +350,42 @@ async function main(): Promise<void> {
 		sharedQuestsRoot(),
 		everyRealmsDir("data", "quest-workflow"),
 	);
-	for (const root of stores) {
-		const pass = reIdPass({
+	const { named, files } = namedIn(configHome());
+	for (const file of files)
+		console.log(
+			`A hypha this machine's configuration names by its id is read from ${file}.`,
+		);
+	const kept = said.backup === undefined ? undefined : stamp();
+	for (const [at, root] of stores.entries()) {
+		const asks = {
 			root,
 			sessionsOn,
 			beside,
 			shared: said.shared,
 			...(said.askNode ? { nodeShares } : {}),
-			write: said.write,
-		});
-		process.stdout.write(formatPass(root, pass));
+			named,
+		};
+		const one = said.only === undefined ? {} : { only: new Set([said.only]) };
+		if (!said.write || said.backup === undefined || kept === undefined) {
+			const would = reIdPass({ ...asks, ...one, write: false });
+			process.stdout.write(formatPass(root, would));
+			continue;
+		}
+		const { said: did, whole } = reIdPassKept(
+			{ ...asks, ...one },
+			join(said.backup, `${kept}-${at + 1}`),
+		);
+		if (whole !== undefined && "differs" in whole) {
+			console.error(
+				`Nothing under ${root} is renamed: the copy kept of ${whole.differs} reads other than the record, which something is still writing. Run it again once nothing writes there.`,
+			);
+			process.exit(3);
+		}
+		if (whole !== undefined)
+			console.log(
+				`${whole.at}: ${count(whole.records, "record")} kept whole in ${count(whole.files, "file")}, each read back the same.`,
+			);
+		process.stdout.write(formatPass(root, did));
 	}
 	if (!said.write) console.log("Nothing was renamed; --write does it.");
 }

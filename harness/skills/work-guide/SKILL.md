@@ -441,6 +441,17 @@ exactly where it was**, so the commits stay reachable and
 cutting a tree at that branch again puts you back. Recoverable
 is what earns a verb the right to act.
 
+To take only some of the trees, pass `only` to `reclaim` with
+their exact paths from `tidy`. This limits both removals and
+moves aside. An empty list takes none. Naming a tree never
+overrides a reason to keep it. To ask about a heavy tree too,
+include it in `paths` as well: `paths` alone is not a limit.
+
+Both keep a tree a process works in or holds a file open in,
+or a session names as its folder, even when the broker has no
+record of it. If the machine can't say, both keep the trees
+and say how many. Reclaim checks again at each tree.
+
 It removes only what `tidy` offered, and the two ask one
 question so they cannot disagree. A tree the broker still holds
 is sent back through `release` instead, since the provider that

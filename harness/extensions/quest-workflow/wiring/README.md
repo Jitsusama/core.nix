@@ -18,7 +18,8 @@ each in turn, so it reads as the extension's table of contents.
   away-workflow, the loaded hypha's slice and the budget.
 - `session.ts`: a session's life on its hypha, from its start's
   loading, recording and hint to its shutdown's stamps and release.
-- `scoreboard.ts`: the loaded hypha's one line on screen.
+- `scoreboard.ts`: the loaded hypha's line on screen, and the row
+  under it for its purpose in a narrow window.
 - `purpose-shown.ts`: what the hypha's cell is for, read from its
   README for that line.
 - `on-top.ts`: what the person put on top, said to every session as a

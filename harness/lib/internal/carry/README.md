@@ -284,7 +284,11 @@ whole carry or of the one tree its session names, its done file
 found under the name the machine's node goes by where its hostname
 is another, `settle-recorded.ts` for that settle with the record of
 how its session left written as it ends, and the one line said of
-it),
+it, `settle-scratch.ts` for what the scratch a session left still
+holds, let go once its landing says it holds all of it,
+`settle-scratch-rests.ts` for what that landing's word gives a
+letting-go to rest on, and `settle-scratch-here.ts` for that asking
+by this machine's own records),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,
@@ -296,8 +300,8 @@ owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`),
-what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
-`timings.ts`)
+what is said of it (`message.ts`, `help.ts`, which reads pi-carry's
+words too, `git-english.ts`, `timings.ts`)
 and where pi-carry keeps its own compiled code between its starts
 (`compiled-kept.ts`). Split into folders, the leaving and arriving sides
 would each need the other's folder to read what the done file holds.

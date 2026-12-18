@@ -1,7 +1,10 @@
 /**
- * What `pi-carry --help` says, and whether its words ask for it, read
- * before any of the person's state so its help answers on any machine.
+ * What `pi-carry --help` says, whether its words ask for it and how
+ * its words are read, before any of the person's state so its help
+ * answers on any machine.
  */
+
+import { parseArgs } from "node:util";
 
 /**
  * What pi-carry exits with when it was asked wrongly: sysexits' usage
@@ -67,7 +70,7 @@ Usage:
       [--by ADDRESS --why REASON] [--say where,fence]
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
-  pi-carry settle QUEST --session ID [--tree PATH]
+  pi-carry settle QUEST --session ID [--tree PATH | --landed]
   pi-carry lands HYPHA --session ID
   pi-carry shed HYPHA
   pi-carry begins --session ID
@@ -99,7 +102,11 @@ Forms:
            tree at is asked wrongly. Asked of the whole carry it
            writes this machine's record of how the session left
            and says it last, a line of kind record: whole, or
-           what it lacks
+           what it lacks. With --landed it touches no tree and
+           writes no record: it lets go of what the session's
+           scratch still holds here, by what its landing said,
+           handed on standard input as {"on", "arrival"}; a
+           machine's first ask lists it and takes nothing
   lands    say what this machine's arrival would refuse of a
            session's trees by what stands here now, before the
            session quits where it runs: handed the trees as one
@@ -217,4 +224,33 @@ export function asksForHelp(words: readonly string[]): boolean {
 		if (word === "--help" || word === "-h") return true;
 	}
 	return false;
+}
+
+/** Each flag a form of pi-carry takes, but `--landed`. */
+const FLAGS = {
+	to: { type: "string" },
+	from: { type: "string" },
+	session: { type: "string" },
+	tree: { type: "string" },
+	by: { type: "string" },
+	why: { type: "string" },
+	whole: { type: "boolean" },
+	dropped: { type: "boolean" },
+	say: { type: "string", multiple: true },
+} as const;
+
+/**
+ * pi-carry's `words` as its forms read them, throwing where a flag is
+ * none of theirs or lacks its value. A settle says `--landed` bare and
+ * a pass ahead says it with its pass, which one parser can't declare
+ * both ways: the form is read first, loosely, and says which this is.
+ * Every other form reads it with a value, so said bare it is refused.
+ */
+export function carryWords(words: readonly string[]) {
+	const args = [...words];
+	const loosely = { args, allowPositionals: true, strict: false } as const;
+	const form = parseArgs({ ...loosely, options: FLAGS }).positionals[0];
+	const landed = { type: form === "settle" ? "boolean" : "string" } as const;
+	const options = { ...FLAGS, landed };
+	return parseArgs({ args, allowPositionals: true, options });
 }

@@ -117,8 +117,8 @@ fn a_sprout_under_no_name_says_before_it_asks_that_asking_again_begins_a_second(
 }
 
 // A harness that reads the answer as JSON bounds the command as any
-// caller does, so the line is said there too, first, and the name
-// beside a refusal after it.
+// caller does, so the line is said there too, first, and the
+// refusal after it, with the name to ask again under.
 #[test]
 fn a_sprout_answered_as_json_says_what_it_waits_on_first_all_the_same() {
     let (home, rows) = checkout_on_tern();
@@ -126,7 +126,10 @@ fn a_sprout_answered_as_json_says_what_it_waits_on_first_all_the_same() {
     let _asked = node_answering(&worker, vec![always(serde_json::json!({"Err": REFUSED}))]);
     let named = [&BESIDE[..], &["--once", "01J-mine", "-o", "json"]].concat();
     let (ran, said) = worker_sprouts(home.path(), &rows, Some(&worker), &named);
-    assert!(ran, "a refusal printed as JSON failed the command: {said}");
+    assert!(
+        !ran,
+        "a refusal printed as JSON ended the command well: {said}"
+    );
     assert_eq!(
         said,
         "mycelium sprout: asking the node under the name 01J-mine. It answers once a session \
@@ -134,8 +137,9 @@ fn a_sprout_answered_as_json_says_what_it_waits_on_first_all_the_same() {
          this command waits that long. If this command is ended first the lane may begin all \
          the same: asking again with --once 01J-mine answers with that lane, or begins it \
          where it never began, and begins no second\n\
-         mycelium sprout: asked under the name 01J-mine; --once 01J-mine asks again\n",
-        "its error stream is not the line that says what it waits on and then the name \
-         beside the refusal"
+         mycelium: asked of the worker socket; if it began all the same, asking again with \
+         --once 01J-mine joins it\n",
+        "its error stream is not the line that says what it waits on and then the refusal, \
+         with the name to ask again under"
     );
 }

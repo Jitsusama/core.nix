@@ -37,9 +37,12 @@ apart from itself:
   keys went to a cell (`keyed.rs`). It is kept in memory alone, one
   time an address, on the clock that never runs back and the time
   of day, the longer age the line's, and bounded as the marks are.
-  Its cases are in `../tests/acted/typed_within.rs`, and those of
-  its two clocks and its bound in the file itself, with what ages
-  a node's lines for a case elsewhere as a sleep would.
+  Beside each time it keeps how many runs the node began for that
+  line of each act whose row counts them (`most_a_line`), gone
+  with the line. Its cases are in `../tests/acted/typed_within.rs`
+  and `../tests/acted/most_a_line.rs`, and those of its two clocks
+  and its bound in the file itself, with what ages a node's lines
+  for a case elsewhere as a sleep would.
 - `keyed.rs`: the portal's word that the person's keys went to a
   cell, at the node's own socket. It is taken from the one program
   the machine declares as `proves_keys`, run by the person's own

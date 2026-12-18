@@ -12,5 +12,7 @@
   packages it, given a path that holds nothing; and systemd finds the reader's
   stand, its rounds, their timer and the path unit that starts a round as the folder moves in
   no ordering cycle at login, and in one once the timer or the path unit is ordered after the
-  stand
+  stand; nor in one with the unit that moves the nodes' state folder into a subvolume ordered
+  before the stand and the rounds, as the account lays it, and in one once that move is
+  ordered before the timer or the path unit as well
 ''

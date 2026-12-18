@@ -36,7 +36,10 @@
 # name, as opening a page where they sit, names how lately they must
 # have written to the session that asks (`typedWithin`): its node
 # then runs it only for a session it saw them write to itself, and
-# for none after it started again until they next write.
+# for none after it started again until they next write. Such an act
+# names the most runs one of their lines lets its session too
+# (`mostALine`), and its node then refuses that session's ask past
+# them until they write to it again.
 #
 # An act the account does may take one word from whoever asks, an
 # https address on a host the act names (`takes.https`): the node
@@ -290,6 +293,29 @@ in
                   and runs it for no one.
                 '';
               };
+              mostALine = lib.mkOption {
+                type = lib.types.nullOr (lib.types.ints.between 1 4294967295);
+                default = null;
+                example = 1;
+                description = ''
+                  How many runs one line of the person's lets the
+                  session they wrote it to, for an act held to their
+                  line (`typedWithin`): the node counts the runs it
+                  began for the newest line it saw them write to the
+                  asking session, and refuses that session's ask past
+                  this many, in words that say what the session does
+                  instead, until they write to it again. Each session
+                  is counted against its own line, so one that spent
+                  its line keeps no other from the act, which `apart`
+                  would. A run is counted as it begins, the person
+                  asking at the machine itself is counted against no
+                  line, and the node holds the count in memory alone,
+                  with the line. Left unset, the act runs as often as
+                  it is asked within the line's seconds. A node from
+                  before the word leaves the whole act out, and runs
+                  it for no one.
+                '';
+              };
               says = lib.mkOption {
                 type = lib.types.singleLineStr;
                 example = "starts the builder again";
@@ -399,7 +425,7 @@ in
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       internal = true;
       readOnly = true;
-      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and, where it names them, how far apart its runs are held, the hyphae it runs for and how lately the person wrote to its asker.";
+      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and, where it names them, how far apart its runs are held, the hyphae it runs for, how lately the person wrote to its asker and the most runs one such line lets.";
     };
   };
 
@@ -452,6 +478,12 @@ in
         message = "Each hypha in jitsusama.mycelium.acts is named by its id: HYPH- or QEST-, its date of eight digits, a dash and its six capital letters or digits.";
       }
       {
+        assertion = lib.all (act: act.mostALine == null || act.typedWithin != null) (
+          lib.attrValues cfg.acts
+        );
+        message = "Each act in jitsusama.mycelium.acts that names the most runs a line lets (mostALine) names how lately that line was written too (typedWithin): its node counts runs against that line alone.";
+      }
+      {
         assertion = lib.all (act: lib.hasPrefix "${builtins.storeDir}/" (lib.head act.command)) (
           lib.attrValues cfg.acts
         );
@@ -467,7 +499,8 @@ in
     # word may be on go so too: left out, the node takes no word for
     # the act, and an empty list would run it for no ask. The seconds
     # since the person's line go as the seconds between runs do: left
-    # out, the node holds the act to no line.
+    # out, the node holds the act to no line. The most runs such a line
+    # lets go so too: left out, the node counts none.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
@@ -478,6 +511,7 @@ in
       // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
       // lib.optionalAttrs (act.takes.https != [ ]) { inherit (act) takes; }
       // lib.optionalAttrs (act.typedWithin != null) { typed_within_s = act.typedWithin; }
+      // lib.optionalAttrs (act.mostALine != null) { most_a_line = act.mostALine; }
     ) cfg.acts;
 
     # A system links what its node runs for each act its account does
