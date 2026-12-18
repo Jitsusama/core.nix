@@ -2346,6 +2346,36 @@ def asked_as_she_walks(letters: int) -> Callable[[str], bool]:
     return asked
 
 
+def traced(shell: Shell, since: int) -> list[str]:
+    """SCRATCH: each report since then in a short line, runs of equal lines counted."""
+    said, _ = shell.said_since(since)
+    runs: list[list] = []
+    for report in said:
+        if not report.startswith(SITS):
+            continue
+        at = placed(report[len(SITS) :])
+        if at is None:
+            line = "nowhere"
+        else:
+            ledge = at["ledge"]
+            puppy = ledge["puppy"]
+            seat = at.get("seat")
+            walk = at.get("walk") or {}
+            line = (
+                f"w{at.get('window')} seat {seat and (seat['left'], seat['top'], seat['width'])}"
+                f" xy {round(at['x'])},{round(at['y'])} dep {int(bool(at.get('departing')))}"
+                f" walk {int(bool(walk))} mv {at.get('move')} scr {at.get('scrolled')}"
+                f" | ask {ledge['asked']} let {ledge['letters']} drw {ledge['drawn']}"
+                f" side {ledge['side']} beat {ledge['beat']!r}"
+                f" pup {puppy and (puppy['pose'][5:], round(puppy['x']), puppy['up'])}"
+            )
+        if runs and runs[-1][0] == line:
+            runs[-1][1] += 1
+        else:
+            runs.append([line, 1])
+    return [f"{line} *{count}" for line, count in runs]
+
+
 def gone_with_no_going(shell: Shell, since: int) -> list[str]:
     """Give each report since then where the puppy was gone from the glass with no going drawn.
 
@@ -2600,12 +2630,28 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     # A row put under that top: her seat on it is a ride down with her window, so her own
     # climb is up to the row left above, and down again.
     since = shell.mark()
-    lower = shell.opened("a row the puppy follows her down to")
-    sits_over(shell, lower, since)
-    since = shell.mark()
-    shell.as_account("niri msg action consume-or-expel-window-left")
-    heard(shell, flush_on_a_lower_row(lower), since)
-    laid_beside(shell, lower, since, letters=2)
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    hogs = [
+        subprocess.Popen([sys.executable, "-c", "while True: pass"])
+        for _ in range(int(os.environ.get("HOGS", str(2 * (os.cpu_count() or 4)))))
+    ]
+    opened = shell.mark()
+    try:
+        lower = shell.opened("a row the puppy follows her down to")
+        sits_over(shell, lower, since)
+        since = shell.mark()
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        heard(shell, flush_on_a_lower_row(lower), since)
+        laid_beside(shell, lower, since, letters=2)
+    finally:
+        for hog in hogs:
+            hog.kill()
+        print(f"TRACE hogs {len(hogs)} cpus {os.cpu_count()}")
+        print("\n".join(f"TRACE {line}" for line in traced(shell, opened)))
+    lost = gone_with_no_going(shell, opened)
+    raise AssertionError("SCRATCH, the trace is above; gone: " + "\n".join(lost))
     over += rounds_a_stack(shell, first, lower)
     assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
     wake(shell)
