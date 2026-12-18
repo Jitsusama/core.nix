@@ -1721,6 +1721,9 @@ asks again, a bounded number of times. The shell draws each as a
 second act of the row, Its Cell, Its Machine or Its Network, Return
 still copying the figure, and AI Spend's own rows end on By Cell, which
 says `head:lens/costliest`'s line and opens that lens under Cells.
+AI Spend's Machines, rent's row, asks nothing: it says `held.place:
+"agents:machines"`, and the shell draws its second act, Machines,
+which opens this daemon's Machines itself, where what idles is said.
 
 ## Machines
 

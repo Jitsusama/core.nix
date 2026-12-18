@@ -179,6 +179,16 @@ function cutOf(row) {
     return null;
 }
 
+// The place of Agents' that `row`, one of AI Spend's as served, says it
+// leads to in what it holds (`held.place`), by the launcher's word for
+// the place: Machines, which spend-watch's own Machines says, rent's
+// row, since what idles is said there alone (its split.rs). Null for a
+// row that says none, and for a place the shell has no walk to.
+const MACHINES = "agents:machines";
+function placeOf(row) {
+    return row?.held?.place === MACHINES ? MACHINES : null;
+}
+
 // What the agents daemon is asked of `rows`, AI Spend's as served: every
 // session, machine and repository its cuts' rows are of, each once and
 // in its names' order, written out, so the same things in other rows or

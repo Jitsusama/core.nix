@@ -25,6 +25,8 @@
 //   network's. Where each leads is the agents daemon's to say, asked of
 //   every such thing AI Spend lists at once (its ask `doors`), and a
 //   thing it names no place for holds no act: its row stays a figure.
+//   Its Machines row, rent's, says Agents' Machines itself, where what
+//   idles is said, and holds the act Machines, which opens it.
 //
 // A look in For You that names a place of the launcher's goes there as a
 // door does (toPlace), though it is no door's row: its row is the look's.
@@ -507,7 +509,7 @@ Provider {
             wordsId: id,
             name: Words.name(id),
             glyph: Words.glyph(id),
-            verb: Words.verb(id),
+            verb: Words.verb(id) ?? "more",
             hue: "action",
             stays: true,
             changes: false,
@@ -812,22 +814,36 @@ Provider {
             ? provider.leading(provider.machineVerb, to, agents => agents.machineWalk(to))
             : provider.leading(provider.networkVerb, to, agents => agents.networkWalk(to, true));
     }
+    // The act a row of AI Spend's holds that says a place of Agents'
+    // itself (Doors.js's placeOf), as its Machines says Agents' Machines,
+    // where what idles is said: named and marked as that place is, it
+    // opens it by the first step of the walk Its Machine takes. The
+    // place is a part of Agents' top, so no daemon is asked where it
+    // leads. Null with no Agents to open.
+    function placeAct(place) {
+        return provider.agents === null ? null
+            : provider.leading(place, "place", agents => agents.machinesWalk());
+    }
     // A row of AI Spend as made, `made`, of the row served as `row`. A
     // row of a cut lists the act to its thing's page second in its step,
     // where the daemon named one, and holds its acts alone only where it
-    // didn't, read as it's asked as a budget's is (budgetDoored). Any
-    // other is as made.
+    // didn't, read as it's asked as a budget's is (budgetDoored). A row
+    // that says a place of Agents' lists the act that opens it there the
+    // same. Any other is as made.
     function cutDoored(made, row) {
         const cut = Doors.cutOf(row);
+        const place = cut === null ? Doors.placeOf(row) : null;
         const own = made?.verbs;
-        if (cut === null || made === null || typeof own !== "function")
+        if ((cut === null && place === null) || made === null || typeof own !== "function")
             return made;
         const alone = made.actsOnly === true;
-        const inside = () => Doors.withAct(own(), provider.cutAct(cut, made.name), made.verb);
+        const act = () => cut === null ? provider.placeAct(place)
+            : provider.cutAct(cut, made.name);
+        const inside = () => Doors.withAct(own(), act(), made.verb);
         return provider.gotten(Object.assign(made, { verbs: inside, targets: inside }), {
             actsOnly: () => {
                 void provider.cutTurns;
-                return alone && provider.cutAct(cut, made.name) === null;
+                return alone && act() === null;
             }
         });
     }

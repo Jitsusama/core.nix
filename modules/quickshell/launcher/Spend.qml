@@ -166,7 +166,8 @@ Provider {
         const budgeted = thing ? provider.doors?.budgetDoored(thing, served, key) ?? thing
             : thing;
         // And a row of a cut, the act that opens the one thing it's a row
-        // of, where Agents has a place for it.
+        // of, where Agents has a place for it, as Machines, rent's row,
+        // holds the one that opens Agents' Machines.
         const row = budgeted ? provider.doors?.cutDoored(budgeted, served) ?? budgeted
             : budgeted;
         if (row && typeof held.also === "string" && held.also !== "") {
@@ -241,12 +242,17 @@ Provider {
         live: false
     }
 
+    // How well a row answers what's typed: by its name, else by its
+    // report's words (`found`) or the words the watch says it's found
+    // by beyond its name (`keywords`), as today's row, named for the
+    // model calls where the account rents machines, says «today».
     function matched(row, words) {
         const name = Fuzzy.match(row.prepared, words, false);
-        if (name.score >= 0 || !row.found)
+        const known = row.found ?? row.keywords ?? null;
+        if (name.score >= 0 || !known)
             return name;
-        const byWord = Fuzzy.match(row.found, words, false);
-        // A report's words count for less than its name.
+        const byWord = Fuzzy.match(known, words, false);
+        // A row's other words count for less than its name.
         return byWord.score < 0 ? byWord : { score: byWord.score / 2, grade: byWord.grade };
     }
 

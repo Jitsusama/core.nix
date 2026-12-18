@@ -2228,6 +2228,14 @@ Provider {
             hue: "machine"
         });
     }
+    // The walk to Machines itself, the part every machine's page stands
+    // under, as AI Spend's Machines asks it (Doors.qml's placeAct): the
+    // first step of the walk to a machine's page, and none where the
+    // daemon serves no Machines.
+    function machinesWalk() {
+        const machines = places.partRow("machines");
+        return machines === null ? [] : [machines];
+    }
     // The place that lists the cells drawing on the budget named `name`,
     // and the walk to it, under Cells as every lens of them stands, its
     // row saying `label` until the place's head is read.

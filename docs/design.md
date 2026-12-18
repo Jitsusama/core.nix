@@ -1830,8 +1830,9 @@ works the same way everywhere.
   that holds what it judges, which is why a check goes by that place's
   name; a row of AI Spend's cuts to the cell, the machine or the
   repository's network it is a row of, as a second act beside the copy
-  Return makes, and AI Spend's By Cell to the cells by what each spent
-  today. A row whose thing Agents doesn't hold stays a figure: no door
+  Return makes, AI Spend's Machines, which says what they rent for, to
+  Machines, which says what idles, and its By Cell to the cells by what
+  each spent today. A row whose thing Agents doesn't hold stays a figure: no door
   leads nowhere. A thing is drawn the same wherever it is met, so a cell's row in
   a network's list is its row in Cells. Return on a cell is its ask
   where it asks, answered where it is; else Go To, which raises its own

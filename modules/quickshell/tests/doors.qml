@@ -315,6 +315,9 @@ ShellRoot {
         function machineWalk(name) {
             return stepped(["row:mycelium:machines", `machine:${name}`]);
         }
+        function machinesWalk() {
+            return stepped(["row:mycelium:machines"]);
+        }
         function networkCellsWalk(name) {
             return stepped(["row:mycelium:networks", `network:${name}`,
                 `row:network/${name}:cells`]);
@@ -362,7 +365,9 @@ ShellRoot {
     // Budgets, and behind it the whole, the budget the seam's two live
     // cells draw on, with a window behind it, and the one none draws on.
     // And a row of each cut: of a session Agents holds a cell of and of
-    // one it holds none of, of a machine and of a repository.
+    // one it holds none of, of a machine and of a repository. And its
+    // Machines, rent's row, which says Agents' Machines in what it holds,
+    // beside a row that says a place the shell has no walk to.
     property var spent: ({
             "row:spend:budgets": {},
             "row:spend:budgets/all": { parent: "row:spend:budgets" },
@@ -372,7 +377,9 @@ ShellRoot {
             "row:spend:today/session/0": { held: { session: "s-tide01" } },
             "row:spend:today/session/1": { held: { session: "s-gone" } },
             "row:spend:today/machine/0": { held: { machine: "heron" } },
-            "row:spend:today/repo/0": { held: { repository: "github.com/joel/kelp" } }
+            "row:spend:today/repo/0": { held: { repository: "github.com/joel/kelp" } },
+            "row:spend:rent": { held: { marked: true, place: "agents:machines" } },
+            "row:spend:all-told": { held: { marked: true, place: "agents:nowhere" } }
         })
     QtObject {
         id: theSpend
@@ -1252,6 +1259,24 @@ ShellRoot {
                 [true, ["collection:agents", "row:mycelium:machines"], "machine:heron", kept],
                 [true, ["collection:agents", "row:mycelium:networks"], "network:repo.kelp",
                     kept]]);
+        const rent = cutRow("row:spend:rent");
+        const rented = rent.targets();
+        theLauncher.walked = null;
+        theLauncher.tagsBack = [];
+        Expect.same("AI Spend's Machines, which says Agents' Machines in what it holds, "
+            + "holds the act that opens it second, named as the place is, and is stepped "
+            + "into for it; it opens Machines itself, the daemon asked nothing of it, and "
+            + "keeps where it was pressed",
+            [keys(rented), rented[1]?.name, rented[1]?.through, rented[1]?.changes,
+                rent.actsOnly, rented[1]?.run(), theLauncher.walked?.trail,
+                theLauncher.walked?.onto?.key, theLauncher.tagsBack.map(came => came.here),
+                root.leadsAsked.length],
+            [["copy", "agents:machines:place"], "Machines", true, false, false, true,
+                ["collection:agents"], "row:mycelium:machines", kept, 1]);
+        const nowhere = cutRow("row:spend:all-told");
+        Expect.same("a row that says a place the shell has no walk to stays as made: its "
+            + "copy alone, not stepped into",
+            [keys(nowhere.targets()), nowhere.actsOnly], [["copy"], true]);
         Expect.same("in AI Spend the cells by what each spent are watched",
             watching().filter(watch => watch.includes("lens/costliest")),
             ["row+head of lens/costliest"]);
