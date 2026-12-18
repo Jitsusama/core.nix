@@ -15,17 +15,9 @@ import {
 	type NamingAt,
 	treesNamedFor,
 } from "../../../../lib/internal/carry/trees-ahead-road.ts";
-import { git } from "../../../support/git-fixture.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
-import { roomy, standingAhead } from "./support/cut-ahead.ts";
-import {
-	bareOrigin,
-	cloneAt,
-	exec,
-	folder,
-	removeAll,
-	worktreesOf,
-} from "./support/machines.ts";
+import { heldToName, roomy, standingAhead } from "./support/cut-ahead.ts";
+import { cloneAt, exec, folder, removeAll } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
 
 const made: string[] = [];
@@ -39,18 +31,15 @@ const WHOSE = { quest: QUEST, session: SESSION };
  * on the one and where they are cut on the other.
  */
 async function twoMachines(count: number) {
-	const origin = await bareOrigin(made);
-	const leaving = folder(made, "leaving");
-	const checkout = await cloneAt(origin, join(leaving, "src", "origin"));
-	const { trees } = await worktreesOf(checkout, join(leaving, TREES), count);
+	const held = await heldToName(made, count);
 	const naming: NamingAt = {
 		exec,
-		home: leaving,
-		trees: join(leaving, TREES),
-		taken: async () => trees,
+		home: held.home,
+		trees: held.under,
+		taken: async () => held.trees,
 	};
 	const home = folder(made, "arriving");
-	const there = await cloneAt(origin, join(home, "src", "origin"));
+	await cloneAt(held.origin, join(home, "src", "origin"));
 	const landing: TreesAheadAt = {
 		exec,
 		home,
@@ -61,8 +50,7 @@ async function twoMachines(count: number) {
 		now: Date.now(),
 		disk: roomy,
 	};
-	const main = await git(there, "rev-parse", "origin/main");
-	return { naming, home, landing, main };
+	return { naming, home, landing, main: held.main };
 }
 
 describe("a session's trees, by the road a pass ahead calls", () => {

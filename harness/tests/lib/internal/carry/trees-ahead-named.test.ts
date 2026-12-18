@@ -10,35 +10,19 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { treesNamedAhead } from "../../../../lib/internal/carry/trees-ahead-named.ts";
 import { git } from "../../../support/git-fixture.ts";
-import {
-	bareOrigin,
-	cloneAt,
-	exec,
-	folder,
-	removeAll,
-	worktreesOf,
-} from "./support/machines.ts";
+import { heldToName } from "./support/cut-ahead.ts";
+import { exec, removeAll } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/**
- * A home a session runs in, with a checkout of an origin and
- * `count` worktrees of it where the work tool cuts trees, each on a
- * branch with a commit no remote has and a change: the trees, and
- * what names them there.
- */
+/** A home holding `count` trees of a session's, and what names them there. */
 async function heldIn(count: number) {
-	const origin = await bareOrigin(made);
-	const home = folder(made, "leaving");
-	const checkout = await cloneAt(origin, join(home, "src", "origin"));
-	const under = join(home, TREES);
-	const { trees } = await worktreesOf(checkout, under, count);
-	const main = await git(checkout, "rev-parse", "origin/main");
+	const held = await heldToName(made, count);
 	const named = (paths: readonly string[]) =>
-		treesNamedAhead(exec, paths, { home, trees: under });
-	return { origin, home, checkout, under, trees, main, named };
+		treesNamedAhead(exec, paths, { home: held.home, trees: held.under });
+	return { ...held, named };
 }
 
 describe("a session's trees named ahead of its carry", () => {
