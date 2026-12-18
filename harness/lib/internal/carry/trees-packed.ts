@@ -16,22 +16,72 @@
  * a session that left a room with four trees the work tool cut from
  * one checkout still packed them in line: 0.4 to 0.7 seconds each,
  * 1.6 to 2.7 in all, where the four together take about 1.
+ *
+ * And eight at a time was every carry's bound, whatever its trees
+ * hold. That day a session left a cloud room with twenty trees the
+ * work tool cut, each with an index of 2.7 MB: packing them, then
+ * still one after another, took 9.9 of its move's 31 seconds. The gits a packing runs, run for those
+ * twenty on that room of 48 cores, took 6.1 seconds in line, 1.0
+ * eight at a time and 0.4 all at once. So how many go together is
+ * read from the trees ({@link packedAtOnce}).
  */
 
+import { statSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { join } from "node:path";
+import { namedGitFolder } from "../sandbox/tree-git.ts";
 import type { TreeCarried } from "./carry-away.ts";
 import type { RoomTrees } from "./room-git.ts";
 import { severalAtOnce } from "./several-at-once.ts";
 
 /**
- * How many of a carry's trees are packed together: as many as an
- * arrival makes together (tree-turns.ts). Twelve trees whose index is
- * whole took 164 seconds one at a time, 46 four at a time and 33 eight
- * at a time, on a room of 48 cores. Its cost: each packing holds a
- * copy of its tree's index in the temporary folder for the seconds it
- * takes the tree's changes, 660 MB where that index is whole, so eight
- * hold 5.4 GB of it at once where one at a time held 0.7.
+ * How many of a carry's trees are packed together whatever they
+ * hold: as many as an arrival makes together (tree-turns.ts). Twelve
+ * trees whose index is whole took 164 seconds one at a time, 46 four
+ * at a time and 33 eight at a time, on a room of 48 cores. Its cost:
+ * each packing holds a copy of its tree's index in the temporary
+ * folder for the seconds it takes the tree's changes, 660 MB where
+ * that index is whole, so eight hold 5.4 GB of it at once where one
+ * at a time held 0.7.
  */
 export const PACKED_AT_ONCE = 8;
+
+/** The largest index a tree of a room's shared trees had on 18 December, in bytes. */
+const WHOLE_INDEX = 660 * 1024 * 1024;
+
+/**
+ * The bytes of the index git keeps for the tree at `path`: a whole
+ * one's where it can't be read, so a tree nothing is known of counts
+ * as the largest.
+ */
+function indexBytes(path: string): number {
+	try {
+		const git = namedGitFolder(path) ?? join(path, ".git");
+		return statSync(join(git, "index")).size;
+	} catch {
+		// No index where one is looked for: counted as a whole one.
+		return WHOLE_INDEX;
+	}
+}
+
+/**
+ * How many of the trees at `paths` a carry packs together on a
+ * machine of `cores`: half its cores, as an arrival there cuts trees
+ * beside one another (cut-beside.ts), where the copies of their
+ * indexes held at once come to no more than {@link PACKED_AT_ONCE}
+ * whole ones do, counting each as the largest of them; and never
+ * fewer than that many. So trees with an index of megabytes all go
+ * at once on a large machine, and those with a whole one go eight at
+ * a time as they did.
+ */
+export function packedAtOnce(
+	paths: readonly string[],
+	cores: number = availableParallelism(),
+): number {
+	const largest = Math.max(1, ...paths.map(indexBytes));
+	const held = Math.floor((PACKED_AT_ONCE * WHOLE_INDEX) / largest);
+	return Math.max(PACKED_AT_ONCE, Math.min(Math.floor(cores / 2), held));
+}
 
 /**
  * Whether a carry's trees are packed while one another are: each one
@@ -76,7 +126,8 @@ export function heldBackWith(
 
 /**
  * What `pack` answers for each of `paths`, in the order given, those
- * `together` names packed at most {@link PACKED_AT_ONCE} at a time,
+ * `together` names packed at most `most` at a time, which is
+ * {@link PACKED_AT_ONCE} unless said ({@link packedAtOnce}),
  * up to and with the first that `ends` the carry. It reads as packing
  * them one after another did: no tree is started once any has
  * answered so, and a tree given after that first one is left out
@@ -88,6 +139,7 @@ export async function packedInOrder<T>(
 	together: (path: string) => boolean,
 	pack: (path: string) => Promise<T>,
 	ends: (packed: T) => boolean,
+	most: number = PACKED_AT_ONCE,
 ): Promise<T[]> {
 	const packed: T[] = [];
 	// Some tree has ended the carry, heard yet or not: none is started.
@@ -109,7 +161,7 @@ export async function packedInOrder<T>(
 			together: together(path),
 			work: () => packing(path),
 		})),
-		PACKED_AT_ONCE,
+		most,
 		(one) => {
 			if (ended || one === undefined) return;
 			if ("error" in one) throw one.error;

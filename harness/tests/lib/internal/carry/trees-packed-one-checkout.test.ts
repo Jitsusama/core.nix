@@ -8,6 +8,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
@@ -83,7 +84,9 @@ function heldUntilEachIsAsked(trees: readonly string[]) {
 
 describe("worktrees of one checkout carried away from a cloud room", () => {
 	it("are packed while one another are, each with its own commits and changes", async () => {
-		const { room, trees, heads } = await worktreesOnRoom(PACKED_AT_ONCE);
+		// More than the eight every carry packed together until 18 December.
+		const count = PACKED_AT_ONCE + 2;
+		const { room, trees, heads } = await worktreesOnRoom(count);
 		const held = heldUntilEachIsAsked(trees);
 		const into = join(folder(made, "scratch"), QUEST, "handover", "room");
 
@@ -97,7 +100,12 @@ describe("worktrees of one checkout carried away from a cloud room", () => {
 			room,
 		});
 
-		expect(held.together(), "trees being packed together").toBe(PACKED_AT_ONCE);
+		expect(held.together(), "trees being packed together").toBe(
+			Math.max(
+				PACKED_AT_ONCE,
+				Math.min(count, Math.floor(availableParallelism() / 2)),
+			),
+		);
 		expect(
 			away.trees.map((one) => [one.kind, one.path]),
 			"each carried, in the order given",

@@ -368,7 +368,7 @@ async function arriveTimed(
 			together: ownInRoom(tree, here, from) || cut.has(tree),
 			work: () => turn(bring(tree)),
 		})),
-		TREES_AT_ONCE,
+		Math.max(TREES_AT_ONCE, cut.size),
 		({ tree, line }) => {
 			say(line);
 			if (line.did === "refused") watch.fail("tree");
