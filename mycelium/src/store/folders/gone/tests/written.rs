@@ -1,8 +1,9 @@
 //! How a machine's file is written as one session more is let go: the
 //! session is laid at the end of the file that stands, so what is
 //! written is the session's own words whatever the file holds; a file
-//! cut short answers each session whole before the cut and is written
-//! whole by the next; and two writers of one file are ordered.
+//! cut short, or one that ends in no words, answers each session
+//! whole before that and is written whole by the next; and two
+//! writers of one file are ordered.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -270,6 +271,66 @@ fn a_file_cut_short_is_written_whole_by_its_machines_next_session_let_go() {
         ids_in(&file),
         lanes(9, &["lane-new"]),
         "the file reads whole again: the nine before the cut and the one let go"
+    );
+}
+
+/// Lays bytes that are no words over the last forty of the file at
+/// `path`, inside its last session's words: as a machine that reset
+/// in a write in place leaves a file whose new length was kept and
+/// whose last words weren't.
+fn ends_in_no_words(path: &Path) {
+    let mut whole = fs::read(path).expect("the file is read");
+    let from = whole.len() - 40;
+    whole[from..].fill(0);
+    fs::write(path, whole).expect("a tail of no words");
+}
+
+// A file that ends in bytes that are no words fails its reader in
+// its words, not at their end: read as no object of sessions, it
+// said none of the sessions whole before those bytes.
+#[test]
+fn a_file_that_ends_in_no_words_answers_each_session_whole_before_them() {
+    let (_dir, store, claims) = store();
+    laid(&claims, 3, now());
+    ends_in_no_words(&terns(&claims));
+    assert_eq!(
+        answered(&store),
+        lanes(2, &[]),
+        "the two sessions whole before the bytes that are no words are answered, and the \
+         one they lie in isn't"
+    );
+}
+
+// And the next session of that machine let go wrote the file whole
+// from none, so its week of sessions went for good.
+#[test]
+fn a_file_that_ends_in_no_words_is_written_whole_by_its_machines_next_session_let_go() {
+    let (_dir, store, claims) = store();
+    laid(&claims, 10, now());
+    let file = terns(&claims);
+    ends_in_no_words(&file);
+    let_go(&store, "lane-new");
+    assert_eq!(
+        ids_in(&file),
+        lanes(9, &["lane-new"]),
+        "the file reads whole again: the nine before the bytes that are no words and the \
+         one let go"
+    );
+}
+
+// A file one of whose sessions isn't as a let-go writes it said
+// none of them, the sessions whole before that one among them.
+#[test]
+fn a_session_of_another_shape_costs_its_file_no_session_before_it() {
+    let (_dir, store, claims) = store();
+    let mut kept = laid(&claims, 3, now());
+    let last = kept.get_mut("lane-0002").expect("the last of the three");
+    last["at"] = "soon".into();
+    relaid(&claims, &kept);
+    assert_eq!(
+        answered(&store),
+        lanes(2, &[]),
+        "the two sessions before the one whose time is no number are answered"
     );
 }
 
