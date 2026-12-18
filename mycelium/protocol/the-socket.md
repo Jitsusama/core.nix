@@ -93,8 +93,9 @@ keyed, and costs its ask that word alone.
 | `{"BulkSend": {"quest", "session", "to"}}` | `{"BulkFared": {"parts": [{"file", "bytes", "sent", "landed"?, "refused"?}]}}`, a send taken: the parts of a carried session's scratch this node then sends the machine `to` by a stream of their own, each as its done file names it and `sent` 0, only where the carry is marked as going there ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node)) |
 | `{"BulkFared": {"quest", "session", "to"}}` | `{"BulkFared": {"parts"}}` as `BulkSend` answers it, each part as it fares now: the bytes the machine sent to holds of it, the sum it hashed once the part `landed`, or the words it was `refused` in; an `Err` where this run of the node took no such send |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
-| `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
-| `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
+| `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, to whoever asks, nothing kept: answered for a harness from before this (A Node Tells a Session to Carry Itself) |
+| `"Orchestrating"` | `{"Orchestrating": {}}`, to whoever asks, as of a session that orchestrates none |
+| `{"Free": {"quest"}}` | `"Orchestrated"`, to whoever asks, nothing freed |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
@@ -3568,8 +3569,9 @@ time gone from it while the fault stands, and an hour leaves a day's
 log two dozen at most. Each process counts for itself, so a command
 run anew says a fault once a run. A node that orders a carry to this
 machine
-copies the line to the session it tells (A Carry an Orchestrator
-Orders). The program that empties a machine reads the line too: where
+copies the line to the session it tells (A Node Tells a Session to
+Carry Itself). The program that empties a machine reads the line too:
+where
 it is a JSON object whose `wants` is `true`, the machine's harness
 lays again, where a carried session lands, what that session has
 standing to the person; a line that is no such object, one whose
@@ -3734,7 +3736,8 @@ fence's `runs` in its `Machine` only where its own launcher takes them
 as a run there is judged. A fence
 missing a door, or of a kind this build doesn't know, is read as no
 fence, spoiling nothing else declared; a carry a node tells
-lands only where it says one (A Carry an Orchestrator Orders). Only
+lands only where it says one (A Node Tells a Session to Carry
+Itself). Only
 the machine's own built configuration writes it, as
 `~/.config/mycelium/declared.json` (or under `XDG_CONFIG_HOME`), and
 the machine enforces its own taints. A node started with
@@ -5485,12 +5488,13 @@ lives, or as long as the offer lives where the work doesn't say. It
 makes none where neither says, since no machine is made without an
 end. The program is told who asked in `MYCELIUM_ASKER`: the address
 of the session the kernel and pi's records prove asks, as a steer's
-orchestrator is proved, as that session's own presence says it; else
+asker is proved, as that session's own presence says it; else
 `person` for the person's own login; else `unknown`, as for an agent
 no session is proved for or a session whose presence says no address
 of letters and digits (told in capitals). On a Mac a session is
 proved by what the machine's tools list, which fences habit alone (A
-Carry an Orchestrator Orders). A session the person granted is told
+Node Tells a Session to Carry Itself). A session the person granted
+is told
 `person`
 instead, while its grant stands: `grants.json`, beside the node's book
 of makes, is a JSON list of `{"address", "said", "at", "until"}`, the
@@ -9302,7 +9306,8 @@ practice.
 `pause`, `resume`, `fill`, `stop`, `close`, `carry`, `ordered-carry`,
 `move`, `answer`, `park`, `again` or `laid`, a carry's `to`, the
 machine it goes to, with an
-ordered carry's `why` and `by` (as A Carry an Orchestrator Orders says),
+ordered carry's `why` and `by` (as A Node Tells a Session to Carry
+Itself says),
 or a move's, `attended`,
 `background` or `pi`, an answer's `want` or `look`, the ask or the look
 it answers, with a choice's `value` or, for a want, the person's words
@@ -9312,7 +9317,7 @@ steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
 `--steer` names, under a temporary name renamed to end in `.json`. An
 `ordered-carry` is the node's own line: said here it is refused and
-written nowhere (A Carry an Orchestrator Orders). A
+written nowhere (A Node Tells a Session to Carry Itself). A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
 it. A node wakes no session already parked for one dated no later
@@ -12022,7 +12027,8 @@ of a lend kept through a start, holds of a worker machine only once
 its node is started so. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
-land it (A Carry an Orchestrator Orders): placement is offered only
+land it (A Node Tells a Session to Carry Itself): placement is
+offered only
 this machine and those, each other one missed as `looser-ground`,
 `never`, saying why, which no `tolerates` lifts. Nor is it offered a
 machine whose launcher for its fence would refuse it: this one where
@@ -12308,7 +12314,8 @@ Session's Spawner). Otherwise the sessions of a host holding more
 than one, the person's, one a host holds on a Mac, where no host's
 record is read, and one asked from another machine are told none. A
 session no host holds on a Mac is proved by what the machine's tools
-list (A Carry an Orchestrator Orders). An agent's run is told the
+list (A Node Tells a Session to Carry Itself). An agent's run is
+told the
 `tmp` folder of its quest's scratch as its `TMPDIR`, made where it
 isn't yet, since pi-fence grants the scratch of the one quest that
 names, as it does a session's of that quest. A run naming no

@@ -1802,7 +1802,7 @@ and before anything is taken
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)).
 A `carry` is the person's one act to carry `quest` to machine `to`,
 as a launcher asks it, and only the person's own login may ask it:
-one an agent's process asks is `refused`, as a `"Free"` is. The node
+one an agent's process asks is `refused`, as a `"Starts"` is. The node
 finds the one machine `quest`'s sessions run or are parked on, then
 runs the carry's steps itself against its own socket, or asks that
 machine's node over its link with `checked` set. It is answered once
@@ -2710,7 +2710,7 @@ so nobody is asked for what they already did. A probe that says not
 done, can't tell, or isn't known keeps it. While any act shown may
 yet change, the kind's watchers are told again every 30 seconds, so
 one done since is seen gone with no change to its file. The node's
-own judgements, such as who orchestrates a quest, read every record.
+own judgements, such as which quest holds a session, read every record.
 A program that can't run is said in the node's log once, and every
 wait on it stays. The probes:
 

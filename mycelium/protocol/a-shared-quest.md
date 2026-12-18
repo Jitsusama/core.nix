@@ -1269,7 +1269,8 @@ held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A
-Carry an Orchestrator Orders says of a carry the person's own login
+Node Tells a Session to Carry Itself says of a carry the person's
+own login
 asks; a carry ordered on the worker machine itself leaves its home giving
 none.
 

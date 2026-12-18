@@ -2531,7 +2531,8 @@ The lines are:
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
-    from every machine (see A Carry an Orchestrator Orders). Each holds
+    from every machine (see A Node Tells a Session to Carry Itself).
+    Each holds
     `at`, `by`, `session`, `address`, `quest`, `from`, `to` and `why` as
     kept, `settle` once it settled, `left` saying whether its session's
     done file was written here since, and `refused` saying why once it
@@ -2541,8 +2542,8 @@ The lines are:
     one saying no such time, as an older harness writes it, was
     written when its file changed. A link, a pipe or a folder at a done
     file's name is no done file written. Those it asked another
-    machine's node to make and kept a line of (see A Carry an
-    Orchestrator Orders) are
+    machine's node to make and kept a line of (see A Node Tells a
+    Session to Carry Itself) are
     among them, each `left`, since that node answered that it carried.
     So is each it is asking another machine's node to make, from
     before the ask is sent until that node answers or the link to it
@@ -6608,7 +6609,8 @@ Three seams shape a link:
   same, and the command fails saying so and where the time is
   kept. The mark is made
   holding the lock a person's taking back holds (`given.lock`,
-  see A Carry an Orchestrator Orders), and only where the time
+  see A Node Tells a Session to Carry Itself), and only where
+  the time
   kept is still the one the arrival was judged against, so a
   taking back that comes between refuses that arrival. The
   mark is made away from the link's own work, since an end a
