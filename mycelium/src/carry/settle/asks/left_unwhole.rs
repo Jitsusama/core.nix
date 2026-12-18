@@ -622,4 +622,70 @@ mod tests {
             "those held in their place among them"
         );
     }
+
+    // A mark is when its carry's session was seen back, so one
+    // that reads as no time is no mark: its carry is counted, as a
+    // hand's word in the file would otherwise take one out of the
+    // count for good.
+    #[test]
+    fn a_mark_that_reads_as_no_time_is_no_mark() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let at = jiff::Timestamp::now().to_string();
+        let line = |session: &str, back: Value| {
+            let carry = format!("{session}:then");
+            json!({"carry": carry, "session": session, "at": at, BACK_AT: back}).to_string()
+        };
+        let written = [
+            line("s-quay", json!(at)),
+            line("s-wren", json!("soon")),
+            line("s-tern", json!("2026-13-41T00:00:00Z")),
+            line("s-heron", json!(true)),
+        ];
+        fs::write(&file, written.join("\n") + "\n").expect("the file");
+        let left = LeftUnwhole::read(file);
+        assert_eq!(left.sessions().count(), 4, "each line's carry is held");
+        assert_eq!(
+            left.counted(),
+            3,
+            "and only the one marked by a time is out of the count"
+        );
+    }
+
+    // The carry that gives way is the one marked back the longest
+    // by when it was marked, however each time is written: one
+    // written to the second is earlier than one written half a
+    // second on, though its letters sort after.
+    #[test]
+    fn marks_give_way_by_when_they_were_laid_and_not_by_how_each_is_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join(LEFT_UNWHOLE);
+        let at = jiff::Timestamp::now().to_string();
+        let line = |one: usize, back: Option<&str>| {
+            let (carry, session) = (format!("s-{one}:then"), format!("s-{one}"));
+            let mut line = json!({"carry": carry, "session": session, "at": at});
+            if let Some(back) = back {
+                line[BACK_AT] = json!(back);
+            }
+            line.to_string()
+        };
+        let mut written: Vec<String> = (2..KEPT_MOST).map(|one| line(one, None)).collect();
+        written.push(line(0, Some("2026-11-15T10:00:05Z")));
+        written.push(line(1, Some("2026-11-15T10:00:05.5Z")));
+        fs::write(&file, written.join("\n") + "\n").expect("the file");
+        let mut left = LeftUnwhole::read(file);
+        assert_eq!(
+            left.counted(),
+            KEPT_MOST - 2,
+            "two of the most kept are marked"
+        );
+        assert!(
+            left.add(&carry_of("s-found", 1), jiff::Timestamp::now()),
+            "a carry not held is added past the most kept"
+        );
+        assert!(
+            !left.holds("s-0:then") && left.holds("s-1:then"),
+            "the one marked earlier gave way, and the one marked after it is held"
+        );
+    }
 }
