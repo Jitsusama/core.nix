@@ -16,7 +16,7 @@ import {
 import { noProgramOfTheirs } from "../../../../lib/internal/carry/trees-ahead-git.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
-import { namedAhead } from "./support/cut-ahead.ts";
+import { namedAhead, roomy } from "./support/cut-ahead.ts";
 import { bareOrigin, exec, folder, removeAll } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
 import { worktreesCarried } from "./support/worktrees-carried.ts";
@@ -42,6 +42,7 @@ async function cuttingOne() {
 		records: folder(made, "state"),
 		machine: "osprey",
 		now: Date.now(),
+		disk: roomy,
 	};
 	const of = {
 		quest: QUEST,
