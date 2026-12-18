@@ -14,6 +14,7 @@ use super::weighed::{WEIGHED, handed, skiff_given_a_session, stopped as stops, w
 use super::*;
 use crate::share::exchange::AskedGiven;
 
+mod emptier_alone;
 mod order_stands;
 mod settle_asked;
 mod taken_back_by;
@@ -39,6 +40,18 @@ fn asked((quest, to): (&str, &str), from: &str, (unit, why): (&str, &str)) -> Re
 /// made skiff, asks for [`WHY`].
 fn asks(to: &str) -> Request {
     asked((QUEST, to), "kestrel", (UNIT, WHY))
+}
+
+/// The carry of skiff's session to tern that [`UNIT`] on kestrel
+/// asks for `why`, said with `more` beside its words: how long its
+/// order stands, or that it is taken back.
+fn asks_with(why: &str, more: &Value) -> Request {
+    let mut said =
+        json!({"quest": QUEST, "to": "tern", "from": "kestrel", "unit": UNIT, "why": why});
+    for (word, value) in more.as_object().expect("words beside the ask's own") {
+        said[word.as_str()] = value.clone();
+    }
+    serde_json::from_value(json!({"CarryAsked": said})).expect("a node of this build reads it")
 }
 
 /// Why `told` was refused, where it was.

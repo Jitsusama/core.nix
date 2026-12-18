@@ -9,11 +9,15 @@
  * and a session reads no done file: so the paths that stay are
  * listed here too, as a walk of the scratch tells them before
  * anything is packed, for the session to be told of in its own
- * conversation (stays-unsaid.ts). What `tmp` holds is counted: named,
- * its entries would bury the rest. Where the quest's temporary folder
- * lies apart from its scratch, as on a machine that names a store for
- * the scratches (workspace-root.ts), a carry takes none of that
- * either, so what it holds is counted where it lies.
+ * conversation (stays-unsaid.ts), walked by the word the packing
+ * goes by of what the machine it goes to lays (arrival-takes.ts), so
+ * the note names nothing its archive takes. What `tmp` holds is
+ * counted and its first entries named: a session that kept a result
+ * there has to read what it left, and all of them named would bury
+ * the rest. Where the quest's temporary folder lies apart from its
+ * scratch, as on a machine that names a store for the scratches
+ * (workspace-root.ts), a carry takes none of that either, so what it
+ * holds is counted and named where it lies.
  *
  * The walk is made on one archive's bounds, before the carry knows
  * whether its scratch goes in parts (scratch-parts-packed.ts): what
@@ -34,8 +38,9 @@ import {
 	questTempsRoot,
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
+import { scratchHiddenNamesSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
-import { BOUNDS, WHY } from "./scratch-goes.ts";
+import { type AlsoGoes, BOUNDS, WHY } from "./scratch-goes.ts";
 import { staysOf } from "./scratch-packed.ts";
 
 /** How many of a scratch's entries are named; the rest are counted. */
@@ -85,12 +90,19 @@ export interface ScratchThere {
 	};
 	/** How many entries its `tmp` holds, past what the harness keeps there. */
 	readonly tmp: number;
+	/** The first of them by name, a folder's ending `/`. */
+	readonly tmpNamed?: readonly string[];
 	/**
 	 * The quest's temporary folder where it lies apart from the scratch
-	 * and holds anything, and how many entries, past what the harness
-	 * keeps there; no count where it couldn't be listed.
+	 * and holds anything, how many entries, past what the harness
+	 * keeps there, and the first of them by name; no count where it
+	 * couldn't be listed.
 	 */
-	readonly apart?: { readonly folder: string; readonly held?: number };
+	readonly apart?: {
+		readonly folder: string;
+		readonly held?: number;
+		readonly named?: readonly string[];
+	};
 }
 
 /** A scratch folder that couldn't be listed, and why. */
@@ -100,8 +112,11 @@ export interface ScratchUnlisted {
 	readonly unread: string;
 }
 
-/** A quest, its scratch folder, and its temporary folder where that lies apart. */
-export interface ScratchOf {
+/**
+ * A quest, its scratch folder, its temporary folder where that lies
+ * apart, and what the machine its carry goes to lays of a scratch.
+ */
+export interface ScratchOf extends AlsoGoes {
 	readonly quest: string;
 	readonly folder: string;
 	readonly temp?: string;
@@ -110,17 +125,20 @@ export interface ScratchOf {
 /**
  * The quest `quest`, where its scratch folder is under `workspaces`,
  * and where its temporary folder is under `temps`, on a machine whose
- * temporary folders lie apart from the scratches.
+ * temporary folders lie apart from the scratches. `takes` is the word
+ * of the machine its carry goes to, where its order held one.
  */
 export function scratchOf(
 	workspaces: string,
 	quest: string,
 	temps?: string,
+	takes?: string,
 ): ScratchOf {
 	return {
 		quest,
 		folder: join(workspaces, quest),
 		...(temps ? { temp: join(temps, quest) } : {}),
+		...(scratchHiddenNamesSaid(takes) ? { hiddenGoes: true } : {}),
 	};
 }
 
@@ -128,23 +146,26 @@ export function scratchOf(
  * The quest `quest` on this machine: its scratch folder where the
  * machine keeps scratches, and its temporary folder where the machine
  * keeps those apart ({@link scratchOf}), so a caller that leaves from
- * here names neither root.
+ * here names neither root; `takes` is the word of the machine it goes
+ * to.
  */
-export function scratchHere(quest: string): ScratchOf {
-	return scratchOf(questWorkspacesRoot(), quest, questTempsRoot());
+export function scratchHere(quest: string, takes?: string): ScratchOf {
+	return scratchOf(questWorkspacesRoot(), quest, questTempsRoot(), takes);
 }
 
 /**
  * What of the scratch folder at `folder`, of `quest`, stays when a
  * carry of the trees at `taken` packs the rest; nothing where nothing
  * stays, or no scratch is there. `temp` is the quest's temporary folder
- * where it lies apart from the scratch.
+ * where it lies apart from the scratch, and `lays` what the machine
+ * the carry goes to lays.
  */
 export async function scratchIn(
 	folder: string,
 	quest: string,
 	taken: readonly string[],
 	temp?: string,
+	lays: AlsoGoes = {},
 ): Promise<ScratchThere | ScratchUnlisted | undefined> {
 	try {
 		const at = lstatSync(folder, { throwIfNoEntry: false });
@@ -152,7 +173,8 @@ export async function scratchIn(
 		if (at?.isDirectory() === false) {
 			return { quest, folder, unread: NO_FOLDER };
 		}
-		const stays = (await staysOf(folder, taken)) ?? [];
+		const { hiddenGoes } = lays;
+		const stays = (await staysOf(folder, taken, { hiddenGoes })) ?? [];
 		const tmp = heldIn(join(folder, TMP));
 		const named = stays.filter(
 			(one) => one.path !== `${TMP}/` || tmp === undefined,
@@ -162,13 +184,14 @@ export async function scratchIn(
 		const names = named.filter((one) => !forSize(one)).map((one) => one.path);
 		const apart = temp === undefined ? undefined : apartAt(temp);
 		const none = names.length === 0 && sized.length === 0;
-		if (none && (tmp ?? 0) === 0 && apart === undefined) return undefined;
+		if (none && !tmp?.held && apart === undefined) return undefined;
 		return {
 			quest,
 			folder,
 			...firstOf(names),
 			...(sized.length > 0 ? { sized: firstOf(sized) } : {}),
-			tmp: tmp ?? 0,
+			tmp: tmp?.held ?? 0,
+			...(tmp?.held ? { tmpNamed: tmp.named } : {}),
 			...(apart ? { apart } : {}),
 		};
 	} catch (error) {
@@ -185,18 +208,30 @@ export async function scratchIn(
 function apartAt(folder: string): ScratchThere["apart"] {
 	const held = heldIn(folder);
 	if (held === undefined) return { folder };
-	return held > 0 ? { folder, held } : undefined;
+	return held.held > 0 ? { folder, ...held } : undefined;
+}
+
+/** A temporary folder's entries: how many, and the first by name. */
+interface Held {
+	readonly held: number;
+	readonly named: readonly string[];
 }
 
 /**
  * How many entries the temporary folder at `tmp` holds, less the
- * cache jiti compiles into; none where no folder is there, and
- * undefined where it can't be listed.
+ * cache jiti compiles into, and the first {@link NAMED} by name, a
+ * folder's ending `/`; none where no folder is there, and undefined
+ * where it can't be listed.
  */
-function heldIn(tmp: string): number | undefined {
+function heldIn(tmp: string): Held | undefined {
 	try {
-		if (!lstatSync(tmp, { throwIfNoEntry: false })?.isDirectory()) return 0;
-		return readdirSync(tmp).filter((name) => name !== JITI).length;
+		if (!lstatSync(tmp, { throwIfNoEntry: false })?.isDirectory()) {
+			return { held: 0, named: [] };
+		}
+		const entries = readdirSync(tmp, { withFileTypes: true })
+			.filter((entry) => entry.name !== JITI)
+			.map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name));
+		return { held: entries.length, named: firstOf(entries).names };
 	} catch {
 		// Unlisted, it may hold a session's files, so it is named as staying.
 		return undefined;

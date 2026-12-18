@@ -18,6 +18,7 @@ const ORDER = {
 	to: ROOM,
 	why: "its machine is short of memory",
 	by: "WCJQSG",
+	itself: true as const,
 };
 
 const UNTAKEN = `it holds ~/src/app, which ${ROOM} doesn't take`;

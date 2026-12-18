@@ -3,17 +3,15 @@
  * leaves, named in its done file, and laid where it arrives.
  *
  * A carry takes one quest, and what a session is told of its place,
- * its orchestrator, that quest's standing rules and the groups above
- * it, is read from each README up its `parent` chain, from the
- * orchestrator any of them names from outside it, and from the quest
- * whose Context one names as the one it works to
- * (quest/workspace/above.ts, quest/fields/orchestration.ts,
- * quest/fields/works-to.ts). So the
+ * the standing rules it is given and the groups above it, is read
+ * from each README up its `parent` chain and from the quest whose
+ * Context one names as the one it works to
+ * (quest/workspace/above.ts, quest/fields/works-to.ts). So the
  * carry takes those READMEs too, the nearest first, each whole, and
  * the arrival lays them beside the quests' scratches as copies.
  *
  * A chain stops at a quest whose README isn't here, names another
- * quest, names a parent or an orchestrator by anything but a quest's
+ * quest, names a parent by anything but a quest's
  * id, is longer than {@link ABOVE_LARGEST}, or keeps its documents
  * home (kept-home.ts): of such a quest no more than its id leaves its
  * machine, so neither it nor what is above it goes. Each such quest
@@ -45,7 +43,6 @@ import type { QuestFrontMatter } from "../../quest/types.ts";
 import { removeTree } from "../files/remove-tree.ts";
 import { parseQuestFrontMatter } from "../quest/documents/frontmatter.ts";
 import { readmeKeepsHome } from "../quest/documents/kept-home.ts";
-import { namedOrchestrator } from "../quest/fields/orchestration.ts";
 import { worksTo } from "../quest/fields/works-to.ts";
 import {
 	ABOVE,
@@ -97,9 +94,8 @@ export interface AboveGathered {
 
 /**
  * The README of each quest above `quest`, the nearest first, as `read`
- * gives each by id: the orchestrator a README names, which wins over
- * its parents while it orchestrates, then its parent, and so on up
- * from each one taken. With them, each quest so named whose README
+ * gives each by id: the quest a README works to, then its parent,
+ * and so on up from each one taken. With them, each quest so named whose README
  * isn't taken, and why: the chain stops there, so what is above it is
  * neither taken nor named. Each is asked `stays` too, where it is
  * given, whatever name it was reached by.
@@ -186,7 +182,7 @@ export function readmesAboveHere(
 
 /**
  * The quests a README names above its own: the one whose Context it
- * works to, its orchestrator, then its parent.
+ * works to, then its parent.
  */
 function namedIn(readme: string | undefined): string[] {
 	const said = readme ? parseQuestFrontMatter(readme)?.frontMatter : undefined;
@@ -195,9 +191,7 @@ function namedIn(readme: string | undefined): string[] {
 
 /** What a README's front matter names above it, whatever it is named by. */
 function namedAbove(said: QuestFrontMatter): string[] {
-	return [worksTo(said), namedOrchestrator(said), said.parent].flatMap((one) =>
-		one ? [one] : [],
-	);
+	return [worksTo(said), said.parent].flatMap((one) => (one ? [one] : []));
 }
 
 /**
@@ -238,7 +232,7 @@ function whyLeft(
 	if (said?.id !== quest) return "its README doesn't name it as its id";
 	return namedAbove(said).every(isQuest)
 		? undefined
-		: "its README names a leading hypha or an orchestrator by what is no hypha's id";
+		: "its README names a leading hypha by what is no hypha's id";
 }
 
 /**

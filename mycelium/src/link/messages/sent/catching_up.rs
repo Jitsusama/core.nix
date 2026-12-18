@@ -55,10 +55,14 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let week = self.has.reads_from();
         let near = self.has.reads_near(now());
+        let from = near.map_or(week, |near| near.max(week));
+        // Listed ahead of all this takes from the end, so a keep
+        // let go of while it lists, as that of a link taken over
+        // is, has taken nothing the link's end would keep.
+        let listed = self.listed_away(self.reach.max(from)).await?;
         let first = self.held_back.take_first_from();
         let mut ids = first.map_or_else(Vec::new, |from| self.owed_from_before(from.max(week)));
-        let from = near.map_or(week, |near| near.max(week));
-        ids.extend(self.store.message_ids(self.reach.max(from)));
+        ids.extend(listed);
         let within: HashSet<&String> = ids.iter().collect();
         // And what waited a minute for the other end's word that
         // it got it, which may be stamped before the reach.
@@ -79,6 +83,21 @@ impl<S: Store> End<S> {
             self.has.forget(week, |id| aged.contains(id));
         }
         Ok(())
+    }
+
+    /// The ids of the messages held that were sent at or after
+    /// `since`, listed away from the node's one thread, which the
+    /// node's loop and every link share: the folders are listed from
+    /// the disk and their names sorted, tens of thousands of them on
+    /// a busy machine, and nothing that crosses the node waits on
+    /// that. A listing whose task is lost is an error and no empty
+    /// list: the catch-up it was for sends nothing and counts
+    /// nothing as read, and its link ends on it.
+    async fn listed_away(&mut self, since: i64) -> io::Result<Vec<String>> {
+        let store = self.store.clone();
+        tokio::task::spawn_blocking(move || store.message_ids(since))
+            .await
+            .map_err(io::Error::other)
     }
 
     /// The lines sent since `from` and before this link's reach

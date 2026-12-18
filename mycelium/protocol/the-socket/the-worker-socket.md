@@ -41,8 +41,12 @@ node's own socket says one for the node's account, and is answered
 as there, `{"Ok": {"Sent": {...}}}` with the message as kept or
 `{"Err": "why"}`: where the label is none or is not one the
 declaration gives that account, where it names a sender or a realm
-other than the node's, and where it is a hold, a pivot or for the
-whole machine, which a declared account's program never says.
+other than the node's, where it is a hold, a pivot or for the
+whole machine, which a declared account's program never says, and
+where it is a question that names a group, since such a question
+asks an answer of every session in the group at once: a program's
+question goes to peers by address, and what it says to a group is
+an fyi or a finding.
 `{"Watch": {"program", "since"?, "recent"?}}`, for a label of the
 account's own, is answered `{"Ok": "Watching"}` and takes the
 connection, which then hears what a session's watch hears (below),
@@ -2676,6 +2680,19 @@ names is never changed for another. A lane so placed from a hold
 whose tree is cut of a repository, as below, begins in a tree cut
 of that repository where the machine chosen declares a way to cut
 one, and on its asker's machine where it declares none.
+
+A lane that names no machine, no folder and no zone, answered on
+its asker's machine, begins in its asker's hold's folder, but for
+one from a hold whose own tree its start cut. That hold stands
+where its launcher began it, which is no folder of its work: its
+session works in the tree. So such a lane begins on that machine
+in a tree cut for it of what its asker's tree is cut of: the zone,
+or the repository the node keeps with its holds. It begins as a
+lane naming that zone there does, in the agent fence and by a name
+its start makes. Such a lane begins in its asker's hold's folder
+all the same where the machine declares no way to cut a tree of
+that zone or repository, and where a lane begun there is strict:
+no machine begins a strict lane in a tree it cuts.
 
 Where its `folder` spells a repository as a tree's record does,
 `<host>:<owner>/<repo>`, as `example.com:owner/skiff`, or

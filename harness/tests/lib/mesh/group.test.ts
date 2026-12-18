@@ -13,6 +13,8 @@ import {
 	orchestratorLeftOut,
 	personLeftOut,
 	personNamed,
+	saidGroup,
+	saidGroups,
 } from "../../../lib/mesh/group.ts";
 
 describe("the person in `to`", () => {
@@ -154,6 +156,31 @@ describe("a group's name", () => {
 		expect(groupsNamed("#hypha/5gv2ah, #quest/5gv2ah")).toEqual([
 			"#quest/5gv2ah",
 		]);
+	});
+
+	// What a session reads is what it then types, so a hypha's group is
+	// said by the word the door reads back, and no other group changes.
+	it("is said with the word hypha where it is a hypha's, and reads back as it is kept", () => {
+		expect(
+			[saidGroup("#quest/5gv2ah"), saidGroup("#quest/wcjqsg/5gv2ah")],
+			"a hypha's group and one under it",
+		).toEqual(["#hypha/5gv2ah", "#hypha/wcjqsg/5gv2ah"]);
+		expect(
+			[
+				saidGroup("#quest"),
+				saidGroup("#quests/5gv2ah"),
+				saidGroup("#repo/quest/x"),
+				saidGroup("@5GV2AH"),
+				saidGroup(ALL),
+			],
+			"a group that is no hypha's is said as it is kept",
+		).toEqual(["#quest", "#quests/5gv2ah", "#repo/quest/x", "@5GV2AH", ALL]);
+		expect(saidGroups(["#quest/5gv2ah", "#harness", "@P9R1KI"])).toBe(
+			"#hypha/5gv2ah, #harness, @P9R1KI",
+		);
+		expect(groupNamed(saidGroup("#quest/wcjqsg/5gv2ah"))).toBe(
+			"#quest/wcjqsg/5gv2ah",
+		);
 	});
 
 	it("is nothing for what cannot be one", () => {

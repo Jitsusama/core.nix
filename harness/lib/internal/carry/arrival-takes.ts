@@ -39,7 +39,12 @@
  * session leaves rolls its log only for one that says so
  * ({@link sessionParentSaid}), since a pi-carry older than the key
  * would place the rolled log and leave the whole one where it
- * landed, read by nothing. Whatever else the
+ * landed, read by nothing. And `scratchHiddenNames`, that an
+ * arrival here lays a hidden name below a scratch's top
+ * (scratch-goes.ts):
+ * a pi-carry older than the key ends its laying at the first, so a
+ * machine a session leaves packs one only for a machine that says
+ * so ({@link scratchHiddenNamesSaid}). Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry
@@ -92,6 +97,7 @@ export function takesSaid(
 		scratchParts: true,
 		scratchPartsAwaited: true,
 		sessionParent: true,
+		scratchHiddenNames: true,
 	});
 }
 
@@ -166,6 +172,15 @@ export function scratchPartsAwaitedSaid(said: string | undefined): boolean {
  */
 export function sessionParentSaid(said: string | undefined): boolean {
 	return saysYes(said, "sessionParent");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival lays a hidden name below a scratch's top: read as
+ * {@link scratchPartsSaid} reads its word, and no more vouched for.
+ */
+export function scratchHiddenNamesSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchHiddenNames");
 }
 
 /** Whether `said` is a line this reader reads whose `key` is true. */

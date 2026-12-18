@@ -739,7 +739,14 @@ are rows under it by `parent`, each with a steady id; then the names as
 | Landed    | its landings                             | its cells' landings          | its cells' landings               |
 
 A figure with no source yet is served with the side "…", so its row holds
-its place until the source lands. One with nothing to say says "none".
+its place until the source lands. The mark never stands alone: its row
+holds a `drawer` under its own name, `{"title", "facts": [{"name",
+"said"}]}`, whose fact under the row's name says what the figure waits
+on in words (which source, and how far it is read), and its act is the
+peek that opens it, since a mark copies nothing. A part that says the
+mark, alone or beside what it does say, holds the same drawer, the peek
+after its own acts, and a row whose drawer lists its figures says the
+cause ahead of them. One with nothing to say says "none".
 A figure of a time is served as the time (`{"as": "lasted", "at": …}`)
 and copies the same, which the shell words. A page's headline
 (`head:cell/TIDE01`, `head:network/<name>`, `head:machine/<name>`) is
@@ -914,7 +921,8 @@ On a cell's page as the daemon makes it today:
   began, when it went out of reach, else when it last went from a turn
   to none or back. It is "not said" where its record holds no such
   time, and "…" where it writes one that can't be read.
-- A Turn says "…".
+- A Turn says "…": the spend watch says what a turn costs of no single
+  cell yet, which its drawer says.
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged

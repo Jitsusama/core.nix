@@ -15,6 +15,7 @@ none.
 | `parent` | the quest it sits under, by id, or null |
 | `documents` | each of its documents, by name: its `name`, the path from the quest's folder, and its `size` in bytes |
 | `more` | only when there are any, how many documents aren't named: those past the first 128 by name |
+| `shared` | whether the node keeps a ledger of the quest, as a node does while it shares one: true or false, and left out where the node can't tell |
 
 A quest is a folder of the store whose name is a plain one, of at
 most 64 letters, digits, `-` and `_`, and whose `README.md` is a
@@ -59,6 +60,22 @@ ahead of the node's clock, read once the quest's documents were
 measured, isn't counted until the clock reaches it, so a record
 stands still from look to look; a quest whose every document is
 dated ahead is heard at 0 until then.
+
+`shared` is the node's own word and none of the README's. A node
+shares a quest while its own folder keeps a ledger of it
+([A Shared Quest](../a-shared-quest.md#a-shared-quest)), whatever
+the quest's status says. On a worker machine that folder is the
+node's account's alone, so a session there reads the word in this
+record. A look lists the ledgers once, before it walks the store,
+and opens none, so a record says what stood as its look began. A
+look that can't list them says `shared` of no quest rather than
+false of one, and a node from before this word says it of none, so
+a reader takes a record without it as one that may be shared.
+`mycelium hyphae show ID` says it as `shared yes` or `shared no`
+after the quest's status, priority and parent, and
+`mycelium hyphae list` says it only as JSON. A record that a worker
+machine's node read from another machine says `shared` as that
+machine's node said it.
 
 Whoever writes the store decides how much there is to walk, so what
 a look costs is bounded too. The node holds the first 16,384 quests

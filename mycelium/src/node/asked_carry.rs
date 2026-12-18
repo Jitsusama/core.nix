@@ -70,7 +70,10 @@ impl<S: Store> Shared<S> {
     /// waits a refusal out so long ([`order_stands`]). One that says
     /// the order is taken back carries nothing: it is believed as a
     /// carry is, and then each session here is told so
-    /// ([`Self::order_taken_back`]).
+    /// ([`Self::order_taken_back`]). While this machine names a
+    /// node as its emptier, a carry is taken from that node's
+    /// machine alone ([`Self::takes_its_emptiers`]); an order is
+    /// taken back whoever empties, since that moves nothing.
     pub(super) async fn carry_asked(&self, asked: CarryAsked) -> Reply {
         let CarryAsked {
             quest,
@@ -88,6 +91,7 @@ impl<S: Store> Shared<S> {
         if standing.withdrawn {
             return self.order_taken_back((&quest, &to), (&from, &unit)).await;
         }
+        self.takes_its_emptiers(&from)?;
         let why = reason(&unit, &from, &why)?;
         let until = order_stands::until(standing, jiff::Timestamp::now());
         let told = self

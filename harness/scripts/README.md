@@ -13,7 +13,8 @@ that reach them (`both-moved-by-tests.txt`), the
 mover of the ref that names the newest main a gate judged, the
 sensors, the measure of what each cell's hours took of it
 (`cell-load.ts`), the sort of what a day's busiest cells were sent
-(`talk-sorted.ts`), the count of a day of the machine's own pains
+(`talk-sorted.ts`), the count of the hyphae that stand with no end
+(`hyphae-standing.ts`), the count of a day of the machine's own pains
 (`own-pain.ts`), the count of the starts a machine's sessions
 asked for and whether each came up, for each harness laid
 (`restarts-came-up.ts`), the host rollout tools, the work-tree sweep a timer runs
@@ -22,9 +23,11 @@ sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line
 said at the talk line (`void-line.ts`), the count of a day's overlaps
 between cells (`overlaps-day.ts`), and one-shot migrators of the
-hypha store. One folder,
-`ssh-guard/`, holds the stand-ins an agent's shell finds before ssh
-while the ssh guard is on, which its own README describes.
+hypha store. Two folders hold programs of their own, each described
+by its own README: `ssh-guard/`, the stand-ins an agent's shell finds
+before ssh while the ssh guard is on, and `head-lands/`, the program
+a writer runs to gate and land its own head and the run it lays, kept
+out of this folder so that a change to them voids no gate's pass.
 
 Many entries because each is run by its path from somewhere outside
 this folder: `package.json`, a user's merge-gate setting, the docs and

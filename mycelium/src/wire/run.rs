@@ -34,7 +34,7 @@ pub struct Run {
     /// run asked elsewhere is told no session here (`PI_SESSION_ID`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
-    /// The person, where they asked it and their node sent it to a room
+    /// The person, where they asked it and their node sent it to a machine
     /// made for agents as an agent's (`by`). It runs there through a
     /// shell that reads no profile, since the home it runs in is the
     /// agent's to write, and the record of runs there keeps who asked.
@@ -49,14 +49,14 @@ pub struct Run {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
     /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked: a pinned key proved
-    /// that room, and the machine that made this one said the room
-    /// was given the run's quest. Left out where false, so a node
-    /// from before it reads a run as it did. Only a link's end says
-    /// it: what a far end says of it is dropped as the run is heard.
-    /// A node that keeps which machine made it believes it only of
-    /// a link's end, and runs what is so marked strictly fenced in
-    /// the scratch of its quest, counted apart and bounded.
+    /// as one a machine beside this one asked: a pinned key proved that
+    /// machine, and the machine that made this one said it was given the
+    /// run's quest. Left out where false, so a node from before it reads a
+    /// run as it did. Only a link's end says it: what a far end says of it
+    /// is dropped as the run is heard. A node that keeps which machine made
+    /// it believes it only of a link's end, and runs what is so marked
+    /// strictly fenced in the scratch of its quest, counted apart and
+    /// bounded.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub proven: bool,
     /// Whether a link's end, handing this run to its own node, says
@@ -69,27 +69,26 @@ pub struct Run {
     /// believes it, of the askers it believes a relayed start's word of, and
     /// runs it as that machine's node judged it; a run any other
     /// machine asks it runs strictly fenced where a person works,
-    /// and where none does only one its end marked a room beside's
+    /// and where none does only one its end marked a machine beside's
     /// ([`Self::proven`]).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made: bool,
     /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked on no word of the
-    /// quest it names: that room was proved as a sibling is, by a
-    /// pinned key or by this node's dial of its line, the machine
-    /// that made this one gave the room no part in that quest, or
-    /// one in a quest this machine doesn't share itself, and the
-    /// room said on that link that the same machine made it too.
-    /// Never said with [`Self::proven`]: a node from before it reads
-    /// a run so marked as one no end marked, and where no person
-    /// works refuses it, where one it read as `proven` would begin in
-    /// the scratch of the quest named, which the asking room was
-    /// given no part in. Left out where false. Only a link's end says
-    /// it: what a far end says of it is dropped as the run is heard.
-    /// A node believes it as it believes [`Self::proven`], and only
-    /// where it reads for itself which machine made it; what is so
-    /// marked runs strictly fenced in a scratch kept for the asking
-    /// room alone, for no quest, counted apart and bounded.
+    /// as one a machine beside this one asked on no word of the quest it
+    /// names: that machine was proved as a sibling is, by a pinned key or
+    /// by this node's dial of its line, the machine that made this one gave
+    /// that one no part in that quest, or one in a quest this machine
+    /// doesn't share itself, and that one said on that link that the
+    /// same machine made it too. Never said with [`Self::proven`]: a node
+    /// from before it reads a run so marked as one no end marked, and where
+    /// no person works refuses it, where one it read as `proven` would
+    /// begin in the scratch of the quest named, which the asking machine
+    /// was given no part in. Left out where false. Only a link's end says
+    /// it: what a far end says of it is dropped as the run is heard. A node
+    /// believes it as it believes [`Self::proven`], and only where it reads
+    /// for itself which machine made it; what is so marked runs strictly
+    /// fenced in a scratch kept for the asking machine alone, for no quest,
+    /// counted apart and bounded.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub made_alike: bool,
     /// The act this run is, where it is one ([`super::Act`]): it names no

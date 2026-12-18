@@ -12,7 +12,7 @@ pub enum Newer {
     Reopening,
     /// A quest's ask.
     Hypha,
-    /// An ask of what a room senses.
+    /// An ask of what a machine senses.
     Senses,
     /// A run.
     Run,
@@ -26,7 +26,7 @@ pub enum Newer {
     /// an end something held to its name before it said one.
     Held,
     /// A take of mycelium that names the link's machine among the
-    /// rooms it goes onward to, which the link's end holds to a room
+    /// machines it goes onward to, which the link's end holds to a machine
     /// beside this one ([`crate::link::beside`]).
     Beside,
     /// That such a take is asked only of an end that says it holds
@@ -48,7 +48,7 @@ pub enum Newer {
     Uses,
     /// An ask that a stop's record be kept or dropped.
     Stops,
-    /// An ask that a room's starts be stopped, resumed or listed.
+    /// An ask that a machine's starts be stopped, resumed or listed.
     StartsOf,
     /// Such an ask that names the machine whose starts they are.
     StartsNamed,
@@ -209,9 +209,8 @@ impl Carries {
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the
-            // end of its link to hold to a room beside it: an end
-            // from before that hold would send it on whatever the
-            // machine is.
+            // end of its link to hold to a machine beside it: an end from
+            // before that hold would send it on whatever the machine is.
             Carried::Take { take, .. } if take.named => {
                 (Newer::Beside, "a build asked of it by name")
             }

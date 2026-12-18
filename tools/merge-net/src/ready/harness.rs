@@ -95,6 +95,10 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
+/// The program a head's writer runs to have the gate run and this
+/// asked again, with no cell between, as the tree keeps it.
+const WRITERS: &str = "harness/scripts/head-lands/lay.sh";
+
 mod by_rules;
 mod by_tests;
 pub(in crate::ready) mod join;
@@ -348,10 +352,19 @@ pub fn owed(commit: &str, moved: &str, why: &str) -> String {
 }
 
 /// What a head with no pass is told: what it `moved` that asks for
-/// one and `why` it has none, then how one is made and read.
+/// one and `why` it has none, then how one is made and read: by the
+/// one program its writer runs, said first, since the steps by hand
+/// after it were what a writer asked a cell to do in its place.
 fn refusal(commit: &str, moved: &str, why: &str) -> String {
     format!(
         "{}; \
+         its writer runs main's copy of one program at the pushed head, from a \
+         checkout of this repository on a machine with a run road, as a command in \
+         the background, `git fetch -q origin main && git show FETCH_HEAD:{WRITERS} | \
+         bash -s -- ADDRESS {commit} BRANCH`, ADDRESS its own mesh address and BRANCH \
+         the head's on origin: it has the gate run on a run machine and this asked \
+         again there, ends 0 on a yes written on the head, and asks no cell \
+         (harness/docs/before-the-gate.md). By hand in its place: \
          on a cloud room, in a tree of this repository at the head with the harness's \
          packages installed in its harness folder (`pnpm install --frozen-lockfile` \
          there), run main's copy of the gate from that folder, `cd harness && \
@@ -471,9 +484,10 @@ fn unjoined(head: &str, moved: &str, gate: &Path, kind: &join::Unjoined) -> Stri
             );
             refusal(head, moved, &why)
         }
-        // Council 000077, B: the word is at no fault and no run
-        // mends this, so neither is told: the one thing named to
-        // take out is what the why names.
+        // Council 000077, B: no run mends this, so none is told: the
+        // one thing named to take out is what the why names, and the
+        // word stays, with nothing said of its own fault (council
+        // 000081, P).
         join::Unjoined::Here(_) => owed(
             head,
             moved,

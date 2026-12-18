@@ -125,7 +125,7 @@ fn a_run_off_the_chain_let_go_unheard_leaves_an_older_break_standing() {
         let head = format!("h{at}");
         if at == 3 {
             begins(&state, &head, "vm-0");
-            failed_aside(&state, &head, &[]);
+            failed_aside(&state, &head);
         } else {
             round(&state, &head, "", "vm-a");
         }

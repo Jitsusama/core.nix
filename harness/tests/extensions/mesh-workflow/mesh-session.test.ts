@@ -419,8 +419,8 @@ describe("parking", () => {
 				act: "ordered-carry",
 				to: "skiff",
 				why: "its camera work needs the Mac",
-				by: "WCJQSG",
-				from: "WCJQSG",
+				by: "7M6JKG",
+				from: "7M6JKG",
 			});
 
 			await toldOf("the ordered carry waits out the run under way", (text) =>
@@ -443,7 +443,7 @@ describe("parking", () => {
 				told.filter((text) => text.startsWith("This session refused")),
 			).toEqual([
 				expect.stringContaining(
-					"an ordered carry to skiff by WCJQSG: its work couldn't be carried: this session extends no hypha",
+					"a carry to skiff it asked of itself: its work couldn't be carried: this session extends no hypha",
 				),
 			]);
 			expect(after, "the park goes once the order lets go").toEqual([]);
@@ -491,7 +491,7 @@ describe("parking", () => {
 		it("refuses an ordered carry to a room that takes no such tree while its run goes on", async () => {
 			holdingUntaken();
 			const { told, steered, toldOf } = await steeredSession();
-			const by = { why: "a room has the cores", by: "WCJQSG", from: "WCJQSG" };
+			const by = { why: "a room has the cores", by: "7M6JKG", from: "7M6JKG" };
 			steered({ act: "ordered-carry", to: ROOM, ...by });
 
 			await toldOf("the ordered carry is refused", (text) =>
@@ -557,8 +557,8 @@ describe("parking", () => {
 				act: "ordered-carry",
 				to: "skiff",
 				why: "its camera work needs the Mac",
-				by: "WCJQSG",
-				from: "WCJQSG",
+				by: "7M6JKG",
+				from: "7M6JKG",
 			});
 			await toldOf("the ordered carry carries", (text) =>
 				text.startsWith("Carried to skiff"),

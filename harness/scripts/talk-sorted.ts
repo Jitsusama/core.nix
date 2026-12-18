@@ -130,6 +130,8 @@ const SIX = /^[0-9A-Z]{6}$/;
 const PROGRAMS_OPENING = new RegExp(
 	[
 		"^\\[By a program|^[0-9A-Z]{6,8}'s (mover|program|teller|waiter|hourly)\\b",
+		"^[0-9A-Z]{6,8}'s (stall teller|disk watch|pass-on script)\\b",
+		"^From [0-9A-Z]{6,8} \\(its message [0-9a-f]{6,10}\\), word for word",
 		"^You are told this as the cell|^A lane you started or own has sat idle",
 		"a worker given QEST-\\S+ only to read",
 	].join("|"),
@@ -140,9 +142,11 @@ const MESHS_NOTE = "Said by the mesh; feedback to";
 
 /**
  * A program's lines by what each tells, the first that reads a line
- * naming it: a run taken from an asker's inbox and started, a run's
- * end, a run that was not placed, a lane that sat idle, and where a
- * cell asked for now stands.
+ * naming it: a run taken from an asker's inbox and started, a run
+ * that was not placed, another cell's line passed on word for word, a
+ * slow room, a full disk, a program's answer to named cells, a run's
+ * end, a lane that sat idle, where a cell asked for now stands, and
+ * how many asks wait on the cell elsewhere.
  */
 const LINES: readonly (readonly [string, RegExp])[] = [
 	["run-taken", /^[0-9A-Z]{6,8}'s mover\b.{0,80}\bis taken from\b/],
@@ -150,9 +154,17 @@ const LINES: readonly (readonly [string, RegExp])[] = [
 		"run-not-placed",
 		/^[0-9A-Z]{6,8}'s mover\b.{0,80}\bstop file st(ands|ood)\b/,
 	],
+	[
+		"passed-on",
+		/^(From [0-9A-Z]{6,8} \(its message|[0-9A-Z]{6,8}'s pass-on script)\b/,
+	],
+	["stall", /^[0-9A-Z]{6,8}'s stall teller\b/],
+	["disk-watch", /^[0-9A-Z]{6,8}'s disk watch\b/],
+	["program-to-cell", /^[0-9A-Z]{6,8}'s program to [0-9A-Z]{6,8}\b/],
 	["run-ended", /^[0-9A-Z]{6,8}'s program\b.{0,120}\bended\b/],
 	["lane-idle", /^(A lane|\d+ lanes) you started or own ha(s|ve) sat idle/],
 	["stands-as", /^\S+ stands on \S+ as the cell you\b/],
+	["asked-of-you", /^(slack|reviews): \d+ asked of you\b/],
 ];
 
 /** The name a program's line has where none of {@link LINES} reads it. */
@@ -213,6 +225,8 @@ export interface CellTalk {
 	readonly alone: number;
 	/** The messages it sent, to anyone. */
 	readonly said: number;
+	/** Those of `said` a program wrote under its name. */
+	readonly saidByProgram: number;
 	/** How many senders named it. */
 	readonly askers: number;
 	/** Those of `heard` a program wrote. */
@@ -222,6 +236,21 @@ export interface CellTalk {
 	readonly kinds: Readonly<Record<Kind, number>>;
 }
 
+/** One of the busiest addresses, by what it said and what it heard. */
+export interface BusyEnd {
+	readonly cell: string;
+	/** The messages it was at one end of. */
+	readonly touched: number;
+	/** The messages it sent, to anyone. */
+	readonly said: number;
+	/** Those of `said` a program wrote under its name. */
+	readonly saidByProgram: number;
+	/** The messages that named it. */
+	readonly heard: number;
+	/** Those of `heard` a program wrote. */
+	readonly heardByProgram: number;
+}
+
 /** A day's talk, sorted. */
 export interface Talk {
 	readonly messages: number;
@@ -229,12 +258,10 @@ export interface Talk {
 	readonly byProgram: number;
 	/**
 	 * The busiest addresses, as the day's load counts them
-	 * (`cell-load.ts`), each with the messages it was at one end of.
+	 * (`cell-load.ts`): a hub may be one that says much, as a name
+	 * programs speak under, as well as one that is sent much.
 	 */
-	readonly busiest: readonly {
-		readonly cell: string;
-		readonly touched: number;
-	}[];
+	readonly busiest: readonly BusyEnd[];
 	/** The messages that were to or from one of `busiest`. */
 	readonly throughBusiest: number;
 	/** The most-addressed cells, the most heard first. */
@@ -289,6 +316,7 @@ function hourOf(said: Said): number {
 export function sorted(messages: Iterable<Said>, top: number): Talk {
 	const tallies = new Map<string, Tally>();
 	const sent = new Map<string, number>();
+	const sentByProgram = new Map<string, number>();
 	const touched = new Map<string, number>();
 	const lines = new Map<string, number>();
 	const ends: { from: string; to: readonly string[] }[] = [];
@@ -302,6 +330,7 @@ export function sorted(messages: Iterable<Said>, top: number): Talk {
 		if (line !== undefined) {
 			byProgramAll += 1;
 			more(lines, line);
+			more(sentByProgram, said.from);
 		}
 		if (named.size === 0) continue;
 		const kind = kindOf(said);
@@ -324,6 +353,10 @@ export function sorted(messages: Iterable<Said>, top: number): Talk {
 		busiest: (share?.busiest ?? []).map((cell) => ({
 			cell,
 			touched: touched.get(cell) ?? 0,
+			said: sent.get(cell) ?? 0,
+			saidByProgram: sentByProgram.get(cell) ?? 0,
+			heard: tallies.get(cell)?.heard ?? 0,
+			heardByProgram: tallies.get(cell)?.byProgram ?? 0,
 		})),
 		throughBusiest: Math.round((share?.share ?? 0) * ends.length),
 		cells: [...tallies]
@@ -336,6 +369,7 @@ export function sorted(messages: Iterable<Said>, top: number): Talk {
 				heard: tally.heard,
 				alone: tally.alone,
 				said: sent.get(cell) ?? 0,
+				saidByProgram: sentByProgram.get(cell) ?? 0,
 				askers: tally.askers.size,
 				byProgram: tally.byProgram,
 				mostInAnHour: Math.max(...tally.hours),
@@ -361,18 +395,26 @@ export function formatTalk(day: string, talk: Talk): string {
 		return lines.join("\n");
 	}
 	lines.push(
-		`${talk.byProgram} of ${talk.messages} messages (${shareOf(talk.byProgram, talk.messages)}) were written by a program, and ${talk.throughBusiest} (${shareOf(talk.throughBusiest, talk.messages)}) were to or from the busiest five addresses (${talk.busiest.map((one) => `${one.cell} ${one.touched}`).join(", ")}; aim under 15%).`,
+		`${talk.byProgram} of ${talk.messages} messages (${shareOf(talk.byProgram, talk.messages)}) were written by a program, and ${talk.throughBusiest} (${shareOf(talk.throughBusiest, talk.messages)}) were to or from the busiest five addresses (aim under 15%). Each of them, by what it said and what it heard:`,
+		"",
+		"| Address | At an end of | It said | Of that by a program | It heard | Of that by a program |",
+		"|---|---:|---:|---:|---:|---:|",
+		...talk.busiest.map(
+			(one) =>
+				`| ${one.cell} | ${[one.touched, one.said, one.saidByProgram, one.heard, one.heardByProgram].join(" | ")} |`,
+		),
 		"",
 		"What each of the most-addressed cells heard, by what it asks of the cell: news reports and asks nothing, an errand is a round a program could do or feeds one, a ruling wants a yes or a how, a question is any other, and other is what no pattern reads.",
 		"",
-		"| Cell | Heard | To it alone | It said | Senders | By a program | Most in an hour | News | Errand | Ruling | Question | Other |",
-		`|---|${"---:|".repeat("heard alone said senders program hour".split(" ").length + KINDS.length)}`,
+		"| Cell | Heard | To it alone | It said | Of that by a program | Senders | Heard by a program | Most in an hour | News | Errand | Ruling | Question | Other |",
+		`|---|${"---:|".repeat("heard alone said its senders program hour".split(" ").length + KINDS.length)}`,
 	);
 	for (const cell of talk.cells) {
 		const counts = [
 			cell.heard,
 			cell.alone,
 			cell.said,
+			cell.saidByProgram,
 			cell.askers,
 			cell.byProgram,
 			cell.mostInAnHour,
@@ -397,7 +439,7 @@ export function formatTalk(day: string, talk: Talk): string {
 }
 
 /** The realm of the mesh a session of this machine's first realm reads. */
-const meshRealm = (): string | undefined =>
+export const meshRealm = (): string | undefined =>
 	sessionRealm().kind === "home" ? nodesRealm() : undefined;
 
 /** An address as the folder of counts holds one. */
@@ -433,7 +475,15 @@ export function talkCounted(
 		},
 	];
 	for (const one of talk.busiest) {
-		rows.push({ kind: "busiest", cell: held(one.cell), count: one.touched });
+		rows.push({
+			kind: "busiest",
+			cell: held(one.cell),
+			count: one.touched,
+			said: one.said,
+			"said-by-program": one.saidByProgram,
+			heard: one.heard,
+			"by-program": one.heardByProgram,
+		});
 	}
 	for (const cell of talk.cells) {
 		rows.push({
@@ -442,6 +492,7 @@ export function talkCounted(
 			heard: cell.heard,
 			alone: cell.alone,
 			said: cell.said,
+			"said-by-program": cell.saidByProgram,
 			askers: cell.askers,
 			"by-program": cell.byProgram,
 			"most-in-an-hour": cell.mostInAnHour,

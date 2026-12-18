@@ -514,7 +514,10 @@ The harness mesh's messages and presence, carried between machines:
   `"listening": true` for the three minutes after a node's first
   look, when it has met no machine a link hasn't spoken of yet and
   is the one to act on nothing, or `yields_to` with the machine it
-  stood down to, the first by name among those that look. It judges
+  stood down to, the first by name among those that look. Its
+  line says `"empties": true` where it is the node to empty
+  machines, which is judged apart (below), or `yields_emptying_to`
+  with the node that empties, where it stood down to one. It judges
   one record of each name, and of another machine only one a link
   spoke of since the node began; of its own it judges nothing. By
   that word it asks no machine and no
@@ -608,8 +611,8 @@ The harness mesh's messages and presence, carried between machines:
   that machine first, as one it would empty is cordoned below,
   says in a line of the day's file that the cordon began, and
   asks nothing at that look. Its stop is asked no sooner than
-  three minutes on, at a look where its watch would stop it
-  still: a placer that reads the cordon sends new work there
+  the third look on, three minutes or seconds under, at a look
+  where its watch would stop it still: a placer that reads the cordon sends new work there
   last meanwhile, and the record the stop is judged by is
   measured once the cordon stands. It asks one machine stopped
   at a time and none again
@@ -630,7 +633,9 @@ The harness mesh's messages and presence, carried between machines:
   `parked`, `unheard`, `holds`, `runs`, `untold`, `leaving`,
   `tells`, `starting`, `handed`, `carries`, `lasting` for a machine
   that is no worker of the node's, `old` for a record said too
-  long ago, and `kept` for a machine kept by its own word), or
+  long ago, `kept` for a machine kept by its own word, and
+  `emptied_by` for one whose own record names another node as
+  the one that empties it), or
   `{"not_ours": WHY}`, or `{"refused": WORDS}` with its
   provider's words. Any doubt leaves the machine up.
   An armed node reads the balance past each machine it may
@@ -665,9 +670,10 @@ The harness mesh's messages and presence, carried between machines:
   by that file's word. No file names none, and so does one not
   taken, which the log says once.
   Where
-  the node is the one to act
-  and its watch would empty a machine the arming file names, which
-  is its to stop, it cordons that machine and moves nothing yet:
+  the node is the one to empty
+  and its watch would empty a machine the arming file names, any
+  but the machine that keeps copies, it cordons that machine and
+  moves nothing yet, whether or not the machine is its to stop:
   it gives it the mark `cordoned`, which only prefers not, so its
   own placing sends new work there last, and it says the machine
   under `cordons` in its own machine's record, so every node that
@@ -680,7 +686,8 @@ The harness mesh's messages and presence, carried between machines:
   "cordon": "osprey", "began": true}`, and one says it ended and
   why, with `"ended": WORDS` in place of `began`. At a later look
   where the machine's own record, said within a minute and a
-  half, says no heavy run in hand, running or waiting, the node
+  half, says no heavy run in hand, running or waiting, and names
+  this node under `emptied_by`, the node
   runs the program over every session there, as
   `PROGRAM --from MACHINE --to LANDING --all --realm REALM --why
   WORDS --arrivals FOLDER --state FOLDER`, its arrivals read
@@ -689,7 +696,8 @@ The harness mesh's messages and presence, carried between machines:
   kept in: one emptying at
   a time, beside its askings, none of a machine again inside
   twenty minutes, and the program given two hours. A machine that
-  says a run, says no count of its runs or isn't heard waits,
+  says a run, says no count of its runs, names another node or
+  none, or isn't heard waits,
   cordoned, whatever the watch names meanwhile. The sessions
   land on a machine of the look's reading that is weighed in the
   pack, takes work, has space, is over no limit and spends half
@@ -724,6 +732,31 @@ The harness mesh's messages and presence, carried between machines:
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
   program ended at and its last words.
+  Which node empties is judged apart from which stops and starts.
+  A node that the file at `/etc/mycelium/empties` tells to empty
+  machines says `empties` in its machine's record, armed or not,
+  and of the nodes that say it the one to empty is one on a
+  machine some machine made before one on a machine no machine
+  made, by name within each: so emptyings run from a machine paid
+  for by the hour while one is heard, and stops and starts stay
+  with the first by name. Two such nodes that don't hear each
+  other both judge themselves the one, so the machine settles it.
+  A node names under `empties` each machine it cordons to be
+  emptied; the machine's own node takes one node that names it
+  and says which under `emptied_by` in its own record; and a node
+  begins its program only at a look where that record names it.
+  The machine keeps the node it took while that node names it and
+  is heard, and takes another once it names it no more or its word
+  has stood three minutes. A node keeps naming a machine while
+  its program runs there, though it stands down meanwhile, so an
+  emptying is left whole, and while its file of what stayed holds
+  a path of that machine that may be needed. No node stops a
+  machine that names another node, whose keep word is then
+  `emptied_by`, and the machine's node refuses a program's carry
+  asked from any machine but the one it names. A node that
+  empties a machine it holds no way to stop leaves the stop to
+  the node that does: its own asking ends `not_ours`, and the
+  machine waits cordoned for the other node's look.
   Where its watch would start one more machine, the node starts
   one the arming file names that is stopped, first one it
   stopped itself by a look: each machine an asking of its
@@ -1208,7 +1241,8 @@ The harness mesh's messages and presence, carried between machines:
   on, and on any other machine every quest in one. Such a machine's node
   that is still at its first look at its store lists none, where a
   worker machine's says to ask again.
-  `mycelium hyphae show ID` says one quest's record and each document
+  `mycelium hyphae show ID` says one quest's record, whether the node
+  shares it, and each document
   it names with its size, and `mycelium hyphae show ID DOCUMENT`
   prints one of them whole. `mycelium hyphae show ID --open` says
   what the quest leaves open, for a cell that has none of its files:

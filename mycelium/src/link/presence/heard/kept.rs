@@ -205,9 +205,11 @@ impl<S: Store> End<S> {
     /// end came, or said by that machine itself where the other end's is
     /// a stub of it. Each goes once its record does, and the other end
     /// won't say it again unless it changes, so dropping it would leave
-    /// the session unseen here. One record goes here: the word of a
+    /// the session unseen here. Two records go here: the word of a
     /// machine long out of reach that stands in the way of a stub
-    /// the machine that made this one tells ([`Self::left_behind`]).
+    /// the machine that made this one tells ([`Self::left_behind`]),
+    /// and the word of a worker whose node told of the session's
+    /// carry to the other end's ([`Self::lets_go_moved`]).
     ///
     /// With it goes what the other end last said its node holds the
     /// session stuck on ([`Heard::stuck_of`]), whole and
@@ -229,7 +231,8 @@ impl<S: Store> End<S> {
         let stuck = self.heard_bodies.stuck_of(session).cloned();
         let stuck = stuck.as_ref();
         let mut put = (self.store).put_presence_stuck(session, &self.other, &body, stuck);
-        let went = put.as_ref().is_err_and(anothers_to_say) && self.left_behind(session, &body);
+        let went = put.as_ref().is_err_and(anothers_to_say)
+            && (self.left_behind(session, &body) || self.lets_go_moved(session));
         if went {
             put = (self.store).put_presence_stuck(session, &self.other, &body, stuck);
         }

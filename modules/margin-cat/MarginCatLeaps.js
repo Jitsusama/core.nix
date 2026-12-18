@@ -46,7 +46,7 @@ const HIDES = { least: 18, most: 48 };
 // fewest of each with its pack on and with a letter too, which
 // tests/margin-cat-leaps.qml reads off the drawings.
 const CLEAR = { gathers: 8, springs: 5, rises: Follows.LEAPS.clear,
-    tucks: Follows.LEAPS.clear, reaches: Follows.LEAPS.clear, drops: 11, lands: 7 };
+    tucks: Follows.LEAPS.clear, reaches: Follows.LEAPS.clear, drops: 9, lands: 8 };
 
 // One hop's drawings, a frame each (Rounds.held), as `leg` says it
 // (Hops.heads): squat, then up to its top and down as a thing thrown
