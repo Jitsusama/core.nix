@@ -67,7 +67,7 @@ onLinux {
   # the seconds for it: that one takes no word of its asker, whose own
   # address its node hands it, for a session written to within its own
   # seconds or the machine's, whichever are fewer, a few seconds after
-  # its last run. It declares the three acts that show what a session
+  # its last run or as many as the machine says of the act. It declares the three acts that show what a session
   # sent, as text, a diff or markdown, once it names the most bytes one
   # may be fed. No act is declared for what another names. A desktop
   # with no node takes what is named and declares nothing.
@@ -120,9 +120,19 @@ onLinux {
         && act.writes == [ ]
         && act.told == { };
       alone = graphical.extendModules { modules = [ { jitsusama.desktop-acts = every; } ]; };
+      rarer =
+        (exampleLaptop.extendModules {
+          modules = [
+            {
+              jitsusama.mycelium.account = "someone";
+              jitsusama.desktop-acts = every;
+              jitsusama.mycelium.acts.raise-window.apart = 60;
+            }
+          ];
+        }).config.jitsusama.mycelium.acts.raise-window.apart;
     in
     holds "a-desktop-declares-the-acts-it-sets-limits-for"
-      "A desktop naming hosts, paths and bytes didn't declare open-page as its account's act on those pages alone and copy-text as one fed that many bytes, or declared one for what the other names."
+      "A desktop naming hosts, paths, bytes and seconds didn't declare open-page as its account's act on those pages alone, copy-text and the three that show what was sent as ones fed that many bytes and raise-window as one told its asker, held apart as the machine says, or declared one for what another names."
       (
         unfenced acts.open-page
         && acts.open-page.typedWithin == 1800
@@ -162,6 +172,7 @@ onLinux {
         && acts.raise-window.takes.input == null
         && acts.raise-window.typedWithin == 120
         && acts.raise-window.apart == 5
+        && rarer == 60
         && acts.raise-window.command == raises
         && actsDeclared.raise-window.asker
         && actsDeclared.raise-window.typed_within_s == 120

@@ -92,7 +92,9 @@ in
           typedWithin = lib.min cfg.typedWithin cfg.raise-window.typedWithin;
           # The seconds stand between any two raises here, whoever asks, so
           # they only keep one session from taking the keys over and over.
-          apart = 5;
+          # A machine whose person wants them rarer says more of the act
+          # itself.
+          apart = lib.mkDefault 5;
           says = "brings the asking session's own window to the front of the desktop here";
           # It asks each of the machine's nodes, five seconds at the most
           # for each, and then niri.

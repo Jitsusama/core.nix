@@ -109,7 +109,9 @@ comes land in the session's line, so the act takes no word of whoever
 asks: its node hands it the address it proved its asker stands at, and a
 session raises no window but its own. Its node runs it only for a session
 the person wrote to within the few seconds the machine names, and a few
-seconds after its last run, so no session takes the keys over and over.
+seconds after its last run, so no session takes the keys over and over;
+a machine says more seconds of the act itself
+(`jitsusama.mycelium.acts.raise-window.apart`).
 
 A file is shown in the account's editor, Neovim in a kitty window of its
 own, but never by the account's own Neovim: its plugins start language
