@@ -7702,7 +7702,8 @@ impl Exchange {
     /// are: each that a worker given the quest to write may write
     /// ([`worker_writes`]), its own journal of a day apart where it
     /// is taken ([`Self::takes_own`]), which is asked for
-    /// ([`Self::asks_own`]), held other than as this end
+    /// ([`Self::asks_own`]), and one asked for to keep first apart
+    /// ([`Self::asks_first`]), held other than as this end
     /// holds it under a change of the worker's own that this end's
     /// version hasn't seen and this end said no copy of its own over
     /// ([`Self::seen_of_theirs`]). A copy it only took from here carries no
@@ -7734,6 +7735,7 @@ impl Exchange {
                 .filter(crosses)
                 .is_some_and(|shared| worker_writes(&shared))
                 && !self.takes_own(id, key)
+                && !self.settled.asked(id, key)
                 && theirs.hash.as_deref().is_some_and(is_hash)
                 && ours.hash != theirs.hash
                 && !self.seen_of_theirs((id, key), &ours.version, &theirs.version)
@@ -12589,6 +12591,9 @@ impl Exchange {
     ) -> io::Result<Vec<Say>> {
         true_to_hash(id, key, theirs, body)?;
         self.unkeep(id, key);
+        if self.settled.unasked(id, key) && self.reads(id) {
+            return Ok(self.keeps_first(id, key, theirs, body));
+        }
         // One of a quest stopped since it was sent, as another link's
         // look may stop it while this file is hashed, is let be: held
         // anew and kept, its ledger would share the quest again.
