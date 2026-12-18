@@ -38,7 +38,7 @@ const TWICE: &str = "skiff holds 2 hyphae whose ids end in -TWICE1: QEST-2026111
 /// A node serving `socket` whose book reads every hold as one here,
 /// and which answers a quest asked for, and whether a document was
 /// named with it, as `held` says.
-fn holding_node(
+pub(super) fn holding_node(
     socket: &Path,
     held: impl Fn(&str, bool) -> Reply + Send + Sync + 'static,
 ) -> mpsc::UnboundedReceiver<Request> {
@@ -77,7 +77,7 @@ fn indexing_node(socket: &Path, words: &'static str) -> mpsc::UnboundedReceiver<
 /// Asks `answering` for `quest`, and its `document`, as tern does
 /// for the session "5e551011" its node says runs in a hold, of
 /// skiff's node at `socket`; the answer comes on `replies`.
-fn ask_held(
+pub(super) fn ask_held(
     answering: &Answering,
     (socket, places): (&Path, &Places),
     (quest, document): (&str, Option<&str>),
@@ -110,7 +110,7 @@ fn ask_held(
 
 /// The node's answer for the quest `id`, and `words` where a
 /// document was asked.
-fn answer_of(id: &str, words: Option<&str>) -> Response {
+pub(super) fn answer_of(id: &str, words: Option<&str>) -> Response {
     Response::Hypha(Box::new(Hypha {
         record: json!({"id": id}),
         document: words.map(|words| Document::Said(words.to_owned())),
