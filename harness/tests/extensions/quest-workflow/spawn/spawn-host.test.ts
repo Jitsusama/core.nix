@@ -48,7 +48,7 @@ import { HostClientUnloaded } from "../../../../lib/mesh/host-control.ts";
 import { fakePi, typedTo } from "../../../support/fake-pi.ts";
 import { onARoom as onARoomsDisk } from "../../../support/room-disk.ts";
 import { installTestHost } from "../../../support/session-host.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { createEnvGuard, freeTip } from "../_helpers.ts";
 
 // A miss is counted from the system's log, which a test must never write.
 vi.mock("../../../../lib/internal/fence/fence-log.ts", async (original) => ({
@@ -170,6 +170,7 @@ async function questNamed(title: string, spawner = "spawner") {
 		title,
 	});
 	if (!created.ok) throw new Error(created.guidance);
+	freeTip(state.questDir, spawner);
 	return { state, id: state.questId as string };
 }
 
