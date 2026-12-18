@@ -41,6 +41,16 @@ pub(in crate::link) fn bare_start() -> Start {
 pub(in crate::link) const ONLY_A_SPROUT: &str =
     "skiff starts only a sprout with no repository for a worker";
 
+/// A mission of the one shape a node keeps, as a session says what
+/// it is for and what ends it.
+pub(in crate::link) fn mission() -> Value {
+    json!({
+        "purpose": "Keep the far shore's lights lit",
+        "end": {"when": "the last of them is lit"},
+        "by": "cell", "at": "2026-01-02T03:04:05.678Z", "changes": 2,
+    })
+}
+
 /// The start of a lane a session on tern sprouts on skiff with no
 /// repository, as tern's node sends it: a sprout's own command,
 /// declaring the strict fence, begun strictly in a folder of the
@@ -115,6 +125,22 @@ pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
     std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
 }
 
+/// Says a line of skiff's own session to a name nobody answers to
+/// and hears it cross `lines`. A link's first catch-up lists the
+/// lines its store holds away from the link's loop, and a line said
+/// while that listing is out may be sent by it: then a presence the
+/// case says next can reach the loop ahead of a line the case said
+/// before it, which goes at once and is never held back. Of 200
+/// links whose listing was held so, 10 lost a line let go that way,
+/// and none did once a first line was heard. So a case that says a
+/// line to be held back says it after this: the catch-up is over
+/// by then, and the loop alone judges what is said from there.
+pub(super) async fn first_line_heard(skiff: &Memory, lines: &mut FarLines) {
+    let first = recent(0, "16V6F4", 9);
+    said(skiff, &first, "@CIJMZQ");
+    heard_until(lines, |frame| message_of(frame, &first)).await;
+}
+
 /// Skiff's end of a link with `far` and that end's reading and
 /// writing, nothing said over it yet: over a pipe `wide` bytes wide
 /// and a connection as `shaped` makes it, reached as a worker where
@@ -166,4 +192,16 @@ pub(in crate::link) fn refused_alike(
     );
     let said = crate::lines::said().into_iter().skip(before);
     said.filter(|line| line.contains(why)).collect()
+}
+
+/// A presence of `session` as `machine` said it, living and in
+/// reach, or this machine's own where it names none.
+pub(in crate::link) fn presence(session: &str, machine: Option<&str>) -> store::Presence {
+    store::Presence {
+        session: session.to_owned(),
+        body: Arc::new(json!({ "session": session })),
+        elsewhere: machine.map(str::to_owned),
+        lives: true,
+        unreachable_since: None,
+    }
 }

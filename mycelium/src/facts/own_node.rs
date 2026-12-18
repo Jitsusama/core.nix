@@ -188,6 +188,11 @@ pub struct Builds {
     pub made: u64,
     /// How long those builds took in all, in milliseconds.
     pub milliseconds: u64,
+    /// How long its newest build rests it before it is built anew, in
+    /// milliseconds, where that is longer than a second, which every
+    /// kind rests ([`crate::daemon::building::Taken::rests_ms`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rests_ms: Option<u64>,
 }
 
 /// What a node had taken in all, at one moment, since it started: each

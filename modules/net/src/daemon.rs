@@ -11,7 +11,8 @@
 //! TV's screen, asked four at a time, a second each and none started past
 //! five seconds (src/television/apps.rs), and each `HomeKit` accessory paired
 //! with this machine, over the session its pairing verifies
-//! (src/homekit/heard.rs). The switch
+//! (src/homekit/heard.rs). Each door lock whose code is kept is read over
+//! Bluetooth each quarter hour, on a thread of its own (src/locks/). The switch
 //! it reads from its reader's report, never from the switch itself, since
 //! signing in to the switch takes a password this account never holds.
 //! Each minute's swinging figures are kept for a day in
@@ -156,6 +157,7 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
     serve::accept(Arc::clone(&shared), listener);
     // Said once its socket is served, so health times each restart by it.
     eprintln!("net: ready in {} ms", started.elapsed().as_millis());
+    crate::locks::read_on_a_thread();
     let (agent, at_home) = agents();
     let mut tvs = Televisions::recalled(&state);
     // Each source as the last minute that named it said it.
@@ -222,6 +224,7 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
             thermostats,
         };
         let mut network = collect::carried(said, now, &mut kept);
+        network.locks = crate::locks::heard::heard();
         let earlier = history::read(figures.file(), network.collected_at);
         history::recall(&mut network, &earlier);
         room::work_out(&mut network);

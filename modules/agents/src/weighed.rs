@@ -40,15 +40,21 @@ pub const DOING: [&str; 18] = [
 
 /// Those of [`DOING`] that no record told at once reads (served.rs's
 /// `LIGHT`), nor the laying that looks for a fold to come: what a
-/// session is at, what it spent and how busy its machine is, which
-/// only a row, a drawer or a place shows. They were most of what
+/// session is at, what it spent, how busy its machine is and which
+/// jobs it waits on, which only a row, a drawer or a place shows.
+/// They were most of what
 /// moved at rest: of the sessions said again in a minute, 102 moved
 /// by their footer, 91 by their usage and 59 by their step, against
 /// 38 by whether they work or listen, and 30 of the minute's 55
 /// makings moved no record (journal, 2026-12-17). Whether a session
 /// works, listens or is parked is not among them, since that may fold
-/// it away, and nor is what it waits on, left out for want of a case.
-pub const PACED: [&str; 14] = [
+/// it away. What it waits on is: a job past its time marks its cell
+/// stuck, which its row and the mycelium's places say and the tree
+/// is not laid by (standing.rs's `state`). Of 201 answers a node's
+/// watch of the sessions gave in five minutes, it alone kept 64
+/// from being taken lightly beside the 57 that were (journal,
+/// 2026-12-18).
+pub const PACED: [&str; 15] = [
     "step",
     "doing",
     "since",
@@ -63,6 +69,7 @@ pub const PACED: [&str; 14] = [
     "presence.usage",
     "presence.changed",
     "presence.since",
+    "presence.waits",
 ];
 
 /// Those of [`DOING`] beyond [`PACED`] that say whether a session
@@ -72,8 +79,7 @@ pub const PACED: [&str; 14] = [
 /// reach is named apart (turns.rs's `reach`). They moved 50 to 70
 /// times a minute at rest, a turn begun or ended, and each called a
 /// light making: 41 of a quiet minute's 48 makings, which moved no
-/// record in 420 of the loop's 2000 ms (journal, 2026-12-18). What a
-/// session waits on is not among them, left out for want of a case.
+/// record in 420 of the loop's 2000 ms (journal, 2026-12-18).
 pub const STANDS: [&str; 3] = ["state", "presence.state", "presence.busy"];
 
 /// Whether `field` is one of `fields` or a field under one.
@@ -229,6 +235,8 @@ impl Moved {
             (true, false) if laid => Self::Rows,
             (true, false) if all(paced) => Self::Paced,
             (true, false) if stand_alone(&found.fields) => Self::Stands,
+            // Each of `DOING` is told at a pace or stands now, so this
+            // answers only for one named there alone hereafter.
             (true, false) if all(doing) => Self::Doing,
             (true, false) => Self::Rows,
         }
@@ -301,8 +309,8 @@ mod tests {
                 Moved::Stands,
                 Moved::Stands,
                 Moved::Stands,
-                Moved::Doing,
-                Moved::Doing,
+                Moved::Paced,
+                Moved::Stands,
                 Moved::Nothing,
                 Moved::Rows,
                 Moved::Rows,
@@ -318,8 +326,9 @@ mod tests {
             ],
             "a step, a footer and when it was told are told at a pace; a state, \
              whether it is busy and what its presence says it is, with them or \
-             alone, are whether sessions work or listen; what it waits on, with a \
-             state or alone, is how sessions do; nothing where nothing moved; a \
+             alone, are whether sessions work or listen; what it waits on is told \
+             at a pace alone, and with a state is no more than the state; nothing \
+             where nothing moved; a \
              session begun or gone, how \
              one stands and a field not known may bring a row; no field named is \
              more; a window moved with a step, and the teams and screens alone, may \
@@ -355,13 +364,13 @@ mod tests {
                 Vec::new(),
                 Vec::new(),
                 [true, false],
-                [true, true, false, false, false, false],
+                [true, true, false, false, true, false],
             ),
             "each field saying whether a session works or listens is one of how it \
              does and none told at a pace, and one only spelt alike is not; they \
              stand alone with what is told at a pace or without, and not where \
-             none of them moved, nor beside a session's reach, what it waits on \
-             or nothing"
+             none of them moved, nor beside a session's reach or nothing; what \
+             it waits on is told at a pace, so it stands alone beside that too"
         );
     }
 

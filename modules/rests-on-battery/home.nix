@@ -33,14 +33,7 @@
 }:
 let
   inherit (config.jitsusama.rests-on-battery) units;
-  look = pkgs.writeShellApplication {
-    name = "rests-on-battery";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.systemd
-    ];
-    text = builtins.readFile ./rests-on-battery.sh;
-  };
+  look = pkgs.callPackage ./package.nix { };
   # The file whose age says how long a unit has rested: the one it names,
   # or one the look keeps for it and touches at each run it lets go. %N
   # is the unit's name as systemd has it, so each instance of a template

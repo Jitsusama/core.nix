@@ -173,11 +173,13 @@ pub(super) struct Sprouting {
     /// already made for the work: its session is told to load that
     /// hypha and make none, and where the load is refused there, to
     /// say so to the session that asked and do nothing more. Without
-    /// it, its session makes a hypha of its own. This shares no
-    /// hypha: one made on another machine than the session starts
-    /// on is shared with that machine first, by `mycelium share
-    /// QUEST --to MACHINE`. A node older than the option starts
-    /// nothing for it, and this command says so.
+    /// it, its session makes a hypha of its own. A hypha a session
+    /// extends takes no second session: a sprout that names it is
+    /// refused, and its asker is told to sprout naming no hypha.
+    /// This shares no hypha: one made on another machine than the
+    /// session starts on is shared with that machine first, by
+    /// `mycelium share QUEST --to MACHINE`. A node older than the
+    /// option starts nothing for it, and this command says so.
     #[arg(long, value_name = "ID")]
     pub(super) quest: Option<String>,
     /// The id its session makes its hypha under.

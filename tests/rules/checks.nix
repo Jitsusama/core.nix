@@ -533,6 +533,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
+        raise-window = script "raise-window" ../../modules/desktop-acts/raise-window.sh { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
         rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
@@ -540,6 +541,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
         second-copy = script "second-copy" ../../modules/second-copy/second-copy.sh { };
+        second-copy-keep = script "second-copy-keep" ../../modules/second-copy/second-copy-keep.sh { };
         secure-boot-signed-check =
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };

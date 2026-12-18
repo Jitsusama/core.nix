@@ -44,7 +44,16 @@
  * (scratch-goes.ts):
  * a pi-carry older than the key ends its laying at the first, so a
  * machine a session leaves packs one only for a machine that says
- * so ({@link scratchHiddenNamesSaid}). Whatever else the
+ * so ({@link scratchHiddenNamesSaid}). And `scratchGzipped`, that
+ * an arrival here unzips a scratch's archive that crossed gzipped
+ * (scratch-gzipped.ts): a pi-carry older than the key reads that
+ * file's name as no archive's and says nothing of a scratch, so a
+ * machine a session leaves gzips one only for a machine that says
+ * so ({@link scratchGzippedSaid}). It is this pi-carry's word and
+ * not that of the pi that starts the session: one started on an
+ * older harness awaits no gzipped archive that lands after its
+ * session came, which then waits for a newer pi or an asking of
+ * `pi-carry lays`. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another
  * number, one that is no such line, one longer than any pi-carry
@@ -98,6 +107,7 @@ export function takesSaid(
 		scratchPartsAwaited: true,
 		sessionParent: true,
 		scratchHiddenNames: true,
+		scratchGzipped: true,
 	});
 }
 
@@ -181,6 +191,15 @@ export function sessionParentSaid(said: string | undefined): boolean {
  */
 export function scratchHiddenNamesSaid(said: string | undefined): boolean {
 	return saysYes(said, "scratchHiddenNames");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival unzips a scratch's archive that crossed gzipped: read as
+ * {@link scratchPartsSaid} reads its word, and no more vouched for.
+ */
+export function scratchGzippedSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchGzipped");
 }
 
 /** Whether `said` is a line this reader reads whose `key` is true. */

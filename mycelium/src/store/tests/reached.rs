@@ -134,6 +134,32 @@ fn a_record_reached_again_says_no_yes_of_a_hyphas_id_until_its_node_says_it_agai
     );
 }
 
+/// Which node it takes as its emptier is its node's word alone too,
+/// kept by that node in memory: put back as ready it names none, so
+/// no node begins to move its sessions on a name the run before its
+/// link dropped said, until its node says it again. Our council on
+/// the change that brought the word (judge 000002, F39) found it
+/// left standing.
+#[test]
+fn a_record_reached_again_names_no_emptier_until_its_node_says_it_again() {
+    let store = memory::Memory::default();
+    let emptier = |store: &memory::Memory| {
+        let tern = store.machines().into_iter().find(|one| one.name == "tern");
+        tern.expect("its record").emptied_by
+    };
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.emptied_by = Some("kestrel".to_owned());
+    store.put_machine(&tern).expect("kept");
+    let kestrel = Some("kestrel".to_owned());
+    let _ = reached(&store, "tern");
+    assert_eq!(emptier(&store), kestrel, "one that stood ready is left so");
+    out_of_reach(&store, "tern", 7, None, i64::MAX);
+    let _ = reached(&store, "tern");
+    assert_eq!(emptier(&store), None, "back in reach it names none");
+    store.put_machine(&tern).expect("said again");
+    assert_eq!(emptier(&store), kestrel, "its node's next word stands");
+}
+
 /// As a machine marked out of reach is reached again, no line is
 /// said that it is back in reach: its link is only then let in,
 /// before its node can say anything, and were a line said then

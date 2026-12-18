@@ -2,7 +2,9 @@
 //! machine or another.
 //!
 //! The records, the rules and memory go into a local git repository
-//! (records/, memory.rs, backup/), whose history is published as a
+//! (records/, memory.rs, backup/), a run reading and scanning only what
+//! moved since the last (records/unmoved.rs, scanned.rs). Its history is
+//! published as a
 //! chain of age-encrypted git bundles on this machine's own branch of the
 //! backup repository (chain/, publish/), nothing heavy while Joel is at the
 //! machine (presence.rs, away.rs, held.rs). A restore merges a machine's
@@ -26,6 +28,7 @@ pub mod records;
 pub mod repository;
 pub mod restore;
 pub mod run;
+pub mod scanned;
 pub mod scratch;
 pub mod secrets;
 pub mod settings;

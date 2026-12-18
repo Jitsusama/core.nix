@@ -15,6 +15,8 @@
 //! - [`front`]: the one in front, which the arrival line shows.
 //! - [`picture`]: a notice's own picture, one sent as pixels written out.
 //! - [`store`]: the history on disk, the shell's taken once.
+//! - [`keeper`]: the thread that writes the history, and whether a burst
+//!   of changes is told or kept first.
 //! - [`daemon`]: all of it behind one lock, an arrival and the shell's asks.
 //! - [`bus`]: the server on the session bus.
 //! - [`body`]: what a notice said, plain and styled, and its links.
@@ -22,6 +24,8 @@
 //! - [`sender`]: who sent a notice, as its row and card sign it.
 //! - [`row`]: each notice's rows, in the launcher's one form.
 //! - [`search`]: the launcher's search of every notice, answered here.
+//! - [`served`]: what's served of the notices held, and what each
+//!   making moved of it.
 
 pub mod addressed;
 pub mod body;
@@ -30,11 +34,13 @@ pub mod daemon;
 pub mod front;
 pub mod held;
 pub mod judged;
+pub mod keeper;
 pub mod notice;
 pub mod picture;
 pub mod posted;
 pub mod row;
 pub mod search;
 pub mod sender;
+pub mod served;
 pub mod store;
 pub mod words;

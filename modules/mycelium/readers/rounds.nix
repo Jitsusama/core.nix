@@ -90,6 +90,14 @@ let
   # at login by dropping a start. A round it fires as both stop is
   # refused, the unit being gone (`Requisite`).
   timed = lib.optionalAttrs says { PartOf = [ stands ]; };
+  # A round a folder's moving starts is short, and a road can lay
+  # several files inside a few seconds, each starting one. systemd
+  # counts a unit's starts and refuses the sixth inside ten seconds,
+  # and a path unit whose service is so refused fails and watches
+  # nothing more until the account's next login (systemd.path(5),
+  # `unit-start-limit-hit`), so the count is lifted for such rounds.
+  # What bounds them is that none starts while one runs.
+  unbounded = lib.optionalAttrs (moves != [ ]) { StartLimitIntervalSec = 0; };
   # A reader that says nothing of itself has no unit to say it off.
   said =
     units:
@@ -103,7 +111,8 @@ said {
     Unit = {
       Description = "Reads ${reads} this machine's cells sense";
     }
-    // ordered;
+    // ordered
+    // unbounded;
     Service = {
       Type = "oneshot";
       ExecStart = lib.escapeShellArgs (

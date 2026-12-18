@@ -4220,7 +4220,7 @@ impl<S: Store> End<S> {
             its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
-            Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
+            Frame::Carry { ask, asked, .. } => self.carry_of_a_workers(*ask, asked.is_some()),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
             // A machine beside this one that something proved may ask
             // a regrow, judged again as it's handed on
@@ -5027,8 +5027,8 @@ impl<S: Store> End<S> {
     /// program's way no make booked pin the first name said over
     /// them and nothing before it, so over either the far end's own
     /// hello chose the name (our council on a node's own voice,
-    /// 000015, 10 December 2026). It proves no sibling and lets in
-    /// nothing the far end asks.
+    /// 000015, 10 December 2026). It proves no sibling, and lets in of what
+    /// the far end asks a program's carry alone ([`Self::beside_by_its_name`]).
     fn held_to_its_name_ahead(&self) -> bool {
         if self.proven {
             return self.pinned == membership::Pinned::ByAHand
@@ -7767,6 +7767,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_cores;
     mod beside_one_node;
     mod carried_first;
     mod catch_up_left;
@@ -17419,13 +17420,13 @@ mod tests {
 
     #[tokio::test]
     async fn a_message_let_go_is_kept_until_a_have_says_the_far_end_holds_it() {
-        // Proves a message held back, then let go as its peer's presence
-        // comes, is still judged again by the next link, though sent long
-        // before the last word heard, since the link that sent it dropped
-        // and the far end's Have doesn't list it, even beside a later hold
-        // the record keeps, and though it was sent over an hour ago; and
-        // that a Have listing it takes it off what is kept.
+        // Proves a message held back, then let go as its peer's presence comes, is still
+        // judged again by the next link, though sent long before the last word heard, since
+        // the link that sent it dropped and the far end's Have doesn't list it, even beside a
+        // later hold the record keeps, and though it was sent over an hour ago; and that a
+        // Have listing it takes it off what is kept. It is said once a first line is heard.
         let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        makers::first_line_heard(&skiff, &mut lines).await;
         skiff
             .put_presence(
                 "tern-1",
@@ -32723,7 +32724,7 @@ mod tests {
                         return;
                     };
                     let machine = match serde_json::from_str(&line) {
-                        Ok(crate::wire::Request::Carry { machine, .. }) => machine,
+                        Ok(crate::wire::Request::Carry(carry)) => carry.machine,
                         Ok(crate::wire::Request::Hands { from, hands }) => {
                             let _ = telling.send((from, hands));
                             return;
@@ -41912,15 +41913,12 @@ mod tests {
         };
         let mut preferring = packed(Some(GIVEN));
         preferring.work.prefers.push(crate::placement::Need::Cloud);
-        let mut tolerating = packed(Some(GIVEN));
-        tolerating.work.tolerates.push("disk-filling".to_owned());
         let persons = "it is the person's, or one they asked, and only an agent's runs for a room \
                        beside this one: ask it from the machine that made skiff, if one did, \
                        whose runs it takes";
         let needs = "it needs more of a machine than that it is skiff: ask it again needing \
                      nothing else of one";
-        let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
-                       and tolerating nothing";
+        let prefers = "it prefers something of a machine: ask it again preferring nothing";
         let unnamed = format!("it names no hypha: {NO_MADE}tern asked skiff a run under no hypha");
         let no_id = format!(
             "the hypha it names is no hypha's id: {NO_MADE}tern asked skiff a run under what \
@@ -41957,7 +41955,6 @@ mod tests {
                 needs,
             ),
             (preferring, prefers),
-            (tolerating, prefers),
             (
                 Run {
                     folder: Some(PathBuf::from("work")),
@@ -42096,8 +42093,7 @@ mod tests {
             (needs_and_prefers, needs),
             (
                 prefers_and_folder,
-                "it prefers or tolerates something of a machine: ask it again preferring and \
-                 tolerating nothing",
+                "it prefers something of a machine: ask it again preferring nothing",
             ),
             (
                 folder_and_no_quest,

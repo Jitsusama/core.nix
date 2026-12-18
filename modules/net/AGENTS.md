@@ -415,7 +415,7 @@ cross-linked with the rest." So what is done to a device in the house is
 Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
-`home devices`, lists the thermostats, TVs, game consoles and printers in the
+`home devices`, lists the thermostats, TVs, game consoles, printers and locks in the
 record, as `net` bare shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
 devices NAME`), whose page ends with the line back to its place, so

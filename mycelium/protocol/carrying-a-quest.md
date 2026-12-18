@@ -56,8 +56,11 @@ in order and says each step:
    start ...`. One declaring the agent or the strict fence is refused
    a Mac whose node doesn't say `fences_held`, and a machine whose
    fence `runs` nothing, as that look refuses them. One declaring
-   none is an unfenced session's. Where that machine's strict fence
-   `holds_no_agent`, it is read by who works there as its node says
+   the agent fence is refused a Mac whose `declared` says
+   `pi_fences_itself` as well, since pi lifts that fence there.
+   One declaring none is an unfenced session's. Where that
+   machine's strict fence `holds_no_agent`, it is read by who
+   works there as its node says
    `attended`: it goes where a person does, and is refused where
    none does or the node doesn't say, since the person's carry
    declares the fence its session ran in and no node raises it.
@@ -145,7 +148,9 @@ in order and says each step:
    least `session`; the harness adds its folder and trees, within its
    home, and as `scratch` the archive of its quest's scratch, which
    that key's `file` names as `<session>.scratch.tar` beside the done
-   file: at most 64 MiB a file, 448 MiB and 16,384 entries in all,
+   file, or as that name with `.gz` after it where the archive
+   goes gzipped: at most 64 MiB a file, 448 MiB and 16,384 entries
+   in all,
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
@@ -682,14 +687,19 @@ nothing.
 
 A made machine tells so too of a quest a sprout of its gave a made
 machine beside it on its own word, for a lane begun there (A Shared
-Quest). Once the lane's start is answered in any words but that
-nothing started, and that machine is given the quest to write, its
-node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
-as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
-`sprout` the name the gift was noted under, where a carry's line
-names its `session`, the `quest`, `from` this machine, `to` the
-machine given, and `left` true. It tells the line among its carries
-for a day, the newest alone of each machine and quest. The machine
+Quest), where its node is one from before this. Only a node from
+before this gives so (The Worker Socket, a sprout's `quest`): once
+the lane's start is answered in any words but that nothing
+started, and that machine is given the quest to write, it keeps a
+line in `carries-given.jsonl`
+beside `carries.jsonl`: `at` when it was kept, `sprout` the name
+the gift was noted under, where a carry's line names its `session`,
+the `quest`, `from` this machine, `to` the machine given, and
+`left` true. A node tells each line that stands in that file among
+its carries for a day from its `at`, the newest alone of each
+machine and quest, so what a session begun under such a gift writes
+comes home; a node writes the file only where it is one from
+before this, and any node reads it while it stands. The machine
 that made both gives by it as by a carry that left its teller, under
 the same marks, and its log says a sprout of it and the sprout's
 name. Nothing that reads a carry by its session reads such a line,
@@ -922,6 +932,41 @@ and the cell its line
 names as the session's starter, each once, as a finding
 that opens by saying the node was stopped before it told and tells
 now that it runs again. Then it keeps the `told` line.
+
+A carry is carried on from the memory of the run of the node that
+told it, so a stop of the node before the carry's end leaves its
+line with no `failed` line beside it. At each look, before it
+tells, a node keeps a `failed` line for each such carry that it
+carries on itself. The carry is the newest of a session from its
+machine, ordered within the week; its line says a `run` other than
+this run's and no `settle`; and its session wrote its done file
+since the carry was ordered and is seen to run nowhere. A node
+carries on a carry it made itself, to ease its machine or for a
+program that asked it, whose line says `by` the node's own name,
+and one a session asked of itself, whose line says `itself`,
+`asker` its session and `by` its address. The step it keeps is the
+one the handover says the stopped run had reached, by the marks
+beside that done file written no earlier than it. With no `.going`
+mark, nothing was shared for the carry and no start was asked:
+`push`, and the session is brought back as below. With that mark
+and no `.started` mark, a start may have been asked: `start`, and
+the machine the carry went to is asked whether anything began, as
+of any carry failed at that step. With a `.started` mark, that
+machine answered the start, and the node keeps nothing. The line
+keeps `asked` where the carry's own line says its session asked
+the carry of itself: an agent in the fence that line keeps, the
+strict one where it keeps none that reads, its starts counted
+toward the session. A carry kept as failed so is then one left
+untold, and its finding opens by saying the node was stopped as it
+carried a carry on and kept no end of it. A session that has
+written no done file is looked at again at each look until it has.
+A carry a command carries on is left to that command, which
+outlives the node: a start it asks later would run beside a
+session brought back here. What it doesn't cure: the person's
+carry of a session beside, which a node carries on, reads on its
+line as a command's, so it is left as it stands; and a carry whose
+start was answered and whose session never runs where it went
+stands stuck.
 
 Before it tells of one, the node started again does of it what it
 does as a carry fails, below, off its loop, where the carry is one
@@ -1897,10 +1942,13 @@ names one in `PI_SESSION_ID`), runs no step: it asks this machine's
 node the daemon's `carry` with that `why` (The Daemon Interface),
 and the node judges who asks. A program on the machine that made
 two machines for agents does so to have a session carried between
-them, and the unit a machine declares to have its own carried off
-it. Typed so from the person's own login it is the
+them, a program on a machine whose node empties another does so
+to move that machine's sessions, and the unit a machine declares
+to have its own carried off it. Typed so from the person's own
+login it is the
 person's carry, the reason unsaid; from an agent's, anywhere but between
-two machines made for agents, it is refused as an agent's carry,
+two machines made for agents or off a machine that names this
+machine's node as its emptier, it is refused as an agent's carry,
 but for the one unit a machine declares its sessions leave by
 (below).
 Anywhere else, run from
@@ -3243,7 +3291,9 @@ A session moved
 by anyone stays put for a day, by the carries kept here, and nothing
 goes to a machine a session came from within the hour, nor to a Mac
 whose node doesn't say `fences_held` (see The Socket), since the node
-starts what it carries in the agent fence at the least. A strict
+starts what it carries in the agent fence at the least, nor, but
+for a strict session, to a Mac whose `declared` says
+`pi_fences_itself`, since pi lifts that fence there. A strict
 session goes only to a machine that says its `system`, from one that
 says its own: one that names none is a node from before this, and
 what can't be told can't be judged. It goes to a machine of another
@@ -3367,8 +3417,9 @@ stricter, never one looser than an agent's, is charged to the session
 carried, and names no cell that asked it. It shows no session
 unfenced, so a session that ran in no fence starts in the agent fence
 where it goes, and one whose start in that fence `to` would refuse,
-an unfenced one bound for a Mac whose node fences no held start among
-them, is refused before it is kept. Refused before it is kept too,
+an unfenced one bound for a Mac whose node fences no held start, or
+whose `declared` says `pi_fences_itself`, among them, is refused
+before it is kept. Refused before it is kept too,
 its line saying `kept: false`, is every carry of a node that shares
 no quest, which reads no handover; every carry while the person's
 stop of agents' starts stands on this machine, or whether it stands
@@ -3430,9 +3481,14 @@ weighs what proved the link, the command and whose word lets it,
 and nothing of how many sessions the made machine holds.
 
 The carry-on lives in the node's memory and waits an hour for the
-session to leave. Where the node is stopped by then, or the session
-leaves later, nothing starts it: its work rests in the handover until
-a carry a person runs starts it. How the carry ended
+session to leave. Where the node is stopped by then, the node
+started again keeps the carry as failed once the session has left
+and brings its session back here, as of any carry a stopped run
+kept no end of (above). Where the session leaves after that hour
+with the node running, the carry has failed by then and nothing
+starts it: its work rests in the handover until a carry a person
+runs starts it.
+How the carry ended
 is told to no session, since none ordered it: the log says it, and a
 failure is kept beside its line as any carried-on carry's is, and
 one that leaves its session closed is told, as any carried-on

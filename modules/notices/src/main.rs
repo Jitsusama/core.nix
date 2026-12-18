@@ -14,7 +14,7 @@
 //! of, and `--shells` Quickshell's `by-shell`
 //! state folder, whose history is taken the first time it starts.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,16 +25,16 @@ use daemon_serve::serve::{self, Own, Shared};
 use notices::addressed::{Asked, Set};
 use notices::bus::{self, Server, now_ms};
 use notices::daemon::{Marked, Ruled, State};
-use notices::front;
 use notices::held::Holding;
 use notices::judged::Judge;
+use notices::keeper::Keeper;
 use notices::posted;
-use notices::row::{self, Rows};
+use notices::row;
 use notices::sender::{Marks, Senders, Signs};
+use notices::served::Served;
 use notices::store;
 use notices::words::Words;
-use ready_rows::kept::Kept;
-use serde_json::{Value, json};
+use serde_json::json;
 use terminal_kit::{Exit, Failure, Help, flags};
 use windows::entries::{self, Entries};
 
@@ -239,74 +239,6 @@ fn signing(args: &Args) -> (Senders, Marks, Words) {
     )
 }
 
-/// The rows as served: one place's kept, so each row keeps its order.
-#[derive(Default)]
-struct Served {
-    /// The machine it runs on, by its host name, which each notice's cell
-    /// is stamped with when its sender named none (notice.rs's Cell).
-    host: String,
-    rows: Rows,
-    places: [Kept; 3],
-    /// The notices Desktop showed when its rows were last made, kept there
-    /// once read for as long as it's watched.
-    looked: BTreeSet<u32>,
-}
-
-impl Served {
-    /// Every record, its notices' and their rows, as they stand: each
-    /// notice's with its card's sender and words beside it, of those
-    /// still recent now (notice.rs's recent), while the rows are of every
-    /// one. One passing a day done with goes at the next change, as one
-    /// comes or is read, rather than on a clock of its own.
-    fn records(&mut self, holding: &Holding, signs: &Signs, desktop_watched: bool) -> Vec<Value> {
-        let now = now_ms();
-        let looked = if desktop_watched {
-            std::mem::take(&mut self.looked)
-        } else {
-            BTreeSet::new()
-        };
-        let made = self.rows.make(holding.notices().iter(), signs, &looked);
-        self.looked = row::shown(&made[1]);
-        for (kept, (rows, beside)) in self.places.iter_mut().zip(row::served(made)) {
-            kept.take(rows, beside);
-        }
-        let mut records: Vec<Value> = holding
-            .notices()
-            .iter()
-            .filter(|notice| notice.recent(now))
-            .map(|notice| {
-                let mut record = notice.record(&self.host);
-                if let Some(card) = self.rows.card(notice.id).and_then(Value::as_object) {
-                    for (field, value) in card {
-                        record[field] = value.clone();
-                    }
-                }
-                record
-            })
-            .collect();
-        records.push(front::record(holding.notices()));
-        records.extend(self.places.iter().flat_map(Kept::all).cloned());
-        records
-    }
-
-    /// The paged places' rows their watches aren't served, by key, for a
-    /// search or a `rows` ask to answer with: those read past each page,
-    /// the mixed place's and History's.
-    fn unserved(&self) -> BTreeMap<String, Value> {
-        let mixed = self.rows.mixed().map(|row| (row, &self.places[0]));
-        let history = self.rows.history().map(|row| (row, &self.places[2]));
-        mixed
-            .chain(history)
-            .filter_map(|(row, kept)| {
-                let key = row["key"].as_str()?;
-                kept.get(key)
-                    .is_none()
-                    .then(|| (key.to_owned(), row.clone()))
-            })
-            .collect()
-    }
-}
-
 /// The history kept, or the shell's taken where none is yet; or why what
 /// was kept can't be opened, so nothing writes over it. One that doesn't
 /// read was set aside, and none is kept, rather than the shell's taken
@@ -438,15 +370,12 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
         }));
     }
     let (entries, resigned) = followed(changed.clone());
-    let mut served = Served {
-        host: this_host(),
-        ..Served::default()
-    };
-    // What's served of what `held` holds, handing it the rows a search
-    // answers with.
-    let mut records = |held: &mut State| {
+    let mut served = Served::on(this_host());
+    // What moved of what's served of what `held` holds, handing it the
+    // rows a search answers with.
+    let mut moved = |held: &mut State| {
         if resigned.swap(false, Ordering::Acquire) {
-            served.rows.forget();
+            served.forget();
         }
         let entries = entries.lock().unwrap_or_else(PoisonError::into_inner);
         let signs = Signs {
@@ -455,11 +384,13 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
             entries: &entries,
             words: &words,
         };
-        let told = served.records(&held.holding, &signs, shared.watches("row", row::DESKTOP));
-        held.unserved(served.unserved());
-        told
+        let watched = shared.watches("row", row::DESKTOP);
+        served.make(&held.holding, &signs, watched, now_ms(), &mut held.unserved)
     };
-    // The first records, the history kept, are made before the socket is
+    // Each making's moves are mended into what the watches hold, so one
+    // notice let go tells and compares its own records, not the
+    // thousand kept. The first records, the history kept, are made
+    // before the socket is
     // listened on, or under systemd before what it handed over is accepted
     // on: an ask answered before this making, a watch or a get, was told
     // no records at all, the history as if it were empty, for as long as
@@ -467,8 +398,8 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     // one_done_with_a_day_ago_is_historys_row_but_no_record_the_shell_watches,
     // failing on a builder, 2026-11-21). A notice sent on the bus is kept
     // in `state` and told by the loop below, whenever it comes.
-    let first = records(&mut state.lock().unwrap_or_else(PoisonError::into_inner));
-    shared.change(first, json!({}));
+    let first = moved(&mut state.lock().unwrap_or_else(PoisonError::into_inner));
+    shared.mend(first.changed, &first.gone, json!({}));
     let listener = serve::listen(&args.socket).map_err(|why| {
         let socket = args.socket.display();
         Failure::new(Exit::Failed, format!("notices couldn't listen on {socket}"))
@@ -490,31 +421,32 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     }
     keep_set(&state, &args.state.join(SAID));
     // Everything changed meanwhile is taken at once, so a burst is told
-    // and written once; each burst is written as it's told, so a notice
-    // that's arrived is never lost to a stop. It's written first, so a
-    // notice the shell has been told of is already kept.
+    // and written once. One that holds an arrival is written before it's
+    // told, so a notice the shell has been told of is already kept and
+    // none that's arrived is lost to a stop; any other is told first, so
+    // the row Joel pressed never waits on the disk (keeper.rs, which
+    // says what a stop between the two loses).
+    let keeper = Keeper::over(kept);
     while let Ok(()) = heard.recv() {
         let _ = heard.try_iter().count();
-        let (told, owed, asking, journal) = {
-            let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Err(why) = store::write(&kept, &held.holding) {
-                eprintln!("notices: can't write {}: {why}", kept.display());
-            }
+        let take = |held: &mut State| {
             let owed = std::mem::take(&mut held.owed);
             let asking = std::mem::take(&mut held.asking);
             let journal = (held.silent(), held.unforeseen(), held.marks());
-            (records(&mut held), owed, asking, journal)
+            (moved(held), owed, asking, journal)
         };
-        journalled(&journal.0, &journal.1, &journal.2);
-        shared.change(told, json!({}));
-        for (id, asked, at) in asking {
-            ask(Arc::clone(&state), asker.clone(), id, asked, at);
-        }
-        for signal in &owed {
-            if let Err(why) = bus::send(&connection, signal) {
-                eprintln!("notices: can't send {signal:?}: {why}");
+        keeper.turn(&state, take, |(told, owed, asking, journal)| {
+            journalled(&journal.0, &journal.1, &journal.2);
+            shared.mend(told.changed, &told.gone, json!({}));
+            for (id, asked, at) in asking {
+                ask(Arc::clone(&state), asker.clone(), id, asked, at);
             }
-        }
+            for signal in &owed {
+                if let Err(why) = bus::send(&connection, signal) {
+                    eprintln!("notices: can't send {signal:?}: {why}");
+                }
+            }
+        });
     }
     Ok(())
 }

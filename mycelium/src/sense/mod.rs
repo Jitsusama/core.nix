@@ -383,6 +383,38 @@ pub struct Refused {
     /// `why` holds what its cell alone may read; none where any reader
     /// of the refusal may read `why`.
     pub named: Option<String>,
+    /// Whether the sense is sound and one its source could answer, its
+    /// unit shut to its cell as things stand: judged again at each
+    /// gathering, it is taken once the unit is open. Not where the
+    /// sense itself is refused, which stands while it is said so.
+    pub shut: bool,
+}
+
+impl Refused {
+    /// The sense `id` itself refused for `why`, which any reader may
+    /// read: malformed, past its cell's most or one its source can
+    /// never answer.
+    #[must_use]
+    pub fn of_the_sense(id: String, why: String) -> Self {
+        Self {
+            id,
+            why,
+            named: None,
+            shut: false,
+        }
+    }
+
+    /// The sound sense `id` refused since its unit is shut to its cell,
+    /// for `why` as its cell reads it and `named` as any other may.
+    #[must_use]
+    pub fn of_a_shut_unit(id: String, why: String, named: Option<String>) -> Self {
+        Self {
+            id,
+            why,
+            named,
+            shut: true,
+        }
+    }
 }
 
 /// What one cell's presence says it senses.
@@ -427,11 +459,7 @@ pub fn asked(presence: &Value) -> Asked {
                 id: id.to_owned(),
                 sense,
             }),
-            Err(why) => said.refused.push(Refused {
-                id: id.to_owned(),
-                why,
-                named: None,
-            }),
+            Err(why) => said.refused.push(Refused::of_the_sense(id.to_owned(), why)),
         }
     }
     said

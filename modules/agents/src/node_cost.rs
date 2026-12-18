@@ -280,7 +280,7 @@ fn in_order(mut costs: Vec<Cost<'_>>) -> Vec<Cost<'_>> {
 
 /// A figure as a floor, "1.40+ GB": the plus is this daemon's sign, as
 /// rent's and spend's floors wear it, and stands by the number.
-fn floor(figure: &str) -> String {
+pub(crate) fn floor(figure: &str) -> String {
     match figure.split_once(' ') {
         Some((number, unit)) => format!("{number}+ {unit}"),
         None => format!("{figure}+"),

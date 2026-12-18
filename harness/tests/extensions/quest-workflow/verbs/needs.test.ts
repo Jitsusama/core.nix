@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveStartup } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { begunAs } from "../../../../lib/internal/fence/fence-begun.ts";
 import {
 	joinSpawns,
 	STAGE_VARIABLE,
@@ -485,15 +486,108 @@ describe("the fence a quest's spawns declare", () => {
 		expect(spawnedEnv?.PI_SANDBOX, "the spawn's word wins").toBe("strict");
 	});
 
-	it("sets no sandbox when nobody declared one, so the stage decides as before", async () => {
+	// On 18 December all 17 live sessions agents had started on the
+	// person's own machine ran their commands as the person's account.
+	it.runIf(KEPT_HERE)(
+		"starts a fresh pi nobody declared a fence for in the fence, on the person's own machine",
+		async () => {
+			const { id, run } = await quest("Alpha");
+
+			const result = succeeded(await run({ action: "spawn-tab", id }));
+
+			expect(spawnedEnv?.PI_SANDBOX, "its commands run fenced").toBe("fence");
+			expect(
+				spawnedEnv?.PI_FENCE_DECLARED,
+				"the mark that keeps it from the lift goes with it",
+			).toBe("1");
+			expect(result.details, "it claims the fence").toMatchObject({
+				fence: { kind: "fence", from: "spawn" },
+			});
+			expect(result.message, "it says how it is begun again").toContain(
+				"begin it again with fence none and a reason",
+			);
+			expect(begunAs(id), "it is listed as begun by default").toMatchObject({
+				fence: "default",
+			});
+		},
+	);
+
+	it("starts one with no fence where its starter says none and why, kept beside it", async () => {
 		const { id, run } = await quest("Alpha");
 
-		const result = succeeded(await run({ action: "spawn-tab", id }));
+		const result = succeeded(
+			await run({
+				action: "spawn-tab",
+				id,
+				fence: "none",
+				reason: "it drives the desktop",
+			}),
+		);
 
 		expect(spawnedEnv?.PI_SANDBOX, "no sandbox is named").toBeUndefined();
-		expect(result.message, "it says what truly runs").toContain(
-			"It runs unfenced, declared by nobody.",
+		expect(result.message, "it says the why and where it is kept").toContain(
+			'fence none: "it drives the desktop", kept beside the session',
 		);
+		expect(begunAs(id), "the why is listed for the census").toMatchObject({
+			fence: "none",
+			why: "it drives the desktop",
+		});
+	});
+
+	// 18 December: the default declared the fence by name on a machine
+	// whose pi lays its own fence, where a node refuses a pi started so,
+	// so no cell there could have started another.
+	it("sets no sandbox on a machine that says pi fences itself, as before", async () => {
+		const { id, run } = await quest("Alpha");
+		const config = join(tmpRoot, "config-says");
+		mkdirSync(join(config, "mycelium"), { recursive: true });
+		writeFileSync(
+			join(config, "mycelium", "declared.json"),
+			JSON.stringify({ pi_fences_itself: true }),
+		);
+		const before = process.env.XDG_CONFIG_HOME;
+		process.env.XDG_CONFIG_HOME = config;
+		try {
+			const result = succeeded(await run({ action: "spawn-tab", id }));
+
+			expect(spawnedEnv?.PI_SANDBOX, "no sandbox is named").toBeUndefined();
+			expect(result.details, "it declares what it did").toMatchObject({
+				fence: { kind: "none", from: "default" },
+			});
+			expect(begunAs(id), "nothing is listed of it").toBeUndefined();
+		} finally {
+			if (before === undefined) delete process.env.XDG_CONFIG_HOME;
+			else process.env.XDG_CONFIG_HOME = before;
+		}
+	});
+
+	it("refuses none said with no why, starting nothing", async () => {
+		const { id, run } = await quest("Alpha");
+
+		const result = refused(
+			await run({ action: "spawn-tab", id, fence: "none" }),
+		);
+
+		expect(spawned, "no terminal was opened").toBeUndefined();
+		expect(result.guidance, "it says what it needs").toContain(
+			"fence none needs its why, in reason",
+		);
+	});
+
+	it("sets no sandbox on a room when nobody declared one, as before", async () => {
+		const { id, run } = await quest("Alpha");
+		process.env.MYCELIUM_WORKER_SOCKET = join(tmpRoot, "worker.sock");
+		try {
+			const result = succeeded(await run({ action: "spawn-tab", id }));
+
+			expect(spawnedEnv?.PI_SANDBOX, "no sandbox is named").toBeUndefined();
+			expect(result.message, "it says what truly runs").toContain(
+				"declared by nobody.",
+			);
+			expect(begunAs(id), "nothing is listed of it").toBeUndefined();
+		} finally {
+			delete process.env.MYCELIUM_WORKER_SOCKET;
+		}
 	});
 
 	it("claims the fence for an undeclared spawn the stage takes, which its token carries", async () => {
@@ -730,11 +824,18 @@ describe("the fence a quest's spawns declare", () => {
 		const { id, run } = await quest("Alpha");
 
 		const before = succeeded(
-			await run({ action: "spawn-tab", id, dryRun: true }),
+			await run({
+				action: "spawn-tab",
+				id,
+				dryRun: true,
+				fence: "none",
+				reason: "the test's own",
+			}),
 		);
-		expect(before.details, "before spawns join").toMatchObject({
+		expect(before.details, "before spawns join, said none").toMatchObject({
 			fence: { kind: "none", from: "default" },
 		});
+		expect(begunAs(id), "a dry run lists nothing").toBeUndefined();
 
 		joinSpawns("the test lets spawns join");
 		const after = succeeded(

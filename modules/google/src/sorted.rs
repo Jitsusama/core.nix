@@ -7,8 +7,9 @@
 //!
 //! It is read off what a sender's mail program says of the piece, never
 //! off a word a person wrote: a list's own header names the list, a
-//! program says its mail was made by itself or sent in bulk, and a
-//! sender that takes no reply says so in the name before its `@`. A
+//! program says its mail was made by itself or sent in bulk or says
+//! how to be sent no more of it, and a sender that takes no reply says
+//! so in the name before its `@`. A
 //! meeting's notes are told by who sent them, which only a machine
 //! knows of its own account, so that sort is given by what senses the
 //! mail from the addresses the machine names (sense/mail.rs), not here.
@@ -31,22 +32,22 @@ pub enum Sort {
     Summary,
 }
 
-/// What a program that takes no reply calls itself before its `@`, as
-/// the whole of that name or its start before a mark.
-const UNANSWERED: &[&str] = &[
-    "noreply",
-    "no-reply",
-    "no_reply",
-    "donotreply",
-    "do-not-reply",
-    "do_not_reply",
+/// What a sender that takes no reply says anywhere in its name before
+/// its `@`, once the marks between that name's words are taken out,
+/// so `comments-noreply` and `do_not_reply` both say it.
+const UNANSWERED: &[&str] = &["noreply", "donotreply", "mailerdaemon"];
+
+/// What a program calls itself as one whole word of that name.
+const PROGRAMS: &[&str] = &[
     "notification",
     "notifications",
-    "mailer-daemon",
     "postmaster",
     "bounce",
     "bounces",
 ];
+
+/// The marks between the words of a name before its `@`.
+const MARKS: [char; 4] = ['+', '.', '-', '_'];
 
 impl Sort {
     /// Each sort, in the order a unit's part lists them.
@@ -71,8 +72,9 @@ impl Sort {
 
     /// The sort of a piece whose header `name` reads as `header(name)`,
     /// empty where it has none: a list's where it names its list, a
-    /// program's where it says it was made by one or sent in bulk or
-    /// its sender takes no reply, and otherwise a writer's own.
+    /// program's where it says it was made by one, sent in bulk or
+    /// how to be sent no more of it, or its sender takes no reply,
+    /// and otherwise a writer's own.
     pub fn of<'a>(header: impl Fn(&str) -> &'a str) -> Self {
         if !header("List-Id").trim().is_empty() {
             return Self::List;
@@ -81,6 +83,7 @@ impl Sort {
         let rank = header("Precedence").trim().to_ascii_lowercase();
         if (!made.is_empty() && made != "no")
             || matches!(rank.as_str(), "bulk" | "junk" | "list")
+            || !header("List-Unsubscribe").trim().is_empty()
             || unanswered(&crate::mail::address(header("From")))
         {
             return Self::Notice;
@@ -90,17 +93,17 @@ impl Sort {
 }
 
 /// Whether `address` is one a program sends from and reads nothing at:
-/// its name before the `@` is one of [`UNANSWERED`], or opens with one
-/// before a `+`, `.`, `-` or `_`.
+/// its name before the `@` says one of [`UNANSWERED`] anywhere, its
+/// marks taken out, or holds one of [`PROGRAMS`] as a whole word
+/// between them.
 fn unanswered(address: &str) -> bool {
     let Some((name, _)) = address.rsplit_once('@') else {
         return false;
     };
     let name = name.to_ascii_lowercase();
-    UNANSWERED.iter().any(|word| {
-        name.strip_prefix(word)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['+', '.', '-', '_']))
-    })
+    let plain = name.replace(MARKS, "");
+    UNANSWERED.iter().any(|word| plain.contains(word))
+        || name.split(MARKS).any(|word| PROGRAMS.contains(&word))
 }
 
 #[cfg(test)]
@@ -155,12 +158,19 @@ mod tests {
         assert_eq!(sort(&[("Auto-Submitted", "auto-generated")]), Sort::Notice);
         assert_eq!(sort(&[("Precedence", " Bulk ")]), Sort::Notice);
         assert_eq!(sort(&[("Precedence", "list")]), Sort::Notice);
+        assert_eq!(
+            sort(&[("List-Unsubscribe", "<mailto:off@planted.example>")]),
+            Sort::Notice,
+            "one that says how to be sent no more"
+        );
         for from in [
             "noreply@example.com",
             "Planted <No-Reply@example.com>",
             "notifications+abc@example.com",
             "do-not-reply.planted@example.com",
             "MAILER-DAEMON@example.com",
+            "comments-noreply@example.com",
+            "planted-notification@example.com",
         ] {
             assert_eq!(sort(&[("From", from)]), Sort::Notice, "{from}");
         }

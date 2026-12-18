@@ -42,10 +42,10 @@ fn holds_as_one_that_lives(dir: &Path, ended: bool) {
     crate::stand_in::program(
         &dir.join("holder"),
         &format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > {given}\nid=\n\
+            "#!/bin/sh\n{given}id=\n\
              while [ $# -gt 1 ]; do [ \"$1\" = --id ] && id=$2; shift; done\n\
              printf '{record}' \"$id\" > {held}/$id.json\n: > {held}/$id.sock\n{ended}{HOLDS}",
-            given = dir.join("given").display(),
+            given = crate::stand_in::keeps(&dir.join("given")),
             held = held.display(),
         ),
     );

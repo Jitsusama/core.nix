@@ -4,7 +4,8 @@
 //! a monitor reads to say whether placement chose well, and what a replay
 //! places again under other weights to say whether they would choose
 //! better, so it keeps everything placing read rather than only the
-//! choice.
+//! choice: of work that needs a machine by name, what it read of the
+//! machines named, the only ones the work could go to ([`named`]).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -16,6 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::facts::Machine;
 use crate::placement::{Decision, Loads, Miss, Placement, Work};
+
+mod named;
 
 /// How many days back a day's file of a log kept by the day is kept,
 /// counted from the newest, for the logs that let go as this one's does
@@ -50,6 +53,10 @@ pub struct Record {
     /// them: of a run, no room says what a session started there
     /// would lack ([`crate::placement::as_a_run_meets`]), so
     /// deciding again over what is kept answers as the node did.
+    /// Read from the line of work that needs a machine by name, the
+    /// machines named alone, and so with the loads, with those
+    /// refused, and with the decision of one that started nothing
+    /// ([`named::alone`]).
     pub machines: Vec<Machine>,
     /// Every machine's load beyond what its room says.
     pub loads: Loads,
@@ -140,6 +147,8 @@ impl Log {
     }
 
     /// Keeps `record` as a line of `day`'s file, whatever it started,
+    /// whole or as work that names its machine is said
+    /// ([`named::alone`]),
     /// letting go of the days more than [`PLACEMENTS_KEPT_DAYS`] before
     /// it when that file is new and as this log keeps its first line:
     /// for work placed to run or to start,
@@ -155,7 +164,8 @@ impl Log {
         if first || !file.exists() {
             let_go_past(&self.folder, day, PLACEMENTS_KEPT_DAYS);
         }
-        let mut line = serde_json::to_vec(record)?;
+        let named = named::alone(record);
+        let mut line = serde_json::to_vec(named.as_ref().unwrap_or(record))?;
         line.push(b'\n');
         // One write of the whole line, appended, so two placements kept
         // at once never interleave.
@@ -199,6 +209,7 @@ fn let_go_past(folder: &Path, day: jiff::civil::Date, days: i64) {
 
 #[cfg(test)]
 mod tests {
+    mod named;
     use super::*;
     use crate::placement::{Judgement, Placement};
 
