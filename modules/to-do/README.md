@@ -429,8 +429,8 @@ start reads back is not written.
 The journal is told of each to-do of the folder's as it is listed and
 as it leaves, in the words a far one's lines open and close with
 ([`src/far/kept.rs`][kept]), so one reader counts both. One listed is
-`the to-do <id> of <quest>, said by the session <address> on this
-machine, is listed`. One that leaves is `the to-do <id> of <quest> left
+`the to-do <id> of <hypha>, said by the session <address> on this
+machine, is listed`. One that leaves is `the to-do <id> of <hypha> left
 the list: the session <address>, which said it, has it in this
 machine's folder of to-dos no longer`. Each is one line, at level 6.
 
@@ -553,7 +553,7 @@ that never heard it had only to say its to-do again. So while no
 session is known to have taken his done, a to-do said again asking the
 same of him stays done ([`src/acts/borne.rs`][borne]): the done is his
 word on the saying said now and is sent anew for it, and the journal
-is told one line of it, which opens `the done given on "<quest>:<id>"`
+is told one line of it, which opens `the done given on "<hypha>:<id>"`
 and says that it `stands though` a session says that to-do.
 
 - Not known taken: still owed, resting, or handed over with no word
