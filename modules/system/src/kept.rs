@@ -303,23 +303,33 @@ mod tests {
     fn an_unchanged_answer_is_read_again_at_its_newest_time() {
         let folder = folder("again");
         let kept = Kept::in_folder(folder.0.clone());
-        kept.used("net --json", Ok(json!({"devices": []})), 1_000, clock);
+        kept.used(
+            "net status --json",
+            Ok(json!({"devices": []})),
+            1_000,
+            clock,
+        );
         // A rewrite would go through this, and can't, so only a time moved
         // on the file as it is leaves the answer read at the newest time.
         let writing = folder
             .0
             .join(format!("net---json.{}.part", std::process::id()));
         fs::create_dir(&writing).expect("a stand-in for the file a rewrite would write");
-        kept.used("net --json", Ok(json!({"devices": []})), 1_500, clock);
+        kept.used(
+            "net status --json",
+            Ok(json!({"devices": []})),
+            1_500,
+            clock,
+        );
         let missed = kept.used(
-            "net --json",
-            Err("net --json ended with 1".to_owned()),
+            "net status --json",
+            Err("net status --json ended with 1".to_owned()),
             1_520,
             clock,
         );
         assert_eq!(
             missed.note.as_deref(),
-            Some("as read at t1500; just now net --json ended with 1"),
+            Some("as read at t1500; just now net status --json ended with 1"),
             "an answer read again as it was is said read at the newest time, not written again"
         );
     }
@@ -370,7 +380,12 @@ mod tests {
         fs::write(&blocked, "").expect("a file where the kept folder would go");
         let kept = Kept::in_folder(blocked);
         assert_eq!(
-            kept.used("net --json", Ok(json!({"devices": []})), 1_000, clock),
+            kept.used(
+                "net status --json",
+                Ok(json!({"devices": []})),
+                1_000,
+                clock
+            ),
             Used {
                 answer: Ok(json!({"devices": []})),
                 note: None
@@ -378,11 +393,12 @@ mod tests {
             "an answer that can't be kept is still used"
         );
         let kept = Kept::in_folder(folder.0.clone());
-        fs::write(folder.0.join("net---json.json"), "{\"devic").expect("a kept file cut short");
+        fs::write(folder.0.join("net-status---json.json"), "{\"devic")
+            .expect("a kept file cut short");
         assert_eq!(
-            kept.used("net --json", late("net --json"), 1_000, clock),
+            kept.used("net status --json", late("net status --json"), 1_000, clock),
             Used {
-                answer: late("net --json"),
+                answer: late("net status --json"),
                 note: None
             },
             "a kept file that won't read leaves the read missed"
@@ -394,9 +410,15 @@ mod tests {
         let folder = folder("half");
         // A folder in the kept file's place, holding something, can't be
         // renamed over, so the keep fails after writing its part.
-        fs::create_dir_all(folder.0.join("net---json.json/held")).expect("a folder in the way");
+        fs::create_dir_all(folder.0.join("net-status---json.json/held"))
+            .expect("a folder in the way");
         let kept = Kept::in_folder(folder.0.clone());
-        kept.used("net --json", Ok(json!({"devices": []})), 1_000, clock);
+        kept.used(
+            "net status --json",
+            Ok(json!({"devices": []})),
+            1_000,
+            clock,
+        );
         let left: Vec<_> = fs::read_dir(&folder.0)
             .expect("the kept folder")
             .filter_map(Result::ok)
@@ -413,13 +435,18 @@ mod tests {
     fn a_kept_answer_is_the_accounts_alone() {
         let folder = folder("own");
         let kept = Kept::in_folder(folder.0.join("kept"));
-        kept.used("net --json", Ok(json!({"devices": []})), 1_000, clock);
+        kept.used(
+            "net status --json",
+            Ok(json!({"devices": []})),
+            1_000,
+            clock,
+        );
         let mode = |path: PathBuf| {
             use std::os::unix::fs::PermissionsExt;
             fs::metadata(path).expect("kept").permissions().mode() & 0o777
         };
         assert_eq!(
-            mode(folder.0.join("kept/net---json.json")),
+            mode(folder.0.join("kept/net-status---json.json")),
             ITS_OWN,
             "the file is its own"
         );
@@ -459,7 +486,7 @@ mod tests {
         let mut system = system("kestrel");
         let cells = "as read at 11:54; just now mycelium health gave no answer in 20 s";
         let code = "as read at 11:55; just now repos --json gave no answer in 20 s";
-        let network = "as read at 11:56; just now net --json gave no answer in 20 s";
+        let network = "as read at 11:56; just now net status --json gave no answer in 20 s";
         let notes = Notes {
             health: Some(cells.to_owned()),
             net: Some(network.to_owned()),
@@ -529,7 +556,7 @@ mod tests {
 
     #[test]
     fn a_note_goes_ahead_of_how_many_more_there_were() {
-        let note = "as read at 11:54; just now net --json gave no answer in 20 s";
+        let note = "as read at 11:54; just now net status --json gave no answer in 20 s";
         let mut side = vec![
             "the hall point is weak".to_owned(),
             "and 2 more worth a look".to_owned(),
@@ -551,7 +578,7 @@ mod tests {
 
     #[test]
     fn a_note_follows_a_clause_as_a_clause_and_a_sentence_as_a_sentence() {
-        let note = "as read at 11:54; just now net --json gave no answer in 20 s";
+        let note = "as read at 11:54; just now net status --json gave no answer in 20 s";
         assert_eq!(
             told("21 devices", note),
             format!("21 devices, {note}"),
@@ -559,16 +586,16 @@ mod tests {
         );
         assert_eq!(
             told("The Hall point is weak. 12 devices.", note),
-            "The Hall point is weak. 12 devices. As read at 11:54; just now net --json gave \
+            "The Hall point is weak. 12 devices. As read at 11:54; just now net status --json gave \
              no answer in 20 s.",
             "sentences take the note as one of their own"
         );
         assert_eq!(
             told(
                 "12 devices.",
-                "as read at 11:54; just now net --json ended with 1: no route."
+                "as read at 11:54; just now net status --json ended with 1: no route."
             ),
-            "12 devices. As read at 11:54; just now net --json ended with 1: no route.",
+            "12 devices. As read at 11:54; just now net status --json ended with 1: no route.",
             "an owner's words that end a sentence are stopped once"
         );
     }
@@ -661,7 +688,7 @@ mod tests {
             Health::Good,
             "the network has something worth a look"
         );
-        let note = "as read at 11:56; just now net --json gave no answer in 20 s";
+        let note = "as read at 11:56; just now net status --json gave no answer in 20 s";
         mark(
             &mut system,
             &Notes {
