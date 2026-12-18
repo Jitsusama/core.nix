@@ -65,6 +65,7 @@ fn what_compiles_nothing_is_light() {
         "test -h",
         "fix --help",
         "watch --version",
+        "run --bin a --help",
     ] {
         assert_eq!(
             kind(&words(line)),
@@ -73,11 +74,21 @@ fn what_compiles_nothing_is_light() {
         );
     }
     assert_eq!(kind(&[]), Kind::Light, "cargo with no words wasn't light");
-    assert_eq!(
-        kind(&words("run --bin a -- --help")),
-        Kind::Compiles,
-        "help asked of the program a run builds was taken for cargo's own"
-    );
+    // Help asked of the program a run builds, and a version named to
+    // build, each compile.
+    for (line, compiles) in [
+        ("run --bin a -- --help", Kind::Compiles),
+        ("run serve --help", Kind::Compiles),
+        ("test a_case -h", Kind::Compiles),
+        ("install a --version 1.2.3", Kind::ChangesHere),
+        ("install --version 1.2.3 a", Kind::ChangesHere),
+    ] {
+        assert_eq!(
+            kind(&words(line)),
+            compiles,
+            "cargo {line} was taken for asking only what the subcommand is"
+        );
+    }
 }
 
 #[test]
@@ -300,6 +311,15 @@ fn a_tree_says_its_commit_its_origin_and_whether_its_remote_holds_it() {
         (read.commit, read.lacks),
         (None, Lacks::Changes),
         "a tree with a file new to git, which no copy elsewhere has, named a commit"
+    );
+    std::fs::remove_file(top.join("new")).expect("the new file goes");
+    let no_scratch = folder.path().join("a-file");
+    std::fs::write(&no_scratch, "").expect("a plain file where the scratch would be");
+    let read = tree(&top, &no_scratch);
+    assert_eq!(
+        (read.commit, read.lacks),
+        (None, Lacks::Reading),
+        "a tree whose files couldn't be read was taken for one with changes"
     );
     let apart = folder.path().join("apart");
     std::fs::create_dir_all(&apart).expect("a folder in no tree");

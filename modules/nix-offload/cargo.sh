@@ -42,7 +42,7 @@ fi
 # a machine not yet switched to it keeps its cargo working.
 if [ -n "${PI_CODING_AGENT:-}${PI_SESSION_ID:-}" ]; then
 	if [ -n "${WORK_RUNS_ELSEWHERE:-}" ]; then
-		why="WORK_RUNS_ELSEWHERE marks it as a run sent here"
+		why="it is marked as a run sent here"
 	elif command -v nix-offload >/dev/null 2>&1 &&
 		nix-offload cargo --cargo @true@ -- >/dev/null 2>&1; then
 		exec nix-offload cargo --cargo @cargo@ -- "$@"
@@ -50,15 +50,20 @@ if [ -n "${PI_CODING_AGENT:-}${PI_SESSION_ID:-}" ]; then
 		why="no nix-offload on the path knows cargo"
 	fi
 	# The machine's file is found as nix-offload finds it: under XDG's
-	# config folder where that is a whole path, else the home's, and by
-	# its name, not what it leads to (offload/src/away.rs).
-	config=${XDG_CONFIG_HOME:-}
-	case $config in
-	/*) ;;
-	*) config=${HOME:+$HOME/.config} ;;
+	# config folder where that is a whole path, else the home's where
+	# that is one, else nowhere, and by its name, not what it leads to
+	# (offload/src/away.rs). The line doesn't name the mark, which is
+	# no way round for a caller to learn here.
+	away=
+	case ${XDG_CONFIG_HOME:-} in
+	/*) away=$XDG_CONFIG_HOME/nix-offload/sends-away ;;
+	*)
+		case ${HOME:-} in
+		/*) away=$HOME/.config/nix-offload/sends-away ;;
+		esac
+		;;
 	esac
-	away=$config/nix-offload/sends-away
-	if [ -e "$away" ] || [ -L "$away" ]; then
+	if [ -n "$away" ] && { [ -e "$away" ] || [ -L "$away" ]; }; then
 		echo "nix-offload: cargo runs on this machine, which sends its builds away, since $why" >&2
 	fi
 fi

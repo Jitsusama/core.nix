@@ -99,7 +99,7 @@ ln -s "${gone}/nowhere" "${gone}/nix-offload/sends-away"
 said="nix-offload: cargo runs on this machine, which sends its builds away, since"
 
 aloud "a cargo marked as sent here compiled unsaid on a machine that sends its builds away" \
-  "${said} WORK_RUNS_ELSEWHERE marks it as a run sent here" \
+  "${said} it is marked as a run sent here" \
   env -i PATH="${knowing}" HOME="${away}" PI_SESSION_ID=x WORK_RUNS_ELSEWHERE=1 "${shim}" test
 
 aloud "a cargo without nix-offload compiled unsaid on a machine that sends its builds away" \
@@ -118,3 +118,11 @@ aloud "an agent's cargo sent through nix-offload was said to run here" "" \
 
 aloud "a cargo was said on a machine that never said it sends its builds away" "" \
   env -i PATH=/var/empty HOME="${gone}" PI_CODING_AGENT=1 WORK_RUNS_ELSEWHERE=1 "${shim}" test
+
+# A home that is no whole path is read by nix-offload as no home at all,
+# since it would be found from wherever the run stands, which is a tree.
+(
+  cd "$(dirname "${away}")"
+  aloud "a home that is no whole path was read for the machine's file" "" \
+    env -i PATH=/var/empty HOME="$(basename "${away}")" PI_CODING_AGENT=1 "${shim}" test
+)

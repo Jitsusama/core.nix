@@ -257,11 +257,12 @@ filled them was runs that told nobody anything new.
   A cargo typed so ends saying the processor seconds it took there, and
   leaves a line in `nix-offload/typed-here.jsonl` under the state folder
   (its subcommand, its session, what it took), so the machine's load can
-  be read against what was typed for it. What changes or watches the
-  files where it runs (`fix`, `install`, `insta`, `fuzz`, `watch`) is
-  refused, and a subcommand asked only its help or version runs. A dev
-  shell's cargo that is cargo itself for an agent there, marked
-  `WORK_RUNS_ELSEWHERE` or beside no nix-offload, says so.
+  be read against what was typed for it. Asked with no such word, what
+  changes or watches the files where it runs (`fix`, `install`,
+  `insta`, `fuzz`, `watch`) is refused, and a subcommand asked only its
+  help or version runs. A dev shell's cargo that is cargo itself for an
+  agent there, marked as a run sent there or beside no nix-offload,
+  says so.
   On 2026-12-18 an agent's clippy, a crate's 859 tests and its debug
   builds all ran on such a machine, its lender gone since 4 December,
   as 495 processor seconds in an hour.

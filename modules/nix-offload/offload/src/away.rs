@@ -64,8 +64,15 @@ pub fn sends_away(config: &Path) -> Option<Away> {
     // The name is asked for, not what it leads to: the home module lays
     // the file as a link into the store, and one whose end is gone, or
     // that can't be followed, is still the machine having said so. Only a
-    // name that isn't there says nothing.
-    if fs::symlink_metadata(&file).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+    // name that isn't there says nothing, as one under a path part that
+    // is no folder isn't, on a machine that never laid the file.
+    let absent = |error: io::Error| {
+        matches!(
+            error.kind(),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+        )
+    };
+    if fs::symlink_metadata(&file).is_err_and(absent) {
         return None;
     }
     // A file that is there and can't be read names nothing, and the
@@ -177,6 +184,15 @@ mod tests {
         fs::create_dir_all(file.parent().expect("its folder")).expect("its folder is made");
         std::os::unix::fs::symlink(config.path().join("gone"), &file).expect("a link");
         assert_eq!(sends_away(config.path()), Some(Away::default()));
+    }
+
+    #[test]
+    fn a_name_under_what_is_no_folder_says_nothing() {
+        // A machine that never laid the file, whose config path runs
+        // through a plain file, never said it sends its builds away.
+        let config = config(None);
+        fs::write(config.path().join("nix-offload"), "").expect("a plain file");
+        assert_eq!(sends_away(config.path()), None);
     }
 
     #[test]

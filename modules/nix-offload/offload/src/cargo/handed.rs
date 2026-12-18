@@ -24,7 +24,7 @@ use std::process::Command;
 
 use terminal_kit::Failure;
 
-use super::{for_a_lender, plain, subcommand};
+use super::{VALUED, for_a_lender, loose, plain, subcommand};
 use crate::archived::Files;
 use crate::away::Away;
 use crate::changed::NOT_TAKEN;
@@ -107,10 +107,21 @@ const CHANGES_HERE: [&str; 4] = ["fix", "fuzz", "insta", "install"];
 /// it runs: sent away it would see none of them and never end.
 const WATCHES: &str = "watch";
 
-/// Words that ask a subcommand only what it is, before any `--`. A
-/// session that asks a tool's version before using it read a refusal as
-/// the tool being missing.
+/// Words that ask a subcommand only what it is. A session that asks a
+/// tool's version before using it read a refusal as the tool being
+/// missing.
 const ASKS_ONLY: [&str; 4] = ["--help", "-h", "--version", "-V"];
+
+/// Whether the words past a subcommand, `after`, ask it only what it is:
+/// the last of its own, before any `--`, is its help or its version, and
+/// none before it is more than an option. So `run serve --help`, which
+/// builds the program to hand it the word, and `install a --version 1`,
+/// which names the version to build, still compile.
+fn asks_only(after: &[String]) -> bool {
+    let own = after.split(|word| word == "--").next().unwrap_or_default();
+    own.split_last()
+        .is_some_and(|(last, before)| ASKS_ONLY.contains(&last.as_str()) && !loose(before, &VALUED))
+}
 
 /// What cargo given some words does, by the words alone.
 #[derive(Debug, PartialEq, Eq)]
@@ -129,11 +140,10 @@ pub enum Kind {
 
 /// What cargo given `words` does.
 pub fn kind(words: &[String]) -> Kind {
-    let Some((_, subcommand)) = subcommand(words) else {
+    let Some((at, subcommand)) = subcommand(words) else {
         return Kind::Light;
     };
-    let own = words.split(|word| word == "--").next().unwrap_or_default();
-    if own.iter().any(|word| ASKS_ONLY.contains(&word.as_str())) {
+    if asks_only(&words[at + 1..]) {
         Kind::Light
     } else if CHANGES_HERE.contains(&subcommand) || words.iter().any(|word| word == "--fix") {
         Kind::ChangesHere
@@ -273,7 +283,12 @@ fn tree(folder: &Path, scratch: &Path) -> Tree {
             match clean {
                 Ok(true) => (Some(head), Lacks::default()),
                 Ok(false) => (None, Lacks::Changes),
-                Err(_) => (None, Lacks::Reading),
+                Err(why) => {
+                    // Said here, since the refusal has only the words of
+                    // its kind and whoever reads it needs the cause.
+                    eprintln!("nix-offload: whether the tree has changes couldn't be read: {why}");
+                    (None, Lacks::Reading)
+                }
             }
         }
     };
