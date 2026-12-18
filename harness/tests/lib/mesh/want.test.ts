@@ -142,6 +142,18 @@ describe("a want", () => {
 		expect(read(""), "empty").toBeUndefined();
 	});
 
+	// A call made again after its session was cut asks the same act anew.
+	it("reads when an approval's act first stood, as a question's", () => {
+		const want = wantFrom({
+			kind: "approval",
+			since: "2026-10-22T08:00:00Z",
+			said: "Send message to #ops",
+			firstSince: "2026-10-22T06:37:00Z",
+		});
+
+		expect(want?.firstSince).toBe("2026-10-22T06:37:00.000Z");
+	});
+
 	// A reader says on the row that it changed, by this and nothing else.
 	it("reads when what of theirs a changed question came after, only on a question and only as a time", () => {
 		const since = "2026-12-17T21:23:28Z";
