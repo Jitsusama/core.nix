@@ -6,19 +6,57 @@
 # heard is noted there too, with when, in milliseconds since the epoch.
 # Asked to --start a session on a quest (5KBYD7's start hosted, harness
 # #1434), the quest says how it goes instead, and the start is noted with
-# its folder.
+# its folder. A quest named QEST-HELD-... is one a session holds already,
+# which the decider says whatever else it is asked, as the real one does
+# (harness/scripts/spawn-decide.ts): on `held <address> <machine>
+# <session> <live|parked>`, a dash for what it can't say. Asked only who
+# holds a quest (--holder), it says that line or nothing, and of QEST-OLD
+# fails, as a decider older than the ask does, and of QEST-MUTE says
+# nothing until it's ended; each such ask is noted too.
 set -euo pipefail
 : "${DECIDED:?the check names the file each decision is noted in}"
 
-id="" model="" start=""
+id="" model="" start="" holder=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--session-id) id="$2" && shift 2 ;;
 	--model) model="$2" && shift 2 ;;
 	--start) start=1 && shift ;;
+	--holder) holder=1 && shift ;;
 	*) shift ;;
 	esac
 done
+
+# The line naming the session that holds a quest, and whether one does.
+held() {
+	case "$1" in
+	QEST-HELD-LIVE) echo "held LIVEAA skiff s-live live" ;;
+	QEST-HELD-AWAY) echo "held AWAYBB elsewhere s-away live" ;;
+	QEST-HELD-NAP) echo "held NAPPCC skiff s-nap parked" ;;
+	# One with a record and no presence, named by its session alone.
+	QEST-HELD-BARE) echo "held - - s-live live" ;;
+	# Two the shell lists no row of, the second on no machine it can say.
+	QEST-HELD-GONE) echo "held GONEEE lighthouse s-gone live" ;;
+	QEST-HELD-ADRIFT) echo "held GONEFF - s-adrift parked" ;;
+	*) return 1 ;;
+	esac
+}
+
+if [ -n "$holder" ]; then
+	quest=${QUEST_WORKFLOW_AUTOLOAD_ID:-}
+	echo "asked who holds $quest" >>"$DECIDED"
+	case "$quest" in
+	QEST-OLD) exit 1 ;;
+	QEST-MUTE)
+		sleep infinity &
+		mute=$!
+		trap 'kill "$mute"; exit 143' TERM
+		wait "$mute"
+		;;
+	esac
+	held "$quest" || exit 3
+	exit 0
+fi
 
 # Each hosted start says it's opening first, as the real one does, so the
 # shell waits on its answer however long it takes rather than racing
@@ -26,6 +64,9 @@ done
 if [ -n "$start" ]; then
 	quest=${QUEST_WORKFLOW_AUTOLOAD_ID:-}
 	echo "started $quest in $PWD" >>"$DECIDED"
+	if held "$quest"; then
+		exit 0
+	fi
 	case "$quest" in
 	QEST-HOSTED)
 		echo "opening harbour-attended"
