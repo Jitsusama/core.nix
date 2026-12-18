@@ -265,6 +265,12 @@ impl Acts {
         })
     }
 
+    /// Keeps his clears on far to-dos in the file at `path` from now
+    /// on. Nothing yet: the cases of it are written first.
+    pub fn clearing(&self, path: PathBuf) {
+        drop(path);
+    }
+
     /// Has the session of a far to-do whose row the launcher says it
     /// drew told so by `lays` from now on; the first given stays.
     pub fn laying(&self, lays: Arc<Lays>) {

@@ -3,6 +3,9 @@
 //! was given drops his put-off from his file and the to-do waits on him
 //! again, one with none to take back is refused with nothing changed,
 //! and the journal is told one line of each taking and of each refusal.
+//! And his clear, the same way: a to-do's record gives the ask that
+//! clears it, cleared it is told in a state of its own and gives the
+//! ask that takes the clear back, and the journal is told of each.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -33,8 +36,8 @@ fn served(dir: PathBuf) -> Daemon {
     Daemon::served(begun(&mut command), socket, dir)
 }
 
-/// What the journal was told of a not-now taken back or not, a line
-/// each, without the mark of how much it matters.
+/// What the journal was told of his word on a to-do, kept, taken back
+/// or neither, a line each, without the mark of how much it matters.
 fn journal(dir: &Path) -> Vec<String> {
     let said = fs::read_to_string(dir.join("journal")).unwrap();
     said.lines()
@@ -59,8 +62,12 @@ fn answered(
     client.ask_hearing(&ask, |said| take(held, said))
 }
 
-#[test]
-fn his_not_now_is_taken_back_as_its_record_asks_and_the_journal_is_told_each() {
+/// The key of the one to-do these cases are over.
+const KEY: &str = "to-do:QEST-10:later";
+
+/// A daemon over one to-do that waits on him now, a client watching
+/// its to-dos, and what that watch holds once it is told that one.
+fn one_waiting() -> (Daemon, Client, BTreeMap<String, Value>) {
     let dir = tempfile::tempdir().unwrap().keep();
     fs::create_dir_all(dir.join("waiting")).unwrap();
     let later = json!({"id": "later", "title": "Later", "ready": true,
@@ -72,12 +79,108 @@ fn his_not_now_is_taken_back_as_its_record_asks_and_the_journal_is_told_each() {
     let daemon = served(dir);
     let mut client = daemon.client();
     let mut held = BTreeMap::new();
-    let key = "to-do:QEST-10:later";
     take(
         &mut held,
         &client.ask(&json!({"id": 1, "ask": "watch", "kind": "to-do"})),
     );
-    told(&mut client, &mut held, |held| held.contains_key(key));
+    told(&mut client, &mut held, |held| held.contains_key(KEY));
+    (daemon, client, held)
+}
+
+/// His word as the file under `daemon` holds it.
+fn settled(daemon: &Daemon) -> Value {
+    let text = fs::read_to_string(daemon.folder().join("settled.json")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+#[test]
+fn his_clear_is_kept_and_taken_back_as_its_record_asks_and_the_journal_is_told_each() {
+    let (daemon, mut client, mut held) = one_waiting();
+    let clear = held[KEY]["clear"]["ask"].clone();
+    assert_eq!(
+        (&held[KEY]["state"], &clear),
+        (
+            &json!("now"),
+            &json!({"ask": "act", "act": "clear", "item": "QEST-10:later"})
+        ),
+        "one that waits on him gives the ask that clears it"
+    );
+    assert_eq!(
+        answered(&mut client, &mut held, 2, &clear),
+        json!({"id": 2, "done": true}),
+        "asked as the record gives it"
+    );
+    told(&mut client, &mut held, |held| {
+        held[KEY]["state"] == "cleared"
+    });
+    let back = held[KEY]["back"]["ask"].clone();
+    assert_eq!(
+        (
+            &held[KEY]["joel"]["said"],
+            &held[KEY]["ready"],
+            &held[KEY]["clear"],
+            &back,
+            &held["waiting:summary"]["to_dos"]
+        ),
+        (
+            &json!("cleared"),
+            &json!(false),
+            &Value::Null,
+            &json!({"ask": "act", "act": "clearBack", "item": "QEST-10:later"}),
+            &json!({"now": 0, "later": 0, "done": 0, "cleared": 1})
+        ),
+        "cleared, it waits on him no longer and is no done, gives the ask that takes \
+         his clear back and none to clear it, and is counted apart"
+    );
+    let kept = settled(&daemon);
+    assert_eq!(
+        (
+            kept["cleared"]["QEST-10:later"]["at"].is_u64(),
+            &kept["done"]
+        ),
+        (true, &json!({})),
+        "his file holds it as a word of its own, and as no done"
+    );
+    assert_eq!(
+        answered(&mut client, &mut held, 3, &back),
+        json!({"id": 3, "done": true}),
+        "asked as the record gives it"
+    );
+    told(&mut client, &mut held, |held| held[KEY]["state"] == "now");
+    assert_eq!(
+        (
+            &held[KEY]["joel"],
+            &held[KEY]["back"],
+            &settled(&daemon)["cleared"]
+        ),
+        (&Value::Null, &Value::Null, &json!({})),
+        "it waits on him as one he never answered, and his file holds no clear"
+    );
+    let none = json!({"ask": "act", "act": "clear", "item": "Q:none"});
+    let again = answered(&mut client, &mut held, 4, &back);
+    let gone = answered(&mut client, &mut held, 5, &none);
+    assert_eq!(
+        [&again["error"]["code"], &gone["error"]["code"]],
+        [&json!("no-clear"), &json!("unknown-item")],
+        "with none to take back, and a clear on no to-do held, each is refused"
+    );
+    assert_eq!(
+        journal(daemon.folder()),
+        [
+            r#"todo: he cleared "QEST-10:later", not done"#,
+            r#"todo: he took back his clear on "QEST-10:later""#,
+            r#"todo: his clear on "QEST-10:later" was not taken back: none of his stands on it"#,
+            r#"todo: his clear on "Q:none" was not kept: no such to-do is told now"#,
+        ],
+        "the journal is told one line of the clear, of its taking back and of each \
+         refusal, with why"
+    );
+}
+
+#[test]
+fn his_not_now_is_taken_back_as_its_record_asks_and_the_journal_is_told_each() {
+    let (daemon, mut client, mut held) = one_waiting();
+    let key = KEY;
     assert_eq!(
         (&held[key]["state"], &held[key]["back"]),
         (&json!("now"), &Value::Null),
@@ -102,9 +205,7 @@ fn his_not_now_is_taken_back_as_its_record_asks_and_the_journal_is_told_each() {
         "asked as the record gives it"
     );
     told(&mut client, &mut held, |held| held[key]["state"] == "now");
-    let settled: Value =
-        serde_json::from_str(&fs::read_to_string(daemon.folder().join("settled.json")).unwrap())
-            .unwrap();
+    let settled = settled(&daemon);
     assert_eq!(
         (&held[key]["joel"], &held[key]["back"], &settled["notNow"]),
         (&Value::Null, &Value::Null, &json!({})),

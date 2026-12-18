@@ -12,6 +12,7 @@ use crate::stream::{records, settled};
 use crate::todo::{ToDo, in_file};
 
 mod back;
+mod clear;
 mod drawn;
 mod owed;
 mod passed;
@@ -123,6 +124,18 @@ fn asked(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -
     answered(acts, &ask)
 }
 
+/// Why `acts` refuses the act `act` on `item`, named as [`asked`]
+/// names it, in the refusal's own words; empty where it is taken.
+fn why(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -> String {
+    let mut ask = json!({"ask": "act", "act": act, "item": item});
+    if let Some((of, said)) = named {
+        (ask["of"], ask["said"]) = (json!(of), json!(said));
+    }
+    let answer = acts.own()(&ask).unwrap_or_default();
+    let words = answer["error"]["message"].as_str();
+    words.unwrap_or_default().to_owned()
+}
+
 /// What `settled` has the to-do `key` of `todos` told of Joel's word.
 fn joels(todos: &[ToDo], settled: &Settled, key: &str) -> Value {
     let records = records(todos, &BTreeMap::new(), &[], settled, None);
@@ -134,6 +147,37 @@ fn joels(todos: &[ToDo], settled: &Settled, key: &str) -> Value {
 /// `afar` says who says each to-do a session elsewhere says.
 fn far(acts: &Acts, file: &Settled, afar: &Afar) -> Value {
     joels(&both(), &acts.word(file, afar), "to-do:Q:far")
+}
+
+/// What `path` holds, read as it is written.
+fn kept(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// His word in the file at `path`, as the to-dos are told it.
+fn filed(path: &Path) -> Settled {
+    settled(&fs::read_to_string(path).unwrap()).expect("Joel's word reads")
+}
+
+/// The three to-dos' records as `acts` tells them, with his word in
+/// `file`, by key.
+fn told_with(acts: &Acts, file: &Settled) -> BTreeMap<String, Value> {
+    let afar = afar();
+    let mut told = records(
+        &both(),
+        &BTreeMap::new(),
+        &[],
+        &acts.word(file, &afar),
+        None,
+    );
+    acts.tell(&mut told, &afar);
+    let keyed = |record: Value| {
+        (
+            record["key"].as_str().unwrap_or_default().to_owned(),
+            record,
+        )
+    };
+    told.into_iter().map(keyed).collect()
 }
 
 #[test]
