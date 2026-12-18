@@ -610,8 +610,15 @@ mod tests {
             between[1].contains("is held locked"),
             "then the lock's, with nothing read between: {between:?}"
         );
-        let neither = ended("", "4.99", 0, &|| {});
-        assert_eq!(neither, Vec::<String>::new(), "nothing said of no rest");
+        fs::write(&listing, "").unwrap();
+        waits("4.99");
+        let said = RefCell::new(Vec::new());
+        {
+            let says = saying(&said);
+            let both = BothRests::through(&named, &listing, &says);
+            assert!(!both.stops(&|| false), "with neither it reads on");
+        }
+        assert_eq!(said.into_inner(), Vec::<String>::new(), "saying nothing");
     }
 }
 
