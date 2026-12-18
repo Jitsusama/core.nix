@@ -24,6 +24,7 @@ import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
 import {
 	type OneWordPassed,
+	onlyByTwoWords,
 	pastOneWord,
 } from "../../../lib/mesh/need-one-word.ts";
 import { passingBy } from "../../../lib/mesh/need-passes-by.ts";
@@ -100,25 +101,37 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					need: async (asked, live, stopped, rest) => {
-						// Past the cells at rest, then past a cell one word many
-						// cells work on found, which the answer names to its asker.
+					need: async (asked, live, stopped, rest, alone) => {
+						// Past the cells at rest, then, once a cell one word alone
+						// found turned it away, past every cell on one word of it,
+						// then past a cell one word many cells work on found,
+						// which the answer names to its asker.
 						let oneWord: OneWordPassed | undefined;
+						let lone: readonly string[] | undefined;
 						const found = await needAt(nodeSocket(m.env), asked, {
 							live,
 							stopped,
 							over: (reach, ties) => {
-								const past = pastOneWord(
-									asked,
-									passingBy(asked, reach, ties, rest),
-								);
+								const rested = passingBy(asked, reach, ties, rest);
+								const byTwo =
+									alone === undefined
+										? undefined
+										: onlyByTwoWords(asked, rested);
+								lone = byTwo?.alone;
+								const past = pastOneWord(asked, byTwo?.reach ?? rested);
 								oneWord = past.passed;
 								return past.reach;
 							},
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
 						});
-						return found && oneWord ? { ...found, oneWord } : found;
+						return (
+							found && {
+								...found,
+								...(oneWord ? { oneWord } : {}),
+								...(lone ? { lone } : {}),
+							}
+						);
 					},
 					needKept: (record) => keepNeedOnce(m.paths.mesh, record),
 					// A worker's node knows which cell asks, and a node's own is told
