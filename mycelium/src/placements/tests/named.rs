@@ -72,7 +72,7 @@ fn read_back(record: &Record) -> (Record, usize) {
     let day = jiff::civil::date(2026, 10, 29);
     log.keep_each(record, day).expect("kept");
     let said = fs::read_to_string(kept.join("2026-10-29.jsonl")).expect("the day's file");
-    let mut read = crate::placements::read(&kept, day).expect("the log reads");
+    let (mut read, _) = crate::placements::read(&kept, day).expect("the log reads");
     assert_eq!(read.len(), 1, "the one placement kept reads back");
     (read.remove(0), said.len())
 }

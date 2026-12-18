@@ -172,7 +172,7 @@ fn a_start_kept_naming_its_machine_regrets_no_machine_that_could_not_take_it() {
     Log::at(folder.path().to_owned())
         .keep_each(&made, day)
         .expect("kept");
-    let kept = crate::placements::read(folder.path(), day).expect("the log reads");
+    let (kept, _) = crate::placements::read(folder.path(), day).expect("the log reads");
     let as_made = judge(std::slice::from_ref(&made), &a_minute_on());
     assert_eq!(
         (as_made.judged, as_made.regrets.len()),

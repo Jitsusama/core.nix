@@ -5,13 +5,16 @@
 //! places again under other weights to say whether they would choose
 //! better, so it keeps everything placing read rather than only the
 //! choice: of work that needs a machine by name, what it read of the
-//! machines named, the only ones the work could go to ([`named`]).
+//! machines named, the only ones the work could go to ([`named`]). A
+//! machine's facts are a line of their own, said once a day and again
+//! as they move, and a placement's line names them ([`once`]), so
+//! [`read`] is what reads a day's file as the placements it keeps.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +22,8 @@ use crate::facts::Machine;
 use crate::placement::{Decision, Loads, Miss, Placement, Work};
 
 mod named;
+mod once;
+pub use once::Lacking;
 
 /// How many days back a day's file of a log kept by the day is kept,
 /// counted from the newest, for the logs that let go as this one's does
@@ -26,17 +31,15 @@ mod named;
 pub const KEPT_DAYS: i64 = 14;
 
 /// How many days back a day's file of placements is kept, counted from
-/// the newest: three days is enough to tune weights on, and each line
-/// carries every machine's facts, so the log is bounded on a disk that
-/// may already be filling. With every ask kept, one day's file was
-/// 6.3 GiB on 4 December.
+/// the newest: three days is enough to tune weights on, and the log is
+/// bounded on a disk that may already be filling.
 pub const PLACEMENTS_KEPT_DAYS: i64 = 3;
 
 /// How long after an ask that started nothing was kept the next one is,
 /// in milliseconds: a minute. Every look at where work would go is such
-/// an ask, thousands an hour on a busy node, each a line with every
-/// machine's facts; one a minute still shows a monitor how asks were
-/// judged through the day. A start is always kept.
+/// an ask, thousands an hour on a busy node, each a line that says
+/// something of every machine; one a minute still shows a monitor how
+/// asks were judged through the day. A start is always kept.
 const ASK_KEPT_EVERY: i64 = 60_000;
 
 /// One placement, as the node made it.
@@ -56,7 +59,8 @@ pub struct Record {
     /// Read from the line of work that needs a machine by name, the
     /// machines named alone, and so with the loads, with those
     /// refused, and with the decision of one that started nothing
-    /// ([`named::alone`]).
+    /// ([`named::alone`]). A line says each by the facts its day
+    /// says of it and what moved since ([`once::Moved`]).
     pub machines: Vec<Machine>,
     /// Every machine's load beyond what its room says.
     pub loads: Loads,
@@ -88,6 +92,10 @@ pub struct Log {
     /// clone: it does as it keeps its first line, since a node started
     /// on a filling disk can't wait for the next day's file.
     let_go: Arc<AtomicBool>,
+    /// The facts this log has said today, which each line it keeps
+    /// says what moved against, shared by every clone and held while
+    /// a line is written, so no line names facts that come after it.
+    said: Arc<Mutex<once::Said>>,
 }
 
 impl Log {
@@ -99,6 +107,7 @@ impl Log {
             asked: Arc::new(AtomicI64::new(i64::MIN)),
             nowhere: Arc::new(AtomicI64::new(i64::MIN)),
             let_go: Arc::new(AtomicBool::new(false)),
+            said: Arc::default(),
         }
     }
 
@@ -148,7 +157,8 @@ impl Log {
 
     /// Keeps `record` as a line of `day`'s file, whatever it started,
     /// whole or as work that names its machine is said
-    /// ([`named::alone`]),
+    /// ([`named::alone`]), behind the facts of each machine it says
+    /// anew ([`once::Said::tell`]),
     /// letting go of the days more than [`PLACEMENTS_KEPT_DAYS`] before
     /// it when that file is new and as this log keeps its first line:
     /// for work placed to run or to start,
@@ -165,36 +175,46 @@ impl Log {
             let_go_past(&self.folder, day, PLACEMENTS_KEPT_DAYS);
         }
         let named = named::alone(record);
-        let mut line = serde_json::to_vec(named.as_ref().unwrap_or(record))?;
-        line.push(b'\n');
-        // One write of the whole line, appended, so two placements kept
-        // at once never interleave.
-        OpenOptions::new()
+        let record = named.as_ref().unwrap_or(record);
+        let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
+        let (moved, mut lines) = said.tell(&record.machines, day)?;
+        serde_json::to_writer(&mut lines, &once::Keeping::of(record, &moved))?;
+        lines.push(b'\n');
+        // One write, appended, of the facts said anew and the line that
+        // names them, so two placements kept at once never interleave.
+        let written = OpenOptions::new()
             .create(true)
             .append(true)
-            .open(file)?
-            .write_all(&line)
+            .open(file)
+            .and_then(|mut file| file.write_all(&lines));
+        if written.is_err() {
+            // Facts that may not be in the file are said again.
+            said.forget();
+        }
+        written
     }
 }
 
 /// Every placement the log in `folder` keeps in the days from `since`
-/// on, in day order, each as its node made it. A folder not yet made
-/// holds none, and a line that doesn't read is passed over, as one cut
-/// short by a crash would be.
+/// on, in day order, each as its node made it: a line's machines read
+/// from the facts its day says of them; and beside them each day's
+/// file that holds lines naming facts it doesn't say, for whoever
+/// reads to say, since such a line is passed over. A folder not yet
+/// made holds none, and a line that doesn't read is passed over, as
+/// one cut short by a crash would be.
 ///
 /// # Errors
 ///
 /// When the folder or a day's file can't be read.
-pub fn read(folder: &Path, since: jiff::civil::Date) -> io::Result<Vec<Record>> {
+pub fn read(folder: &Path, since: jiff::civil::Date) -> io::Result<(Vec<Record>, Vec<Lacking>)> {
     let mut records = Vec::new();
+    let mut lacking = Vec::new();
     for path in days_since(folder, since)? {
-        let text = fs::read_to_string(path)?;
-        records.extend(
-            text.lines()
-                .filter_map(|line| serde_json::from_str(line).ok()),
-        );
+        let (kept, lacks) = once::day(&path, &fs::read_to_string(&path)?);
+        records.extend(kept);
+        lacking.extend(lacks);
     }
-    Ok(records)
+    Ok((records, lacking))
 }
 
 /// The `<date>.jsonl` files in `folder` named for `since` or a later

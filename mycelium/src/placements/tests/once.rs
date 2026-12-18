@@ -48,10 +48,11 @@ fn hash_said(line: &str) -> String {
 }
 
 /// The placements `folder` keeps from [`DAY`] on, and what reading
-/// says of each file whose lines it passed over: no line is passed
-/// over here, each being read as a placement whole.
+/// says of each file whose lines it passed over, a line a file.
 fn read_saying(folder: &Path) -> (Vec<Record>, Vec<String>) {
-    (read(folder, DAY).expect("the log reads"), Vec::new())
+    let (records, lacking) = read(folder, DAY).expect("the log reads");
+    let said = lacking.iter().map(ToString::to_string).collect();
+    (records, said)
 }
 
 /// The placements `folder` keeps, where reading passed no line over.

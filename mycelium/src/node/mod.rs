@@ -52048,7 +52048,7 @@ esac
         };
         let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
         assert_eq!(days.len(), 1, "one day's file: {days:?}");
-        let records = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
+        let (records, _) = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("one placement kept: {records:?}");
         };
@@ -52176,7 +52176,8 @@ esac
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
         );
-        let mut records = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
+        let (mut records, _) =
+            placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         // A day's file each, so asks crossing midnight are put back in order.
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
@@ -54747,7 +54748,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         let days = placements::days_since(&kept, jiff::civil::Date::MIN).expect("the log's days");
         assert_eq!(days.len(), 1, "one day's file: {days:?}");
-        let records = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
+        let (records, _) = placements::read(&kept, jiff::civil::Date::MIN).expect("the log reads");
         let [record] = records.as_slice() else {
             panic!("the run's placement kept, once: {records:?}");
         };
@@ -64019,7 +64020,7 @@ esac
 
     /// How many placements the log kept in `kept` placed on `name`.
     fn logged_on(kept: &Path, name: &str) -> usize {
-        let records = placements::read(kept, jiff::civil::Date::MIN).expect("the log reads");
+        let (records, _) = placements::read(kept, jiff::civil::Date::MIN).expect("the log reads");
         let on = |record: &&placements::Record| {
             matches!(&record.decision.placement,
                 Placement::Placed { machine, .. } if machine == name)

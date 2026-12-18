@@ -93,7 +93,7 @@ fn told_times(words: &str) -> usize {
 /// The starts the placements' log in `folder` keeps, none where it
 /// has kept no day.
 fn starts_kept(folder: &Path) -> Vec<placements::Record> {
-    let mut kept = placements::read(folder, jiff::civil::Date::MIN).expect("the log reads");
+    let (mut kept, _) = placements::read(folder, jiff::civil::Date::MIN).expect("the log reads");
     kept.retain(|record| record.start);
     kept
 }
