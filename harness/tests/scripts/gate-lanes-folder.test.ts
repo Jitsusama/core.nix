@@ -16,13 +16,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 // Imported only to be named, so `--changed` runs this file when a script
-// it runs changes alone; it runs copies of them, made below.
+// it runs changes alone; it runs copies of them, made below, but the
+// last: the check a gate runs is the commit's own, which each case
+// commits a stand-in for.
 import "../../scripts/gate-lanes.sh";
 import "../../scripts/gate-objects.sh";
 import "../../scripts/host-gate.sh";
 import "../../scripts/lent-check-gate.sh";
-// The check a gate runs on a cloud machine is the commit's own, which
-// each case commits a stand-in for.
 import "../../scripts/lent-check-run.sh";
 import { folderPackage } from "./support/folder-package.ts";
 import { folderRead } from "./support/gate-folder.ts";

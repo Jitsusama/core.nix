@@ -12,14 +12,8 @@
  */
 
 import { spawn } from "node:child_process";
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { git } from "../support/git-fixture.ts";
@@ -41,6 +35,8 @@ import {
 } from "./support/lane-rooms.ts";
 import {
 	change,
+	commit,
+	gateEnv,
 	gateHome,
 	kept,
 	type Machine,
@@ -70,22 +66,8 @@ const READS_COUNT = "const UNIT_WORKERS = process.env.PI_UNIT_WORKERS;\n";
  * its own. Each file holds its own name, but the check and a config
  * among them, which reads the count.
  */
-async function laned(on: Machine, ...files: string[]): Promise<string> {
-	await git(on.checkout, "checkout", "-q", "-B", "work", "origin/main");
-	const check = "scripts/lent-check-run.sh";
-	const texts: Record<string, string> = {
-		[check]: LANED_CHECK,
-		[CONFIG]: READS_COUNT,
-	};
-	const all = [...files, check];
-	for (const file of all) {
-		const path = join(on.checkout, file);
-		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, texts[file] ?? file);
-	}
-	await git(on.checkout, "add", ...all);
-	await git(on.checkout, "commit", "-q", "-m", `change ${files.join(" ")}`);
-	return git(on.checkout, "rev-parse", "HEAD");
+function laned(on: Machine, ...files: string[]): Promise<string> {
+	return commit(on, files, LANED_CHECK, { [CONFIG]: READS_COUNT });
 }
 
 /** The lanes that ran on `on`, in the order of their names. */
@@ -541,16 +523,7 @@ describe("lent-check-gate.sh on a cloud room with the cores for its lanes", () =
 				cwd: on.checkout,
 				detached: true,
 				stdio: "ignore",
-				env: {
-					PATH: `${on.bin}:${process.env.PATH ?? ""}`,
-					HOME: on.state,
-					XDG_STATE_HOME: on.state,
-					PI_HOST_RUNTIME: on.runtime,
-					HOST_GATE_PUBLISHED: join(on.state, "published-none"),
-					FAKE_HOST: ROOM,
-					FAKE_RUNS: on.runs,
-					FAKE_CORES: "16",
-				},
+				env: gateEnv(on, ROOM, { FAKE_CORES: "16" }),
 			});
 			const ended = new Promise<void>((settle) =>
 				gate.on("exit", () => settle()),

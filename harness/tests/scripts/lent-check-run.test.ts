@@ -147,6 +147,20 @@ async function judged(
 	};
 }
 
+/**
+ * The runs of a check that fails what fails alone at the head twice
+ * and not at the base, in their order.
+ */
+const ALONE_TWICE = [
+	"head",
+	"head-again",
+	"base",
+	"head-alone",
+	"base-alone",
+	"head-alone-again",
+	"base-alone",
+];
+
 describe("lent-check-run.sh", () => {
 	it("passes where nothing fails, running the changed tests and the package rules once", async () => {
 		const answered = await judged({});
@@ -184,15 +198,7 @@ describe("lent-check-run.sh", () => {
 		});
 
 		expect(answered.code, answered.said).toBe(1);
-		expect(answered.ran).toEqual([
-			"head",
-			"head-again",
-			"base",
-			"head-alone",
-			"base-alone",
-			"head-alone-again",
-			"base-alone",
-		]);
+		expect(answered.ran).toEqual(ALONE_TWICE);
 		expect(answered.said).toContain("tests/a.test.ts > a case");
 		expect(answered.said).toContain("those fail here alone, twice");
 	});
@@ -475,15 +481,7 @@ describe("lent-check-run.sh", () => {
 			);
 
 			expect(answered.code, answered.said).toBe(1);
-			expect(answered.ran).toEqual([
-				"head",
-				"head-again",
-				"base",
-				"head-alone",
-				"base-alone",
-				"head-alone-again",
-				"base-alone",
-			]);
+			expect(answered.ran).toEqual(ALONE_TWICE);
 			expect(answered.asked("head-again")).toMatch(/^--project unit /);
 			expect(answered.said).toContain("those fail here alone, twice");
 		});
