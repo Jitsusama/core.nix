@@ -32,6 +32,7 @@ use crate::inputs::Inputs;
 use crate::joels::JoelCan;
 use crate::kept_places::KeptPlaces;
 use crate::landed;
+use crate::pained;
 use crate::seen::Seen;
 use crate::session::{self, Session};
 use crate::shut;
@@ -670,9 +671,10 @@ impl Inputs {
         };
         self.kept_wants.near(&near_listed(&self.sessions));
         self.kept_wants.begun(&saying, ms);
-        for line in self.kept_wants.heard(&made, stands, ms) {
-            eprintln!("{line}");
-        }
+        // A line of a row that left unanswered is a pain, said as
+        // one entry the machine's count hears (pained.rs).
+        let lines = self.kept_wants.heard(&made, stands, ms);
+        pained::say(lines, &self.kept_wants.pained());
         // What is kept under an address left out for reach is kept
         // for reach, so a yes to its gate meets the raising the
         // person answered and no other (wants/kept/unreached.rs).
@@ -2847,6 +2849,61 @@ pub(crate) mod tests {
             skiff_want(&same, NOON + 1_000),
             None,
             "an ask its own session says no more, heard, stood on: he answered it there"
+        );
+    }
+
+    /// A row with no answer of his that goes as another session
+    /// begins under its address and never asks it is a pain of the
+    /// daemon's: the making that lets it go says its line as one
+    /// (pained.rs), so the machine's count hears what only someone
+    /// reading the journal counted (a question and an approval, each
+    /// gone so and asked anew minutes on, 2026-12-17). One the new
+    /// session says again inside its time left nothing, and says none.
+    #[test]
+    fn a_row_gone_as_its_session_came_back_without_it_is_said_as_a_pain() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-pained-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Value, ms: i64| {
+            heard_at(inputs, &paths, Heard::Sessions(said), ms)
+        };
+        let begun = |inputs: &mut Inputs| {
+            let _ = heard(inputs, json!({"records": [skiff_asking()]}), NOON);
+            let anew = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+            let _ = heard(inputs, anew, NOON + 1_000);
+            let _ = pained::said();
+        };
+        let past = NOON + 1_000 + wants::kept::BACK_FOR_MS;
+
+        let mut late = Inputs::default();
+        begun(&mut late);
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), past - 1);
+        let within = pained::said();
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), past);
+        let gone = pained::said();
+
+        let mut again = Inputs::default();
+        begun(&mut again);
+        let mut asking = skiff_asking();
+        asking["key"] = json!("session:b");
+        let _ = heard(&mut again, json!({"records": [asking]}), past - 1);
+        let _ = heard(&mut again, json!({"records": [skiff_anew()]}), past);
+        let asked_again = pained::said();
+        let _ = fs::remove_dir_all(&folder);
+
+        let line = "agents: SKIFF's question at 2026-12-15T12:00:00.000Z left: its session \
+            came back without it";
+        assert_eq!(
+            (within, gone),
+            (vec![], vec![(line.to_owned(), pained::Pain::CameBack)]),
+            "the pains said of a row whose new session never asks it, a millisecond short \
+             of the time it stands and at it"
+        );
+        assert_eq!(
+            asked_again,
+            [],
+            "a row its new session said again, then dropped while heard, was said as a pain"
         );
     }
 

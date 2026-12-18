@@ -12,6 +12,10 @@
 //! what they chose or typed (the person, 2026-12-17: "i just don't
 //! like undelivered things being closed without me having a say").
 //!
+//! Each record made is a pain of the daemon's own, whatever its why:
+//! the journal says one line of it as it is made, which the
+//! machine's count of its own pains hears (the crate's `pained.rs`).
+//!
 //! Only they clear one, by the launcher (`READ`); nothing else lets
 //! one go but the count (`STAND_AT_MOST`), which the journal says. A
 //! record rings no bell, tells no session and leaves their machine
@@ -47,6 +51,7 @@ use serde_json::{Value, json};
 use super::{AT_MOST, Kept, Stood, WORDS_AT_MOST, capitals, id, let_by, let_go, quoted, unwritten};
 use crate::asker;
 use crate::clock;
+use crate::pained::{self, Pain};
 use crate::served::PLACE;
 
 mod hour;
@@ -228,6 +233,24 @@ impl One {
             said: None,
             served: false,
         })
+    }
+
+    /// The journal's line of it as its record is made: whose ask
+    /// it was to, that ask's kind and start, when he answered and
+    /// why that reached nobody, each another's text on the one
+    /// line. Nothing of what it asked or of what he answered. It
+    /// is a pain (`pained.rs`), whatever its why: he answered, and
+    /// no session has it.
+    fn reached_nobody(&self) -> String {
+        format!(
+            "agents: an answer of the person's reached no session: what {} asked ({}) at \
+             {}, answered at {}: \"{}\"",
+            self.address,
+            quoted(super::left::kind(&self.ask)),
+            quoted(self.ask["since"].as_str().unwrap_or("")),
+            clock::text_of(self.answered_at),
+            self.why
+        )
     }
 
     /// Whether it bears words he typed, which are let go for no
@@ -449,6 +472,7 @@ impl Ungiven {
     /// for the count, and writes the records.
     fn laid(&self, made: One) {
         let mut records = self.held();
+        pained::say_pain(&made.reached_nobody(), Pain::Ungiven);
         for line in records.made(made) {
             eprintln!("{line}");
         }
@@ -462,6 +486,7 @@ impl Ungiven {
     /// say what the record would have.
     pub(super) fn written(&self, one: &Stood, why: &str, now_ms: i64) -> bool {
         let made = one.ungiven(why, now_ms);
+        let reached_nobody = made.reached_nobody();
         let mut records = self.held();
         let stood = (records.all.clone(), records.hour.clone());
         let dropped = records.made(made);
@@ -470,6 +495,9 @@ impl Ungiven {
             (records.all, records.hour) = stood;
             return false;
         }
+        // Said only of a record that stands: one unwritten is not
+        // made, and its ask stays to say what it would have.
+        pained::say_pain(&reached_nobody, Pain::Ungiven);
         for line in dropped {
             eprintln!("{line}");
         }

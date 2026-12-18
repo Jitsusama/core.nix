@@ -56,6 +56,8 @@
 //! - `void`: a line said into the void, done by a program at his Return.
 //! - `feedback`: what Joel says of a landing, sent where it came from.
 //! - `wants`: what each session asks Joel, and his answer sent to it.
+//! - `pained`: which of the daemon's lines are pains, each said so the
+//!   machine's count of its own pains hears it.
 //! - `inboxes`: each session's talks as the launcher shows them under
 //!   its field, those still waiting in its inbox among them.
 //! - `carried`: what of core's, the harness's and mycelium's merges the
@@ -176,6 +178,7 @@ pub mod node_cost;
 pub mod offers;
 pub mod open_work;
 pub mod page;
+pub mod pained;
 pub mod peered;
 pub mod places;
 pub mod portals;
