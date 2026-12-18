@@ -477,6 +477,12 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tree: Option<String>,
     },
+    /// Ask the other end's node to lay a pass ahead of a session's
+    /// scratch, or to drop the one laid ([`LayAhead`]), answered by
+    /// [`Frame::Started`] with what that node said came of it.
+    ///
+    /// [`LayAhead`]: crate::link::asks::lay_ahead::LayAhead
+    LayAhead(crate::link::asks::lay_ahead::LayAhead),
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by
@@ -774,27 +780,11 @@ pub enum Frame {
     },
 }
 
-/// The text `said` is, and none where it is anything else, so a
-/// word an end says in another shape costs its frame nothing.
-fn text_said<'de, D>(said: D) -> Result<Option<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
-}
-
-/// The word `said` is, whatever its shape, so one an end says as
-/// null reads as said and never as one left out.
-fn as_said<'de, D>(said: D) -> Result<Option<Value>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    crate::heard::word(said).map(Some)
-}
-
 mod alone;
 pub(in crate::link) use alone::says_its_body_alone;
 #[cfg(test)]
 mod built;
+mod said;
+use said::{as_said, text_said};
 #[cfg(test)]
 mod tests;

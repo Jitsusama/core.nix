@@ -6,6 +6,7 @@
 use serde::de::DeserializeOwned;
 use std::fs;
 use std::io;
+use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -22,9 +23,32 @@ const LEFT_AFTER: Duration = Duration::from_secs(3600);
 /// the same folder are swept first, so they don't pile up there, even
 /// beside a file named for its day that is never written again.
 pub fn write_whole(path: &Path, text: &str) -> io::Result<()> {
+    write_staged(path, text, None)
+}
+
+/// Writes `text` to `path` whole, as [`write_whole`] does, for its owner
+/// alone to read, whatever stood there before: it holds someone's words,
+/// which no other account on the machine is to read here.
+pub fn write_whole_for_its_owner(path: &Path, text: &str) -> io::Result<()> {
+    write_staged(path, text, Some(0o600))
+}
+
+/// Writes `text` to `path` whole, as [`write_whole`] says, the file made
+/// with `mode` where one is given and as the account makes any otherwise.
+fn write_staged(path: &Path, text: &str, mode: Option<u32>) -> io::Result<()> {
     sweep_left(path);
     let staged = path.with_extension(format!("new.{}", std::process::id()));
-    let written = fs::File::create(&staged).and_then(|mut file| {
+    let mut staging = fs::OpenOptions::new();
+    staging.write(true).create(true).truncate(true);
+    if let Some(mode) = mode {
+        staging.mode(mode);
+    }
+    let written = staging.open(&staged).and_then(|mut file| {
+        // A staged copy left under this process's name keeps the mode
+        // it was made with, so it's set before a word is written.
+        if let Some(mode) = mode {
+            file.set_permissions(fs::Permissions::from_mode(mode))?;
+        }
         io::Write::write_all(&mut file, text.as_bytes())?;
         file.sync_all()
     });

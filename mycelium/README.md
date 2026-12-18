@@ -793,7 +793,29 @@ The harness mesh's messages and presence, carried between machines:
   machine up and cordoned, as does a program that ends any other
   way, and it is emptied again no sooner than twenty minutes on;
   one not stopped in an hour and a half is asked stopped no
-  more until it is emptied again. The cordon comes off, and the
+  more until it is emptied again. A machine sends one machine
+  only as many hyphae on its own word as a machine takes on one
+  machine's, and its node refuses the carry of one more, so the
+  program says which sessions stayed for that: as a run closes it
+  writes `another-landing.tsv` in its state folder, a row a
+  session, which the node takes away before each run and reads
+  once a run ended 0. Rows have the node run the program again in
+  the same emptying, as `PROGRAM --from MACHINE --to NEXT --only
+  ADDRESS` for each address a row names and its other words as
+  the first run had them, NEXT being the first landing its latest
+  look named
+  that is neither the machine emptied nor one this emptying
+  asked: eight landings an emptying at the most, each once and
+  each run given the two hours whole, and none further once the
+  node isn't armed, its latest look would empty nothing with
+  this program, the machine isn't its to empty or isn't
+  cordoned. An emptying that ends with such sessions on the machine
+  is not kept as emptied: the machine is asked stopped by none of
+  it, stays cordoned, and is emptied again no sooner than twenty
+  minutes on. A file that doesn't read ends the emptying as a
+  program that ended badly does, and a program from before the
+  file leaves none, which reads as a machine emptied. The cordon
+  comes off, and the
   machine takes work as any again, where the watch holds one more
   or holds that the machines stay as they are, where the arming
   file names the machine no more or the node is armed no more,
@@ -813,7 +835,19 @@ The harness mesh's messages and presence, carried between machines:
   "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
-  program ended at and its last words.
+  program ended at and its last words, or `{"left": {"sessions":
+  N, "said": WORDS, "next": LANDING}}` for a run that left N
+  sessions whose carry the machine's node refused for how many
+  hyphae it sent that landing on its own word, with the refusal's
+  words and the landing asked next, or with `"why": WORDS` in the
+  place of `next` where none is asked and the emptying ends
+  there. That `why` is one of six sentences and no free text:
+  `this node is armed no more`, `its latest look would empty
+  nothing with this program`, `MACHINE is cordoned no longer`,
+  `it asked 8 landings, its most in one emptying`, `its latest
+  look names no landing it hasn't asked`, or why the machine
+  isn't this node's to empty. Each run is a line as it begins and
+  a line as it ends, so the day's file names every landing asked.
   Which node empties is judged apart from which stops and starts.
   A node that the file at `/etc/mycelium/empties` tells to empty
   machines says `empties` in its machine's record, armed or not,
@@ -1066,10 +1100,15 @@ The harness mesh's messages and presence, carried between machines:
   and the
   machines emptied are in the node's memory alone, so a node
   started again ends the program where it stood, forgets both,
-  and the machine takes work until its watch names it anew; all
-  of a machine's sessions are sent to one landing, chosen by one
-  reading, so a landing that fills or goes leaves the rest where
-  they are until the watch says to empty again; a machine
+  and the machine takes work until its watch names it anew; a
+  machine's sessions are sent to one landing a run, and another
+  is asked in the same emptying only for those refused for how
+  many hyphae the machine sent that landing on its own word, so a
+  landing that fills or goes for any other reason leaves the rest
+  where they are until the machine is emptied again; the machine
+  counts every carry its record holds, so a landing full at one
+  emptying is full at a later one too, whose first run is
+  refused there again before the emptying moves on; a machine
   emptied whose sessions were handed on waits cordoned until
   what the node keeps of each handing passes, an hour and a half
   at the most, and is then left up; a carry on its way is known
@@ -1458,7 +1497,10 @@ The harness mesh's messages and presence, carried between machines:
   the node holds, each row opening with the machine it was last read
   from, `show ID` says `read from` and the machine on its first
   line, and a document read so is said on stderr to be that
-  machine's copy. Those lines are for a person; a program asks for
+  machine's copy. One read of what the worker machine's own node
+  kept, the machine it hangs from giving no answer, says in both
+  that it is this machine's copy, how new, and which machine gave
+  no answer. Those lines are for a person; a program asks for
   JSON. `-o json`
   prints the node's answer in one line, each field as it gave it:
   `{"records", "more"}` for a list and `{"record", "document"}` for a

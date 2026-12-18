@@ -15,8 +15,16 @@
  * whoever moves or removes there looks again first ({@link stillAt}).
  */
 
-import { closeSync, existsSync, fstatSync, lstatSync, openSync } from "node:fs";
+import {
+	closeSync,
+	existsSync,
+	fstatSync,
+	lstatSync,
+	mkdirSync,
+	openSync,
+} from "node:fs";
 import { join } from "node:path";
+import { removeNamedIn } from "../files/remove-tree.ts";
 import { HELD_PATHS, HOLD_FOLDER } from "./scratch-laid.ts";
 
 /** A folder held open. */
@@ -45,6 +53,15 @@ export function pathOf(held: HeldFolder): string {
 /** The name `name` in the folder `held`, by the folder as it is held. */
 export function nameIn(held: HeldFolder, name: string): string {
 	return join(pathOf(held), name);
+}
+
+/**
+ * Empties the folder `name` in `held`, whatever stands at its name
+ * there, and makes it, by the folder as it is held.
+ */
+export function madeEmptyIn(held: HeldFolder, name: string): void {
+	removeNamedIn(pathOf(held), name);
+	mkdirSync(nameIn(held, name));
 }
 
 /** Whether `held`, and each folder it was opened through, stands where it did. */

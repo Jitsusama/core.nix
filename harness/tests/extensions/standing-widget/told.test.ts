@@ -440,7 +440,7 @@ describe("whether a landing is a change merged", () => {
 		).toBe(true);
 		expect(
 			isMerge({ at: "", ref: "quay/wharf#2623228", what: "x" }),
-			"World's",
+			"Wharf's",
 		).toBe(true);
 	});
 

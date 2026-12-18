@@ -189,6 +189,17 @@ link reaches it, that its link is from before the ask, or that it
 gave no answer in time. The node's own rows are said all the same,
 and its own refusal still refuses the whole.
 
+A node whose maker said nothing reads what it kept of the quests it
+read from that machine for the same words, as it reads its own
+records ([The Worker Socket](the-worker-socket.md#the-worker-socket)),
+and says what that says under its own name once more, next after
+the maker's silence: so `machines` may name the asking node twice,
+its own records first and what it kept of its maker's third. Where
+it keeps nothing, no such entry is said. A kept quest found to keep
+its documents home is counted in that entry's `kept_home` and let
+go. Known wrong: what is kept is as old as when it was kept, and
+the entry says neither that nor that it is a copy.
+
 A node whose maker said nothing then asks the workers beside it the
 same words, each machine a link of its own reaches, once, inside
 what is left of those 45 seconds: 32 at the most, the first by name,

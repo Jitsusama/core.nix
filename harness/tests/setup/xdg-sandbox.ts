@@ -88,6 +88,10 @@ process.env.PI_SETTLE = "off";
 // Nor may a create on a room ask the developer's node to share a quest
 // a test made up.
 process.env.PI_QUEST_SHARE = "off";
+// Nor may a command a test runs ask a node which mycelium it runs: a
+// stand-in node in the test's own process can't answer an ask that
+// process waits on, and a developer's node is none of a test's.
+process.env.PI_NODES_PROGRAM = "off";
 // Nor may the sandbox the developer's session runs in reach what a
 // test spawns, whose environment a strict parent's would change.
 delete process.env.PI_SANDBOX;

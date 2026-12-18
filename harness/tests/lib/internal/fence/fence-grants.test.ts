@@ -91,7 +91,7 @@ describe("a machine's grants inside the fence", () => {
 		).toBeGreaterThan(-1);
 		expect(
 			at(args, ["--bind", "/wharf", "/wharf"]),
-			"the World disk is bound writable",
+			"the Wharf disk is bound writable",
 		).toBeGreaterThan(-1);
 	});
 
@@ -210,7 +210,7 @@ describe("a machine's grants inside the fence", () => {
 		).toBeGreaterThan(at(args, ["--dev", "/dev"]));
 		expect(
 			at(args, ["--bind", "/wharf", "/wharf"]),
-			"the World disk is bound",
+			"the Wharf disk is bound",
 		).toBeGreaterThan(-1);
 		expect(
 			at(args, ["--ro-bind", "/run/worker-signing", "/run/worker-signing"]),

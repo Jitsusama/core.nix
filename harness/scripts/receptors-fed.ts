@@ -38,6 +38,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../lib/internal/record.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -250,7 +251,7 @@ function why(error: unknown): string {
 /** The cells the node of `realm` lists, a JSON line each. */
 function cellsOf(realm: string): string {
 	return execFileSync(
-		"mycelium",
+		nodesMycelium(),
 		["cells", "--all", "--output", "json", "--realm", realm],
 		{
 			encoding: "utf8",

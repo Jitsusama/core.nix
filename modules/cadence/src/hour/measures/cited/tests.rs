@@ -11,9 +11,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
+use super::logs::said_in;
 use super::{
-    CITES_LAST, DAY, KEEPER, Measure, SAYS, Said, cited_ids, clock_times, gathered, said_in,
-    uncited,
+    CITES_LAST, DAY, KEEPER, Measure, SAYS, Said, cited_ids, clock_times, gathered, uncited,
 };
 use crate::mesh::Sent;
 
@@ -925,6 +925,7 @@ fn cite_the_switch(root: &Path) {
 
 fn read_at(root: &Path) -> Result<Measure, String> {
     gathered(
+        root,
         &root.join("state"),
         &root.join("logs"),
         NOW,
@@ -951,6 +952,24 @@ fn the_hour_reads_the_writer_s_last_day_and_the_cell_it_cites() {
     assert!(
         read_machine(root.path()).behind.is_empty(),
         "a line cited from the switches' cell counted"
+    );
+}
+
+#[test]
+fn the_hour_keeps_what_the_writer_s_logs_said_and_says_what_reading_them_cost() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    machine(root.path(), NOW - 600);
+    read_machine(root.path());
+    let kept = fs::read_to_string(root.path().join("lines-said.json"))
+        .expect("nothing was kept of the writer's logs in cadence's folder");
+    assert!(
+        kept.contains(LOG),
+        "what was kept names no log of the writer's: {kept}"
+    );
+    let line = crate::hour::reads::said();
+    assert!(
+        line.contains("the writer's logs "),
+        "the hour's line of its reads leaves out the writer's logs: {line}"
     );
 }
 
@@ -1180,6 +1199,7 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
     // Questions-answered reads none of the citations, so stays judged
     // (#7485's fourth round, F98).
     let questions = gathered(
+        root.path(),
         &root.path().join("state"),
         &root.path().join("logs"),
         NOW,
@@ -1230,7 +1250,8 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
         "no session here goes by WCJQSG",
         "a writer with no session wasn't said unread"
     );
-    let both = super::read(&root.path().join("state"), NOW, "2026-11-25", None);
+    let state = root.path().join("state");
+    let both = super::read(root.path(), &state, NOW, "2026-11-25", None);
     let keys: Vec<&str> = both.iter().map(|m| m.key.as_str()).collect();
     assert_eq!(
         keys,

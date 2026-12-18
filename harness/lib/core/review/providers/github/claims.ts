@@ -20,8 +20,11 @@ const GRAPHITE_URL =
 const SHORT_FORM = /^([^/\s]+)\/([^/#\s]+)#(\d+)$/;
 const BARE_NUMBER = /^#?(\d+)$/;
 
+// What stands before the @ is who signs in, which holds no slash: with
+// one, the address is another host's path that spells this one, and
+// git fetches it from that host.
 const HTTPS_REMOTE =
-	/^https?:\/\/(?:[^@]+@)?github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/;
+	/^https?:\/\/(?:[^@/]+@)?github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/;
 const SSH_REMOTE = /^git@github\.com:([^/]+)\/(.+?)(?:\.git)?$/;
 
 /** The repo key GitHub uses: `github:owner/repo`. */
