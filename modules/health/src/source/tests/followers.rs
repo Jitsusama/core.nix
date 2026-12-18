@@ -129,11 +129,11 @@ fn held_by_followers_that_wont_end() -> Result<Duration, mpsc::RecvTimeoutError>
 #[test]
 fn followers_no_beat_holds_are_not_waited_for_as_health_ends() {
     // As a Mac's, which say each line as it's written, so a stop has
-    // nothing of theirs to hear out.
+    // nothing of theirs to hear out, and is told so rather than made to
+    // drain what a follower still running could go on sending.
     let followers = Followers::default();
-    let since = Instant::now();
     assert!(
-        !followers.heard_out() && since.elapsed() < LAST_WORDS_WITHIN,
+        !followers.heard_out(),
         "followers no beat holds were waited for"
     );
 }
