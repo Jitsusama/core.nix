@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use crate::wire::Start;
+use crate::wire::{LinesSettled, Start};
 
 /// The most lines a start says so, as a node keeps no more settled.
 const MOST: u64 = 1024;
@@ -71,6 +71,30 @@ fn a_start_keeps_of_what_is_said_settled_only_what_is_shaped_as_a_lines_id() {
             "a word of {misshapen} says no line and costs the start nothing else"
         );
     }
+}
+
+// Whoever takes the lines says once what was passed over, so the
+// count is of every word that didn't become a line kept.
+#[test]
+fn what_is_read_says_how_many_words_it_passed_over() {
+    let said = json!([line(1), 5, "no id", line(2)]);
+    let read: LinesSettled = serde_json::from_value(said).expect("a list reads");
+    assert_eq!(
+        (read.lines().len(), read.passed_over()),
+        (2, 2),
+        "the two lines are kept and the two other words counted: {read:?}"
+    );
+    let none: LinesSettled = serde_json::from_value(json!("lines")).expect("a word reads");
+    assert_eq!(
+        (none.lines().len(), none.passed_over()),
+        (0, 0),
+        "a word that is no list says no line and passes none over: {none:?}"
+    );
+    assert_eq!(
+        LinesSettled::of([line(1), "no id".to_owned()]),
+        LinesSettled::of([line(1)]),
+        "lines given here are held to the shape as those read are"
+    );
 }
 
 // A node keeps its newest 1024 lines settled, so no honest start says
