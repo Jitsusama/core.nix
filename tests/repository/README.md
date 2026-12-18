@@ -6,7 +6,7 @@ repositories built on core, through `core.lib` in `lib-outputs.nix`.
 
 | File                                        | Holds                                        |
 | ------------------------------------------- | -------------------------------------------- |
-| `docs-name-what-exists.{nix,sh}`            | each path the docs name exists               |
+| `docs-name-what-exists.{nix,sh}`            | each path a doc or description names exists  |
 | `docs-name-what-exists-test.sh`             | that check refuses a made-up tree            |
 | `every-folder-says-what-it-holds.{nix,sh}`  | each folder has a note saying what it holds  |
 | `names.{nix,py}`                            | no name says a word the glossary replaces    |
@@ -32,8 +32,8 @@ repositories built on core, through `core.lib` in `lib-outputs.nix`.
 | `nothing-names-its-own-look.sh`             | nothing but the theme names a colour or face |
 | `nothing-spells-a-mark.sh`                  | nothing but the theme spells a mark          |
 | `the-desktop-speaks-its-javascript.sh`      | the shell calls no method its engine lacks   |
-| `descriptions.nix`                          | reads what each check proves from its file   |
-| `descriptions-planted/`                     | a folder that reader's check reads           |
+| `descriptions.nix`                          | reads and holds what each check proves       |
+| `descriptions-planted/`                     | what that reader's check reads and plants    |
 | `descriptions-beside/`                      | one read with the old table back beside it   |
 | `checks.nix`                                | each of these, run on core itself            |
 

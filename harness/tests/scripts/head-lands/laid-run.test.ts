@@ -19,6 +19,8 @@ import { git } from "../../support/git-fixture.ts";
 import "../../../scripts/head-lands/laid-run.sh";
 // The gate's stand-in, read as text for the main a machine holds.
 import "./gate-stand-in.sh";
+// merge-net's stand-in, read as text for a machine's path.
+import "./net-stand-in.sh";
 import { program } from "../support/gate-there.ts";
 import { keptGone, pushed, read, SLOW } from "../support/hgate-run.ts";
 import { bash, PACKAGE, type Road, RUN, withRoad } from "./support/road.ts";
@@ -37,6 +39,11 @@ const GATE = readFileSync(
  */
 const tool = (name: string): string =>
 	`#!/usr/bin/env bash\necho "$* gate=\${HARNESS_GATE_OUT:-} merged=\${HARNESS_MERGED_OUT:-}" >> "$FAKE_SAID/${name}"\n[ "$1" = needs ] && exit 0\necho "\${FAKE_SAYS:-}"\nsleep "\${FAKE_STAYS:-0}"\nexit "\${FAKE_${name.toUpperCase().replace("-", "_")}:-0}"\n`;
+/** merge-net's stand-in, whose ready says and ends as the case has each ask. */
+const NET = readFileSync(join(import.meta.dirname, "net-stand-in.sh"), "utf8");
+/** ready's no of a head no his-side reader has read yet, in merge-net's words. */
+const UNREAD =
+	"merge-net: merge-net says no yes of 0123456789ab until a his-side reader has read it: it moves 1 file of tools/merge-net/his-side.txt, where a change can reach the person (a.ts), and GitHub holds no status named his-side/read on it; ask a his-side reader";
 /** nix's stand-in, which builds nothing, so the machine's own tools run. */
 const NIX = "#!/usr/bin/env bash\nexit 1\n";
 /** What a landing under the package does on a clone of its own, as a gate's run that main moves under. */
@@ -50,7 +57,7 @@ async function machine() {
 	const on = await withRoad({ [`${PACKAGE}/scripts/hgate-run.sh`]: GATE });
 	program(on.bin, "nix", NIX);
 	program(on.bin, "nix-offload", tool("nix-offload"));
-	program(on.bin, "merge-net", tool("merge-net"));
+	program(on.bin, "merge-net", NET);
 	return on;
 }
 
@@ -76,6 +83,7 @@ async function ran(on: Road, head: string, given: NodeJS.ProcessEnv = {}) {
 		result,
 		first: result.split("\n")[0] ?? "",
 		gates: lines("gate"),
+		steps: read(join(on.run, "out", "steps.txt")),
 		checks: lines("nix-offload"),
 		asked: lines("merge-net").filter((line) => line.startsWith("ready ")),
 	};
@@ -224,6 +232,31 @@ describe("a run main moves under", SLOW, () => {
 		expect(done.asked).toEqual([`ready ${head} gate=${on.run}/g2/out merged=`]);
 	});
 
+	it("says the merged run that judged nothing is no red, and that the gate judges again", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_GATE_DOES_1: lands(on, "a.txt"),
+			FAKE_GATE_ENDS_2: "96",
+		});
+		expect(done.steps).toMatch(
+			/^merged1 rc=96, which is no red: main's rules couldn't weigh what main [0-9a-f]{40} moved in harness\/ since the gate's main [0-9a-f]{40}, so the gate judges the head again at that main, said /m,
+		);
+	});
+
+	it("ends NOT RUN, asking ready nothing, where main holds the head already", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_GATE_DOES_1: `git -C ${on.checkout} push -q origin ${head}:main`,
+		});
+		expect(done.first).toMatch(
+			/^NOT RUN: origin's main [0-9a-f]{40} holds the head already, merged by another road as this run went/,
+		);
+		expect(done.gates).toHaveLength(1);
+		expect(done.asked).toEqual([]);
+	});
+
 	it("ends RED where ready refuses and main moved nothing more", async () => {
 		const on = await machine();
 		const head = await pushed(on, MINE);
@@ -233,5 +266,57 @@ describe("a run main moves under", SLOW, () => {
 		);
 		expect(done.asked).toHaveLength(1);
 		expect(done.code).toBe(1);
+	});
+});
+
+describe("a run whose head his side must read", SLOW, () => {
+	it("asks ready again where its one no is a read nobody wrote yet, and ends GREEN once one is written", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			HEAD_LANDS_OWED: "30",
+			FAKE_READY_SAYS_1: UNREAD,
+			FAKE_READY_ENDS_1: "1",
+			FAKE_READY_SAYS_2: UNREAD,
+			FAKE_READY_ENDS_2: "1",
+		});
+		expect(done.first).toMatch(/^GREEN: ready's yes is written on /);
+		expect(done.asked).toHaveLength(3);
+		expect(done.steps).toContain(
+			"ready1 said no yes only for want of a his-side reader's read, so ready is asked again each 2 s for 30 s, for one written meanwhile",
+		);
+		// Said once, however many asks the read took.
+		expect(
+			done.steps.match(/for want of a his-side reader's read/g),
+		).toHaveLength(1);
+	});
+
+	it("ends RED naming the read where nobody wrote one in the time it asks again", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			HEAD_LANDS_OWED: "1",
+			FAKE_SAYS: UNREAD,
+			FAKE_MERGE_NET: "1",
+		});
+		expect(done.first).toMatch(
+			/^RED: the gate and the checks passed, and ready's one no is that no his-side reader has read the head, in the 1 s this run asked again too: ask one to read [0-9a-f]{40}, .* lay a run at the same head with a fourth word, as 2$/,
+		);
+		expect(done.code).toBe(1);
+		expect(done.asked.length).toBeGreaterThan(1);
+	});
+
+	it("ends RED at once, weighing nothing again, on a no of his side that no read mends", async () => {
+		const on = await machine();
+		const head = await pushed(on, MINE);
+		const done = await ran(on, head, {
+			FAKE_READY_SAYS_1:
+				"merge-net: merge-net says no yes of 0123456789ab until a his-side reader has read what it and origin's main make together: it moves 1 file",
+			FAKE_MERGE_NET: "1",
+		});
+		expect(done.first).toBe(
+			"RED: the gate and the checks passed, and ready's no is his side's, which no run laid again mends: merge-net: merge-net says no yes of 0123456789ab until a his-side reader has read what it and origin's main make together: it moves 1 file",
+		);
+		expect(done.asked).toHaveLength(1);
 	});
 });

@@ -25,6 +25,7 @@ import {
 	buildAliasIndex,
 	lookupAliasDetail,
 } from "../../../lib/internal/quest/creation/alias-index.ts";
+import { sameLeading } from "../../../lib/internal/quest/creation/id.ts";
 import { nowYmd } from "../../../lib/internal/quest/dates.ts";
 import {
 	discoverQuests,
@@ -697,7 +698,7 @@ export function list(state: QuestState, params: QuestToolParams): QuestResult {
 		if (params.status && fm.status !== params.status) return false;
 		if (params.parent !== undefined) {
 			const expected = params.parent === "null" ? null : params.parent;
-			if (fm.parent !== expected) return false;
+			if (!sameLeading(fm.parent, expected)) return false;
 		}
 		return true;
 	});

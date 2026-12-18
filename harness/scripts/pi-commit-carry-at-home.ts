@@ -29,8 +29,9 @@
  * It needs of the fence an act runs in: `git` and `gh` on its path
  * with this machine's sign-in to the host, and the host's git address
  * in reach; a temporary folder, which is removed; the run's folder,
- * to write; and the review state folder, to write, where every pass
- * and refusal is a line.
+ * to write; and the folder `for-machines` in the review state
+ * folder, to write, where every pass and refusal is a line. It
+ * writes nothing else there.
  *
  * It ends 0 with its answer; 3 where its words or the page are in no
  * shape it reads, the row lists neither the host nor the repository,

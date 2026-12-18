@@ -761,7 +761,9 @@ who asked, of which hold and machine. Where
 the book names no starter of it the words say `names no starter of
 it`; where no presence shows the
 hold they open `This node's book says <held> was started on
-<machine>, and`. An `End` may say `tree`, `handed_back`,
+<machine>, and`, and send the cell to no session, since none shows
+for it to tell: they end `: end the hypha, whose end ends its holds;
+the person ends it too`. An `End` may say `tree`, `handed_back`,
 `pushed`, `clean` or `drop`, as `mycelium holds <id> end --tree`
 writes it: it is read, and nothing is judged or kept by it.
 `{"EndOrphan": ...}` (The Socket), which a client from before this

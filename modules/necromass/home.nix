@@ -28,7 +28,8 @@
 # found, and `omni necromass gather` does it when asked. A machine the
 # node lists as taking work again, after it was stopped or out of reach,
 # is gathered as it comes back, once an hour at most, since no pass could
-# read it meanwhile. The node lists no machine it finds stopped, so one the
+# read it meanwhile; so is one the node says booted since the pass kept
+# of it, however briefly it was down. The node lists no machine it finds stopped, so one the
 # watch hasn't met is come back where a line or a pass of it is kept here,
 # and first met where nothing is, which is passed the once too; what each machine's last pass came to is kept in
 # counts beside what is kept of its logs, for whoever would let it go.

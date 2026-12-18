@@ -524,7 +524,8 @@ rec {
               The unit the program runs in, as the kernel's control group of
               its process ends after the person's service manager
               (`user@UID.service/`): its slice, where it has one, then the
-              unit, on one line, opening and ending with no slash.
+              unit, on one line, opening and ending with no slash. On a Mac
+              it is the label launchd starts the program under.
             '';
           };
           program = lib.mkOption {

@@ -339,3 +339,53 @@ fn no_record_holds_a_messages_words_or_its_id() {
         );
     }
 }
+
+/// The day's talk by spans that `messages` make as `now` stands, no
+/// session going by another address, each record parsed, by key.
+fn spanned(messages: &[Message], now: i64) -> BTreeMap<String, Value> {
+    let messages: Vec<&Message> = messages.iter().collect();
+    spans::records(&messages, &HashMap::new(), |_: &str| Vec::new(), now)
+        .into_iter()
+        .map(|(key, record)| (key, record.value()))
+        .collect()
+}
+
+// A case that began a node again and asked the day twice went red
+// one run in ten: in the first minute of a ten its question, asked
+// two hours and up to nine minutes before, still waited at the ask.
+// Nothing handed the fold that minute, so the cause was reasoned and
+// never shown. Here the fold is handed it, whatever the clock says.
+#[test]
+fn a_wait_two_hours_old_is_said_in_the_span_still_open_and_one_four_hours_old_in_none() {
+    let ask = NOW + MINUTE / 2;
+    let open = format!("talked:{}", said_at(NOW));
+    let asked = |ago: i64| {
+        let to = &["peer.tern"];
+        [said("q", "KELP01", ago, to, Some(Intent::Question))]
+    };
+
+    let still = asked(2 * HOUR - MINUTE);
+    let (once, again) = (spanned(&still, ask), spanned(&still, ask + 5));
+    let since = said_at(NOW - 2 * HOUR + MINUTE);
+    assert_eq!(
+        (&once[&open]["waits"], &once[&open]["heard"]),
+        (&json!([["KELP01", "TERN", since]]), &json!(ask)),
+        "a question asked within two hours of the ask waits in the span still open, which \
+         is heard at the ask: {once:?}"
+    );
+    assert_eq!(
+        (again[&open]["heard"].clone(), once == again),
+        (json!(ask + 5), false),
+        "so two asks of the same messages, a moment apart, answer that span differently"
+    );
+
+    let spent = asked(4 * HOUR - MINUTE);
+    let (once, again) = (spanned(&spent, ask), spanned(&spent, ask + 5));
+    let last = format!("talked:{}", said_at(NOW - 2 * HOUR - 10 * MINUTE));
+    assert_eq!(
+        (once.len(), once.keys().next_back(), once == again),
+        (12, Some(&last), true),
+        "one asked four hours before waits its two hours in spans that have closed, which \
+         two asks a moment apart answer alike: {once:?}"
+    );
+}

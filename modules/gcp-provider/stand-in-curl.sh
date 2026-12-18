@@ -7,14 +7,16 @@
 # plants there is the API's too. What the stand-in cloud writes down of
 # such an ask goes to ${ASKED}.cloud, not $ASKED, where only what the
 # provider itself ran is written: each URL asked here, as `curl`, its
-# method and the URL, split by tabs.
+# method and the URL, split by tabs. How many URLs each call of it
+# asked is written to ${ASKED}.calls, a line a call.
 #
 # It takes only the words the provider asks curl with, and refuses an
 # ask that leaves one of them out: no curlrc, its config on its input,
 # nothing said but errors, no globbing, HTTPS alone, a bound on the
-# connect and on each answer, the status written after each body on a
-# line of its own that ends ` answered`, and for a POST the JSON
-# content type and a body. As Compute Engine's API does, it says an
+# connect and on each answer, its URLs asked at once, each with a file
+# of its own for its body, in a folder beside the places, which URL it was and its status written
+# after each on a line of its own that ends ` answered`, and for a
+# POST the JSON content type and a body. As Compute Engine's API does, it says an
 # error's body on many lines though asked for one, and every body so
 # while $API_PRETTY is set. Any other word is refused, as is a header
 # in its words, where a token would be read by any process: the token
@@ -26,7 +28,19 @@
 #   empty), its labels and their fingerprint, asked for those fields
 #   alone; 404 of a VM the cloud doesn't find and 503 where it can't be
 #   asked. `GET disks/NAME` says the disk's id and when it was last
-#   attached and detached, or 404.
+#   attached and detached, or 404. `GET instances` says the name,
+#   status and id of each VM in the zone, asked for those alone, of at
+#   most 500 and by the filter for the names machines here open with;
+#   while $LIST_IN_PART is set it says a next page's token too, as of a
+#   zone holding more than one answer does, while $LIST_EMPTY is set
+#   it lists none, as a filter read otherwise would, of the zone
+#   $LIST_UNANSWERED_IN names it answers 503, and of the zone
+#   $LIST_BODILESS_IN names 200 with no body. While $MOVED_AS_LISTED
+#   names two folders, the first is moved to the second as a list is
+#   asked, as a place another asker made just then lands. A list asked by a
+#   process holding a place's `starting` mark open, as one asked
+#   behind a start's wait would with the mark not closed to it, leaves
+#   the file `list-held-a-mark` beside the cloud.
 # - `POST instances/NAME/start` and `.../stop` ask the stand-in cloud
 #   for it, a stop dropping local disks only where its query says so,
 #   and answer with an operation that runs, whose `wait` says it done,
@@ -60,10 +74,16 @@ refuse() {
 [[ "${1:-} ${2:-} ${3:-}" = "--disable --config -" ]] ||
   refuse "asked $*, not with no curlrc and its config on its input"
 shift 3
-method=GET data='' with_data='' wrote='' urls=() given=' '
+method=GET data='' with_data='' wrote='' urls=() outs=() into='' given=' '
 while (($#)); do
   case $1 in
-  --silent | --show-error | --globoff)
+  --output)
+    into=${2:-}
+    [[ "${into}" = */places/.asked.*/* ]] ||
+      refuse "asked to write an answer in ${into:-nothing}, not in a folder of its own beside the places"
+    shift 2
+    ;;
+  --silent | --show-error | --globoff | --parallel)
     given+="$1 "
     shift
     ;;
@@ -95,25 +115,36 @@ while (($#)); do
     shift 2
     ;;
   https://*)
+    [[ -n "${into}" ]] || refuse "asked of $1 with no file of its own for its answer"
     urls+=("$1")
+    outs+=("${into}")
+    into=
     shift
     ;;
   *) refuse "asked with $1, which it never is" ;;
   esac
 done
-[[ "${wrote}" = '\n%{http_code} answered\n' ]] || refuse "asked to write ${wrote:-nothing} after each answer"
-for word in --silent --show-error --globoff --proto --connect-timeout --max-time; do
+[[ "${wrote}" = '%{urlnum} %{http_code} answered\n' ]] || refuse "asked to write ${wrote:-nothing} after each answer"
+for word in --silent --show-error --globoff --parallel --proto --connect-timeout --max-time; do
   [[ "${given}" = *" ${word} "* ]] || refuse "asked without ${word}, which every ask of the provider's has"
 done
 ((${#urls[@]})) || refuse "asked of no URL"
+printf '%s\n' "${#urls[@]}" >>"${ASKED:?}.calls"
 config=$(cat)
 
 # Says an answer as curl writes one: its body, on many lines while
-# $API_PRETTY is set, then its status on a line of its own.
+# $API_PRETTY is set, in the file of the URL being asked, and then
+# which URL that was and its status on a line of its own. An ask that
+# got no answer writes no file. The lines are written once every URL
+# is answered, the last asked first: asked at once, answers end in any
+# order, so only the number each line opens with says whose it is.
+nth=0
+answered=()
 answer() {
   local body=$2
   [[ -z "${API_PRETTY:-}" || -z "${body}" ]] || body=$(jq . <<<"${body}")
-  printf '%s\n%s answered\n' "${body}" "$1"
+  [[ "$1" = 000 ]] || printf '%s\n' "${body}" >"${outs[nth]}"
+  answered=("${nth} $1 answered" "${answered[@]}")
 }
 
 # An error's body, of the status $1, saying $2, on many lines.
@@ -157,7 +188,8 @@ operation() {
 }
 
 silent=
-for url in "${urls[@]}"; do
+for nth in "${!urls[@]}"; do
+  url=${urls[nth]}
   printf 'curl\t%s\t%s\n' "${method}" "${url}" >>"${ASKED:?}"
   rest=${url#https://compute.googleapis.com/compute/v1/projects/}
   [[ "${rest}" != "${url}" ]] || refuse "asked of ${url}, which is no project's of Compute Engine's API"
@@ -194,6 +226,42 @@ for url in "${urls[@]}"; do
   said=$(mktemp)
   case "${method} ${rest}" in
   "GET instances/"*/*) refuse "asked to GET ${rest}, which it never is" ;;
+  "GET instances")
+    for asked in maxResults=500 'filter=name%20eq%20made-gcp-machine-.*' 'fields=items(name,status,id),nextPageToken'; do
+      [[ "&${query}&" = *"&${asked}&"* ]] ||
+        refuse "asked for the VMs of a zone by ${query}, not as the provider lists them"
+    done
+    for held in "/proc/$$/fd/"*; do
+      [[ "$(readlink "${held}" 2>/dev/null)" != */starting ]] || : >"${beside}/list-held-a-mark"
+    done
+    if [[ -n "${MOVED_AS_LISTED:-}" && -d "${MOVED_AS_LISTED%% *}" ]]; then
+      mv "${MOVED_AS_LISTED%% *}" "${MOVED_AS_LISTED#* }"
+    fi
+    if [[ "${zone}" = "${LIST_BODILESS_IN:-}" ]]; then
+      answer 200 ''
+      rm -f "${said}"
+      continue
+    fi
+    items=()
+    unlisted=
+    [[ "${zone}" != "${LIST_UNANSWERED_IN:-}" ]] || unlisted=yes
+    for made in "${CLOUD}"/made-gcp-machine-*; do
+      [[ -f "${made}" ]] || continue
+      grep -qxF -- "${zone}" "${made}" || continue
+      [[ -z "${LIST_EMPTY:-}" ]] || continue
+      if body=$(cloud instances describe "${made##*/}" "--project=${project}" "--zone=${zone}" --format=json 2>/dev/null); then
+        items+=("$(jq -c --arg name "${made##*/}" '{name: $name, status, id}' <<<"${body}")")
+      else
+        unlisted=yes
+      fi
+    done
+    if [[ -n "${unlisted}" ]]; then
+      answer 503 "$(error 503 "The service is currently unavailable.")"
+    else
+      answer 200 "$(printf '%s\n' "${items[@]}" | jq -cs --arg next "${LIST_IN_PART:+a-next-page}" \
+        '(if length > 0 then {items: .} else {} end) + (if $next == "" then {} else {nextPageToken: $next} end)')"
+    fi
+    ;;
   "GET instances/"*)
     name=${rest#instances/}
     [[ "&${query}&" = *"&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint&"* ]] ||
@@ -267,4 +335,5 @@ for url in "${urls[@]}"; do
   esac
   rm -f "${said}"
 done
+((${#answered[@]} == 0)) || printf '%s\n' "${answered[@]}"
 [[ -z "${silent}" ]] || exit 28

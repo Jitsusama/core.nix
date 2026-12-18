@@ -77,26 +77,39 @@ export function postedFile(): string {
 }
 
 /**
+ * The folder this machine keeps what it wrote for other machines in,
+ * and nothing else. It is a folder of its own because a node lets an
+ * act it runs in a fence write whole folders only: let write
+ * review's state, an act fed by another machine could write the
+ * councils' ledgers and the record above, which a posting gate
+ * trusts. Let write this folder, it can write only its own record.
+ */
+function forMachinesDir(): string {
+	return join(stateDir("review"), "for-machines");
+}
+
+/**
  * Where this machine keeps the reviews it posted for a machine the
  * change's host refuses (home/at-home.ts writes and reads it): a
  * record of its own, since no session of this machine posted them.
  */
 export function postedForMachinesFile(): string {
-	return join(stateDir("review"), "posted-for-machines.jsonl");
+	return join(forMachinesDir(), "posted.jsonl");
 }
 
 /**
  * Where this machine keeps what it wrote to a host for a machine the
  * host refuses, other than a review: a pull's branch brought up and a
  * push to one (home/update.ts, home/push-at-home.ts), every pass and
- * every refusal a line.
+ * every refusal a line, beside the reviews posted for one.
  */
 export function writtenForMachinesFile(): string {
-	return join(stateDir("review"), "written-for-machines.jsonl");
+	return join(forMachinesDir(), "written.jsonl");
 }
 
 /**
- * The writer of one line of the record at `file`.
+ * The writer of one line of the record at `file`, which makes the
+ * record's folder where it is absent.
  *
  * @throws Where the line can't be written, so its act says so.
  */

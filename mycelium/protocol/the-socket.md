@@ -3700,7 +3700,8 @@ a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":
 "/etc/profiles/per-user/wren/bin/agents"}`. `unit` is the unit the
 one program whose word of a surface is taken runs in, as the path
-below the person's service manager, whole. `program` is that
+below the person's service manager, whole. On a Mac it is the label
+launchd starts the program under. `program` is that
 program, a whole path, which may be a link only the system writes:
 the node reads where it leads at each proof, so a switch that moves
 the program moves nothing declared. Said in any other shape, with a
@@ -7354,13 +7355,19 @@ finding from `mycelium@<machine>`, listing at most 20 lanes, each by
 its address, machine, held id and idle minutes, and counting the
 rest, with how to end one: `mycelium holds <held> end`, told to the
 cell its `started_by` names, for a lane on
-the node's own machine or one its book started on the lane's machine,
-which ends a start for its starter only where its own book took it as
-relayed from there. Any other lane's line says it ends only itself, and
+the node's own machine or one on another machine that its book names
+a starter of and one session claims, as it judges an end asked of it;
+that machine ends a start for its starter only where its own book took
+it as relayed from there. Any other lane's line says it ends only
+itself, and
 the cell is told to ask it to run `mycelium holds self end`; so does
 every lane's line in what its `owner` is told, where that is another
-cell than its starter, since a node ends a hold by its id for its
-starter and for no other session. A lane on
+cell than its starter, since a node ends a hold by its id for the
+session that runs in it and for its starter, and for no other; and so
+does a lane's line in what its starter is told where no session on the
+node's machine has that cell as the first address its presence lists,
+since an end is judged by that address alone. A finding whose every
+lane ends only itself names `mycelium holds self end` alone. A lane on
 another machine whose presence names, as its hold, an id a holder
 could have that a record or a socket among the node's own held
 sessions bears, or names such an id while that folder can't be looked
@@ -8008,8 +8015,13 @@ the kernel's control group of the process at its connection ends,
 below the person's service manager, in the unit declared, whole; the
 kernel names as that process's program the file the declared path
 leads to, read at each proof; and the process is still the one that
-connected. That program answers for each surface that asks through
-it, and the node proves it alone. The log says one line of each
+connected. On a Mac, whose kernel keeps no control groups, the unit
+declared is a label of launchd's: the process runs the declared
+program, its own memory holds that label, launchd itself started it,
+and the kernel's own number for the process reads the same once
+those are read as before. That program answers for each surface
+that asks through it, and the node proves it alone. The log says one
+line of each
 sprout that says a surface, once who asks is judged, whether the
 sprout then starts or is refused: `a sprout is asked by the surface
 launcher: its asker runs in the unit background.slice/agents.service
@@ -8019,8 +8031,7 @@ WHY; it goes on as one that named no surface`. WHY is the first of
 these that holds: `its asker is an agent's process`; `what this
 machine declares gave no answer as it was read`; `this machine
 declares nothing as proving its surfaces`; `this machine's kernel
-names no unit of a process`, as on a Mac, whose node proves no
-surface but the command's, below; `nothing names the process that
+names no unit of a process`; `nothing names the process that
 asks it`; `the unit its asker runs in couldn't be read: ERROR`; `its
 asker runs in the unit
 FOUND, not in DECLARED, which this machine declares as proving its
@@ -8031,8 +8042,21 @@ its surfaces, leads nowhere: ERROR`; `the program its asker runs
 couldn't be read: ERROR`; `its asker runs the program FOUND, not
 LED, where DECLARED leads, which this machine declares as proving
 its surfaces`; `the process that asked can't be told from one that
-took its number since`. FOUND and LED are written with each line
-break and each letter that draws nothing as its escape, such as
+took its number since`. On a Mac the four that name a unit give
+way to these, in this order about the program's own: `this
+machine's kernel tells nothing of its asker, as it tells nothing of
+a process that has ended`, first and once more as the last; `the
+program its asker runs couldn't be read: this machine's kernel
+tells nothing of it`; after the program is the one declared, `its
+asker holds launchd's label FOUND, not DECLARED, which this machine
+declares as proving its surfaces`, or `its asker holds no label of
+launchd's, not DECLARED, which this machine declares as proving its
+surfaces`; `this machine's kernel tells nothing of launchd, which
+would have started its asker`; `its asker holds launchd's label
+DECLARED, which this machine declares as proving its surfaces, but
+launchd didn't start it itself`. FOUND and LED are written with
+each line break and each letter that draws nothing as its escape,
+such as
 `\n`: a process names the unit it runs in and the path of its
 program, and one said as it is would begin a line of its own in the
 log. What is said for a surface in any other

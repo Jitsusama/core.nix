@@ -4,6 +4,8 @@
 
 use std::io::Write;
 
+use terminal_kit::local;
+
 use super::super::Window;
 use super::answers;
 use crate::cells::{self, Cell, Standing};
@@ -57,7 +59,11 @@ impl<Out: Write> Window<Out> {
     /// What cells point him at, newest first, with what they wait
     /// on him to do among it (looks/todos.rs): it is in what the
     /// node last listed of its sessions, each named by its
-    /// session's cell among `all` where the node holds one.
+    /// session's cell among `all` where the node holds one. A
+    /// to-do whose Done its session turned back says so
+    /// (turned.rs), and one he said is done a moment ago, its
+    /// session told, is listed no more unless that is turned back
+    /// (asking.rs).
     pub(super) fn pointed(&self, all: &[Cell]) -> Vec<looks::Look> {
         let by = |id: &str| {
             let cell = all.iter().find(|cell| cell.session == id)?;
@@ -65,7 +71,11 @@ impl<Out: Write> Window<Out> {
         };
         let listed = self.finding.lines.as_deref().unwrap_or_default();
         let now = cells::now();
-        looks::todos::beside(looks::among(listed, now, by), listed, now, by)
+        let mut looks = looks::todos::beside(looks::among(listed, now, by), listed, now, by);
+        self.beheld.turned.said_on(&mut looks, local::at);
+        let now = (self.clock)();
+        looks.retain(|look| !self.beheld.answers.holds(look, now));
+        looks
     }
 
     /// The rows of what cells point him at that answer the words

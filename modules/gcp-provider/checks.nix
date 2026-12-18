@@ -576,7 +576,10 @@ onLinux {
   # is said, or the API answers a read, an ask or the wait on one with
   # anything but what it asked for, it goes by gcloud as it stood and
   # says why in `stops`; a start or stop the cloud took and ended with
-  # an error is never asked of gcloud, and the token is in no file
+  # an error is never asked of gcloud, and the token is in no file. At
+  # the most a start counts by a list asked of the API beside its
+  # reads, or by one kept within ten minutes, and refuses nothing on a
+  # kept one alone; a make counts by gcloud's fresh list always
   # (modules/gcp-provider/a-start-reaches-the-cloud-by-its-api.sh).
   a-start-reaches-the-cloud-by-its-api =
     pkgs.runCommandLocal "a-start-reaches-the-cloud-by-its-api" inputs
