@@ -30,6 +30,10 @@ threw while it ran. The Wi-Fi cases and the Go To cases are built with it.
 shell, read by `sessions.nix` alone, which stays under its length without
 them. `held-start-laid.nix` holds what the check of a start on a hypha a
 session holds lays before its case, apart for the same reason.
+`session-starts.nix` holds the checks of a session started from the
+launcher, which `sessions.nix` gathers with its own and gives its harness
+and stand-ins: a start changes for other reasons than a reopen or a screen
+does.
 
 A check copies the shell's own files with `copied` from `helpers.nix`,
 naming only the ones it uses. `imports.nix` says what each file imports of
