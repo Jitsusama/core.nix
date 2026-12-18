@@ -74,6 +74,11 @@ async fn a_landed_parked_hold_whose_next_start_cant_run_parks_and_never_arrives_
     let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
     let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
     listed_parked(&dir, &mut changes, true).await;
+    // The arrival parks with no key typed, so the window may join
+    // after it: a parked hold asks each window to say when it comes
+    // in front, and a window that read that ask is joined, so what
+    // the wake below shows reaches it.
+    window.sees("\u{1b}[?1004h").await;
     let arrivals = || fs::read_to_string(&arrived).unwrap_or_default();
     assert_eq!(
         arrivals(),
