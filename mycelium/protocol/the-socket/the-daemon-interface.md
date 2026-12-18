@@ -938,7 +938,10 @@ and told as cells come, go, change or arrive from another machine, and
 as a weaving weaves other networks than the one before it, not a message
 at a time. One weaving serves the `network`, `cell` and `woven` records
 made within five seconds of it while every cell goes by the names it
-did, so a session's beat weaves nothing anew, and the next is woven when
+did, so a session's beat weaves nothing anew. Past five seconds it
+serves them while the ties it was woven of are the very ties the node
+holds, which a message heard, a carry noted, an arrival read or a minute
+gone makes others of. The next is woven when
 one of those is asked for after that, never by the talk itself. A cell's
 `woven`, its `networks` and the `woven` and `network` records they name
 are read by three watches, so a weaving that moved tells those watching:
