@@ -10,14 +10,17 @@
  * cache and its compaction read what they always did. A session left
  * on the virtual model would read a price card of zeros.
  *
- * The model is chosen once, at the start, and never again. A model
- * changed under a live session writes its whole context to the new
- * model's cache, so a table that changes reaches only sessions started
- * after it. A session that is started again with its role named, as a
- * parked or reloaded one is, holds answers already: it is moved back
- * onto the model that answered it last, at the effort it was answered
- * at, whatever the table says by then. Where that model can no longer
- * be asked, it is resolved as a fresh start is.
+ * The model is chosen once, at the start. A model changed under a
+ * live session writes its whole context to the new model's cache, so
+ * a table that changes reaches only sessions started after it, and
+ * the one move made after a start is the move up at a compaction of
+ * a session whose work has turned to building (drift.ts). A session
+ * that is started again with its role named, as a parked or reloaded
+ * one is, holds answers already: it is moved back onto the model that
+ * answered it last, or the one it was moved up to where nothing has
+ * answered it since, at the effort it was left at, whatever the table
+ * says by then. Where that model can no longer be asked, it is
+ * resolved as a fresh start is.
  *
  * A session that takes a role from `/model` part way through is not
  * moved: it stays on the virtual model, which goes on asking the model
@@ -48,6 +51,7 @@ import {
 	type KindHanded,
 	levelAsked,
 	modelAsked,
+	movedTo,
 	ROLE_ENTRY,
 	ROLE_PROVIDER,
 	type RolesTable,
@@ -64,6 +68,7 @@ import {
 	THINKING_LEVELS,
 	type ThinkingLevel,
 } from "../../lib/thinking/index.ts";
+import { registerMoveUp } from "./drift.ts";
 import { machineDefault, type NamedModel } from "./machine-default.ts";
 
 /** Why a session's log says it runs on a model its first words did not go to. */
@@ -247,7 +252,10 @@ async function settleAuth(
 /**
  * The model that answered this session last and the effort it was
  * asked at, where its branch holds an answer. A call that failed or
- * was stopped is no answer.
+ * was stopped is no answer. A move up counts as an answer does, at
+ * the effort it left the session at: a session moved and stopped
+ * before the model it was moved to has answered is put back there,
+ * and not on the model it was moved from.
  */
 function answeredLast(
 	ctx: ExtensionContext,
@@ -257,6 +265,12 @@ function answeredLast(
 	for (const entry of ctx.sessionManager.getBranch()) {
 		if (entry.type === "thinking_level_change") {
 			if (isThinkingLevel(entry.thinkingLevel)) level = entry.thinkingLevel;
+			continue;
+		}
+		const up = movedTo(entry);
+		if (up !== undefined) {
+			model = up.model;
+			level = up.level ?? level;
 			continue;
 		}
 		if (entry.type !== "message" || entry.message.role !== "assistant") {
@@ -560,6 +574,7 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 	pi.events?.on(KIND_HANDED, (said) => {
 		if (isKindHanded(said)) said.moves.push(onKind(said));
 	});
+	registerMoveUp(pi, { settled: deps.settled, argv: deps.argv, chosen });
 
 	// A pi from before virtual models has nothing to register a role
 	// with: the rest of the extension still loads there, and no session

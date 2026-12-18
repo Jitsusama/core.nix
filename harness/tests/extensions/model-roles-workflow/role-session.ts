@@ -15,7 +15,9 @@ import {
 	parseRolesTable,
 	roleOfKind,
 	type SettledRoles,
+	sayKindNamed,
 	seedKind,
+	type WorkKind,
 } from "../../../lib/roles/index.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 
@@ -45,13 +47,19 @@ export const NEON = { provider: "google", id: "neon" };
 /** The role of finding, as the model a session is started on. */
 export const FIND = { provider: "role", id: "find" };
 
-/** A machine's table: finding on Astra then Opus, reports on Fable, nothing else. */
-function settled(): Promise<SettledRoles> {
+/**
+ * A machine's table: finding on Astra then Opus, reports on Fable,
+ * and the `rows` a test adds, nothing else.
+ */
+function settled(
+	rows: Readonly<Record<string, readonly string[]>> = {},
+): Promise<SettledRoles> {
 	const parsed = parseRolesTable(
 		{
 			table: {
 				find: ["openai/astra:high", "anthropic/opus:medium"],
 				report: ["anthropic/fable"],
+				...rows,
 			},
 		},
 		"roles",
@@ -98,6 +106,8 @@ export interface Given {
 	readonly headless?: boolean;
 	/** Whether its pi is from before virtual models. */
 	readonly noVirtual?: boolean;
+	/** The rows the machine's table holds beside finding and reports. */
+	readonly rows?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** The level pi's own move leaves a session at: its settings' default. */
@@ -152,7 +162,7 @@ export function session(has: readonly Model[], given: Given = {}) {
 		settled: async () => {
 			await given.waits?.table;
 			return {
-				...(await settled()),
+				...(await settled(given.rows)),
 				...(given.warning === undefined ? {} : { warning: given.warning }),
 			};
 		},
@@ -249,6 +259,13 @@ export function session(has: readonly Model[], given: Given = {}) {
 			if (moves.length === 0) throw new Error("no listener heard the kind");
 			return { ended: () => Promise.all(moves) };
 		},
+		/**
+		 * Say the `kind` the summary of the session's compaction named,
+		 * the session on `on`, as the compaction's end does, which waits
+		 * for what is done of it.
+		 */
+		name: (kind: WorkKind, on: Model | undefined, compaction = "c1") =>
+			sayKindNamed(pi.events, ctx(on) as never, kind, compaction),
 		/** What the role `id` routes a request to, made as `request` says. */
 		route: (id: string, request: object = {}) => {
 			const model = virtual.find((one) => one.id === id);
