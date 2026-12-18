@@ -49,6 +49,8 @@ pub mod takes;
 #[cfg(test)]
 mod takes_input;
 #[cfg(test)]
+mod takes_path;
+#[cfg(test)]
 mod takes_word;
 pub mod typed_within;
 #[cfg(test)]
