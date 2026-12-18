@@ -52,6 +52,7 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 			file: NAME,
 			files: 1,
 			bytes: 5,
+			stamp: expect.any(String),
 			stayed: [
 				{
 					path: "labs/target-mycelium/",

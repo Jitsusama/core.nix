@@ -46,7 +46,7 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { archiveStands, holdsNoFile } from "./archive-stands.ts";
+import { archiveStands, holdsNoFile, type Stands } from "./archive-stands.ts";
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
 import {
 	doneFileOf,
@@ -134,6 +134,7 @@ export function namedIn(handover: Handover): string[] {
  * Each file `handover` names that isn't in `from`, its handover
  * folder, by name. The archive of its scratch is one of them while
  * no file stands under its name at the size its done file gives it
+ * that its own packing wrote
  * (archive-stands.ts), but for one that holds nothing by its done
  * file, and one an earlier arrival's record says was laid whole and
  * then taken away (scratch-taken.ts): an arrival waits for neither,
@@ -279,13 +280,14 @@ export function waitsUntil(waited: Waited): {
  * knows what it lacks, and what lays one that lands later
  * (scratch-late.ts): the program is named and not the session's pi,
  * which asks it only where it runs a harness that knows to. Where a
- * file of `other` bytes holds its name (archive-stands.ts), that is
- * said too, so whoever reads it knows the file there was left alone.
+ * file of `other` bytes holds its name, or `another` packing's of
+ * its size (archive-stands.ts), that is said too, so whoever reads
+ * it knows the file there was left alone.
  */
 export function absentSaid(
 	handover: Handover,
 	name: string,
-	other?: number,
+	stands?: Stands,
 ): string {
 	const bytes = sizeIn(handover, name);
 	const size =
@@ -293,9 +295,13 @@ export function absentSaid(
 			? "of a size its done file doesn't say"
 			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
 	const lands = "lands later `pi-carry lays` lays it";
-	return other === undefined
-		? `${ARCHIVE_ABSENT}, ${size}, and where it ${lands}`
-		: `${ARCHIVE_ABSENT}, ${size}: the file under its name holds ${other} bytes and was left as it lies, and where the archive ${lands}`;
+	const left = "and was left as it lies, and where the archive";
+	if (stands === "unstamped") {
+		return `${ARCHIVE_ABSENT}, ${size}: the file under its name doesn't carry its packing's stamp in its first entry, ${left} ${lands}`;
+	}
+	return typeof stands === "object"
+		? `${ARCHIVE_ABSENT}, ${size}: the file under its name holds ${stands.other} bytes ${left} ${lands}`
+		: `${ARCHIVE_ABSENT}, ${size}, and where it ${lands}`;
 }
 
 /**

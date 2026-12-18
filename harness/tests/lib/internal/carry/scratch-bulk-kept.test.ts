@@ -36,6 +36,7 @@ describe("the folder a carry's parts lie in, right in a scratch", () => {
 			file: NAME,
 			files: 2,
 			bytes: 22,
+			stamp: expect.any(String),
 			stayed: [],
 			stayedNeeded: 0,
 		});

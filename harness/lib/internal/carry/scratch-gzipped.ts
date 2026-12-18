@@ -254,6 +254,45 @@ function memberAt(
 }
 
 /**
+ * The most of a first member's body read for what its archive opens
+ * with: deflate packs a header's block, most of it bytes of
+ * nothing, into far less.
+ */
+const OPENING_READ = 16 * 1024;
+
+/**
+ * The first `bytes` of the archive gzipped in the file held open
+ * as `source`, or nothing where its first member is none a carry
+ * gzips or doesn't unzip that far. It is read to tell one archive
+ * from another and not to lay one, so the member is held to no sum
+ * and read no further than {@link OPENING_READ}: what lays it reads
+ * it whole and checks it ({@link unzipHeld}).
+ */
+export function firstUnzipped(
+	source: number,
+	bytes: number,
+): Buffer | undefined {
+	try {
+		const head = Buffer.alloc(HEAD);
+		if (!filled(source, head, 0)) return undefined;
+		const length = lengthIn(head);
+		if (length === undefined) return undefined;
+		const body = Buffer.alloc(Math.min(length - HEAD - TAIL, OPENING_READ));
+		if (!filled(source, body, HEAD)) return undefined;
+		// Flushed as far as it was read: a body cut short still unzips
+		// what it holds whole, where an end awaited would throw.
+		const holds = inflateRawSync(body, {
+			finishFlush: zlib.Z_SYNC_FLUSH,
+			maxOutputLength: MEMBER_HOLDS,
+		});
+		return holds.length < bytes ? undefined : holds.subarray(0, bytes);
+	} catch {
+		// Not to be read, or no deflate: nothing is known of how it opens.
+		return undefined;
+	}
+}
+
+/**
  * Unzips the file at `from`, as {@link gzipFile} wrote one, into a
  * new file at `to`, holding `most` bytes at the most; answers why it
  * wasn't, with nothing left at `to` that this wrote, or nothing once

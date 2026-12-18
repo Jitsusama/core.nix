@@ -65,9 +65,10 @@ export function layBeside(
  * trees' were still to come and a short while after, then came on
  * without it (crossing.ts), so one that isn't beside it by now is
  * told as not laid, with the size its done file gives it; so is one
- * under whose name a file of another size stands, which is left as
- * it lies, and one that holds nothing by its done file is told as
- * none to lay where it isn't there (archive-stands.ts). It waits
+ * under whose name a file of another size stands, or another
+ * packing's of its size, which is left as it lies, and one that
+ * holds nothing by its done file is told as none to lay where it
+ * isn't there (archive-stands.ts). It waits
  * for no part: the node of the machine it left sends them once the
  * session has started here. One an earlier arrival of the same
  * carry laid whole, taken away since (scratch-taken.ts), is told as
@@ -95,9 +96,9 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 		name === undefined
 			? undefined
 			: archiveStands(handover, arriving.from, name);
-	const other = typeof stands === "object" ? stands.other : undefined;
-	// A file of another size under its name is no archive of this
-	// carry's: it is laid as one that isn't there, and left as it lies.
+	// A file of another size under its name, or another packing's, is
+	// no archive of this carry's: it is laid as one that isn't there,
+	// and left as it lies.
 	const archive =
 		name === undefined
 			? undefined
@@ -105,7 +106,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 				? join(arriving.from, name)
 				: nowhereIn(arriving.from, name);
 	const absent =
-		name === undefined ? undefined : absentSaid(handover, name, other);
+		name === undefined ? undefined : absentSaid(handover, name, stands);
 	const came = { handover, scratch, from: machine, now, archive, absent };
 	const none = stands !== "stands" && holdsNoFile(handover);
 	const laid =

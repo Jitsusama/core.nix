@@ -80,7 +80,11 @@
  * What it doesn't do: look while the session takes no run, so an
  * idle session's archive lies unlaid until its next; lay for a
  * session whose pi runs a harness from before this, or on a machine
- * whose `pi-carry` is; tell a landed archive from one still being
+ * whose `pi-carry` is; lay the archive that lands after another
+ * packing's file of its size stood there, for a session whose pi
+ * holds a file by size alone, as one from before stamps does: that
+ * pi asks once, of the other file, and looks no more; tell a landed
+ * archive from one still being
  * written where its done file gives it no size, which is a hand's
  * copy, since a share lands a file whole or not at all; lay one for
  * an arrival that wasn't the session's newest here; or keep two pis
@@ -91,11 +95,10 @@
  */
 
 import { execFile } from "node:child_process";
-import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { count as counted } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
-import { awaitedSaid } from "./archive-stands.ts";
+import { archiveLanded, awaitedSaid } from "./archive-stands.ts";
 import { type Arrived, newestArrival } from "./arrival-from.ts";
 import { carryOf } from "./arrival-holds.ts";
 import { CLOCKS_DIFFER_MS, sayArrivalHome } from "./arrival-home.ts";
@@ -164,7 +167,7 @@ export interface Awaited {
 	 * parts land in, where it went in parts.
 	 */
 	readonly archive: string;
-	/** The bytes its done file gives it, or its parts, where it says. */
+	/** The bytes its done file gives it, or its parts, where it says: only told. */
 	readonly bytes?: number;
 	/** The parts it went in, as its done file names them, where it did. */
 	readonly parts?: readonly Part[];
@@ -282,21 +285,13 @@ const landingOf = (awaited: Awaited) => ({
  * Whether the archive `awaited` names has landed, as far as can be
  * told, or every part it names that is still to lay: an archive by
  * a file of the very size its done file gives it, where it gives
- * one, since a file of fewer bytes is part of it and one of more is
- * an earlier carry's, kept under its name (archive-stands.ts).
+ * one, that no other packing wrote (archive-stands.ts).
  */
 export function landed(awaited: Awaited): boolean {
 	if (awaited.parts !== undefined) {
 		return partsStand(awaited.parts, landingOf(awaited));
 	}
-	if (awaited.placed) return true;
-	try {
-		const stood = lstatSync(awaited.archive);
-		return awaited.bytes === undefined || stood.size === awaited.bytes;
-	} catch {
-		// Not there yet, or not to be looked at: either way not landed.
-		return false;
-	}
+	return awaited.placed || archiveLanded(awaited.archive, awaited.handover);
 }
 
 /** What a late reading writes of itself in an arrival's record. */
@@ -344,7 +339,8 @@ function saidHome(
 /**
  * Lays the archive `awaited` names for `session`, once it has landed:
  * nothing while it hasn't, by the size its done file gives it where
- * it gives one. Parts it names are laid once every one has landed,
+ * it gives one and the stamp it says where it says one. Parts it
+ * names are laid once every one has landed,
  * and the record then says how many, as `scratchParts`. Laid or
  * not, the arrival's record is written anew with what the laying
  * said, under `scratchLate` where it was laid to its end and
@@ -407,7 +403,8 @@ export type Lays =
 	| { readonly did: "home"; readonly unsaid: readonly string[] }
 	/**
 	 * What its record lacks hasn't all landed, so nothing was read;
-	 * `stands` says so of a file of another size under its name.
+	 * `stands` says so of a file under its name of another size, or
+	 * of its size and another packing's.
 	 */
 	| { readonly did: "awaits"; readonly stands?: string };
 
@@ -440,7 +437,7 @@ export function laysLate(at: {
 	if (awaited === undefined) return undefined;
 	const late = layLanded(awaited, session, at);
 	if (late) return { did: "read", late };
-	const stands = awaitedSaid(awaited.archive, awaited.bytes);
+	const stands = awaitedSaid(awaited.archive, awaited.handover);
 	return { did: "awaits", ...(stands === undefined ? {} : { stands }) };
 }
 

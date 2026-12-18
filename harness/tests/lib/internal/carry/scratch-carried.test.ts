@@ -61,6 +61,7 @@ describe("a quest's scratch, going with a carried session", () => {
 
 		expect(doneIn(from).scratch).toEqual({
 			file: ARCHIVE,
+			stamp: expect.any(String),
 			files: 1,
 			bytes: 4,
 			...HIDDEN,
@@ -82,6 +83,7 @@ describe("a quest's scratch, going with a carried session", () => {
 
 		expect(doneIn(from).scratch).toEqual({
 			file: ARCHIVE,
+			stamp: expect.any(String),
 			files: 1,
 			bytes: 4,
 			...HIDDEN,

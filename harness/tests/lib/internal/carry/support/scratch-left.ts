@@ -3,14 +3,22 @@
  * carry packs and its arrival lays: a lab's output, which goes, and
  * a hidden file right in it, which stays where it was packed; what
  * a done file and an arrival say of it; and an arrival that keeps
- * what it was told of the scratch.
+ * what it was told of the scratch, one whose archive comes half a
+ * minute into its wait, and what is asked of an archive once its
+ * arrival came on without it.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, renameSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { expect } from "vitest";
+import { recordArrival } from "../../../../../lib/internal/carry/arrival-record.ts";
 import { doneFileOf } from "../../../../../lib/internal/carry/handover.ts";
 import type { ScratchLaid } from "../../../../../lib/internal/carry/scratch-laid.ts";
-import { arrivals, fakeClock, QUEST, SESSION } from "./arriving.ts";
+import {
+	awaitsArchive,
+	laysLate,
+} from "../../../../../lib/internal/carry/scratch-late.ts";
+import { arrivals, fakeClock, QUEST, SESSION, scratchOf } from "./arriving.ts";
 import { folder } from "./machines.ts";
 import { wrote } from "./scratch-archive.ts";
 
@@ -64,16 +72,61 @@ const toldArriving =
 	};
 
 /**
+ * The arrival from `from` recorded as one that ended `whole` and
+ * was told `told` of its scratch, held to be awaited by the
+ * session's own pi five minutes on, by the arrival's why; answers
+ * what a `pi-carry lays` asked then does.
+ */
+export function askedLater(
+	from: string,
+	whole: boolean,
+	told: readonly ScratchLaid[],
+) {
+	const scratch = scratchOf(from);
+	const workspaces = dirname(scratch);
+	const came = Date.parse("2026-12-18T12:00:00.000Z");
+	recordArrival(scratch, SESSION, {
+		at: new Date(came).toISOString(),
+		from: "kestrel",
+		whole,
+		said: [],
+		scratch: told[0],
+	});
+	const now = came + 5 * 60_000;
+	expect(
+		awaitsArchive(workspaces, SESSION, now),
+		"the session's own pi awaits it by the arrival's why",
+	).toMatchObject({ archive: join(from, ARCHIVE), bytes: 2560 });
+	return () => laysLate({ workspaces, session: SESSION, now, room: false });
+}
+
+/**
  * What a test file of a scratch going with a carried session works
  * with, its folders kept in `made`: a carry, the scratch a session
- * leaves, and an arrival from a handover folder that keeps what it
- * was told of the scratch.
+ * leaves, an arrival from a handover folder that keeps what it was
+ * told of the scratch, and one whose archive, put aside at `away`,
+ * comes under its name half a minute into its wait, held to have
+ * waited until then for that archive alone.
  */
 export function leaving(made: string[]) {
 	const { carried, arriveAt } = arrivals(made);
+	const arriving = toldArriving(made, arriveAt);
 	return {
 		carried,
 		left: () => leftScratch(made),
-		arriving: toldArriving(made, arriveAt),
+		arriving,
+		arrivingAsItComes: async (from: string, away: string) => {
+			const clock = fakeClock((now) => {
+				if (now === 30_000) renameSync(away, join(from, ARCHIVE));
+			});
+			const arrived = await arriving(from, clock);
+			expect(clock.now(), "it waited until the archive came").toBe(30_000);
+			expect(arrived.said[0]).toMatchObject({
+				kind: "waiting",
+				lacking: [join(from, ARCHIVE)],
+				owed: 2560,
+			});
+			return arrived;
+		},
 	};
 }
