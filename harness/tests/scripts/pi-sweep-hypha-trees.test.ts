@@ -1,19 +1,24 @@
 /**
- * What the sweeper's pass over hyphae's trees is asked by, and which
- * providers of a hypha's trees it loads from the modules the machine
- * names.
+ * What the sweeper's pass over hyphae's trees is asked by, what its
+ * runner hands it, and which providers of a hypha's trees it loads
+ * from the modules the machine names.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { EndedTreesAsking } from "../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import { freesNothingFor } from "../../extensions/work-integration/node-word-frees.ts";
 import { loadHyphaTreeProviders } from "../../extensions/work-integration/sweep-provider-modules.ts";
 import {
 	clearTreeProviders,
 	listTreeProviders,
 } from "../../lib/core/tree/index.ts";
-import { hyphaTreesAsked } from "../../scripts/pi-sweep-hypha-trees.ts";
+import {
+	hyphaTreesAsked,
+	hyphaTreesRun,
+} from "../../scripts/pi-sweep-hypha-trees.ts";
 
 let root: string;
 let told: string[];
@@ -67,6 +72,32 @@ describe("the sweeper's pass over hyphae's trees", () => {
 		).toEqual({ listOnly: true });
 		expect(hyphaTreesAsked([])).toBeUndefined();
 		expect(hyphaTreesAsked(["--session-folders"])).toBeUndefined();
+	});
+
+	it("hands the pass the tree sweep's check of how a node's word is asked, without which it takes nothing", async () => {
+		const askings: EndedTreesAsking[] = [];
+		const env = { XDG_RUNTIME_DIR: root };
+
+		const exit = await hyphaTreesRun({
+			env,
+			listOnly: true,
+			loadWithinMs: 5000,
+			tell: (line) => told.push(line),
+			between: async () => undefined,
+			questsRoot: async () => join(root, "quests"),
+			pass: async (asking) => {
+				askings.push(asking);
+			},
+		});
+
+		expect(exit).toBe(0);
+		expect(askings).toHaveLength(1);
+		expect(askings[0]?.frees).toBe(freesNothingFor);
+		expect(askings[0]).toMatchObject({
+			env,
+			listOnly: true,
+			questsRoot: join(root, "quests"),
+		});
 	});
 
 	it("loads the harness's own provider where no module is named", async () => {
