@@ -133,6 +133,12 @@ describe("a start with no screen of pi's", () => {
 			'{"v":1,"words":"tea"}',
 		],
 		[
+			// As a pi of its own reads it: the flag says so, not its word.
+			"saying no kind where it names a model by its id alone",
+			["--model", "fable_5.2:high"],
+			'{"v":1,"words":"tea"}',
+		],
+		[
 			"as it came where it names no model, so its kind chooses one",
 			[],
 			'{"v":1,"words":"tea","kind":"find"}',

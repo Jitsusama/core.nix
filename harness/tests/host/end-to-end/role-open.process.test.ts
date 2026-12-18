@@ -16,9 +16,10 @@
  * finds it, skipped saying why without one.
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { roleStartedUnder } from "../../../lib/ledger/index.ts";
 import { ROLE_ENTRY, ROLE_PROVIDER } from "../../../lib/roles/index.ts";
 import {
 	type HostProcess,
@@ -34,7 +35,7 @@ import {
 	untilAnswered,
 } from "./support/hosted-case.ts";
 import { harnessUnder } from "./support/quests.ts";
-import { SCRIPTED_TOO, WHOAMI } from "./support/scripted-model.ts";
+import { SCRIPTED, SCRIPTED_TOO, WHOAMI } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
 
 let sealed: Seal;
@@ -128,6 +129,23 @@ it.for(ROADS)(
 				"every answer came from the table's model",
 			).toEqual(answers.map(() => NAMED));
 			expect(answers.length, "it answered").toBeGreaterThan(0);
+			// Spend by role reads the log as pi wrote it, in pi's own order.
+			expect(
+				roleStartedUnder(entries.map((entry) => JSON.stringify(entry))),
+				"the role spend counts its turns under",
+			).toBe("find");
+			// The move is this session's alone: what the machine starts the
+			// next session on stays as its settings said.
+			const settings = JSON.parse(
+				await readFile(
+					join(sealed.home, ".pi", "agent", "settings.json"),
+					"utf8",
+				),
+			);
+			expect(settings, "the machine's default model").toMatchObject({
+				defaultProvider: SCRIPTED.provider,
+				defaultModel: SCRIPTED.id,
+			});
 		});
 	},
 );

@@ -243,7 +243,12 @@ export async function spawnOnKind(
 			model: { provider: ROLE_PROVIDER, id: role },
 			...(level ? { thinkingLevel: level } : {}),
 		},
-		said: level ? `${said} It thinks at ${level}, as the spawn named.` : said,
+		// A conversation in a shared host reads no command line, so there
+		// the table's effort stands over the one its open carried
+		// (model-roles-workflow's started.ts).
+		said: level
+			? `${said} It thinks at ${level}, as the spawn named, except in a shared pi host, where its table's effort stands.`
+			: said,
 	};
 }
 

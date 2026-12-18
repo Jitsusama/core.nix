@@ -320,11 +320,12 @@ export async function sproutFrom(
 		return went;
 	};
 	// What became of its kind, said of every start that began. One that
-	// only may have is told only of a kind its node took none of, since
-	// no answer of its says whether a kind it said went with it.
+	// only may have is told only of a kind this machine's mycelium or
+	// its node took none of, since no answer of its says whether a kind
+	// it said went with it.
 	const kindSaid = (said: Answer, went: SproutAnswer): Answer => {
 		if (kind === undefined) return said;
-		if (nodeTookNone || (went.ok && went.kindUnsaid)) {
+		if (nodeTookNone || went.kindUnsaid) {
 			return saying(said, kindUnsaid(kind));
 		}
 		return went.ok ? saying(said, kindWent(kind)) : said;

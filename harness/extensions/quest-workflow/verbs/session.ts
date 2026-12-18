@@ -649,10 +649,22 @@ async function spawnNaming(
 		said.none = { why: none.why, kept };
 	}
 	const hold = resuming ? await hostHold(resuming) : undefined;
-	if (resuming && hold)
-		return reachedInHost(resuming, hold, {
+	if (resuming && hold) {
+		const reached = reachedInHost(resuming, hold, {
 			...(params.dryRun ? { dryRun: true } : {}),
 		});
+		// A kind the spawn named chose nothing for it, which its answer says
+		// as the window road's does.
+		const { said: ofKind } = await spawnOnKind(
+			params,
+			runsOn,
+			{ fresh: false },
+			ctx.modelRegistry,
+		);
+		return reached.ok && ofKind
+			? { ...reached, message: `${reached.message} ${ofKind}` }
+			: reached;
+	}
 	// The machine it starts held on, the one named or placed. A restart
 	// landing here is settled first rather than started beside itself
 	// (restartsHere, below), and its claim is none as any reopen's is.

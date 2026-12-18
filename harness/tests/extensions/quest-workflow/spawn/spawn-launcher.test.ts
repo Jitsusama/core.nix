@@ -342,7 +342,7 @@ describe("spawn through the desktop's launcher", () => {
 			"at an effort the spawn names",
 			{ thinking: "low" },
 			"role/find:low",
-			"Its kind, find, went as role/find: it runs on what this machine's table names for that kind of work. It thinks at low, as the spawn named.",
+			"Its kind, find, went as role/find: it runs on what this machine's table names for that kind of work. It thinks at low, as the spawn named, except in a shared pi host, where its table's effort stands.",
 		],
 	])(
 		"hands a new session its kind's role in the asking session's model's place, %s",

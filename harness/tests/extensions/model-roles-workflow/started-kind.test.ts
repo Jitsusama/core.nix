@@ -6,16 +6,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ROLE_ENTRY } from "../../../lib/roles/index.ts";
-import {
-	ASTRA,
-	answer,
-	FABLE,
-	FIND,
-	NEON,
-	OPUS,
-	session,
-} from "./role-session.ts";
+import { KIND_HANDED, ROLE_ENTRY } from "../../../lib/roles/index.ts";
+import { ASTRA, answer, FABLE, FIND, OPUS, session } from "./role-session.ts";
 
 /** The log's word that a session was started on a role, as a branch keeps it. */
 const logged = { type: "custom", customType: ROLE_ENTRY, data: {} };
@@ -58,17 +50,20 @@ describe("a session whose start handed it a kind of work", () => {
 	});
 
 	// It already runs on what its machine starts a session on, so a row
-	// that names nothing it can ask moves nothing and fails nothing.
+	// that names nothing it can ask moves nothing, fails nothing and
+	// reads no settings, each read of which waits on pi's lock.
 	it("stays where it started for a role whose row names nothing it can ask, and its log keeps the role", async () => {
-		const { pi, moved, levels, trusts, hand } = session([ASTRA, OPUS, FABLE], {
-			machine: FABLE,
-		});
+		const { pi, moved, levels, trusts, notices, hand } = session(
+			[ASTRA, OPUS, FABLE],
+			{ machine: FABLE },
+		);
 
 		await hand("study", FABLE);
 
 		expect(moved).toEqual([]);
 		expect(levels).toEqual([]);
-		expect(trusts, "reads of the machine's settings").toHaveLength(1);
+		expect(trusts, "reads of the machine's settings").toEqual([]);
+		expect(notices, "nothing was to move it").toEqual([]);
 		expect(pi.recorded.entries).toEqual([
 			{
 				customType: ROLE_ENTRY,
@@ -83,29 +78,11 @@ describe("a session whose start handed it a kind of work", () => {
 		]);
 	});
 
-	it("stays where it started on a machine whose settings can't be read, and its log keeps the role", async () => {
-		const { pi, moved, hand } = session([ASTRA, NEON], {
-			machine: () => {
-				throw new Error("locked");
-			},
-		});
-
-		await hand("study", NEON);
-
-		expect(moved).toEqual([]);
-		expect(pi.recorded.entries[0]?.data).toMatchObject({
-			role: "build",
-			model: "google/neon:xhigh",
-			rank: -1,
-			kind: "study",
-		});
-	});
-
 	// The session answers on what it was started on, so its log must say
 	// the role it was handed whatever became of the move: spend by role
 	// reads it there.
-	it("stays where it started where pi refuses the move, and its log keeps the role and names what was refused", async () => {
-		const { pi, moved, levels, hand } = session([ASTRA, FABLE], {
+	it("stays where it started where pi refuses the move, is told so, and its log keeps the role and names what was refused", async () => {
+		const { pi, moved, levels, notices, hand } = session([ASTRA, FABLE], {
 			refuses: [ASTRA],
 		});
 
@@ -122,8 +99,12 @@ describe("a session whose start handed it a kind of work", () => {
 					rank: -1,
 					passed: ["openai/astra:high"],
 					kind: "find",
+					warning: "pi would not move it onto openai/astra:high",
 				},
 			},
+		]);
+		expect(notices).toEqual([
+			"This session's kind of work, find, moved it onto no model of role/find, so it stays on what it was started on: pi would not move it onto openai/astra:high",
 		]);
 	});
 
@@ -144,19 +125,65 @@ describe("a session whose start handed it a kind of work", () => {
 		});
 	});
 
-	// A move made then would land under the session's first answer.
-	it("is not moved once its start has gone on without it, and its log keeps the role", async () => {
-		const { pi, moved, hand } = session([ASTRA, FABLE]);
+	/** What the log of a start that went on without its move keeps. */
+	const wentOn = {
+		customType: ROLE_ENTRY,
+		data: {
+			role: "find",
+			model: "anthropic/fable:xhigh",
+			rank: -1,
+			passed: [],
+			kind: "find",
+			warning: "its start went on before it was moved",
+		},
+	};
 
-		await hand("find", FABLE, true);
+	// A move made then would land under the session's first answer, and
+	// an entry written then would come after it, where spend by role
+	// reads none: the log says the role as the start goes on.
+	it("is not moved once its start has gone on while its table was read, and its log keeps the role from then", async () => {
+		let read = () => {};
+		const table = new Promise<void>((done) => {
+			read = done;
+		});
+		const { pi, moved, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { table },
+		});
+
+		const start = await handAsItsStart("find", FABLE, 5);
+		expect(pi.recorded.entries, "as the start goes on").toEqual([wentOn]);
+		read();
+		await start.ended();
 
 		expect(moved).toEqual([]);
-		expect(pi.recorded.entries[0]?.data).toMatchObject({
-			role: "find",
-			rank: -1,
-			passed: ["openai/astra:high"],
-			kind: "find",
+		expect(pi.recorded.entries, "once the table was read").toEqual([wentOn]);
+	});
+
+	// pi settles a provider's credentials as it moves, which can outlast
+	// the start's wait: the first request is then out on what the
+	// session was started on, so a move that lands after is undone.
+	it("is put back where its start went on while pi was moving it, and its log keeps the role from then", async () => {
+		let answer = () => {};
+		const move = new Promise<void>((done) => {
+			answer = done;
 		});
+		const { pi, moved, levels, notices, handAsItsStart } = session(
+			[ASTRA, FABLE],
+			{ waits: { move } },
+		);
+
+		const start = await handAsItsStart("find", FABLE, 5);
+		expect(pi.recorded.entries, "as the start goes on").toEqual([wentOn]);
+		expect(moved, "as the start goes on").toEqual([]);
+		answer();
+		await start.ended();
+
+		expect(moved, "onto the role's model and back").toEqual([ASTRA, FABLE]);
+		expect(levels, "at the level it was started at").toEqual(["xhigh"]);
+		expect(pi.recorded.entries, "once pi answered").toEqual([wentOn]);
+		expect(notices).toEqual([
+			"This session's kind of work, find, moved it onto no model of role/find, so it stays on what it was started on: its start went on before it was moved",
+		]);
 	});
 
 	it("keeps the model its start named, which is its caller's", async () => {
@@ -202,13 +229,34 @@ describe("a session whose start handed it a kind of work", () => {
 		expect(pi.recorded.entries).toHaveLength(1);
 	});
 
-	it("is left alone where it runs on no model at all", async () => {
+	// A fresh process may hold no model while its credentials settle,
+	// and answers on whatever pi then picks: its kind still chooses.
+	it("is moved where it runs on no model yet", async () => {
 		const { pi, moved, hand } = session([ASTRA, FABLE]);
 
 		await hand("find", undefined);
 
+		expect(moved).toEqual([ASTRA]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({ rank: 0 });
+	});
+
+	it("keeps the role in its log where it runs on no model yet and its row names none it can ask", async () => {
+		const { pi, moved, hand } = session([FABLE]);
+
+		await hand("find", undefined);
+
 		expect(moved).toEqual([]);
-		expect(pi.recorded.entries).toEqual([]);
+		expect(pi.recorded.entries).toEqual([
+			{
+				customType: ROLE_ENTRY,
+				data: {
+					role: "find",
+					rank: -1,
+					passed: ["openai/astra:high", "anthropic/opus:medium"],
+					kind: "find",
+				},
+			},
+		]);
 	});
 
 	// The move needs no role registered as a model, so a pi that takes
@@ -239,12 +287,19 @@ describe("a session whose start handed it a kind of work", () => {
 		]);
 	});
 
-	it("is left alone by a word that is no kind here", async () => {
-		const { pi, moved, hand } = session([ASTRA, FABLE]);
+	it.each([
+		["a word that is no kind here", { kind: "ponder", moves: [], lapses: [] }],
+		["a bare word", "find"],
+		["a kind said with no way to wait on it", { kind: "find" }],
+	])("is left alone by %s said on its bus", (_what, said) => {
+		const { pi, moved } = session([ASTRA, FABLE]);
 
-		await hand("ponder", FABLE);
+		pi.events.emit(KIND_HANDED, said);
 
 		expect(moved).toEqual([]);
 		expect(pi.recorded.entries).toEqual([]);
+		if (typeof said === "object" && "moves" in said) {
+			expect(said.moves, "nothing to wait on").toEqual([]);
+		}
 	});
 });

@@ -16,7 +16,8 @@
  * and the session stays on what it was started on: a harness from
  * before a kind, or one that knows fewer of them, starts the session
  * all the same. So does a move that fails or takes too long: the
- * start waits for it only so long, and no start is lost to its kind.
+ * start waits for it only so long, tells each listener as it goes on
+ * without one, and no start is lost to its kind.
  *
  * A start that names its own model keeps it, so its seed is handed on
  * saying no kind where the start is passed to a host, which shows its
@@ -51,20 +52,29 @@ export function seedKind(raw: string | undefined): WorkKind | undefined {
 
 /**
  * The seed in `raw` saying no kind of work, for a start that names
- * its own model: the seed as it came where it says none.
+ * its own model: the seed as it came where it says none. A kind is
+ * left out whatever its word or the seed's shape, since the host
+ * that reads it may know kinds and shapes this pi doesn't.
  */
 export function seedSayingNoKind(raw: string): string {
-	if (seedKind(raw) === undefined) return raw;
-	const { kind: _left, ...rest } = JSON.parse(raw) as Record<string, unknown>;
+	let seed: unknown;
+	try {
+		seed = JSON.parse(raw);
+	} catch {
+		// No seed at all, which says no kind.
+		return raw;
+	}
+	if (!isRecord(seed) || !("kind" in seed)) return raw;
+	const { kind: _left, ...rest } = seed;
 	return JSON.stringify(rest);
 }
 
 /**
  * How long a start waits for its kind's move, in milliseconds. A
- * move settles credentials and asks pi for the model, which takes a
- * moment; one that hangs, as on a provider's login that can't be
- * reached, must not hold a session that would have started without a
- * kind.
+ * move reads the machine's table and asks pi for the model, and pi
+ * checks the provider's credentials first, which takes a moment;
+ * one that hangs, as on a provider's login that can't be reached,
+ * must not hold a session that would have started without a kind.
  */
 const MOVE_WAIT_MS = 15_000;
 
@@ -91,11 +101,24 @@ export interface KindHanded {
 	 * would land under an answer.
 	 */
 	readonly late: () => boolean;
+	/**
+	 * What each listener does as the start goes on without its move,
+	 * added as it hears and run before the start's next step: what a
+	 * listener would say of the start is said ahead of its first words,
+	 * however long its move then takes.
+	 */
+	readonly lapses: Array<() => void>;
 }
 
 /** Whether `said` on {@link KIND_HANDED} is a start's kind of work. */
 export function isKindHanded(said: unknown): said is KindHanded {
-	return isRecord(said) && isWorkKind(said.kind) && Array.isArray(said.moves);
+	return (
+		isRecord(said) &&
+		isWorkKind(said.kind) &&
+		Array.isArray(said.moves) &&
+		Array.isArray(said.lapses) &&
+		typeof said.late === "function"
+	);
 }
 
 /**
@@ -120,6 +143,7 @@ export async function handKind(
 		ctx,
 		moves: [],
 		late: () => late,
+		lapses: [],
 	};
 	events.emit(KIND_HANDED, handed);
 	if (handed.moves.length === 0) return;
@@ -127,6 +151,13 @@ export async function handKind(
 	const waited = new Promise<void>((done) => {
 		bound = setTimeout(() => {
 			late = true;
+			for (const lapse of handed.lapses) {
+				try {
+					lapse();
+				} catch {
+					// A listener that can't say so leaves the start as it is.
+				}
+			}
 			done();
 		}, waitMs);
 	});

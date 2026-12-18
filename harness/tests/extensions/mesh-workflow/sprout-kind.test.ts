@@ -212,35 +212,58 @@ describe("the kind mesh_sprout hands on", () => {
 			["--kind=find"],
 			[],
 		]);
+		expect(
+			args.map((ask) => ask.filter((word) => word.startsWith("--once")).length),
+			"the asks made under a name",
+		).toEqual([1, 0, 0]);
 		expect(said(answer), "it began").not.toContain("Nothing was sprouted");
 		expect(said(answer), "what became of its kind").toContain(UNSAID);
 	});
 
 	// Asked again saying none, its kind never left, whatever became of
 	// the start: a session must not think it may have gone with it.
-	it("says a kind went unsaid where its node refused the field and the start then only may have begun", async () => {
-		const { run } = inTurn([
+	it.each([
+		[
+			"its node refused the field",
 			{
 				code: 1,
 				stdout:
 					'{"Err":"unknown field `kind`, expected one of `words`, `folder`, `on`"}\n',
 				stderr: "",
 			},
-			{ code: null, stdout: "", stderr: "", timedOut: true },
-		]);
+		],
+		[
+			"this machine's mycelium refused the flag",
+			{
+				code: 64,
+				stdout: "",
+				stderr:
+					"✕ unexpected argument '--kind' found\n\n  tip: a similar argument exists: '--in'\n",
+			},
+		],
+	])(
+		"says a kind went unsaid where %s and the start then only may have begun",
+		async (_who, refusal) => {
+			const { run } = inTurn([
+				refusal,
+				{ code: null, stdout: "", stderr: "", timedOut: true },
+			]);
 
-		const mayHave = await sproutFrom(
-			{ words: "tea", kind: "find" },
-			"/work",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
+			const mayHave = await sproutFrom(
+				{ words: "tea", kind: "find" },
+				"/work",
+				"42P0R4",
+				run,
+				undefined,
+				seat(),
+			);
 
-		expect(said(mayHave), "what became of its kind").toContain(UNSAID);
-		expect(said(mayHave), "no word that it went").not.toContain("went with it");
-	});
+			expect(said(mayHave), "what became of its kind").toContain(UNSAID);
+			expect(said(mayHave), "no word that it went").not.toContain(
+				"went with it",
+			);
+		},
+	);
 
 	it("says a kind went unsaid where mycelium asked its node once more without it", async () => {
 		const { run, args } = answering({

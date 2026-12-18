@@ -9,6 +9,7 @@ import {
 	registerWorkRoles,
 } from "../../../extensions/model-roles-workflow/started.ts";
 import {
+	handKind,
 	KIND_HANDED,
 	type KindHanded,
 	parseRolesTable,
@@ -71,6 +72,11 @@ export interface Given {
 	readonly refuses?: readonly Model[];
 	/** What pi's move throws, where it finds no key for a model it listed. */
 	readonly fails?: string;
+	/** What the machine's table, or pi's move, waits on before it answers. */
+	readonly waits?: {
+		readonly table?: Promise<void>;
+		readonly move?: Promise<void>;
+	};
 	/** The level pi started the session at; xhigh where a test names none. */
 	readonly startedAt?: string;
 	/** The models pi can ask only once their provider's credentials are settled. */
@@ -107,6 +113,7 @@ export function session(has: readonly Model[], given: Given = {}) {
 		// As pi's own: a move is refused onto a model it can't ask, and sets
 		// the level its settings name over the session's.
 		setModel: (async (model: Model) => {
+			await given.waits?.move;
 			if (given.fails !== undefined) throw new Error(given.fails);
 			if (given.refuses?.includes(model) || !asks.includes(model)) return false;
 			moved.push(model);
@@ -121,10 +128,13 @@ export function session(has: readonly Model[], given: Given = {}) {
 		}) as never,
 	});
 	const deps: RolesDeps = {
-		settled: async () => ({
-			...(await settled()),
-			...(given.warning === undefined ? {} : { warning: given.warning }),
-		}),
+		settled: async () => {
+			await given.waits?.table;
+			return {
+				...(await settled()),
+				...(given.warning === undefined ? {} : { warning: given.warning }),
+			};
+		},
 		argv: () => given.argv ?? [],
 		machineDefault: (_cwd, trusted) => {
 			trusts.push(trusted);
@@ -177,11 +187,11 @@ export function session(has: readonly Model[], given: Given = {}) {
 		},
 		/**
 		 * Hand the session, started on `on`, the kind its seed says, as
-		 * its start does, `late` where the start has gone on without it.
-		 * What a listener does of it is awaited bare, so one that throws
-		 * fails its case where the start itself would go on.
+		 * its start does. What a listener does of it is awaited bare, so
+		 * one that throws fails its case where the start itself would go
+		 * on.
 		 */
-		hand: async (kind: string, on: Model | undefined, late = false) => {
+		hand: async (kind: string, on: Model | undefined) => {
 			const said = seedKind(JSON.stringify({ v: 1, words: "tea", kind }));
 			if (said === undefined) return;
 			const handed: KindHanded = {
@@ -189,10 +199,25 @@ export function session(has: readonly Model[], given: Given = {}) {
 				role: roleOfKind(said),
 				ctx: ctx(on) as never,
 				moves: [],
-				late: () => late,
+				late: () => false,
+				lapses: [],
 			};
 			pi.events.emit(KIND_HANDED, handed);
 			await Promise.all(handed.moves);
+		},
+		/**
+		 * Hand it the kind as its start itself does, which waits `waitMs`
+		 * for the move and goes on. It answers once the start has gone
+		 * on, with a wait for what its listeners were still doing.
+		 */
+		handAsItsStart: async (kind: string, on: Model, waitMs: number) => {
+			const moves: Promise<unknown>[] = [];
+			pi.events.on(KIND_HANDED, (said) => {
+				moves.push(...(said as KindHanded).moves);
+			});
+			const seed = JSON.stringify({ v: 1, words: "tea", kind });
+			await handKind(pi.events, ctx(on) as never, seed, waitMs);
+			return { ended: () => Promise.all(moves) };
 		},
 		/** What the role `id` routes a request to, made as `request` says. */
 		route: (id: string, request: object = {}) => {

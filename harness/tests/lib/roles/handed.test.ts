@@ -74,10 +74,20 @@ describe("the seed of a start that names its own model", () => {
 		});
 	});
 
+	// The host that reads the seed may know kinds and shapes this pi
+	// doesn't, and would move the session off the model its start named.
+	it.each([
+		["a word that is no kind here", seed({ kind: "ponder" })],
+		["a kind in a shape this pi doesn't know", seed({ kind: "find" }, 3)],
+	])("goes on saying no kind where it says %s", (_which, raw) => {
+		const { kind: _left, ...rest } = JSON.parse(raw);
+		expect(JSON.parse(seedSayingNoKind(raw))).toEqual(rest);
+	});
+
 	it.each([
 		["says no kind", seed({ told: "the pot is warm" })],
-		["says a word that is no kind here", seed({ kind: "ponder" })],
 		["is no JSON", "kind=find"],
+		["is no seed", '["kind"]'],
 	])("goes on as it came where it %s", (_which, raw) => {
 		expect(seedSayingNoKind(raw)).toBe(raw);
 	});
@@ -149,6 +159,44 @@ describe("a start's kind of work, said on its session's bus", () => {
 		expect(heard[0]?.late(), "whether the start went on without it").toBe(true);
 	});
 
+	// What a listener says of a start it could not move in time must be
+	// said ahead of the start's first words, however its move then ends.
+	it("has each listener say so before it goes on, one that fails no bar to the next", async () => {
+		const order: string[] = [];
+		const events = bus((said) => {
+			if (!isKindHanded(said)) return;
+			said.moves.push(new Promise(() => {}));
+			said.lapses.push(
+				() => {
+					throw new Error("no log to write");
+				},
+				() => order.push(`lapsed, late ${said.late()}`),
+			);
+		});
+		const brief = 20;
+
+		await handKind(events, ctx, seed({ kind: "find" }), brief);
+		order.push("went on");
+
+		expect(order).toEqual(["lapsed, late true", "went on"]);
+	});
+
+	it("has no listener say so where each was done in time", async () => {
+		const lapsed: string[] = [];
+		const events = bus((said) => {
+			if (!isKindHanded(said)) return;
+			said.moves.push(Promise.resolve());
+			said.lapses.push(() => lapsed.push("lapsed"));
+		});
+		const brief = 20;
+
+		await handKind(events, ctx, seed({ kind: "find" }), brief);
+		// Past the wait, so a bound left standing would have run by now.
+		await new Promise((resolve) => setTimeout(resolve, 2 * brief));
+
+		expect(lapsed).toEqual([]);
+	});
+
 	it("tells a listener done in time that the start still waits", async () => {
 		const heard: KindHanded[] = [];
 		const events = bus((said) => {
@@ -165,8 +213,13 @@ describe("a start's kind of work, said on its session's bus", () => {
 	});
 
 	it("reads nothing else said on the channel as a kind", () => {
-		expect(isKindHanded({ kind: "ponder", moves: [] }), "no kind").toBe(false);
+		const whole = { kind: "find", moves: [], lapses: [], late: () => false };
+		expect(isKindHanded({ ...whole, kind: "ponder" }), "no kind").toBe(false);
 		expect(isKindHanded({ kind: "find" }), "nowhere to add a move").toBe(false);
+		expect(
+			isKindHanded({ kind: "find", moves: [] }),
+			"nowhere to hear the start went on",
+		).toBe(false);
 		expect(isKindHanded("find"), "a word").toBe(false);
 	});
 });

@@ -295,6 +295,33 @@ describe("spawn resume", () => {
 		);
 	});
 
+	// It is reached, not started, so its kind chose nothing, and an
+	// answer that said nothing of it would leave that to be guessed.
+	it("says a kind of work chose no model for a session a host keeps", async () => {
+		const state = buildState();
+		const ctx = fakeCtx(tmpRoot, "spawner");
+		await handle(state, fakePi(), ctx, { action: "create", title: "Alpha" });
+		const kept = "01a1be5c-fff0-70a1-9301-f505d5634bf8";
+		await handle(state, fakePi(), ctx, {
+			action: "session-attach",
+			sessionId: kept,
+		});
+		writeLog(kept, 60 * 60 * 1000);
+		keepOnRoster("work-background", kept);
+
+		const result = await handle(state, fakePi(), ctx, {
+			action: "spawn-tab",
+			id: state.questId as string,
+			kind: "find",
+		});
+
+		expect(result).toMatchObject({ ok: true, details: { how: "hosted" } });
+		if (!result.ok) throw new Error("expected ok");
+		expect(result.message).toContain(
+			"Its kind, find, chose no model: a session taken up again keeps the model it was started on.",
+		);
+	});
+
 	it("wakes a session its running host rested parked after its process ended, answering as for one open there", async () => {
 		// 1DZYLJ on 28 November: its child crashed, its host rested it
 		// parked, and a spawn refused it for four hours.
