@@ -567,6 +567,7 @@ ShellRoot {
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
+        bellLeavesTheBareApproval(bells);
         noticeLeavesWhatHeAnswered(live, bells);
         bellRingsOnceForAnAnswerTurnedBack(live, bells);
         bellRingsOnceForAnAnswerLetGo(live, bells);
@@ -1505,6 +1506,43 @@ ShellRoot {
             JSON.stringify([noticed[3], noticed[5]]));
     }
 
+    // A panel taken back unanswered left a bare approval at its own
+    // start, with no answers or count. It rang again, even where the
+    // first bell had been held. Another start is a new ask.
+    function bellLeavesTheBareApproval(bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const before = bells();
+        const now = Date.now();
+        const bare = offset => {
+            const since = new Date(now + offset).toISOString();
+            return { known: `LIVE01 approval@${since}`, wants: "approval", since: since,
+                rings: true, putOff: false, said: "No answer", answers: null };
+        };
+        const panel = offset => {
+            const one = bare(offset);
+            return Object.assign({}, one, { known: one.known + " raised:7", said: "Allow?",
+                answers: { want: `approval@${one.since}`, raised: 7, own: false,
+                    choices: [{ value: "yes", label: "Yes" }] } });
+        };
+        const told = one => {
+            Sessions.wantsKind.said(JSON.stringify({ id: "all",
+                changed: [one === null ? first : Object.assign({}, first, one, { also: [] })] }));
+            return bells() - before;
+        };
+        const heard = [told(panel(0)), told(null), told(bare(0)), told(bare(1))];
+        Sessions.behindTheLock = true;
+        heard.push(told(panel(2)));
+        Sessions.behindTheLock = false;
+        Sessions.lockLetGo = true;
+        heard.push(told(bare(2)));
+        told(null);
+        Sessions.rung = rungWas;
+        expect("a bare approval at the panel's start spends no second bell, rung or held, "
+            + "but one a millisecond later rings",
+            JSON.stringify(heard) === "[1,1,1,2,2,2]", JSON.stringify(heard));
+    }
+
     // An ask he answered from the launcher, or in a window that shows
     // its session, and that its session then says again, under the
     // count it had or a later start's, makes no sound and puts no
@@ -2080,10 +2118,12 @@ ShellRoot {
             + "and an ask whose names were let go beneath another rings no second time "
             + "as it comes up, and put off then is hushed as itself with its names let "
             + "go again",
-            JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
+            Number.isFinite(got[4]?.belledAt)
+                && JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
                 === JSON.stringify([0,
                     [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
-                    { first: 3, newest: 3, belled: 3, asked: 3, sounded: "rung" }, [8, 2], 0,
+                    { first: 3, newest: 3, belled: 3, belledAt: got[4].belledAt,
+                        asked: 3, sounded: "rung" }, [8, 2], 0,
                     [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));

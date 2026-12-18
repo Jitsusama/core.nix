@@ -8647,9 +8647,10 @@ Singleton {
                 // want's stamp and came since (WantRaisings.js's wantOver).
                 if (Date.parse(thing.since ?? "") < began && !over)
                     continue;
-                if (beneath || again) {
+                const bare = WantRaisings.bareAfter(before, session.address, thing);
+                if (beneath || again || bare) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, again ? "again" : "beneath"));
+                        wordsShown, bare ? "bare" : again ? "again" : "beneath", bare));
                     // One a start said again under another sum than the
                     // one that went by says both, so how often a start
                     // moves a sum is counted (WantMoves.js's sumWent).
