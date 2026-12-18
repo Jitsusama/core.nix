@@ -82,7 +82,9 @@ impl Guard {
     /// How a pass on the watched filesystem `device`, made `band` for
     /// `why` and starting at `tick`, spaces its Nix deletes, or none for a
     /// filesystem not watched. A pass of the routine rests too while a
-    /// healthy store's deletes are gathered, as [`gathered`] has it.
+    /// healthy store's deletes are gathered, as [`gathered`] has it,
+    /// unless the store is near Nix's own `min-free`, under which Nix
+    /// collects by itself and holds every build behind it.
     pub(super) fn deletes_on(
         &self,
         tick: &Tick,
@@ -92,7 +94,7 @@ impl Guard {
     ) -> Option<Spacing> {
         let unpaid = self.delete_rest.unpaid();
         let now = tick.wall + self.stepped.elapsed().as_secs_f64();
-        let gathers = gathered(why) && self.delete_rest.gathering(now);
+        let gathers = gathered(why) && self.delete_rest.gathering(now) && !self.near_min_free();
         let rests = self.delete_rest.resting(now);
         self.watched.get(&device).map(|watched| {
             // Only a disk healthy now gathers. Each step's measure ends

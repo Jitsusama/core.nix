@@ -2881,16 +2881,14 @@ fn garbage_passes(store: &Store) -> usize {
     store.passes().iter().filter(alone).count()
 }
 
-/// The moment, as [`later`] counts them, a minute past the hour a
-/// healthy store gathers from the end of the last pass the journal
-/// holds. The guard dates that end from its step's start, later than
-/// the journal's by what the step did before the pass, which the minute
-/// covers on a loaded builder.
-fn gathered_out(store: &Store) -> f64 {
-    let passes = store.passes();
-    let last = passes.last().expect("no pass ran");
-    let ended = last["at"].as_f64().unwrap() + last["seconds"].as_f64().unwrap();
-    ended - later(0.0) + disk_guard::band::HEALTHY_DELETES_GATHER + 60.0
+/// A moment, as [`later`] counts them, by which the hour is out that a
+/// healthy store gathers from a pass just ended, stepped at the moment
+/// `stepped`, as `later` counts it too. The guard dates the pass's end
+/// as its step's moment and how long that step had run, which is no
+/// longer than the case has run since its first moment, so no margin is
+/// guessed for a loaded builder.
+fn gathered_out(stepped: f64) -> f64 {
+    stepped + (now() - later(0.0)) + disk_guard::band::HEALTHY_DELETES_GATHER
 }
 
 // On 18 December a laptop's guard, its disk healthy all day, made 33
@@ -2910,7 +2908,7 @@ fn healthy_what_processes_let_go_within_an_hour_of_a_delete_goes_in_one() {
     let mut guard = store.guard(store.config_as_given("0%", "0%"));
     listed_later(&store, &mut guard, 0.0, &CALM);
     step_later_until(&store, &mut guard, 1.0, &CALM, |_, _| !free.exists());
-    let (alone, out) = (garbage_passes(&store), gathered_out(&store));
+    let (alone, out) = (garbage_passes(&store), gathered_out(1.0));
     // A process ends every ten minutes, each a reason to collect, as on
     // a machine where builds and evaluations come and go all day.
     for (n, minutes) in [10.0, 20.0, 30.0].into_iter().enumerate() {
@@ -2949,7 +2947,7 @@ fn healthy_upkeep_within_an_hour_of_a_delete_leaves_what_it_is_offered_gathered(
     let ended = 6.0 * 3600.0 - 600.0;
     step_later_until(&store, &mut guard, ended, &BUSY, |_, _| !built.exists());
     assert_eq!(deletes(&store), 1, "{:?}", store.log());
-    let out = gathered_out(&store);
+    let out = gathered_out(ended);
     let found = store.dead("bbb-found", 2.0 * 3600.0, 4096);
     let listed = 6.0 * 3600.0 + 60.0;
     step_later_until(&store, &mut guard, listed, &CALM, |store, _| {
@@ -2962,6 +2960,26 @@ fn healthy_upkeep_within_an_hour_of_a_delete_leaves_what_it_is_offered_gathered(
     );
     assert_eq!(lists(&store), 2, "{:?}", store.log());
     step_later_until(&store, &mut guard, out, &CALM, |_, _| !found.exists());
+    assert_eq!(deletes(&store), 2, "{:?}", store.log());
+}
+
+#[test]
+fn healthy_a_store_near_nixs_own_min_free_gathers_nothing() {
+    // Under min-free every Nix worker that adds a path collects for
+    // itself, and every build and add waits behind them, so garbage a
+    // store near it is offered goes by the rest alone, healthy or not.
+    let store = Store::new();
+    fs::write(store.root.join("min-free"), format!("{}\n", 1_u64 << 60)).unwrap();
+    let free = store.dead("aaa-free", 2.0 * 3600.0, 4096);
+    let held = store.dead("bbb-held", 2.0 * 3600.0, 4096);
+    let holding = store.root.join("temproots/4242");
+    fs::write(&holding, format!("{}\0", held.display())).unwrap();
+    let mut guard = store.guard(store.config_as_given("0%", "0%"));
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later_until(&store, &mut guard, 1.0, &CALM, |_, _| !free.exists());
+    // Its process ends ten minutes on, well within the hour.
+    fs::remove_file(&holding).unwrap();
+    step_later_until(&store, &mut guard, 600.0, &BUSY, |_, _| !held.exists());
     assert_eq!(deletes(&store), 2, "{:?}", store.log());
 }
 

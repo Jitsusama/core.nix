@@ -1787,7 +1787,10 @@ name.
   upkeep and the garbage's own are the routine; a reach and an
   account's ask wait on the rest alone. Only a store's disk healthy now
   gathers: measured in any other band it ends the gathering at once,
-  between passes too, and a restart forgets it. Known and left: the
+  between passes too, and a restart forgets it. Nor does a store
+  within 10 GiB of Nix's own `min-free` gather, healthy or not, since
+  under that floor Nix collects by itself and every build waits behind
+  it. Known and left: the
   hour and the rest are both kept by the wall clock, so a clock set
   back holds Nix's deletes short of nearly full as far as it moved, or
   until a restart; and the journal gives a batch the hour keeps the
