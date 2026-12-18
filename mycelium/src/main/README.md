@@ -152,6 +152,9 @@ than fewer, longer ones.
   session stays on the machine it starts on, and what the command
   says of a node from before a sprout said it; a module of
   `sprouting.rs`.
+- `sprout_unattended.rs`: what `mycelium sprout --unattended` says
+  of a node from before a sprout said nobody attends its session,
+  and how that node's refusal is known; a module of `sprouting.rs`.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
 - `stands_asked.rs`: what `mycelium stands` takes, and how the
