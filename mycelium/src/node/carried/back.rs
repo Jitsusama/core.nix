@@ -570,20 +570,19 @@ impl<S: Store> Shared<S> {
     /// in as it is carried for `for_whom`: the one its presence claims,
     /// refused where its process shows it stricter
     /// ([`ground::as_shown`]), and never looser than any it was seen
-    /// in, since what a process shows comes and goes. A room's seat
-    /// proved by its hold ([`ForWhom::AHold`]) is judged in the fence
-    /// this node said it started that hold in, and no process is read
-    /// for it: the owner its presence names is this node, as a room's
-    /// node writes of each presence it keeps for a worker, so none is
-    /// proved the seat's own to show a fence. That word is the node's
-    /// alone and only ever tightens. A stricter fence its presence
+    /// in, since what a process shows comes and goes. An agents' machine's
+    /// session proved by its hold ([`ForWhom::AHold`]) is judged in the
+    /// fence this node said it started that hold in, and no process is read
+    /// for it: the owner its presence names is this node, as an agents'
+    /// machine's node writes of each presence it keeps for a worker, so
+    /// none is proved the session's own to show a fence. That word is the
+    /// node's alone and only ever tightens. A stricter fence its presence
     /// says, or one it was seen in, still holds; a looser one loosens
-    /// nothing; and one it says that this build can't read is taken
-    /// as strict, as the node says of the hold of a presence that
-    /// says one ([`worker`]), never as no claim. With it, for any
-    /// other carry, what the look at its process proved of the hold
-    /// it runs in ([`Owned`]); none for such a seat, whose process
-    /// isn't read.
+    /// nothing; and one it says that this build can't read is taken as
+    /// strict, as the node says of the hold of a presence that says one
+    /// ([`worker`]), never as no claim. With it, for any other carry, what
+    /// the look at its process proved of the hold it runs in ([`Owned`]);
+    /// none for such a session, whose process isn't read.
     pub(in crate::node) async fn fence_carried_in(
         &self,
         target: &Session,

@@ -1,6 +1,6 @@
-//! The tests of how a take went, as a room's session asks it through
-//! the worker socket: what that socket never takes of a build, who is
-//! answered, and how an ask of a room beside crosses the link.
+//! The tests of how a take went, as a worker's session asks it through the
+//! worker socket: what that socket never takes of a build, who is answered,
+//! and how an ask of a worker beside crosses the link.
 
 use std::time::Duration;
 
@@ -17,8 +17,8 @@ use crate::store::memory::Memory;
 use crate::wire::{Answer, NO_SUCH_ASK, Request};
 
 /// What `machine` answers this process `ask`, a connection's first line,
-/// once it does: asked on a thread of its own, as a seat's command
-/// waits on its answer.
+/// once it does: asked on a thread of its own, as a session's command waits
+/// on its answer.
 pub(super) fn asked(machine: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
     let mut session = client_of(machine);
     tokio::task::spawn_blocking(move || session.ask(&ask))
@@ -91,8 +91,8 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
 
 /// What `machine`'s link says as it connects to a node: that it
 /// carries how a take went, over a link held to its name. Each test
-/// asks of a room named for itself alone: the turns asks of a room
-/// take are the process's, which every test here shares.
+/// asks of a worker named for itself alone: the turns asks of a worker take
+/// are the process's, which every test here shares.
 pub(super) fn beside(machine: &str) -> Value {
     json!({"Carry": {"machine": machine, "reopens": true, "stood": true, "held": true}})
 }
@@ -170,11 +170,11 @@ async fn a_hold_that_reads_the_realm_asks_how_its_own_machines_take_went() {
     );
 }
 
-// An ask of a room beside waits on that room, whose end of the link
-// hands its node two at once and refuses one past them. So the seats
-// of a room take turns at the rooms beside it, one ask over a link at
-// a time, which leaves the other of the two to whoever asks at the
-// node's own socket while that room's node answers.
+// An ask of a worker beside waits on that machine, whose end of the link
+// hands its node two at once and refuses one past them. So the sessions of
+// a worker take turns at the workers beside it, one ask over a link at a
+// time, which leaves the other of the two to whoever asks at the node's own
+// socket while that machine's node answers.
 #[tokio::test]
 async fn a_session_asks_how_a_machine_besides_take_went_over_its_link_one_at_a_time() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -186,8 +186,8 @@ async fn a_session_asks_how_a_machine_besides_take_went_over_its_link_one_at_a_t
         json!({"ask": 0, "asked": "Stood"}),
         "wren's link is handed the seat's ask"
     );
-    // A second seat asks of wren too; and a read of the realm sent
-    // after it is answered, so the node has had its line.
+    // A second session asks of wren too; and a read of the realm sent after
+    // it is answered, so the node has had its line.
     let mut second = client_of(&machine);
     second.say(&json!({"Stood": {"machine": "wren"}}));
     let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
@@ -254,7 +254,7 @@ pub(super) fn went(machine: &str) -> Value {
         "now": 2, "lender": "tern", "kept": true}}})
 }
 
-/// What a seat that asked hears next, read on a thread of its own.
+/// What a session that asked hears next, read on a thread of its own.
 pub(super) fn next(mut session: Client) -> JoinHandle<Value> {
     tokio::task::spawn_blocking(move || session.next())
 }
@@ -277,7 +277,7 @@ async fn a_second_sessions_ask_of_a_machine_crosses_its_link_once_the_first_is_a
     let mut second = client_of(&machine);
     second.say(&of_avocet);
     // A read of the realm answered after, so the node has had the
-    // second seat's line.
+    // second session's line.
     let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
@@ -445,8 +445,8 @@ async fn a_session_gone_by_its_turn_has_no_worker_machine_asked_for_it() {
         .expect("it hangs up");
     drop(gone);
     // A read of the realm answered after, so the node has had the
-    // gone seat's lines. Its place and the first's are the two a
-    // hold has, so one more seat asks once the first is answered.
+    // gone session's lines. Its place and the first's are the two a hold
+    // has, so one more session asks once the first is answered.
     let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
         .await
         .expect("the seat's run");
@@ -455,7 +455,7 @@ async fn a_session_gone_by_its_turn_has_no_worker_machine_asked_for_it() {
     assert_eq!(first.await.expect("the seat's run"), went("godwit"));
     let mut last = asked(&machine, of_godwit);
     // So the next frame is the second its link is handed, and the
-    // last seat's: the one that went had none.
+    // last session's: the one that went had none.
     assert_eq!(
         handed(&mut lines, &mut last).await,
         json!({"ask": 1, "asked": "Stood"}),
@@ -636,7 +636,7 @@ async fn a_machine_no_link_reaches_is_refused_at_once_whatever_else_is_asked() {
     assert_eq!(first.await.expect("the seat's run"), went("sanderling"));
 }
 
-/// What a seat hears of `machine`, a room beside, which refuses its
+/// What a session hears of `machine`, a worker beside, which refuses its
 /// ask in the words `chosen`.
 pub(super) async fn refused_by(machine: &str, chosen: &str) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -725,9 +725,9 @@ async fn the_log_says_which_hold_read_how_which_machines_take_went_and_nothing_i
     assert_eq!(unreached, json!({"Err": "no link reaches bittern now"}));
     assert_eq!(reached, went("phalarope"), "what phalarope said");
     let said = crate::lines::said();
-    // Of a room's take: that this hold asked of a machine no link
-    // reaches is a line every test here that asks of one may say,
-    // and is held where another hold says it (`refused.rs`).
+    // Of a worker's take: that this hold asked of a machine no link reaches
+    // is a line every test here that asks of one may say, and is held where
+    // another hold says it (`refused.rs`).
     let of_takes: Vec<&String> = (said.iter())
         .filter(|line| line.contains("'s take went"))
         .collect();

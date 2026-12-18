@@ -1,4 +1,4 @@
-//! What a room's node keeps toward waking its parked seats
+//! What a worker's node keeps toward waking its parked sessions
 //! ([`super::rouse`]) across a stop longer than the hour a floor is
 //! held back by, and how the floor it keeps in its first minutes
 //! stands and moves on.
@@ -43,8 +43,8 @@ async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started
     before.read_sessions();
     looked(&before).await;
     // The node before left its floor two hours back. While none
-    // ran, a line landed for each of seven parked seats ninety
-    // minutes back, and 257 after them for a seat that isn't here.
+    // ran, a line landed for each of seven parked sessions ninety minutes
+    // back, and 257 after them for a session that isn't here.
     floor_left(&before, 7_200_000);
     for n in 0..7 {
         let session = format!("@HELD{n}");
@@ -87,7 +87,7 @@ async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
     before.read_sessions();
     looked(&before).await;
     // The node before left its floor ten minutes back, and a line
-    // landed for each of seven parked seats while none ran.
+    // landed for each of seven parked sessions while none ran.
     floor_left(&before, 600_000);
     for n in 0..7 {
         let session = format!("@HELD{n}");
@@ -124,8 +124,8 @@ async fn a_floor_held_where_the_node_before_left_it_moves_on_as_the_first_minute
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (before, _holdings) = parked_worker_machine(dir.path()).await;
     // The node before left its floor twenty minutes back. Two lines
-    // landed for a seat that isn't here while none ran: one sent
-    // five minutes before that floor, and one five minutes after.
+    // landed for a session that isn't here while none ran: one sent five
+    // minutes before that floor, and one five minutes after.
     let left = floor_left(&before, 1_200_000);
     kept(&before, &sent(1_500_000, &["@9WRKR9"]));
     kept(&before, &sent(900_000, &["@9WRKR9"]));

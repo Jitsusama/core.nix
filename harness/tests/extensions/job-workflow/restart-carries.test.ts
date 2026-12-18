@@ -24,6 +24,7 @@ import {
 	restartCarried,
 	startsAgainOn,
 	startsAhead,
+	stopForStart,
 } from "../../../lib/internal/session/restart-carries.ts";
 import { findJobHost, type Job } from "../../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../../lib/jobs/take-up.ts";
@@ -61,6 +62,7 @@ function activate(log: unknown[] = [], id = "s1") {
 		isIdle: () => true,
 		sessionManager: {
 			getBranch: () => log,
+			getEntries: () => log,
 			getSessionId: () => id,
 			getSessionFile: () => file(),
 		},
@@ -268,6 +270,80 @@ describe("the job workflow asking whether a start again takes a result's moment"
 			jobs: 1,
 			heldBy: [{ id: "j2", kind: "shell", label: "a gate" }],
 		});
+	});
+});
+
+// 17 December: eighteen sessions were each asked to stop their timers
+// and watchers by hand before a start asked from outside could go.
+describe("a seat stopping its session's commands for a start asked from outside", () => {
+	/** A bash call in a session's log, as pi writes the turn that made it. */
+	const called = (id: string, command: string) => ({
+		type: "message",
+		message: {
+			role: "assistant",
+			content: [{ type: "toolCall", id, name: "bash", arguments: { command } }],
+		},
+	});
+
+	it("stops each command out, says nothing of its end, and answers its command whole", async () => {
+		const whole = "sleep 27000\necho the guard is up";
+		const pi = activate([called("call-7", whole)]);
+		await pi.fire("session_start", { reason: "startup" });
+		const host = findJobHost(pi.events);
+		const timer = host?.start({
+			kind: "shell",
+			label: "sleep 27000 ...",
+			toolCallId: "call-7",
+		});
+		const watcher = host?.start({ kind: "shell", label: "bash watch.sh" });
+		const fleet = host?.start({ kind: "subagent", label: "three readers" });
+
+		const stopped = stopForStart(pi.events, "s1");
+
+		expect(stopped).toEqual([
+			{ id: timer?.id, command: whole, since: expect.any(String) },
+			{
+				id: watcher?.id,
+				command: "bash watch.sh",
+				since: expect.any(String),
+			},
+		]);
+		expect(timer?.signal.aborted, "the timer, stopped").toBe(true);
+		expect(watcher?.signal.aborted, "the watcher, stopped").toBe(true);
+		expect(fleet?.signal.aborted, "a fleet is no command").toBe(false);
+		expect(host?.pending?.(), "no end waits to be said").toBe(1);
+		expect(lostAtStart(pi.events, "s1", false, true)).toEqual({
+			jobs: 1,
+			heldBy: [{ id: fleet?.id, kind: "subagent", label: "three readers" }],
+		});
+	});
+
+	it("counts no command a loss for such a start, nor an end not yet said", async () => {
+		const pi = activate();
+		await pi.fire("session_start", { reason: "startup" });
+		const host = findJobHost(pi.events);
+		host?.start({ kind: "shell", label: "a build" }).finish({ summary: "ok" });
+		host?.start({ kind: "shell", label: "a timer" });
+
+		expect(lostAtStart(pi.events, "s1"), "at a look").toMatchObject({
+			jobs: 2,
+		});
+		expect(lostAtStart(pi.events, "s1", false, true)).toEqual({ jobs: 0 });
+	});
+
+	it("stops nothing of another session's, nor once its own has ended", async () => {
+		const pi = activate();
+		await pi.fire("session_start", { reason: "startup" });
+		const timer = findJobHost(pi.events)?.start({
+			kind: "shell",
+			label: "a timer",
+		});
+
+		expect(stopForStart(pi.events, "another")).toEqual([]);
+		expect(timer?.signal.aborted, "stopped for another's ask").toBe(false);
+
+		await pi.fire("session_shutdown", { reason: "reload" });
+		expect(stopForStart(pi.events, "s1"), "nobody answers").toEqual([]);
 	});
 });
 

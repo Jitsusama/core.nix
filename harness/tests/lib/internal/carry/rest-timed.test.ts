@@ -14,7 +14,7 @@ import {
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
-import { nameFor } from "../../../../lib/internal/carry/carry-away.ts";
+import { nameFor } from "../../../../lib/internal/carry/handed-name.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import type { QuestHere } from "../../../../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../../../../lib/internal/carry/rest.ts";

@@ -26,6 +26,8 @@
         "needsCount": "1 needs you",
         "askBack": "back \u00b7 it took nothing of your answer",
         "askBackBecause": "back \u00b7 it took nothing of your answer: {why}",
+        "askLetGo": "back \u00b7 your answer could not be given",
+        "askLetGoBecause": "back \u00b7 your answer could not be given: {why}",
         "answerCount": "1 answer",
         "answersCount": "{count} answers",
         "answered": "answered",

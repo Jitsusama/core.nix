@@ -1,4 +1,4 @@
-//! What cells sense, as a room asks it through the worker socket: a
+//! What cells sense, as a worker asks it through the worker socket: a
 //! reader says what it found and a lane reads what its own cell was
 //! told, only where the node's own start line opens it, every unit so
 //! told marked as the lanes' account's word.

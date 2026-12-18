@@ -14,13 +14,17 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { withCallSignal } from "../../../lib/core/exec/call-signal.ts";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
 import {
 	declareGuard,
 	type GuardDeclaration,
 	setConfiguredModes,
 } from "../../../lib/guardian/policy.ts";
-import { setGuardReportSink } from "../../../lib/guardian/report.ts";
+import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../lib/guardian/report.ts";
 import { resetUnanswered } from "../../../lib/guardian/unanswered.ts";
 import { hearLines, resetAway } from "../../../lib/internal/away/state.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
@@ -54,13 +58,19 @@ const made = (more: { atWindow?: boolean }): GuardDeclaration => ({
 	...more,
 });
 
-/** The closer the gate of `guard`, set to ask, hands its panel. */
-async function closerOf(guard: GuardDeclaration): Promise<PromptCloser> {
+/** The gate of `guard`, set to ask. */
+function gateOf(guard: GuardDeclaration) {
 	const { name } = guard;
 	declareGuard(guard);
 	setConfiguredModes({ [name]: "block" });
 	const approval = approvalUnder(name, "Send");
 	if (approval.kind !== "ask") throw new Error(`it ${approval.kind}, not ask`);
+	return approval;
+}
+
+/** The closer the gate of `guard`, set to ask, hands its panel. */
+async function closerOf(guard: GuardDeclaration): Promise<PromptCloser> {
+	const approval = gateOf(guard);
 	let handed: PromptCloser | undefined;
 	await approval.asked(async (closer) => {
 		handed = closer;
@@ -79,6 +89,45 @@ describe("a guard that keeps its gate to its session's window", () => {
 
 	it("is no guard that doesn't say it", async () => {
 		expect((await closerOf(made({}))).atWindow).toBeUndefined();
+	});
+
+	it("says so in the entry its gate leaves where its call was stopped unanswered", async () => {
+		const reports: GuardReport[] = [];
+		setGuardReportSink((report) => reports.push(report));
+		const approval = gateOf(made({ atWindow: true }));
+		const call = new AbortController();
+
+		await withCallSignal(call.signal, () =>
+			approval.asked((closer) => {
+				closer.shown?.();
+				call.abort();
+				return Promise.resolve(null);
+			}),
+		);
+
+		expect(reports).toHaveLength(1);
+		expect(reports[0]).toMatchObject({
+			kind: "unanswered",
+			answered: { road: "stop", atWindow: true },
+		});
+	});
+
+	it("leaves no such mark in the entry of a gate no guard keeps so", async () => {
+		const reports: GuardReport[] = [];
+		setGuardReportSink((report) => reports.push(report));
+		const approval = gateOf(made({}));
+		const call = new AbortController();
+
+		await withCallSignal(call.signal, () =>
+			approval.asked((closer) => {
+				closer.shown?.();
+				call.abort();
+				return Promise.resolve(null);
+			}),
+		);
+
+		expect(reports).toHaveLength(1);
+		expect(reports[0]?.answered, "no mark").not.toHaveProperty("atWindow");
 	});
 });
 

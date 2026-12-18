@@ -1,6 +1,6 @@
-//! The pin of a place given up: a seat that hangs up while its ask
-//! of how a room's take went waits leaves its place to the next, a
-//! module of `../reads.rs` that shares `stood.rs`'s helpers.
+//! The pin of a place given up: a session that hangs up while its ask of
+//! how a worker's take went waits leaves its place to the next, a module of
+//! `../reads.rs` that shares `stood.rs`'s helpers.
 
 use serde_json::json;
 
@@ -37,7 +37,7 @@ async fn a_session_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
     // (8 December 2026, three whole gates lost to it).
     let mut last = None;
     for _ in 0..7 {
-        // The seat before hangs up as it waits.
+        // The session before hangs up as it waits.
         drop(last.take());
         let waits = soon(async {
             loop {
@@ -47,8 +47,8 @@ async fn a_session_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
                     .await
                     .expect("the seat's run");
                 assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-                // Refused only until the node has heard the seat
-                // before it hang up; then it is taken and waits.
+                // Refused only until the node has heard the session before
+                // it hang up; then it is taken and waits.
                 if unanswered(&session) {
                     break session;
                 }

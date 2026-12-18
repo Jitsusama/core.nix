@@ -575,6 +575,24 @@ describe("the trees that go along, asked of where they go", () => {
 	});
 });
 
+describe("a tree that goes along named at a place in the work tool's trees", () => {
+	it("is asked of nowhere, since every machine takes a tree there, and keeps its place", async () => {
+		const placed = [{ folder: "/t/hidden", place: "/trees/hidden-0123" }];
+		const asked: string[] = [];
+
+		const along = await alongTaken(
+			{ go: ["/t/hidden", "/t/fits"], left: [], placed },
+			async (tree) => {
+				asked.push(tree);
+				return tree === "/t/hidden" ? "no room takes it" : undefined;
+			},
+		);
+
+		expect(along).toEqual({ go: ["/t/hidden", "/t/fits"], left: [], placed });
+		expect(asked).toEqual(["/t/fits"]);
+	});
+});
+
 describe("a tree that goes along, where what takes it couldn't be asked", () => {
 	it("is left and says so, the carry not refused", async () => {
 		const along = await alongTaken({ go: ["/t/unasked"], left: [] }, () =>

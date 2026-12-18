@@ -1,6 +1,6 @@
-//! What a room counts a lane from the room beside it toward: that
-//! room's relays alone, where the link's key proved the relay and the
-//! end holding this node's claim on that room asks, and the agents no
+//! What a worker counts a lane from the worker beside it toward: that
+//! machine's relays alone, where the link's key proved the relay and the
+//! end holding this node's claim on that machine asks, and the agents no
 //! cell is charged for otherwise.
 
 use super::beside::{a_machine, skiff_beside_machines, sprouts};
@@ -17,12 +17,12 @@ pub(super) async fn sent_to_tern() -> Start {
     sent.lock().expect("what tern was asked")[0].clone()
 }
 
-/// Where the room [`a_machine`] makes in `far` keeps its book of starts.
+/// Where the machine [`a_machine`] makes in `far` keeps its book of starts.
 fn book_in(far: &Path) -> PathBuf {
     far.join("mycelium").join("starts.jsonl")
 }
 
-/// Fills the book of the room to be made in `far` with a cell's whole
+/// Fills the book of the machine to be made in `far` with a cell's whole
 /// number of starts in the last minute by agents no cell is charged
 /// for, each as `more` says besides.
 fn hour_spent(far: &Path, more: &Value) {
@@ -38,7 +38,7 @@ fn hour_spent(far: &Path, more: &Value) {
     fs::write(book, lines).expect("its book");
 }
 
-/// The newest line of the book of the room in `far`.
+/// The newest line of the book of the machine in `far`.
 pub(super) fn newest_booked(far: &Path) -> Value {
     let lines = fs::read_to_string(book_in(far)).expect("its book");
     serde_json::from_str(lines.lines().last().expect("a line")).expect("JSON")
@@ -61,10 +61,10 @@ pub(super) fn ends_link_with(shared: &mut Shared<Memory>, far: &Path, machine: &
     crate::stand_in::holds_locked(&far.join("proc").join("31"), machine, &claim);
 }
 
-/// What the room in `far`, whose shared hour others spent, answers
-/// `start` relayed from skiff over a link its key proved, once
-/// `stood` has made the room what the case asks: its refusal, and
-/// how its book keeps the line.
+/// What the machine in `far`, whose shared hour others spent, answers
+/// `start` relayed from skiff over a link its key proved, once `stood` has
+/// made it what the case asks: its refusal, and how its book keeps the
+/// line.
 async fn refused_with_the_rest(
     far: &Path,
     start: Start,

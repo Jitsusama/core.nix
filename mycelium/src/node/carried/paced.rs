@@ -160,7 +160,7 @@ pub(in crate::node) enum Asks {
     Own,
     /// An agent that orchestrates the session's quest, by an order.
     Order,
-    /// A program on the machine that made this room, of its seat.
+    /// A program on the machine that made this one, of its session.
     Program,
 }
 

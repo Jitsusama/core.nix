@@ -1,14 +1,13 @@
-//! The tests of which rooms the answer to the person's stop of
-//! agents' starts names, and of what the log says where it can't
-//! name one, beside the tests of the stop itself in
-//! `machines_stopped.rs`, whose node and links these lean on.
+//! The tests of which machines the answer to the person's stop of agents'
+//! starts names, and of what the log says where it can't name one, beside
+//! the tests of the stop itself in `machines_stopped.rs`, whose node and
+//! links these lean on.
 //!
-//! The answer is how the person reads which rooms their stop
-//! reached. These hold what the cases beside left unheld: a room
-//! that said its starts are allowed still, the order of the names,
-//! which of the book's makes are named, and the book read only
-//! while a stop stands. A room released while kept is held beside,
-//! in `machines_gone.rs`.
+//! The answer is how the person reads which machines their stop reached.
+//! These hold what the cases beside left unheld: an agents' machine that
+//! said its starts are allowed still, the order of the names, which of the
+//! book's makes are named, and the book read only while a stop stands. A
+//! machine released while kept is held beside, in `machines_gone.rs`.
 
 use super::carried::carried;
 use super::machines_stopped::{
@@ -17,10 +16,10 @@ use super::machines_stopped::{
 };
 use super::*;
 
-// A room asked to stop that says its starts are allowed still was
-// reached and is not stopped: the list names it as not known
-// stopped, with the word its answer ended in, so the person reads
-// that agents there may start sessions.
+// An agents' machine asked to stop that says its starts are allowed still
+// was reached and is not stopped: the list names it as not known stopped,
+// with the word its answer ended in, so the person reads that agents there
+// may start sessions.
 #[tokio::test]
 async fn the_list_names_a_machine_that_said_its_starts_allowed_to_the_stop_as_not_known_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -39,9 +38,9 @@ fn carries_as(machine: &str) -> Value {
     json!({"Carry": {"machine": machine, "reopens": true, "starts_of": true, "stops": true}})
 }
 
-// The rooms are named in the order of their names' bytes, whatever
-// order they linked in: every capital before every small letter, so
-// a reader that sorts as the node does finds each where it looks.
+// The machines are named in the order of their names' bytes, whatever order
+// they linked in: every capital before every small letter, so a reader that
+// sorts as the node does finds each where it looks.
 #[tokio::test]
 async fn the_stops_answer_names_machines_of_two_letter_cases_in_the_order_of_their_bytes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -81,8 +80,8 @@ fn book_unreadable(dir: &Path) {
 }
 
 // Where the book can't be read the person is answered all the same,
-// and the log is what says a room may be missing from the answer:
-// it names why. Once the stop is resumed the book is read no more,
+// and the log is what says an agents' machine may be missing from the
+// answer: it names why. Once the stop is resumed the book is read no more,
 // so the log says no more of it.
 #[tokio::test]
 async fn a_book_of_makes_unread_is_said_in_the_log_while_the_stop_stands_and_not_after() {
@@ -150,8 +149,8 @@ async fn the_list_names_a_machine_whose_make_is_past_its_time_and_not_yet_let_go
 }
 
 // A book kept in one file by two realms' nodes holds both their
-// makes: another realm's room is that realm's node's to stop, and
-// isn't named here.
+// makes: another realm's machine is that realm's node's to stop, and isn't
+// named here.
 #[tokio::test]
 async fn the_stops_answer_names_no_worker_machine_another_realm_made() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -169,8 +168,8 @@ async fn the_stops_answer_names_no_worker_machine_another_realm_made() {
 }
 
 // A make kept before makes named their realm names none, and the
-// book holds it apart from this realm's. It may be a room all the
-// same, so it is named as the realm's own are.
+// book holds it apart from this realm's. It may be an agents' machine all
+// the same, so it is named as the realm's own are.
 #[tokio::test]
 async fn the_stops_answer_names_a_machine_whose_make_names_no_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -188,13 +187,13 @@ async fn the_stops_answer_names_a_machine_whose_make_names_no_realm() {
     );
 }
 
-/// The word the node's answer says where the rooms it names may be
-/// fewer than the machines it made, or nothing where it says none.
+/// The word the node's answer says where the machines it names may be fewer
+/// than the machines it made, or nothing where it says none.
 async fn short(person: &Shared<Memory>, act: &str) -> Value {
     answered(person, act).await["Ok"]["Starts"]["rooms_short"].clone()
 }
 
-// Where the book can't be read, a room made here that no link
+// Where the book can't be read, an agents' machine made here that no link
 // reaches is left out, and until this word the answer read as whole:
 // it says the names may be too few, and why in one word.
 #[tokio::test]
@@ -382,14 +381,14 @@ fn an_answer_saying_its_machines_too_few_by_a_word_of_tomorrow_is_read_whole() {
     }
 }
 
-/// The rooms the node's answer names, or nothing where it names none.
+/// The machines the node's answer names, or nothing where it names none.
 async fn machines(person: &Shared<Memory>, act: &str) -> Value {
     answered(person, act).await["Ok"]["Starts"]["rooms"].clone()
 }
 
-// A disk that stalls must hide no room the node already knew: where
-// the book isn't read in its time the answer names what the last
-// read that read it named, and says they may be too few.
+// A disk that stalls must hide no machine the node already knew: where the
+// book isn't read in its time the answer names what the last read that read
+// it named, and says they may be too few.
 #[tokio::test]
 async fn a_book_that_stalls_names_the_machines_its_last_read_named() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -538,7 +537,7 @@ async fn a_torn_book_names_a_make_naming_no_realm_it_could_read() {
 }
 
 // A book that holds a torn line and no make it could read names no
-// room and says the names may be too few all the same.
+// machine and says the names may be too few all the same.
 #[tokio::test]
 async fn a_torn_book_with_no_make_it_could_read_names_no_worker_machine_and_says_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -587,8 +586,8 @@ async fn a_book_that_stalls_again_after_it_read_whole_is_said_slow_again() {
 }
 
 // A node that has read its book at no time since it started names
-// no room from it, and its log must not say that it names what a
-// read named: the one sentence said holds for both.
+// no machine from it, and its log must not say that it names what a read
+// named: the one sentence said holds for both.
 #[tokio::test]
 async fn a_book_no_read_has_read_since_the_node_started_is_said_to_name_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -613,8 +612,8 @@ fn set_aside(dir: &Path) -> (PathBuf, Stalled) {
 }
 
 // What is named where the book isn't read is as old as the last
-// read: a room made since is not among them until a read reads the
-// book, which then names it.
+// read: an agents' machine made since is not among them until a read reads
+// the book, which then names it.
 #[tokio::test]
 async fn a_machine_made_since_the_last_read_is_named_only_once_the_book_is_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");

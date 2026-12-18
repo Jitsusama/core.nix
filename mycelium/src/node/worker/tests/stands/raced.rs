@@ -82,8 +82,8 @@ async fn a_look_goes_by_the_word_of_the_judgement_whose_sessions_it_reads() {
 /// it presents to the node started after. The line is one the store
 /// held as that node started, or one that lands `live` milliseconds
 /// after it started, a judgement of the sessions following it. The
-/// seat presents `later` milliseconds on, a judgement of the
-/// sessions ending just before it where `judged`.
+/// session presents `later` milliseconds on, a judgement of the sessions
+/// ending just before it where `judged`.
 async fn woken_across_a_start(live: Option<u64>, later: u64, judged: bool) -> bool {
     woken_across_a_start_read_for(0, live, later, judged).await
 }
@@ -100,8 +100,8 @@ async fn woken_across_a_start_read_for(
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (hold, wake, _) = hold_of(&shared);
-    // The seat is woken and runs on, so its node settles a line
-    // and keeps a floor beside its holds.
+    // The session is woken and runs on, so its node settles a line and
+    // keeps a floor beside its holds.
     let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
@@ -198,11 +198,11 @@ async fn a_nodes_first_minutes_run_from_when_it_has_read_its_store() {
     }
 }
 
-/// A node made again on the room of session 05f6 after its node
-/// ended, the seat having run across that, with its hold's record:
-/// the node before woke the seat for a line and settled it, so it
-/// left a floor beside its holds. The node made again has neither
-/// judged its sessions nor read its store.
+/// A node made again on the machine of session 05f6 after its node ended,
+/// the session having run across that, with its hold's record: the node
+/// before woke the session for a line and settled it, so it left a floor
+/// beside its holds. The node made again has neither judged its sessions
+/// nor read its store.
 async fn ran_across_a_start(dir: &Path, apart: &Path) -> (Again, PathBuf) {
     let (shared, holdings) = parked_worker_machine(dir).await;
     let (hold, wake, _) = hold_of(&shared);
@@ -427,10 +427,10 @@ async fn woken_again_past(mode: u32) -> Option<bool> {
     Some(wake.exists())
 }
 
-// The lines a node's store held as it started were in its room
-// before one that landed while it read them, though that read
-// brings them in behind it: where they fill the 256 kept, it is one
-// of them that goes, and the line that landed stays for its seat.
+// The lines a node's store held as it started were in its machine before
+// one that landed while it read them, though that read brings them in
+// behind it: where they fill the 256 kept, it is one of them that goes, and
+// the line that landed stays for its session.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_as_a_node_reads_its_store_outlasts_those_the_store_held() {
     let (dir, apart) = (tempfile::tempdir(), tempfile::tempdir());

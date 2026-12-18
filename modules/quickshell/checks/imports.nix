@@ -401,6 +401,7 @@
     "launcher/Ago.js"
     "launcher/AnswersUngiven.js"
     "launcher/AskChanged.js"
+    "launcher/AskLife.js"
     "launcher/ForYou.js"
     "launcher/ForYouAsks.js"
     "launcher/ForYouCells.js"

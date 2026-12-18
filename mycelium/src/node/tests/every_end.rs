@@ -1,8 +1,8 @@
 //! Every session a node saw end for good, kept whatever its quest and
 //! past the node's own life: one that ended here, unparked or parked
-//! with nothing left to wake it, and on a room the one a hold that is
-//! over ran; never one that stands here again, nor one that left for
-//! another machine.
+//! with nothing left to wake it, and on an agents' machine the one a hold
+//! that is over ran; never one that stands here again, nor one that left
+//! for another machine.
 //!
 //! Long because each way the record could say more than its node
 //! knows has its case here, and they share what stands a session, a
@@ -251,8 +251,8 @@ async fn a_session_that_left_for_another_machine_is_no_end() {
     );
 }
 
-// A room's node lets a seat's presence go as its hold ends, so no
-// presence there says a session ended: what its holder kept of the
+// An agents' machine's node lets a session's presence go as its hold ends,
+// so no presence there says a session ended: what its holder kept of the
 // end names the hold, and the node the session it last saw run in
 // it. One that stands on another machine by that machine's own word
 // went on.
@@ -280,7 +280,7 @@ async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
     assert!(ended(&skiff).is_empty(), "neither ended while it runs");
 
     // Each hold ends as asked, and the node lets its presence go; the
-    // second seat stands on kestrel after, as one carried there does.
+    // second session stands on kestrel after, as one carried there does.
     for (id, hold) in [("0e71", "5e551071"), ("0e72", "5e551072")] {
         fs::remove_file(held.join(format!("{hold}.json"))).expect("its record goes");
         ended_here(dir.path(), hold, 0, &json!({"code": 0, "asked": true}));

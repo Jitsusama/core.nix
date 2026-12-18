@@ -129,7 +129,8 @@ const LOOKING_AT_ONCE: usize = 2;
 
 /// How many quests this node asks of the machine it hangs from at
 /// once ([`Hyphae::asking`]): as many as that machine's link answers
-/// at once, so a room's sessions never hold more of it than it gives.
+/// at once, so an agents' machine's sessions never hold more of it than it
+/// gives.
 const ASKING_AT_ONCE: usize = 2;
 
 /// How long an ask past [`ASKING_AT_ONCE`] waits for a turn, in the
