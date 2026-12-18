@@ -94,7 +94,11 @@
  * the ones long let go, a bounded pass at a time; and it says, in
  * the journal alone, what that pass took or why it took none, what
  * those folders hold and what each bounded pass last took
- * (extensions/work-integration/sweep-stores.ts).
+ * (extensions/work-integration/sweep-passes.ts). Last, on a cloud
+ * machine, it lists the folders a start made sessions under the
+ * trees, takes an ended session's that nobody stands in after its
+ * capture, and tells a living session of its own once
+ * (extensions/quest-workflow/sessions/lanes-swept.ts).
  *
  * Node runs it as it stands, stripping the types:
  *
@@ -109,6 +113,8 @@
  *
  * Given `--folders` it sweeps nothing, takes no turn at the lock and
  * lists every folder under the trees (work-integration/sweep-folders.ts).
+ * Given `--session-folders` it makes that last pass alone, and given
+ * `--session-folders=list` the pass lists and takes none.
  */
 
 import { readFileSync } from "node:fs";
@@ -122,6 +128,10 @@ import {
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
+import {
+	lanesAsked,
+	lanesPassLines,
+} from "../extensions/quest-workflow/sessions/lanes-swept.ts";
 import { livingHyphae } from "../extensions/quest-workflow/sessions/living-hyphae.ts";
 import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
 import {
@@ -145,12 +155,11 @@ import {
 	takeKeptWorkAndLog,
 } from "../extensions/work-integration/sweep-kept-work.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
-import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
-import { sandboxPassLine } from "../extensions/work-integration/sweep-sandbox.ts";
 import {
-	enginePassLine,
-	storeLines,
-} from "../extensions/work-integration/sweep-stores.ts";
+	callLook,
+	passesAfterSweep,
+} from "../extensions/work-integration/sweep-passes.ts";
+import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import type { TreeProvider } from "../lib/core/work/broker.ts";
 import {
 	listsFirstProcess,
@@ -764,37 +773,26 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 if (import.meta.main) {
 	const listing = foldersFor(process.argv.slice(2), claimsNow, tell);
 	if (listing !== undefined) process.exit(await listing);
+	/** The pass over the session folders under a cloud machine's trees. */
+	const lanes = async (listOnly = false) => {
+		const asking = { env: process.env, onCall: callLook, listOnly };
+		for (const line of await lanesPassLines(asking)) tell(line);
+	};
+	const alone = lanesAsked(process.argv.slice(2));
+	if (alone !== undefined)
+		process.exit(await lanes(alone.listOnly).then(() => 0));
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep
 	// the run going until its unit's clock stops it.
 	const began = Date.now();
 	const swept = await sweepOutside();
-	// At every run but one stood down for a quiet disk. The pass over
-	// the engine's folders takes only at a moment that may carry one,
-	// and says what it took or why it took none; the rest reads dates
-	// and stamps, removes none, and stops at its half minute.
+	// At every run but one stood down for a quiet disk: the passes over
+	// what no session can age (sweep-passes.ts), then the session
+	// folders under a cloud machine's trees.
 	if (swept.end !== "skipped") {
-		// A look of its own for each pass, as it comes to take, and
-		// nothing where it couldn't ask: a pass's line then says it
-		// took unable to see a call. One look for the two would let
-		// the second remove through a call begun while the first ran.
-		const onCall = async () => {
-			let unasked = false;
-			const watch = sweepCallWatch(() => {
-				unasked = true;
-			});
-			const on = await watch.look();
-			return unasked ? undefined : on;
-		};
-		tell(await enginePassLine({ began, env: process.env, onCall }));
-		// The strict sandbox's folders of sessions gone, at the same
-		// moments and under a look of its own.
-		tell(await sandboxPassLine({ began, env: process.env, onCall }));
-		const until = Date.now() + 30_000;
-		for (const line of await storeLines(until, await questStatusesNow())) {
-			tell(line);
-		}
+		await passesAfterSweep(began, process.env, tell, questStatusesNow);
+		await lanes();
 	}
 	process.exit(exitCodeOf(swept));
 }

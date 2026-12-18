@@ -28,6 +28,11 @@ of every session is here.
   room goes at that session's end for good and at the settle of its
   carry, as this machine reads itself for either
   (`lib/internal/room/lane-goes.ts` has the rule).
+- `lanes-swept.ts`: the machine's sweep over those folders, as this
+  machine reads itself for it: which sessions its records name for
+  each, how the node says each stands, who stands in one, and the
+  take of an ended session's (`lib/internal/room/lanes-pass.ts` has
+  the rule). `scripts/pi-sweep.ts` runs it.
 - `cell-asked-at-birth.ts`: the cell the first hypha a started
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
