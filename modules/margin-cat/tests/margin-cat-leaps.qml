@@ -432,10 +432,11 @@ QtObject {
                 const all = frames(Posts.shows(two.done, want("there"),
                     told(again.legs, { her: 0, left: 0 })));
                 const dropped = frames(one);
-                // Her plan a breath longer, as a real niri's was (6.2 s, 2026-12-18): he
+                // Her plan a breath longer, as a real niri's was (6.5 s, 2026-12-18): he
                 // stands at his row first, she gone behind him or before him; longer
                 // yet, the floor.
-                const lingers = [[6200, 1], [6200, -1], [7000, 1]].map(([left, faces]) => {
+                const plans = [[6200, 1], [6200, -1], [6500, 1], [7500, 1]];
+                const lingers = plans.map(([left, faces]) => {
                     const run = frames(Posts.shows(start, want("there waits to drop"),
                         told(head.legs, Object.assign({}, waits, { her: -219, left, faces }))));
                     const off = run.findIndex(on => /Gathering|Bolting/.test(on.pose));
@@ -515,11 +516,12 @@ QtObject {
             chained.map(way => way.took), [[203, 14, 280, 246], [227, 14, 215, 220]]);
         // On his thirds the one run missed by four frames and he sat on the floor,
         // by her three seconds after she sat (a real niri, 2026-12-18).
-        expect("a breath early for one run, he stands at his row up to 0.8 s, turned to look "
+        expect("a breath early for one run, he stands at his row up to 1.2 s, turned to look "
             + "the way she went where his back was to her, and goes it in one; over that "
             + "he waits on the floor",
             chained[0].lingers, [[32, "Veering,About,Veering,trots", 406, false, 44],
                 [41, "trots,Veering,About,Veering", 407, false, 44],
+                [48, "Veering,About,Veering,trots", 422, false, 44],
                 [13, "Veering,About,Veering", 203, false, 612]]);
         const air = /Springing|Dropping|Squatting|Landing/;
         const halves = [gone(packed("under", 300, { side: 1 }), "over", 240, glass),
