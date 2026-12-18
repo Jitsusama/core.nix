@@ -1,0 +1,16 @@
+[
+ {
+  "do": "state"
+ },
+ {
+  "do": "prompt",
+  "text": "Carry on: add a `report` subcommand that prints each account's monthly totals as a table, with tests, and run every test. Then say how many tests pass.",
+  "tag": "after-move"
+ },
+ {
+  "do": "state"
+ },
+ {
+  "do": "quit"
+ }
+]

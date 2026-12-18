@@ -1,0 +1,27 @@
+[
+ {
+  "do": "prompt",
+  "text": "In this folder write `ledger.py`: a small double-entry ledger library in Python with no dependencies (Account names as strings, a Transaction of postings in integer cents that must sum to zero, Ledger.post, Ledger.balance(account), Ledger.trial_balance()), and `test_ledger.py` with unittest covering balanced and unbalanced postings and balances. Run the tests until they pass, then say in two lines what you built.",
+  "tag": "build-1"
+ },
+ {
+  "do": "prompt",
+  "text": "Now add a CSV import to ledger.py: Ledger.load_csv(path) reads rows `date,description,account,amount_cents`, where a blank line ends a transaction, and refuses an unbalanced transaction with the line number it starts at. Add tests for it with small CSV files written in the tests, and run every test.",
+  "tag": "build-2"
+ },
+ {
+  "do": "prompt",
+  "text": "Now add a command line to ledger.py: `python ledger.py balance <csv> [account]` and `python ledger.py trial <csv>`, with exit code 2 and a one-line message on a bad file. Add tests that run it as a subprocess, and run every test.",
+  "tag": "build-3"
+ },
+ {
+  "do": "compact",
+  "tag": "compact"
+ },
+ {
+  "do": "state"
+ },
+ {
+  "do": "quit"
+ }
+]

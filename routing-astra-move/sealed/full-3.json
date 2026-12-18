@@ -1,0 +1,20 @@
+[
+ {
+  "do": "state"
+ },
+ {
+  "do": "prompt",
+  "text": "One more small thing: add a `--json` flag to `balance` that prints the balances as JSON, with a test. Run every test and say how many pass.",
+  "tag": "after-bring-back"
+ },
+ {
+  "do": "compact",
+  "tag": "compact-2"
+ },
+ {
+  "do": "state"
+ },
+ {
+  "do": "quit"
+ }
+]
