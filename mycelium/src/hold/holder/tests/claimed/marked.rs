@@ -88,6 +88,36 @@ fn a_mark_laid_says_its_claim_whole_and_goes_when_lifted() {
     );
 }
 
+// A mark laid by a node that said no time of its claim names none,
+// and reads as the claim it says all the same.
+#[test]
+fn a_mark_that_says_no_time_reads_as_its_claim_and_says_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claim = Claim::of_this_process("c-1", "run-1").expect("a claim of this process");
+    let named = json!({
+        "carry": "c-1", "run": "run-1", "pid": claim.pid, "pid_started": claim.pid_started,
+    });
+    fs::write(claimed::mark(dir.path(), ID), named.to_string()).expect("the mark is written");
+
+    let laid = claimed::laid(dir.path(), ID).expect("the mark reads as a claim");
+
+    assert_eq!(
+        (
+            laid.carry.as_str(),
+            laid.run.as_str(),
+            laid.pid,
+            laid.pid_started
+        ),
+        ("c-1", "run-1", claim.pid, claim.pid_started),
+        "the claim is the one the mark names"
+    );
+    let said = serde_json::to_value(&laid).expect("a claim is JSON");
+    assert!(
+        said["at"].is_null(),
+        "wanted: no time said of a mark that names none: {said}"
+    );
+}
+
 #[test]
 fn a_claim_lives_only_while_the_process_it_names_started_when_it_says() {
     let claim = Claim::of_this_process("c-1", "run-1").expect("a claim of this process");

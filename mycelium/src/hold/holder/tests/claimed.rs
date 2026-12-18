@@ -61,15 +61,20 @@ fn this_process() -> (u32, u64) {
     (pid, started)
 }
 
-/// Lays the mark of the run `run` on the hold in `dir` as a node
-/// does, staged and renamed, its claimer the process `claimer`,
-/// named with when it started.
-fn lays(dir: &Path, run: &str, claimer: (u32, u64)) {
-    let (pid, started) = claimer;
-    let said = json!({"carry": "c-1", "run": run, "pid": pid, "pid_started": started});
+/// Lays `said` as the mark on the hold in `dir` as a node does,
+/// staged and renamed.
+fn lays_saying(dir: &Path, said: &Value) {
     let staged = dir.join(format!(".{ID}.claimed.tmp"));
     fs::write(&staged, said.to_string()).expect("the mark is staged");
     fs::rename(&staged, mark(dir)).expect("the mark is laid");
+}
+
+/// Lays the mark of the run `run` on the hold in `dir`, its
+/// claimer the process `claimer`, named with when it started.
+fn lays(dir: &Path, run: &str, claimer: (u32, u64)) {
+    let (pid, started) = claimer;
+    let said = json!({"carry": "c-1", "run": run, "pid": pid, "pid_started": started});
+    lays_saying(dir, &said);
 }
 
 /// Takes the mark on the hold in `dir` away, as its node does.
@@ -273,6 +278,34 @@ async fn a_wake_file_under_a_claim_is_left_where_it_is_and_starts_nothing() {
     );
     window.types("echo woken $((6 * 7))\r").await;
     window.sees("woken 42").await;
+}
+
+// A mark may say more than a holder goes by, as when its node made
+// the claim, which is saved for the program that settles the carry.
+// A holder goes by the carry, the run and the claimer alone, so it
+// answers such a mark and holds under it as under one that says no
+// more, whichever build of the holder began the hold.
+#[tokio::test]
+async fn a_mark_that_says_when_its_claim_was_made_is_answered_and_holds() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let (dir, held, _holder) = holding_sh(root.path()).await;
+    let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
+    let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+    parks(&mut window, &dir, &mut changes).await;
+    let (pid, started) = this_process();
+
+    lays_saying(
+        &dir,
+        &json!({
+            "carry": "c-1", "run": "run-1", "pid": pid, "pid_started": started,
+            "at": "2026-12-18T15:59:58.123456789Z",
+        }),
+    );
+
+    answers(&dir, &mut changes, Some("run-1")).await;
+    fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
+    window.sees(KEPT_SAYS).await;
+    stands_parked(&dir, "its wake file");
 }
 
 // A node that gives a claim up names the command the hold starts
