@@ -261,6 +261,7 @@ fn named_read(book: &Book) -> Named {
             quest: one.quest.clone().filter(|_| asked),
             made_by: one.made_by.clone(),
             asked_by: one.asked_by(),
+            rehearsal: one.rehearsal.said(),
         };
         named.insert((machine.clone(), held.clone()), naming);
     }

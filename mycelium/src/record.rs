@@ -16,11 +16,14 @@ mod as_said;
 pub mod bidding;
 mod landing;
 pub(crate) mod letters;
+mod or_none;
+mod rehearsal;
 mod rest;
 pub mod stuck;
 mod want;
 
 pub use landing::Landing;
+pub use rehearsal::{REHEARSAL, left_out, shown_want};
 pub use rest::Rest;
 pub use want::{
     Ask, CHOICES_MOST, Choice, DESCRIPTION_MOST, NAME_MOST, PANEL_BODY_MOST, Panel, RAISED_MOST,
@@ -103,24 +106,6 @@ pub enum Intent {
     Fyi,
     /// Change course, sent by an orchestrator.
     Pivot,
-}
-
-/// Who a record says asked for its session's cell, read as a start
-/// reads it ([`crate::wire::Maker::or_none`]).
-fn maker_or_none<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<Box<crate::wire::Maker>>, D::Error> {
-    crate::wire::Maker::or_none(said).map(|maker| maker.map(Box::new))
-}
-
-/// What a record says of its session's return, read so that one a
-/// later build says in a shape this one can't read is read as none:
-/// it costs a reader the word and not the record.
-fn returning_or_none<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Option<Box<Returning>>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok())
 }
 
 /// How the return of a session a boot ended stands, as its own
@@ -366,7 +351,7 @@ pub struct Session {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "maker_or_none"
+        deserialize_with = "or_none::maker"
     )]
     pub made_by: Option<Box<crate::wire::Maker>>,
     /// Who the node that counted its start found asking it, a cell or
@@ -384,7 +369,7 @@ pub struct Session {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "maker_or_none"
+        deserialize_with = "or_none::maker"
     )]
     pub asked_by: Option<Box<crate::wire::Maker>>,
     /// What its own machine's node says of bringing it back after a
@@ -398,9 +383,21 @@ pub struct Session {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        deserialize_with = "returning_or_none"
+        deserialize_with = "or_none::returning"
     )]
     pub returning: Option<Box<Returning>>,
+    /// Whether it is a rehearsal, whose wants a list of the person's
+    /// leaves out ([`left_out`]): its own machine's node says so by
+    /// its book of starts alone, and of a session on another
+    /// machine, what its link carried of that machine's node's
+    /// word. No presence says it. Written only where it is so, and
+    /// read as so only of `true`.
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "want::said_true"
+    )]
+    pub rehearsal: bool,
     /// The ids of the holds it stood in before this one, each a
     /// hold whose line its node still kept as the session came to
     /// be here again, newest first and at most eight, as its own

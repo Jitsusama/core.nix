@@ -14,6 +14,8 @@ use mycelium::wire::{Answer, KindOfWork, NO_SUCH_ASK, PersonsModel, Sprout};
 
 use super::{Output, model, need};
 
+#[path = "sprout_rehearses.rs"]
+mod sprout_rehearses;
 #[path = "sprout_stays.rs"]
 mod sprout_stays;
 
@@ -215,6 +217,8 @@ pub(super) struct Sprouting {
     /// so.
     #[arg(long)]
     pub(super) unattended: bool,
+    #[command(flatten)]
+    pub(super) rehearses: sprout_rehearses::Rehearses,
     /// Has pi draw nothing of its session.
     ///
     /// Its session has no screen of pi's: pi draws nothing of it,
@@ -276,6 +280,7 @@ impl Sprouting {
             quest: self.quest.clone(),
             give: self.given.give,
             unattended: self.unattended.into(),
+            rehearsal: self.rehearses.rehearsal.into(),
             once: None,
             surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
             typed_here: self.typed_here.said,
@@ -326,7 +331,8 @@ fn refused_before_fence(answer: &Answer) -> bool {
 /// `answer` says its node is from before a word it said, each as
 /// an ask it can't read, naming that key: that its quest be given
 /// ([`super::sprout_gives`]), why its session stays
-/// ([`sprout_stays`]), that nobody attends it, or what it tolerates.
+/// ([`sprout_stays`]), that nobody attends it, that it is a
+/// rehearsal ([`sprout_rehearses`]), or what it tolerates.
 pub(super) fn below_before(
     ask: &serde_json::Value,
     answer: &serde_json::Value,
@@ -337,6 +343,9 @@ pub(super) fn below_before(
     }
     if below_before_unattended(ask, answer) {
         return Some(before_unattended());
+    }
+    if let Some(before) = sprout_rehearses::below_before(ask, answer) {
+        return Some(before);
     }
     below_before_tolerate(ask, answer).then(before_tolerate)
 }
@@ -519,7 +528,8 @@ fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) ->
 /// session stays, where the same ask without the word starts one
 /// that leaves as any other does; that
 /// nobody attends it, where the same ask without the word starts a
-/// lane somebody attends; that its session has no screen of pi's,
+/// lane somebody attends, and so that it is a rehearsal
+/// ([`sprout_rehearses`]); that its session has no screen of pi's,
 /// where the same ask without the word starts one pi draws; the
 /// fence it asks for, where the same ask without the word could
 /// start a lane looser than that; or what it tolerates, where the
@@ -536,6 +546,9 @@ pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Er
     }
     if asked.unattended && refused_before_unattended(answer) {
         return Some(before_unattended());
+    }
+    if let Some(before) = asked.rehearses.before(answer) {
+        return Some(before);
     }
     if asked.screen.is_some() && refused_before_screen(answer) {
         return Some(io::Error::other(BEFORE_SCREEN));
@@ -627,6 +640,7 @@ pub(super) fn named_too(
     if asked.unattended {
         more.insert("unattended".to_owned(), true.into());
     }
+    asked.rehearses.named_in(&mut more);
     if let Some(fence) = &asked.fence {
         more.insert("fence".to_owned(), fence.as_str().into());
     }

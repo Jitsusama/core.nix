@@ -100,6 +100,16 @@ pub struct Want {
         deserialize_with = "said_true"
     )]
     pub answer: bool,
+    /// That it is a rehearsal's: its session's harness marks it so,
+    /// and a list of the person's leaves it out where its session's
+    /// row says the session is a rehearsal too
+    /// ([`super::left_out`]). Written out only where it is.
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "said_true"
+    )]
+    pub rehearsal: bool,
 }
 
 /// What an ask may be answered by, in the harness's own names, since a
@@ -286,6 +296,6 @@ fn panel_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Panel>
 
 /// Whether a mark of a want was said as true, as the harness reads
 /// one: anything else is no mark.
-fn said_true<'de, D: Deserializer<'de>>(said: D) -> Result<bool, D::Error> {
+pub(super) fn said_true<'de, D: Deserializer<'de>>(said: D) -> Result<bool, D::Error> {
     Ok(crate::heard::word(said)? == Value::Bool(true))
 }

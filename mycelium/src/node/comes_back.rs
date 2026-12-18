@@ -225,6 +225,14 @@ pub(super) struct Line {
     /// reads as a session somebody attends.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unattended: bool,
+    /// Whether this node's book of starts kept the hold's start as
+    /// a rehearsal's as the line was kept
+    /// ([`super::starts::Kept::rehearsal`]), or the line before
+    /// said so of the same session, kept and read as `unattended`
+    /// is: the session is begun again saying so. A line without
+    /// it reads as real work.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rehearsal: bool,
 }
 
 /// A start the node asked of a line's session after a boot, kept in

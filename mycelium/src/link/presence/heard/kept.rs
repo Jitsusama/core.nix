@@ -39,6 +39,7 @@ impl<S: Store> End<S> {
         }
         self.unproven.remove(session);
         let before = before.of_its_own(&body, &self.other);
+        let before = before.keeping(self.said.rehearsal);
         let started_by = self.starter_kept(session, held.as_deref(), started_by);
         let body = Self::stamped(body, held, started_by, before);
         let put = self.keep_presence(session, body, leases);

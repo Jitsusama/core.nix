@@ -6347,10 +6347,10 @@ impl<S: Store> End<S> {
     /// an end that takes patches, of a session it was said, what moved
     /// of it since ([`patch`]), but where its node's word of it stuck did.
     fn saying(&self, session: &str, said: &Sent) -> Frame {
-        let body = claimed(&said.body, said.joined.as_ref());
+        let body = claimed(&said.body, said);
         let moved = (self.sent.get(session))
             .filter(|before| self.said.patches && before.stuck == said.stuck)
-            .map(|before| claimed(&before.body, before.joined.as_ref()))
+            .map(|before| claimed(&before.body, before))
             .and_then(|before| patch::between(&before, &body));
         match moved {
             Some(moved) => said.patch(session.to_owned(), moved),
@@ -6886,7 +6886,7 @@ impl<S: Store> End<S> {
             if *said.body == *body {
                 continue;
             }
-            let last = said.presence(presence.session, claimed(&body, said.joined.as_ref()));
+            let last = said.presence(presence.session, claimed(&body, said));
             send(writing, &last).await?;
         }
         Ok(())
@@ -7118,26 +7118,20 @@ fn stub_naming(presence: &store::Presence, machine: &str) -> bool {
 fn unclaimed(body: &Value) -> Value {
     let mut body = body.clone();
     if let Some(fields) = body.as_object_mut() {
-        fields.remove(mesh::HELD_AS);
-        fields.remove(mesh::STARTED_BY_AS);
-        fields.remove(mesh::JOINED_AS);
-        fields.remove(mesh::HELD_BEFORE_AS);
-        fields.remove(mesh::RETURNING_AS);
+        fields.retain(|word, _| !before::A_NODES_ALONE.contains(&word.as_str()));
     }
     body
 }
 
 /// A session's presence `body` as it goes over a link ([`unclaimed`]),
-/// with `joined`, what its holder here counts of the terminals joined
-/// to it, under the link's own field where there is a count: this
-/// node's word and never the session's, which a hearer draws and
-/// weighs nothing by. It goes in the body, so a patch says a change
-/// to it as any field's, an end from before the count keeps it as a
-/// field it reads nothing of, and no frame says a word more.
-fn claimed(body: &Value, joined: Option<&Value>) -> Value {
+/// with what this machine's node says of it that goes in the body
+/// ([`before::its_nodes_words`]), as `said` holds it: what its holder
+/// here counts of the terminals joined to it, and that it is a
+/// rehearsal. Each is this node's word and never the session's.
+fn claimed(body: &Value, said: &Sent) -> Value {
     let mut body = unclaimed(body);
-    if let (Some(fields), Some(joined)) = (body.as_object_mut(), joined) {
-        fields.insert(mesh::JOINED_AS.to_owned(), joined.clone());
+    if let Some(fields) = body.as_object_mut() {
+        before::its_nodes_words(fields, said);
     }
     body
 }

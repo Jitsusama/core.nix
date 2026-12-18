@@ -240,6 +240,15 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub regrows: bool,
+    /// Whether its node keeps a start that says its session is a
+    /// rehearsal as one ([`crate::wire::Start::rehearsal`]), and its
+    /// end lays that node's word of a held session in the presence
+    /// it says ([`crate::mesh::REHEARSAL_AS`]). An end older than
+    /// this is asked no start that says the word
+    /// ([`super::asks::older::cannot_carry`]), and lays no such word,
+    /// so one in a presence it sent is taken off as heard.
+    #[serde(default)]
+    pub rehearsal: bool,
     /// Whether its way to the other end's machine can release that machine
     /// once it hands over, as a provider's program can a machine it lent;
     /// only an end that dialled one says so, and an end older than this
@@ -556,6 +565,7 @@ impl Membership for Realm {
             plain_runs: true,
             proves_from: true,
             regrows: true,
+            rehearsal: true,
             releases: false,
             renames: true,
             reopens: true,

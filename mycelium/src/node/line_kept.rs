@@ -303,6 +303,7 @@ impl<S: Store> Shared<S> {
             // Either's word: the old line's of the session, or the
             // book's of the hold that resumes it.
             unattended: old.unattended || self.kept_unattended(&hold.id),
+            rehearsal: old.rehearsal || self.kept_a_rehearsal(&hold.id),
         }
     }
 
@@ -488,6 +489,7 @@ impl<S: Store> Shared<S> {
             made_by: maker::kept(naming, before),
             unattended: self.kept_unattended(&hold.id)
                 || before.is_some_and(|line| line.unattended),
+            rehearsal: self.kept_a_rehearsal(&hold.id) || before.is_some_and(|line| line.rehearsal),
         }
     }
 }

@@ -510,42 +510,12 @@ mod tests {
     /// The session `address` on `machine`, standing as `state`, its last turn ended
     /// `minutes` ago and its presence written a minute ago, as a beat writes it.
     fn session(address: &str, machine: &str, state: State, minutes: i64) -> Session {
-        Session {
-            id: address.to_ascii_lowercase(),
-            address: address.to_owned(),
-            machine: machine.to_owned(),
-            title: None,
-            working_on: None,
-            groups: Vec::new(),
-            state,
-            step: None,
-            since: None,
-            orchestrated_by: None,
-            quest: None,
-            wants: None,
-            landings: Vec::new(),
-            doing: None,
-            mission: None,
-            events: Vec::new(),
-            window: None,
-            held: None,
-            started_by: None,
-            owner: None,
-            starter_quest: None,
-            made_by: None,
-            asked_by: None,
-            returning: None,
-            held_before: Vec::new(),
-            joined: None,
-            unjoined_since: None,
-            uses: None,
-            attach: None,
-            host: None,
-            conversation: None,
-            twice: Vec::new(),
-            at: ago(1),
-            presence: json!({"usage": {"turns": {"last": {"at": ago(minutes)}}}}).into(),
-        }
+        let presence = json!({"usage": {"turns": {"last": {"at": ago(minutes)}}}});
+        let row = json!({
+            "id": address.to_ascii_lowercase(), "address": address, "machine": machine,
+            "groups": [], "state": state, "at": ago(1), "presence": presence,
+        });
+        serde_json::from_value(row).expect("a session's row, saying no more than these")
     }
 
     /// A lane on tern, held as `held`, started by `starter`, its last turn

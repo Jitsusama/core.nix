@@ -123,6 +123,11 @@ pub(in crate::node::worker) struct Sprouting {
     /// kept so is kept so whatever this says.
     #[serde(default)]
     pub(super) unattended: Unattended,
+    /// Whether its lane is a rehearsal ([`crate::wire::Rehearsal`]):
+    /// its asker's word, which the lane's start says. A lane asked
+    /// from a hold kept so is kept so whatever this says.
+    #[serde(default)]
+    pub(super) rehearsal: crate::wire::Rehearsal,
     /// The fence it asks for its lane, where it says one: the strict
     /// one alone, so the word tightens a lane and never loosens one.
     /// Any other is refused ([`crate::node::sprouted::looser_refused`]).

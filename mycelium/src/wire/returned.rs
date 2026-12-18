@@ -8,7 +8,7 @@ use crate::record::Returning;
 
 /// What a session's own machine's node says of it for a link to
 /// carry beside its presence ([`crate::wire::Request::Returns`]): the
-/// two words of its row that only that node can say. Either in a
+/// words of its row that only that node can say. Any in a
 /// shape this build can't read, as a later node may say it, is read
 /// as none said: it costs that word and no other, of its session or
 /// of another the answer names. So is all a node says of a session, where that is
@@ -27,6 +27,11 @@ pub struct Returned {
     /// crosses no link.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub returning: Option<Returning>,
+    /// Whether it is a rehearsal, as its row says it
+    /// ([`crate::record::Session::rehearsal`]): said only as `true`,
+    /// and left out of a session that is none.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rehearsal: bool,
     /// What of it this build couldn't read, where it read an answer:
     /// a reader's own note, which no node says and nothing sends.
     #[serde(skip)]
@@ -44,6 +49,8 @@ pub enum Unread {
     HeldBefore,
     /// How its return stands.
     Returning,
+    /// Whether it is a rehearsal.
+    Rehearsal,
 }
 
 impl std::fmt::Display for Unread {
@@ -52,6 +59,7 @@ impl std::fmt::Display for Unread {
             Self::Entry => "every word",
             Self::HeldBefore => "`held_before`",
             Self::Returning => "`returning`",
+            Self::Rehearsal => "`rehearsal`",
         })
     }
 }
@@ -71,9 +79,11 @@ impl Returned {
     /// What `said`, a node's word of one session, holds that this
     /// build reads. A word left out or said as null is none said.
     /// Holds that are no list are none, and anything among them but
-    /// a string is left out; a return that doesn't read is none; and
-    /// anything but a map of words, null among it, says neither. Each
-    /// of those is noted by its key.
+    /// a string is left out; a return that doesn't read is none; a
+    /// rehearsal is said by `true` alone, `false` saying none, and
+    /// any other shape is none; and anything but a map of words,
+    /// null among it, says none of them. Each of those is noted by
+    /// its key.
     fn read(said: serde_json::Value) -> Self {
         use serde_json::Value;
         let Value::Object(mut words) = said else {
@@ -109,9 +119,18 @@ impl Returned {
                 read
             }
         };
+        let rehearsal = match words.remove(crate::record::REHEARSAL) {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(said)) => said,
+            Some(_) => {
+                unread.push(Unread::Rehearsal);
+                false
+            }
+        };
         Self {
             held_before,
             returning,
+            rehearsal,
             unread,
         }
     }

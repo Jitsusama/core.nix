@@ -222,6 +222,10 @@ pub struct Naming {
     /// its asker said: this node's own judgement of a start it
     /// counted, and of one relayed here what its maker's node said.
     pub asked_by: Option<crate::wire::Maker>,
+    /// Whether it is kept as a rehearsal's
+    /// ([`super::Kept::rehearsal`]): what the session's row says
+    /// of it, by this book alone.
+    pub rehearsal: bool,
 }
 
 /// Who a node that judged a start's asker `by` at its own socket

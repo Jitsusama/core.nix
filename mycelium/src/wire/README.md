@@ -211,7 +211,7 @@ What `../wire.rs` keeps apart from itself for its length:
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
-  starts, and how that word is read.
+  starts, and how that word and the one beside it are read.
 - `watch.rs`: what a watch asks for, as a socket is asked for one:
   which groups' messages, how many first, and whether sessions too.
 - `words.rs`: a word another program said, read by the crate's one

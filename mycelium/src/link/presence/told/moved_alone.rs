@@ -482,7 +482,9 @@ impl<S: Store> End<S> {
     /// number by this very body and not due is passed over, and a
     /// whole pass leaves one never said on this link, whose node's
     /// first answer of who started it is out, to the pass that
-    /// answer makes ([`started::Starters::awaited`]). What
+    /// answer makes ([`started::Starters::awaited`]), and so one
+    /// whose node's first answer of whether it is a rehearsal is
+    /// out ([`super::returns::Returns::awaited`]). What
     /// the session answers to is put into `come` while any line
     /// waits on its sayer.
     pub(in crate::link) async fn says(
@@ -496,7 +498,12 @@ impl<S: Store> End<S> {
         #[cfg(test)]
         super::built::one("weighed");
         let unsaid = self.passed.is_none() && !self.sent.contains_key(&session);
-        if unsaid && (held.as_deref()).is_some_and(|held| self.starters.awaited(held)) {
+        // Its node's first word of a rehearsal is waited on likewise,
+        // since it goes in the presence and hides what that asks.
+        if unsaid
+            && let Some(held) = held.as_deref()
+            && (self.starters.awaited(held) || self.returns.awaited(&session))
+        {
             return Ok(());
         }
         if self.judged(&session, &body, held.as_deref(), by.pass) && !by.due.contains(&session) {

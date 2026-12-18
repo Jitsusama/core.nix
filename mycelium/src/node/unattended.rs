@@ -13,12 +13,16 @@
 //! leaves ([`Shared::left_kept`]); the arrival that carry asks
 //! says it off that line, and so does the start that brings the
 //! session back where the carry failed
-//! ([`Shared::back_unattended`]). A session a boot ended is begun
+//! ([`Shared::back_saying`]). A session a boot ended is begun
 //! again by the word the line kept of its hold says
 //! ([`super::comes_back::Line::unattended`]).
 //!
 //! Nothing here takes the word off a start: it only ever makes one
 //! stricter, so no proof of who said it is asked.
+//!
+//! The word that a session is a rehearsal goes each of these roads
+//! beside it, said of the same holds and off the same lines
+//! ([`rehearsal`]), and neither word stands for the other.
 //!
 //! The node says nothing of a gate's start or a lend's
 //! ([`crate::gate::asked`]) that its asker left the word out of: one
@@ -35,7 +39,11 @@ use crate::carry::{easing, kept};
 use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
-use crate::wire::{By, Start, Unattended};
+use crate::wire::{By, Rehearsal, Start, Unattended};
+
+#[path = "rehearsal.rs"]
+mod rehearsal;
+pub(super) use rehearsal::REHEARSAL;
 
 /// The longest the person's carry waits for the look at the
 /// process of the session it carries ([`Shared::owned_at_hand`]).
@@ -54,6 +62,14 @@ const OWNED_WITHIN: Duration = Duration::from_secs(5);
 /// The word a carry's line keeps where nobody attends its session,
 /// one of this node's own ([`super::OWN_WORDS`]).
 pub(super) const UNATTENDED: &str = "unattended";
+
+/// The words of a carry's kept line that are this node's own and
+/// there only where it has one to say: its hold, who started it,
+/// that nobody attends it and that it is a rehearsal, written as
+/// the carry is judged, and how the carry settled, laid on the line
+/// as it is read. No caller's word stands for one
+/// ([`Shared::carry_judged_from_here`]).
+pub(super) const OWN_WORDS: [&str; 5] = ["held", "starter", UNATTENDED, REHEARSAL, "settle"];
 
 /// Whether the carry's line `kept` says nobody attends its session.
 fn left_unattended(kept: &kept::Kept) -> bool {
@@ -95,26 +111,34 @@ impl<S: Store> Shared<S> {
     /// ([`Self::asker_held`]), as a sprout, a fork and a start that
     /// such a session asks each do; and where it is the arrival of a
     /// carry this node kept whose line says so
-    /// ([`Self::unattended_left`]). The log says each start the node
+    /// ([`Self::words_left`]). The log says each start the node
     /// so marked, and by which. One that says the word already is
     /// left as it is, and one relayed here keeps what its relay
     /// said, which the node that counted it judged. A start whose
     /// command is exactly a gate's or a lend's is left as it is too:
     /// it begins no session, so there is nobody for the word to
     /// keep from the person, and an end from before the word would
-    /// be asked no start that says it.
+    /// be asked no start that says it. It has `asked` say its
+    /// session is a rehearsal by the same hold and the same line
+    /// ([`Self::says_a_rehearsal`]), read once for both words.
     pub(super) async fn says_unattended(&self, by: By, asked: &mut Start) {
-        if asked.unattended.said() || crate::gate::asked(&asked.command).is_ok() {
+        let both = asked.unattended.said() && asked.rehearsal.said();
+        if both || crate::gate::asked(&asked.command).is_ok() {
             return;
         }
         let from = self.asker_held().await;
+        let left = self.arrival_left(by, asked);
+        self.says_a_rehearsal(asked, from.as_deref(), left.as_ref());
+        if asked.unattended.said() {
+            return;
+        }
         if let Some(held) = from.filter(|held| self.kept_unattended(held)) {
             said!(
                 "a start asked from the hold {} is kept as one nobody attends, as that hold is",
                 held.escape_debug()
             );
             asked.unattended = Unattended::Said;
-        } else if let Some(session) = self.arrives_unattended(by, asked) {
+        } else if let Some((session, _)) = left.filter(|(_, kept)| left_unattended(kept)) {
             said!(
                 "the arrival of {} is kept as one nobody attends, as its carry's line says",
                 session.escape_debug()
@@ -123,34 +147,50 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The session `asked` carries away from here, where it is the
-    /// arrival of a carry this node kept, as a start's starter is
-    /// read off one ([`Self::arrival_kept`]), and that carry's line
-    /// says nobody attends it.
-    fn arrives_unattended(&self, by: By, asked: &Start) -> Option<String> {
+    /// The session `asked` carries away from here and the line this
+    /// node kept of that carry, where it is the arrival of a carry
+    /// this node kept, as a start's starter is read off one
+    /// ([`Self::arrival_kept`]).
+    fn arrival_left(&self, by: By, asked: &Start) -> Option<(String, kept::Kept)> {
         let arrives = crate::carry::arrives(&asked.command)?;
         let kept = self.arrival_kept(by, asked)?;
-        left_unattended(&kept).then(|| arrives.session.to_owned())
+        Some((arrives.session.to_owned(), kept))
     }
 
     /// What a carry's line keeps of whether nobody attends `leaving`,
-    /// a session carried from here: the word, where this node's book
+    /// a session carried from here, and of whether it is a
+    /// rehearsal: each word, where this node's book
     /// keeps the start of its hold so: the hold the process `owned`
     /// proved its own runs in, as a carry's line reads its starter
     /// ([`Self::starter_kept`]), or, with nothing proved or that
     /// proof failed, the one it is seen in ([`Self::held_in`]).
     /// Nothing where it is not kept so. A failed proof keeps no
-    /// starter, which the log says, and by this it keeps the word
+    /// starter, which the log says, and by this it keeps each word
     /// all the same: a session can hold its own look, and one nobody
-    /// attends would leave as one somebody attends by doing so. The
+    /// attends would leave as one somebody attends by doing so. Each
     /// word only ever makes a start stricter, so reading it of what
     /// the session says of itself hands nobody anything.
-    fn unattended_left(&self, leaving: &Session, owned: Option<&Owned>) -> Option<(String, Value)> {
+    fn words_left(
+        &self,
+        leaving: &Session,
+        owned: Option<&Owned>,
+    ) -> impl Iterator<Item = (String, Value)> {
         let held = match owned {
-            Some(Ok(held)) => held.as_str(),
-            Some(Err(_)) | None => self.held_in(leaving)?,
+            Some(Ok(held)) => Some(held.as_str()),
+            Some(Err(_)) | None => self.held_in(leaving),
         };
-        (self.kept_unattended(held)).then(|| (UNATTENDED.to_owned(), true.into()))
+        let words = [
+            (
+                UNATTENDED,
+                held.is_some_and(|held| self.kept_unattended(held)),
+            ),
+            (
+                REHEARSAL,
+                held.is_some_and(|held| self.kept_a_rehearsal(held)),
+            ),
+        ];
+        let kept = words.into_iter().filter(|(_, kept)| *kept);
+        kept.map(|(word, _)| (word.to_owned(), true.into()))
     }
 
     /// What a look at the process of `leaving`, a session here the
@@ -174,7 +214,7 @@ impl<S: Store> Shared<S> {
     /// its line keeps no starter, and the log says why where it
     /// says the starter is not kept ([`Self::starter_kept`]); the
     /// word that nobody attends it is then read of the hold its
-    /// presence names ([`Self::unattended_left`]). The look reads
+    /// presence names ([`Self::words_left`]). The look reads
     /// the files of the carried session's own process alone
     /// ([`Self::owned_alone`]), so only that process can hold it,
     /// and a session that holds its own look loses the starter its
@@ -252,10 +292,11 @@ impl<S: Store> Shared<S> {
     /// This node's own words of `leaving` that a carry's line keeps,
     /// a judged carry's as it is judged and the person's as it is
     /// kept, read of the same hold: who started it
-    /// ([`Self::starter_kept`]), and that nobody attends it
-    /// ([`Self::unattended_left`]). A move changes the machine a
-    /// session runs on and nothing of who answers it, so the line
-    /// keeps the word whoever asked the carry. Each reads that hold
+    /// ([`Self::starter_kept`]), and that nobody attends it or that
+    /// it is a rehearsal ([`Self::words_left`]). A move changes the
+    /// machine a session runs on and nothing of who answers it, so
+    /// the line keeps each word whoever asked the carry. Each reads
+    /// that hold
     /// of the process `owned` proved the session's own, where its
     /// look proved one ([`Self::owned_at_hand`] for the person's).
     pub(super) fn left_kept(
@@ -264,7 +305,7 @@ impl<S: Store> Shared<S> {
         owned: Option<&Owned>,
     ) -> impl Iterator<Item = (String, Value)> {
         let starter = self.starter_kept(leaving, owned);
-        (starter.into_iter()).chain(self.unattended_left(leaving, owned))
+        (starter.into_iter()).chain(self.words_left(leaving, owned))
     }
 
     /// The hold `session`, one here, runs in: the hold its presence
@@ -290,14 +331,23 @@ impl<S: Store> Shared<S> {
         (self.held_in(session)).is_some_and(|held| self.kept_unattended(held))
     }
 
+    /// Whether `session`, one here, runs in a hold this node's book
+    /// keeps as a rehearsal's, read as [`Self::runs_unattended`] is
+    /// and said of a fork of it beside that.
+    pub(super) fn runs_a_rehearsal(&self, session: &Session) -> bool {
+        (self.held_in(session)).is_some_and(|held| self.kept_a_rehearsal(held))
+    }
+
     /// Whether the newest carry this node kept of `session` from
-    /// here says nobody attends it: what the start that brings it
-    /// back says, where that carry failed with nothing started
+    /// here says nobody attends it, and whether it says the session
+    /// is a rehearsal: what the start that brings it back says,
+    /// where that carry failed with nothing started
     /// ([`Self::back_start`]).
-    pub(super) fn back_unattended(&self, session: &str) -> bool {
+    pub(super) fn back_saying(&self, session: &str) -> (Unattended, Rehearsal) {
         let carries = self.carries_looked_at();
         let newest = (carries.iter())
             .find(|kept| kept.said("session") == session && kept.said("from") == self.machine);
-        newest.is_some_and(left_unattended)
+        let rehearsal = newest.is_some_and(rehearsal::left_a_rehearsal);
+        (newest.is_some_and(left_unattended).into(), rehearsal.into())
     }
 }

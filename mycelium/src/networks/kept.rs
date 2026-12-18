@@ -61,6 +61,7 @@ macro_rules! record_fields {
     ("orchestrated_by", Whole),
     ("presence", PRESENCE),
     ("quest", Whole),
+    ("rehearsal", Whole),
     ("room", Only(&[("pressure", Only(&[("cpu", Whole)]))])),
     ("said", Whole),
     ("sensed_by", Whole),

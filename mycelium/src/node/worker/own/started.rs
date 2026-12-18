@@ -23,6 +23,12 @@ pub(in crate::node::worker) struct Started {
     /// it doesn't, and said whatever marks the hold.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unattended: bool,
+    /// Whether the book keeps its start as a rehearsal's
+    /// ([`crate::node::starts::Kept::rehearsal`]): left out where
+    /// it doesn't, and said whatever marks the hold. A session
+    /// learns it is a rehearsal here and nowhere else.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    rehearsal: bool,
     /// When it was asked, in milliseconds since the epoch: none where
     /// the book holds no start of it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -164,6 +170,7 @@ pub(in crate::node::worker) fn started<S: Store>(
         by,
         fed,
         unattended: kept.as_ref().is_some_and(|one| one.unattended.said()),
+        rehearsal: kept.as_ref().is_some_and(|one| one.rehearsal.said()),
         at: kept.as_ref().map(|one| one.at),
         asking: super::super::sprout::told(kept.as_ref().filter(|_| !marked)),
         relayed_from: kept.and_then(|one| one.relayed_from),

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Model, Typed, Unattended};
+use super::{Model, Rehearsal, Typed, Unattended};
 use crate::placement::Need;
 
 #[path = "kind.rs"]
@@ -147,6 +147,15 @@ pub struct Sprout {
     /// attends where this was said.
     #[serde(default, skip_serializing_if = "Unattended::unsaid")]
     pub unattended: Unattended,
+    /// Whether its session is a rehearsal ([`Rehearsal`]): its
+    /// start says so, and the node that keeps the session keeps the
+    /// word and says it of the session. A sprout asked from a hold
+    /// kept so is kept so whatever this says. On the wire `true`,
+    /// and left out where it says nothing. A node from before it
+    /// refuses a sprout that says it, as any field it doesn't know,
+    /// so none starts as real work where this was said.
+    #[serde(default, skip_serializing_if = "Rehearsal::unsaid")]
+    pub rehearsal: Rehearsal,
     /// Its asker's own name for the start, as a [`super::Start`]'s
     /// `once` is and for as long: asked again under it by the same
     /// asker, the session that began, landing or landed, is answered

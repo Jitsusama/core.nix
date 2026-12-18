@@ -141,6 +141,10 @@ than fewer, longer ones.
   the line to type alone.
 - `sprout_gives.rs`: what `mycelium sprout --give` asks, and what the
   command says of a node from before a sprout asked it.
+- `sprout_rehearses.rs`: what `mycelium sprout --rehearsal` asks,
+  and what the command says of a node from before a sprout said its
+  session is a rehearsal. Declared by `sprouting.rs`, which is at
+  its bound.
 - `sprout_refused.rs`: how `mycelium sprout` refuses what it never
   asks a node, or asks no more of one: as a failure, its refusal
   printed first as a socket answers one where JSON is asked for.
