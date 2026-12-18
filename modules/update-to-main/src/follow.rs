@@ -285,16 +285,15 @@ impl Follower {
     }
 
     /// Counts the machine's last ending as its file holds it at a look at
-    /// `heads`, made at `wall`, in seconds since 1970. One that changed
-    /// since the last read was written by an update someone else asked
-    /// for, and when it ended done or unchanged the machine runs what it
-    /// names, so a refusal there isn't asked again each minute, and the
-    /// machine is current, so a run of systems not taken starts its hour
-    /// again and a pause isn't told for a day. A pause told stays told,
-    /// since a person's ask runs through a pause and doesn't end it. The
-    /// first read may be from before a rollback, which writes no ending,
-    /// so it's only kept to compare with.
-    pub fn saw_ended(&mut self, heads: &Followed, ended: &str, wall: u64) {
+    /// `heads`. One that changed since the last read was written by an
+    /// update someone else asked for, and when it ended done or unchanged
+    /// the machine runs what it names, so a refusal there isn't asked
+    /// again each minute, and the machine is current, so a run of systems
+    /// not taken starts its hour again. A pause told stays told, since a
+    /// person's ask runs through a pause and doesn't end it. The first
+    /// read may be from before a rollback, which writes no ending, so it's
+    /// only kept to compare with.
+    pub fn saw_ended(&mut self, heads: &Followed, ended: &str) {
         if self.ended.as_deref() == Some(ended) {
             return;
         }
@@ -309,7 +308,7 @@ impl Follower {
             ) = serde_json::from_str(ended.trim())
         {
             self.current = self.ran(heads, &commit, &followed);
-            self.telling.someone_updated(wall);
+            self.telling.someone_updated();
         }
         self.ended = Some(ended.to_owned());
     }
@@ -379,15 +378,29 @@ impl Follower {
         }
     }
 
+    /// Counts when the machine last switched, as its system profile says
+    /// at `now`, whoever asked for it: as an instant, for the spacing
+    /// after a switch (`saw_switch`), and in seconds since 1970, for what
+    /// it tells of a pause (`crate::tell`), since a switch before this
+    /// boot is no instant. A switch someone asked for under a pause
+    /// starts the follower again knowing nothing it told or saw end, so
+    /// the profile is what keeps it from telling of the pause at each
+    /// such switch. A rollback, and the way back from a switch that
+    /// failed, move the profile too and count the same: someone was at
+    /// the machine's updates inside the day.
+    pub fn saw_profile(&mut self, profile: &Path, now: Instant) {
+        if let Some(at) = profile_changed(profile, now) {
+            self.saw_switch(at);
+        }
+        if let Some(wall) = switched_at(profile) {
+            self.saw_switched_at(wall);
+        }
+    }
+
     /// Counts when the machine last switched, in seconds since 1970, as
-    /// its system profile says (`switched_at`), whoever asked for it. A
-    /// switch is an update that went through, and one someone asked for
-    /// under a pause starts the follower again knowing nothing it told
-    /// or saw end, so the profile is what keeps it from telling of the
-    /// pause at each such switch (`crate::tell`). A rollback moves the
-    /// profile too, and counts the same: someone was at the machine.
-    pub fn saw_switched_at(&mut self, wall: u64) {
-        self.telling.updated(wall);
+    /// `saw_profile` read it.
+    pub(crate) fn saw_switched_at(&mut self, wall: u64) {
+        self.telling.switched(wall);
     }
 
     /// Counts whether someone is at the machine at a look made at `at`.
@@ -628,10 +641,8 @@ impl Follower {
         wall: u64,
     ) -> Option<String> {
         let waits = self.asked_at(heads, at, ending, ended, system, now);
-        match ending {
-            Line::Refused { why, .. } => self.telling.refused(why, wall),
-            Line::Done { .. } | Line::Unchanged { .. } => self.telling.updated(wall),
-            _ => {}
+        if let Line::Refused { why, .. } = ending {
+            self.telling.refused(why, wall);
         }
         waits
     }
@@ -732,7 +743,7 @@ pub fn profile_changed(profile: &Path, now: Instant) -> Option<Instant> {
 /// When the system profile last changed, which every switch does, in
 /// seconds since 1970, so a follower knows it across a boot and a start
 /// of its own: none when it can't be read, or changed in what the clock
-/// says is the future.
+/// says is the future, which would keep a pause untold until then.
 pub fn switched_at(profile: &Path) -> Option<u64> {
     let made = fs::symlink_metadata(profile).ok()?.modified().ok()?;
     SystemTime::now().duration_since(made).ok()?;
@@ -3164,7 +3175,7 @@ pub(crate) mod tests {
         // A person's update switched the machine to b.
         let theirs = ended_file(&switched_to("b"));
         f.saw_system(Some(system_n(2)));
-        f.saw_ended(&main_at("b"), &theirs, 0);
+        f.saw_ended(&main_at("b"), &theirs);
         let refused_at = t + EVERY;
         f.asked(
             main_at("b"),
@@ -3173,14 +3184,14 @@ pub(crate) mod tests {
             Some(system_n(2)),
             refused_at,
         );
-        f.saw_ended(&main_at("b"), &theirs, 0);
+        f.saw_ended(&main_at("b"), &theirs);
         assert!(
             !f.should_ask(&main_at("b"), &theirs, refused_at + BUSY_AGAIN, EVERY),
             "a machine someone else's update switched was asked again each minute for what it runs"
         );
         // Someone rolled it back, which writes no ending.
         f.saw_system(Some(system_n(3)));
-        f.saw_ended(&main_at("b"), &theirs, 0);
+        f.saw_ended(&main_at("b"), &theirs);
         assert!(
             f.should_ask(&main_at("b"), &theirs, refused_at + 2 * BUSY_AGAIN, EVERY),
             "a rollback after someone else's update counted as running what that update named"
@@ -3192,7 +3203,7 @@ pub(crate) mod tests {
         let mut f = Follower::default();
         f.saw_system(Some(system_n(1)));
         // A rollback since may have left the machine on another system.
-        f.saw_ended(&main_at("a"), &ended_file(&unchanged("a")), 0);
+        f.saw_ended(&main_at("a"), &ended_file(&unchanged("a")));
         assert_eq!(
             f.runs(),
             None,
@@ -3243,13 +3254,13 @@ pub(crate) mod tests {
         f.saw_system(Some(system_n(1)));
         let mut heads = main_at("folder");
         heads.insert("core".to_owned(), "c1".to_owned());
-        f.saw_ended(&heads, "", 0);
+        f.saw_ended(&heads, "");
         let theirs = Line::Unchanged {
             commit: "mains-head".to_owned(),
             followed: Followed::from([("core".to_owned(), "c1".to_owned())]),
             boots: None,
         };
-        f.saw_ended(&heads, &ended_file(&theirs), 0);
+        f.saw_ended(&heads, &ended_file(&theirs));
         assert_eq!(
             f.runs().map(|runs| &runs.heads),
             Some(&heads),
