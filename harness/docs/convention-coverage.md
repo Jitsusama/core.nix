@@ -419,7 +419,10 @@ is followed by judgment, not by a regex.
   A second `work-guide` rule is gated: 🟢 the history guard
   refuses explicit shallow options in shell commands that
   fetch history (`lib/core/internal/guardian/history-gate.ts`).
-  It leaves `--unshallow` available for repair.
+  It leaves `--unshallow` available for repair, and lets a
+  shallow fetch or clone by in a repository of the session's
+  own under `$TMPDIR` that keeps no linked trees
+  (`extensions/history-guardian/shallow.ts`).
 
   A second `review-guide` rule is gated: 🟢 a change goes to
   people (proposed for review, marked ready, put to reviewers)

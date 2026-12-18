@@ -7,7 +7,8 @@
  * that cannot be undone throws away and lets it run, refuses the ones
  * it can keep no copy for, and leases a bare force push itself. It
  * refuses git's upkeep where that would act on a store several trees
- * share, and refuses requests for shallow history in any tree.
+ * share, and refuses requests for shallow history in any repository
+ * but one of the session's own under its temporary folder.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";

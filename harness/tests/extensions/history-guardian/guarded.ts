@@ -6,6 +6,7 @@
 
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { expect } from "vitest";
 import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
 import {
 	destructiveHistoryGuardian,
@@ -36,6 +37,48 @@ export function shippedGuards(): Heard[] {
 		},
 	} as never);
 	return heard;
+}
+
+/** A screen that fails the test where anything is put on it. */
+const noPanel = new Proxy(
+	{},
+	{
+		get(_, name) {
+			throw new Error(`the person was asked, through ui.${String(name)}`);
+		},
+	},
+);
+
+/**
+ * How a session's bash call of `command` in `cwd` fares with the
+ * history guards as they ship, the person at the screen: what it is
+ * refused with, if it is, and the line as it would then run.
+ */
+export async function sentIn(
+	command: string,
+	cwd: string,
+): Promise<{ refusal?: string; ran: string }> {
+	const input = { command };
+	const event = { type: "tool_call", toolName: "bash", input };
+	for (const guard of shippedGuards()) {
+		const answer = await guard(
+			{ ...event, toolCallId: "sent" },
+			{ hasUI: true, cwd, ui: noPanel },
+		);
+		if (answer?.block) return { refusal: answer.reason ?? "", ran: "" };
+	}
+	return { ran: input.command };
+}
+
+/** What `command` is refused with in `cwd`, or nothing where it runs as written. */
+export async function refusedIn(
+	command: string,
+	cwd: string,
+): Promise<string | undefined> {
+	const { refusal, ran } = await sentIn(command, cwd);
+	if (refusal !== undefined) return refusal;
+	expect(ran, "the line is left as written").toBe(command);
+	return undefined;
 }
 
 /** Every report a guard makes from here on, in the order they come. */

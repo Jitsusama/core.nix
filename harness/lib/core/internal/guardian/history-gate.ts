@@ -23,6 +23,7 @@
  */
 
 import { tokenize } from "../../../command/tokenize.ts";
+import type { SimpleCommand, Word } from "../../../command/types.ts";
 import { unquote } from "../../../shell/index.ts";
 import { gitSubcommandWord } from "./commit-shell.ts";
 
@@ -178,33 +179,45 @@ const FETCHES = new Set(["fetch", "fetch-pack", "pull", "clone", "submodule"]);
 const SHALLOW =
 	/^--(?:depth|deepen|shallow-since|shallow-exclude|shallow-submodules|update-shallow)(?:=|$)/;
 
+/** One git command that asks for shallow history. */
+export interface ShallowAsk {
+	/** The verb it fetches by: fetch, pull, clone and their kin. */
+	readonly verb: string;
+	/** The words after the verb, as the line writes them. */
+	readonly args: readonly Word[];
+}
+
 /**
- * Whether a command asks git for shallow history. Look past a wrapper
- * such as timeout and git's own global options. Read each argument
- * on its own so a quoted flag still counts but a quoted example
- * doesn't, and stop at the end of options.
+ * What one command of a line asks git for, where that is shallow
+ * history, or null. Look past a wrapper such as timeout and git's
+ * own global options. Read each argument on its own so a quoted flag
+ * still counts but a quoted example doesn't, and stop at the end of
+ * options.
  */
-export function asksShallow(command: string): boolean {
-	for (const step of tokenize(command).commands) {
-		const start = step.argv.findIndex((word) =>
-			/(?:^|[(/])git$/.test(word.text),
-		);
-		if (start < 0) continue;
-		const argv = step.argv.slice(start).map((word, index) => ({
-			...word,
-			text: index === 0 ? "git" : unquote(word.text),
-		}));
-		const verb = gitSubcommandWord({ ...step, argv });
-		if (!verb || !FETCHES.has(verb.text)) continue;
-		const args = argv.slice(argv.indexOf(verb) + 1);
-		if (verb.text === "submodule" && !args.some((arg) => arg.text === "update"))
-			continue;
-		for (const word of args) {
-			if (word.text === "--" || word.text.startsWith("#")) break;
-			if (SHALLOW.test(word.text)) return true;
-		}
+export function shallowAsk(step: SimpleCommand): ShallowAsk | null {
+	const start = step.argv.findIndex((word) => /(?:^|[(/])git$/.test(word.text));
+	if (start < 0) return null;
+	const argv = step.argv.slice(start).map((word, index) => ({
+		...word,
+		text: index === 0 ? "git" : unquote(word.text),
+	}));
+	const verb = gitSubcommandWord({ ...step, argv });
+	if (!verb || !FETCHES.has(verb.text)) return null;
+	const after = argv.indexOf(verb) + 1;
+	const args = argv.slice(after);
+	if (verb.text === "submodule" && !args.some((arg) => arg.text === "update"))
+		return null;
+	for (const word of args) {
+		if (word.text === "--" || word.text.startsWith("#")) break;
+		if (SHALLOW.test(word.text))
+			return { verb: verb.text, args: step.argv.slice(start + after) };
 	}
-	return false;
+	return null;
+}
+
+/** Whether any command on a line asks git for shallow history. */
+export function asksShallow(command: string): boolean {
+	return tokenize(command).commands.some((step) => shallowAsk(step) !== null);
 }
 
 /** A command matched against the destructive patterns. */
