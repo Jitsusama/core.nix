@@ -84,22 +84,26 @@ impl Said {
                 continue;
             };
             match line["kind"].as_str() {
+                // A word a later `pi-carry` says of one is answered as
+                // it was said; one past its bound is no word to hand on.
                 Some("tree") => match serde_json::from_value::<SettledTree>(line) {
-                    Ok(tree) => said.rows.trees.push(SettledTree {
+                    Ok(tree) if tree.said_within() => said.rows.trees.push(SettledTree {
                         why: tree.why.map(|why| cut(&why, MOST_ANSWERED - 1)),
                         ..tree
                     }),
-                    Err(_) => said.unread += 1,
+                    _ => said.unread += 1,
                 },
                 // A hypha's temporary folder is said as `scratch` where it
                 // lies in its scratch folder and as `temp` where it lies
                 // apart; each is answered.
                 Some("scratch" | "temp") => match serde_json::from_value::<SettledScratch>(line) {
-                    Ok(scratch) => said.rows.scratch.push(SettledScratch {
-                        why: scratch.why.map(|why| cut(&why, MOST_ANSWERED - 1)),
-                        ..scratch
-                    }),
-                    Err(_) => said.unread += 1,
+                    Ok(scratch) if scratch.said_within() => {
+                        said.rows.scratch.push(SettledScratch {
+                            why: scratch.why.map(|why| cut(&why, MOST_ANSWERED - 1)),
+                            ..scratch
+                        });
+                    }
+                    _ => said.unread += 1,
                 },
                 Some("settled") => {
                     said.settled = true;
