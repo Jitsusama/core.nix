@@ -184,6 +184,22 @@ pub fn counted(
 
 /// The host units under `slice` whose names start with `prefix`.
 pub fn units(slice: &Path, prefix: &str) -> Vec<PathBuf> {
+    named(slice, |name| is_unit(name, prefix))
+}
+
+/// Whether a cgroup of this name is a host's unit under `prefix`.
+pub fn is_unit(name: &str, prefix: &str) -> bool {
+    name.starts_with(prefix)
+        && Path::new(name)
+            .extension()
+            .is_some_and(|ext| ext == "service")
+}
+
+/// The cgroups under `slice` whose names `keeps` takes, from one listing
+/// of it, so a look after several kinds of them lists the slice once: the
+/// look for what stirs listed each slice four times a second, a kind each.
+pub fn named(slice: &Path, keeps: impl Fn(&str) -> bool) -> Vec<PathBuf> {
+    // A slice that can't be listed holds nothing to look at.
     let Ok(entries) = fs::read_dir(slice) else {
         return Vec::new();
     };
@@ -193,12 +209,7 @@ pub fn units(slice: &Path, prefix: &str) -> Vec<PathBuf> {
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.starts_with(prefix)
-                        && Path::new(name)
-                            .extension()
-                            .is_some_and(|ext| ext == "service")
-                })
+                .is_some_and(&keeps)
         })
         .collect()
 }

@@ -40,10 +40,12 @@ What `../wire.rs` keeps apart from itself for its length:
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
-- `dial_turn.rs`: a node's answer to what asks its turn to dial a
-  machine.
+- `dial_turn.rs`: what asks a node its turn to dial a machine, and
+  the node's answer.
 - `draft.rs`: a message as a client writes it, for the node to give
   its id and time.
+- `end_orphan.rs`: what a client from before asks to end a held
+  session for the cell that led its ended starter, read and refused.
 - `entries.rs`: what is asked of a session's entries and of a recall,
   for this machine and for the machine at a link's other end, and
   what a node says of the entries as its reader says them.
@@ -76,6 +78,11 @@ What `../wire.rs` keeps apart from itself for its length:
 - `laid.rs`: a run that is laid, as it crosses the wire: the word
   that lays one, the word that asks of one laid before, and the one
   line each is answered.
+- `lend_beside.rs`: what a link's end asks to lend a model call to
+  the machine beside that dialled it.
+- `machine_senses.rs`: what a machine asks to be told of what its
+  cells sense: its source and units, and what tells one ask from the
+  next.
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
   kept of the word.
@@ -138,10 +145,14 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
+- `sensed_within.rs`: what a cell asks to be told once a record of
+  its own has moved, or once its wait has passed.
 - `sessions_on.rs`: a machine's own sessions as its node says them
   to another machine's, each cut to who it is, how it stands, kinds
   and instants, the word said in place of what no reader takes, the
   shape an answer is held to, and the ask a node takes for them.
+- `spawned.rs`: what a pi host says of the spawner it started for a
+  session.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its

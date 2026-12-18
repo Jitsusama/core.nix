@@ -52,6 +52,7 @@ const days = tally(
 					next: "went-on",
 				},
 			],
+			saidAgain: [],
 			lines: 2,
 		},
 	],

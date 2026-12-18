@@ -207,6 +207,36 @@ export function stopwatch(clock: Reading): Stopwatch {
 }
 
 /**
+ * The step that says how long an act's program took to load: from its
+ * process's own start until the act's stopwatch started, which holds
+ * the little the program does before it starts one.
+ */
+const LOADED = "loaded";
+
+/**
+ * `timed` with how long its program took to load said first and
+ * counted in the whole, `loaded` being the milliseconds its process
+ * had run when the act's stopwatch started: `performance.now()` read
+ * there, which no step of the machine's clock moves, where a time of
+ * day less the process's start would say a step of it as loading.
+ *
+ * An act is timed from where its code starts a stopwatch, and node has
+ * by then found, read and compiled every module the program imports.
+ * On 18 December that was a second of each arrival that no line said,
+ * so nothing told it from the launcher's own time. The whole stays the
+ * sum of its steps, so a line from a build before the step reads about
+ * that much shorter for the same act.
+ */
+export function withLoaded(timed: Timed, loaded: number): Timed {
+	const ms = Number.isFinite(loaded) && loaded > 0 ? loaded : 0;
+	return {
+		...timed,
+		ms: timed.ms + ms,
+		steps: [{ step: LOADED, ms }, ...timed.steps],
+	};
+}
+
+/**
  * Runs `act` on a stopwatch started now, reading `clock`, and hands
  * `timed` what it timed however it ends: thrown, failed, or answering
  * what `timesIt` takes, by default anything. A throw outside every step

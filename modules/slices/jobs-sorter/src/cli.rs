@@ -107,7 +107,8 @@ const FLAGS: [(&str, &str); 38] = [
     ),
     (
         "--cache-ceiling CGROUP=MIB",
-        "a cgroup whose every piece of work keeps at most MIB of page cache of its own",
+        "a cgroup whose every piece of work keeps at most MIB of page cache of its own, \
+         once for each such cgroup",
     ),
     (
         "--cache-ceilings FOLDER",

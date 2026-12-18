@@ -478,7 +478,10 @@ impl Door {
         uptime: u64,
         mut act: impl FnMut(&Path, Act) -> bool,
     ) -> Vec<Done> {
-        let memory: HashMap<&Path, u64> = coming.iter().map(|it| (it.scope, it.memory)).collect();
+        let memory: HashMap<&Path, u64> = by_scope(coming)
+            .filter_map(|listed| listed.last())
+            .map(|it| (it.scope, it.memory))
+            .collect();
         self.forget_gone(coming, &memory);
         self.lifted
             .retain(|_, (at, _)| now.saturating_duration_since(*at) < RAMP);
@@ -907,11 +910,22 @@ impl Door {
 /// known by it.
 fn oldest<'a>(coming: &'a [Coming]) -> HashMap<&'a Path, u64> {
     let mut oldest: HashMap<&Path, u64> = HashMap::new();
-    for it in coming {
-        let start = oldest.entry(it.scope).or_insert(it.start);
-        *start = (*start).min(it.start);
+    for listed in by_scope(coming) {
+        let Some(began) = listed.iter().map(|it| it.start).min() else {
+            continue;
+        };
+        let start = oldest.entry(listed[0].scope).or_insert(began);
+        *start = (*start).min(began);
     }
     oldest
+}
+
+/// What's coming, a run at a time of those that hold one scope's path,
+/// as a walk says a scope's processes together: a thousand processes'
+/// scopes were each hashed by the letters of its path, twice a look, to
+/// find the 170 they were. A scope said in two runs is two runs here.
+fn by_scope<'a, 'b>(coming: &'a [Coming<'b>]) -> impl Iterator<Item = &'a [Coming<'b>]> {
+    coming.chunk_by(|one, next| std::ptr::eq(one.scope, next.scope))
 }
 
 /// Whether a cgroup is a scope the sorter split work into, which holds one

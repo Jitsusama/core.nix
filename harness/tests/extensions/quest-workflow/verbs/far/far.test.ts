@@ -15,20 +15,20 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
-import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { createQuestState } from "../../../../../extensions/quest-workflow/state.ts";
+import { handle } from "../../../../../extensions/quest-workflow/transitions.ts";
 import {
 	type FarAsk,
 	loadFar,
 	showFar,
-} from "../../../../extensions/quest-workflow/verbs/far.ts";
-import { refuse } from "../../../../lib/core/quest/verbs/shared.ts";
-import { socketName } from "../../../../lib/internal/socket-name.ts";
-import type { Hypha, HyphaRecord } from "../../../../lib/mesh/hyphae.ts";
-import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
-import { fakePi } from "../../../support/fake-pi.ts";
-import { until } from "../../../support/until.ts";
-import { caseFolder, refused, succeeded } from "../_helpers.ts";
+} from "../../../../../extensions/quest-workflow/verbs/far/far.ts";
+import { refuse } from "../../../../../lib/core/quest/verbs/shared.ts";
+import { socketName } from "../../../../../lib/internal/socket-name.ts";
+import type { Hypha, HyphaRecord } from "../../../../../lib/mesh/hyphae.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../../../lib/mesh/worker-socket.ts";
+import { fakePi } from "../../../../support/fake-pi.ts";
+import { until } from "../../../../support/until.ts";
+import { caseFolder, refused, succeeded } from "../../_helpers.ts";
 
 const QUEST = "QEST-20261122-1OGSE7";
 const PLAN = "PLAN-20261204-HB87SW";

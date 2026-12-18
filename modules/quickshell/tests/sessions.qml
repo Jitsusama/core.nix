@@ -102,6 +102,11 @@ ShellRoot {
         function onRunningChanged() {
             Qt.callLater(root.check);
         }
+        // A change laid on the lists in place makes none of them again,
+        // so the stage waiting on it is looked at as it's counted.
+        function onStirsChanged() {
+            Qt.callLater(root.check);
+        }
         function onParkedChanged() {
             root.retold.parked += 1;
             Qt.callLater(root.check);
@@ -3709,15 +3714,20 @@ ShellRoot {
         // (PiSource.js).
         stage = "resting";
         retoldBefore = Object.assign({}, retold);
+        stirredFrom = { running: Sessions.running, wanting: Sessions.wanting,
+            live: Sessions.live, row: unseen, working: Sessions.working };
         tell({
             changed: [{
                 key: "session:s-NOWIN6",
                 told: "0000000000000003",
                 presence: { session: "s-NOWIN6", addresses: ["NOWIN6"], busy: false,
+                    step: "read", usage: { turns: 4 },
                     terminal: root.terminal("unix:@kitty-600", "1") }
             }]
         });
     }
+    // The lists and NOWIN6's row as they stood before it turned to listen.
+    property var stirredFrom: null
 
     // Only a running session moved, so what reads the parked and the
     // closed isn't told they did.
@@ -3729,6 +3739,28 @@ ShellRoot {
         expect("its watch asks only for what the shell reads, and is asked once",
             whens.length === 1 && JSON.stringify(whens[0]) === '["told"]' && !rewatched,
             `${JSON.stringify(whens)}, asked again under its id: ${rewatched}`);
+        // Its turn moved its step and what it used beside, which no reader
+        // of the lists reads: about as many of the node's changes as every
+        // other together, each of which had run every reader of the lists
+        // over every session, 8 to 28 ms of one turn in Joel's openings of
+        // 17 and 18 Dec 2026. So no list is made again: its row is handed
+        // what its presence says now, and only the count working moves.
+        const turned = find("NOWIN6");
+        expect("a session turning to listen makes no list of sessions again",
+            Sessions.running === stirredFrom.running && Sessions.live === stirredFrom.live
+                && Sessions.wanting === stirredFrom.wanting && turned === stirredFrom.row,
+            `running ${Sessions.running === stirredFrom.running ? "kept" : "made again"}, `
+            + `live ${Sessions.live === stirredFrom.live ? "kept" : "made again"}, wanting `
+            + `${Sessions.wanting === stirredFrom.wanting ? "kept" : "made again"}, its row `
+            + `${turned === stirredFrom.row ? "kept" : "made again"}`);
+        expect("its row and who's present are handed what its presence says now",
+            turned.presence.step === "read" && turned.presence.usage?.turns === 4
+                && Sessions.present.NOWIN6 === turned.presence
+                && Sessions.live.some(record => record.presence === turned.presence),
+            JSON.stringify([turned.presence, Sessions.present.NOWIN6]));
+        expect("and the count of those working is made again",
+            Sessions.working === stirredFrom.working - 1,
+            `${stirredFrom.working} working before, ${Sessions.working} after`);
         expect("a running session moving alone tells no parked or closed one",
             retold.parked === retoldBefore.parked && retold.closed === retoldBefore.closed,
             `parked told ${retold.parked - retoldBefore.parked}, closed `
