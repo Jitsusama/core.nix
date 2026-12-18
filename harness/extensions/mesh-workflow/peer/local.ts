@@ -50,6 +50,7 @@ import { hasADoorToStartAt, startCellFor } from "../tools/need-start.ts";
 import { overloadPassed, strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
 import { openAddressRoad } from "./address-road.ts";
+import { ANSWER_TURN } from "./answer-turns.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
 import { openNeedRoad } from "./need-road.ts";
@@ -169,6 +170,13 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					refused: (id) => m.owing.refused(id),
 					asWrittenOff: m.asWrittenOff,
 					logged: () => loggedIn(m.ctx?.sessionManager.getBranch?.() ?? []),
+					unmatched: ({ id, re }) =>
+						m.pi.appendEntry(ANSWER_TURN, {
+							id,
+							...(re ? { re } : {}),
+							turn: false,
+							why: re ? "not a question" : "unknown question",
+						}),
 					sent: (message, marked) => {
 						m.seen.add(message.id);
 						// A proposal pays nothing; a reply to one pays what it proposed for.

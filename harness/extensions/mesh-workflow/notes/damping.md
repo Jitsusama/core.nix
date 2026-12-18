@@ -8,10 +8,15 @@ afford, so no sender and no conversation wears it out:
   peer sat unstarted as too deep in its thread while Joel
   watched it wait. A hold or pivot put to the peer passes
   depth too.
-- **Depth:** any other answer more than 4 deep in its thread
-  never starts a turn. That leaves an awaited answer, the only
-  other message that starts one, so two peers cannot ask and
-  answer each other round and round.
+- **First answer:** an fyi or finding answering this peer's
+  own question by `re` passes depth and repeats until an answer
+  gets a turn. A yes five replies down once left an idle peer
+  waiting 39 minutes. A pause or stop still holds. A proposal
+  answers nothing. A question in reply keeps its own rule above.
+- **Depth:** other replies more than 4 deep get no turn under
+  this rule. The limit keeps two peers from waking each other
+  by answering answers. Later replies to the same question
+  still face it, even after a reload.
 - **Repeats:** what a sender already said, word for word,
   within the hour, is a glance. The same message handed again,
   as a question let go comes back, is no repeat.

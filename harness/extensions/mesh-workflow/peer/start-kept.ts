@@ -193,6 +193,7 @@ export function pickUpKept(
 	if (hosted()) sessionEnv(started).set(MESH_SESSION_ENV, peer.session);
 	else m.env[MESH_SESSION_ENV] = peer.session;
 	m.glances.recover(branch);
+	f.answerTurns.recover(branch);
 	m.damper.recover(saidIn(branch));
 	m.acts?.stop();
 	m.acts = createActs(peer.session, m.settling, (waiting) => {

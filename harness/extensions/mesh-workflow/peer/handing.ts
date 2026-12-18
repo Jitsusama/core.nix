@@ -22,6 +22,7 @@ import {
 import type { HoldEnd } from "../leases.ts";
 import { folds, QUIET_STATUS, quietStatus } from "../quiet.ts";
 import { tellOnNoModel } from "../tells.ts";
+import { createAnswerTurns } from "./answer-turns.ts";
 import {
 	countLoad,
 	delivered,
@@ -264,6 +265,10 @@ export function createHanding(m: MeshState) {
 		}
 		handedOver(messages);
 		m.damper.handed(messages);
+		if (kept) return "own window";
+		if (m.pausing.paused) return "paused";
+		if (putOff) return "turn put off";
+		return undefined;
 	};
 
 	/**
@@ -480,6 +485,7 @@ export function createHanding(m: MeshState) {
 	m.heard = heard;
 
 	return {
+		answerTurns: createAnswerTurns(m),
 		under,
 		hearingNow,
 		showQuiet,
