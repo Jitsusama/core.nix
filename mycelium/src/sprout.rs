@@ -5391,13 +5391,13 @@ pub(crate) mod tests {
     // The guard a sprout's command stands behind, in a file of its own.
     mod guard;
 
-    // A place no manifest names, the quest a sprout's session works,
-    // what it tolerates, the cell it says asks it and the kind of
-    // work it hands over, in files of their own for this one's length.
+    // A place no manifest names, the quest a sprout's session works, what it tolerates,
+    // the cell it says asks it, its kind of work and why it stays, in files of their own.
     mod asker;
     mod kind;
     mod made_as;
     mod named;
     mod quest;
+    mod stays;
     mod tolerated;
 }
