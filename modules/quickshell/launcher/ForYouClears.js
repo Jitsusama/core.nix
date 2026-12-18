@@ -29,15 +29,19 @@ function menu(row) {
 // and an act gives the entry's only where dd on the entry's own line
 // would end it.
 function refusal(trail, row, ends) {
-    if (row.key !== FOR_YOU && !trail.some(step => step.key === FOR_YOU))
+    if (row.key !== FOR_YOU && !trail.some(step => step.key === FOR_YOU)) {
         return row.unended ?? "";
-    if (menu(row))
+    }
+    if (menu(row)) {
         return "menu";
+    }
     const holder = trail[trail.length - 1];
-    if (String(holder.key).startsWith(HISTORY))
+    if (String(holder.key).startsWith(HISTORY)) {
         return "kept";
-    if (row.unended)
+    }
+    if (row.unended) {
         return row.unended;
+    }
     return holder.forYou !== undefined && ends(holder) ? "act" : "";
 }
 
@@ -47,5 +51,5 @@ function refusal(trail, row, ends) {
 // ending of its own, and `words` the operators' words (frame.json).
 function said(trail, rows, ends, words) {
     const which = rows.length === 1 ? refusal(trail, rows[0], ends) : "";
-    return (words.unended ?? {})[which] ?? words.nothing;
+    return words.unended?.[which] ?? words.nothing;
 }

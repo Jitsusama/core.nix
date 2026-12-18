@@ -8245,9 +8245,7 @@ def test_dd_on_a_menu_of_for_you_says_what_it_clears(shell: Shell) -> None:
     shell.normal()
     shell.send_chars("dd")
     shell.launcher_until(
-        lambda shown: shown["operated"].endswith(
-            "dd clears an entry, not a menu \u00b7 \u21b5 in"
-        )
+        lambda shown: shown["operated"].endswith("dd clears an entry, not a menu \u00b7 \u21b5 in")
     )
     shell.close_launcher()
 
