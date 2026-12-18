@@ -1636,6 +1636,17 @@ def once_d_is_read(desktop: Desktop, scale: str) -> Json:
     return desktop.launcher_until(lambda shown: scale == "2" or "dd clear" in shown["hints"])
 
 
+def space_names_the_save(desktop: Desktop) -> None:
+    """Hold that Space ? lists ss by what it does, and leave its list."""
+    saving = "Save it for later"
+    desktop.machine.send_chars(" ?")
+    drawer = desktop.launcher_until(lambda shown: saving in shown["drawer"]["values"])["drawer"]
+    keys = dict(zip(drawer["values"], drawer["drawnFacts"], strict=True))
+    assert keys[saving].startswith("ss"), keys
+    desktop.machine.send_key("esc")
+    desktop.launcher_until(lambda shown: not shown.get("listing"))
+
+
 def to_look_at_by_its_menus(desktop: Desktop, scale: str, named: str) -> list[str]:
     """Walk For You's menus to the look and back, shot at his scales; give its row's foot."""
     desktop.step_in("ret")
@@ -1737,17 +1748,14 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
             )
             # - is the one way back out of a filter, so its foot keeps - up wherever To Look
             # At's own row does, the look's y giving way first (VKCF3Z, 2026-11-08), then the
-            # colon, the ss that saves it and the dd that clears it last: at 1.5 those are - up,
-            # ss later and dd clear, its keys wanting more than its 413 of room; at 2 the screen,
-            # 636 across, has room for none of them.
+            # colon, the ss that saves it and the dd that clears it last: at 1.5 - up and dd clear
+            # stand, its keys wanting more than its 413 of room; at 2 the screen, 636 across, has
+            # room for none of them.
             hints = once_d_is_read(desktop, scale)["hints"]
             assert {"- up", ": commands"} & set(whole) <= set(hints), (scale, whole, hints)
             # At 1.5 the colon gave way and d did not, on the row and in the filter alike.
             for foot in (whole, hints) if scale == "1.5" else ():
                 assert {"- up", "dd clear", ": commands"} & set(foot) == {"- up", "dd clear"}
-            # The look's ss later stands there where the colon has gone (Y2YBTS, 2026-12-18);
-            # To Look At's own row, which holds entries, saves none.
-            assert scale != "1.5" or "ss later" in hints, (scale, whole, hints)
             if scale != "1":
                 desktop.shoot(f"launcher-for-you-filtered-at-{named}")
             else:
@@ -1757,6 +1765,11 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
                 desktop.launcher_until(
                     lambda shown: looks_drawer(shown) == ("Reef Quest \u00b7 paused", None, False)
                 )
+            # 413 has no room for the look's ss later beside them, so its foot there reads as it
+            # did and Space ? is what names the save (Y2YBTS, 2026-12-18).
+            if scale == "1.5":
+                assert hints == ["\u21b5 open", "- up", "dd clear", "Space ? keys"], hints
+                space_names_the_save(desktop)
             desktop.machine.send_chars("-")
             desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
             desktop.close_launcher()
