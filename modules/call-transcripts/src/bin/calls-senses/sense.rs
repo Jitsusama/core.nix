@@ -8,21 +8,27 @@
 //! A unit is `calls/WORD/calls`, the calls whole, which `calls/WORD`
 //! alone names too: `underway`, how many are being written down now,
 //! `latest`, the call that ended last of those whose transcript stands,
-//! by the stamp its own unit goes by, `ended`, when that one ended, and
-//! `summed`, the call that ended last of those summed up, the same way.
+//! by the stamp its own unit goes by, `ended`, when that one ended,
+//! `sort`, which sort of call that one was, and `summed`, the call that
+//! ended last of those summed up, by its stamp too.
 //! Or it is one call, `calls/WORD/calls/STAMP`, STAMP the moment it
 //! started as seconds, a dot and milliseconds, as the book keeps it:
-//! `starts` and `ends`, and `state`, which is `on` until it ends,
-//! `writing` until its transcript stands, `written` until its summary
-//! does, `summed` after, and `gone` for one the book doesn't hold. WORD
+//! `starts` and `ends`, its `sort`, and `state`, which is `on` until it
+//! ends, `writing` until its transcript stands, `written` until its
+//! summary does, `summed` after, and `gone` for one the book doesn't
+//! hold. A call's `sort` is `meet` for one at a meeting of his calendar,
+//! `tuple` for one with a person on Tuple and `other` for one with
+//! neither, so a cell that works on one sort of call is told of no
+//! other (`on=latest sort=tuple`). WORD
 //! is the one word the machine gives its calls (home.nix's
 //! `senseWord`); a unit of any other word or shape is read by nothing
 //! here.
 //!
 //! Only times, a count, those words and the stamps leave: a line is
-//! built from when a call started and ended and whether its transcript
-//! and its summary stand ([`Call`] reads nothing else of one), so no
-//! title, person, folder or word said on a call is ever a field or a
+//! built from when a call started and ended, whether its transcript
+//! and its summary stand and whether its record names a meeting or a
+//! person at all, never which ([`Call`] reads nothing else of one), so
+//! no title, person, folder or word said on a call is ever a field or a
 //! line for the node. Nothing is kept between rounds: every field is
 //! read off what the daemon holds now.
 
@@ -46,6 +52,46 @@ pub struct Call {
     /// Whether its transcript stands whole, and its summary.
     pub written: bool,
     pub summed: bool,
+    /// Which sort of call it was.
+    pub sort: Sort,
+}
+
+/// Which sort of call one was, as the book keys it: at a meeting of the
+/// calendar, with a person on Tuple, or neither.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sort {
+    Meet,
+    Tuple,
+    Other,
+}
+
+impl Sort {
+    /// The sort of the call `record` tells: a meeting's first, as the
+    /// book keys a call that names both, then a person's.
+    fn read(record: &Value) -> Self {
+        let names = |field: &str| {
+            record
+                .get(field)
+                .and_then(Value::as_str)
+                .is_some_and(|said| !said.is_empty())
+        };
+        if names("event") {
+            Self::Meet
+        } else if names("person") {
+            Self::Tuple
+        } else {
+            Self::Other
+        }
+    }
+
+    /// The word a field says it as.
+    fn word(self) -> &'static str {
+        match self {
+            Self::Meet => "meet",
+            Self::Tuple => "tuple",
+            Self::Other => "other",
+        }
+    }
 }
 
 impl Call {
@@ -67,6 +113,7 @@ impl Call {
                 .get("summary")
                 .and_then(Value::as_str)
                 .is_some_and(|summary| !summary.trim().is_empty()),
+            sort: Sort::read(record),
         })
     }
 
@@ -199,6 +246,7 @@ fn whole(calls: &[Call]) -> Value {
     };
     if let Some(call) = last(|call| call.written) {
         fields["latest"] = json!(stamp(call.started));
+        fields["sort"] = json!(call.sort.word());
         if let Some(ended) = call.ended.and_then(time) {
             fields["ended"] = json!(ended);
         }
@@ -211,7 +259,7 @@ fn whole(calls: &[Call]) -> Value {
 
 /// One call's fields.
 fn one(call: &Call) -> Value {
-    let mut fields = json!({"state": call.state()});
+    let mut fields = json!({"state": call.state(), "sort": call.sort.word()});
     if let Some(starts) = time(call.started) {
         fields["starts"] = json!(starts);
     }

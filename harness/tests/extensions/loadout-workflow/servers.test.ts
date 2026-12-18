@@ -5,8 +5,11 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	serversNamedIn,
 	serversRegistered,
+	serversThatCanReturn,
 	serversTheSessionHad,
+	serverTools,
 	untilServersReturn,
 } from "../../../extensions/loadout-workflow/servers.ts";
 
@@ -77,6 +80,48 @@ describe("the servers registered now", () => {
 		]);
 
 		expect([...registered].sort()).toEqual(["mcp__jira", "mcp__wiki"]);
+	});
+});
+
+describe("the servers that can come back here", () => {
+	it("are the ones this pi knows of: a session carried from a machine that ran another waits for none of it", () => {
+		const here = new Set(["mcp__docs"]);
+
+		expect(
+			serversThatCanReturn(["mcp__docs", "mcp__tool_gateway"], here),
+		).toEqual(["mcp__docs"]);
+		expect(serversThatCanReturn(["mcp__tool_gateway"], new Set())).toEqual([]);
+	});
+
+	it("are every one it had where what this pi knows of can't be told", () => {
+		expect(serversThatCanReturn(["mcp__docs"], undefined)).toEqual([
+			"mcp__docs",
+		]);
+	});
+
+	it("go by the name pi gives a server's tools, whatever marks its own holds", () => {
+		expect(serverTools("tool-gateway")).toBe("mcp__tool_gateway");
+		expect(serverTools("docs")).toBe("mcp__docs");
+	});
+});
+
+describe("the servers a file of them names", () => {
+	it("are each one it lists, less any it turns off", () => {
+		const text = JSON.stringify({
+			mcpServers: {
+				"tool-gateway": { url: "https://gateway.example/mcp" },
+				docs: { command: "docs-server", enabled: true },
+				wiki: { command: "wiki-server", enabled: false },
+			},
+		});
+
+		expect(serversNamedIn(text)).toEqual(["mcp__tool_gateway", "mcp__docs"]);
+	});
+
+	it("are none where it is no such file", () => {
+		expect(serversNamedIn("not json")).toEqual([]);
+		expect(serversNamedIn("[]")).toEqual([]);
+		expect(serversNamedIn('{"mcpServers": "docs"}')).toEqual([]);
 	});
 });
 

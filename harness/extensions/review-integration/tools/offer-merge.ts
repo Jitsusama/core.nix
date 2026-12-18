@@ -25,6 +25,7 @@ import {
 	statusOpening,
 } from "../../../lib/internal/session/landing-line.ts";
 import { undoOf } from "../../../lib/internal/session/landing-undo.ts";
+import { wrongSaid } from "../../../lib/internal/session/landing-wrong.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
 import { sayMergeFaulted } from "../../../lib/internal/session/merge-faults.ts";
 import { repositoryOf } from "../../../lib/mesh/looks/own-landed.ts";
@@ -121,7 +122,9 @@ async function headGuard(
  * launcher tells when a switch has brought it to the machine. What
  * undoes it goes with it, and is answered for the merge to say too:
  * the session's own words where it gave some, else what the commit
- * and how the host made it work out to (landing-undo.ts). The read
+ * and how the host made it work out to (landing-undo.ts). What the
+ * merge said is known wrong goes with it too, for the mesh's note of
+ * the landing to say (landing-wrong.ts). The read
  * back runs once, straight after the merge: a host that answers it late
  * or not at all leaves the landing without the commit it would have
  * offered, and the launcher draws no line for it. `areas` are the
@@ -134,7 +137,7 @@ async function sayMerged(
 	bus: EventBus,
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
-	carried: Pick<OfferParams, "person" | "noticeKind" | "undo">,
+	carried: Pick<OfferParams, "person" | "noticeKind" | "undo" | "wrong">,
 	made: { commit?: string; how?: "merge" | "squash" | "rebase" },
 	readBack: Promise<Change | null>,
 ): Promise<string | undefined> {
@@ -161,12 +164,33 @@ async function sayMerged(
 		...(person ? { person } : {}),
 		...(noticeKind ? { noticeKind } : {}),
 		undo,
+		wrong: carried.wrong,
 		...(landedAs ? { commit: landedAs } : {}),
 		...(read?.base ? { onto: read.base } : {}),
 		...(areas.length > 0 ? { areas } : {}),
 	});
 	return undo;
 }
+
+/**
+ * What a merge that says nothing of what is known wrong is refused
+ * with. The mesh's note of a landing says it once to the repository's
+ * network, and a writer who was never asked wrote a line of its own
+ * beside the note instead (landing-wrong.ts has the count), so every
+ * merge this makes is asked, and one with nothing wrong says so in
+ * one word. A merge handed to another is not: its loop copies only
+ * the lines it knows.
+ */
+export const MERGE_NEEDS_WRONG =
+	"A merge says what is known wrong with what it lands, which the mesh's note of the landing tells the repository's network once. Nothing was merged. Call merge again with wrong as one line, worst first: what never ran on a real machine, what no check covers, what is left undone. Where nothing is known wrong, give wrong as the one word none.";
+
+/**
+ * What a merge's answer says of its telling: a session whose terms
+ * ask a landing line of it reads here that the landing is said, and
+ * what is left for it to tell.
+ */
+export const LANDING_SAID_ONCE =
+	" The mesh tells the repository's network of it once, with the commit, what undoes it and what you said is known wrong. Write no landing line of your own: tell by address only a cell whose work one of those wrongs changes, and only that.";
 
 /**
  * The line that passes, which each refusal of a merge's line ends on:
@@ -556,6 +580,7 @@ export async function merge(
 	if (params.handed) {
 		return handOver(ctx, bound, change, authoring, params, gating?.cwd);
 	}
+	if (wrongSaid(params.wrong) === undefined) return refuse(MERGE_NEEDS_WRONG);
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -695,6 +720,7 @@ export async function merge(
 		? await sayMerged(bus, bound, change, params, outcome, readBack)
 		: undefined;
 	const undone = bus ? undoSaid(undo) : "";
+	const once = bus ? LANDING_SAID_ONCE : "";
 	const beside = bus
 		? await lineSaid(params, change, await readBack, awaiting)
 		: "";
@@ -704,7 +730,7 @@ export async function merge(
 	const ended = await endBranchOf(bound, change, await readBack, gating?.cwd);
 	const endedSaid = ended ? ` ${ended.said}` : "";
 	return say(
-		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${undone}${beside}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
+		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${undone}${beside}${once}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
 		{
 			ok: true,
 			merged: true,

@@ -41,14 +41,13 @@
  * under `untold`, from each arrival to the next, and written there
  * before any steer is, so an arrival that ends between the two has
  * it told twice rather than never; once a steer names it, the record
- * keeps it under `told`. It adds the
- * quest's carried notes this machine's memory lacks, and appends how
- * long each step took, whole or failed, to mycelium's timings log
- * (lib/internal/carry/timings.ts). Given `--by` and `--why`, which
- * the mycelium node passes only for a carry
- * the session asked of itself (the address it goes by), or one the node
- * of the machine it left chose (`node@<that machine>`), it
- * then tells the session, by a steer from this machine's pi-carry, who
+ * keeps it under `told`. It adds the quest's carried notes this
+ * machine's memory lacks, and appends how long each step took, whole or
+ * failed, to mycelium's timings log (lib/internal/carry/timings.ts).
+ * Given `--by` and `--why`, which the mycelium node passes only for a
+ * carry the session asked of itself (the address it goes by), or one the
+ * node of the machine it left chose (`node@<that machine>`), it then
+ * tells the session, by a steer from this machine's pi-carry, who
  * carried it and why (lib/internal/carry/ordered.ts), so it never takes
  * the carry for its person's. Where it doesn't come whole it leaves why,
  * the files it lacked and what a hand types to try it again, in the
@@ -79,6 +78,10 @@
  * worktree its done file names that holds only what went
  * (lib/internal/carry/settle.ts), or the one `--tree` names, as its
  * session asks from where it landed, ending with `{"kind": "settled"}`.
+ * Asked of the whole carry, it then writes this machine's record of
+ * how the session left and says it in one line more,
+ * `{"kind": "record", "whole"}` with what it `lacks` where it isn't
+ * whole elsewhere (lib/internal/carry/settle-recorded.ts).
  * It exits 1, letting none go, when any holds work the carry lacks or
  * something live here stands in one, or a pi runs the session here
  * again (KP0L6A [e034b3f1], [893e1f9f]).
@@ -181,7 +184,7 @@ import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
-import { settledHere } from "../lib/internal/carry/settle-here.ts";
+import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -305,10 +308,7 @@ if (positionals[0] === "begins") {
 
 const landing = positionals[0] === "lands";
 const settling = positionals[0] === "settle" || landing;
-const arriving =
-	positionals[0] === "arrive" ||
-	positionals[0] === "where" ||
-	positionals[0] === "fence";
+const arriving = ["arrive", "where", "fence"].includes(positionals[0] ?? "");
 const quest = arriving || settling ? positionals[1] : positionals[0];
 if (
 	quest === undefined ||
@@ -343,13 +343,13 @@ if (settling) {
 				: "Say which session's old place to let go, with --session.",
 		);
 	}
-	const asked = { exec, home, workspaces, hypha: quest, session, say };
+	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
 	if (landing) {
 		const look = { ...asked, exec: lands.askExec(), handed: lands.handedOn() };
 		process.exit(await lands.landsHere(look));
 	}
 	const lane = laneAtSettle();
-	process.exit(await settledHere({ ...asked, tree, lane, self: process.pid }));
+	process.exit(await settledRecorded({ ...asked, lane, self: process.pid }));
 }
 
 if (arriving) {

@@ -43,8 +43,10 @@ pub(super) fn worker_machine(dir: &Path, said: Option<&str>) -> Shared<Memory> {
 }
 
 /// Says, in `dir`'s stand-in for `/proc`, that this process started
-/// `ticks` after the machine did.
+/// `ticks` after the machine did, with a holder's words as a node
+/// begins one ([`super::own::launched::begun_with`]).
 pub(super) fn started(dir: &Path, ticks: u64) {
+    super::own::launched::begun_with(dir, &super::own::launched::AS_THE_NODE_BEGINS);
     let pid = std::process::id();
     let zeros = "0 ".repeat(17);
     let stat = format!("{pid} (pi) S 1 {zeros}{ticks} 0 0\n");

@@ -238,6 +238,77 @@ function fieldsSaid(one, other) {
     return true;
 }
 
+// The fields of a presence that something reading Sessions' lists reads,
+// but whether its session works (`busy`), which only the count of those
+// working reads: those the node's digest holds (mycelium's
+// node/standing.rs, READ_SHUT) and those an open launcher reads beside
+// them. A presence says much else that moves as its session works, and a
+// harness adds to it faster than a list of what to leave out is kept, so
+// what is read is named, as the node names it. Its `state` is read only
+// where it says parked (`stirredAlone`). A reader of a field not named
+// here is handed it as it stands, and told of its moving only with the
+// next change that moves one that is.
+const READ = ["addresses", "cwd", "fence", "groups", "hosted", "looks", "orchestratedBy",
+    "orchestrates", "owner", "owns", "parked", "quest", "questInfo", "repo", "session",
+    "standsAtTop", "terminal", "title", "ts", "unreachableSeen", "unreachableSeenFor",
+    "unreachableSince", "wanting", "wants", "worksOn"];
+
+// Whether every field of `one` but its presence and when it changed says
+// in `other` what it says in `one`. Asked both ways, as fieldsSaid is.
+function restSaid(one, other) {
+    const names = Object.keys(one);
+    for (let at = 0; at < names.length; at += 1) {
+        const name = names[at];
+        if (name !== "presence" && name !== "changed" && !alike(one[name], other[name])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Whether a session's record, as Sessions.qml keeps one, says in `after`
+// all it said in `before` but whether it works and what moves as it does:
+// its step, what it used, its times and whatever else of its presence no
+// reader of the lists reads (READ). A session turning between working and
+// listening is such a change, and of Joel's 498 sessions' changes that
+// moved the node's digest on 2026-12-18, 77 of about 110 in 88 s moved
+// nothing else it holds.
+function stirredAlone(before, after) {
+    if (!restSaid(before, after) || !restSaid(after, before)) {
+        return false;
+    }
+    const was = before.presence ?? {};
+    const now = after.presence ?? {};
+    if ((was.state === "parked") !== (now.state === "parked")) {
+        return false;
+    }
+    for (let at = 0; at < READ.length; at += 1) {
+        if (!alike(was[READ[at]], now[READ[at]])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Where the records of `after` differ from those of `before`, each only
+// as `stirredAlone` says, as places in both; or null where the lists hold
+// other sessions, or one moved something a reader of them reads.
+function stirred(before, after) {
+    if (before.length !== after.length) {
+        return null;
+    }
+    const moved = [];
+    for (let at = 0; at < after.length; at += 1) {
+        if (before[at] !== after[at]) {
+            if (!stirredAlone(before[at], after[at])) {
+                return null;
+            }
+            moved.push(at);
+        }
+    }
+    return moved;
+}
+
 // Copies the fields named from `from` that are said, so one unsaid is
 // left out rather than set to nothing.
 function said(from, names) {

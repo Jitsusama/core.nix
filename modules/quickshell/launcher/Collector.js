@@ -24,33 +24,25 @@ function workingSaid(inWorking) {
     return working < 1 ? "" : `; the collector ${working} ms of its working`;
 }
 
-// The limits Heap.standing says set where the collector starts, in the
-// words a line says them in. It has no prototype, so a name every object
-// inherits, as constructor, isn't read as a limit; Qt's engine has no
-// Object.hasOwn to ask with.
-const LIMITS = Object.freeze(Object.assign(Object.create(null), {
-    sweep: "Qt's own limit",
-    room: "the room past what they held",
-    rooms: "the rooms",
-    kept: "the rooms and what the sweeps kept since",
-}));
-
-// Where the rooms alone cap the chunks, and which limit set where the
-// collector starts, as Heap.standing says them, said in brackets after
-// that point, or nothing from a standing that doesn't say the cap. The
-// ceiling moves with what the sweeps keep, so a collector started past
-// the rooms says whether what was kept or Qt's own limit put it there. A
-// room of none is said as none asked, so it doesn't read as a heap with
-// no room left in it.
+// How much of the room has been made, and how much more starts a
+// collection early where slots are kept free, as Heap.standing says them,
+// said in brackets after where the collector starts, or nothing from a
+// standing that doesn't say the room. The room is counted in what's made
+// since it was left, and a miss collects only once that much is made and
+// the chunks are past their limit, so the chunks against the limit alone
+// don't say how near a collection is. A room of none is said as none
+// asked, so it doesn't read as a heap with no room left in it.
 function limitSaid(stood) {
-    if (!stood || typeof stood.roomsCapAt !== "number" || Number.isNaN(stood.roomsCapAt)) {
+    if (!stood || typeof stood.room !== "number" || Number.isNaN(stood.room)) {
         return "";
     }
-    const by = LIMITS[stood.collectsBy];
-    const set = by === undefined ? "" : `, set by ${by}`;
-    const rooms = stood.roomsCapAt < 0 ? "no room asked"
-        : `the rooms ${Math.round(stood.roomsCapAt)} MB`;
-    return ` (${rooms}${set})`;
+    if (stood.room < 0) {
+        return " (no room asked)";
+    }
+    const made = typeof stood.made === "number" && stood.made >= 0 ? Math.round(stood.made) : 0;
+    const early = typeof stood.collectsEarlyIn === "number" && stood.collectsEarlyIn >= 0
+        ? `, collecting early in ${Math.round(stood.collectsEarlyIn)} MB` : "";
+    return ` (${made} of the ${Math.round(stood.room)} MB room made${early})`;
 }
 
 // Where the heap stood against the collector as the opening was asked, as
@@ -58,8 +50,8 @@ function limitSaid(stood) {
 // millisecond or more of the longest stall, or nothing. It's read once
 // the opening's room is left (Heap.leaveRoom), so it's the room each
 // limit had as the opening began: outside, always the room or more; the
-// chunks, the room, or more where Qt's own limit from the last sweep is
-// farther, unless their cap holds them nearer, which limitSaid says. It
+// chunks, what the last sweep left in use with the room and the slots
+// kept free, and none of the room made yet, which limitSaid says. It
 // isn't which limit the opening's own work went on to meet, nor what the
 // time while shut left, and a collection begun after the ask isn't said
 // under way. Collections ran inside 19 of 670 of Joel's openings' stalls,
@@ -105,14 +97,16 @@ function stoodTicked(kept, longer, now) {
 // openings stalled 196 ms a quarter second in, the collector 106 ms of it
 // in one turn, with 32 MB of room in the chunks and outside them at its
 // ask (2026-12-16). Read a tick before, it says how near each limit that
-// turn began, and whether a collection was already under way, which a
-// turn's misses step on to its end. The limits' names are the ask's.
+// turn began, how much of the room was made by then, and whether a
+// collection was already under way, which a turn's misses step on to its
+// end.
 function beganSaid(inStall, stood, asked) {
     if (Math.round(inStall) < 1 || !stood || stood.chunks === undefined) {
         return "";
     }
-    const said = stoodSaid(stood, "");
-    return asked && said === stoodSaid(asked, "") ? "" : `; as the stall began, ${said}`;
+    const said = stoodSaid(stood, limitSaid(stood));
+    return asked && said === stoodSaid(asked, limitSaid(asked)) ? ""
+        : `; as the stall began, ${said}`;
 }
 
 // How long an open launcher goes without a key, a click or the wheel, and
@@ -128,9 +122,15 @@ function beganSaid(inStall, stood, asked) {
 // 91 at most, 703 to 796 ms after a key. In the 20 openings no key had the
 // collector in it, against 6 keys and 107 ms without it, and the chunks
 // before each closing's collection stayed at 50 MB, against 69 to 79
-// (2026-11-28).
+// (2026-11-28). A heap that keeps slots free starts a collection early,
+// in whatever makes the megabyte that leaves too few (heap.h's keepFree),
+// and an opening fills those slots before its chunks grow at all, so it
+// collects too once that collection is as near as the chunks' growth
+// would have been, between keys rather than in one. The room is left
+// anew after it, so that comes no sooner than 24 MB made after the last.
 const IDLE_QUIET_MS = 700;
 const IDLE_GROWN_MB = 8;
+const IDLE_EARLY_MB = 8;
 
 // Since when an open launcher has been quiet, from when it last heard a
 // key, a click or the wheel and when it was last shown with nothing
@@ -145,11 +145,17 @@ function idleQuietFrom(inputHeard, shown) {
 }
 
 // Whether an open launcher should collect now, from the monotonic clock
-// now, since when it's been quiet (idleQuietFrom), its chunks now, and its
-// chunks where the room was last left, at the ask or the last such
-// collection, all as Heap.standing and KeyTimes say them.
-function idleCollectionDue(now, quietFrom, chunks, chunksFrom) {
-    return now - quietFrom >= IDLE_QUIET_MS && chunks - chunksFrom >= IDLE_GROWN_MB;
+// now, since when it's been quiet (idleQuietFrom), where its heap stands
+// now, and its chunks where the room was last left, at the ask or the
+// last such collection, all as Heap.standing and KeyTimes say them. Of
+// the standing it reads the chunks and how much more may be made before
+// the heap starts a collection early, under nothing or unsaid where none
+// will.
+function idleCollectionDue(now, quietFrom, stood, chunksFrom) {
+    const earlyIn = stood.collectsEarlyIn;
+    const early = typeof earlyIn === "number" && earlyIn >= 0 && earlyIn < IDLE_EARLY_MB;
+    return now - quietFrom >= IDLE_QUIET_MS
+        && (stood.chunks - chunksFrom >= IDLE_GROWN_MB || early);
 }
 
 // The journal's line for a collection while nobody's at it, from the
@@ -170,17 +176,24 @@ function idleCollectedSaid(cycle) {
 
 // What the time a launcher sat shut cost, said as the next opening is
 // asked: how long it was shut, the collector's milliseconds in that time,
-// and the chunks at the closing's collection against at the ask. A small
-// room while shut lets Qt collect at a miss once the chunks pass it, so
-// whether that runs often, and whether the chunks still climb, is read
-// here (#7587's council, 2026-11-29). Nothing before the first closing.
-function shutSaid(from, at, collected, chunks) {
+// the chunks at the closing's collection against at the ask, and how much
+// the heap made between them. A small room while shut lets Qt collect
+// once that much is made, so whether that runs often, and whether the
+// chunks still climb, is read here (#7587's council, 2026-11-29), and
+// what's made says how much the shell's own work while shut asks of the
+// collector: Joel's shell held 124 MB at one closing and 229 at one 71
+// minutes on with nothing saying how much it had made (2026-12-18).
+// Nothing before the first closing. `from` is the closing's reading and
+// `now` the ask's: when, the collector's milliseconds since the shell
+// began, the chunks, and all the heap has made.
+function shutSaid(from, now) {
     if (from === null) {
         return "";
     }
-    return `launcher: shut ${Math.round((at - from.at) / 60000)} min, the collector`
-        + ` ${Math.round(collected - from.collected)} ms of it, chunks`
-        + ` ${Math.round(from.chunks)} MB at the closing and ${Math.round(chunks)} at the ask`;
+    return `launcher: shut ${Math.round((now.at - from.at) / 60000)} min, the collector`
+        + ` ${Math.round(now.collected - from.collected)} ms of it, chunks`
+        + ` ${Math.round(from.chunks)} MB at the closing and ${Math.round(now.chunks)} at the`
+        + ` ask, ${Math.round(now.made - from.made)} MB made`;
 }
 
 // How many milliseconds into the last idle collection a key was pressed,

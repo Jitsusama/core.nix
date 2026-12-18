@@ -14,13 +14,15 @@
 # pgrep can't; says nothing of pgrep's own; and ends the same with
 # nowhere to say it.
 #
-# The second becomes the command it is given, with its own exit, once
+# The second runs the command it is given, and ends as it did, once
 # every bar ends 1 at each of two asks, asking again after its wait
 # where one doesn't, and runs nothing and exits 75 where one bars every
 # try, can't tell, doesn't answer or doesn't end when told to, or where
 # a try, the first among them, comes before it was due or over a wait
-# late by a clock the test moves; it opens with the day; and each
-# refuses a wrong call.
+# late by a clock the test moves; runs again, at the next try still
+# due, a command that left with 75, and not one that left so past the
+# last try or after a TERM or a HUP sent to it, which reaches the
+# command; it opens with the day; and each refuses a wrong call.
 #
 # Usage: git-upkeep-waits-for-a-free-machine.sh A_BUILD_IS_ON ONCE_FREE
 set -euo pipefail
@@ -236,7 +238,8 @@ says "Usage: git-upkeep-a-build-is-on [LOCK]" "--help"
 # end when told to either; a date whose clock is the machine's moved
 # ahead by the seconds in a file, and to which the time of day the job
 # is due is the second in another; and the command the job would run,
-# which notes that it ran, with what and under which process.
+# which notes each run and with what, moves the clock ahead as a bar
+# does, and ends as the file named for the run's number says, or 7.
 cat >"${here}/bar" <<EOF
 #!${BASH}
 echo asked >>"${here}/bar-asked"
@@ -258,7 +261,10 @@ EOF
 cat >"${here}/the-job" <<EOF
 #!${BASH}
 echo "\$*" >"${here}/the-job-ran"
-echo "\${PPID}" >"${here}/the-job-ran-under"
+echo ran >>"${here}/the-job-runs"
+run=\$(wc -l <"${here}/the-job-runs")
+[[ ! -e ${here}/job-moves-\${run} ]] || cp "${here}/job-moves-\${run}" "${here}/ahead"
+[[ ! -e ${here}/job-ends-\${run} ]] || exit "\$(<"${here}/job-ends-\${run}")"
 exit 7
 EOF
 chmod +x "${here}/bar" "${here}/no-answer" "${here}/deaf" "${here}/date" "${here}/the-job"
@@ -269,7 +275,7 @@ export UPKEEP_DATE=${here}/date UPKEEP_ASKS_APART=0
 late=0
 starts() {
 	local now
-	rm -f "${here}/the-job-ran" "${here}/bar-asked"
+	rm -f "${here}/the-job-ran" "${here}/the-job-runs" "${here}/bar-asked"
 	now=$(date +%s)
 	echo "$((now - late))" >"${here}/due"
 	echo 0 >"${here}/ahead"
@@ -286,20 +292,113 @@ passed_by() {
 	[[ ! -e ${here}/the-job-ran ]] || fail "$2: the job was run"
 	says "$1" "$2"
 }
+job_ran() {
+	local times=0
+	[[ ! -e ${here}/the-job-runs ]] || times=$(wc -l <"${here}/the-job-runs")
+	[[ ${times} == "$1" ]] || fail "$2: the job was run ${times} times, not $1"
+}
 
-# Nothing bars it: it becomes the job, with its words and its exit,
-# having asked each bar twice and said the day.
+# Nothing bars it: it runs the job, with its words and its exit,
+# once, having asked each bar twice and said the day.
 starts "${here}/bar" "${here}/bar"
 ended 7 "with nothing barring it"
 [[ $(<"${here}/the-job-ran") == "one two" ]] || fail "the job wasn't run with its own words"
-[[ $(<"${here}/the-job-ran-under") == "$$" ]] || fail "the job ran under another process than the one that started git-upkeep-once-free"
+job_ran 1 "with nothing barring it"
 bar_asked 4 "two bars that each let it"
 today=$(date +%F)
 says "git-upkeep: ${today} " "with nothing barring it"
 
-# With no bar at all it becomes the job as well.
+# With no bar at all it runs the job as well.
 starts
 ended 7 "with no bar"
+
+# A job that leaves with 75, as one a bar met part way, is taken up
+# again at the next try still due, the bars asked anew, and its next
+# end is the night's. Tries are moments on the clock, here a thousand
+# seconds apart, and each job moves the clock to four seconds short
+# of the try it is to be taken up at, which are the seconds each case
+# then waits: fewer, and a slow machine would run it past that try.
+starts_far_apart() {
+	local tries=$1
+	shift
+	rm -f "${here}/the-job-ran" "${here}/the-job-runs" "${here}/bar-asked"
+	date +%s >"${here}/due"
+	echo 0 >"${here}/ahead"
+	status=0
+	"${once_free}" 03:09 "${tries}" 1000 "$@" --then "${here}/the-job" one two >"${here}/said" 2>&1 || status=$?
+}
+echo 75 >"${here}/job-ends-1"
+echo 996 >"${here}/job-moves-1"
+starts_far_apart 3 "${here}/bar"
+ended 7 "a job that left with 75 once"
+says "at try 2 of 3, since it left with 75" "a job that left with 75 once"
+job_ran 2 "a job that left with 75 once"
+bar_asked 4 "a job taken up again"
+# A bar that holds the try after it says that nothing more was run.
+echo 0 >"${here}/bar-ends-3"
+starts_far_apart 2 "${here}/bar"
+ended 75 "a job that left with 75 and was barred after"
+says "bar still bars it at the last of 2 tries, so nothing more was run" "a job that left with 75 and was barred after"
+job_ran 1 "a job that left with 75 and was barred after"
+rm -f "${here}/bar-ends-3"
+# One that ran past the second try is taken up at the third, and one
+# that ran past the third not at all.
+echo 1996 >"${here}/job-moves-1"
+starts_far_apart 3
+ended 7 "a job that ran past the second try"
+says "at try 3 of 3, since it left with 75" "a job that ran past the second try"
+job_ran 2 "a job that ran past the second try"
+echo 2500 >"${here}/job-moves-1"
+starts_far_apart 3
+ended 75 "a job that ran past the last try"
+says "the job left with 75 at try 1 and none of 3 is left, so it isn't taken up again" "a job that ran past the last try"
+job_ran 1 "a job that ran past the last try"
+# One that leaves so at every try is run at each, and no more: the
+# second run's clock allows for the seconds the first wait took.
+echo 996 >"${here}/job-moves-1"
+echo 75 >"${here}/job-ends-2"
+echo 1992 >"${here}/job-moves-2"
+echo 75 >"${here}/job-ends-3"
+starts_far_apart 3
+ended 75 "a job that left with 75 at every try"
+says "the job left with 75 at try 3 and none of 3 is left" "a job that left with 75 at every try"
+job_ran 3 "a job that left with 75 at every try"
+rm -f "${here}"/job-moves-* "${here}"/job-ends-*
+
+# A TERM or a HUP sent to it reaches the job, and a job that then
+# leaves with 75 isn't taken up again: a job that says it started and
+# under which number, notes the TERM it gets and leaves with 75. The
+# starter is given a minute, so that one that passes nothing on fails
+# its case and holds nothing up, and the job it left is then ended;
+# what times it passes a signal to the starter alone, not to the job.
+cat >"${here}/the-long-job" <<EOF
+#!${BASH}
+trap 'echo told >>"${here}/the-long-job-told"; exit 75' TERM
+echo \$\$ >"${here}/the-long-job-is"
+echo ran >>"${here}/the-job-runs"
+while :; do sleep 0.1; done
+EOF
+chmod +x "${here}/the-long-job"
+for signal in TERM HUP; do
+	rm -f "${here}/the-job-runs" "${here}/the-long-job-told" "${here}/the-long-job-is"
+	date +%s >"${here}/due"
+	echo 0 >"${here}/ahead"
+	timeout --foreground 60 "${once_free}" 03:09 3 1 --then "${here}/the-long-job" >"${here}/said" 2>&1 &
+	starter=$!
+	# Until the job says it runs: every tenth of a second, and for
+	# thirty seconds at most, after which the case fails by its count.
+	for _ in {1..300}; do
+		[[ ! -e ${here}/the-job-runs ]] || break
+		sleep 0.1
+	done
+	kill -s "${signal}" "${starter}"
+	status=0
+	wait "${starter}" || status=$?
+	kill "$(<"${here}/the-long-job-is")" 2>/dev/null || true
+	ended 75 "a ${signal} sent while the job ran"
+	[[ -e ${here}/the-long-job-told ]] || fail "a ${signal} sent to it didn't reach the job"
+	job_ran 1 "a ${signal} sent while the job ran"
+done
 
 # Barred at the first try and free at the second: it waits and runs.
 echo 0 >"${here}/bar-ends-1"

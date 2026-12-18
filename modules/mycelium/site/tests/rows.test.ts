@@ -129,7 +129,7 @@ it("writes what a cell is for after its ways out, quoted as its quest's words, a
   const markup = hung(opened);
   assert.ok(
     markup.includes(
-      '</a></p><blockquote class="for" data-said-by="its quest">' +
+      '</a></p><blockquote class="for" data-said-by="its hypha">' +
         `<span class="wrap">${worded("Mends", "&lt;the&gt;", "seam", "&amp;", "its", "&quot;patches&quot;.")}` +
         "</span></blockquote>",
     ),
@@ -192,7 +192,7 @@ it("draws a plan's row as words that lead nowhere: its name, a bar a step, then 
   const markup = hung(opened);
   assert.ok(
     markup.includes(
-      `<span class="what" data-said-by="its quest">${worded("Mend", "the", "&lt;Seam&gt;")}</span>`,
+      `<span class="what" data-said-by="its hypha">${worded("Mend", "the", "&lt;Seam&gt;")}</span>`,
     ),
     "a plan's name is its quest's words, marked so and made safe, each a part the sheet can hide",
   );

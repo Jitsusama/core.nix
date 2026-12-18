@@ -295,12 +295,14 @@ chmod +x "${lasting}/nix-offload"
 top=$(built)
 (cd "${top}/src" && exec env -i PATH="${lasting}" PI_CODING_AGENT=1 "${shim}" test) >/dev/null &
 asked=$!
-for _ in {1..100}; do
+# Waited for thirty seconds, so a busy machine's slow start isn't read as
+# no start; a pass ends at the first look that finds the run.
+for _ in {1..300}; do
   if [[ -s "${lasting}/runs" ]]; then break; fi
   "${nap}" 0.1
 done
 if [[ ! -s "${lasting}/runs" ]]; then
-  echo "an agent's cargo didn't start the run it was asked for within ten seconds" >&2
+  echo "an agent's cargo didn't start the run it was asked for within thirty seconds" >&2
   kill "${asked}" 2>/dev/null || true
   exit 1
 fi

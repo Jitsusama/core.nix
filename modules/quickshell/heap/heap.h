@@ -31,23 +31,26 @@ public:
     // it holds, the resident pages with nothing in them, which could go
     // back to the kernel without moving anything, or -1 as `resident` is;
     // `chunks`, what its chunks hold, large items aside; `collectsAt`, what
-    // they may hold before a miss in the free lists starts the collector;
-    // and `collectsOutsideAt`, what may be held outside before the
-    // collector starts. Read after a collection, live is what survived it.
+    // they may hold before a miss in the free lists starts the collector,
+    // once the room is made; and `collectsOutsideAt`, what may be held
+    // outside before the collector starts. Read after a collection, live
+    // is what survived it.
     Q_INVOKABLE QVariantMap weigh() const;
 
     // Where the heap stands against the collector, as weigh() says it but
     // without walking a chunk, so it's cheap enough to read as an opening
     // is asked: `chunks`, `collectsAt`, `outside` and `collectsOutsideAt`,
-    // in megabytes; `roomsCapAt`, where the rooms alone cap the chunks
-    // before what the sweeps keep moves it, or -1 with no room left;
-    // `collectsBy`, which limit sets `collectsAt`: `sweep` (Qt's own, from
-    // what the last sweep kept), `room` (the room past what the chunks
-    // held), `rooms` (the two rooms' cap) or `kept` (that cap and what the
-    // sweeps kept since); and `collecting`, whether a collection is under
-    // way between its slices. Openings whose longest stall the collector
-    // ran in say it, read once their room is left: the room each limit had
-    // as they began, which nothing else says.
+    // in megabytes; `room`, the room left, or -1 with none; `made`, what's
+    // been made in the chunks since the room was left or the last
+    // collection ended, whichever came later, which a miss past
+    // `collectsAt` starts the collector at once it reaches `room`;
+    // `collectsEarlyIn`, how much more may be made before a collection
+    // starts early to keep slots free (keepFree), or -1 when none will;
+    // `madeInAll`, what's been made in the chunks since the engine began,
+    // so two readings say what was made between them; and `collecting`,
+    // whether a collection is under way between its slices. Openings whose
+    // longest stall the collector ran in say it, read once their room is
+    // left: the room each limit had as they began, which nothing else says.
     Q_INVOKABLE QVariantMap standing() const;
 
     // How many milliseconds Qt's collector has spent collecting since the
@@ -81,20 +84,33 @@ public:
     // where the process doesn't allocate through jemalloc.
     Q_INVOKABLE QVariantMap allocator() const;
 
-    // Lets the heap take this many megabytes of new chunks before a miss
-    // in its free lists starts the collector, and its strings as many
-    // more outside it, and as much again after every collection that ends
-    // later, though a miss starts it no later than twice the room beyond
-    // what its chunks held at the first ask since a collection ended, and
-    // twice what its sweeps kept beyond what the last kept then, whatever room
-    // it asked for, and never sooner than Qt would: up to
-    // 1024, and none for 0 or what isn't a number, in the heap from the
-    // next collection on and outside it as Qt lowers its limit. Asked as an
-    // opening is asked, so the opening's allocations don't start one,
-    // whatever was made while it was shut, and the closing's collects what
-    // they left; a smaller room is asked after that collection, for the
-    // time it's shut (heap.cpp).
+    // Lets this many megabytes be made in the heap's chunks before a miss
+    // in its free lists starts the collector, and its strings hold as many
+    // more outside it, counted from the ask and again from the end of
+    // every collection: up to 1024, and none for 0 or what isn't a number,
+    // outside the heap as Qt lowers its limit. The room is in what's made,
+    // not in new chunks: a miss before it's made takes a chunk only where
+    // no free run fits, and once a room or free slots are asked for, a miss
+    // starts the collector only while the chunks hold more than the room
+    // and those free slots beyond what the last collection left in use,
+    // where Qt lets them hold twice it, so what's held follows what's live.
+    // Asked as an opening is asked, so the opening's allocations don't
+    // start one, whatever was made while it was shut, and the closing's
+    // collects what they left; another is asked after that collection, for
+    // the time it's shut, which is then about what's made between two
+    // collections (heap.cpp).
     Q_INVOKABLE void leaveRoom(double megabytes);
+
+    // Keeps this many megabytes of the chunks free: once the room is made,
+    // a collection starts as soon as what's been made since the last one
+    // leaves less than this free, without waiting for a miss, in a heap
+    // that holds this and the room beyond what's live; a smaller one grows
+    // to that at its misses first. Up to 1024, and none for 0 or what isn't
+    // a number. Asked once, for the room an opening is left, so an opening
+    // finds its room in slots the heap already holds: taking new chunks for
+    // it, each then kept by the few items that outlive the opening, is how
+    // what the shell held climbed while what was live stayed (heap.cpp).
+    Q_INVOKABLE void keepFree(double megabytes);
 
     // Gives the heap's free pages, the ones weigh() counts as `free`, back
     // to the kernel, and says how many megabytes of them were resident.

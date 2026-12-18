@@ -166,11 +166,9 @@ function watched(enough: number, held = HELD_MS) {
 	return { through, seen, hands };
 }
 
-/** How many trees this machine cuts beside one another: one where it has too few cores. */
-const BESIDE = Math.max(
-	1,
-	Math.min(TREES_AT_ONCE, Math.floor(availableParallelism() / 2)),
-);
+/** How many of `count` trees this machine cuts beside one another: one where it has too few cores. */
+const besideOf = (count: number) =>
+	Math.max(1, Math.min(count, Math.floor(availableParallelism() / 2)));
 
 /** What git is told of hands for one of `beside` trees, as settle-tree.ts shares them. */
 function handsOf(beside: number): string {
@@ -195,26 +193,28 @@ async function standing(home: string, name: string) {
 }
 
 describe("a session's trees that arrive as worktrees of one checkout", () => {
-	it("are cut one at a time and given their commits and files eight at a time, sharing git's hands, none cut meanwhile", async () => {
+	it("are cut one at a time and given their commits and files as many at a time as half the machine's cores, sharing git's hands, none cut meanwhile", async () => {
 		const origin = await bareOrigin(made);
+		// More than the eight an arrival made together until 18 December.
 		const count = TREES_AT_ONCE + 2;
+		const beside = besideOf(count);
 		const { from, heads } = await carriedWorktrees(origin, count);
 		const { home, checkout } = await arrivingHome(origin);
-		const { through, seen, hands } = watched(BESIDE);
+		const { through, seen, hands } = watched(beside);
 
 		const arrived = await arriveAt(home, from, through);
 
 		expect(seen, "what went beside what").toEqual({
 			cutsAtOnce: 1,
 			settlingAtACut: 0,
-			checkedOutTogether: BESIDE,
+			checkedOutTogether: beside,
 		});
-		// Those past the eight are made alone, with every hand a tree gets.
+		// Those past half the cores are made alone, with every hand a tree gets.
 		expect(
 			heads.map((_, at) => hands.get(`app-${at}`)),
 			"the hands git was told of for each",
 		).toEqual(
-			heads.map((_, at) => handsOf(BESIDE > 1 && at < BESIDE ? BESIDE : 1)),
+			heads.map((_, at) => handsOf(beside > 1 && at < beside ? beside : 1)),
 		);
 		expect(arrived.whole, "everything came").toBe(true);
 		expect(
@@ -464,6 +464,17 @@ describe("which of an arrival's trees are cut beside one another", () => {
 
 		expect((await besideIn(home, trees, 4)).names).toEqual(["a", "b"]);
 		expect(await besideIn(home, trees, 3)).toEqual({ names: [], asked: 0 });
+	});
+
+	// A session landed with twenty on 18 December, and twelve went in line.
+	it("are every one of twenty on a machine of 48 cores, and the first eight on one of 16", async () => {
+		const origin = await bareOrigin(made);
+		const { home } = await arrivingHome(origin);
+		const names = Array.from({ length: 20 }, (_, at) => `t${at}`);
+		const trees = names.map((name) => handed(origin, name, `topic-${name}`));
+
+		expect((await besideIn(home, trees, 48)).names).toEqual(names);
+		expect((await besideIn(home, trees, 16)).names).toEqual(names.slice(0, 8));
 	});
 
 	it("leaves out a tree whose branch another names, as a disk that folds case and a letter's forms reads it, or lies under", async () => {
