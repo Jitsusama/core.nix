@@ -1,1 +1,1 @@
-{ "modules/slices/jobs-sorter/src/oom.rs" = 3; }
+{ "modules/slices/jobs-sorter/src/oom.rs" = 2; }

@@ -18,6 +18,11 @@
 //! bears it: a patch leaves it standing, and a presence that says none
 //! takes it back.
 //!
+//! The holds on other machines a session's cell started go beside a
+//! presence or a patch only as they move, so the hearer keeps the
+//! ones last said too, and each frame made whole bears them: one
+//! that says none leaves them standing.
+//!
 //! [`Hello::patches`]: crate::link::membership::Hello::patches
 
 use std::collections::HashMap;
@@ -25,6 +30,7 @@ use std::collections::HashMap;
 use serde_json::{Map, Value};
 
 use crate::link::Frame;
+use crate::wire::{StartedOn, StartedOnSaid as Started};
 
 /// What moved between two bodies of one presence: the fields set anew,
 /// with their values, and those gone.
@@ -77,6 +83,9 @@ pub struct Heard {
     bodies: HashMap<String, Value>,
     /// The word of each session one was said of, whole and unread.
     stuck: HashMap<String, Value>,
+    /// The holds on other machines last said of each session's cell,
+    /// where any were.
+    started_on: HashMap<String, Vec<StartedOn>>,
 }
 
 impl Heard {
@@ -96,6 +105,19 @@ impl Heard {
         self.bodies.get(session)
     }
 
+    /// What stands of the holds `session`'s cell started on other
+    /// machines once a frame of it says `said`: `said` kept where it
+    /// says any, let go where it says there are none, and the ones
+    /// last said where it says nothing of them.
+    fn started_on(&mut self, session: &str, said: Started) -> Started {
+        match said.0 {
+            Some(holds) if holds.is_empty() => self.started_on.remove(session),
+            Some(holds) => self.started_on.insert(session.to_owned(), holds),
+            None => None,
+        };
+        Started(self.started_on.get(session).cloned())
+    }
+
     /// `frame` made whole where it is a patch, keeping what each presence
     /// now says and letting go of each session ended; a patch of a session
     /// this end holds no body of can't be, and says so.
@@ -110,7 +132,9 @@ impl Heard {
                 started_by,
                 held_before,
                 returning,
+                started_on,
             } => {
+                let started_on = self.started_on(&session, started_on);
                 // Made in the body kept, so each patch copies it once.
                 let Some(body) = self.bodies.get_mut(&session) else {
                     return Err(format!(
@@ -131,14 +155,16 @@ impl Heard {
                     started_by,
                     held_before,
                     returning,
+                    started_on,
                 })
             }
-            frame => {
-                match &frame {
+            mut frame => {
+                match &mut frame {
                     Frame::Presence {
                         session,
                         body,
                         stuck,
+                        started_on,
                         ..
                     } => {
                         self.bodies.insert(session.clone(), body.clone());
@@ -146,10 +172,12 @@ impl Heard {
                             Some(stuck) => self.stuck.insert(session.clone(), stuck.clone()),
                             None => self.stuck.remove(session),
                         };
+                        *started_on = self.started_on(session, std::mem::take(started_on));
                     }
                     Frame::Ended { session } => {
                         self.bodies.remove(session);
                         self.stuck.remove(session);
+                        self.started_on.remove(session);
                     }
                     _ => {}
                 }
@@ -181,6 +209,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: Started::default(),
         }
     }
 
@@ -194,6 +223,7 @@ mod tests {
             started_by: None,
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         }
     }
 
@@ -216,6 +246,7 @@ mod tests {
             started_by: Some("skiff".to_owned()),
             held_before: Vec::new(),
             returning: None,
+            started_on: crate::wire::StartedOnSaid::default(),
         };
         assert_eq!(
             heard.whole(leased),
@@ -228,6 +259,7 @@ mod tests {
                 started_by: Some("skiff".to_owned()),
                 held_before: Vec::new(),
                 returning: None,
+                started_on: crate::wire::StartedOnSaid::default(),
             })
         );
     }

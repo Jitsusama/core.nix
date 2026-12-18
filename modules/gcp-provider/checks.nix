@@ -386,7 +386,8 @@ onLinux {
   # it, deleting nothing, for its asker or the person alone, written down
   # in `stops`; its link says a VM stopped or suspended stopped, and one
   # Compute Engine no longer has gone, in mycelium's words and before any
-  # tunnel, saying neither of one it can't ask about, and passes a far
+  # tunnel, saying neither of one it can't ask about and asking nothing
+  # over a master that answers, and passes a far
   # end's same words on marked as the far end's; and its release deletes
   # it (modules/gcp-provider/a-made-machine-is-spot-and-holds-no-account.sh).
   # A stopped place's disks are read at another place only as copies,

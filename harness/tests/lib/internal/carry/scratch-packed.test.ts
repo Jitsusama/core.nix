@@ -229,11 +229,12 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		symlinkSync("/nowhere/built", join(at.scratch, "labs/result"));
 
 		expect(await packed(at)).toMatchObject({
+			// The needed, the heaviest first.
 			stayed: [
+				{ path: "tmp", why: "the hypha's temporary folder", needed: true },
+				{ path: "labs/target", why: "build output", needed: true },
 				{ path: "arrivals", why: "a name the harness keeps", needed: true },
 				{ path: "labs/result-1.json", why: "build output", needed: true },
-				{ path: "labs/target", why: "build output", needed: true },
-				{ path: "tmp", why: "the hypha's temporary folder", needed: true },
 				{ path: "labs/node_modules/", why: "build output", needed: false },
 				{ path: "labs/result", why: "build output", needed: false },
 			],
@@ -284,7 +285,12 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		wrote(at.scratch, ".a\npi-carry: b");
 
 		expect((await packed(at))?.stayed).toEqual([
-			{ path: ".a\\x0api-carry: b", why: "a hidden name", needed: true },
+			{
+				path: ".a\\x0api-carry: b",
+				why: "a hidden name",
+				needed: true,
+				bytes: 2,
+			},
 		]);
 	});
 
@@ -339,10 +345,21 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			files: 2,
 			bytes: 2010,
 			stayed: [
-				{ path: "huge.bin", why: "larger than 4096 bytes", needed: true },
-				{ path: "large.bin", why: "past 5120 bytes in all", needed: true },
+				{
+					path: "huge.bin",
+					why: "larger than 4096 bytes",
+					needed: true,
+					bytes: 5000,
+				},
+				{
+					path: "large.bin",
+					why: "past 5120 bytes in all",
+					needed: true,
+					bytes: 3000,
+				},
 			],
 			stayedNeeded: 2,
+			stayedNeededBytes: 8000,
 		});
 		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
 			"mid.bin",
@@ -385,6 +402,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 			path: ".hidden-00",
 			why: "a hidden name",
 			needed: true,
+			bytes: 2,
 		});
 		expect(said).toMatchObject({
 			files: 0,
@@ -469,15 +487,16 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 
 		expect(await packed({ ...at, apart })).toMatchObject({
 			files: 4,
+			// The needed, the heaviest first: 15 bytes, 11, 10, then 2 each.
 			stayed: [
-				{ path: `${apart}/Labs/`, why: TWICE, needed: true },
+				{ path: `${apart}/notes.md`, why: TWICE, needed: true },
 				{ path: `${apart}/data/`, why: TWICE, needed: true },
+				{ path: `${apart}/Labs/`, why: TWICE, needed: true },
 				{
 					path: `${apart}/handover/`,
 					why: "a name the harness keeps",
 					needed: true,
 				},
-				{ path: `${apart}/notes.md`, why: TWICE, needed: true },
 				{ path: `${apart}/runs/.env`, why: "a hidden name", needed: true },
 				{ path: `${apart}/tmp/`, why: TMP, needed: false },
 				{ path: "tmp/", why: TMP, needed: false },
@@ -530,7 +549,13 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		const ofSmall = await packed({ ...at, into, apart }, { bounds: small });
 
 		expect(ofFew?.stayed).toEqual([
-			{ path: `${apart}/many/`, why: "past 3 entries in all", needed: true },
+			{
+				path: `${apart}/many/`,
+				why: "past 3 entries in all",
+				needed: true,
+				bytes: 4,
+				entries: 2,
+			},
 		]);
 		expect(ofFew?.files, "the scratch's own, and the one with room").toBe(2);
 		expect(ofSmall?.stayed).toEqual([
@@ -538,6 +563,7 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 				path: `${apart}/wide.txt`,
 				why: "past 5120 bytes in all",
 				needed: true,
+				bytes: 3000,
 			},
 		]);
 	});

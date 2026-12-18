@@ -267,7 +267,13 @@ fn anchor_shaped(anchor: &str) -> bool {
 impl Notice {
     /// Its key among the daemon's records.
     pub fn key(&self) -> String {
-        format!("notice:{}", self.id)
+        Notice::key_of(self.id)
+    }
+
+    /// The key of the notice of this id among the daemon's records, for
+    /// one no longer held.
+    pub fn key_of(id: u32) -> String {
+        format!("notice:{id}")
     }
 
     /// The hint a word names, as a word, or "".

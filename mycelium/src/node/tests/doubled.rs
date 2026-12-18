@@ -1,6 +1,6 @@
 //! The tests of a quest that more than one living session works on at
 //! once: the node flags the double on each of their cells and their
-//! forages, never refusing either, and serves the quest's purpose on
+//! forages, ending neither, and serves the quest's purpose on
 //! one forage alone, the others saying whose they borrow. A lead's word
 //! of 9 December 2026, on the person's that every cell has a purpose of
 //! its own.

@@ -5,9 +5,11 @@
  * An arrival brings a session's trees so. One made in a worker
  * machine's shared trees is a repository of its own, so eight are made
  * together, where one after another each waited out every tree before
- * it. Any other
- * tree may be cut from, or fetched into, a checkout that another of
- * the session's trees shares, so it goes alone, as it always did.
+ * it. So are those cut as worktrees of one checkout, each cut alone
+ * and then given its commits and its files beside the others
+ * (cut-beside.ts). Any other tree may be cloned from, or fetched
+ * into, a repository that another of the session's trees shares, so
+ * it goes alone, as it always did.
  */
 
 /** One piece of work, and how it may go beside the others. */
@@ -98,6 +100,60 @@ export function oneAfterAnother(): <T>(work: () => Promise<T>) => Promise<T> {
 		last = mine;
 		return mine;
 	};
+}
+
+/** Work done alone, or beside other work asked to go so. */
+export interface AloneOrBeside {
+	/**
+	 * Does `work` once nothing asked here goes, and holds back all
+	 * asked after it until it has ended.
+	 */
+	alone<T>(work: () => Promise<T>): Promise<T>;
+	/**
+	 * Does `work` while other work asked beside goes, once all asked
+	 * alone before it has ended.
+	 */
+	beside<T>(work: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * A way to do some work alone and the rest beside one another, each
+ * piece starting in the order it was asked: one asked alone waits out
+ * all that goes, and one asked beside waits out every one asked alone
+ * before it, so nothing asked later ever starts ahead of it. Each
+ * answers as it would by itself, however it ends.
+ */
+export function aloneOrBeside(): AloneOrBeside {
+	const waiting: { readonly alone: boolean; readonly start: () => void }[] = [];
+	let going = 0;
+	let alone = false;
+	const startNext = (): void => {
+		for (;;) {
+			const [first] = waiting;
+			if (first === undefined || alone) return;
+			if (first.alone && going > 0) return;
+			waiting.shift();
+			going += 1;
+			alone = first.alone;
+			first.start();
+		}
+	};
+	const asked =
+		(asAlone: boolean) =>
+		async <T>(work: () => Promise<T>): Promise<T> => {
+			await new Promise<void>((start) => {
+				waiting.push({ alone: asAlone, start });
+				startNext();
+			});
+			try {
+				return await work();
+			} finally {
+				going -= 1;
+				alone = false;
+				startNext();
+			}
+		};
+	return { alone: asked(true), beside: asked(false) };
 }
 
 /** Does `work` in its turn among the work asked under `name`. */

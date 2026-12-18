@@ -382,3 +382,33 @@ async fn pin_that_no_desk_is_started_a_cell_while_a_running_cells_quest_is_unrea
 
     assert_eq!(stood.lines(), SILENT, "and no desk was fed meanwhile");
 }
+
+// A desk's cell parked on another machine is woken by no node but
+// that machine's, so the desk is started a cell here though the
+// parked one's hold stands there: what staffs a desk is its
+// feeder's to judge, and the start it asks is its own.
+#[tokio::test]
+async fn pin_that_a_desk_whose_cell_is_parked_on_another_machine_is_started_one() {
+    let stood = starting();
+    let parked = json!({"session": "s-far", "addresses": ["DESK04"], "groups": [],
+                        "state": "parked", "quest": DESK, mesh::HELD_AS: "5e551011",
+                        "at": jiff::Timestamp::now().to_string()});
+    stood
+        .shared
+        .store
+        .start_elsewhere("s-far", "osprey", parked);
+    stood.shared.read_sessions();
+    let table = stood.table(&starting_desk("osprey-dev", STARTS));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    let (given, _held, _let_go) = stood.feeds_starting(&table, now).await;
+
+    assert!(
+        given.contains(&format!(
+            "QUEST_WORKFLOW_FIRST_TEXT={}",
+            unclaimed("jsama/tern#12")
+        )),
+        "the desk is started a cell told what it holds: {given}"
+    );
+}

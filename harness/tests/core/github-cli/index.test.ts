@@ -41,6 +41,19 @@ describe("a create carrying labels, an assignee, a project or a milestone", () =
 	});
 });
 
+describe("a body fed by a heredoc with an unquoted delimiter", () => {
+	it("is refused with the delimiter that mends it, then the form to retry", () => {
+		const refused = checkGithubCli(
+			"gh pr create --draft --title 'X' --body-file - <<EOF\nbody\nEOF",
+		);
+
+		expect(refused).toMatch(/^Blocked: heredoc uses an unquoted delimiter/);
+		expect(refused).toContain(
+			"from corrupting the body content.\n\nThe required form is:",
+		);
+	});
+});
+
 describe("detectInlineBody", () => {
 	it("blocks an inline --body", () => {
 		expect(detectInlineBody('gh pr create --body "x"')).not.toBeNull();
