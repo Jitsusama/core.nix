@@ -1,0 +1,7 @@
+{
+	"name": "REACH_WAIT_MS",
+	"where": "extensions/quest-workflow/quest-index.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long a pass that writes the desktop's lists waits on the node to say what the person's machines are built from, so the open list can say how far each hypha's landings came. Past it the pass writes the list with how many changes are on trunk and no word of how far, and the next pass asks again: no hypha action waits on the list, but the pass folds every ask made meanwhile into one more after it, so a slow node must not hold it long."
+}

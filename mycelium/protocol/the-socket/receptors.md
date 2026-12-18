@@ -1553,14 +1553,18 @@ node's judge of what leaves the machine shows each that does to be
 the realm's work, as it is asked before a session's words are sent:
 the node's record lists the session on a hypha whose README names
 the node's realm and doesn't keep its documents home, or the
-session's presence says the person chose its realm. Any other line
-is left out of what the worker is told, and its unit is not named
-in `shut`, so a session shown later is told of from its next line.
+session's presence says the person chose its realm. A line so told
+goes with no field of the kind `hex`: a sum of what stays is of the
+thing itself, and whoever holds what it was made with can try a
+guess against it, so it is told to this machine's cells alone. Any
+other line is left out of what the worker is told, and its unit is
+not named in `shut`, so a session shown later is told of from its
+next line.
 The judge is asked anew at each answer and nothing of what it said
 is kept between two; each answer a line was held to is a line of
 the day's record of what leaves, under the road `sense`. On a
 machine that was itself made to work the judge is asked nothing and
-every line is told.
+every line is told, each with no such field.
 The answer still carries the node's one count of what moved, as every
 answer does, so a machine told nothing of a line can still tell that
 something on this node moved, and about when. The word

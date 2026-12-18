@@ -23,6 +23,12 @@
 //! session shown to be the realm's work an hour on would be told of
 //! never.
 //!
+//! A line that is told goes with no sum of what it is of
+//! ([`unsummed`]): a worker is told that the person typed, when, to
+//! which hypha and how long the line was, and a sum of the line is
+//! a fifth thing, one a guess can be tried against by whoever
+//! carried off what it was keyed with.
+//!
 //! The judge reads the node's record and its store, so it is asked
 //! before the tray is locked and of every session at once, where an
 //! ask reaches what stays and is open ([`Tray::asks_what_stays`]), and
@@ -30,6 +36,8 @@
 //! say another realm by the next.
 
 use std::collections::BTreeMap;
+
+use serde_json::Value;
 
 use super::{Shared, Tray};
 use crate::declared::Kind;
@@ -61,6 +69,21 @@ pub(super) fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, uni
 /// answers for it.
 pub(super) fn leaves(open: &Open, unit: &Unit, judged: &dyn Fn(&Unit) -> bool) -> bool {
     !open.sources().stays(unit) || judged(unit)
+}
+
+/// `line`, one of `unit` as a worker machine is told it, less each
+/// field its source says holds a sum where `open` says the unit
+/// stays here ([`Sources::sums`](crate::sense::Sources::sums)); a
+/// line of any other unit as it is. A cell of this machine is told
+/// the sum still, the thing it is of being here for it to read.
+pub(super) fn unsummed(open: &Open, unit: &Unit, mut line: Value) -> Value {
+    let sources = open.sources();
+    if sources.stays(unit)
+        && let Some(fields) = line.get_mut("fields").and_then(Value::as_object_mut)
+    {
+        fields.retain(|field, _| !sources.sums(unit, field));
+    }
+    line
 }
 
 impl Tray {

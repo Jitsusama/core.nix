@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_MS",
+	"where": "lib/internal/carry/trees-ahead-mark.ts",
+	"number": 25,
+	"unit": "ms",
+	"why": "How often an arrival looks whether a tree being taken away is gone: the wait is in a move's seconds, so it looks forty times a second, and each look is one stat."
+}

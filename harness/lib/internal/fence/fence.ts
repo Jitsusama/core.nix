@@ -100,6 +100,7 @@ import {
 	type GcloudSsh,
 	hasPublicHalf,
 } from "./fence-gcloud-ssh.ts";
+import { GIT_CODE, GIT_WRITTEN } from "./fence-git-code.ts";
 import { githubDoorArgs } from "./fence-github.ts";
 import { renderNodeArgs } from "./fence-gpu.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
@@ -113,6 +114,11 @@ import {
 import { CLONE_PLACES, homeClones } from "./fence-home-clones.ts";
 import { heldByEachName, spellings } from "./fence-home-names.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
+import {
+	keptPathsFor,
+	keptThereFor,
+	type MachineKeeps,
+} from "./fence-machine-keeps.ts";
 import { NPMRC } from "./fence-npmrc.ts";
 import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
 import { mountsOf, pinnedAbove } from "./fence-pins.ts";
@@ -472,6 +478,11 @@ export interface FencePlace extends Worktrees {
 	 * `.config` is.
 	 */
 	readonly configHome?: readonly string[];
+	/**
+	 * What the machine's own file keeps read-only wherever it lies
+	 * (`fence-machine-keeps.ts`), read from that file where left out.
+	 */
+	readonly keeps?: MachineKeeps;
 }
 
 /**
@@ -657,11 +668,16 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...devArgs(place, disk),
 	];
 	const configKept = configHomeKept(place, disk, laidFirst);
+	const machineKept = keptThereFor(place, disk);
 	const beforeHidden = [
 		...laidFirst,
 		// Last of what is bound, so no writable bind that holds it, as the
 		// session's own scratch or a tree it holds may, opens it again.
-		...configKept.flatMap((kept) => ["--ro-bind", kept, kept]),
+		...[...configKept, ...machineKept].flatMap((kept) => [
+			"--ro-bind",
+			kept,
+			kept,
+		]),
 	];
 	const afterHidden = [
 		...npmrcArgs(place, disk),
@@ -687,6 +703,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 	const pinned = pinnedAbove(laid, place.home, disk, [
 		...named,
 		...configKept.filter((kept) => !within(kept, homeLed)),
+		...machineKept,
 	]);
 	// The home's mounts again by each other name the mount table gives
 	// it, after all of them, so the whole disk's bind opens none by it.
@@ -1057,31 +1074,6 @@ function sshArgs(home: string, disk: Disk, gcloud?: GcloudSsh): string[] {
 	}
 	return [...args, "--remount-ro", ssh];
 }
-
-/**
- * What in a git folder makes git run code, read-only: its settings, a
- * worktree's own, its hooks and `info` (attributes naming filters).
- * Objects, refs and the index stay writable, so commits still work.
- */
-const GIT_CODE = ["config", "config.worktree", "hooks", "info"] as const;
-
-/**
- * What a commit in a worktree writes in its repository's git folder,
- * bound back writable in a repository home the fence keeps read-only:
- * the rest of the folder stays read-only, so no command can add a
- * `commondir` that sends git to settings elsewhere, or a submodule's
- * git folder under `modules`.
- */
-const GIT_WRITTEN = [
-	"objects",
-	"refs",
-	// Where a repository keeps its refs as tables, as a heavy checkout's does, a
-	// commit writes them here rather than in `refs`.
-	"reftable",
-	"logs",
-	"lfs",
-	"rr-cache",
-] as const;
 
 /**
  * What a command may write in the git folder `git`, which the fence
@@ -1608,7 +1600,8 @@ export function nixDoor(
  * repository that is an entry of the home folder, with its `worktrees`
  * (`inHomeGitCode`); and the steer inboxes, and pi's
  * folder, git's, nix's and the node's in a config home elsewhere, which the fence
- * keeps read-only to commands too, wherever they lie. A path through the session's own quest's
+ * keeps read-only to commands too, wherever they lie; and what the
+ * machine's file keeps (`fence-machine-keeps.ts`). A path through the session's own quest's
  * `TMPDIR` link in the runtime folder is judged where it leads.
  */
 export function fenceRefusesWrite(
@@ -1638,6 +1631,7 @@ export function fenceRefusesWrite(
 	// Before the trees are asked: one of these in a tree the session may
 	// write is still not its to write.
 	if ((place.configHome ?? []).some(inside)) return true;
+	if (keptPathsFor(place).some(inside)) return true;
 	const caches = cachesWithin(place.home);
 	// A tree the broker lets this session write, though pi's state holds it.
 	const inTrees = brokerTreesRefuseWrite(path, place.trees, place.cwd, disk);

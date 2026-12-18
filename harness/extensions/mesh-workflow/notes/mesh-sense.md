@@ -159,7 +159,14 @@ could find, and a cell learnt which units were open to it by being
 refused one. The node answers from the table it runs by, so a new
 source shows with nothing here changed. What it says is the
 machine's own configuration, held all the same to names, units of
-the source and one plain line a sentence before it is shown. A node
+the source and one plain line a sentence before it is shown. Under
+the sources it says what the machine's sessions want and are refused
+(the node's `unmet`): each source wanted, one nothing there says
+among them, by how many sessions want it, with the senses of a unit
+shut to their session or of no shape and each field its source lacks.
+Joel, the same day: "we need the receptor to grow to what is needed".
+A source named is said with what is wanted of it alone, and one
+looked for that nothing says is told who else wants it. A node
 of a build from before it answered is said so, and the tool's words
 are then all there is to go by
 ([`extensions/mesh-workflow/tools/sense-sources.ts`](../tools/sense-sources.ts)).

@@ -244,7 +244,7 @@ fn said(
         pid: None,
         hosted: false,
         invite: None,
-        rest: serde_json::Map::new(),
+        rest: mycelium::record::Rest::default(),
     }
 }
 

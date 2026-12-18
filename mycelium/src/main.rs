@@ -1258,9 +1258,9 @@ enum Action {
     /// ADDRESS, on whichever machine it runs. The steer is read from
     /// input, as the harness writes one: `{"text": "..."}`, words for the session, with
     /// `"now": true` to say them in the turn under way, `"no_turn": true` to ask no turn
-    /// for them, or an `id` to open a talk whose replies come back. Or it does something,
-    /// as its `act`: pause, resume, stop or close; fill, putting its `text`
-    /// in the prompt; park, saying when it was asked as `at` and nothing but
+    /// for them, which is dropped where they claim the person, or an `id` to open a talk whose
+    /// replies come back. Or it does something, as its `act`: pause, resume, stop or close; fill,
+    /// putting its `text` in the prompt; park, saying when it was asked as `at` and nothing but
     /// who it is `from`; again, said as a park is, asking it to begin again on its own
     /// conversation; wake, saying nothing; answer, naming its `want` or `look` and a choice's
     /// `value`, a want's words as `other`, or `"cleared": true` to clear a want; laid, naming the
@@ -12882,7 +12882,7 @@ mod tests {
     #[test]
     fn a_proposal_a_node_kept_as_a_plain_answer_fails_its_send() {
         use mycelium::wire::{Answer, Response};
-        let sent = |rest: serde_json::Map<String, serde_json::Value>| {
+        let sent = |rest: mycelium::record::Rest| {
             Answer::Ok(Response::Sent(Box::new(mycelium::record::Message {
                 id: "1793046604647-HARBOR-7-2".to_owned(),
                 at: "2026-11-30T19:00:00Z".to_owned(),
@@ -12901,12 +12901,12 @@ mod tests {
                 rest,
             })))
         };
-        let mut proposed = serde_json::Map::new();
-        proposed.insert("proposes".to_owned(), serde_json::Value::Bool(true));
+        let field = ("proposes".to_owned(), serde_json::Value::Bool(true));
+        let proposed = std::iter::once(field).collect();
 
         let kept = kept_as_asked(true, &sent(proposed));
-        let answered = kept_as_asked(false, &sent(serde_json::Map::new()));
-        let lost = kept_as_asked(true, &sent(serde_json::Map::new()));
+        let answered = kept_as_asked(false, &sent(mycelium::record::Rest::default()));
+        let lost = kept_as_asked(true, &sent(mycelium::record::Rest::default()));
         let refused = kept_as_asked(true, &Answer::Err("no".to_owned()));
 
         assert!(kept.is_ok(), "a proposal kept as one: {kept:?}");

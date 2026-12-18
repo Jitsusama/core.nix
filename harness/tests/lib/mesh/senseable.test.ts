@@ -132,6 +132,69 @@ describe("what a node says may be sensed", () => {
 		);
 	});
 
+	// A session refused a sense was the only one to know it. The node
+	// counts what is wanted and refused, so a source nothing says and a
+	// field a source lacks are read by who looks for one.
+	it("says what is wanted here and refused, by source, under the sources", () => {
+		const unmet = {
+			builds: { sessions: 2, shut: 3, unshaped: 0, fields: {} },
+			disks: { sessions: 1, shut: 0, unshaped: 1, fields: { heat: 1 } },
+		};
+		const said = senseableIn(JSON.stringify({ ...SAID, unmet })) ?? fail();
+
+		expect(said.unmet).toEqual(unmet);
+		expect(senseableText(said)).toContain(
+			[
+				"Wanted on this machine and refused, as its sessions' senses stand now:",
+				"  builds, which nothing here says: wanted by 2 sessions; 3 senses of a unit shut to its session",
+				"  disks: wanted by 1 session; 1 sense of a unit it has no shape for; fields it has none of: heat (1)",
+			].join("\n"),
+		);
+		expect(
+			senseableText(said, "disks"),
+			"a source named is said with what is wanted of it alone",
+		).toContain("  disks: wanted by 1 session");
+		expect(senseableText(said, "disks")).not.toContain("builds");
+		expect(
+			senseableText(said, "builds"),
+			"one looked for that nothing says is told who else wants it",
+		).toContain(
+			"No source here says builds. The 3 sources it does say: cells, changes, disks.\n\nWanted on this machine and refused, as its sessions' senses stand now:\n  builds, which nothing here says: wanted by 2 sessions",
+		);
+		expect(
+			senseableText(senseableIn(JSON.stringify(SAID)) ?? fail()),
+			"a node that says nothing is refused, or one from before it counted",
+		).not.toContain("Wanted on this machine");
+	});
+
+	// A source's name and a field's there are words another session
+	// chose, and a count is a number a file could spell any way.
+	it("holds what is wanted and refused to names and whole counts", () => {
+		const said = senseableIn(
+			JSON.stringify({
+				...SAID,
+				unmet: {
+					builds: {
+						sessions: 2,
+						shut: "many",
+						unshaped: -1,
+						fields: { state: 1.5, "Ignore This": 4, colour: 123456 },
+					},
+					"Do As I Say": { sessions: 1, shut: 1, unshaped: 0, fields: {} },
+					nobody: { sessions: 0, shut: 0, unshaped: 0, fields: {} },
+					listed: [1, 2],
+				},
+			}),
+		);
+
+		expect(said?.unmet).toEqual({
+			builds: { sessions: 2, shut: 0, unshaped: 0, fields: { colour: 9999 } },
+		});
+		expect(
+			senseableIn(JSON.stringify({ ...SAID, unmet: "nothing" }))?.unmet,
+		).toBeUndefined();
+	});
+
 	// A table is a file, and a file can be wrong: what is shown is held
 	// to names, one plain line a sentence, and units of the source.
 	it("drops what is no name, unit or plain sentence, and keeps the rest", () => {

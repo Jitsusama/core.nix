@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	isSpareSlot,
 	type SpareWait,
+	spareLeave,
 	spareMarks,
 	spareUntilTaken,
 	takeSpare,
@@ -195,6 +196,9 @@ describe("a warm spare", () => {
 		expect(existsSync(marks.taken), "the taken mark is there").toBe(true);
 		await name({});
 		await expect(waiting).resolves.toEqual({ taken: true });
+		expect(existsSync(marks.left), "no left mark for a spare a take kept").toBe(
+			false,
+		);
 	});
 
 	it("leaves, never warm, when its install moves during its warm", async () => {
@@ -213,6 +217,10 @@ describe("a warm spare", () => {
 			existsSync(spareMarks(slotFile).warm),
 			"no warm mark for a spare that never warmed",
 		).toBe(false);
+		expect(
+			await spareLeave(spareMarks(slotFile)),
+			"its left mark says it warmed, though it never marked so",
+		).toEqual({ why: "its install moved", warmed: true, grew: false });
 	});
 
 	it("says in its warm mark the version it runs, for a take to judge", async () => {
@@ -239,21 +247,45 @@ describe("a warm spare", () => {
 		});
 	});
 
-	it("leaves once it holds more than a spare may, before or after it is warm", async () => {
-		const tooBig = spareUntilTaken(waitOf({ size: () => 250 * MB }));
-		await expect(tooBig).resolves.toEqual({
-			left: "it holds 250 MB, past the 200 MB a spare may",
-		});
-		expect(
-			existsSync(spareMarks(slotFile).warm),
-			"no warm mark for a spare holding too much",
-		).toBe(false);
-		let held = 100 * MB;
+	// On 18 December every spare warmed holding 204 to 218 MB and left at
+	// once as past a 200 MB cap, so no window ever found one warm.
+	it("stays warm whatever it holds once warm, as no spare will hold less", async () => {
+		const marks = spareMarks(slotFile);
+		const waiting = spareUntilTaken(waitOf({ size: () => 211 * MB }));
+		await written(marks.warm);
+		// Past several of its looks, so a leave would have landed by now.
+		await new Promise((resolve) => setTimeout(resolve, 80));
+		expect(await takeSpare(marks), "the 211 MB spare is still warm").toBe(true);
+		await name({});
+		await expect(waiting).resolves.toEqual({ taken: true });
+	});
+
+	it("leaves once it grows more than a spare may past what it held once warm", async () => {
+		const marks = spareMarks(slotFile);
+		let held = 211 * MB;
 		const growing = spareUntilTaken(waitOf({ size: () => held }));
-		await written(spareMarks(slotFile).warm);
-		held = 201 * MB;
+		await written(marks.warm);
+		held = 311 * MB;
+		// Past several of its looks: grown by exactly what it may, it stays.
+		await new Promise((resolve) => setTimeout(resolve, 80));
+		expect(existsSync(marks.warm), "grown by what it may, it stays").toBe(true);
+		held = 312 * MB;
 		await expect(growing).resolves.toEqual({
-			left: "it holds 201 MB, past the 200 MB a spare may",
+			left: "it holds 312 MB, 101 MB past the 211 MB it held once warm, more than the 100 MB a spare may grow",
+		});
+		expect(await spareLeave(marks), "its left mark says it grew").toEqual({
+			why: expect.stringContaining("more than the 100 MB a spare may grow"),
+			warmed: true,
+			grew: true,
+		});
+	});
+
+	it("judges its growth from the first size it reads, where its warm's was unread", async () => {
+		const sizes = [undefined, 211 * MB, 312 * MB];
+		const spare = spareUntilTaken(waitOf({ size: () => sizes.shift() }));
+
+		await expect(spare).resolves.toEqual({
+			left: expect.stringContaining("101 MB past the 211 MB it held once warm"),
 		});
 	});
 
@@ -293,8 +325,8 @@ describe("a warm spare", () => {
 		await expect(spare).resolves.toEqual({ taken: true });
 	});
 
-	it("judges its cap by the figure its report gave", async () => {
-		const sizes = [250 * MB, 100 * MB];
+	it("judges its growth from the figure its report gave", async () => {
+		const sizes = [250 * MB, 351 * MB];
 		const reports: string[] = [];
 		const spare = spareUntilTaken(
 			waitOf({
@@ -304,7 +336,7 @@ describe("a warm spare", () => {
 		);
 
 		await expect(spare).resolves.toEqual({
-			left: "it holds 250 MB, past the 200 MB a spare may",
+			left: "it holds 351 MB, 101 MB past the 250 MB it held once warm, more than the 100 MB a spare may grow",
 		});
 		expect(reports.join("\n")).toContain("holding 250 MB");
 	});
@@ -325,6 +357,14 @@ describe("a warm spare", () => {
 		);
 		await expect(waiting).resolves.toEqual({
 			left: "its warm failed: no pi at the install",
+		});
+		expect(
+			await spareLeave(spareMarks(slotFile)),
+			"its left mark says it never warmed",
+		).toEqual({
+			why: "its warm failed: no pi at the install",
+			warmed: false,
+			grew: false,
 		});
 		expect(
 			existsSync(spareMarks(slotFile).warm),
