@@ -16,6 +16,12 @@ fn named(socket: Option<&str>, realm: Option<&str>) -> Named {
     }
 }
 
+/// A steer of his for MIRROR as the node is asked it: the surface
+/// that asks is said beside the steer, never among its words.
+fn his(steer: &Value) -> Value {
+    json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer, "surface": "portal"})
+}
+
 #[test]
 fn an_answer_goes_with_a_talk_the_node_takes_the_name_of() {
     let ask = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": {"act": "answer"}});
@@ -57,8 +63,8 @@ fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
     let asked = seeing(&answer, 1_796_731_200);
     let steer = json!({"act": "answer", "want": "look@2026-12-08T11:00:00.000Z",
         "from": "joel", "at": "2026-12-08T12:00:00.000Z", "value": "seen", "raised": 3});
-    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
-    assert_eq!(asked, whole);
+    let whole = his(&steer);
+    assert_eq!(asked, whole, "his window is said to ask it");
     // A want its session doesn't count names no raising.
     let uncounted = Answer {
         raised: None,
@@ -75,7 +81,7 @@ fn having_seen_a_look_is_the_steer_his_launcher_s_answer_is() {
     };
     let steer = json!({"act": "answer", "look": "L7", "from": "joel",
         "at": "2026-12-08T12:00:00.000Z", "value": "seen", "raised": 0});
-    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+    let whole = his(&steer);
     assert_eq!(seeing(&stood, 1_796_731_200), whole);
     // A node that isn't there is said, never taken as told.
     let nowhere = Node {
@@ -98,7 +104,7 @@ fn his_own_words_are_the_steer_s_other_and_never_its_value() {
     let steer = json!({"act": "answer", "want": "question@2026-12-08T11:00:00.000Z",
         "from": "joel", "at": "2026-12-08T12:00:00.000Z", "raised": 3,
         "other": "wait for the tide"});
-    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+    let whole = his(&steer);
     let asked = seeing(&answer, 1_796_731_200);
     assert_eq!(asked, whole, "as his launcher says them");
 }
@@ -117,7 +123,7 @@ fn an_approval_s_answer_the_node_is_left_to_take_names_its_want_as_any_does() {
     };
     let steer = json!({"act": "answer", "want": "approval@2026-12-08T11:00:00.000Z",
         "from": "joel", "at": "2026-12-08T12:00:00.000Z", "raised": 4, "value": "yes-1f0c"});
-    let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
+    let whole = his(&steer);
     assert_eq!(seeing(&answer, 1_796_731_200), whole);
 }
 
@@ -126,7 +132,9 @@ fn a_line_of_the_machine_s_own_is_a_steer_from_the_machine_to_one_address() {
     let line = "His press opened nothing of \"The plan\".";
     let steer = json!({"at": "2026-12-08T12:00:00.000Z", "from": "machine", "text": line});
     let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
-    assert_eq!(telling("mirror", line, 1_796_731_200), whole, "the ask");
+    // No surface of his asks it: the line is the machine's own.
+    let asked = telling("mirror", line, 1_796_731_200);
+    assert_eq!(asked, whole, "the ask, which names no surface");
     // A node that isn't there is said, never taken as told.
     let nowhere = Node {
         socket: PathBuf::from("/nonexistent/portal-test.sock"),

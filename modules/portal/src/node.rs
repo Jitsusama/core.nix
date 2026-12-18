@@ -13,9 +13,13 @@
 //! machine's reader found of the words typed in what sessions with
 //! no log here wrote (far.rs), and a watch of its `end` kind, the
 //! sessions of its machine it has seen end for good, while a line
-//! waits on a cell it doesn't hold (coming.rs). One thing alone is told
-//! it rather than asked of it: the steer that closes a session, his
-//! launcher's Close, for a cell Joel said to close (`close`).
+//! waits on a cell it doesn't hold (coming.rs). Steers alone are told
+//! it rather than asked of it: the one that closes a session, his
+//! launcher's Close, for a cell Joel said to close (`close`), his
+//! answer to what a session asks (`saw`), a line of his (line.rs)
+//! and a move to pi's screen (moved.rs), each said asked at this
+//! window (`his`), and a line of the machine's own (`told`), which
+//! no surface of his asks.
 //! Nothing is polled: the node says each cell that moved as it moves,
 //! and the portal mends what it holds (daemon-serve's `watch`).
 
@@ -45,6 +49,11 @@ const ASKING: Duration = Duration::from_secs(5);
 /// the node holds, listed, is a few hundred thousand, so nothing it
 /// says is near this, and a line with no end fills no memory.
 const ANSWER: usize = 64 * 1024 * 1024;
+
+/// The surface of his this window says asks a steer of his, the one
+/// word the node takes of the program its machine declares as saying
+/// where his keys go (mycelium's `src/node/asker/surface/portal.rs`).
+const SURFACE: &str = "portal";
 
 pub mod keyed;
 pub mod line;
@@ -317,8 +326,7 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
 /// have. Refused, 77, where it answers that it won't, in its words.
 pub fn close(node: &Node, address: &str) -> Result<(), Failure> {
     let address = address.to_uppercase();
-    let steer = json!({"act": "close", "from": "joel"});
-    let ask = json!({"id": 2, "ask": "steer", "address": address, "steer": steer});
+    let ask = his(&address, &json!({"act": "close", "from": "joel"}));
     asked(node, &ask)
         .map_err(|why| unavailable(node, &why))?
         .map(|_| ())
@@ -349,7 +357,19 @@ fn seeing(answer: &Answer, now: i64) -> Value {
     if let Some(raised) = answer.raised {
         steer["raised"] = json!(raised);
     }
-    json!({"id": 2, "ask": "steer", "address": answer.address.to_uppercase(), "steer": steer})
+    his(&answer.address, &steer)
+}
+
+/// The node's ask that hands the session at `address` a `steer` of
+/// his, said asked at this window: the word goes beside the steer
+/// and never among its words, which a session reads. The node lays
+/// it on the steer's line only where it proves this process is the
+/// portal he runs, and a pick for a session living past another
+/// machine crosses only so laid; a word it can't prove it drops,
+/// refusing nothing, and a node from before reads none.
+fn his(address: &str, steer: &Value) -> Value {
+    let address = address.to_uppercase();
+    json!({"id": 2, "ask": "steer", "address": address, "steer": steer, "surface": SURFACE})
 }
 
 /// Tells a session, as Joel, that he saw the look it wants seen,
@@ -400,7 +420,8 @@ fn steered(node: &Node, steer: &Value) -> Result<(), String> {
 /// The node's ask that hands the session at `address` a line as
 /// the machine's own, at `now` in seconds since 1970: the steer
 /// his launcher tells a session by that a press of his opened
-/// nothing (modules/quickshell, `Sessions.steerUnasked`).
+/// nothing (modules/quickshell, `Sessions.steerUnasked`). It is no
+/// ask of his, so it says no surface.
 fn telling(address: &str, text: &str, now: i64) -> Value {
     let steer = json!({"at": cells::stamp(now), "from": "machine", "text": text});
     json!({"id": 2, "ask": "steer", "address": address.to_uppercase(), "steer": steer})

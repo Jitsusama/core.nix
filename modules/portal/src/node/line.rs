@@ -9,7 +9,8 @@
 //! line would be read by its session as a stranger's. A session's
 //! harness reads a line the node vouches so as one typed in its
 //! window. Each goes with a talk of its own name, so the node's
-//! record of what he said tells what its session made of it.
+//! record of what he said tells what its session made of it, and
+//! says this window asks it, as every steer of his does (`his`).
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -17,7 +18,7 @@ use std::thread;
 
 use serde_json::{Value, json};
 
-use super::{Node, steered, talk_named, with_talk};
+use super::{Node, his, steered, talk_named, with_talk};
 use crate::cells;
 use crate::looks::answer::Lowered;
 
@@ -40,7 +41,7 @@ pub struct Say {
 fn typing(address: &str, words: &str, now: i64) -> Value {
     let at = cells::stamp(now);
     let steer = json!({"at": at, "from": "joel", "text": words, "typed": true});
-    json!({"id": 2, "ask": "steer", "address": address.to_uppercase(), "steer": steer})
+    his(address, &steer)
 }
 
 /// A name for the talk a line goes with, unlike any an answer goes
@@ -89,8 +90,12 @@ mod tests {
         let asked = typing("mirror", "mend the tide's flake", 1_796_731_200);
         let steer = json!({"at": "2026-12-08T12:00:00.000Z", "from": "joel",
             "text": "mend the tide's flake", "typed": true});
-        let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer});
-        assert_eq!(asked, whole, "as the node takes a line he typed");
+        let whole = json!({"id": 2, "ask": "steer", "address": "MIRROR", "steer": steer,
+            "surface": "portal"});
+        assert_eq!(
+            asked, whole,
+            "as the node takes a line he typed at his window"
+        );
     }
 
     #[test]

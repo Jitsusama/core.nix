@@ -9,7 +9,8 @@
 //! then runs it on pi's own screen. Its harness takes that move
 //! only where the node vouches the person's own login asked it, so
 //! the steer says it is his and the node says whether it saw so.
-//! It names no words of his and so never says `typed`.
+//! It names no words of his and so never says `typed`, and says
+//! this window asks it, as every steer of his does (`his`).
 //!
 //! The node's answer says only that it handed the move on. What
 //! became of it the session says itself, in its presence: that a
@@ -35,7 +36,7 @@ use std::thread;
 
 use serde_json::{Value, json};
 
-use super::{Node, Watched, steered, watching};
+use super::{Node, Watched, his, steered, watching};
 use crate::cells;
 
 /// One session to be given pi's screen.
@@ -79,7 +80,7 @@ pub struct Moved {
 /// pi, as the person's own, at `now` in seconds since 1970.
 fn to_pi(address: &str, now: i64) -> Value {
     let steer = json!({"act": "move", "to": "pi", "at": cells::stamp(now), "from": "joel"});
-    json!({"id": 2, "ask": "steer", "address": address.to_uppercase(), "steer": steer})
+    his(address, &steer)
 }
 
 /// What a session's record says of a move to pi's screen, or
@@ -261,8 +262,12 @@ mod tests {
         let asked = to_pi("gate01", 1_796_731_200);
         let steer = json!({"act": "move", "to": "pi", "at": "2026-12-08T12:00:00.000Z",
             "from": "joel"});
-        let whole = json!({"id": 2, "ask": "steer", "address": "GATE01", "steer": steer});
-        assert_eq!(asked, whole, "as the node takes a move of his");
+        let whole = json!({"id": 2, "ask": "steer", "address": "GATE01", "steer": steer,
+            "surface": "portal"});
+        assert_eq!(
+            asked, whole,
+            "as the node takes a move of his from his window"
+        );
     }
 
     #[test]
