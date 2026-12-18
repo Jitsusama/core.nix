@@ -66,6 +66,16 @@
 //! folder's `lib-build.out` is its last run's, whichever head's, as
 //! `rc.txt` is, and isn't read.
 //!
+//! A head that moves nothing compiled under the crate's folder is
+//! let off the library's tests by main's copy of the gate
+//! (`mycelium/scripts/writers-gate-left.sh`), which then builds no
+//! library and says in a line opening `left to the landed run: `
+//! what it left. That line stands in the build's place, and the yes
+//! says that the checks changed-checks left to the gate are then run
+//! by nothing before the merge: the run on the main that holds it
+//! speaks for them, and a red there is one revert by the head's
+//! writer.
+//!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
 //! writing the log by hand.
@@ -105,6 +115,11 @@ const RAN: &str = "program ";
 /// What opens the line a gate writes into its log as the library's
 /// build ends well.
 const BUILT: &str = "lib-build-rc=0 ";
+
+/// What opens the line a gate writes into its log where it built no
+/// library, having let off its tests a head that moves nothing
+/// compiled under the crate's folder.
+const LET_OFF: &str = "left to the landed run: ";
 
 /// Whether `files`, a head's change, moves what the writers' gate
 /// judges.
@@ -454,9 +469,9 @@ fn leaves(repo: &Path, commit: &str, main: &str) -> bool {
 }
 
 /// What `log`, a pass's own, says of the library's build: what is
-/// told where main's copy of the gate ran and built it, and what is
-/// wrong where nothing says so. A pass that names its copy names one
-/// of main's (`passed`).
+/// told where main's copy of the gate ran and built it, or let the
+/// head off it, and what is wrong where nothing says so. A pass that
+/// names its copy names one of main's (`passed`).
 fn library(log: &str) -> Result<&'static str, String> {
     let says = |opens: &str| log.lines().any(|line| line.starts_with(opens));
     if !says(RAN) {
@@ -468,6 +483,12 @@ fn library(log: &str) -> Result<&'static str, String> {
     }
     if says(BUILT) {
         Ok("; that run built the library, which the checks changed-checks left to it stand on")
+    } else if says(LET_OFF) {
+        Ok(
+            "; that run built no library, since the head moves nothing compiled under the \
+             crate's folder, so the checks changed-checks left to it first run on the main \
+             that holds the merge, where a red is one revert by the head's writer",
+        )
     } else {
         Err(format!(
             "its log holds no line opening «{}», so that run didn't build the library, \
@@ -562,3 +583,6 @@ mod tests;
 
 #[cfg(test)]
 mod unread;
+
+#[cfg(test)]
+mod let_off;

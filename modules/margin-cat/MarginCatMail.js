@@ -249,10 +249,11 @@ function fronts(x) {
 }
 
 // The letter in the jaws of a puppy striding in `pose` at `x`, a row lower
-// in the two strides its trunk dips in, and in its gallop stretched out.
-const DIPPED = /(AOn|COn|RushingB)$/;
+// in the two strides its trunk dips in and landed at a gallop, a row up launched.
+const DIPPED = /(AOn|COn|RushingC)$/;
 function borne(pose, x, faces) {
-    return jaws(x, DIPPED.test(pose) ? DIPS : CARRIED, faces);
+    const up = pose.endsWith("RushingA") ? 1 : 0;
+    return jaws(x, DIPPED.test(pose) ? DIPS : CARRIED - up, faces);
 }
 
 // It steps to `x` beside the pile the way it faces, or backwards where

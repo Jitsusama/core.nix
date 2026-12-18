@@ -72,7 +72,7 @@ impl<S: Store> Shared<S> {
 
     /// What this run holds in memory of failed carries, as it stands
     /// though a task that held it panicked.
-    fn failed_held(&self) -> std::sync::MutexGuard<'_, OwnFailed> {
+    pub(super) fn failed_held(&self) -> std::sync::MutexGuard<'_, OwnFailed> {
         self.kept_failed
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -189,8 +189,12 @@ impl<S: Store> Shared<S> {
     /// its carry is looked for.
     /// At most [`TOLD_STOPPED_EACH`] are told of at a look, the rest
     /// at later ones, so a record nobody trimmed can't flood a cell.
+    /// A carry a stopped run told and kept no end of is kept as
+    /// failed first ([`Self::end_unended`]), so it is among them.
     pub(in crate::node) fn tell_failed_untold(&self) {
-        self.failed_untold_at(jiff::Timestamp::now());
+        let now = jiff::Timestamp::now();
+        self.end_unended(now);
+        self.failed_untold_at(now);
     }
 
     /// Whether the limits paced the start `one` is owed again, since

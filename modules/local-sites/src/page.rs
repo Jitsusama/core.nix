@@ -10,17 +10,17 @@
 //! counted among those asks, but held to five seconds from the ask for
 //! the connection and the answer both, and told apart where it never
 //! left; a second for the same session meanwhile is refused. The
-//! connection reads with a short timeout so it can also send
-//! what the watches hear, since a WebSocket over a plain stream can't be
-//! read on one thread and written on another.
+//! connection waits for what its page asks and for what its watches and
+//! asks owe the page at once, and for nothing else (turn.rs), since a
+//! WebSocket over a plain stream can't be read on one thread and written
+//! on another.
 
 use std::collections::BTreeMap;
 use std::io::{self, BufRead, BufReader, Write};
-use std::net::TcpStream;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -30,11 +30,8 @@ use tungstenite::{Message, WebSocket};
 use crate::act::{self, Act, Missed};
 use crate::config::Feed;
 use crate::gate::{self, Passed};
+use crate::turn::{Owed, Teller, Turned};
 use crate::upstream::{self, Leave, Reader, Upstreams};
-
-/// How long a read waits before the page's watches are heard: the most a
-/// change waits on its way to the page.
-const TURN: Duration = Duration::from_millis(20);
 
 /// How long a daemon has to answer an ask asked once.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -97,12 +94,17 @@ impl Opened<'_> {
     }
 }
 
-/// Serves one page's feed until it closes.
-pub fn serve(mut socket: WebSocket<TcpStream>, opened: &Opened, upstreams: &Arc<Upstreams>) {
-    if socket.get_ref().set_read_timeout(Some(TURN)).is_err() {
-        return;
-    }
-    let (to, heard) = mpsc::channel::<Value>();
+/// Serves one page's feed until it closes: what the page asks, and each
+/// line told to `to`, which `owed` then holds for it.
+pub fn serve(
+    mut socket: WebSocket<Turned>,
+    (to, owed): (Teller, Owed),
+    opened: &Opened,
+    upstreams: &Arc<Upstreams>,
+) {
+    // The handshake had a time to arrive in; a page admitted has none to
+    // ask in, and its connection wakes only for it or for a line owed.
+    socket.get_mut().waits_for_ever();
     // The page's watches by the id it gave each: the kind and the number
     // the server's watch knows it by.
     let mut watches: BTreeMap<String, (String, u64)> = BTreeMap::new();
@@ -126,7 +128,7 @@ pub fn serve(mut socket: WebSocket<TcpStream>, opened: &Opened, upstreams: &Arc<
             Err(_) => break,
         }
         let mut sent = true;
-        while let Ok(line) = heard.try_recv() {
+        while let Some(line) = owed.next() {
             if socket.write(Message::text(line.to_string())).is_err() {
                 sent = false;
                 break;
@@ -147,7 +149,7 @@ fn asked(
     line: &str,
     opened: &Opened,
     upstreams: &Arc<Upstreams>,
-    to: &Sender<Value>,
+    to: &Teller,
     watches: &mut BTreeMap<String, (String, u64)>,
 ) -> Option<Value> {
     let (name, feed) = (opened.name, opened.feed);
@@ -203,7 +205,7 @@ fn asked(
                 // makes on hearing this one answered finds the leave free.
                 drop(leave);
                 // The page may have closed meanwhile; nobody's left to tell.
-                let _ = to.send(answer);
+                to.tell(answer);
             });
             // The ask went with the thread it was to wait on.
             asking
@@ -222,7 +224,7 @@ fn acted(
     act: Act,
     opened: &Opened,
     upstreams: &Arc<Upstreams>,
-    to: &Sender<Value>,
+    to: &Teller,
 ) -> Option<Value> {
     // What speaks as the person is asked of the launcher's daemon, every
     // other act of the feed's own.
@@ -253,7 +255,7 @@ fn acted(
         // Let go before the page is told, so that an act it asks on
         // hearing this one answered isn't refused as asked already.
         drop(awaited);
-        let _ = to.send(answer);
+        to.tell(answer);
     });
     match asking {
         Ok(_) => None,

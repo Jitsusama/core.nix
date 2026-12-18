@@ -7779,6 +7779,23 @@ fn asked_to_build_here_when_idle_it_builds_here_only_while_this_machine_is_idle(
     let (built_here, _, said) = run("checks.x.vm-a", ("2.00", "4.50"));
     assert!(!built_here, "a VM test is never built here: {said}");
 
+    // On 18 December a machine a person sits at, which sends its builds
+    // away, had each check asked this way built on it while it was idle.
+    let away = folder.path().join("nix-offload/sends-away");
+    fs::write(&away, "{}").unwrap();
+    let (built_here, sent, said) = run("checks.x.a", ("2.00", "4.50"));
+    assert!(
+        sent && !built_here,
+        "idle, a machine that sends its builds away built here: {said}"
+    );
+    assert!(
+        said.contains(
+            "this machine sends its builds away, so --here-when-idle builds nothing here"
+        ),
+        "{said}"
+    );
+    fs::remove_file(&away).unwrap();
+
     // At 01:20 on 14 November one begun idle built here for 24 minutes as
     // a switch beside it took the load to 96.
     fs::write(

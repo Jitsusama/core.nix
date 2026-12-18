@@ -172,3 +172,64 @@ them, and spend-watch's case fails when a hold's turn writes otherwise, so
 neither side moves alone. The three strings that name
 the history's shape, each finding's `copy` and the summary's `markdown`,
 move with each build and are held by neither side.
+
+## A Session's Day
+
+- `collection/sessions-today.json`: what a pass writes of five sessions'
+  days, three keys of its collection and no others.
+
+This example is no feed's either. It holds the collection's `sessions`,
+`sessionsToday` and `helpers` as a pass writes them at 14:30 UTC on 14
+October 2026, for a reader of a session's day to hold its own cases to.
+spend-watch's case fails when a pass writes otherwise, so neither side
+moves alone. The socket tells each entry of `sessionsToday` as the `today`
+of its record `session:<id>`.
+
+Each entry holds `graph` and `rebuilt`, as it always has, and three
+figures:
+
+- `runs`: what the runs the session started cost today, as far as the
+  harness has recorded them. `dollars` is a number, `estimated` says
+  whether any of it is a guess at a bill, and `said` is the two as money,
+  `about $9.50` where estimated and empty under a cent. `kinds` holds the
+  same three for each kind of run that spent, keyed by the plural
+  `helpers` names it by (`councils`, `fleets`, `judges`); a kind that
+  spent nothing is no key. Left out for a session of another machine.
+- `own`: what is left as the session's own, its today less its runs, with
+  the same three and `floor`. Always there.
+- `turn`: the session's last answer. `at` is an RFC 3339 instant in UTC,
+  `list` its cost in dollars at list price, and `said` that as money,
+  empty under a cent. Left out where the history holds none.
+
+A field left out is a figure nobody read, never a nought:
+
+- `runs` is left out for a session of another machine. That machine's
+  runs are recorded there alone and only its logs are brought, so the
+  watch has read none of them. Its `own` is all that was read of it.
+- `turn` is left out where the history holds no answer of the session:
+  one whose day is a run's alone, or whose last answer is over eight days
+  old.
+- `own.floor` is true, and `own.said` ends in `+`, for a session whose
+  only log was forgotten and isn't yet read again to its end: what is
+  counted of it is part of it. Its today is short the same way.
+
+The five sessions are one with two councils and a fleet (`aaaa`), one
+owed its turns (`owed`), one whose day is a council alone (`runs`), one
+that is a swarm's agent (`swrm`) and one of another machine (`teal`).
+
+What a reader's words should allow for:
+
+- A run still going is in neither its starter's `runs` nor its today.
+  The harness records a run as its agents end, and both figures rise by
+  the whole run at the pass after. `own` doesn't move.
+- `turn` is one answer of the model, not the round from a message to the
+  answer it ends on, and no compaction or side call. It is the last one
+  the watch has read, up to a pass behind, so `at` is what dates it.
+- For a session that is itself an agent, as `swrm` is, `helpers` words
+  its own turns as a helper of its own. The figures count them as its
+  own, and are the true ones.
+- A session carried to another machine and gone on there keeps this
+  machine's name, so its `runs` are said and hold only the runs recorded
+  here.
+- A copy of a session that waits on the log it was taken of is counted
+  for what it copied meanwhile, in `own` as in its today.

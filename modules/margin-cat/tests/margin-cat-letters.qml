@@ -530,15 +530,16 @@ QtObject {
                 [`${Mail.DRAWN.veers.both}>`, `${Mail.DRAWN.bearsAbout}>`, Mail.DRAWN.veers.both],
                 [[40, 1, Mail.jaws(40, Mail.CARRIED, 1)], [42, 1, Mail.fronts(42)],
                     [43, -1, Mail.jaws(43, Mail.CARRIED)]]]);
-        // Far off he gallops with both, the letter a row lower with him
-        // where he's stretched out.
+        // Far off he gallops with both, the letter going with his head: a
+        // row up launched (A), a row down landed (C).
+        const rows = { A: Mail.CARRIED - 1, B: Mail.CARRIED, C: Mail.DIPS, D: Mail.CARRIED };
         const rushing = Ledge.drawn(Posts.shows(Mail.bare(), Ledge.want(1, true),
             { slowdown: 1, ends: 700, back: 300 })).filter(on =>
             Mail.DRAWN.rushes.includes(on.stands.puppy.pose));
-        expect("far off he gallops with the letter in his jaws too, a row lower stretched out",
+        expect("far off he gallops with the letter in his jaws too, up and down with his head",
             [rushing.length > 8, rushing.every(on => on.stands.held.x === on.stands.puppy.x
-                - Mail.JAWS && on.stands.held.y === (on.stands.puppy.pose.endsWith("B")
-                ? Mail.DIPS : Mail.CARRIED))], [true, true]);
+                - Mail.JAWS && on.stands.held.y === rows[on.stands.puppy.pose.slice(-1)])],
+            [true, true]);
         // One more as he sits holding one out: it slid out of the bag by
         // itself while he wagged at his seat, 25 pixels off. He fetches
         // it: up, to his bag with the letter in his jaws, a sweep of his

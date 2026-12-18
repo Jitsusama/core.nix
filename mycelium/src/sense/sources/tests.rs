@@ -34,7 +34,7 @@ fn threads() -> Sources {
 fn fields(unit: &str, fields: &Value) -> Result<Fields, String> {
     threads()
         .said("threads", &json!({"unit": unit, "fields": fields}))
-        .map(|said| said.fields)
+        .map(|(said, _)| said.fields)
 }
 
 /// The table's `sources` saying one source `name` with `units` and
@@ -55,7 +55,7 @@ fn many(count: usize, what: &Value) -> Value {
 
 #[test]
 fn a_line_of_a_said_source_is_held_by_the_kinds_its_table_names() {
-    let said = threads()
+    let (said, left_out) = threads()
         .said(
             "threads",
             &json!({"unit": THREAD, "fields": {
@@ -65,6 +65,7 @@ fn a_line_of_a_said_source_is_held_by_the_kinds_its_table_names() {
             }}),
         )
         .expect("each field is one of the source's");
+    assert_eq!(left_out, Vec::<String>::new(), "none is left out");
     assert_eq!(said.unit.to_string(), THREAD);
     assert!(!said.ends, "nothing of a said source is over");
     let held = |field: &str| said.fields[field].clone();
@@ -93,12 +94,12 @@ fn a_line_of_a_said_source_is_held_by_the_kinds_its_table_names() {
 }
 
 #[test]
-fn a_line_with_one_thing_outside_its_source_is_refused_whole_and_no_value_is_said_back() {
+fn a_line_holding_nothing_its_source_could_hold_is_refused_and_no_value_is_said_back() {
     let secret = "a-secret-nobody-says-back";
     for (unsound, why) in [
         (json!({"title": secret}), "threads has no field title"),
         (
-            json!({"latest": "1796497260.000300", "text": secret}),
+            json!({"text": secret, "title": secret}),
             "threads has no field text",
         ),
         (
