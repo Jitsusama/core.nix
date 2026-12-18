@@ -129,13 +129,13 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			only: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"For reclaim: take or set aside only these exact tree paths from tidy. This never overrides a keep. Empty takes none; omit for all offers.",
+						"For reclaim: take or set aside only these exact tree paths from tidy. Trees tidy keeps still stay. Empty takes none; omit for all offers.",
 				}),
 			),
 			paths: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"Snapshot: restrict to these paths. Record: commit only these; omitted, take all changes including untracked unless that includes build output or over 500 untracked files. Tidy and reclaim: opt these heavy trees into status, not a limit.",
+						"For snapshot: restrict to these paths. For record: commit only these; omitted, take all changes including untracked unless that includes build output or over 500 untracked files. For tidy and reclaim: ask these heavy trees too. This does not limit reclaim.",
 				}),
 			),
 			tree: Type.Optional(

@@ -245,9 +245,11 @@ describe("reclaim", () => {
 		);
 		expect(answer.text).toContain(`${displayPath(unknown)}: the survey`);
 		for (const path of [left, dirty, stays])
-			expect(existsSync(path)).toBe(true);
+			expect(existsSync(path), `${path} was not both offered and named`).toBe(
+				true,
+			);
 		for (const path of [spare, aside]) {
-			expect(existsSync(path)).toBe(false);
+			expect(existsSync(path), `${path} was offered and named`).toBe(false);
 			expect(answer.text).toContain(displayPath(path));
 		}
 	});
@@ -261,7 +263,8 @@ describe("reclaim", () => {
 			only: [],
 		});
 		expect(answer.details).toMatchObject({ reclaimed: 0, setAside: 0 });
-		expect(existsSync(spare) && existsSync(stranded)).toBe(true);
+		expect(existsSync(spare), "the spare tree was not named").toBe(true);
+		expect(existsSync(stranded), "the stranded tree was not named").toBe(true);
 		expect(answer.text).toContain("no trees were named");
 	});
 

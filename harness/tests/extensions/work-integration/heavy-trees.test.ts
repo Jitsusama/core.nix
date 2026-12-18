@@ -187,7 +187,8 @@ describe("tidy and reclaim beside a heavy tree", () => {
 		});
 		expect(answer.text).toContain(HOW);
 		expect(answer.details).toMatchObject({ reclaimed: 0 });
-		expect(existsSync(heavy) && existsSync(light)).toBe(true);
+		expect(existsSync(heavy), "the heavy tree was never offered").toBe(true);
+		expect(existsSync(light), "the light tree was never named").toBe(true);
 	});
 
 	it("tidy keeps it unasked and says how to ask it", async () => {

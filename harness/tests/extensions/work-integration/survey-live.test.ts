@@ -40,10 +40,10 @@ it("keeps a process's folder, an open file and a session's folder with no broker
 			expect(answer.text).toContain(
 				`${displayPath(path)}: a process or session`,
 			);
-			expect(existsSync(path)).toBe(true);
+			expect(existsSync(path), `${path} is in use`).toBe(true);
 		}
 	}
-	expect(existsSync(spare)).toBe(false);
+	expect(existsSync(spare), `only ${spare} is idle`).toBe(false);
 });
 
 it.each(["unknown", "failed"])(
@@ -57,7 +57,8 @@ it.each(["unknown", "failed"])(
 			const answer = await work({ action, tree: checkout() });
 			expect(answer.text).toContain("Kept 2 trees");
 			expect(answer.text).toContain("machine can't say");
-			expect(paths.every((path) => existsSync(path))).toBe(true);
+			for (const path of paths)
+				expect(existsSync(path), `${path} could still be in use`).toBe(true);
 		}
 	},
 );
@@ -71,7 +72,8 @@ it("keeps the rest when the final reading fails", async () => {
 	const answer = await work({ action: "reclaim", tree: checkout() });
 	expect(answer.details).toMatchObject({ reclaimed: 0 });
 	expect(answer.text).toContain("Kept 2 trees");
-	expect(paths.every((path) => existsSync(path))).toBe(true);
+	for (const path of paths)
+		expect(existsSync(path), `${path} could still be in use`).toBe(true);
 });
 
 it("checks again at each removal, including after the first tree goes", async () => {
@@ -83,5 +85,5 @@ it("checks again at each removal, including after the first tree goes", async ()
 	const answer = await work({ action: "reclaim", tree: checkout() });
 	expect(answer.details).toMatchObject({ reclaimed: 1 });
 	expect(answer.text).toContain(`${displayPath(next)}: a process or session`);
-	expect(existsSync(next)).toBe(true);
+	expect(existsSync(next), `${next} came into use`).toBe(true);
 });
