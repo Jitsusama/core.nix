@@ -6855,9 +6855,10 @@ Three seams shape a link:
   relay's agent fence (above). Such a start from a node from before
   this may say in its `asked` the quest the asking machine's node
   gave this machine to write on its own word, for the lane it
-  starts: `"gives": ID` (The Socket, `"Start"`). No node gives so
-  now, since a quest takes no second session (The Worker Socket, a
-  sprout's `quest`), and this end reads the key as it did. It
+  starts: `"gives": ID` (The Socket, `"Start"`). Only a node from
+  before this gives so, since a quest takes no second session (The
+  Worker Socket, a sprout's `quest`); this end reads the key
+  wherever it is said. It
   weighs that quest before its node is handed anything. One this
   machine shares in its own right is weighed no
   further: the lane starts as one that said nothing, and no mark is

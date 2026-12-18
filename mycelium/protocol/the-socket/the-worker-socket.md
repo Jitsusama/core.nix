@@ -2347,13 +2347,14 @@ takes` and the call with no realm, its asker's own being the one it
 typed in.
 A quest has one session. A sprout that names a quest a session
 this node holds extends is refused before its asker's hold is read
-and anything starts, here or on a machine beside: `<here> starts no
+or anything starts, here or on a machine beside: `<here> starts no
 second session on hypha ID, which ADDRESS extends, so nothing was
 started: a sprout that names no hypha starts a session that makes a
 hypha of its own`. `ID` is
-the word the sprout named the quest by, and `ADDRESS` the first 12
-letters of the name that session goes by, the least by its id where
-several extend the quest. A session extends the quest its presence
+the word the sprout named the quest by, and `ADDRESS` that
+session's address, its first 12 letters where it runs longer, and
+of several that extend the quest the one least by its id. A
+session extends the quest its presence
 names, whether the sprout says that quest's id or the tag the id
 ends in, while it runs, busy or idle, and while it lies parked in a
 hold its machine keeps, since a wake begins it again there. One
@@ -2377,14 +2378,14 @@ another asker's sprout under the same name is so left to its start
 too, which begins it. KNOWN WRONG: a session that extends the
 quest on another machine is not seen where this node hears of it by
 a stub, which says no quest, so that sprout starts.
-A node from before this refused no sprout for the session its
-quest had. Of one that named the quest its asking session worked,
-with an `on` naming a worker machine beside it, it gave that
-machine the quest to write first, on its own word, and said so in
-the start (`gives` in its `asked`, The Socket). No node gives so
-now. The end of a link reads that key of a node from before this
-as it did (A Link), and a line such a node kept of a gift that
-stood is told for its day (Carrying a Quest).
+A node from before this refuses no sprout for the session its
+quest has. Of one that names the quest its asking session works,
+with an `on` naming a worker machine beside it, it gives that
+machine the quest to write first, on its own word, and says so in
+the start (`gives` in its `asked`, The Socket). No other node
+gives so. The end of a link reads that key of such a node (A
+Link), and a line such a node keeps of a gift that stands is told
+for its day (Carrying a Quest).
 A node from before the key `quest` refuses a sprout
 that says it, as it does any key it doesn't know, and begins
 nothing. A sprout at the node's own socket names its quest on these

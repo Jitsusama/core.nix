@@ -61,8 +61,8 @@ title's place what the session says it works on, where that is
 neither its title nor what a double of its says; else its title
 and, where its machine's node's book says a cell started it,
 `TITLE · started by ADDRESS`, so the one the others were started
-by reads bare. The record says its `title` and `doubles` as it
-did. The quest's `purpose` is said on one forage alone,
+by reads bare. Only the line is drawn so: the record's `title` is
+the session's own. The quest's `purpose` is said on one forage alone,
 its holder's: of the living sessions, one that declares a subject,
 else any, and of several the least by its machine and then its id.
 Each other forage says the holder's cell as `borrows` in its place.

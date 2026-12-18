@@ -6780,11 +6780,12 @@ counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
 
-Where a worker machine's node from before this relayed a sprout to
-a worker machine beside it, and gave that machine the quest the
+Where a worker machine's node from before this relays a sprout to
+a worker machine beside it, and gives that machine the quest the
 lane works to write on its own word, `asked` says `"gives": ID`
-beside its other keys: that quest's id. No node gives so now (The
-Worker Socket, a sprout's `quest`), so none says the key. It is the
+beside its other keys: that quest's id. Only such a node gives so
+(The Worker Socket, a sprout's `quest`), so no other says the key.
+It is the
 node's word and no asker's: nothing asked at either of a node's
 sockets sets it, and a node keeps none of one relayed to it. It is
 held to an `asked` otherwise kept, of a cell's ask and as a quest's
@@ -7898,9 +7899,12 @@ extends`. The start the node asks itself for a desk that has no
 cell is not held to this: what staffs a desk is its feeder's to
 judge. A plain `"Start"` here whose command opens a new pi told the
 quest to load, `QUEST_WORKFLOW_AUTOLOAD_ID=ID` among the variables
-a harness's held spawn sets, is that quest's second session as
-much, and is refused in the same words before anything starts,
-with no line in the log. A start that reopens a session, as a
+a harness's held spawn sets, is as much that quest's second
+session, and is refused in the same words before anything starts,
+with no line in the log. One the person asks himself is refused
+nothing and starts: the refusal's way is a sprout, which a cell
+takes and a hand at a launcher can't. A start that reopens a
+session, as a
 regrow's, a carry's arrival and one the node brings back are, opens
 no new pi and is refused nothing by this; nor is a sprout or a
 start asked under a name (`once`) by which the node holds a start,
