@@ -572,7 +572,7 @@ impl<S: Store> Present<'_, S> {
                 "unreachableSince",
                 "heldAs",
                 "startedByAs",
-                crate::mesh::REHEARSAL_AS,
+                mesh::REHEARSAL_AS,
                 "wake",
             ] {
                 fields.remove(kept);

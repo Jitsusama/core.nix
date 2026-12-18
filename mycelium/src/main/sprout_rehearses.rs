@@ -20,7 +20,7 @@ const KEY: &str = "rehearsal";
 
 /// Whether a sprout says its session is a rehearsal.
 #[derive(clap::Args)]
-pub(super) struct Rehearses {
+pub(crate) struct Rehearses {
     /// Says its session is a rehearsal.
     ///
     /// Its session is a rehearsal: a run of the true road that is no
@@ -31,7 +31,7 @@ pub(super) struct Rehearses {
     /// this. A node older than the option starts nothing for it, and
     /// this command says so.
     #[arg(long, hide_short_help = true)]
-    pub(super) rehearsal: bool,
+    pub(crate) rehearsal: bool,
 }
 
 /// What `mycelium sprout --rehearsal` says where the node it asked is

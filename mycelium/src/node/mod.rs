@@ -17244,8 +17244,7 @@ impl<S: Store> Shared<S> {
             // own reading or nothing, nor how it settled, which the
             // node lays on the line as it reads it.
             let mut extra = extra.as_object().cloned().unwrap_or_default();
-            let own = |word: &str| unattended::OWN_WORDS.contains(&word);
-            let own = |word: &str| kept.contains_key(word) || own(word);
+            let own = |word: &str| kept.contains_key(word) || unattended::OWN_WORDS.contains(&word);
             extra.retain(|word, _| !own(word));
             kept.extend(extra);
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));

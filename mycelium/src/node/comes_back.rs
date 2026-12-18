@@ -231,8 +231,8 @@ pub(super) struct Line {
     /// said so of the same session, kept and read as `unattended`
     /// is: the session is begun again saying so. A line without
     /// it reads as real work.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub rehearsal: bool,
+    #[serde(default, skip_serializing_if = "crate::wire::Rehearsal::unsaid")]
+    pub rehearsal: crate::wire::Rehearsal,
 }
 
 /// A start the node asked of a line's session after a boot, kept in
