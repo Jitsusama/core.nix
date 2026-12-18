@@ -7,7 +7,9 @@ merge gates' machines: a cloud room a gate judges on
 (`room-gates.ts`), one with the cores for a gate's lanes to run
 beside each other (`lane-rooms.ts`), a machine that asks a room with the program a room
 is sent (`gate-there.ts`), the gates' scripts with their word for
-the package's folder as a test needs it (`gate-folder.ts`), what
+the package's folder as a test needs it (`gate-folder.ts`), a list
+of main's files the gates keep, with what its lines name in a
+repository made for a case (`gate-list.ts`), what
 merge-gate.sh judges a change against on a main, with the tools it
 looks for installed (`merge-gate-fixture.ts`), a machine kept
 for the gate run, with its stand-ins (`hgate-run.ts`), a run of

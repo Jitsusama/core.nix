@@ -110,10 +110,6 @@ function folderPass(PKG: string): void {
 		[JUDGES]: `# What main's gate judges by its own copy.\n\n  ${PKG}/scripts/**\n`,
 	};
 
-	/** What a gate says of a judge of main's, off the list, that moved under a pass against `base`. */
-	const judgeMoved = (base: string, main: string, such: string): string =>
-		`host-gate: judge moved since: ${base}: origin's main ${main} has moved 1 path(s) its gate judges by main's own copy (${PKG}/${JUDGES}) since then, such as ${such}, and none that decides what a lane runs (${PKG}/${LIST}), so the pass is written all the same.\n`;
-
 	/**
 	 * A head that changes `file`, the package's lib/apart.ts unless a
 	 * case names another from the repository's top, cut on a commit of
@@ -178,6 +174,31 @@ function folderPass(PKG: string): void {
 	/** The lines of the pass written in `out` for `sha`. */
 	const passLines = (out: string, sha: string): string[] =>
 		readFileSync(join(out, `gate-${sha.slice(0, 8)}.log`), "utf8").split("\n");
+
+	/**
+	 * Holds a gate that said `said`, and the pass it wrote in `out` for
+	 * `sha` against `base`, to saying the package's scripts/other.sh, a
+	 * judge of main's off the list, moved under it by `main`.
+	 */
+	const saysAJudgeMoved = (
+		said: string,
+		out: string,
+		sha: string,
+		base: string,
+		main: string,
+	): void => {
+		expect(said).toContain(
+			`host-gate: judge moved since: ${base}: origin's main ${main} has moved 1 path(s) its gate judges by main's own copy (${PKG}/${JUDGES}) since then, such as ${PKG}/scripts/other.sh, and none that decides what a lane runs (${PKG}/${LIST}), so the pass is written all the same.\n`,
+		);
+		const log = passLines(out, sha);
+		expect(log[0]).toBe(`head ${sha} base ${base} tip none`);
+		expect(log.slice(2), "how the log ends").toEqual([
+			"held against the base: nothing",
+			`judge moved since: ${base}`,
+			"rc=0",
+			"",
+		]);
+	};
 
 	/**
 	 * The folder's commits `line`, a pass's second, says the last gate
@@ -466,17 +487,7 @@ function folderPass(PKG: string): void {
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).toContain(standsOnWhatLanded(main, sha));
-		expect(answered.said).toContain(
-			judgeMoved(first, main, `${PKG}/scripts/other.sh`),
-		);
-		const log = passLines(out, sha);
-		expect(log[0]).toBe(`head ${sha} base ${first} tip none`);
-		expect(log.slice(2), "how the log ends").toEqual([
-			"held against the base: nothing",
-			`judge moved since: ${first}`,
-			"rc=0",
-			"",
-		]);
+		saysAJudgeMoved(answered.said, out, sha, first, main);
 	});
 
 	// Such a head isn't under main, yet its package is main's own once
@@ -763,17 +774,7 @@ function folderPass(PKG: string): void {
 
 		expect(answered.code, answered.said).toBe(0);
 		expect(answered.said).toContain(stands(main, sha));
-		expect(answered.said).toContain(
-			judgeMoved(first, main, `${PKG}/scripts/other.sh`),
-		);
-		const log = passLines(out, sha);
-		expect(log[0]).toBe(`head ${sha} base ${first} tip none`);
-		expect(log.slice(2), "how the log ends").toEqual([
-			"held against the base: nothing",
-			`judge moved since: ${first}`,
-			"rc=0",
-			"",
-		]);
+		saysAJudgeMoved(answered.said, out, sha, first, main);
 	});
 
 	it("ends 1, writing none, where origin's main moved, after the whole gate began, a file the head doesn't hold that its list of what decides a lane's run names", async () => {

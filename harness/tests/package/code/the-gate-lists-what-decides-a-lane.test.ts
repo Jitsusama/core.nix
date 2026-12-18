@@ -33,23 +33,16 @@
  * the whole of tests/package runs, as every gate runs it.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { wordIn } from "../../scripts/support/gate-folder.ts";
 import {
-	disposeRepo,
-	freshRepo,
-	git,
-	REAL_GIT_MS,
-} from "../../support/git-fixture.ts";
-import { packageFiles } from "./package-files.ts";
+	fromTop,
+	gateList,
+	holdingThePackage,
+	ranBeside,
+	script,
+	shells,
+} from "../../scripts/support/gate-list.ts";
+import { disposeRepo, REAL_GIT_MS } from "../../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a
 // script it names changes alone.
 import "../../../scripts/gate-here.sh";
@@ -67,11 +60,9 @@ import "../../../scripts/merge-gate.sh";
 import "../../../scripts/merged-rules.sh";
 import "../../../scripts/related-host.sh";
 
-const ROOT = join(import.meta.dirname, "..", "..", "..");
-const SCRIPTS = join(ROOT, "scripts");
 const NAME = "lanes-decided-by-main.txt";
-const LIST = join(SCRIPTS, NAME);
-const JUDGES = join(SCRIPTS, "judged-by-main.txt");
+const LIST = gateList(NAME);
+const JUDGES = gateList("judged-by-main.txt");
 
 /**
  * The scripts that start tests and are left off the list, each with
@@ -87,29 +78,6 @@ const LEFT_OFF: Record<string, string> = {
 	"lent-check-words.sh":
 		"the words of a lent builder's check, which no gate takes while the package is a folder of its repository",
 };
-
-/** A gate script's text, as it stands. */
-const script = (name: string): string =>
-	readFileSync(join(SCRIPTS, name), "utf8");
-
-/** The lines of the list at `file` that name a path, or none where no list is there. */
-function listed(file = LIST): string[] {
-	if (!existsSync(file)) return [];
-	return readFileSync(file, "utf8")
-		.split("\n")
-		.map((line) => line.trim())
-		.filter((line) => line !== "" && !line.startsWith("#"));
-}
-
-/** `path` of the package as the repository's top names it. */
-function fromTop(path: string): string {
-	const folder = wordIn();
-	return folder === "" ? path : `${folder}/${path}`;
-}
-
-/** The folder's shell scripts, by name. */
-const shells = (): string[] =>
-	readdirSync(SCRIPTS).filter((name) => name.endsWith(".sh"));
 
 /** A script's lines of code: no comment, and no line that only says something to a reader. */
 function code(name: string): string[] {
@@ -129,26 +97,6 @@ function startingTests(): string[] {
 		/\bvitest (?:run|related)\b|"\$vitest" run\b|(?:^|exec )pnpm test(?::[\w-]+)?\b|\bscripts\/lent-check-run\.sh\b|^gate_lane_start /;
 	return shells()
 		.filter((name) => code(name).some((line) => starts.test(line)))
-		.sort();
-}
-
-/**
- * The programs the shell scripts `names` run from the folder each
- * lies in, which for a kept run is main's laid copy.
- */
-function ranBeside(names: string[]): string[] {
-	const beside =
-		/(?:\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)|\$here|\$gate)\/([\w-]+\.(?:ts|mts|mjs|js))\b/g;
-	return [
-		...new Set(
-			names.flatMap((name) =>
-				code(name).flatMap((line) =>
-					[...line.matchAll(beside)].map((found) => found[1]),
-				),
-			),
-		),
-	]
-		.filter((name) => name !== undefined)
 		.sort();
 }
 
@@ -174,28 +122,10 @@ describe("the list of what decides a lane's run", () => {
 	let covered = new Set<string>();
 	let judged = new Set<string>();
 
-	/** The files `repo` holds that the lines `lines` name. */
-	async function named(lines: string[]): Promise<Set<string>> {
-		if (lines.length === 0) return new Set();
-		const said = await git(
-			repo,
-			"ls-files",
-			"--",
-			...lines.map((line) => `:(top,glob)${line}`),
-		);
-		return new Set(said.split("\n").filter((path) => path !== ""));
-	}
-
 	beforeAll(async () => {
-		repo = await freshRepo("lanes-decided-by-main");
-		for (const file of packageFiles(ROOT)) {
-			const path = join(repo, fromTop(file));
-			mkdirSync(dirname(path), { recursive: true });
-			writeFileSync(path, "");
-		}
-		await git(repo, "add", "-A");
-		covered = await named(listed());
-		judged = await named(listed(JUDGES));
+		repo = await holdingThePackage("lanes-decided-by-main");
+		covered = await LIST.namedIn(repo);
+		judged = await JUDGES.namedIn(repo);
 	}, REAL_GIT_MS);
 
 	afterAll(() => {
@@ -203,12 +133,8 @@ describe("the list of what decides a lane's run", () => {
 	});
 
 	it("holds a path, and every line names one under the package's folder", () => {
-		const lines = listed();
-
-		expect(lines.length, "the list holds no path").toBeGreaterThan(0);
-		expect(
-			lines.filter((line) => !line.startsWith(fromTop("")) || /\s/.test(line)),
-		).toEqual([]);
+		expect(LIST.lines().length, "the list holds no path").toBeGreaterThan(0);
+		expect(LIST.outside()).toEqual([]);
 	});
 
 	// The repository's own gate lets no early pass stand by a list with
@@ -217,11 +143,7 @@ describe("the list of what decides a lane's run", () => {
 	it(
 		"names with every line a file the package holds",
 		async () => {
-			const naming: string[] = [];
-			for (const line of listed())
-				if ((await named([line])).size > 0) naming.push(line);
-
-			expect(naming).toEqual(listed());
+			expect(await LIST.namingNothingIn(repo)).toEqual([]);
 		},
 		REAL_GIT_MS,
 	);
@@ -248,7 +170,7 @@ describe("the list of what decides a lane's run", () => {
 	});
 
 	it("names each program a listed script runs from the folder it lies in", () => {
-		const programs = ranBeside(listedShells(covered));
+		const programs = ranBeside(listedShells(covered).flatMap(code));
 		expect(programs, "what host-gate.sh walks main's tree by").toContain(
 			"host-reach.ts",
 		);

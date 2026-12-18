@@ -85,6 +85,8 @@ the check that picks them, is on the list or among those the case
 names as weighed and left off, each with why. A script that comes
 to start tests fails there until it is weighed: a guard against
 forgetting, which a script that picks tests by another word passes.
+Both read a list through `tests/scripts/support/gate-list.ts`, which
+asks git what a line names in a repository made for the case.
 
 `the-tests-list-names-what-a-test-imports.test.ts` holds
 `scripts/both-moved-by-tests.txt`, the paths a merged run passes on
