@@ -98,7 +98,14 @@ pub(super) enum Answer {
 const NEVER_WENT: Duration = Duration::from_secs(15 * 60);
 
 /// Why a first whose holder began a program since is lost.
-const NOT_PRESENT: &str = "its session wasn't present from its new program";
+pub(in crate::node::worker::own) const NOT_PRESENT: &str =
+    "its session wasn't present from its new program";
+
+/// How the reason opens of a first whose hold ended.
+pub(in crate::node::worker::own) const ENDED: &str = "the hold ended";
+
+/// How the reason opens of a first whose holder couldn't start it.
+pub(in crate::node::worker::own) const UNSTARTED: &str = "its program didn't start";
 
 /// What a first that didn't come back is left as.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -128,7 +135,7 @@ fn didnt_start(dir: &Path, id: &str, named: &str) -> Option<String> {
     let at = |said: &str| said.parse::<jiff::Timestamp>().ok();
     let since = (at(&tried.at).zip(at(named))).is_some_and(|(failed, named)| failed >= named);
     let number = tried.errno.map(|number| format!(" (os error {number})"));
-    since.then(|| format!("its program didn't start{}", number.unwrap_or_default()))
+    since.then(|| format!("{UNSTARTED}{}", number.unwrap_or_default()))
 }
 
 /// The most bytes a refusal for the lay says.
@@ -457,9 +464,9 @@ fn ended(dir: &Path, id: &str) -> String {
     let kept = crate::hold::outcome::kept(dir);
     let outcome = kept.iter().find(|outcome| outcome.id == id);
     match outcome.map(|outcome| (outcome.code, outcome.signal)) {
-        Some((Some(code), _)) => format!("the hold ended, code {code}"),
-        Some((_, Some(signal))) => format!("the hold ended, signal {signal}"),
-        _ => "the hold ended".to_owned(),
+        Some((Some(code), _)) => format!("{ENDED}, code {code}"),
+        Some((_, Some(signal))) => format!("{ENDED}, signal {signal}"),
+        _ => ENDED.to_owned(),
     }
 }
 

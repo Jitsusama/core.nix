@@ -60,7 +60,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-mod stirs;
+pub mod stirs;
 
 use crate::kept;
 use stirs::Stirs;

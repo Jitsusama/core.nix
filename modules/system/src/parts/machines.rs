@@ -94,8 +94,8 @@ const OWN_MATTERS: &str =
 
 /// The machines of the realm, from `mycelium machines`, each with its
 /// sessions from `mycelium health` where that was read, and its ties to
-/// the network and the code from `net --json` and `repos --json` where
-/// those were, and this machine's with when its quest backup last backed up,
+/// the network and the code from `net status --json` and `repos --json`
+/// where those were, and this machine's with when its quest backup last backed up,
 /// where it keeps one; then the builders they send builds to, as the same
 /// answer names them (builders.rs), each a thing of its own kind.
 pub fn machines(

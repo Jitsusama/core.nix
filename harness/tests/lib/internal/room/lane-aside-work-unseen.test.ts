@@ -19,24 +19,15 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { PATCH_MOST } from "../../../../lib/internal/room/lane-aside-keep.ts";
 import { workKept } from "../../../../lib/internal/room/lane-aside-work.ts";
 import { git } from "../../../support/git-fixture.ts";
-import {
-	bareOrigin,
-	commit,
-	exec,
-	folder,
-	removeAll,
-} from "../carry/support/machines.ts";
-import { asideIn, keepOf, keepsIn, NAME, NOTE, NOW } from "./support/aside.ts";
+import { bareOrigin, commit, exec, folder } from "../carry/support/machines.ts";
+import { asides, keepOf, keepsIn, NAME, NOTE, NOW } from "./support/aside.ts";
 
-const made: string[] = [];
-afterEach(() => removeAll(made));
-
-const aside = () => asideIn(made);
+const { made, aside } = asides();
 
 /** `exec`, and every command it was asked to run. */
 function listening(): { heard: string[][]; exec: Exec } {

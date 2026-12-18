@@ -5,13 +5,13 @@
 # counts under: every writer that goes on running is said in one line,
 # for whoever stops them to read, and never waited out; one only
 # starting, stopping or mid-run is given thirty looks a second apart to
-# end, or half a minute by the clock where looks are slow, and said only
-# if it hasn't; one standing with no process, or ended and waiting to be
-# started again, isn't running; a look the manager doesn't answer is
-# taken again the same way, its reason said once, and is a doubt, not a
-# writer stopped, if none is answered; writers that come to run while it
-# waits are said as they change; and what a
-# move counted under other writers than it's told now, or under none as
+# end, or half a minute by the clock where looks are slow, the wait said
+# once as it begins, and is said as running only if it hasn't; one
+# standing with no process, or ended and waiting to be started again,
+# isn't running; a look the manager doesn't answer is taken again the
+# same way, its reason said once, and is a doubt, not a writer stopped,
+# if none is answered; writers that come to run while it waits are said
+# as they change; and what a move counted under other writers than it's told now, or under none as
 # it once counted, is forgotten, so it tries again. It runs the script
 # with errexit set, as its package does. That a move waits out a writer
 # mid-run, holds one a timer fires and goes through, and takes a process
@@ -106,6 +106,7 @@ waits "${all[@]}"
 [[ $said != *round.service* && $said != *stands.service* && $said != *idle.service* ]] ||
   fail "it said a writer that doesn't go on running beside those that do: $said"
 [ "$slept" = 30 ] || fail "it waited out a round beside writers that go on: ${slept//$'\n'/ }"
+[[ $said != *"mid-run to end"* ]] || fail "it said it waits for a round it doesn't wait for: $said"
 [ "$started" = move.service ] || fail "it didn't start the move once they stopped: $said"
 
 # A writer stopped by hand may be started again by its socket, and
@@ -138,6 +139,8 @@ for passing in 'activating start' 'deactivating stop' 'reloading reload'; do
   : >soon
   waits "${all[@]}"
   [ "$slept" = 1 ] || fail "it didn't look again a second on for a writer $passing: $slept"
+  [[ $said == *"half a minute for what is mid-run to end: round.service"* ]] ||
+    fail "it didn't say which writer mid-run it waits for: $said"
   [[ $said != *"is running"* ]] || fail "it said a writer that ended as it waited: $said"
   [ "$started" = move.service ] || fail "it didn't start the move once that ended: $said"
 done
@@ -151,6 +154,8 @@ looks=$(printf '1\n%.0s' {1..30})
   fail "it didn't give a writer mid-run thirty looks a second apart: ${slept//$'\n'/ }"
 [[ $said == *"round.service is running, so this waits"* ]] ||
   fail "it didn't say a writer still mid-run after its looks: $said"
+[[ ${said#*mid-run to end} != *"mid-run to end"* ]] ||
+  fail "it said that it waits for a writer mid-run at more than one look: $said"
 [ "$started" = move.service ] || fail "it didn't start the move once that ended: $said"
 
 # One that ends during the thirtieth second is found ended by a last

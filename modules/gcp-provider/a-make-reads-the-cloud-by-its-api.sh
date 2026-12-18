@@ -22,8 +22,14 @@
 #   the place's folder and the VM's id is the one it says, asked of
 #   gcloud where it says none. An insert the cloud ends with an
 #   error is its refusal, in the cloud's words, a zone out of stock
-#   among them, and one it never ends fails the make at its own end,
-#   its VM deleted. A create the API refuses outright is asked of
+#   among them. One running still at the seconds the make waits on
+#   it, its VM's disks said, is the make's answer, the VM standing,
+#   the insert kept and said in `stops`; the place's first link waits
+#   on it, says the place gone in mycelium's words where it ends with
+#   an error, takes it from the place where it ends done and leaves it
+#   where it runs past that link's wait. One whose disks aren't said
+#   is waited on, and one never ended then fails the make at its own
+#   end, its VM deleted. A create the API refuses outright is asked of
 #   gcloud; one it answers nothing to, or with a fault of its own,
 #   may have been taken, so gcloud is asked after the VM first,
 #   which is the make's where its insert ends done and the create's
@@ -929,18 +935,83 @@ fi
 date +%s >"${last_make}"
 grep -qE -- "'s insert operation-insert-[0-9]+ was waited on by neither road: the cloud's API answered 400 to the wait on the create of " \
   "${work}/erred" || fail "a make whose insert's wait was refused, its VM never made, said: $(<"${work}/erred")"
-# An insert the cloud doesn't end is waited on to the make's own
-# end and no longer, by a provider whose makes have twenty seconds
-# for the cloud: the create's ask and each wait are given no more
-# than is left of them, so the waits two seconds less, the create's
-# answer taking those, the make fails saying the insert was not
-# read, and its VM is deleted.
+# An insert the cloud hasn't ended by the seconds a make waits on it,
+# four for a provider whose makes have twenty for the cloud, is the
+# make's answer, its VM's disks said as made of what was asked: as a
+# fill of a room's data disk runs minutes on, the make answers in
+# seconds, the VM standing, and keeps the insert for the first link.
+# The create's ask is given no more than the make has, and the wait
+# no more than those four.
 afresh
 later
 began=${SECONDS}
-if INSERT_RUNS=1 API_SLOW='^POST instances$' MYCELIUM_ASKER=${owner} "${hurried}" make "${shape}" --lasting 600 \
-  >/dev/null 2>"${work}/erred"; then
-  fail "it made a place of an insert the cloud never ended"
+said=$(INSERT_RUNS=1 API_SLOW='^POST instances$' MYCELIUM_ASKER=${owner} "${hurried}" make "${shape}" \
+  --lasting 600 2>"${work}/erred") || fail "it made no place of an insert running past its wait: $(<"${work}/erred")"
+date +%s >"${last_make}"
+((SECONDS - began < 12)) || fail "its make answered $((SECONDS - began)) s on, waiting on an insert it has four for"
+running=$(jq -r .place <<<"${said}")
+[[ -f "${CLOUD}/${running}" ]] || fail "a make whose insert ran on left no VM"
+grep -qxE 'operation-insert-[0-9]+' "${places}/${running}/insert" ||
+  fail "a make whose insert ran on kept no insert for its link: $(cat "${places}/${running}/insert" 2>&1)"
+[[ "$(wrote | tail -n 1)" = "${running} ${owner} made in $(<"${places}/${running}/zone") N s after it was asked, its insert running still" ]] ||
+  fail "a make whose insert ran on wrote: $(wrote)"
+grep -qxE 'POST instances ([1-9]|1[0-9]|20)' "${ASKED}.within" ||
+  fail "its create's ask was given more than the twenty seconds its make has: $(<"${ASKED}.within")"
+grep -q '^POST operations/operation-insert-' "${ASKED}.within" || fail "it waited on no insert: $(<"${ASKED}.within")"
+! grep '^POST operations/operation-insert-' "${ASKED}.within" | grep -qvE ' [1-4]$' ||
+  fail "its wait on its insert was given more than four seconds: $(<"${ASKED}.within")"
+# Its first link waits on that insert, three seconds for this provider,
+# and asks its host key as of a VM made once those are out, the
+# insert kept for the next.
+afresh
+"${hurried}" link --realm work "${running}" </dev/null >/dev/null 2>"${work}/linked" || true
+grep -q "^compute	operations	describe	$(<"${places}/${running}/insert")" "${ASKED}" ||
+  fail "a first link didn't ask after the insert its make left running: $(kinds | tr '\n' ',')"
+grep -q '^compute	instances	get-guest-attributes' "${ASKED}" ||
+  fail "a first link whose insert ran on asked no host key once its wait was out: $(<"${work}/linked")"
+[[ -s "${places}/${running}/insert" ]] || fail "a first link took away an insert it read as running"
+# One that reads it done takes it from the place, and links as to a
+# VM a make waited out: as of a link still to read the host key, the
+# last one's master ended and its key unwritten, since a key read means
+# a VM booted and its insert asks no more.
+rm -f "${state}/ssh/"* "${places}/${running}/known_hosts"
+op=$(<"${places}/${running}/insert")
+jq -c '.status = "DONE"' "${CLOUD}-beside/operations/${op}" >"${work}/op"
+mv "${work}/op" "${CLOUD}-beside/operations/${op}"
+"${hurried}" link --realm work "${running}" </dev/null >/dev/null 2>"${work}/linked" || true
+[[ ! -e "${places}/${running}/insert" ]] || fail "a first link that read its insert done kept it"
+! grep -q '^mycelium-gone:' "${work}/linked" || fail "a link whose insert ended done said: $(<"${work}/linked")"
+# And one the cloud ended with an error, as a zone out of stock is
+# said minutes into a fill, is said gone, in mycelium's words, so its
+# node releases it.
+afresh
+later
+said=$(INSERT_RUNS=1 MYCELIUM_ASKER=${owner} "${hurried}" make "${shape}" --lasting 600 2>"${work}/erred") ||
+  fail "it made no place of an insert running past its wait: $(<"${work}/erred")"
+date +%s >"${last_make}"
+running=$(jq -r .place <<<"${said}")
+op=$(<"${places}/${running}/insert")
+jq -c '.status = "DONE" | .error = {errors: [{code: "ZONE_RESOURCE_POOL_EXHAUSTED", message: "out"}]}' \
+  "${CLOUD}-beside/operations/${op}" >"${work}/op"
+mv "${work}/op" "${CLOUD}-beside/operations/${op}"
+if "${hurried}" link --realm work "${running}" </dev/null >/dev/null 2>"${work}/linked"; then
+  fail "a link whose insert ended with an error linked"
+fi
+[[ "$(<"${work}/linked")" = "mycelium-gone: ${running}'s insert ${op} ended with ZONE_RESOURCE_POOL_EXHAUSTED, so its VM was never made" ]] ||
+  fail "a link whose insert ended with an error said: $(<"${work}/linked")"
+! grep -q '^compute	instances	get-guest-attributes' "${ASKED}" ||
+  fail "a link whose insert ended with an error asked its host key"
+# An insert running past that wait whose VM the cloud doesn't say
+# whole, its disks not read, is waited on to the make's own end and
+# no longer, as every insert was: the waits two seconds less than
+# the twenty, the create's answer taking those, the make fails
+# saying the insert was not read, and its VM is deleted.
+afresh
+later
+began=${SECONDS}
+if INSERT_RUNS=1 API_SLOW='^POST instances$' API_REFUSES='^GET disks/' MYCELIUM_ASKER=${owner} "${hurried}" \
+  make "${shape}" --lasting 600 >/dev/null 2>"${work}/erred"; then
+  fail "it made a place of an insert the cloud never ended, its disks not said"
 fi
 date +%s >"${last_make}"
 ((SECONDS - began < 90)) || fail "it waited $((SECONDS - began)) s on an insert its make has twenty for"

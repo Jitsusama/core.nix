@@ -8,12 +8,24 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `going.rs`: the acts running on a machine now, each by its name
+  with who asked it, and when each last ended: what takes one as
+  running or refuses it, since one of its name runs or ended too
+  lately, in one step under one lock. Its cases are in `../acts.rs`.
 - `hyphae.rs`: the hyphae an act runs for where its machine names
   any (`hyphae`). The ids a row may name, whether a session's hypha
   is one of them, the same under either word an id opens with, and
   what refuses a session of another, one the node holds no hypha of,
   and every asker of a row that names none or what is no id. Its
   cases are in `names_hyphae.rs` and with the node's.
+- `input.rs`: the input an act is fed of whoever asks it where its
+  machine says it is fed any (`takes.input`). The most bytes a row
+  may name, what holds the count an ask says to them, and what
+  refuses input for an act that is fed none, more than its row's
+  most, a strictly fenced asker's, one the judge of what leaves a
+  machine keeps, every asker of a row that names no such count,
+  and a node from before the key. Its cases are in
+  `takes_input.rs` and with the node's.
 - `left_out.rs`: the cases of a row left out for a cause its node
   says, its seconds apart in no shape or a key no row holds: the line
   the log keeps of it, once for what the row holds, what whoever
@@ -44,6 +56,11 @@ What `../acts.rs` keeps apart from itself:
   one that takes one, any other word, and every asker of a row that
   names no host. Its cases are in `takes_word.rs` and with the
   node's.
+- `takes_input.rs`: the cases of a row that says the most input its
+  act is fed: read as an act where it names a whole number of bytes
+  a run may be fed, alone or beside the hosts of its word, and run
+  for no ask, its asker told what mends it, where it names anything
+  else.
 - `takes_word.rs`: the cases of a row that says its act takes a
   word: read as an act where it names hosts, and run for no ask, its
   asker told what mends it, where it names none or what is no host's

@@ -19,12 +19,16 @@
 //! took is a carry all the same where its session left and refused
 //! nothing: a node from before says no more, and no node says more
 //! of a carry on its way.
+//!
+//! No file of such a carry's arrival comes home, so how it landed
+//! is what the machine it went to told of it ([`Told::landed`]).
 
 use std::path::Path;
 
 use serde_json::Value;
 
-use super::{End, Move, NAME_MOST, folders, named, plain};
+use super::landed::Heard;
+use super::{End, Landed, Move, NAME_MOST, ended, folders, named, plain};
 use crate::carry::kept::MOST_TOLD;
 use crate::carry::through;
 use crate::share::ledger::is_quest;
@@ -39,6 +43,8 @@ pub(super) struct Told {
     pub(super) carry: Carry,
     /// Whether its node said what it took.
     timed: bool,
+    /// When its node kept its order, as its line says it.
+    ordered: String,
 }
 
 /// The carries each machine but `here` told this one's node of, as
@@ -131,10 +137,39 @@ fn carry(line: &Value, machine: &str) -> Option<Told> {
         by: said("by").map(str::to_owned),
         sessions: vec![moved],
     };
-    Some(Told { carry, timed: says })
+    Some(Told {
+        carry,
+        timed: says,
+        ordered: ordered.to_owned(),
+    })
 }
 
 impl Told {
+    /// How this carry landed, as `heard` holds the machine it went
+    /// to saying of the carry these five words name: a word stamped
+    /// from when it was ordered until it ended, where it did. Not
+    /// known where that machine said nothing of it.
+    pub(super) fn landed(&self, heard: &mut Heard) -> Landed {
+        let record = &self.carry.record;
+        let time = |at: &str| at.parse::<jiff::Timestamp>().ok();
+        let moved = self.carry.sessions.first();
+        let to = record.to.as_deref();
+        let (Some(moved), Some(to)) = (moved, to) else {
+            return Landed::Unknown;
+        };
+        let ended = (ended(&self.carry) != End::Unsaid)
+            .then(|| time(&record.at))
+            .flatten();
+        let words = [
+            record.from.as_str(),
+            to,
+            record.subject.as_str(),
+            moved.session.as_str(),
+            self.ordered.as_str(),
+        ];
+        heard.landed(words, ended)
+    }
+
     /// Adds `one`, a move of this carry, to `moves`, those read so
     /// far, unless one of them is the same move: a move is one line.
     /// A carry whose node said what it took is the move another line
@@ -142,16 +177,26 @@ impl Told {
     /// same time, and stands in its place where that one's end
     /// wasn't said. One whose node said nothing is the move that
     /// left so and went where it did, ordered between that one's
-    /// asking and its end, and else a move that says no time.
-    pub(super) fn joins(&self, moves: &mut Vec<Move>, mut one: Move) {
+    /// asking and its end, and else a move that says no time. The
+    /// move that stands lands as `word` says, what the machine the
+    /// carry went to said of this very carry, and where that is not
+    /// known as `one` does, where nothing said how it landed.
+    pub(super) fn joins(&self, moves: &mut Vec<Move>, mut one: Move, word: Landed) {
         let time = |at: &str| at.parse::<jiff::Timestamp>().ok();
         let at = time(&one.at);
         let same = |other: &Move| other.from == one.from && other.of == one.of;
+        let lands = |other: &mut Move, landed: Landed| {
+            if word != Landed::Unknown {
+                other.landed = word;
+            } else if other.landed == Landed::Unknown {
+                other.landed = landed;
+            }
+        };
         if self.timed {
             let asked_then = |other: &&mut Move| same(other) && time(&other.at) == at;
             match moves.iter_mut().find(asked_then) {
                 Some(other) if other.end == End::Unsaid && one.end != End::Unsaid => *other = one,
-                Some(_) => {}
+                Some(other) => lands(other, one.landed),
                 None => moves.push(one),
             }
             return;
@@ -166,7 +211,9 @@ impl Told {
             };
             other.to == one.to && time(&other.at).zip(took).is_some_and(between)
         };
-        if !moves.iter().any(|other| same(other) && holds(other)) {
+        if let Some(other) = moves.iter_mut().find(|other| same(other) && holds(other)) {
+            lands(other, one.landed);
+        } else {
             one.ms = None;
             moves.push(one);
         }

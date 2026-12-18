@@ -267,9 +267,12 @@ before it is answered:
   stands through the daemon starting again. Where no `--far` is given
   the act is `refused`, in words that say so and that a put-off needs
   no file, and nothing is kept: a clear held in memory alone would
-  bring every cleared row back at a start. At most 256 are kept; past
-  that the one kept longest is let go, its to-do waits on him again,
-  and the journal is told.
+  bring every cleared row back at a start. A clear on a to-do still
+  told is never let go for room, since its row would come back for no
+  reason he gave; those are bounded by the to-dos told. Past 256 kept,
+  only clears whose to-do is told no longer are let go, the one kept
+  longest first, and the journal is told: `todo: his clear on
+  "<hypha>:<id>" was let go for room`.
 
 A clear drops no other word of his. The to-do's `state` is `cleared`
 while the clear stands and nothing found the to-do done; a done of his
@@ -308,7 +311,7 @@ it as cleared and not done: nothing is settled and nothing granted.
   same said anew stays cleared, its owner is told `cleared` again, and
   the journal one line: `todo: "<hypha>:<id>" was said anew, the same,
   and stays cleared`.
-- It is never let go untold. One the node didn't hand over is sent
+- It is never let go for being untold. One the node didn't hand over is sent
   again as a done is, sooner when the node says its session again, and
   each 300 s at the slowest. At the sixth send not handed over the
   journal is told `todo: his clear on "<hypha>:<id>" is not yet told
@@ -326,13 +329,24 @@ it as cleared and not done: nothing is settled and nothing granted.
   word is his too, so it is owed as the clear is: kept in `owners`
   until it is handed over, sent on past the sixth send, which the
   journal is told once (`todo: his taking back of his clear on
-  "<hypha>:<id>" is not yet told its owner`), and never let go. A
-  to-do he clears again meanwhile owes its owner the clear alone.
+  "<hypha>:<id>" is not yet told its owner`), and never let go for
+  being untold. A to-do he clears again meanwhile owes its owner the
+  clear alone.
+- An entry in `owners` of a to-do still told is never let go. Past
+  256, those of to-dos told no longer go, the longest kept first, one
+  that owes nothing before any that is owed. A word let go before it
+  was handed over is his word undelivered: the journal is told one
+  line naming its to-do and its session (`todo: his clear on
+  "<hypha>:<id>" was let go for room before its owner, the
+  session <address>, was told`, or `his taking back of his clear
+  on`), and it is counted.
 - A to-do whose session gives no address and name has nobody to tell,
   and a daemon that follows no node tells nobody and counts none.
 
-Once an hour the journal is told `todo: clears owed their owner: N`
-and `todo: clears taken back owed their owner: N`.
+Once an hour the journal is told `todo: clears owed their owner: N`,
+`todo: clears taken back owed their owner: N` and `todo: clears owed
+their owner let go for room: N`, the last counting those let go since
+it was last said.
 
 ### A Word Taken Back
 

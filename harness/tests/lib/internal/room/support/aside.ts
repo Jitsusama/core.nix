@@ -4,14 +4,9 @@
  * tests of the keep share.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { afterEach } from "vitest";
 import { spawnExec } from "../../../../../lib/core/exec/index.ts";
 import {
 	type AsideWork,
@@ -24,6 +19,8 @@ import {
 	cloneAt,
 	exec,
 	folder,
+	lies,
+	removeAll,
 } from "../../carry/support/machines.ts";
 
 export const NAME = "abc123-1205082752-3b885b54";
@@ -38,7 +35,7 @@ export const NOTE = {
  * A folder set aside holding a build, and a clone nine folders deep
  * that holds what its origin does; `made` takes what to remove after.
  */
-export async function asideIn(made: string[]) {
+async function asideIn(made: string[]) {
 	const at = join(folder(made, "aside"), NAME);
 	mkdirSync(join(at, ".tmp"), { recursive: true });
 	writeFileSync(join(at, "build.bin"), "12345");
@@ -60,6 +57,16 @@ export async function asideIn(made: string[]) {
 	return { at, origin, clone, kept, asking, rel: "a/b/c/d/e/f/g/h/clone" };
 }
 
+/**
+ * What a file of the keep's tests sets up once: the folders its
+ * tests make, removed after each, and a folder set aside among them.
+ */
+export function asides() {
+	const made: string[] = [];
+	afterEach(() => removeAll(made));
+	return { made, aside: () => asideIn(made) };
+}
+
 /** The keep `work` names, as its note says it; it throws where the work wasn't kept. */
 export function keepOf(work: AsideWork | string): WorkKeep & { at: string } {
 	if (typeof work === "string") throw new Error(work);
@@ -72,8 +79,8 @@ export function keepOf(work: AsideWork | string): WorkKeep & { at: string } {
 
 /** The keeps that lie in the place for them, each by its folder's name and its own. */
 export const keepsIn = (kept: string): string[] =>
-	existsSync(kept)
-		? readdirSync(kept).flatMap((name) =>
+	lies(kept) === "gone"
+		? []
+		: readdirSync(kept).flatMap((name) =>
 				readdirSync(join(kept, name)).map((one) => `${name}/${one}`),
-			)
-		: [];
+			);

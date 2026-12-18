@@ -59,6 +59,8 @@ mod listed;
 mod marked;
 mod measured;
 mod moved;
+mod once;
+mod owners;
 pub(crate) mod plain;
 pub(crate) mod rows;
 pub(crate) mod together;
@@ -294,6 +296,8 @@ pub struct Folders {
     leased: Arc<Leased>,
     /// Whether each session's process lives, as last judged.
     judged: Arc<Judged>,
+    /// The watch of ends a look hands a process to ([`owners`]).
+    owners: Arc<owners::Owners>,
     /// The machines a link last said it reached as a worker since this
     /// store opened, by its admission or its puts. That is the link's
     /// alone to say, and every link that says it runs in the node, so a
@@ -812,6 +816,7 @@ impl Folders {
             looks: Arc::default(),
             leased: Arc::default(),
             judged: Arc::default(),
+            owners: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
             own: Arc::default(),
@@ -1761,27 +1766,6 @@ fn not_known(name: &str, until: jiff::Timestamp) -> Option<Value> {
     let session = safe(name.strip_suffix(".json")?).ok()?;
     let lease = serde_json::json!({"kind": "heavy", "subject": NOT_KNOWN, "until": until});
     Some(serde_json::json!({"session": session, "leases": [lease]}))
-}
-
-/// Watches the process of each living session of this machine's whose
-/// presence is named among `names` in the mesh `store` keeps, or of every
-/// one there where none are named, so its end is told.
-fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
-    let Ok(presence) = store.folder("presence") else {
-        return;
-    };
-    let names = names.unwrap_or_else(|| records_in(&presence).collect());
-    let boot = boot_id();
-    let owners = names
-        .iter()
-        .filter_map(|name| store.facts_of(&presence, name))
-        .filter(|facts| facts.machine.is_none())
-        .filter_map(|facts| facts.owner.clone());
-    for owner in owners {
-        if owner.lives(boot.as_deref()) {
-            ends.watch(owner.pid, || owner.lives(boot.as_deref()));
-        }
-    }
 }
 
 impl Folders {
@@ -2965,7 +2949,9 @@ impl Folders {
 
     /// Watches this store's folders and each living session's process,
     /// telling every reader of its changes what either shows, for as
-    /// long as what this answers is kept.
+    /// long as what this answers is kept. A process is handed on by
+    /// the look that reads its presence ([`owners`]), and a record
+    /// of presence or the leases is told once a stamp ([`once`]).
     fn watch(&self) -> io::Result<Box<dyn Send>> {
         let readers = Arc::clone(&self.told);
         let messages = self.messages();
@@ -2980,9 +2966,13 @@ impl Folders {
         let watching = {
             let store = self.clone();
             let ends = Arc::clone(&ends);
-            move |only: Option<Vec<String>>| watch_ends(&ends, &store, only)
+            move || store.watch_ends(&ends)
         };
-        watching(None);
+        // Before every presence is read, so a look beside that
+        // reading hands on what it parses.
+        self.owners.stand(&ends);
+        watching();
+        let mut stamps = once::Once::default();
         let (reading, crossing) = (Arc::clone(&self.reading), Arc::clone(&self.leased));
         let together = Arc::clone(&self.together);
         let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
@@ -2991,14 +2981,6 @@ impl Folders {
             hears(&reading, &presence, &copies, &event);
             moves(&crossing.moved, &leases, &event);
             lists(&listing, &messages, &event);
-            let written: Vec<String> = event.as_ref().map_or_else(
-                |_| Vec::new(),
-                |event| {
-                    let here = |path: &&PathBuf| path.parent() == Some(presence.as_path());
-                    let name = |path: &PathBuf| Some(path.file_name()?.to_str()?.to_owned());
-                    event.paths.iter().filter(here).filter_map(name).collect()
-                },
-            );
             // What moved in the claims together, as another's store
             // wrote it out, may be of any machine it speaks of.
             let laid = together.tells(&event);
@@ -3039,7 +3021,7 @@ impl Folders {
                         } else if path.parent() == Some(presence.as_path())
                             || path.parent() == Some(leases.as_path())
                         {
-                            Some(Change::Presence)
+                            stamps.anew(path).then_some(Change::Presence)
                         } else {
                             None
                         }
@@ -3047,12 +3029,11 @@ impl Folders {
                     .collect(),
             };
             seen.extend(laid);
-            // Only a presence written may name a new process; a watch
-            // that missed something has every one read again.
+            // A watch that missed something has every presence read
+            // again for its process, and every record told again.
             if seen.contains(&Change::Rescan) {
-                watching(None);
-            } else if seen.contains(&Change::Presence) && !written.is_empty() {
-                watching(Some(written));
+                stamps.forgets();
+                watching();
             }
             if seen.is_empty() {
                 return;
@@ -6087,15 +6068,15 @@ mod tests {
 
     /// Whether `changes` tells the message `id`, written in `store`'s
     /// folder now, within `PATIENCE`: a watch tells in the order it
-    /// hears, so what was written before is heard, and each process
-    /// it named held, by then.
+    /// hears, so what was written before is heard by then, and the
+    /// look made at it, as a reader told makes one, holds each process.
     #[cfg(target_os = "linux")]
     async fn heard_to_here(changes: &mut Changes, store: &Folders, id: &str) -> bool {
         fs::write(store.messages().join(format!("{id}.json")), b"{}").expect("a message written");
         let told = async {
             while let Some(change) = changes.changes.recv().await {
                 if change == Change::Message(id.to_owned()) {
-                    return true;
+                    return !store.presences().is_empty();
                 }
             }
             false

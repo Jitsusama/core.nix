@@ -8,7 +8,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Standing } from "../../../../../lib/core/work/node-stands.ts";
-import { laneGoes } from "../../../../../lib/internal/room/lane-goes.ts";
+import {
+	type LaneGoing,
+	laneGoes,
+} from "../../../../../lib/internal/room/lane-goes.ts";
 import type { LaneJudged } from "../../../../../lib/internal/room/lanes-listed.ts";
 import type { LanesPassAsk } from "../../../../../lib/internal/room/lanes-pass.ts";
 import { exec, folder } from "../../carry/support/machines.ts";
@@ -51,6 +54,29 @@ export function roomIn(made: string[]) {
 }
 export type Room = ReturnType<typeof roomIn>;
 
+/**
+ * What every take of one of the room's folders asks, before what a
+ * test adds of its own: where its Journey line goes, a clock, a place
+ * for what a capture refuses.
+ */
+export const taking = (
+	at: Room,
+	lane: LaneJudged,
+): Omit<LaneGoing, "journal"> => ({
+	exec,
+	folder: lane.folder,
+	session: lane.sessions[0]?.id ?? "",
+	trees: at.trees,
+	aside: at.aside,
+	made: () => true,
+	record: at.record,
+	ended: "the machine's sweep found its session ended",
+	machine: "kestrel",
+	standsIn: async () => undefined,
+	held: () => [],
+	staysUnsaid: true,
+});
+
 /** A pass over the room as its records stand, with what it said to sessions. */
 export function pass(at: Room, over: Partial<LanesPassAsk> = {}) {
 	const said: { address: string; text: string }[] = [];
@@ -77,22 +103,11 @@ export function pass(at: Room, over: Partial<LanesPassAsk> = {}) {
 		measured: async () => ({ bytes: 4096, more: false }),
 		take: (lane: LaneJudged) =>
 			laneGoes({
-				exec,
-				folder: lane.folder,
-				session: lane.sessions[0]?.id ?? "",
-				trees: at.trees,
-				aside: at.aside,
-				made: () => true,
-				record: at.record,
-				ended: "the machine's sweep found its session ended",
-				machine: "kestrel",
-				standsIn: async () => undefined,
-				held: () => [],
+				...taking(at, lane),
 				journal: (_record, line) => {
 					journey.push(line);
 					return true;
 				},
-				staysUnsaid: true,
 			}),
 		say: async (address, text) => {
 			said.push({ address, text });
