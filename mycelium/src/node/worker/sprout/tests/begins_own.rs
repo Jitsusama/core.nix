@@ -5,9 +5,8 @@
 //! strict. It is held to no folder, so it begins with no repository,
 //! as one asked for so does, and its answer says that and where.
 
-use super::super::super::super::Shared;
-use super::super::super::super::tree_again::Tree;
 use super::beside::{a_machine, fenced_by, sprouts};
+use super::cut_as_its_asker::cut_a_zone;
 use super::cut_here::cuts_none;
 use super::ended::asks_socket;
 use super::placed::at_home_and_full;
@@ -18,15 +17,6 @@ use crate::declared::Kind;
 /// A lane that names nothing but its words.
 fn naming_nothing() -> Value {
     json!({"words": ["plan the trip"]})
-}
-
-/// Has `skiff` keep, with the lines of its holds, that the runs of
-/// hold `5e551011` are cut the tree `lane-of-skiff` of the zone
-/// `areas/rows`.
-fn cut_a_zone(skiff: &mut Shared<Memory>, dir: &Path) {
-    skiff.holds_kept = Some(dir.join("kept"));
-    let cut = Tree::of_zone("lane-of-skiff".to_owned(), PathBuf::from("areas/rows"));
-    (skiff.kept_holds().say_tree("5e551011", &cut)).expect("the hold's tree is kept");
 }
 
 /// Asks that `started` began on skiff in a folder of its own under

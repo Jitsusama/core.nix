@@ -30,7 +30,7 @@ fn naming_nothing() -> Value {
 /// Has `skiff` keep, with the lines of its holds, that the runs of
 /// hold `5e551011` are cut the tree `lane-of-skiff` of the zone
 /// `areas/rows`.
-fn cut_a_zone(skiff: &mut Shared<Memory>, dir: &Path) {
+pub(super) fn cut_a_zone(skiff: &mut Shared<Memory>, dir: &Path) {
     skiff.holds_kept = Some(dir.join("kept"));
     let cut = Tree::of_zone("lane-of-skiff".to_owned(), PathBuf::from("areas/rows"));
     (skiff.kept_holds().say_tree("5e551011", &cut)).expect("the hold's tree is kept");
