@@ -311,12 +311,12 @@ export async function whatStaysUnsaid(
 		if (head.kind !== "branch") return {};
 		return { ignored: await ignoredIn(exec, tree) };
 	};
-	// Read as the carry then packs them: a room's shared trees several
-	// at a time, where 27 read one after another took 103 seconds
-	// (18 December), and said in the order they were given.
+	// Read as the carry then packs them: on a room several at a time,
+	// where 27 read one after another took 103 seconds (18 December),
+	// and said in the order they were given.
 	const stays = await packedInOrder(
 		leaving.trees,
-		(tree) => tree !== fenced && packsTogether(tree, leaving.room),
+		(tree) => tree !== fenced && packsTogether(leaving.room),
 		read,
 		() => false,
 	);
