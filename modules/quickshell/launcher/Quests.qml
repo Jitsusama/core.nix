@@ -508,16 +508,18 @@ Provider {
     // cell is for where it says, so where the whole of what he asked for
     // stands is read one step in, and each part is stepped into in turn
     // (Joel, 6 December 2026: "break work down … let me know where they
-    // are"). One whose row isn't served, as one that ended since, is left out.
+    // are"). It is the hypha it is wherever it's listed, so it keeps its
+    // row's key, as one that moved does. One whose row isn't served, as
+    // one that ended since, is left out.
     function partsOf(quest) {
         return quest.parts.map(id => {
-            const served = ready.served(`row:quests:${id}`);
+            const key = `row:quests:${id}`;
+            const served = ready.served(key);
             if (!served)
                 return null;
-            const key = `part:quest:${quest.id}:${id}`;
             const purpose = served.held?.stands?.purpose;
             return provider.made(Object.assign({}, served,
-                { key: key, note: purpose || served.note }), key);
+                { note: purpose || served.note }), key);
         });
     }
 

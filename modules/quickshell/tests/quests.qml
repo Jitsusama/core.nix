@@ -468,8 +468,8 @@ ShellRoot {
                 === "Start Here, ID, Status, Retune the prompt, Last Touched, Folder",
                 names(within));
             const part = within[3];
-            expect("a part says what its own row does and steps into its own facts",
-                part.side === prompt.side && part.key !== prompt.key
+            expect("a part is the hypha its own row is and steps into its own facts",
+                part.side === prompt.side && part.key === prompt.key
                 && names(part.verbs()).startsWith("Start Here, ID"), `${part.side} ${part.key}`);
             expect("one with no session is its own", laptop.is === "quest:QEST-20261001-LAPTOP",
                 laptop.is);
