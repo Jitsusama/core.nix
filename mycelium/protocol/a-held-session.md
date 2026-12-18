@@ -620,7 +620,8 @@ then. Of a hold whose start another machine relayed to it, which
 its book names no starter of, that is the cell its line keeps as
 asking the start, where a link's key proved the relay: a cell that
 sprouts a lane on the machine beside its own is counted where it
-asked, and its lane would else leave with no starter. An ordered carry, and one a node makes to ease its machine,
+asked, and its lane would else leave with no starter. An ordered
+carry, and one a node makes to ease its machine,
 read that hold of the process its presence names as its owner, once
 they prove it so, whatever its presence says of a host or a wake
 file, and keep no starter where that process owns another session
@@ -819,7 +820,8 @@ hold ended. A lane whose carry was kept before the node it left
 said the asker of a relayed start on a carry's line left with no
 starter, and only its own session and the person end it; so does
 one whose starter has itself moved to a machine the lane's does
-not hear it on, and one carried to its starter's own machine. An end asked at a node's own socket goes where a
+not hear it on, and one carried to its starter's own machine. An
+end asked at a node's own socket goes where a
 presence shows the hold asked or the book says it landed, as it
 did.
 
