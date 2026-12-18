@@ -87,6 +87,7 @@ import { messageOf } from "./message.ts";
 import { BOUNDS, BULK, type Stayed, saidOf } from "./scratch-goes.ts";
 import { layingInto, type ScratchLaid } from "./scratch-laid.ts";
 import type { Stands } from "./scratch-laid-stands.ts";
+import { listPart } from "./scratch-part-counted.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 import {
 	type Remembered,
@@ -488,13 +489,18 @@ function laidFrom(folder: Folder, under: Under): Stayed | undefined {
 	for (const [at, part] of laying.parts.slice(next).entries()) {
 		const path = folder.said(part);
 		const before = hand.into.stands();
-		let ended = laidAs(folder, part, summed[at], hand.into);
+		const most = laying.bounds?.entries ?? PART_BOUNDS.entries;
+		// What it held is listed while it is still open, for the count a
+		// run in no fence makes of it once it is gone
+		// (scratch-part-counted.ts).
+		const listed = (fd: number) => listPart(laying.record, part, { fd, most });
+		let ended = laidAs(folder, part, summed[at], hand.into, listed);
 		if (ended === undefined && hand.synced?.(laying.scratch) === false) {
 			// What stands of the part is laid over a file at a time: each
 			// file holds its bytes already, and is flushed where it stands.
 			hand.into.said([]);
 			Object.assign(hand, handOn(laying, before, undefined));
-			ended = laidAs(folder, part, summed[at], hand.into);
+			ended = laidAs(folder, part, summed[at], hand.into, listed);
 		}
 		if (ended !== undefined) return { path, why: ended };
 		const stands = hand.into.stands();
@@ -533,12 +539,14 @@ function laidFrom(folder: Folder, under: Under): Stayed | undefined {
 /**
  * Lays `part` from `folder` where it is the file `summed` was
  * counted over; answers why it wasn't laid to its end, or nothing.
+ * One laid to its end is handed to `listed` while it is still open.
  */
 function laidAs(
 	folder: Folder,
 	part: Part,
 	summed: Summed | undefined,
 	into: ReturnType<typeof layingInto>,
+	listed: (fd: number) => void,
 ): string | undefined {
 	const fd = openedIn(folder, part);
 	if (fd === NOT_HERE) {
@@ -549,6 +557,7 @@ function laidAs(
 		const ended = isSummed(fd, summed)
 			? into.lay({ fd, size: part.bytes })
 			: "it was written since its sum was counted";
+		if (ended === undefined) listed(fd);
 		return ended === undefined ? undefined : `${ended}, ${STAYS}`;
 	} finally {
 		closeSync(fd);

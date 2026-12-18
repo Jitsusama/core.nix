@@ -283,6 +283,12 @@ archives),
 laid and took away every part says of them, in its arrival's record
 and home as `scratchPartsTaken`: one sum of their names, bytes and
 sums, for the machine the session left,
+`scratch-part-counted.ts` for the paths each part held, kept beside
+the arrival's records as the part is laid, and the count of them
+as they stand in the scratch, made by looking at each and opening
+none, `counts-here.ts` for that count asked of this machine by a
+run in no fence (`pi-carry counts`), which the node of this
+machine hands the machine the session left,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written

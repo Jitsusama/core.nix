@@ -34,6 +34,7 @@ describe("pi-carry's help", () => {
 			"trees-ahead HYPHA --session ID --from MACHINE [--dropped]\n",
 			"left [--session ID]\n",
 			"lays --session ID\n",
+			"counts HYPHA --session ID --from MACHINE\n",
 			"ahead HYPHA --session ID --to MACHINE\n",
 			"      [--whole | --landed PASS]\n",
 			"ahead HYPHA --session ID --from MACHINE [--dropped]\n",
@@ -55,6 +56,7 @@ describe("pi-carry's help", () => {
 			"trees-ahead",
 			"left",
 			"lays",
+			"counts",
 			"ahead",
 		];
 		for (const form of forms) {

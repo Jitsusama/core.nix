@@ -82,6 +82,7 @@ Usage:
   pi-carry packs FOLDER [BEGAN]
   pi-carry packs-tree GIVEN
   pi-carry lays --session ID
+  pi-carry counts HYPHA --session ID --from MACHINE
   pi-carry ahead HYPHA --session ID --to MACHINE
       [--whole | --landed PASS]
   pi-carry ahead HYPHA --session ID --from MACHINE [--dropped]
@@ -188,6 +189,14 @@ Forms:
            node as the last part lands, and a hand may for any
            archive that record says wasn't laid or stays; one
            asking at a time lays, and another waits for it to end
+  counts   say what stands here of each part a session's scratch
+           came in from MACHINE, for that machine to hold its
+           own parts against before one goes: a counts line a
+           part, how many of its entries stand, the bytes of
+           the files among them and one SHA-256 over a line
+           for each, then a counted line; it opens no file.
+           The node here asks it, as the sessions' account in
+           no fence, and nobody else
   ahead    send a session's scratch ahead of any carry, asked by
            a node: with --to, on the machine the session runs
            on, pack what changed since the last pass that

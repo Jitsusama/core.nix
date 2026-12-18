@@ -15,6 +15,7 @@
  *   node scripts/pi-carry.ts takes
  *   node scripts/pi-carry.ts trees-ahead <quest> --session <id> --from <machine> [--dropped]
  *   node scripts/pi-carry.ts left [--session <id>]
+ *   node scripts/pi-carry.ts counts <quest> --session <id> --from <machine>
  *   node scripts/pi-carry.ts ahead <quest> --session <id> --to <machine> | --from <machine>
  *       (a scratch sent ahead of any carry: lib/internal/carry/scratch-ahead-asked.ts)
  *
@@ -114,6 +115,10 @@
  * input and says `{"kind": "lands", "refusals"}`, each this machine's
  * arrival would refuse (lib/internal/carry/lands-here.ts), exiting 1.
  *
+ * `counts`, asked by the node of the machine a session landed on, in
+ * no fence, says what stands there of each part its scratch came in
+ * (lib/internal/carry/counts-here.ts).
+ *
  * Each exits 64 when it was asked wrongly. `--help` says how to ask it,
  * on stdout, before any of the person's state is read.
  */
@@ -157,6 +162,7 @@ import {
 	askedToRead,
 	SESSION_ID,
 } from "../lib/internal/carry/asked-to-read.ts";
+import { countsAsked } from "../lib/internal/carry/counts-here.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
 import { handoverOf } from "../lib/internal/carry/handover.ts";
 import {
@@ -271,6 +277,7 @@ await aheadAsked(positionals, values, { whole: wholePass, dropped });
 // After it, which refuses a settle that says a pass ahead's mark.
 await landedAsked(positionals, told, landed === true, process.pid);
 await askedToRead(positionals, values);
+countsAsked(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
 	// Held until this process ends, however it does: another asking for
