@@ -6,9 +6,9 @@
 //!
 //! The words go through the node as a line he typed (node/line.rs),
 //! on a thread of their own: the line says its session is being
-//! told, then why not where the node refused, and what the session
-//! made of them is said as what one makes of an answer of his is
-//! (taken.rs). Nothing is said to a session the node holds no cell
+//! told, then why not where the node refused, and that it is told
+//! once its session took them up, or why it didn't, as what one
+//! makes of an answer of his is said (taken.rs). Nothing is said to a session the node holds no cell
 //! for, of the window's own page, or past the most letters a line
 //! holds, and each says so and what is left to do.
 
@@ -77,7 +77,7 @@ impl<Out: Write> Window<Out> {
             Ok(talk) => {
                 self.journal.line_said(&by, None);
                 self.modes.note = Some(vec![taken::telling(&by, &did)]);
-                self.beheld.followed.follows((talk, by), did, false, None);
+                self.beheld.followed.follows_line(talk, by, did);
                 // Its session may have refused it already.
                 self.says_what_became();
             }

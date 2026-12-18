@@ -777,16 +777,7 @@ impl Modes {
                 vec![Does::Record(numbered(after))]
             }
             Some(Runs::Steps { back }) => self.rounds(back, None, after),
-            // His words go as he typed them but for the space round
-            // them, and none are none to say: Vim's own words for it.
-            Some(Runs::Says) if after.is_empty() => {
-                self.note = Some(parts(&["E471: Argument required"]));
-                vec![]
-            }
-            Some(Runs::Says) => {
-                self.mode = Mode::Normal;
-                vec![Does::Say(after.to_owned())]
-            }
+            Some(Runs::Says) => self.says(after),
             Some(runs) if !after.is_empty() && runs != Runs::Answers => {
                 // Vim's own words for it.
                 self.note = Some(vec![format!("E488: Trailing characters: {after}")]);
@@ -823,7 +814,6 @@ impl Modes {
 
 #[cfg(test)]
 mod floats;
-#[cfg(test)]
 mod says;
 
 #[cfg(test)]

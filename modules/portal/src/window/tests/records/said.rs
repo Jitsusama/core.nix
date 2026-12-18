@@ -142,7 +142,8 @@ fn what_the_node_and_its_session_made_of_his_line_is_said_and_journalled_without
     };
     let telling = "telling Gate on a Room you said \"mend the tide's flake\"";
     // The node handed it on: its session is being told, and is
-    // said to be told only once its record says it took it.
+    // said to be told once its record says it took the words up,
+    // whenever the turn they began ends.
     opened.window.hear(went(Ok("l-1"))).expect("it hears");
     notes(&opened, &[telling]);
     let handed = entries();
@@ -156,9 +157,6 @@ fn what_the_node_and_its_session_made_of_his_line_is_said_and_journalled_without
     assert!(!handed[0].contains("tide"), "his words: {handed:?}");
     let taken_up = record("l-1", "taken_up", json!("2026-12-08T11:00:01Z"));
     opened.window.hear(taken_up).expect("it hears");
-    notes(&opened, &[telling]);
-    let answered = record("l-1", "answered", json!("2026-12-08T11:00:02Z"));
-    opened.window.hear(answered).expect("it hears");
     notes(
         &opened,
         &["Gate on a Room is told you said \"mend the tide's flake\""],
