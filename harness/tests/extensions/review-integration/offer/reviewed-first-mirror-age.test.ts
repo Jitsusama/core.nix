@@ -9,7 +9,6 @@
  * anywhere, and the way through looked like a second round.
  */
 
-import { execFile } from "node:child_process";
 import {
 	mkdirSync,
 	readdirSync,
@@ -27,44 +26,16 @@ import {
 	councilFirst,
 	witnessCouncilsWith,
 } from "../../../../extensions/review-integration/reviewed-first.ts";
-import type { Exec } from "../../../../lib/core/exec/index.ts";
-import {
-	type ChangeRef,
-	createRunStore,
-} from "../../../../lib/core/review/index.ts";
+import { councilHeld, exec, rangeOf } from "../../../support/council-held.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 const REPO = "github:Jitsusama/mycelium";
 const OTHER = "github:Jitsusama/other";
 const MINUTE_MS = 60_000;
 
-const exec: Exec = async (command, args) =>
-	new Promise((done) =>
-		execFile(command, [...args], (error, stdout, stderr) =>
-			done({
-				code: error ? Number(error.code ?? 1) : 0,
-				stdout: String(stdout),
-				stderr: String(stderr),
-			}),
-		),
-	);
-
 /** A finished council in `ledger`, for `repo`, held on the range `id`. */
 async function councilIn(ledger: string, repo: string, id: string) {
-	const range: ChangeRef = {
-		provider: "local-range",
-		repo: { key: repo },
-		id,
-		label: id,
-	};
-	await createRunStore(ledger).record(range, {
-		id: `council-${id}`,
-		round: "council",
-		startedAt: new Date().toISOString(),
-		participants: [{ id: "hawk", role: "reviewer" }],
-		outcomes: [{ participantId: "hawk", findingIds: [] }],
-		witness: "0".repeat(40),
-	});
+	await councilHeld(ledger, rangeOf(repo, id), "0".repeat(40));
 }
 
 /** Date every ledger file in `ledger` as written `ms` ago. */
@@ -173,7 +144,7 @@ describe("saying how old a mirrored ledger is", () => {
 
 	it("says it of a hosted change this checkout doesn't hold", async () => {
 		await councilIn(mirror("kestrel"), OTHER, "origin/main..topic");
-		const hosted: ChangeRef = {
+		const hosted = {
 			provider: "github",
 			repo: { key: REPO },
 			id: "7",

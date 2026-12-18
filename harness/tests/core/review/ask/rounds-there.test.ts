@@ -20,10 +20,8 @@ import {
 	ledgersOf,
 	wordFor,
 } from "../../../../lib/core/review/ask/rounds-there.ts";
-import {
-	type ChangeRef,
-	createRunStore,
-} from "../../../../lib/core/review/index.ts";
+import type { ChangeRef } from "../../../../lib/core/review/index.ts";
+import { councilHeld, rangeOf } from "../../../support/council-held.ts";
 
 const PAGE = "https://github.com/example/tools/pull/7";
 const HEAD = "a".repeat(40);
@@ -38,25 +36,10 @@ function hosted(repo: string, id: string): ChangeRef {
 	};
 }
 
-function range(ends: string): ChangeRef {
-	return {
-		provider: "local-range",
-		repo: { key: "github:example/tools" },
-		id: ends,
-		label: ends,
-	};
-}
+const range = (ends: string) => rangeOf("github:example/tools", ends);
 
-async function councilOn(runs: string, change: ChangeRef, witness = HEAD) {
-	await createRunStore(runs).record(change, {
-		id: `council-${change.id}`,
-		round: "council",
-		startedAt: new Date().toISOString(),
-		participants: [{ id: "hawk", role: "reviewer" }],
-		outcomes: [{ participantId: "hawk", findingIds: [] }],
-		witness,
-	});
-}
+const councilOn = (runs: string, change: ChangeRef, witness = HEAD) =>
+	councilHeld(runs, change, witness);
 
 describe("the word that asks a machine of a change", () => {
 	it("is the page, with the head commit under it where known", () => {

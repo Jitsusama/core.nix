@@ -10,7 +10,6 @@
  * back beside the mirrors.
  */
 
-import { execFile } from "node:child_process";
 import {
 	existsSync,
 	readdirSync,
@@ -30,26 +29,12 @@ import {
 	witnessCouncilsWith,
 } from "../../../../extensions/review-integration/reviewed-first.ts";
 import type { RoundsRoad } from "../../../../extensions/review-integration/rounds-asked.ts";
-import type { Exec } from "../../../../lib/core/exec/index.ts";
-import {
-	type ChangeRef,
-	createRunStore,
-} from "../../../../lib/core/review/index.ts";
+import type { ChangeRef } from "../../../../lib/core/review/index.ts";
+import { councilHeld, exec, rangeOf } from "../../../support/council-held.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 const REPO = "github:example/tools";
 const PAGE = "https://github.com/example/tools/pull/7";
-
-const exec: Exec = async (command, args) =>
-	new Promise((done) =>
-		execFile(command, [...args], (error, stdout, stderr) =>
-			done({
-				code: error ? Number(error.code ?? 1) : 0,
-				stdout: String(stdout),
-				stderr: String(stderr),
-			}),
-		),
-	);
 
 function hostedChange(id: string): ChangeRef {
 	return {
@@ -60,27 +45,10 @@ function hostedChange(id: string): ChangeRef {
 	};
 }
 
-/** A range of the repository no host holds yet, as a council is held on one. */
-function rangeChange(range: string): ChangeRef {
-	return {
-		provider: "local-range",
-		repo: { key: REPO },
-		id: range,
-		label: range,
-	};
-}
-
 /** The text of the ledger another machine holds for `change`, a council having read `witness`. */
 async function ledgerElsewhere(change: ChangeRef, witness: string) {
 	const there = join(runDir(), "..", `there-${Date.now()}-${Math.random()}`);
-	await createRunStore(there).record(change, {
-		id: `council-${change.id}`,
-		round: "council",
-		startedAt: new Date().toISOString(),
-		participants: [{ id: "hawk", role: "reviewer" }],
-		outcomes: [{ participantId: "hawk", findingIds: [] }],
-		witness,
-	});
+	await councilHeld(there, change, witness);
 	const [file = ""] = readdirSync(there);
 	const text = readFileSync(join(there, file), "utf8");
 	rmSync(there, { recursive: true, force: true });
@@ -160,7 +128,7 @@ describe("asking the machines named for a change's rounds", () => {
 	});
 
 	it("asks by the head commit too, and lays a range's ledger that read it", async () => {
-		const range = await ledgerElsewhere(rangeChange(`main..${head}`), head);
+		const range = await ledgerElsewhere(rangeOf(REPO, `main..${head}`), head);
 		askRoundsBy(
 			road(["kestrel"], { kestrel: { code: 0, stdout: `[${range.text}]` } }),
 		);
@@ -188,14 +156,7 @@ describe("asking the machines named for a change's rounds", () => {
 	});
 
 	it("asks no machine where this machine's ledger holds the council", async () => {
-		await createRunStore(runDir()).record(change, {
-			id: "council-here",
-			round: "council",
-			startedAt: new Date().toISOString(),
-			participants: [{ id: "hawk", role: "reviewer" }],
-			outcomes: [{ participantId: "hawk", findingIds: [] }],
-			witness: head,
-		});
+		await councilHeld(runDir(), change, head);
 		askRoundsBy(road(["kestrel"], {}));
 
 		expect(await councilFirst(exec, topic(), "marked ready")).toBeUndefined();
