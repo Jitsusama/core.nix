@@ -58,6 +58,13 @@ pub struct LayAheadAsked {
     /// Whether the landing is dropped, and no pass laid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub drop: bool,
+    /// Whether the ask is the bind of a pass: the machine asked only
+    /// comes to hold the hypha on the word of the one that asks, so
+    /// the session's ahead file crosses to it, and no pass is laid.
+    /// No process asks it at a socket: the node that binds a pass
+    /// does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bind: bool,
     /// The machine that asks, as the end of its link with this one
     /// says; absent where a client asks, which is refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -122,6 +129,11 @@ pub struct LaidAhead {
     /// Whether the landing was dropped.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dropped: bool,
+    /// Whether the machine asked holds the hypha for a pass, so one
+    /// is bound to it, as an ask that says `bind` asks: no pass was
+    /// laid by it.
+    #[serde(default, skip_serializing_if = "BoundAhead::is_no")]
+    pub bound: BoundAhead,
     /// How many files the pass laid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub files: Option<u64>,
@@ -141,6 +153,41 @@ pub struct LaidAhead {
         skip_serializing_if = "Option::is_none"
     )]
     pub trees: Option<Value>,
+}
+
+/// Whether the machine asked holds the hypha for a pass, as the
+/// `bound` of its answer says it: `true` on the wire where it does,
+/// and left out where it doesn't. It is an answer of its own kind,
+/// to an ask that lays nothing, so it is told apart from the keys
+/// that say how a laying went.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum BoundAhead {
+    /// It holds nothing for a pass, or wasn't asked to.
+    #[default]
+    No,
+    /// It holds the hypha for a pass of its asker's.
+    Yes,
+}
+
+impl BoundAhead {
+    /// Whether this is [`BoundAhead::No`], which the wire leaves out.
+    #[must_use]
+    pub fn is_no(&self) -> bool {
+        *self == Self::No
+    }
+}
+
+impl From<bool> for BoundAhead {
+    fn from(said: bool) -> Self {
+        if said { Self::Yes } else { Self::No }
+    }
+}
+
+impl From<BoundAhead> for bool {
+    fn from(bound: BoundAhead) -> Self {
+        bound == BoundAhead::Yes
+    }
 }
 
 impl LaidAhead {

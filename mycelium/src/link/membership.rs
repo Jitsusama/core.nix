@@ -442,6 +442,11 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub settles_landed: bool,
+    /// Whether it reads such an ask that says `bind` as one to hold
+    /// a hypha for a pass, and lays none; an end from before the
+    /// word would lay, so none is asked of it.
+    #[serde(default)]
+    pub binds_ahead: bool,
 }
 
 /// Which machines a node links with.
@@ -581,6 +586,7 @@ impl Membership for Realm {
             joins_back: true,
             lays_ahead: true,
             settles_landed: true,
+            binds_ahead: true,
         }
     }
 

@@ -125,3 +125,25 @@ async fn an_ask_to_lay_ahead_that_names_past_its_bounds_is_refused_at_the_end() 
     let (_, node_asked) = laying_asked_of_skiff(Carrier::Maker, &asked, &[1, 2]).await;
     assert_eq!(node_asked.len(), 2, "one that names no more is handed on");
 }
+
+// A pass's parts are taken only where the landing holds the
+// session's ahead file, which crosses once the landing holds the
+// hypha. The machine the session runs on asks that as it asks a
+// lay, saying `bind`, and the end hands its node the word: dropped
+// here, the node would run its harness to lay a pass nobody sent.
+#[tokio::test]
+async fn an_ask_to_hold_a_hypha_for_a_pass_is_handed_to_its_node_as_a_hold() {
+    let holds = json!({"LayAhead": {
+        "ask": 1, "quest": HARBOUR, "session": "s-harbour", "fence": "strict", "bind": true,
+    }});
+    let (_, node_asked) =
+        laying_asked_of_skiff(Carrier::Sibling, &format!("{holds}\n"), &[1]).await;
+    assert_eq!(
+        node_asked,
+        [json!({"LayAheadAsked": {
+            "quest": HARBOUR, "session": "s-harbour", "fence": "strict", "bind": true,
+            "from": "tern",
+        }})],
+        "its node is asked to hold the hypha, for the machine its link proved"
+    );
+}

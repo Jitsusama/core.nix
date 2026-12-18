@@ -87,6 +87,9 @@
 //! - [`ssh`]: what another machine's link key may run on this one
 //! - [`bulk`]: a byte stream of its own between two machines, by which
 //!   the parts of a carried session's scratch cross at any size
+//! - [`ahead`]: a session's scratch sent ahead of its carry, a pass at
+//!   a time, and the hands that take one pass to the machine it will
+//!   land on
 //! - [`stop`]: hearing it is asked to stop, and letting its lends end
 //!   first
 //! - [`update`]: its configuration's updater, asked to update it to main
@@ -107,6 +110,7 @@ macro_rules! said {
 }
 
 pub mod acts;
+pub mod ahead;
 pub mod awake;
 pub mod balance;
 pub mod builders;

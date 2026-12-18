@@ -97,6 +97,10 @@ impl Carries {
         if matches!(carried.0, Carried::LayAhead(_)) && !self.0.contains(&Newer::LaysAhead) {
             return Err(crate::link::asks::lay_ahead::link_from_before(machine));
         }
+        let holds = matches!(&carried.0, Carried::LayAhead(asked) if asked.bind);
+        if holds && !self.0.contains(&Newer::BindsAhead) {
+            return Err(crate::link::asks::lay_ahead::link_held_from_before(machine));
+        }
         // A link from before the ask is handed none, so the machine
         // it reaches is asked nothing and takes nothing.
         if matches!(carried.0, Carried::SettleLanded(_)) && !self.0.contains(&Newer::SettlesLanded)
@@ -200,7 +204,7 @@ mod tests {
 
     /// The word a link says each kind under, in the order it writes
     /// them after its machine.
-    const WORDS: [(&str, Newer); 30] = [
+    const WORDS: [(&str, Newer); 31] = [
         ("reopens", Newer::Reopening),
         ("hyphae", Newer::Hypha),
         ("senses", Newer::Senses),
@@ -231,6 +235,7 @@ mod tests {
         ("carries_starts", Newer::CarriesStarts),
         ("lays_ahead", Newer::LaysAhead),
         ("settles_landed", Newer::SettlesLanded),
+        ("binds_ahead", Newer::BindsAhead),
     ];
 
     /// The line of a link that reaches osprey and carries nothing, as
@@ -245,7 +250,7 @@ mod tests {
         r#""entries_as":false,"chemosense":false,"regrows":false,"#,
         r#""machine_moved":false,"sessions":false,"settles":false,"#,
         r#""joins_back":false,"carries_starts":false,"lays_ahead":false,"#,
-        r#""settles_landed":false}}"#,
+        r#""settles_landed":false,"binds_ahead":false}}"#,
     );
 
     /// The line of a link that reaches osprey, each word of [`WORDS`] in

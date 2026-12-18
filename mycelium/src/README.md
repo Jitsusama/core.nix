@@ -80,6 +80,8 @@ reader finds the file before reading any.
   again.
 - `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
+- `ahead.rs`, `ahead/`: a session's scratch sent ahead of its carry,
+  a pass at a time, to the machine it will land on.
 - `fork.rs`, `wake.rs`, `wake/`: a session forked, and a parked one
   woken.
 - `steer.rs`, `steer/`, `words.rs`: what the person says to a session.

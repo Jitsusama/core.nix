@@ -3841,9 +3841,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             though_unshown,
             order,
         } => {
-            if order.withdrawn {
-                let taken = program_carries::Order::take_back(&socket, (&quest, &to));
-                return taken.map(|()| ExitCode::SUCCESS);
+            if let Some(ended) = order.asked_apart(&socket, (&quest, &to)) {
+                return ended;
             }
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
@@ -12298,7 +12297,8 @@ mod tests {
     // The cases of how long a share is told to wait.
     mod share_told;
 
-    // The cases of the flag a send is said for a program by.
+    // The cases of the flags a pass ahead and a program's send are said by.
+    mod carry_flags;
     mod send_flags;
 
     // The case of a session's own hold asked of a silent node.

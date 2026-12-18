@@ -17,6 +17,7 @@ use crate::share::exchange::AskedGiven;
 mod ahead_let_go;
 mod ahead_unfollowed;
 mod ahead_weighed;
+mod bind_asked;
 mod carried_unwhole;
 mod emptier_alone;
 mod ended_hurried;

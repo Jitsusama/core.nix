@@ -125,8 +125,8 @@ pub(super) struct Way {
 }
 
 /// One run of a node: when it began, the ways in it keeps, the
-/// sends it has in hand over them, and the orders of a carry it
-/// told that stand.
+/// sends it has in hand over them, the orders of a carry it told
+/// that stand, and the passes ahead it took to where they stand.
 #[derive(Clone)]
 pub(super) struct Run {
     /// When it began, in milliseconds since the epoch.
@@ -140,6 +140,10 @@ pub(super) struct Run {
     /// ([`super::carried::order_stands`]): kept in its memory alone,
     /// so a node started again waits none out.
     pub(super) orders: Arc<super::carried::order_stands::Orders>,
+    /// The pass ahead that stands whole where each session will
+    /// land ([`super::carried::stands_ahead`]): kept in its memory
+    /// alone, so a node started again lays none on an order.
+    pub(super) ahead: Arc<super::carried::stands_ahead::StandsAhead>,
 }
 
 impl Run {
@@ -150,6 +154,7 @@ impl Run {
             ways: Arc::default(),
             sends: Arc::default(),
             orders: Arc::default(),
+            ahead: Arc::default(),
         }
     }
 }

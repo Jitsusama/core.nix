@@ -17205,7 +17205,7 @@ impl<S: Store> Shared<S> {
         self.shares_what_it_carries(&extra, (&address, to))?;
         self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
-        carried::judged::ordered_as_judged(&mut body, by, declared, self.carries_bulk_to(to));
+        carried::judged::ordered_as_judged(&mut body, by, declared, self.order_lays(session, to));
         let steer = carried::order_stands::as_told(&address, body, &extra)?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
@@ -22682,7 +22682,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
-        Ok(of @ (Request::Settle(_) | Request::LayAhead(_))) => shared.left_asked(of).await.into(),
+        Ok(of) if carried::lays_ahead::is_one(&of) => shared.left_asked(of).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha(of)) => shared
