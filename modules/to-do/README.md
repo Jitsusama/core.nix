@@ -136,12 +136,19 @@ a session that goes by its id alone doesn't give) or no name, that half
 of `of` is empty, and of its `acts` the record bears the put-off alone:
 a done on it could be told to nobody.
 
-`back` is on the record of a to-do his put-off stands on, the folder's
-or a far one, and on no other: `ask` is the ask that takes that put-off
-back, whole, a far one's with `of` and `said` as its acts' asks have
-them ([Acts](#acts)). A surface sends it as it was given, and reads
-from its being there that the to-do is his to bring back. It needs none
-of the launcher's words, so it is there with or without `acts`.
+`state` is `cleared` on the record of a to-do his clear stands on and
+nothing found done: it is in none of his lists, is never `ready`, and
+is no done. `waiting:summary` counts such to-dos as `cleared` while
+there is one, apart from `now`, `later` and `done`.
+
+`back` is on the record of a to-do his put-off or his clear stands on,
+the folder's or a far one, and on no other: `ask` is the ask that takes
+that word back, whole, a far one's with `of` and `said` as its acts'
+asks have them ([Acts](#acts)). A surface sends it as it was given, and
+reads from its being there that the to-do is his to bring back. `clear`
+is on the record of every to-do that is neither done nor cleared: `ask`
+is the ask that clears it, given the same way. Neither needs the
+launcher's words, so each is there with or without `acts`.
 
 `owed` is on the record of such a to-do while a done of his has not
 reached the session that says it for a minute ([Retries](#retries)):
@@ -199,6 +206,7 @@ the word:
   to-do's `raisedAt` or null. An entry is read only while its `at` is
   the one `done` holds for the key.
 - `notNow` is his put-off: `said`, `done`, `at` and `raised`, the same.
+- `cleared` is his clear: `said`, `done`, `at` and `raised`, the same.
 
 A to-do raised anew since his word waits on him again, and its record's
 `joel` says `anew`. One that asks otherwise under the same raising
@@ -209,43 +217,136 @@ done with no `doneOn` of its moment, as one kept before this, holds
 whatever the to-do asks until it is raised after that done, and a
 put-off with no `raised` holds through any raising.
 
-`{"ask": "act", "act": "notNowBack", "item": "<quest>:<id>"}` takes
-his put-off on that to-do back, and is answered `{"done": true}` once
-it is dropped, or an error ([`src/acts/back.rs`][back]). Only his own
-act does it, on one to-do at a time.
+### His Clear
 
-- With no `of`, the folder's leaves `notNow` in `mission/settled.json`,
-  whatever it was given on, and nothing else in the file moves.
-- With `of` and `said`, one a session on another machine says leaves
-  the daemon's memory, and no session is told.
+`{"ask": "act", "act": "clear", "item": "<quest>:<id>"}` keeps his
+clear on a to-do: he will not do it, and it is told done to nobody
+([`src/acts/clear.rs`][clear]). It is asked, answered and refused as a
+`done` or a `notNow` is, and is a word of its own beside them, written
+before it is answered:
+
+- With no `of`, in `cleared` in `mission/settled.json`.
+- With `of` and `said`, in `cleared.json` beside the file `--far`
+  names, a file of the daemon's own, by the to-do's key and who says
+  it, with what it asked and the count of the saying he saw, so it
+  stands through the daemon starting again. Where no `--far` is given
+  the act is `refused`, in words that say so and that a put-off needs
+  no file, and nothing is kept: a clear held in memory alone would
+  bring every cleared row back at a start. At most 256 are kept; past
+  that the one kept longest is let go, its to-do waits on him again,
+  and the journal is told.
+
+A clear drops no other word of his. The to-do's `state` is `cleared`
+while the clear stands and nothing found the to-do done; a done of his
+that stands is his word over it; and of a clear and a put-off the one
+he gave later is his word.
+
+A clear holds to what the to-do asks of him and to no raising: the same
+asked anew, by the folder's `raisedAt` or a far one's count, stays
+cleared. One that asks otherwise waits on him again, and `joel` says
+`"said": "cleared"`, `"current": false` and what `changed`. A clear on
+a far to-do is told for as long as the session it was given for says a
+to-do under that key.
+
+The journal is told one line of each: `todo: he cleared
+"<quest>:<id>", not done`, or `todo: his clear on "<quest>:<id>" was
+not kept:` and why in a few words.
+
+#### Its Owner Told
+
+A clear settles nothing, so the session that raised the to-do is told,
+or it would rest on a row he will never answer
+([`src/acts/owner.rs`][owner], [`src/tells.rs`][tells]). Where the
+daemon follows a node, the node is asked to steer that session by the
+address it goes by, the folder's to-dos' too, with his answer to the
+to-do as his done goes, here of another value:
+
+```json
+{"act": "answer", "want": "to-do:<quest>:<id>", "from": "joel",
+ "value": "cleared", "raised": 2, "at": "2026-12-14T03:31:00.000Z"}
+```
+
+`raised` is left out where the session gives no count. A harness takes
+it as cleared and not done: nothing is settled and nothing granted.
+
+- It is owed from the telling after the act, once for each saying. The
+  same said anew stays cleared, its owner is told `cleared` again, and
+  the journal one line: `todo: "<quest>:<id>" was said anew, the same,
+  and stays cleared`.
+- It is never let go untold. One the node didn't hand over is sent
+  again as a done is, sooner when the node says its session again, and
+  each 300 s at the slowest. At the sixth send not handed over the
+  journal is told `todo: his clear on "<quest>:<id>" is not yet told
+  its owner`, once, and it stays owed. It never comes back to him for
+  being untold.
+- Where its session has ended it is owed the session that has the
+  to-do's hypha loaded, and while none has it is sent nowhere and stays
+  owed.
+- What is owed and what was told is kept in `owners` in `cleared.json`,
+  so one not yet told is owed again after a start and one told is not
+  told twice. With no `--far` it is held in memory alone.
+- A clear he takes back, or whose to-do asks something else and so
+  waits on him again, has its owner told `"value": "uncleared"` where
+  that owner was told of the clear, and nothing where it wasn't. That
+  word is his too, so it is owed as the clear is: kept in `owners`
+  until it is handed over, sent on past the sixth send, which the
+  journal is told once (`todo: his taking back of his clear on
+  "<quest>:<id>" is not yet told its owner`), and never let go. A
+  to-do he clears again meanwhile owes its owner the clear alone.
+- A to-do whose session gives no address and name has nobody to tell,
+  and a daemon that follows no node tells nobody and counts none.
+
+Once an hour the journal is told `todo: clears owed their owner: N`
+and `todo: clears taken back owed their owner: N`.
+
+### A Word Taken Back
+
+`{"ask": "act", "act": "notNowBack", "item": "<quest>:<id>"}` takes
+his put-off on that to-do back, and `"act": "clearBack"` his clear.
+Each is answered `{"done": true}` once the word is dropped, or an error
+([`src/acts/back.rs`][back]). Only his own act does it, on one to-do at
+a time.
+
+- With no `of`, the folder's leaves `notNow`, or `cleared`, in
+  `mission/settled.json`, whatever it was given on, and nothing else in
+  the file moves.
+- With `of` and `said`, a put-off on one a session on another machine
+  says leaves the daemon's memory, and a clear leaves `cleared.json`.
+  No session is told of a put-off taken back.
 
 The to-do is then told by what else he said of it, by the rules above:
-with no other word of his it waits as one he never answered, and a done
-of the folder's that stood under the put-off is his word again, so one
-whose ask changed since that done waits again saying what changed. A
-done on a far to-do does not stand under a put-off given after it.
+with no other word of his it waits as one he never answered; a done of
+the folder's that stood under the put-off is his word again, so one
+whose ask changed since that done waits again saying what changed; and
+a put-off that stood under the clear is his word again, so the to-do is
+back where it stood. A done on a far to-do does not stand under a
+put-off given after it.
 
 It is refused, with nothing changed, by the first of these that holds:
 
-1. `not-told`, of an act with `of`: his put-off on that one's to-do is
+1. `not-told`, of an act with `of`: his word on that one's to-do is
    kept, and no to-do is told under the key by now, as while its
-   machine is out of reach and nothing kept the to-do here. The put-off
+   machine is out of reach and nothing kept the to-do here. His word
    stays, and is taken back once the to-do is told again.
 2. `unknown-item`, `bad-ask` and `changed`, as for the acts below.
-3. `refused`, of an act with no `of`: the daemon was given no file to
+3. `refused`: of an act with no `of`, the daemon was given no file to
    keep his word in, or `settled.json` holds no object or couldn't be
-   read or written.
-4. `no-not-now`: no put-off of his is kept on the to-do.
+   read or written; of a `clearBack` with `of`, `cleared.json` couldn't
+   be written.
+4. `no-not-now`, or `no-clear`: no such word of his is kept on the
+   to-do.
 
 The journal is told one line of each: `todo: he took back his not-now
 on "<quest>:<id>"`, or `todo: his not-now on "<quest>:<id>" was not
-taken back:` and why in a few words. What it does not do: it drops the
-put-off the daemon keeps and no other, so a surface that keeps his
-put-off on a far to-do in a file of its own, as the launcher does,
-drops that itself or gives the put-off anew.
+taken back:` and why in a few words, and the same of `his clear`. What
+it does not do: it drops the word the daemon keeps and no other, so a
+surface that keeps his put-off on a far to-do in a file of its own, as
+the launcher does, drops that itself or gives the put-off anew.
 
-A `done` or `notNow` that can't be kept keeps nothing and is refused, by
-the first of these that holds:
+### Refusals
+
+A `done`, `notNow` or `clear` that can't be kept keeps nothing and is
+refused, by the first of these that holds:
 
 1. `unknown-item`: the daemon tells no to-do under the key by now.
 2. `bad-ask`, of an act that names `of` or `said`: either is missing,
@@ -258,10 +359,13 @@ the first of these that holds:
    as it reads now, where that row still offers it.
 4. `refused`, of an act with no `of`: the daemon was given no file to
    keep his word in.
-5. `bad-act`: the act is none of `done`, `notNow` and `notNowBack`, or
-   is a `done` on a to-do whose `of` has an empty half.
-6. `refused`, of an act with no `of`: `settled.json` holds no object, or
-   couldn't be read or written, the latter two in the system's words.
+5. `bad-act`: the act is none of `done`, `notNow`, `clear`,
+   `notNowBack` and `clearBack`, or is a `done` on a to-do whose `of`
+   has an empty half.
+6. `refused`: of an act with no `of`, `settled.json` holds no object, or
+   couldn't be read or written, the latter two in the system's words;
+   of a `clear` with `of`, no `--far` was given or `cleared.json`
+   couldn't be written.
 
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.
@@ -475,6 +579,9 @@ What it does not do:
 [acts]: src/acts.rs
 [settle]: src/settle.rs
 [back]: src/acts/back.rs
+[clear]: src/acts/clear.rs
+[owner]: src/acts/owner.rs
+[tells]: src/tells.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs

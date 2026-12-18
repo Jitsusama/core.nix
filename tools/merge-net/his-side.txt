@@ -41,8 +41,10 @@ modules/agents/src/inputs.rs ?
 modules/agents/src/read.rs ?
 modules/agents/src/peered.rs ?
 
-# The to-do daemon: a far to-do's row, and the done handed to its session.
+# The to-do daemon: a far to-do's row, and the done handed to its session,
+# as is his clear on one.
 modules/to-do/src/sends.rs
+modules/to-do/src/tells.rs
 modules/to-do/src/owed.rs
 modules/to-do/src/far.rs
 modules/to-do/src/far/
