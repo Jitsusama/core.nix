@@ -177,3 +177,15 @@ pub(in crate::link) fn refused_alike(
     let said = crate::lines::said().into_iter().skip(before);
     said.filter(|line| line.contains(why)).collect()
 }
+
+/// A presence of `session` as `machine` said it, living and in
+/// reach, or this machine's own where it names none.
+pub(in crate::link) fn presence(session: &str, machine: Option<&str>) -> store::Presence {
+    store::Presence {
+        session: session.to_owned(),
+        body: Arc::new(json!({ "session": session })),
+        elsewhere: machine.map(str::to_owned),
+        lives: true,
+        unreachable_since: None,
+    }
+}
