@@ -2107,52 +2107,6 @@ pub(super) async fn stops(
     Ok(Response::Stops(Answered { machine, ended }))
 }
 
-/// Hands the ask of the machine `from`, proved by its link, that
-/// this machine's agents' starts be stopped, resumed or listed, as
-/// `act` says, to this machine's node at `node`, which judges for
-/// itself who hands it, and answers how that ended. A node that
-/// couldn't be reached did nothing, which is said as unreached. One
-/// that was asked and went before it answered may have done it, so
-/// that is said as unknown and never as starts left as they were.
-pub(super) async fn starts_of(
-    node: PathBuf,
-    here: String,
-    from: String,
-    act: crate::wire::StartsAct,
-) -> Reply {
-    use crate::starts_of::{Answered, Asked, Ended};
-    let machine = here.clone();
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
-        let starts = Request::StartsOf(Asked {
-            machine: here,
-            act,
-            from: Some(from),
-        });
-        client.ask(&starts).map_err(|error| (true, error))
-    })
-    .await;
-    let ended = match asked {
-        Ok(Ok(reply)) => return reply,
-        Ok(Err((false, error))) => Ended::Unreached {
-            why: format!("its node couldn't be asked, so its starts are as they were: {error}"),
-        },
-        Ok(Err((true, error))) => Ended::Unknown {
-            why: format!(
-                "its node was asked and went before it answered, so its starts may be \
-                 stopped or allowed or as they were: {error}"
-            ),
-        },
-        Err(error) => Ended::Unknown {
-            why: format!(
-                "the ask of its node stopped, so its starts may be stopped or allowed or as \
-                 they were: {error}"
-            ),
-        },
-    };
-    Ok(Response::StartsOf(Answered { machine, ended }))
-}
-
 /// Hands a take the other end, `from`, asks of `here` to this machine's
 /// node at `node`, which fetches and checks the build, and answers how
 /// the take ended, telling the node which machine asked, for its log. A

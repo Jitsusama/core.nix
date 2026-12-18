@@ -16,11 +16,14 @@
 //! ([`End::starts_named`]). That end hands it to its node only for a
 //! worker this machine dialled, as it hands on a worker's run.
 
+use std::path::PathBuf;
+
 use super::membership::Pinned;
-use super::{End, Frame, Refused, starts};
+use super::{End, Frame, Refused};
+use crate::client::Client;
 use crate::starts_of::{Answered, Ended, Of, word};
 use crate::store::Store;
-use crate::wire::{Response, StartsAct};
+use crate::wire::{Reply, Request, Response, StartsAct};
 
 impl<S: Store> End<S> {
     /// Takes `frame`, what only the machine that made this one asks
@@ -96,7 +99,7 @@ impl<S: Store> End<S> {
         let answering = self.answering.clone();
         let from = other.clone();
         tokio::spawn(async move {
-            let reply = starts::starts_of(node, named, from, act).await;
+            let reply = starts_of(node, named, from, act).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -185,7 +188,7 @@ impl<S: Store> End<S> {
         let answering = self.answering.clone();
         let (here, from) = (here.clone(), other.clone());
         tokio::spawn(async move {
-            let reply = starts::starts_of(node, here, from, act).await;
+            let reply = starts_of(node, here, from, act).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -202,4 +205,50 @@ pub(super) fn framed(ask: u64, of: Of) -> Frame {
 /// it.
 fn asks(act: StartsAct) -> String {
     format!("{} agents' starts", word(act))
+}
+
+/// Hands the ask of the machine `from`, proved by its link, that
+/// this machine's agents' starts be stopped, resumed or listed, as
+/// `act` says, to this machine's node at `node`, which judges for
+/// itself who hands it, and answers how that ended. A node that
+/// couldn't be reached did nothing, which is said as unreached. One
+/// that was asked and went before it answered may have done it, so
+/// that is said as unknown and never as starts left as they were.
+async fn starts_of(
+    node: PathBuf,
+    here: String,
+    from: String,
+    act: StartsAct,
+) -> Reply {
+    use crate::starts_of::Asked;
+    let machine = here.clone();
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let starts = Request::StartsOf(Asked {
+            machine: here,
+            act,
+            from: Some(from),
+        });
+        client.ask(&starts).map_err(|error| (true, error))
+    })
+    .await;
+    let ended = match asked {
+        Ok(Ok(reply)) => return reply,
+        Ok(Err((false, error))) => Ended::Unreached {
+            why: format!("its node couldn't be asked, so its starts are as they were: {error}"),
+        },
+        Ok(Err((true, error))) => Ended::Unknown {
+            why: format!(
+                "its node was asked and went before it answered, so its starts may be \
+                 stopped or allowed or as they were: {error}"
+            ),
+        },
+        Err(error) => Ended::Unknown {
+            why: format!(
+                "the ask of its node stopped, so its starts may be stopped or allowed or as \
+                 they were: {error}"
+            ),
+        },
+    };
+    Ok(Response::StartsOf(Answered { machine, ended }))
 }
