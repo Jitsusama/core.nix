@@ -219,6 +219,16 @@ recorded with why and when (`scratchTried`), the session is told
 what it still lacks, and no pi asks for it again: a hand does, with
 the same command, once what kept it is mended.
 
+The pi that tells it takes back, first, the steer the arrival gave
+of a scratch still on its way
+(`lib/internal/carry/scratch-steer-back.ts`). That steer waits in the
+session's inbox until its pi next takes it, which is after the first
+run began: a session whose part landed a tenth of a second after it
+arrived read that its scratch was laid and, as that run ended, that
+it wasn't and files may be missing (18 December). The telling says
+all that steer said that still stands. A steer the inbox's reader
+has claimed already is read as before.
+
 What it gives: the session's notes and labs minutes after a slow
 share, and a record that stops saying its scratch wasn't laid. What
 it costs: one look for a record in each hypha's scratch as a pi's
@@ -643,7 +653,14 @@ another hypha that knows the session's name can write one for it.
   it holds more; a line past 64 MiB is one never read, so its log
   counts as one that couldn't be. No time is asked, of a log or of
   a message: when the session left is a done file's word, which a
-  fenced command in the hypha's scratch can write and date. A log left once is left by each arrival after,
+  fenced command in the hypha's scratch can write and date. A log
+  that came rolled, down to what the model still reads, begins with
+  none of an older one, so it is asked instead whether it holds the
+  older log's last message, or an entry after it, by the entry's id,
+  or names it as the last its parent holds: such an older log holds
+  no message the session's whole log lacks and is renamed as one
+  that holds no more. One whose last message lies before all the
+  rolled log kept is not told apart and is left and said. A log left once is left by each arrival after,
   until it is renamed by hand or a copy comes that holds its
   messages.
 - A session that comes back to the folder it ran in is placed under
@@ -653,7 +670,11 @@ another hypha that knows the session's name can write one for it.
   second name, of the kind an older log is renamed to, and the last
   line names it under `before`; it is said on stderr and in the
   session's steer too, with that what it took here is in no other
-  copy. It keeps its own name until the log that came takes it in
+  copy. Where the log that came is rolled and holds that log's last
+  message, it is given an `.aside-<time>` name instead and said to
+  nobody: its messages are all in the session's whole log, which
+  follows the rolled one and may not have landed, so the copy here
+  stays, a whole copy nothing removes. It keeps its own name until the log that came takes it in
   one step, so a start in that folder meanwhile opens a log and an
   arrival killed between the two loses none; only on a disk that
   names no file twice is it renamed, and the folder then holds no

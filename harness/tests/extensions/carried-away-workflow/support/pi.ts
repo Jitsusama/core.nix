@@ -157,6 +157,7 @@ export function loaded({
 	lookMs,
 	lays = async () => undefined,
 	sessions,
+	steers = folder("steers"),
 	send = (message: unknown, how: unknown) => {
 		sent.push({ message, how });
 	},
@@ -170,6 +171,8 @@ export function loaded({
 	lays?: (session: string) => Promise<void>;
 	/** pi's session store, where a log's parent is laid; the machine's unless said. */
 	sessions?: string;
+	/** Where sessions' steer inboxes lie; a folder holding none unless said. */
+	steers?: string;
 	/** What the pi does with a message sent to its session. */
 	send?: (message: unknown, how: unknown) => void;
 	/** The node's rows, or what answers them as it is asked. */
@@ -190,6 +193,7 @@ export function loaded({
 		workspaces,
 		records,
 		lays,
+		steers,
 		...(lookMs === undefined ? {} : { lookMs }),
 		...(sessions === undefined ? {} : { sessions }),
 		here: HERE,

@@ -104,7 +104,6 @@ import {
 	arrivalRecordOf,
 	recordArrival,
 	recordRead,
-	scratchSaid,
 } from "./arrival-record.ts";
 import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY, LAYS_AWAITS } from "./help.ts";
@@ -129,7 +128,7 @@ import {
 import { scratchArchiveOf } from "./scratch-packed.ts";
 import { type Part, partsFolderOf, partsNamedIn } from "./scratch-parts.ts";
 import { keptSaid, standsLaid, takesLaid } from "./scratch-taken.ts";
-import { scratchLacks, scratchLacksSaid } from "./scratch-told.ts";
+import { lacksSaid, scratchSaidWhole } from "./scratch-told.ts";
 import { unreadHere } from "./scratch-unzipped.ts";
 
 /** What a note of a scratch's archive read late is typed as in a session's log. */
@@ -591,13 +590,12 @@ export function laidLateSaid(
 	record: Readonly<Record<string, unknown>>,
 ): { readonly said: string; readonly at: string } | undefined {
 	const late = lateOf(record);
-	const laid = scratchSaid(record.scratch);
+	const laid = scratchSaidWhole(record.scratch);
 	if (late === undefined || laid === undefined) return undefined;
 	const { what, was, wasnt, unlaid } = lateNamed(record.scratchParts);
 	const opening = `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${session}.json), says ${what} of that scratch ${wasnt} laid as the session started here`;
-	const lacks = scratchLacks(laid)
-		? [scratchLacksSaid(session, laid, from, arrivalRecordOf(scratch, session))]
-		: [];
+	const lies = arrivalRecordOf(scratch, session);
+	const lacks = lacksSaid(session, laid, from, lies);
 	const parts = late.laid
 		? [
 				`${opening} and ${was} laid at ${late.at}: ${counted(laid.files, "file")}, ${counted(laid.bytes, "byte")}, those that stood there the same among them. A file removed or moved in that scratch since the session arrived is back as it left, and one that is newer there stays. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,

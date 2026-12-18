@@ -471,6 +471,42 @@ describe("what a session is told of an archive read late", () => {
 		});
 	});
 
+	// The steer its arrival gave is taken back as this is told
+	// (scratch-steer-back.ts), and it said what the packing left too.
+	it("says what its packing left on the machine it came from, where its record says much stayed there", async () => {
+		const one = await cameOn();
+		one.lands();
+		one.lays();
+		const record = recorded(one.scratch);
+		const packed = {
+			stayed: [
+				{
+					path: "runs/big.bin",
+					why: "larger than a carry takes",
+					needed: true,
+					bytes: 3 * 2 ** 20,
+				},
+			],
+			stayedNeededBytes: 3 * 2 ** 20,
+		};
+
+		const said = laidLateSaid(SESSION, "kestrel", one.scratch, {
+			...record,
+			scratch: { ...(record.scratch as object), packed },
+		});
+
+		expect(said?.said).toContain(
+			`and was laid at ${iso(LANDED)}: 1 file, 4 bytes, `,
+		);
+		expect(said?.said).toContain(
+			'kestrel still holds what this session\'s carry left of its hypha\'s scratch where it packed it. By its done file, which nothing checked, that is needed paths of 3145728 bytes weighed, the heaviest: "runs/big.bin" (3145728 bytes), because "larger than a carry takes".',
+		);
+		expect(
+			told(one.scratch)?.said,
+			"where its record says little stayed there",
+		).not.toContain("still holds");
+	});
+
 	it("says what the session still lacks where the archive didn't hold up, and what a hand does", async () => {
 		const one = await cameOn();
 		writeFileSync(join(one.from, ARCHIVE), "x".repeat(2560));
