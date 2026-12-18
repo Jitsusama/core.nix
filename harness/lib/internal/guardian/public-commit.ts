@@ -26,6 +26,22 @@
  * A file git calls binary, or an untracked one past a mebibyte or
  * reached by a link, is read by its path alone.
  *
+ * A commit that concludes a merge has two parents, and a line or a
+ * path is its own only where it is added against both. So where a
+ * merge is under way, `MERGE_HEAD` in the tree's git folder naming
+ * one commit, and a remote the machine says is public holds that
+ * commit among the branches git keeps of its last fetch there, what
+ * stands unchanged in the tree taken in is not read: the remote holds
+ * each such line, and the list may have gained a rule since it was
+ * written. What the join writes or changes is read as in any commit.
+ * A merge of more commits than one, of a commit no public remote is
+ * seen to hold, or one a read of these fails on, is read against HEAD
+ * alone, as a commit outside a merge is.
+ *
+ * A file left clashing, in a merge or outside one, is read as the
+ * tree holds it where the commit stages it: git says what such a file
+ * changes against its index in a form that names no line added.
+ *
  * A commit half read is not made: a read git refuses, a file the
  * disk refuses or a folder that isn't there refuses the commit,
  * naming the read that failed. Only a list the machine's config
@@ -43,7 +59,7 @@
  */
 
 import { lstat, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { NO_FSMONITOR } from "../../core/work/history.ts";
 import {
@@ -90,6 +106,9 @@ const NO_REPOSITORY = 128;
 /** The largest untracked file whose lines are read. */
 const MOST_UNTRACKED_BYTES = 1024 * 1024;
 
+/** A commit as git names one whole, by either of its hashes. */
+const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+
 /**
  * A remote as a machine's list names one: its host in lower case and
  * its path, whatever scheme, user, port or `.git` its URL is spelt
@@ -111,6 +130,34 @@ export function remoteName(url: string): string | undefined {
 	const [, host, path] = parts ?? [];
 	return host && path ? `${host.toLowerCase()}/${path}` : undefined;
 }
+
+/** One line `git remote -v` says: a remote's name, a URL of it, and whether it is pushed to or fetched from. */
+interface RemoteUrl {
+	readonly remote: string;
+	readonly url: string;
+	readonly pushes: boolean;
+}
+
+/** Each URL `said`, what `git remote -v` printed, names. A remote git fetches part of is named with its filter after. */
+function remoteUrls(said: string): RemoteUrl[] {
+	return said.split("\n").flatMap((line) => {
+		const [, remote, url, use] =
+			/^(\S+)\t(.+) \((fetch|push)\)(?: \[.*\])?$/u.exec(line) ?? [];
+		return remote && url ? [{ remote, url, pushes: use === "push" }] : [];
+	});
+}
+
+/** A sign git reads in a remote's name as a pattern over many names. */
+const PATTERN_SIGN = /[*?[\\]/u;
+
+/**
+ * Whether the branches git keeps of `remote` are asked for by its
+ * name and are its alone: the name holds no sign git reads as a
+ * pattern, and none of `all` keeps its own beneath them.
+ */
+const keepsItsOwn = (remote: string, all: readonly RemoteUrl[]): boolean =>
+	!PATTERN_SIGN.test(remote) &&
+	!all.some((other) => other.remote.startsWith(`${remote}/`));
 
 /** Whether `name` is a remote `remotes` say is public. A name's case tells no two apart. */
 function isPublic(name: string, remotes: readonly string[]): boolean {
@@ -135,7 +182,10 @@ export function addedLines(diff: string): AddedLine[] {
 	let at = 0;
 	let inHunk = false;
 	for (const line of diff.split("\n")) {
-		if (line.startsWith("diff --git ")) {
+		// Any file's opening ends the one before it, a clashing file's
+		// too, which git opens `diff --cc`: its hunks open `@@@` and are
+		// not read here, nor as the lines of the file before.
+		if (line.startsWith("diff --")) {
 			path = undefined;
 			inHunk = false;
 		} else if (!inHunk && line.startsWith("+++ ")) {
@@ -166,6 +216,67 @@ const named = (said: string): string[] => said.split("\0").filter(Boolean);
 
 /** A read git or the disk refused, in words a refusal says whole. */
 class ReadFailed extends Error {}
+
+/** What `read` says, or nothing where git refused it. */
+const ifRead = <T>(read: Promise<T>): Promise<T | undefined> =>
+	read.catch((error: unknown) => {
+		if (error instanceof ReadFailed) return undefined;
+		throw error;
+	});
+
+/**
+ * What two readings of one tree both hold: the paths each names and
+ * the lines each adds at the same place. Both read the same tree, so a
+ * line stands at one number in both.
+ */
+function inBoth(one: Taken, other: Taken): Taken {
+	const place = ({ path, line, text }: AddedLine) =>
+		`${path}\0${line}\0${text}`;
+	const paths = new Set(other.paths);
+	const added = new Set(other.added.map(place));
+	return {
+		paths: one.paths.filter((path) => paths.has(path)),
+		added: one.added.filter((line) => added.has(place(line))),
+	};
+}
+
+/**
+ * The commit a merge under way in `dir` takes in, where the commit
+ * about to be made concludes it and one of `holders`, the public
+ * remotes the tree fetches from, holds that commit among the branches
+ * git keeps of it. Nothing where no merge is under way, and nothing
+ * where that can't be told: a mark that isn't read, more commits than
+ * one, or a commit no holder is seen to hold.
+ */
+async function takenIn(
+	git: (...args: string[]) => Promise<string>,
+	dir: string,
+	holders: readonly string[],
+): Promise<string | undefined> {
+	if (holders.length === 0) return undefined;
+	const mark = await ifRead(git("rev-parse", "--git-path", "MERGE_HEAD"));
+	if (mark === undefined) return undefined;
+	// No file is no merge, and any other failure is a merge unread:
+	// both leave the commit read against HEAD alone.
+	const marked = await readFile(resolve(dir, mark.trim()), "utf8").catch(
+		() => undefined,
+	);
+	const [commit, ...others] = (marked ?? "").split("\n").filter(Boolean);
+	if (commit === undefined || others.length > 0 || !COMMIT_ID.test(commit)) {
+		return undefined;
+	}
+	// The first commit it reaches that no branch kept of a holder does.
+	const beyond = await ifRead(
+		git(
+			"rev-list",
+			"--max-count=1",
+			commit,
+			"--not",
+			...holders.map((remote) => `--remotes=${remote}`),
+		),
+	);
+	return beyond?.trim() === "" ? commit : undefined;
+}
 
 /** Whether `error` says the file was not there. */
 const gone = (error: unknown): boolean =>
@@ -222,12 +333,15 @@ async function asked(
  * What the commit takes of the tree whose top is `dir`. A read git
  * refuses, of what is staged or of what the commit stages as it is
  * made, is thrown as the read that failed: a commit half read is not
- * read.
+ * read. `holders` are the public remotes the tree fetches from, by
+ * name: where the commit concludes a merge of what one holds, what
+ * the tree taken in holds unchanged is no part of what it takes.
  */
 async function taken(
 	exec: Exec,
 	dir: string,
 	stages: readonly string[] | undefined,
+	holders: readonly string[],
 ): Promise<Taken> {
 	const git = (...args: string[]): Promise<string> =>
 		asked(exec, dir, args, [
@@ -255,10 +369,32 @@ async function taken(
 		);
 		return { paths: named(paths), added: addedLines(lines) };
 	};
-	const staged = await diff("--cached");
+	const joined = await takenIn(git, dir, holders);
+	// A reading against HEAD, less what the commit taken in holds
+	// unchanged; whole where that commit's reading fails.
+	const own = async (
+		read: (...against: string[]) => Promise<Taken>,
+		...head: string[]
+	): Promise<Taken> => {
+		const ours = await read(...head);
+		if (joined === undefined) return ours;
+		const theirs = await ifRead(read(joined));
+		return theirs === undefined ? ours : inBoth(ours, theirs);
+	};
+	const staged = await own((...against) => diff("--cached", ...against));
 	if (stages === undefined) return staged;
 	const spec = stages.length > 0 ? ["--", ...stages] : [];
 	const unstaged = await diff(...spec);
+	// A clashing file has no one entry in the index to be read against,
+	// so what the tree holds of it is read against the commits
+	// themselves, and its path counts only where that reading names it.
+	const clashing = new Set(
+		named(await git("diff", "--name-only", "-z", "--diff-filter=U", ...spec)),
+	);
+	const settled =
+		clashing.size === 0
+			? { paths: [], added: [] }
+			: await own((...against) => diff(...against, "--", ...clashing), "HEAD");
 	const untracked = named(
 		await git("ls-files", "--others", "--exclude-standard", "-z", ...spec),
 	);
@@ -266,8 +402,14 @@ async function taken(
 	const whole: AddedLine[] = [];
 	for (const path of untracked) whole.push(...(await linesOf(dir, path)));
 	return {
-		paths: [...staged.paths, ...unstaged.paths, ...untracked],
-		added: [...staged.added, ...unstaged.added, ...whole],
+		paths: [
+			...[...staged.paths, ...unstaged.paths].filter(
+				(path) => !clashing.has(path),
+			),
+			...settled.paths,
+			...untracked,
+		],
+		added: [...staged.added, ...unstaged.added, ...settled.added, ...whole],
 	};
 }
 
@@ -362,8 +504,7 @@ export async function publicCommitObjection(
 		};
 	}
 	// In no repository git ends 128 and names no remote, and the commit
-	// fails there too. A remote git fetches part of is named with its
-	// filter after.
+	// fails there too.
 	const remotes = await exec("git", [
 		"-C",
 		dir,
@@ -377,18 +518,24 @@ export async function publicCommitObjection(
 			refusal: `This machine reads a commit bound for a public remote before it is made, and can't tell whether the one in ${dir} is: \`git remote -v\` ended ${remotes.code} there. Run it there to see what stops it, mend that and commit again.`,
 		};
 	}
-	const bound = remotes.stdout
-		.split("\n")
-		.map((line) => /^\S+\t(.+) \(push\)(?: \[.*\])?$/u.exec(line)?.[1])
-		.map((url) => (url === undefined ? undefined : remoteName(url)))
-		.find((name) => name !== undefined && isPublic(name, list.remotes));
+	const urls = remoteUrls(remotes.stdout).map((told) => ({
+		...told,
+		name: remoteName(told.url),
+	}));
+	const open = urls.filter(
+		({ name }) => name !== undefined && isPublic(name, list.remotes),
+	);
+	const bound = open.find(({ pushes }) => pushes)?.name;
 	if (bound === undefined) return undefined;
+	const holders = open
+		.filter(({ pushes, remote }) => !pushes && keepsItsOwn(remote, urls))
+		.map(({ remote }) => remote);
 	// Git names a diff's paths from the tree's top, and untracked files
 	// from the folder it runs in, so all of it is asked at the top.
 	let takes: Taken;
 	try {
 		const top = await asked(exec, dir, ["rev-parse", "--show-toplevel"]);
-		takes = await taken(reads, top.trim(), commit.stages);
+		takes = await taken(reads, top.trim(), commit.stages, holders);
 	} catch (error) {
 		if (!(error instanceof ReadFailed)) throw error;
 		return {

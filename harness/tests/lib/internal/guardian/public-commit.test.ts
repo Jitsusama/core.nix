@@ -288,8 +288,9 @@ describe("a commit read against the machine's list", () => {
 				),
 			).toBeUndefined();
 			expect(existsSync(marker), "whether the monitor ran").toBe(false);
-			// What the commit takes is asked of the reader: two diffs of the
-			// index, two of the tree and the files git doesn't track.
+			// What the commit takes is asked of the reader: where a merge's
+			// mark would lie, two diffs of the index, two of the tree, the
+			// files left clashing and the files git doesn't track.
 			const asks = read.map((args) =>
 				args.includes("ls-files")
 					? "ls-files"
@@ -297,7 +298,15 @@ describe("a commit read against the machine's list", () => {
 						? "diff"
 						: "another",
 			);
-			expect(asks).toEqual(["diff", "diff", "diff", "diff", "ls-files"]);
+			expect(asks).toEqual([
+				"another",
+				"diff",
+				"diff",
+				"diff",
+				"diff",
+				"diff",
+				"ls-files",
+			]);
 		} finally {
 			rmSync(marker, { force: true });
 			rmSync(program, { force: true });
