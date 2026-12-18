@@ -5870,7 +5870,7 @@ Three seams shape a link:
   there is said once, as a stretch of its own. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
-  to lapse where the node was given `--refused-again-after`; and one
+  to lapse, after an hour or what `--refused-again-after` names; and one
   whose account ran out is dialled each hour, or sooner once named
   afresh. No take dials these three. A take within the minute of a
   take's dial has nothing dialled, and waits for the link only where
@@ -7633,13 +7633,15 @@ Three seams shape a link:
   it and asks nothing, as before the word: what a
   machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
-  `refused/` folder is removed, which the node's log names, so no
-  retry of ours shows the other machine a failed login. A node given
+  `refused/` folder is removed, which the node's log names, or has
+  stood an hour, so a retry of ours shows the other machine one
+  failed login an hour at most. It is dialled once more when the
+  record has stood that long, timed from when it was written, and
+  again after each try refused, the node saying so in its log; the
+  record stays until a try is let in. A node given
   `--refused-again-after SECS`, as a worker machine's is, since its
   links go only to worker machines whose keys are let in as each is
-  made, dials it once more when the record has stood that long, timed
-  from when it was written, and again after each try refused, saying so
-  in its log; the record stays until a try is let in.
+  made, waits that long instead.
 - **Discovery** (`link::discovery::Discovery`): which machines to link
   with, as they are found. Today, a list given to the node.
   A node told its machine's own way (`--way FILE`: one line, `NAME
