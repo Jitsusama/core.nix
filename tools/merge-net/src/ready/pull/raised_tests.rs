@@ -45,25 +45,27 @@ fn after_yes(held: &Held) -> Option<String> {
 }
 
 /// The line that sends [`ASKED`] to the reader of raises for `each`.
-fn to_reader(each: &str) -> Option<String> {
-    Some(format!(
+fn to_reader(each: &str) -> String {
+    format!(
         "89abcdef0123 raises a held count ({each}), and a raise is read by the reader of \
          what the gates let by before it merges: send that reader the head whole, {ASKED}, \
          by a question, and merge at its yes"
-    ))
+    )
 }
 
 #[test]
 fn a_yes_for_a_head_that_raises_a_held_count_sends_it_to_the_reader_of_raises() {
     assert_eq!(
         after_yes(&over_ten_and_twenty(figures_at(10, 25))),
-        to_reader("vm-test-lines from 20 to 25"),
+        Some(to_reader("vm-test-lines from 20 to 25")),
         "a yes for a head that raises one held count doesn't send it to the reader of \
          raises, or names another count or figure, or not the head whole"
     );
     assert_eq!(
         after_yes(&over_ten_and_twenty(figures_at(12, 25))),
-        to_reader("duplicated-lines from 10 to 12, vm-test-lines from 20 to 25"),
+        Some(to_reader(
+            "duplicated-lines from 10 to 12, vm-test-lines from 20 to 25"
+        )),
         "a yes for a head that raises two held counts doesn't name each of them"
     );
 }
