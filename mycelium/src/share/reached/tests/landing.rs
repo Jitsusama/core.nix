@@ -159,6 +159,32 @@ fn a_file_written_here_and_held_there_while_a_wait_told_no_time_goes_on_buys_it_
     );
 }
 
+// Whoever tells a wait how long it may take is answered by then:
+// 120 seconds typed are kept whole, as any time told is.
+#[test]
+fn a_wait_told_two_minutes_ends_at_them_though_a_file_lands_at_every_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (places, here) = kestrel_with_six(dir.path());
+    says_skiff_holds(&places, BTreeMap::new());
+    let mut watching = stepping(30, |at: Duration| {
+        let many = usize::try_from(at.as_secs() / 30).expect("a few looks");
+        lands(&places, &here, many);
+    });
+
+    let told = Duration::from_secs(120);
+    let reached = reach(&places, QUEST, ("kestrel", "skiff"), told, &mut watching).expect("waited");
+
+    assert_eq!(
+        (reached.reason, reached.holding, reached.files),
+        (Some(Reason::Behind), 4, 6),
+        "behind, holding the four that landed by then: {reached:?}"
+    );
+    assert!(
+        (reached.waited - 120.0).abs() < f64::EPSILON,
+        "at the 120 s it was told, a file landing at each look or not: {reached:?}"
+    );
+}
+
 // A share answers whoever asked it a little past its bound whatever
 // holds its wait up, so that bound has to move out as the wait's does.
 #[test]
