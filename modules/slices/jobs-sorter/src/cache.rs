@@ -86,7 +86,11 @@
 //! them until the clock has passed its date by that hour; and a line
 //! added to the list for a unit that declared its own ceiling has the
 //! sorter that starts next take that ceiling up as its own, and a stop
-//! lift it.
+//! lift it. And until a thread's first look has ended, how long it has
+//! gone unlooked is counted from its start: a first look that itself
+//! takes over [`STALE`], as first ceilings written under what several
+//! pieces hold may, each write waiting on the kernel's reclaim, ends the
+//! sorter, and the one that starts next meets what is left of the same.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
