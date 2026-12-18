@@ -79,7 +79,7 @@ fn shorts<'a>(realm: &'a Realm) -> HashMap<&'a str, &'a str> {
 impl Readied {
     /// The cells `typed` finds, each with the tier it is found at and
     /// how well, in the realm's one order of cells.
-    pub fn cells_found<'a>(&mut self, realm: &'a Realm, typed: &Typed) -> Vec<Hit<'a>> {
+    pub(super) fn cells_found<'a>(&mut self, realm: &'a Realm, typed: &Typed) -> Vec<Hit<'a>> {
         self.asks += 1;
         let shorts = shorts(realm);
         let held = &realm.inputs.sessions;
@@ -136,7 +136,7 @@ impl Readied {
     /// How well `typed` finds the closed orchestrator `one`, by its name
     /// and its title (`closed_named`), that name made ready once for as
     /// long as it reads the same.
-    pub fn closed_scored(&mut self, one: &Value, typed: &Typed) -> Option<i32> {
+    pub(super) fn closed_scored(&mut self, one: &Value, typed: &Typed) -> Option<i32> {
         let named = closed_named(one);
         let address = one["address"].as_str().unwrap_or("");
         if let Some((was, item)) = self.closed.get(address)
@@ -156,7 +156,7 @@ impl Readied {
 
     /// Lets go every closed orchestrator's name once far more are kept
     /// than the `listed` the harness now lists.
-    pub fn closed_within(&mut self, listed: usize) {
+    pub(super) fn closed_within(&mut self, listed: usize) {
         if self.closed.len() > listed * 2 + SPARE {
             self.closed.clear();
         }

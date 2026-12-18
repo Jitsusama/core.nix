@@ -10,7 +10,7 @@
 //! Long because its cases are near half of it: each feeds several sources
 //! at once to show how they meet in one record, which only this file can.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -408,24 +408,6 @@ impl Inputs {
     fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
         let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;
         Some(said.into_owned())
-    }
-
-    /// Whom spend-watch's books name each session by, by pi's id for
-    /// it, with whether its today is short of what its address spent
-    /// (`cell_spend.rs`'s `Who` and `short_today`): none where no
-    /// amount is said at all.
-    fn named_today(&self, now_ms: u128) -> HashMap<&str, (cell_spend::Who<'_>, bool)> {
-        if self.sharing || self.spend.is_none() {
-            return HashMap::new();
-        }
-        let today = clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
-        let sessions = self.sessions.records().map(|(_, one)| Session(one));
-        sessions
-            .map(|session| {
-                let short = cell_spend::short_today(self.spend.as_ref(), session, &today);
-                (session.id(), (cell_spend::Who::of(session), short))
-            })
-            .collect()
     }
 
     /// Each quest's title as the node's quest records give it, by its id.
@@ -1256,13 +1238,32 @@ impl Inputs {
     pub fn knowing<R>(&self, now_ms: u128, read: impl FnOnce(&Known) -> R) -> R {
         let joel_can = self.joel_can(now_ms);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        // Whom the books name each session by is read once a row first
-        // says what one spent, so a search that lists no row reads it
-        // for none: at 472 cells it was a ninth of such a search.
-        let named = OnceCell::new();
+        // Whom spend-watch's books name a session by, by pi's id for it,
+        // with whether its today is short of what its address spent
+        // (`cell_spend.rs`'s `Who` and `short_today`); none where no
+        // amount is said at all. Read as a row first says what that one
+        // spent and kept for the rows after it: a search lists fifty
+        // rows at the most, and read for every session before each it
+        // was a ninth of a search at 472 cells.
+        let by_id: OnceCell<HashMap<&str, Session>> = OnceCell::new();
+        let today = OnceCell::new();
+        let named = RefCell::new(HashMap::new());
         let spent = |id: &str| {
-            let (who, short) = named.get_or_init(|| self.named_today(now_ms)).get(id)?;
-            self.spent(*who, *short)
+            if self.sharing || self.spend.is_none() {
+                return None;
+            }
+            let sessions = by_id.get_or_init(|| {
+                let sessions = self.sessions.records().map(|(_, one)| Session(one));
+                sessions.map(|session| (session.id(), session)).collect()
+            });
+            let (id, session) = sessions.get_key_value(id)?;
+            let (who, short) = *named.borrow_mut().entry(*id).or_insert_with(|| {
+                let today =
+                    today.get_or_init(|| clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX)));
+                let short = cell_spend::short_today(self.spend.as_ref(), *session, today);
+                (cell_spend::Who::of(*session), short)
+            });
+            self.spent(who, short)
         };
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
