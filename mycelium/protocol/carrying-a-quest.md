@@ -146,7 +146,7 @@ in order and says each step:
    home, and as `scratch` the archive of its quest's scratch, which
    that key's `file` names as `<session>.scratch.tar` beside the done
    file, or as that name with `.gz` after it where the archive
-   crossed gzipped: at most 64 MiB a file, 448 MiB and 16,384 entries
+   goes gzipped: at most 64 MiB a file, 448 MiB and 16,384 entries
    in all,
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.

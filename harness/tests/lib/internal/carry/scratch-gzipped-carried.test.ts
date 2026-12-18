@@ -279,7 +279,7 @@ describe("a scratch's archive that crossed gzipped, where its session arrives", 
 			),
 		]);
 		expect(awaited?.archive, "what it awaits").toBe(join(from, CROSSED));
-		expect(before, "before it lands").toBeUndefined();
+		expect(before, "before it lands").toEqual({ did: "awaits" });
 		expect(late).toMatchObject({ did: "read", late: { laid: LAID } });
 		expect(recordRead(scratch, SESSION)).toMatchObject({
 			scratch: LAID,
@@ -352,7 +352,8 @@ describe("a scratch's archive that crossed gzipped, where its session arrives", 
 		back();
 		const late = lays();
 
-		expect(fenced, "where no folder can be made").toBeUndefined();
+		// As one not landed yet: nothing read, and asked again later.
+		expect(fenced, "where no folder can be made").toEqual({ did: "awaits" });
 		expect(after, "its record").toEqual(before);
 		expect(late).toMatchObject({ did: "read", late: { laid: { laid: true } } });
 	});
