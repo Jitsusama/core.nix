@@ -150,6 +150,15 @@
   # them (modules/gcp-image/image.nix).
   gcpImagePublished = import ./modules/gcp-image/image.nix;
 
+  # How the machine holding its provider's account hands the steps that
+  # need it to sessions elsewhere: `core.lib.gcpProviderActs pkgs {
+  # project, actsAs, imagePrefix, imagesBucket, carryBucket,
+  # stateFolder, landedAs, ... }` is gcp-provider-act, whose verbs
+  # sign, make and join an image, lay the data snapshot, sign carried
+  # objects and read the provider's state, each an act that machine
+  # declares (modules/gcp-provider/acts/acts.sh says what each takes).
+  gcpProviderActs = pkgs: settings: pkgs.callPackage ./modules/gcp-provider/acts/package.nix settings;
+
   # How it starts the node on such a machine: `core.lib.nodeStarts pkgs
   # { mycelium, guards, feeds }` is mycelium-node, which the machine's
   # mycelium account runs, told the mycelium it becomes, the network
