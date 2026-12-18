@@ -802,6 +802,7 @@ mod tests {
     mod attached;
     mod cut_there;
     mod kept_no_longer;
+    mod landing;
 
     const QUEST: &str = "QEST-20261115-5XF89V";
 

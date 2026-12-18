@@ -12377,6 +12377,9 @@ mod tests {
     // The cases of the two words a share for a session is asked by.
     mod share_flags;
 
+    // The cases of how long a share is told to wait.
+    mod share_told;
+
     // The cases of the flag a send is said for a program by.
     mod send_flags;
 
