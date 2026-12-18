@@ -33,8 +33,8 @@ import {
 	THIS_MACHINE,
 	whoKept,
 } from "../../mesh/started-own.ts";
+import { askedSandbox } from "../fence/fence-stage.ts";
 import { isRecord } from "../record.ts";
-import { STRICT, sandboxName } from "../sandbox/sandbox.ts";
 import { noPersonHere } from "./no-person.ts";
 import type { Behind } from "./person-behind.ts";
 import { rolledFrom } from "./rollover.ts";
@@ -49,14 +49,23 @@ export const START_BEHIND = "session-start-behind";
 /** What a roll carries of who the log it left kept as behind its start. */
 export const BEHIND_CARRY = "start-behind";
 
+/** The strict sandbox's name, as ../sandbox/sandbox.ts names it. */
+const STRICT = "strict";
+
 /**
  * Whether a session with `env` keeps no word of who is behind its
  * start and reads none its log holds: one in the strict sandbox,
  * which reads strangers' text, so an entry in its log may be a
  * stranger's doing and never its node's word.
+ *
+ * Strict is only ever asked by name, so the name is read as the
+ * sandbox reads it (`sandboxName` of ../sandbox/sandbox.ts) with no
+ * stage looked at. That module is not imported: it loads the whole
+ * fence, and every reader of who is behind a session would load it.
  */
 export function keepsNoStart(env: NodeJS.ProcessEnv = process.env): boolean {
-	return sandboxName(env) === STRICT;
+	const names = { fence: "fence", known: [STRICT] };
+	return askedSandbox(env, names, () => false).name === STRICT;
 }
 
 /** A person behind a session by its node's word of its start. */
