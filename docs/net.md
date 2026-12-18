@@ -1697,11 +1697,27 @@ for it begins at the base of the round it first belonged to. A round cut
 short, as by a restart, begins again with all it was handed. A test that
 stalled twice isn't handed on, nor one main keeps out.
 
+A round where nothing failed and no builder took some test ends as the
+others do: its head is the next base, it isn't green, and the next round
+runs the test at its own head. Until 18 December such a round was looked at
+again at its own head, minute after minute, while main moved on. On a main
+that doesn't move, the test waits for the next merge.
+
 Until 18 December a round that failed with a folder's gate unpassed kept
 its base, and each round after it ran everything main had moved since: on
 17 December one ran some 470 checks across 104 merges for two hours. A
 state a build of then left has no `handed.json`, so its first round under
-a later build compares from the base it kept.
+a later build compares from the base it kept. What such a state keeps as
+broken in `green.json` no round was handed, so the first round to find no
+`handed.json`, or one that doesn't say this was done, runs each test kept
+there as failed twice or unheard beside what main moved, once, and hands on
+what fails. It is the one time a round acts on `green.json`.
+
+A `handed.json` that doesn't read hands nothing of its own. Its round is
+handed what `green.json` keeps as broken, which holds the tests, and no
+name left unpassed of a folder's gate, which nothing else keeps: such a name
+is owed again by the first main that moves its folder. The net says so and
+writes a finding of kind `handed-unread` at the round's head.
 
 ## What Holds Nothing
 
@@ -2064,8 +2080,8 @@ passes there. Only the newest eight heads are waited on: a head let go with
 a test still unheard takes with it each head after it up to the first that
 ran the test, which is said, and where no head since has the test's result
 it is kept as broken until it passes or runs in a round that does, as is a
-test no builder took in a round that failed, until the next round has run
-it. A file a build from before 18 December left may hold a head whose
+test no builder took in its round, until the next round has run it. A file
+a build from before 18 December left may hold a head whose
 round failed with a folder's gate unpassed and kept its base: what passed
 at such a head mends no break and frees no later head. Only a
 pass mends: a test that fails twice where main's list keeps it out leaves a

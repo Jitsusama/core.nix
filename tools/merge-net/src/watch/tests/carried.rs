@@ -30,6 +30,13 @@ fn no_builder() -> Vec<i32> {
     vec![UNSENT; SENDS as usize]
 }
 
+/// A `green.json` in `state` that keeps `broken` and waits on no
+/// head, as rounds before the one to run left it.
+fn keeps_broken(state: &State, broken: &Value) {
+    let kept = json!({ "green": null, "waits": [], "broken": broken, "at": 1 });
+    fs::write(state.root.join("green.json"), kept.to_string()).unwrap();
+}
+
 #[test]
 fn a_test_left_red_and_untouched_since_runs_at_the_next_head_until_it_passes() {
     // 17 December: a round that ended red kept its base, and the next
@@ -76,16 +83,11 @@ fn a_test_left_red_and_untouched_since_runs_at_the_next_head_until_it_passes() {
 #[test]
 fn a_round_cut_short_is_begun_again_with_the_whole_of_what_it_was_handed() {
     // Nothing is taken as judged that didn't end: what a round was
-    // handed stays kept until it ends, so one no builder took a test
-    // of, or a restart cut, begins again with all of it.
+    // handed stays kept until it ends, so one a restart cut begins
+    // again at its head with all of it.
     let state = state("carried-cut");
     red_at_h(&state);
-    let cut = at("i", "h i", "").exits("i", "vm-a", &no_builder());
-    assert_eq!(
-        round(&cut, &state, "s"),
-        Ok(Round::Unfinished("i".into())),
-        "a round no builder took its handed test in ended, or wasn't handed it"
-    );
+    state.begin("i").unwrap();
     let again = at("n", "h i n", "").exits("i", "vm-a", &[1, 1]);
     let ended = round(&again, &state, "s");
     assert_eq!(
@@ -105,11 +107,51 @@ fn green_moves_only_once_what_a_round_was_handed_passed_too() {
         (Ok(Round::Unfinished("i".into())), Value::Null),
         "a head whose own tests passed was called good or green with a handed test unrun"
     );
-    let passes = at("i", "h i", "vm-b");
+    let passes = at("j", "h i j", "vm-c");
+    let came = round(&passes, &state, "s");
     assert_eq!(
-        (round(&passes, &state, "s"), green(&state)),
-        (Ok(Round::Passed("i".into())), json!("i")),
+        (came, built_at(&passes, "j"), green(&state)),
+        (
+            Ok(Round::Passed("j".into())),
+            names("vm-a vm-c"),
+            json!("j")
+        ),
         "a head whose own tests and handed test all passed isn't green: {}",
+        said(&state)
+    );
+}
+
+#[test]
+fn a_round_no_builder_took_a_test_in_ends_and_hands_the_test_on() {
+    // Until 18 December such a round was looked at again at its own
+    // head, minute after minute, while main moved on with no round
+    // at its newer heads.
+    let state = state("carried-untaken");
+    let untaken = at("h", "h", "vm-a vm-b").exits("h", "vm-a", &no_builder());
+    let first = round(&untaken, &state, "s");
+    let log = said(&state);
+    assert_eq!(
+        (
+            first,
+            state.heads().0.as_deref(),
+            state.under_way(),
+            log.contains("h isn't green: no builder took vm-a in its round")
+        ),
+        (Ok(Round::Unfinished("h".into())), Some("h"), None, true),
+        "a round no builder took vm-a in didn't end with its head the next base, or \
+         didn't say why that head isn't green: {log}"
+    );
+    let next = at("i", "h i", "vm-c");
+    let came = round(&next, &state, "s");
+    assert_eq!(
+        (came, built_at(&next, "i"), green(&state)),
+        (
+            Ok(Round::Passed("i".into())),
+            names("vm-a vm-c"),
+            json!("i")
+        ),
+        "the round after one no builder took vm-a in didn't run it at its own head beside \
+         what main moved, or isn't green where it passed: {}",
         said(&state)
     );
 }
@@ -142,7 +184,7 @@ fn a_test_still_unheard_behind_an_earlier_round_is_carried_and_run_nowhere_twice
     let first = round_beside(&world, &state, "s", &settler);
     let next = at("i", "h i", "vm-b");
     let second = round_beside(&next, &state, "s", &settler);
-    let behind = crate::watch::handed::read(&state).behind;
+    let behind = crate::watch::handed::read(&state, "i").behind;
     let behind: Vec<(String, String)> = behind
         .into_iter()
         .map(|test| (test.name, test.from))
@@ -231,35 +273,114 @@ fn a_main_after_one_refused_owes_what_that_one_left_though_the_list_was_thinned(
 }
 
 #[test]
-fn a_state_an_older_build_left_is_taken_up_as_it_stands_with_nothing_handed() {
+fn a_state_no_round_was_handed_in_runs_once_what_green_keeps_as_broken() {
     // Until 18 December a round a gate refused kept its base, and no
-    // file said what a round left: the first round of this build
-    // compares from that base, as the older one would have.
+    // file said what a round left. The first build to write one took
+    // up a state whose green.json kept six tests as broken, handed
+    // none of them on, and no round ran them: no head could be green.
     let state = state("carried-older");
     state.set_heads("s", "h").unwrap();
-    let world = at("i", "h i", "vm-a");
-    assert_eq!(
-        (round(&world, &state, "s"), built_at(&world, "i")),
-        (Ok(Round::Passed("i".into())), names("vm-a")),
-        "a state with a kept base and no handed file wasn't taken up as it stands"
-    );
+    let broken = json!([
+        { "test": "vm-a", "head": "g", "how": "failed" },
+        { "test": "vm-u", "head": "g", "how": "unheard" },
+        { "test": "vm-s", "head": "g", "how": "stalled" },
+    ]);
+    keeps_broken(&state, &broken);
+    let world = at("i", "h i", "vm-b").exits("i", "vm-a", &[1, 1]);
+    let first = round(&world, &state, "s");
     let log = said(&state);
-    assert!(
-        log.contains("comparing s with i"),
-        "the first round of this build didn't compare from the base the older one kept: {log}"
+    assert_eq!(
+        (
+            first,
+            built_at(&world, "i"),
+            told(&state, "failed").len(),
+            log.contains("comparing s with i")
+        ),
+        (
+            Ok(Round::Failed("i".into())),
+            names("vm-a vm-a vm-b vm-u"),
+            0,
+            true
+        ),
+        "the first round of a state no round was handed anything in didn't run what \
+         green.json keeps as failed or unheard, ran what stalled, searched for a merge \
+         again, or didn't compare from the base the state kept: {log}"
+    );
+    // What is kept as broken after that is the rounds' own, which
+    // hand it on themselves.
+    keeps_broken(
+        &state,
+        &json!([{ "test": "vm-z", "head": "g", "how": "failed" }]),
+    );
+    let after = at("j", "h i j", "vm-c");
+    assert_eq!(
+        (round(&after, &state, "s"), built_at(&after, "j")),
+        (Ok(Round::Passed("j".into())), names("vm-a vm-c")),
+        "a round after the first was handed what green.json keeps a second time, or \
+         wasn't handed what the first left red"
     );
 }
 
 #[test]
-fn a_handed_file_that_doesnt_read_hands_nothing_and_says_so() {
+fn a_file_with_no_word_of_it_is_handed_beside_what_green_keeps_as_broken() {
+    // The build of 18 December wrote the file with what its own
+    // rounds left, and nothing of what stood broken before them.
+    let state = state("carried-unseeded");
+    state.set_heads("h", "h").unwrap();
+    let broken = json!([
+        { "test": "vm-a", "head": "g", "how": "failed" },
+        { "test": "vm-x", "head": "h", "how": "failed" },
+    ]);
+    keeps_broken(&state, &broken);
+    let left = json!({
+        "from": "h", "tests": [{ "test": "vm-x", "since": "s", "red": true }],
+        "behind": [], "gates": [], "at": 1,
+    });
+    fs::write(state.root.join("handed.json"), left.to_string()).unwrap();
+    let world = at("i", "h i", "vm-b");
+    let came = round(&world, &state, "s");
+    let kept = fs::read_to_string(state.root.join("handed.json")).unwrap_or_default();
+    let kept: Value = serde_json::from_str(&kept).unwrap_or_default();
+    assert_eq!(
+        (came, built_at(&world, "i"), kept["seeded"].clone()),
+        (
+            Ok(Round::Passed("i".into())),
+            names("vm-a vm-b vm-x"),
+            json!(true)
+        ),
+        "a round handed a file that says nothing of green.json's broken tests didn't run \
+         them beside what the file hands, each once, or its own file doesn't say it did"
+    );
+}
+
+#[test]
+fn a_handed_file_that_doesnt_read_is_told_and_hands_what_green_keeps_as_broken() {
+    // What it held of a folder's gate is kept nowhere else, so a
+    // main that leaves the folder be could pass with it unsaid.
     let state = state("carried-unread");
+    keeps_broken(
+        &state,
+        &json!([{ "test": "vm-r", "head": "g", "how": "failed" }]),
+    );
     fs::write(state.root.join("handed.json"), "{").unwrap();
     let world = at("h", "h", "vm-a");
     let ended = round(&world, &state, "s");
     let log = said(&state);
+    let found = told(&state, "handed-unread");
     assert_eq!(
-        (ended, log.contains("handed.json doesn't read")),
-        (Ok(Round::Passed("h".into())), true),
-        "a file the net can't read stopped the round, or was taken for nothing unsaid: {log}"
+        (
+            ended,
+            built_at(&world, "h"),
+            log.contains("no name the round before left unpassed of a folder's gate"),
+            found.first().map(|finding| finding["commit"].clone())
+        ),
+        (
+            Ok(Round::Passed("h".into())),
+            names("vm-a vm-r"),
+            true,
+            Some(json!("h"))
+        ),
+        "a file the net can't read stopped the round, handed nothing of what green.json \
+         keeps, or wasn't told as a finding that names the gates it let go: {log}"
     );
 }

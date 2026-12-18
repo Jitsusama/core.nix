@@ -329,7 +329,7 @@ pub(super) fn settle(
 /// Settle what the round at `head` owed one folder's gate: how it
 /// stands with it, and the names with no pass. Each owed check that
 /// is no pass is said with its name and why, and is a finding of its
-/// own, but one no builder took yet, which the round tries again.
+/// own, but one no builder took, which the next round is handed.
 fn settle_one(
     world: &dyn World,
     state: &State,
