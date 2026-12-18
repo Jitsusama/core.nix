@@ -145,11 +145,7 @@ import {
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
-import {
-	ASKER,
-	askerRead,
-	askerSaid,
-} from "../../../lib/internal/quest/fields/asker.ts";
+import { ASKER } from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
@@ -171,14 +167,20 @@ import {
 	unsaidSaid,
 } from "../../../lib/mesh/looks/undelivered.ts";
 import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
+import { flowFolder } from "../../../lib/mesh/own-flow.ts";
+import { toldTheirs } from "../../../lib/mesh/remains.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
-import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+import {
+	type NodeSaid,
+	nodeSaid,
+	recordSays,
+	whoseWork,
+} from "../../../lib/mesh/whose-work.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
 import {
 	cellAskedAtBirth,
 	cellSeededAtBirth,
-	personAskedAtSeal,
 } from "../sessions/cell-asked-at-birth.ts";
 import {
 	HELD_AS_THEIRS,
@@ -197,7 +199,12 @@ import {
 import { heldByWriting, journalLeftOut } from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
-import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
+import {
+	currentSessionId,
+	type QuestResult,
+	type QuestToolParams,
+	refuse,
+} from "./shared.ts";
 
 /** How long one ask of the changes' host may take as a quest concludes. */
 const HOST_PATIENCE_MS = 15_000;
@@ -265,53 +272,26 @@ export async function askerAtBirth(
 }
 
 /**
- * Whether the person asked for the quest `id` under `questsRoot`: by
- * what it says of its asker, else by what the nearest quest above it
- * says. One that says nothing, with nothing above it that does, is
- * theirs, as is one that can't be read. One that names no asker and
- * says the cell its work split from is that cell's
- * (lib/internal/quest/fields/asker.ts).
+ * What the node says of who asked the start of a hypha's session, as
+ * the hypha closes; nothing on a machine with no node, where the
+ * record is read as it stands.
  */
-function askedByPerson(questsRoot: string, id: string): boolean {
-	const said = askerSaid(discoverQuests(questsRoot).index, id);
-	return said === undefined || said === FROM_PERSON;
-}
+export type SealStart = NodeSaid;
 
 /**
- * What a hypha's session's start says of whose it is, as its node
- * says as the hypha closes: `theirs`, where it may be the person's;
- * `nobodys`, where its record names nobody and nothing shows they
- * asked; nothing, where the record is read as it stands.
- */
-export type SealStart = "theirs" | "nobodys" | undefined;
-
-/**
- * Whether the hypha the call closes may be the person's by its
- * session's start, asked of the node as the hypha closes: of one
- * whose record names no asker and is read as a cell's by the cell its
- * work split from. That line is written also for a start the person
- * asked through a cell, and the record keeps no mark of which, so on a
- * worker machine the node is asked once more who asked this session's
- * start (../sessions/cell-asked-at-birth.ts), and the hypha is theirs
- * where it names no cell: it may say they asked, or it gives no
- * answer. On a machine that names no worker socket there is no node
- * to ask, and the split stands as the seed's word did. What a session
- * is told of its own record, and what its own end reads, ask no node
- * and go by the split alone (lib/mesh/own-record.ts): this is the
- * stricter of the two.
- *
- * A record that names nobody at all, with nothing above it that does,
- * says less still. On a worker machine its node is asked whether the
- * person asked this session's start or stood behind it: where it says
- * so the hypha is theirs as before, and where it names a cell or
- * nobody, or gives no answer, the hypha is `nobodys`, which
- * {@link sealHeld} neither closes nor raises a row for. With no worker
- * socket such a record is theirs, as it was.
+ * Ask the node who asked the start of the session that closes the
+ * hypha the call names, for the one judge of whose its work is
+ * (lib/mesh/whose-work.ts), which a session's own end reads too. Only
+ * a record that names nobody, or names a cell only by the one its
+ * work split from, is asked of: a split is written also for a start
+ * the person asked through a cell, and the record keeps no mark of
+ * which. On a machine that names no worker socket there is no node to
+ * ask.
  *
  * The node speaks only of the start of the session that asks it. So
  * where `onIt` is false, as for one that closes the hypha by id
  * (../sessions/held-by-id.ts), no node is asked: a record that names
- * nobody is `nobodys` there, and one read by its split stands.
+ * nobody is nobody's there, and one read by its split stands.
  */
 export async function startAtSeal(
 	state: QuestState,
@@ -322,17 +302,29 @@ export async function startAtSeal(
 	if (
 		!quest ||
 		params.dryRun === true ||
-		!(params.id ?? "").split(",").some((id) => id.trim() === quest) ||
-		workerSocket() === undefined
+		!(params.id ?? "").split(",").some((id) => id.trim() === quest)
 	) {
 		return undefined;
 	}
-	const read = askerRead(discoverQuests(state.questsRoot).index, quest);
-	if (read === undefined) {
-		return onIt && (await personAskedAtSeal()) ? undefined : "nobodys";
-	}
-	if (read.split !== true || !onIt) return undefined;
-	return (await cellAskedAtBirth()) === undefined ? "theirs" : undefined;
+	const { index } = discoverQuests(state.questsRoot);
+	return nodeSaid(recordSays(index, quest).named, onIt);
+}
+
+/**
+ * That the session closing `quest` was told, as it meant to end, that
+ * the person has their say first (extensions/mesh-workflow's
+ * tools/end-self.ts), said to `whom` as a thing still open: none
+ * where it was never told, or has said since that it carries on. On
+ * 18 December a session so told sealed its hypha three minutes on,
+ * with nothing else open and no row laid.
+ */
+function sayOpen(told: { carried: boolean } | undefined, whom: string) {
+	if (told === undefined || told.carried) return [];
+	return whom === "you"
+		? ["your say on its session's end still to come"]
+		: [
+				"the person's say on this session's end, which mesh_end told it is theirs first (call mesh_end again: it lays their one row with `undelivered`, frees the end where what this session did not write says a cell asked, or forgets the end with carryOn: true)",
+			];
 }
 
 /**
@@ -650,8 +642,12 @@ export function sealHeld(
 	const key = sealKey(action, quest);
 	const other = sealKey(action === "conclude" ? "retire" : "conclude", quest);
 	const notOn = action === "conclude" ? (undelivered?.notOn ?? []) : [];
+	const here = onIt ? currentSessionId(session, undefined) : undefined;
+	const told = here ? toldTheirs(flowFolder(), here, quest) : undefined;
 	const beside = (whom: string) =>
-		action === "conclude" ? openOn(state, quest, whom, askedAt) : [];
+		action === "conclude"
+			? [...openOn(state, quest, whom, askedAt), ...sayOpen(told, whom)]
+			: [];
 	const open = (whom: string) => [...beside(whom), ...notOnSaid(notOn)];
 	// Read once: whether anything is open beside what it merged that is
 	// undelivered, and so whether that is all that is.
@@ -674,21 +670,22 @@ export function sealHeld(
 	// while its record named the person: but not one whose start they
 	// may have asked, or one they wrote in a session of, since work they
 	// took up is not closed without them. The logs are read last.
-	const written = () => heldByWriting(state, quest, session, onIt);
-	const unsaid = (by = written()) => !by || by === HELD_AS_THEIRS.unread;
-	// One that names nobody is theirs only by a line of theirs that can
-	// be read: its node was asked, and didn't say they asked its start.
-	const nobodys = start === "nobodys" && unsaid();
-	const why = nobodys
-		? undefined
-		: start === "nobodys"
-			? written()
-			: askedByPerson(state.questsRoot, quest)
-				? HELD_AS_THEIRS.asked
-				: start === "theirs"
-					? HELD_AS_THEIRS.start
-					: written();
-	if (why === undefined && !nobodys) return goesOn();
+	// Whose it is goes by the one judge a session's own end reads too.
+	const judged = whoseWork({
+		says: recordSays(discoverQuests(state.questsRoot).index, quest),
+		node: start,
+		told: told !== undefined,
+		wrote: () => heldByWriting(state, quest, session, onIt),
+		unread: HELD_AS_THEIRS.unread,
+	});
+	if (judged.whose === "cell") return goesOn();
+	// One that is nobody's has no why: it stays open, and nothing rings.
+	const why =
+		judged.whose === "nobody"
+			? undefined
+			: judged.whose === "maybe" || judged.by === "wrote"
+				? judged.wrote
+				: HELD_AS_THEIRS[judged.by];
 	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	// What their yes would be a yes to, apart from why the session asks.

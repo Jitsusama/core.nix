@@ -12,6 +12,8 @@ import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.
 import { isRecord } from "../../../lib/internal/record.ts";
 import { reachKept } from "../../../lib/mesh/code-run.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import type { Message } from "../../../lib/mesh/message.ts";
+import { questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import {
 	flowFolder,
 	questGroupIn,
@@ -23,11 +25,27 @@ import {
 	ownRecordCounted,
 	type ReachKept,
 } from "../../../lib/mesh/own-record.ts";
-import { rowName, saidAt } from "../../../lib/mesh/remains.ts";
+import {
+	rowLaid,
+	rowName,
+	saidAt,
+	toldTheirs,
+} from "../../../lib/mesh/remains.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
-import { personMayHaveAskedStart } from "../../../lib/mesh/started-own.ts";
+import {
+	cellAskedStart,
+	type StartAsked,
+	startAsked,
+} from "../../../lib/mesh/started-own.ts";
 import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
 import { isLaid, unlaidAsked } from "../../../lib/mesh/waiting-laid.ts";
+import {
+	askerSaidYes,
+	nodeSaid,
+	type RecordSays,
+	recordSays,
+	whoseWork,
+} from "../../../lib/mesh/whose-work.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { sayToDos, waitOnPerson } from "../wait.ts";
 import { waitTold } from "./ask.ts";
@@ -37,18 +55,59 @@ import type { NeedDetails } from "./need.ts";
 import { send } from "./send.ts";
 
 /**
- * Whether this pi's node may say the person asked its start or stood
- * behind it, asked as a hypha whose record names nobody would have a
- * row written, by what the seal of such a hypha asks
- * (`personMayHaveAskedStart`). False in a conversation a host runs,
- * where no node speaks of this session's start, on a machine that
- * names no worker socket, and where the node gives no answer: nothing
- * there shows they asked.
+ * What the record of the hypha `quest` under `quests` says of whose
+ * it is, as the one judge takes it: a folder of hyphae that can't be
+ * read names nobody, which is read as the person's.
  */
-async function personAskedStartHere(): Promise<boolean> {
+function saysOf(quests: string, quest: string): RecordSays {
+	try {
+		return recordSays(questsListed(quests), quest);
+	} catch {
+		// A walk that gave up on the disk read nothing of the record.
+		return { named: "nobody", serves: false };
+	}
+}
+
+/** What else a session did not write, and where it is read from. */
+interface Unwritten {
+	readonly session: string;
+	readonly quest: string | undefined;
+	/** The cell its record names as asker, by its address. */
+	readonly asker: string | undefined;
+	/** Every address the session itself goes by. */
+	readonly mine: readonly string[];
+	aliases(address: string): readonly string[];
+	messagesSince(since: number): readonly Message[];
+	asked(socket: string): Promise<StartAsked>;
+}
+
+/**
+ * Whether something a session did not write, beside a cell its node
+ * names, says a cell asked for its work (lib/mesh/whose-work.ts): the
+ * hypha's title or summary named a session it serves when the session
+ * was told the say is the person's, or the cell its record names has
+ * said yes by address to a question the session put since then.
+ * Never where its node may say the person asked its start or stood
+ * behind it, whatever else says a cell did.
+ */
+async function unwrittenSays(of: Unwritten): Promise<boolean> {
 	const socket = workerSocket();
-	if (hosted() || socket === undefined) return false;
-	return personMayHaveAskedStart(socket);
+	if (
+		socket !== undefined &&
+		!hosted() &&
+		(await of.asked(socket)).person !== undefined
+	)
+		return false;
+	const told = toldTheirs(flowFolder(), of.session, of.quest);
+	if (told?.serves === true) return true;
+	const since = told?.at ?? rowLaid(flowFolder(), of.session);
+	if (of.asker === undefined || since === undefined) return false;
+	return askerSaidYes(
+		of.messagesSince(Date.parse(since)),
+		of.asker,
+		of.mine,
+		of.aliases,
+	);
 }
 
 /** What sending `text` from this session came to. */
@@ -182,8 +241,8 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
  * node says started it, which a quest another cell started keeps no
  * word of. What it leaves is counted against `reach`; its reading is
  * not, so the person's say goes on being asked as where no landing is
- * known to have reached them. `personAsked` says whether anything
- * shows the person asked for this session's start.
+ * known to have reached them. `asked` asks a node who asked this
+ * session's start, for the one judge of whose its work is.
  */
 export async function endingOf(
 	at: Local,
@@ -192,7 +251,7 @@ export async function endingOf(
 	},
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 	reach: () => Promise<ReachKept | undefined> = () => reachKept(),
-	personAsked: () => Promise<boolean> = personAskedStartHere,
+	asked: (socket: string) => Promise<StartAsked> = startAsked,
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
 	const places = {
@@ -203,6 +262,7 @@ export async function endingOf(
 		waiting: at.waiting?.folder ?? waitingFolder(),
 	};
 	const reading = ownRecordCounted(places, quest, { unanswered: [], waits: 0 });
+	const says = quest === undefined ? undefined : saysOf(places.quests, quest);
 	const left =
 		quest === undefined ? undefined : ownLeft(places, quest, await reach());
 	const asker =
@@ -218,27 +278,59 @@ export async function endingOf(
 		// and counted as live it would stand in for the person's say.
 		thereToRead((await peers(at)).present, at.peer.session),
 	);
+	const aliases = (address: string) =>
+		at.presences.all().find((one) => one.addresses.includes(address))
+			?.addresses ?? [];
+	const messagesSince = (since: number) =>
+		at.transport
+			.idsFromDayOf(`${since}`)
+			.filter((id) => !(Number.parseInt(id, 10) < since))
+			.flatMap((id) => at.transport.read(id) ?? []);
+	const unwritten = () =>
+		unwrittenSays({
+			session: at.peer.session,
+			quest,
+			asker: reading.asker.by === "cell" ? reading.asker.address : undefined,
+			mine: [at.peer.signature, ...aliases(at.peer.signature)],
+			aliases,
+			messagesSince,
+			asked,
+		});
 	return {
 		session: at.peer.session,
 		cell: at.peer.signature,
-		aliases: (address) =>
-			at.presences.all().find((one) => one.addresses.includes(address))
-				?.addresses ?? [],
+		aliases,
 		quest,
 		reading,
 		open: left?.open,
 		web,
-		mayBeTheirs: () => theirsBy(own.wrote),
-		showsNoAsk: async () =>
-			at.onARoom === true && own.wrote === undefined && !(await personAsked()),
+		mayBeTheirs: () =>
+			theirsBy(own.wrote, workerSocket(), cellAskedStart, unwritten),
+		whose: async () => {
+			if (says === undefined) return { whose: "cell", serves: false };
+			const judged = whoseWork({
+				says,
+				// A room whose socket this process can't name has a node
+				// that says nothing; a machine that is no room has none.
+				node:
+					at.onARoom === true
+						? ((await nodeSaid(says.named, true, workerSocket(), asked)) ?? {
+								cell: false,
+							})
+						: undefined,
+				told: false,
+				wrote: () => own.wrote,
+			});
+			return {
+				// A log that may hold a line of theirs is said as one that does.
+				whose: judged.whose === "maybe" ? "person" : judged.whose,
+				serves: says.serves,
+			};
+		},
 		asks: at.peer.asks,
 		dir: flowFolder(),
 		now: () => Date.now(),
-		messagesSince: (since) =>
-			at.transport
-				.idsFromDayOf(`${since}`)
-				.filter((id) => !(Number.parseInt(id, 10) < since))
-				.flatMap((id) => at.transport.read(id) ?? []),
+		messagesSince,
 		put: (to, text) => putFrom(at, to, text, left?.title),
 		row: rowOf(at, quest),
 		...(own.typed === undefined ? {} : { typed: own.typed }),

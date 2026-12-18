@@ -20,12 +20,10 @@ import { join } from "node:path";
 import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pendingWords } from "../../../../extensions/quest-workflow/lifecycle.ts";
-import {
-	cellAskedAtBirth,
-	personAskedAtSeal,
-} from "../../../../extensions/quest-workflow/sessions/cell-asked-at-birth.ts";
+import { cellAskedAtBirth } from "../../../../extensions/quest-workflow/sessions/cell-asked-at-birth.ts";
 import { installHost } from "../../../../lib/core/session/index.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
+import { nodeSaid } from "../../../../lib/mesh/whose-work.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
@@ -699,7 +697,8 @@ describe("a hypha whose record names nobody, as its session closes it on a worke
 		const leave = installHost({} as Parameters<typeof installHost>[0]);
 
 		try {
-			expect(await personAskedAtSeal(), "it read an ask of theirs").toBe(false);
+			const said = await nodeSaid("nobody");
+			expect(said, "it read an ask of theirs").toEqual({ cell: false });
 			expect(asks(heard)).toBe(0);
 		} finally {
 			leave();

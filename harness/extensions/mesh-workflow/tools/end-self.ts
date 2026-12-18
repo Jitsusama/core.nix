@@ -13,7 +13,11 @@
  *   takes it back itself only where the row was laid for a record
  *   that named nobody, that record now names a cell as who asked
  *   for the work, and neither its log nor its node says the work may
- *   be theirs: it was then never theirs. On a worker machine nothing
+ *   be theirs: it was then never theirs. Whose the work is goes by
+ *   the one judge the close of a hypha reads too
+ *   (lib/mesh/whose-work.ts), and a session once told the say is
+ *   theirs is not freed by a line it writes into its own record
+ *   (lib/mesh/told-theirs.ts). On a worker machine nothing
  *   confirms the row is at their side until their machine's to-do
  *   daemon says the word `laid` for it (lib/mesh/waiting-laid.ts):
  *   unmarked, the
@@ -54,9 +58,9 @@ import {
 	carriedOnLine,
 	dropRemains,
 	dropRowLaid,
+	dropTold,
 	endedLately,
 	endLine,
-	hisSayFirst,
 	keepRemains,
 	keepRowLaid,
 	MOST_PUT_TO,
@@ -72,6 +76,7 @@ import {
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
 import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
+import { beforeRow, toldCarriesOn } from "../../../lib/mesh/told-theirs.ts";
 import { YES_ASKED, YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
@@ -118,14 +123,16 @@ export interface OwnEnding {
 	 */
 	mayBeTheirs(): Promise<string | undefined>;
 	/**
-	 * Whether nothing shows the person asked for work whose record
-	 * names nobody, so that no row is written for it: only on a worker
-	 * machine, where a row rang them over work a cell's need began, and
-	 * only where they wrote no line in its session and its node doesn't
-	 * say they asked its start or stood behind it, as the seal of such a
-	 * hypha reads it (quest-workflow's verbs/seal-asked.ts).
+	 * Whose its work is, as the one judge reads its record, its log and
+	 * its node (lib/mesh/whose-work.ts), the close of its hypha going by
+	 * the same: `nobody` where nothing shows who asked, so that no row
+	 * is written for it. And whether its hypha's title or summary names
+	 * a session it `serves`, as they stand now.
 	 */
-	showsNoAsk(): Promise<boolean>;
+	whose(): Promise<{
+		readonly whose: "person" | "cell" | "nobody";
+		readonly serves: boolean;
+	}>;
 	/** What it asks the person now, which leaves their list as it ends. */
 	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
@@ -238,18 +245,25 @@ type Said =
  * so where the node names no cell as its asker they may have asked
  * it, as they may where a host runs the conversation and the node
  * speaks of the host's start alone. A machine that names no node has
- * none to ask, and its record and log stand.
+ * none to ask. Where no node names a cell, only something else the
+ * session did not write frees it, as `unwritten` says: the named
+ * asker's yes by address, or the hypha's title and summary as they
+ * stood when the session was told the say is theirs. The record's own
+ * line is the session's to write, and frees nothing alone.
  */
 export async function theirsBy(
 	wrote: string | undefined,
 	socket: string | undefined = workerSocket(),
 	asked: (socket: string) => Promise<string | undefined> = cellAskedStart,
+	unwritten: () => Promise<boolean> = async () => false,
 ): Promise<string | undefined> {
-	if (wrote !== undefined || socket === undefined) return wrote;
-	const cell = hosted() ? undefined : await asked(socket);
-	return cell === undefined
-		? "its node names no cell as who asked this session's start, which they may then have asked"
-		: undefined;
+	if (wrote !== undefined) return wrote;
+	const cell =
+		socket === undefined || hosted() ? undefined : await asked(socket);
+	if (cell !== undefined || (await unwritten())) return undefined;
+	return socket === undefined
+		? "this machine has no node to say who asked this session's start, and nothing else this session did not write says a cell asked for its work"
+		: "its node names no cell as who asked this session's start, which they may then have asked";
 }
 
 /**
@@ -318,6 +332,7 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
 			: `Its cell ${own.cell} laid no row anew for the ${row}, which went by another hand: ${why}.`,
 	);
 	dropRowLaid(own.dir, own.session);
+	dropTold(own.dir, own.session);
 	const unkept = kept
 		? ""
 		: " Its hypha's Journey could not be written, so no line there says so.";
@@ -383,15 +398,6 @@ const UNLAID_FIRST = `${UNCONFIRMED} Their machine's to-do daemon says the word 
 const UNLAID_AWAITED = `${UNCONFIRMED} Their machine's to-do daemon has not said the word \`laid\` for this row, so it is not confirmed at their side yet. Write no \`Needs you:\` line for it now: this session is told if the word has not come two minutes after the row was written. Rest, and call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
 
 /**
- * What a session is told where its hypha's record names nobody and
- * nothing shows the person asked for its work, on a worker machine:
- * no row is written and nothing ends, as where such a hypha would be
- * closed (quest-workflow's verbs/seal-asked.ts).
- */
-const NAMES_NOBODY =
-	"Nothing ended, and no row is written: nothing shows who asked for this hypha's work. Its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start, so nobody is rung. Where a cell asked for this work, write `asker: ADDRESS`, with that cell's address, in the front matter of the hypha's README with your edit tool, and call mesh_end again, which then goes by the cell's road. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.";
-
-/**
  * What a session does about such a row at a later call, once it was
  * told at the bound that the word `laid` has not come. The ask it
  * wrote stands: said anew, in
@@ -413,24 +419,23 @@ const unconfirmedStands = (yes: boolean): string =>
  * in other letters. An `asker` line is the session's own to write,
  * and a cell's work splits off also for a start the person asked
  * through it, so neither shows alone that the work was not theirs.
+ *
+ * Before any row is laid the answer is the one judge's, and a
+ * session it tells the say is theirs keeps that it was told
+ * ({@link beforeRow}). A row laid anew for one that is gone is kept
+ * under who the record names now, as it was.
  */
 async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	const laid = rowLaid(own.dir, own.session);
-	if (laid === undefined && !hisSayFirst(own.reading, own.web.length)) {
-		return { had: false };
-	}
-	// A record that names nobody raises nothing where nothing shows they
-	// asked; a row laid before stays theirs to settle.
-	if (
-		laid === undefined &&
-		own.reading.asker.by === "nobody" &&
-		(await own.showsNoAsk())
-	) {
-		return { waits: NAMES_NOBODY };
-	}
 	let why =
 		"this hypha's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
-	if (laid !== undefined) {
+	let named = own.reading.asker.by;
+	if (laid === undefined) {
+		const before = await beforeRow(own);
+		if (!("theirs" in before)) return before;
+		why = before.theirs.why ?? why;
+		named = before.theirs.named;
+	} else {
 		const { asker } = own.reading;
 		const aCells = asker.by === "cell" && asker.address !== undefined;
 		// Asked before the row is read, so that nothing comes between
@@ -470,7 +475,9 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 		};
 	}
 	const at = new Date(own.now()).toISOString();
-	if (!keepRowLaid(own.dir, own.session, at, own.reading.asker.by)) {
+	// A row laid for a session told the say is theirs is laid for who
+	// its record named then, whatever line it has written since.
+	if (!keepRowLaid(own.dir, own.session, at, named)) {
 		return {
 			waits: `Nothing ended: the row for the person's say is laid, but that it is could not be kept on this machine, so a later call could not tell it from one never laid. ${row.said}`,
 		};
@@ -683,6 +690,7 @@ async function endOnceSaid(
 		}
 	}
 	dropRemains(own.dir, own.session);
+	dropTold(own.dir, own.session);
 	// The time it named to be woken at was a session's that meant to go on.
 	dropWill(own.dir, own.session);
 	own.close(`mesh_end from ${own.cell}, of itself`);
@@ -715,6 +723,7 @@ export async function ownEnd(
 		const laid = rowLaid(own.dir, own.session) !== undefined;
 		if (laid) own.row.settle();
 		dropRemains(own.dir, own.session);
+		toldCarriesOn(own);
 		return `Nothing ended: this session carries on, and what it kept of its remains is forgotten${laid ? "; the row laid for the person's say is taken back" : ""}.`;
 	}
 	const say: Said =
