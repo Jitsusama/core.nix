@@ -16,7 +16,7 @@ use crate::replay::replay;
 const AT: &str = "2026-10-29T06:00:30Z";
 
 /// Skiff, tern and wren, each with memory free, tern the least.
-fn realm() -> Vec<Machine> {
+pub(super) fn realm() -> Vec<Machine> {
     vec![
         machine("skiff", "linux", 48, &[]),
         machine("tern", "linux", 8, &[]),
@@ -32,7 +32,7 @@ fn naming_tern() -> Work {
 /// The placement of `work` at [`AT`] among `machines`, each carrying a
 /// session and measured half a minute before, as the starting weights
 /// decide it: a start where `start`.
-fn weighed(work: Work, start: bool, mut machines: Vec<Machine>) -> Record {
+pub(super) fn weighed(work: Work, start: bool, mut machines: Vec<Machine>) -> Record {
     for machine in &mut machines {
         "2026-10-29T06:00:00Z".clone_into(&mut machine.measured_at);
     }
@@ -63,16 +63,18 @@ fn weighed(work: Work, start: bool, mut machines: Vec<Machine>) -> Record {
     }
 }
 
-/// The line `record` is kept as, read back, and how many bytes it is.
+/// The line `record` is kept as, read back, and how many bytes it
+/// and the facts said for it are.
 fn read_back(record: &Record) -> (Record, usize) {
     let folder = tempfile::tempdir().expect("a temporary folder");
-    let log = Log::at(folder.path().join("placements"));
-    log.keep_each(record, jiff::civil::date(2026, 10, 29))
-        .expect("kept");
-    let said = fs::read_to_string(folder.path().join("placements/2026-10-29.jsonl"))
-        .expect("the day's file");
-    let line = said.lines().next().expect("a line");
-    (serde_json::from_str(line).expect("a record"), line.len())
+    let kept = folder.path().join("placements");
+    let log = Log::at(kept.clone());
+    let day = jiff::civil::date(2026, 10, 29);
+    log.keep_each(record, day).expect("kept");
+    let said = fs::read_to_string(kept.join("2026-10-29.jsonl")).expect("the day's file");
+    let (mut read, _) = crate::placements::read(&kept, day).expect("the log reads");
+    assert_eq!(read.len(), 1, "the one placement kept reads back");
+    (read.remove(0), said.len())
 }
 
 #[test]

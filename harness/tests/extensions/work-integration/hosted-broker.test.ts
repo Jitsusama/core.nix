@@ -27,7 +27,7 @@ const REPO = "test:elsewhere/hosted";
 let root: string;
 let removeHost: () => void;
 
-/** A provider cutting a real, empty git checkout per purpose. */
+/** A provider cutting a real, empty git checkout per purpose, and taking it. */
 const CUTTING: TreeProvider = {
 	id: "hosted-cutting",
 	specificity: 1_000,
@@ -38,7 +38,9 @@ const CUTTING: TreeProvider = {
 		execFileSync("git", ["init", "-q", path]);
 		return { path };
 	},
-	release: async () => {},
+	release: async (held) => {
+		rmSync(held.path, { recursive: true, force: true });
+	},
 };
 
 beforeEach(() => {

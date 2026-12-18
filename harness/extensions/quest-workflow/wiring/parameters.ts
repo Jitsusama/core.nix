@@ -35,13 +35,13 @@ export const QUEST_PARAMETERS = Type.Object({
 	leading: Type.Optional(
 		Type.String({
 			description:
-				"germinate: the leading hypha a ramus branches from. rebranch: the new one, or `null` for none.",
+				"germinate, reclassify: a ramus's leading hypha. rebranch: the new one, or `null` for none.",
 		}),
 	),
 	kind: Type.Optional(
 		Type.String({
 			description:
-				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report.",
+				"germinate, reclassify: hypha, ramus or anastomosis. forage, or colonise over forage's choice: plan, research, brief or report. inoculate: build, study, find, lead, chore, report, list or watch, which picks the model.",
 		}),
 	),
 	note: Type.Optional(

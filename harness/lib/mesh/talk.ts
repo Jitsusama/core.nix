@@ -9,6 +9,9 @@
  * - `delivered`: the session took it, with the person's words;
  * - `reading`: the session is working on it, and on which step;
  * - `replying`: the reply so far, while it is written;
+ * - `heard`: a model call of the session's read words that asked no
+ *   turn (steer-no-turn.ts), which are owed no reply, so it is their
+ *   talk's last word;
  * - `replied`: the whole reply, or `failed` with why there is none.
  *   One `failed` is not the talk's last word: where the session is
  *   parked and its person holds it, its holder says `failed` before
@@ -71,6 +74,7 @@ export type TalkEvent =
 			readonly sentAt?: string;
 			readonly re?: string;
 	  }
+	| { readonly stage: "heard" }
 	| { readonly stage: "reading"; readonly after: string }
 	| { readonly stage: "replying"; readonly text: string }
 	| { readonly stage: "replied"; readonly text: string }

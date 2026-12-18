@@ -270,6 +270,16 @@ QtObject {
             Arming.returnAct(Object.assign({ asking: true, landed: true }, every)), "gave");
         expect("and a Return doubling a landing does nothing more",
             Arming.returnAct(Object.assign({ landed: true, held: true }, every)), "");
+        // A talk picked under an ask's field that offers an act of its own, as his
+        // words never sent that a Return sends on as a line, has that act done by
+        // Return, as its foot says, and no words are given by it; with none picked,
+        // or one that only reads, the words are given as ever.
+        expect("a picked talk that offers an act of its own has it done, giving no words",
+            Arming.returnAct(Object.assign({ asking: true, picked: true }, every)), "picked");
+        expect("none picked so gives the words",
+            Arming.returnAct(Object.assign({ asking: true, picked: false }, every)), "gave");
+        expect("and such a pick is nothing where no words are asked for",
+            Arming.returnAct({ picked: true }), "ran");
         expect("one not held arms first", Arming.returnAct(every), "arming");
         expect("then steps in", Arming.returnAct({ steps: true, ends: true, lands: true }),
             "entered");

@@ -27,9 +27,9 @@ const NAMES: [&str; 3] = ["--name-only", "--system", "x86_64-linux"];
 #[test]
 fn a_machine_that_holds_sessions_evaluates_no_changed_run_and_says_where_it_goes() {
     let changed = Changed::new();
-    // It builds for itself, with every turn free.
+    // It builds for itself, and every turn is held, so a run that waits
+    // for one would wait: none is asked for a turn at all.
     let (held, config) = four_held_here(&changed);
-    drop(held);
     let mark = changed.folder.path().join("holds-none");
     let other = changed.folder.path().join("lent-to-build");
     let file = serde_json::json!({ "unless": [other, mark], "says": SAYS });
@@ -80,7 +80,9 @@ fn a_machine_that_holds_sessions_evaluates_no_changed_run_and_says_where_it_goes
         "a run turned away was kept as passed"
     );
 
-    // With its mark laid the machine holds none, and the run is its own.
+    // With its mark laid the machine holds none, and the run is its own,
+    // on a turn let go.
+    drop(held);
     fs::write(&mark, "").unwrap();
     let (ran, _) = changed.run(&GATE_KEPT);
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
@@ -91,6 +93,43 @@ fn a_machine_that_holds_sessions_evaluates_no_changed_run_and_says_where_it_goes
     assert!(
         !String::from_utf8_lossy(&ran.stderr).contains("holds sessions"),
         "a machine whose mark is laid said it holds sessions: {ran:?}"
+    );
+}
+
+#[test]
+fn a_run_that_waited_for_a_turn_is_asked_again_before_it_evaluates() {
+    // Whoever fills a machine takes its mark away while runs queue on
+    // it: one that came while the machine was kept for runs alone, and
+    // got its turn after, would evaluate beside the sessions laid since.
+    let changed = Changed::new();
+    let (mut held, config) = four_held_here(&changed);
+    let mark = changed.folder.path().join("holds-none");
+    fs::write(&mark, "").unwrap();
+    let file = serde_json::json!({ "unless": [mark], "says": SAYS });
+    fs::write(config.join("holds-sessions"), file.to_string()).unwrap();
+    let given = changed.bin.join("here-was-given");
+    let waited = std::thread::scope(|scope| {
+        let waiting =
+            scope.spawn(|| changed.ran(&[], &GATE_KEPT, Path::new(NO_SECOND), &[WAITS_HERE]));
+        // No event says a run waits, only that it hasn't ended in the
+        // seconds one turned away takes.
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(
+            !waiting.is_finished(),
+            "with its mark laid and every turn held, the run didn't wait"
+        );
+        fs::remove_file(&mark).unwrap();
+        held.pop();
+        waiting.join().unwrap().0
+    });
+    assert_eq!(waited.status.code(), Some(75), "{waited:?}");
+    assert!(
+        !given.exists(),
+        "a run that waited was evaluated beside sessions laid as it waited"
+    );
+    assert!(
+        String::from_utf8_lossy(&waited.stderr).contains(TURNED_AWAY),
+        "a run turned away after its wait wasn't told where it goes: {waited:?}"
     );
 }
 

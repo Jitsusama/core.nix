@@ -17,7 +17,10 @@
 //! the end that asked fetches ([`fetching::Fetching`],
 //! [`resumed::fetched`]): its first line asks the end it reached to
 //! send ([`serving`]), and it lands, so parts cross to a machine
-//! nothing can dial. No node asks a fetch yet.
+//! nothing can dial. No node asks a fetch yet. As the last part of
+//! a session lands, the landing end tells its machine's node
+//! ([`told::Telling`]), which reads for itself that every part lies
+//! whole ([`whole::landed`]) and asks that session's lay.
 //! The landing end alone chooses where bytes lie: a line names a
 //! quest, a session and a part's file, never a path, and a part is
 //! taken only where a done file this machine already holds names it
@@ -40,7 +43,10 @@ pub mod resumed;
 pub mod sending;
 pub mod sends;
 mod serving;
+pub mod told;
+pub mod unlaid;
 pub mod unsent;
+pub mod whole;
 
 #[cfg(test)]
 mod tests;

@@ -44,6 +44,7 @@ import {
 import { sessionsDir } from "../extensions/spend-workflow/indexer.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
+import { askedOfDay } from "./asks-of-cells.ts";
 import { closedAsks } from "./asks-of-realm.ts";
 import {
 	type AfterCompaction,
@@ -760,7 +761,10 @@ async function main(): Promise<void> {
 			);
 		process.exitCode = await sumsRun(day, now, own);
 		if (process.exitCode === 0) {
-			const shared = shareClosedDay(day, [closedAsks(day, now)]);
+			const shared = shareClosedDay(day, [
+				closedAsks(day, now),
+				askedOfDay(day).counted,
+			]);
 			sayOffered(idleDayPath(day), shared);
 			console.log(shared.trimEnd());
 		}

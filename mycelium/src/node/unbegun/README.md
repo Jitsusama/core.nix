@@ -5,3 +5,9 @@ at its start step: which carries are asked after where they went,
 how long the start each failed at is waited out first, and what
 wakes the asking between two looks. It is beside `../unbegun.rs`,
 which asks and answers, so that file grows no longer than it is.
+
+`was_here.rs` holds the last reading that file answers by: whether
+a session of the arrival's was present on this machine since the
+arrival's start was asked here, by the presences, the record of
+sessions and the record of ends, each read by when the session
+last said anything here.

@@ -71,11 +71,39 @@ pub enum Went {
     Ended(u8),
     /// It wasn't sent, or nowhere took it, so it runs here if asked to.
     Nowhere,
-    /// This machine turned it away, and what the run ends as: it builds
-    /// for itself and nix-offload said where to take the run, which
-    /// isn't run here outside the turns it was kept from, or it holds
-    /// sessions, which no run is evaluated beside.
+    /// This machine builds for itself and turned it away, nix-offload
+    /// saying where to take it, and what the run ends as: it isn't run
+    /// here outside the turns it was kept from.
     TurnedAway(Failure),
+    /// This machine holds sessions, which no run is evaluated beside,
+    /// and what the run ends as.
+    Held(Failure),
+}
+
+impl Went {
+    /// Whether a keep of a head that went so is kept, as main's keeper
+    /// asks: not yet, where it's sent again in minutes, or why not,
+    /// where it waits as long as a failure.
+    pub fn kept(self) -> Result<bool, String> {
+        match self {
+            Self::Ended(0) => Ok(true),
+            // No builder answered while a lender runs, as when a switch
+            // replaces one, or a builder the keep is counted on lacks
+            // its record: either is sent again in minutes. So is a
+            // machine that builds for itself, having waited its longest
+            // for a turn and given up.
+            Self::Ended(crate::UNANSWERED) | Self::TurnedAway(_) => Ok(false),
+            Self::Ended(_) => Err("the far side's run failed".to_owned()),
+            // Not sent at all, for a reason that holds as long as the
+            // head does, so it waits as long as a failure.
+            Self::Nowhere => Err("it wasn't sent to a builder".to_owned()),
+            // No ask in minutes finds the sessions gone, and each one
+            // fetches and names the checks beside them.
+            Self::Held(_) => {
+                Err("this machine holds sessions, so no head is kept on it".to_owned())
+            }
+        }
+    }
 }
 
 /// How a run ends that nix-offload turned away on a machine that builds
@@ -125,13 +153,13 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
     let held = takes.lines().any(|line| line == HOLDS_SESSIONS);
     if options.here {
         return Ok(if held {
-            Went::TurnedAway(held_here())
+            Went::Held(held_here())
         } else {
             Went::Nowhere
         });
     }
     Ok(match offered(options, root, base, system, takes)? {
-        Went::Nowhere if held => Went::TurnedAway(held_unsent()),
+        Went::Nowhere if held => Went::Held(held_unsent()),
         went => went,
     })
 }
@@ -263,7 +291,8 @@ fn offered(
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
     Ok(match status.code() {
-        Some(NOT_TAKEN) if itself => Went::TurnedAway(turned_away(held)),
+        Some(NOT_TAKEN) if held => Went::Held(turned_away(true)),
+        Some(NOT_TAKEN) if itself => Went::TurnedAway(turned_away(false)),
         Some(NOT_TAKEN) => {
             eprintln!("changed-checks: no builder took the run");
             Went::Nowhere
@@ -363,4 +392,30 @@ fn given(options: &Options, base: &str, system: &str) -> Vec<String> {
         given.extend(["--system".to_owned(), system.to_owned()]);
     }
     given
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_keep_waits_as_long_as_a_failure_on_a_machine_that_holds_sessions() {
+        // Sent again in minutes, as a keep turned away for the turns
+        // is, it fetched and named the checks beside the sessions each
+        // time, and was said to have got no turn.
+        let held = "this machine holds sessions, so no head is kept on it";
+        for ended in [held_here(), held_unsent(), turned_away(true)] {
+            let what = ended.what.clone();
+            assert_eq!(
+                Went::Held(ended).kept(),
+                Err(held.to_owned()),
+                "a keep that ended «{what}» is sent again in minutes"
+            );
+        }
+        assert_eq!(
+            Went::TurnedAway(turned_away(false)).kept(),
+            Ok(false),
+            "a keep turned away for the turns isn't sent again in minutes"
+        );
+    }
 }

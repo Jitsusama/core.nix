@@ -14,8 +14,9 @@
 //! file and never standing for a to-do of the folder's that takes its
 //! key, an act on the far one he was shown refused once it has, his
 //! done on one holding for that saying of it alone, one whose session
-//! goes by no address offered its put-off alone, and his done handed
-//! to its session through the node, sent again by itself once refused.
+//! goes by no address offered its put-off alone, his done handed
+//! to its session through the node, sent again by itself once refused,
+//! and one that session turns back waiting on him again, saying why.
 //!
 //! Long because every case here follows the one stand-in node, whose
 //! watches and steers the helpers below stand in: a second file would
@@ -39,8 +40,10 @@ mod watching;
 use started::{begun, command, written};
 use watching::{take, told};
 
-/// A stand-in node at `socket`, taking the two watches the daemon opens
-/// on it, whichever comes first. To the watch of the realm's machines,
+/// A stand-in node at `socket`, taking the three watches the daemon opens
+/// on it, whichever comes first. To the watch of its talks it says none
+/// whole, and then whatever is sent it under `talks`; to the watch of the
+/// realm's machines,
 /// asked when a name moves, it says two whole, the one here named
 /// laptop; whatever is sent it, the sessions whole where it is a list and
 /// else the watch's own word ([`changed`]), it says to the watch of its
@@ -55,11 +58,16 @@ fn node_steering(socket: &Path) -> (Sender<Value>, Receiver<Value>) {
     thread::spawn(move || {
         let mut sessions = None;
         let mut machines = None;
-        while sessions.is_none() || machines.is_none() {
+        let mut talks = None;
+        while sessions.is_none() || machines.is_none() || talks.is_none() {
             let (mut watch, _) = listener.accept().expect("the daemon opens its watches");
             let wanted = asked_of(&watch, "watch").unwrap_or_default();
             if wanted["kind"] == "session" {
                 sessions = Some(watch);
+            } else if wanted["kind"] == "talk" {
+                let none = json!({"id": 2, "records": []});
+                writeln!(watch, "{none}").expect("the watch is told no talks");
+                talks = Some(watch);
             } else if wanted["kind"] == "machine" && wanted["when"] == json!(["name"]) {
                 let named = json!({"id": 2, "records": [
                     {"key": "machine:harbour", "kind": "machine", "name": "harbour",
@@ -74,17 +82,20 @@ fn node_steering(socket: &Path) -> (Sender<Value>, Receiver<Value>) {
                 writeln!(watch, "{refused}").expect("the watch is told it's refused");
             }
         }
-        let (Some(mut watch), Some(_machines)) = (sessions, machines) else {
+        let (Some(mut watch), Some(_machines), Some(mut talks)) = (sessions, machines, talks)
+        else {
             return;
         };
         thread::spawn(move || steering(&listener, &steers));
         for sessions in said {
-            let answer = if sessions.is_array() {
-                json!({"id": 2, "records": sessions})
+            let written = if let Some(talked) = sessions.get("talks") {
+                writeln!(talks, "{talked}")
+            } else if sessions.is_array() {
+                writeln!(watch, "{}", json!({"id": 2, "records": sessions}))
             } else {
-                sessions
+                writeln!(watch, "{sessions}")
             };
-            if writeln!(watch, "{answer}").is_err() {
+            if written.is_err() {
                 return;
             }
         }
@@ -625,7 +636,7 @@ fn his_done_resting_for_a_session_that_ended_goes_to_one_that_only_loads_its_hyp
     says.send(ended.clone()).expect("the stand-in node runs");
     told(&mut client, &mut held, |held| {
         let loaded = held.get("to-do:QEST-F:loaded");
-        loaded.is_none_or(|loaded| loaded["item"]["owner"]["state"] == "ended")
+        loaded.is_some_and(|loaded| loaded["item"]["owner"]["state"] == "ended")
     });
     let done = ask_of(&held, "loaded", "done", 2);
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
@@ -952,12 +963,17 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
     let wait = Duration::from_secs(30);
     let first = steers.recv_timeout(wait).unwrap_or_default();
     let at = first["steer"]["at"].clone();
+    let id = first["steer"]["id"].clone();
     assert_eq!(
         first,
         json!({"id": 2, "ask": "steer", "address": "SKIFF1", "steer": {
             "act": "answer", "want": "to-do:QEST-F:handed", "from": "joel",
-            "value": "done", "raised": 1, "at": at}}),
+            "value": "done", "raised": 1, "at": at, "id": id}}),
         "to steer its session by its address with an answer of done to that saying"
+    );
+    assert!(
+        id.as_str().is_some_and(|id| id.starts_with("answer-")),
+        "under the name of a talk its session says how it went on: {id}"
     );
     let gave = at
         .as_str()
@@ -974,8 +990,14 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
             && line.contains("the node said \"harbour is out of reach\""),
         "the journal is told of the send refused, in the node's words: {missed:?}"
     );
-    let again = steers.recv_timeout(wait).unwrap_or_default();
-    assert_eq!(again, first, "the same done, sent again by itself");
+    let mut again = steers.recv_timeout(wait).unwrap_or_default();
+    let anew = again["steer"]["id"].clone();
+    assert!(
+        anew.is_string() && anew != id,
+        "sent again by itself, under a name of its own: {anew} after {id}"
+    );
+    again["steer"]["id"] = id;
+    assert_eq!(again, first, "the same done");
     let reached = heard_until(&journal, "reached the inbox");
     assert_eq!(
         reached.last().map(String::as_str),
@@ -984,5 +1006,123 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
              on send 2"
         ),
         "and the journal is told of the send that got there: {reached:?}"
+    );
+}
+
+/// What the stand-in node's watch of its talks is told as the session
+/// SKIFF1 says `stage` of the send named `id`, with `why`.
+fn talked(id: &Value, stage: &str, why: &str) -> Value {
+    let id = id.as_str().unwrap_or_default();
+    json!({"talks": {"id": 2, "changed": [{"key": format!("talk:SKIFF1/{id}"),
+        "kind": "talk", "address": "SKIFF1", "id": id,
+        "lines": [{"stage": stage, "why": why, "at": "2026-12-17T20:00:00.000Z"}]}]}})
+}
+
+// His done handed to a session is not taken until that session says
+// so: one it turns back waits on him again, its record saying why and
+// how often, the journal told how long the why is and none of its
+// letters, kept on this machine's disk; a done there is sent anew under
+// a new name, and one the session takes is told taken.
+#[test]
+fn his_done_its_session_turns_back_waits_on_him_again_saying_why_until_it_is_taken() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let (says, steers) = node_steering(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1,
+        "raisedAt": "2026-12-17T19:00:00.000Z"});
+    says.send(elsewhere(&json!([said("turned", &more)])))
+        .expect("the stand-in node runs");
+    let kept = dir.join("state/far.json");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:turned")
+    });
+    let state = |held: &BTreeMap<String, Value>| held["to-do:QEST-F:turned"]["state"].clone();
+    let mark = |held: &BTreeMap<String, Value>| held["to-do:QEST-F:turned"]["turnedBack"].clone();
+    // The waits only bound how long a daemon that never sends is
+    // waited on. The stand-in node refuses the first steer it is asked.
+    let wait = Duration::from_secs(30);
+    let mut asked = 2;
+    let mut handed = |client: &mut daemon_client::Client, held: &mut BTreeMap<String, Value>| {
+        let done = ask_of(held, "turned", "done", asked);
+        asked += 1;
+        let answer = client.ask_hearing(&done, |said| take(held, said));
+        assert_eq!(answer["done"], true, "his done on it: {answer}");
+        steers.recv_timeout(wait).unwrap_or_default()["steer"]["id"].clone()
+    };
+    let refused = handed(&mut client, &mut held);
+    let first = steers.recv_timeout(wait).unwrap_or_default()["steer"]["id"].clone();
+    assert!(
+        refused.is_string() && first.is_string() && refused != first,
+        "each send names a talk of its own: {refused} and then {first}"
+    );
+    told(&mut client, &mut held, |held| state(held) == "done");
+    let why = "nothing here waits for it any more, so nothing took it";
+    says.send(talked(&refused, "failed", why))
+        .expect("the stand-in node runs");
+    says.send(talked(&first, "failed", why))
+        .expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| state(held) == "now");
+    let back = mark(&held);
+    assert_eq!(
+        (
+            &back["why"],
+            &back["times"],
+            &back["last"],
+            back["at"].is_string()
+        ),
+        (&json!(why), &json!(1), &back["at"], true),
+        "turned back by its session it waits on him again, its record saying why, once, \
+         and since when; a word under the name of a send the node refused is none: {back}"
+    );
+    let last = |words: &str| heard_until(&journal, words).pop().unwrap_or_default();
+    assert_eq!(
+        last("was turned back"),
+        "<4>the done given on \"QEST-F:turned\" for the session SKIFF1 was turned back by \
+         that session: 54 letters of why",
+        "the journal is told so, and how long the why is"
+    );
+    let written = fs::read_to_string(&kept).unwrap_or_default();
+    let written = serde_json::from_str::<Value>(&written).unwrap_or_default();
+    let beside = &written["kept"]["QEST-F:turned"];
+    assert_eq!(
+        (&beside["turned"]["why"], beside.get("done")),
+        (&json!(why), None),
+        "the mark is kept beside its to-do, and his done there no longer: {beside}"
+    );
+    let second = handed(&mut client, &mut held);
+    assert!(
+        second.is_string() && second != first,
+        "a done on the row that came back is sent under a new name: {second} after {first}"
+    );
+    told(&mut client, &mut held, |held| state(held) == "done");
+    says.send(talked(&second, "failed", ""))
+        .expect("the stand-in node runs");
+    told(&mut client, &mut held, |held| state(held) == "now");
+    let again = mark(&held);
+    assert_eq!(
+        (&again["at"], &again["times"], &again["why"]),
+        (&back["at"], &json!(2), &json!("")),
+        "turned back again it keeps when it first was, and counts: {again}"
+    );
+    assert_eq!(
+        last("was turned back again"),
+        "<4>the done given on \"QEST-F:turned\" for the session SKIFF1 was turned back \
+         again, 2 times: no why given",
+        "and the journal is told how often"
+    );
+    let third = handed(&mut client, &mut held);
+    told(&mut client, &mut held, |held| state(held) == "done");
+    says.send(talked(&third, "delivered", ""))
+        .expect("the stand-in node runs");
+    assert_eq!(
+        (last("was taken").as_str(), state(&held)),
+        (
+            "<6>the done given on \"QEST-F:turned\" was taken by the session SKIFF1",
+            json!("done")
+        ),
+        "one its session takes is told taken, and stays his word"
     );
 }

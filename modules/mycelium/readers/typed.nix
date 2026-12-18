@@ -154,7 +154,7 @@ in
       many characters it holds, a sum that names that one line, keyed
       by a secret the reader keeps on this machine, whether it was
       typed at the session or said to it from outside, and the last
-      part of its quest's id, or NONE. Never a word of the line, and
+      part of its hypha's id, or NONE. Never a word of the line, and
       the sum is no sha256 of them: the same words typed again say
       another, and it compares with nothing the harness or another
       machine says of a line. None by default, and with none nothing

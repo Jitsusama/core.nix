@@ -48,6 +48,12 @@ pub trait Ground {
     fn account(&self) -> u32 {
         rustix::process::geteuid().as_raw()
     }
+    /// Told as the last part of `session`'s scratch lands here from
+    /// `from`, or is found laid, so every part its done file under
+    /// `quest` names lies whole. A ground with nobody to tell does
+    /// nothing by it; one whose machine runs a node tells that node
+    /// ([`super::told::Telling`]).
+    fn whole_landed(&self, _quest: &str, _session: &str, _from: &str) {}
 }
 
 /// A machine lent to what stands on it for a while: a fetch keeps
@@ -71,6 +77,10 @@ impl<G: Ground + ?Sized> Ground for &G {
 
     fn account(&self) -> u32 {
         (**self).account()
+    }
+
+    fn whole_landed(&self, quest: &str, session: &str, from: &str) {
+        (**self).whole_landed(quest, session, from);
     }
 }
 

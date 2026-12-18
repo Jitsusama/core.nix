@@ -26,7 +26,7 @@ pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod answer;
-pub use answer::Answer;
+pub use answer::{Answer, Reply};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bearing;
@@ -34,7 +34,7 @@ pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod bulk;
-pub use bulk::{BulkAsked, BulkFared, BulkPart};
+pub use bulk::{BulkAsked, BulkFared, BulkLanded, BulkPart};
 mod by;
 pub use by::By;
 mod business;
@@ -364,6 +364,8 @@ pub enum Request {
     BulkSend(BulkAsked),
     /// How each part of such a send fared ([`Response::BulkFared`]).
     BulkFared(BulkAsked),
+    /// Every part of a session's scratch landed here ([`BulkLanded`]).
+    BulkLanded(BulkLanded),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -563,9 +565,9 @@ pub enum Request {
     /// Whether the arrival of a carried session that another
     /// machine's carry asked of this one began no session here
     /// ([`Unbegun`]), answered [`Response::Noted`] where none did:
-    /// no hold here names the session, none of it waits to start,
-    /// and none was ever present here. Anything else is refused
-    /// saying which, and is no yes. A node answers it only to the
+    /// no hold here names the session, none of it waits to start, and
+    /// none was present here since its start was asked. Anything else
+    /// is refused saying which, and is no yes. It is answered only to the
     /// end of its link with the machine that asks, which says that
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
@@ -1008,9 +1010,6 @@ impl Secret {
         }
     }
 }
-
-/// The node's answer to one request.
-pub type Reply = Result<Response, String>;
 
 #[cfg(test)]
 mod tests;

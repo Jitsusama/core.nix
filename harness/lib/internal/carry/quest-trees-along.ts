@@ -107,7 +107,7 @@ import {
 	placesTrees,
 	saidOfPlaced,
 } from "./along-placed.ts";
-import { ROOM_TREES_LINK } from "./arrival-place.ts";
+import { roomTreesLink } from "./arrival-place.ts";
 import { type ReadsCredentials, readsHere } from "./credential-files.ts";
 import { doneFileOf, doneNames, readHandover, withinHome } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
@@ -508,7 +508,12 @@ function addedHere(places: AlongPlaces): readonly Named[] {
  * reaches them, is taken by its name.
  */
 function whyNowhere(named: string): string {
-	return `it lies at ${named}, where no machine puts a tree that arrives: one is taken by its name only at ~/${ROOM_TREES_LINK.join("/")}, as a tree there or its src`;
+	const link = roomTreesLink();
+	const taken =
+		link === undefined
+			? "none is taken by its name where a place's config tells no trees its sessions share"
+			: `one is taken by its name only at ~/${link.join("/")}, as a tree there or its src`;
+	return `it lies at ${named}, where no machine puts a tree that arrives: ${taken}`;
 }
 
 /**

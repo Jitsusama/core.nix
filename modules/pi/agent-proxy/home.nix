@@ -212,7 +212,9 @@ in
     # bound to the proxy, so neither puts back the key its stop took out;
     # the path is watching before the proxy writes its first key. The
     # timer isn't ordered after the proxy, which a timer's own ordering
-    # before timers.target would make a cycle of at login.
+    # before timers.target would make a cycle of at login. Each run is in
+    # the background: a user unit that names no slice runs among the
+    # person's apps, where what it waits for memory is counted as theirs.
     systemd.user.services.pi-agent-proxy-os-login = lib.mkIf osLogin {
       Unit = {
         Description = "Put pi's agent proxy's OS Login key in the person's login profile";
@@ -223,6 +225,7 @@ in
       };
       Service = {
         Type = "oneshot";
+        Slice = "background.slice";
         ExecStart = "${lib.getExe osLoginRegister} register ${osLoginKey}";
         # A few seconds for the key, then three calls of a minute each.
         TimeoutStartSec = "4min";

@@ -112,10 +112,16 @@ describe("a machine's roles table", () => {
 describe("the table the package ships", () => {
 	const table = shippedRoles();
 
-	it("names every role, each candidate with its effort", () => {
+	// Watching names none: the one setting measured for it rested without
+	// a message its watch owed, so it runs on the machine's default model
+	// until a measure names a setting that misses no more than that does.
+	it("names every role, each candidate with its effort, and no candidate for watching", () => {
+		expect(table.watch, "watching's row").toEqual([]);
 		for (const role of WORK_ROLE_NAMES) {
 			const candidates = table[role] ?? [];
-			expect(candidates.length, `${role} has a candidate`).toBeGreaterThan(0);
+			if (role !== "watch") {
+				expect(candidates.length, `${role} has a candidate`).toBeGreaterThan(0);
+			}
 			for (const candidate of candidates) {
 				expect(
 					candidate.level,
@@ -140,12 +146,13 @@ describe("the table the package ships", () => {
 			config: "anthropic/claude-opus-5-5:medium",
 			report: "anthropic/claude-opus-5-5:high",
 			list: "anthropic/claude-fable-5-2:medium",
-			watch: "anthropic/claude-sonnet-5-5:medium",
+			watch: undefined,
 		});
 	});
 
-	it("resolves every role on a machine with Anthropic's models alone", () => {
+	it("resolves every role that names a candidate on a machine with Anthropic's models alone", () => {
 		for (const role of WORK_ROLE_NAMES) {
+			if (role === "watch") continue;
 			const resolved = resolveRole(table, role, only("anthropic"));
 			expect(resolved.candidate?.provider, role).toBe("anthropic");
 		}
@@ -158,11 +165,13 @@ describe("the table the package ships", () => {
 		});
 	});
 
-	it("runs watching on the plan's Sonnet where only the plan is signed in", () => {
-		const { candidate } = resolveRole(table, "watch", only("claude-code"));
-		expect(candidate && candidateWord(candidate)).toBe(
-			"claude-code/claude-sonnet-5:medium",
-		);
+	it("leaves watching to the machine's default model, whatever the machine can ask", () => {
+		const reach = only("anthropic", "openai", "claude-code");
+		expect(resolveRole(table, "watch", reach)).toEqual({
+			role: "watch",
+			rank: -1,
+			passed: [],
+		});
 	});
 
 	it("refuses a shipped file its reader can't take, saying why", () => {
