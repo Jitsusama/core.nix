@@ -3482,7 +3482,10 @@ ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine
 beside, while this node keeps that its machine answered an end this
 node relayed, which is two days, or until it sees that hold run on
-(above). A machine
+(above). An end the machine a carry moved the lane to answered is
+kept so of the lane as the book names it, by the machine it landed
+on and the hold its sprout was answered, as it is of the hold asked
+there. A machine
 beside says nothing over a link of a lane that ended there with no
 end asked through this node, so such a lane is told still, with no
 address once no session is listed in its hold, until the book lets
