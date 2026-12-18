@@ -168,6 +168,9 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `reader_asked.rs`: what is asked of a worker given a quest only
+  to read: its own journal of a day, the one file of the record
+  taken from it.
 - `removed.rs`: a file of a record that a worker given its quest to
   write removes: taken away here, kept first, where a session of the
   quest lives on that worker, only workers ever changed the file and
