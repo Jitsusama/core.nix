@@ -16,7 +16,8 @@ What `../bidding.rs` keeps apart from itself:
   handed to none.
 - `kept/`: its cases, `tests.rs`: what a restart keeps, a decline,
   the stamp of one bid here, 30 days, the most of 4096, a file that
-  can't take a write, be read or be flushed, and the five of one a
+  can't take a write, be read or be flushed under its name, a folder
+  that can't be read, which no flush opens, and the five of one a
   link brought: kept only where bid later than the one held, not
   kept from more than 300 seconds ahead, lapsed, while 4096 stand
   each bid later, or where the file can't take it; and what is

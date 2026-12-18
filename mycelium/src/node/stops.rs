@@ -465,7 +465,11 @@ fn written(record: &Record, maker: &str) -> Result<Vec<u8>, String> {
 /// record was taken away to make room for it, `made_room` is given
 /// the line for the log, however the keep ends after. Every
 /// account may read the file, whatever the node's own mask: a session
-/// runs as another account than the node.
+/// runs as another account than the node. The folder's sync, which
+/// would empty a file another writer renamed into it unsynced
+/// ([`crate::lasting`]), harms none here: the folder is the node's
+/// account's alone to write, each record is synced before its rename,
+/// and a drop, which leaves no file to sync, is kept by nothing else.
 ///
 /// # Errors
 ///

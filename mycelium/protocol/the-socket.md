@@ -11050,7 +11050,11 @@ as one it kept is, and a keep writes over the record of an id whoever
 laid it all the same. One that isn't there is `dropped` already.
 The node holds nothing of a stop besides the file: it keeps no list
 of what it was asked, asks nothing again, and lifts nothing by
-itself.
+itself. The folder is synced, though a folder's sync empties each
+file renamed into it unsynced since the file system's last commit:
+this one is the node's account's alone to write, each record is
+synced before its rename, and a record dropped leaves no file to
+sync in its place.
 
 The folder is the one the node was told of as it started, `mycelium
 node --stops DIR`, named whole from the root or the node refuses to
