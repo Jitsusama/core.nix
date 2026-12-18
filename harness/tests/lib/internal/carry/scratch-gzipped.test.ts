@@ -5,6 +5,7 @@
  * leaves nothing behind where one doesn't hold.
  */
 
+import { randomBytes } from "node:crypto";
 import {
 	existsSync,
 	readFileSync,
@@ -14,7 +15,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { crc32, deflateRawSync, gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	gzipFile,
@@ -49,6 +50,20 @@ const beside = (plain: Buffer) => {
 	return { dir, from, gz: join(dir, "s.scratch.tar.gz"), to: join(dir, "out") };
 };
 
+/**
+ * A member as a carry writes one, opening as `gz`'s first does: what
+ * `holds` deflates to, or `body` in its place, then the sum and the
+ * length `holds` has.
+ */
+const member = (gz: string, holds: Buffer, body = deflateRawSync(holds)) => {
+	const head = Buffer.from(readFileSync(gz).subarray(0, 20));
+	const tail = Buffer.alloc(8);
+	tail.writeUInt32LE(crc32(holds), 0);
+	tail.writeUInt32LE(holds.length, 4);
+	head.writeUInt32LE(head.length + body.length + tail.length, 16);
+	return Buffer.concat([head, body, tail]);
+};
+
 describe("a scratch's archive, gzipped to cross", () => {
 	it("is named for the archive it holds, and that name read back", () => {
 		expect(gzippedNameOf("s.scratch.tar")).toBe("s.scratch.tar.gz");
@@ -66,6 +81,19 @@ describe("a scratch's archive, gzipped to cross", () => {
 
 		expect(bytes).toBe(statSync(gz).size);
 		expect(bytes).toBeLessThan(plain.length / 4);
+		expect(unzipFile(gz, to, plain.length)).toBeUndefined();
+		expect(readFileSync(to).equals(plain), "the same bytes").toBe(true);
+	});
+
+	it("unzips whole where nothing of it gzips smaller, each member within what one may be", async () => {
+		const plain = randomBytes(2 * MEMBER_HOLDS + 1);
+		const { from, gz, to } = beside(plain);
+
+		const bytes = await gzipFile(from, gz);
+
+		// Three members, each stored at a few hundred bytes' cost.
+		expect(bytes).toBeGreaterThan(plain.length);
+		expect(bytes).toBeLessThan(plain.length + 3 * 1024);
 		expect(unzipFile(gz, to, plain.length)).toBeUndefined();
 		expect(readFileSync(to).equals(plain), "the same bytes").toBe(true);
 	});
@@ -100,6 +128,79 @@ describe("a scratch's archive, gzipped to cross", () => {
 		const why = unzipFile(gz, to, 4 * MIB);
 
 		expect(why).toMatch(/^its member at byte 0 doesn't unzip/);
+		expect(existsSync(to), "a part of it").toBe(false);
+	});
+
+	it.each([
+		["the sum it ends on", 8, "another sum"],
+		["the length it ends on", 4, "another length"],
+	])("is said damaged by %s alone", async (_what, fromEnd, how) => {
+		const { from, gz, to } = beside(lines(4096));
+		const bytes = await gzipFile(from, gz);
+		const file = readFileSync(gz);
+		file[bytes - fromEnd] = (file[bytes - fromEnd] ?? 0) ^ 0x01;
+		writeFileSync(gz, file);
+
+		expect(unzipFile(gz, to, MIB)).toBe(
+			`its member at byte 0 doesn't unzip (${how})`,
+		);
+		expect(existsSync(to), "a part of it").toBe(false);
+	});
+
+	it("is said damaged where bytes follow what a member unzips to", async () => {
+		const { from, gz, to } = beside(lines(4096));
+		await gzipFile(from, gz);
+		const holds = lines(4096);
+		const padded = Buffer.concat([deflateRawSync(holds), Buffer.alloc(64)]);
+		writeFileSync(gz, member(gz, holds, padded));
+
+		expect(unzipFile(gz, to, MIB)).toBe(
+			"its member at byte 0 doesn't unzip (bytes follow what it holds)",
+		);
+		expect(existsSync(to), "a part of it").toBe(false);
+	});
+
+	it.each([
+		["longer than a member may be", 0xffffffff],
+		["shorter than a member's own ends", 27],
+	])("is not read where a member says it is %s", async (_what, length) => {
+		const { from, gz, to } = beside(lines(4096));
+		await gzipFile(from, gz);
+		const file = readFileSync(gz);
+		file.writeUInt32LE(length, 16);
+		writeFileSync(gz, file);
+
+		expect(unzipFile(gz, to, MIB)).toBe(
+			"its member at byte 0 is none a carry gzips",
+		);
+		expect(existsSync(to), "a part of it").toBe(false);
+	});
+
+	it("is unzipped no further than a member may hold, whatever one unzips to", async () => {
+		const { from, gz, to } = beside(lines(4096));
+		await gzipFile(from, gz);
+		writeFileSync(gz, member(gz, Buffer.alloc(2 * MEMBER_HOLDS)));
+
+		expect(unzipFile(gz, to, 4 * MIB)).toMatch(
+			/^its member at byte 0 doesn't unzip \(/,
+		);
+		expect(existsSync(to), "a part of it").toBe(false);
+	});
+
+	it("is not walked where its members hold nothing, or less than one holds before the last", async () => {
+		const { from, gz, to } = beside(lines(4096));
+		await gzipFile(from, gz);
+		const none = member(gz, Buffer.alloc(0));
+		const short = member(gz, lines(4096));
+
+		writeFileSync(gz, Buffer.concat(Array.from({ length: 300 }, () => none)));
+		expect(unzipFile(gz, to, MIB), "members that hold nothing").toBe(
+			"its member at byte 0 is none a carry gzips",
+		);
+		writeFileSync(gz, Buffer.concat([short, short]));
+		expect(unzipFile(gz, to, MIB), "a short member before the last").toBe(
+			"its member at byte 0 is none a carry gzips",
+		);
 		expect(existsSync(to), "a part of it").toBe(false);
 	});
 
