@@ -25665,10 +25665,13 @@ mod tests {
     }
 
     // What a worker given the quest to write may not do, a reader may
-    // not either: its journal never replaces a copy this machine
-    // changed apart, nor is its deletion taken.
+    // not either: its deletion of its journal is never taken here.
+    // Its journal is its own to write, though: what stands in it here
+    // other than the copy held is no change of this machine's, so the
+    // reader's next copy is laid over it, none is put beside, and
+    // what stood is kept first in the node's own folder.
     #[test]
-    fn a_readers_journal_goes_beside_a_copy_changed_here_and_is_never_deleted_here() {
+    fn a_readers_journal_is_laid_over_what_was_written_into_it_here_and_is_never_deleted_here() {
         let (skiff, tern, mut near, mut far) = written_then_read_by_tern();
         tern.write(TERNS_JOURNAL, "a line\n");
         for _ in 0..4 {
@@ -25689,19 +25692,14 @@ mod tests {
         let beside = theirs_beside(TERNS_JOURNAL, "tern");
         assert_eq!(
             (skiff.read(TERNS_JOURNAL), skiff.read(&beside)),
-            (
-                Some("skiff's\n".to_owned()),
-                Some("a line\nand tern's\n".to_owned())
-            ),
-            "written apart, tern's is kept beside skiff's, which stands"
+            (Some("a line\nand tern's\n".to_owned()), None),
+            "wanted tern's next copy laid over what was written into its journal on skiff, \
+             and no copy put beside it"
         );
         assert_eq!(
-            said_since(before, "from tern, a worker"),
-            [format!(
-                "put record/{TERNS_JOURNAL} of {QUEST} from tern, a worker given it only to \
-                 read, its own journal, beside this machine's copy of it, as {beside}"
-            )],
-            "said put beside, and as a reader's"
+            said_since(before, "kept what stood here").len(),
+            1,
+            "wanted the log saying once where what stood on skiff is kept"
         );
 
         fs::remove_file(tern.places.quests.join(QUEST).join(TERNS_JOURNAL)).expect("removed");
@@ -25710,8 +25708,13 @@ mod tests {
         }
         assert_eq!(
             skiff.read(TERNS_JOURNAL).as_deref(),
-            Some("skiff's\n"),
+            Some("a line\nand tern's\n"),
             "removed on tern, it stays here"
+        );
+        assert_eq!(
+            emptied_then_written::kept_of(&skiff, TERNS_JOURNAL),
+            ["skiff's\n"],
+            "and what was written into it on skiff reads back whole from the copy kept"
         );
     }
 

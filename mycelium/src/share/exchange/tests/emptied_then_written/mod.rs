@@ -6,13 +6,15 @@
 //! holds is kept, in its node's own folder, before a write into a
 //! file the worker held cut takes its place. `emptied_here` holds
 //! what stands of a file named for a machine that is emptied on
-//! one end by no writer.
+//! one end by no writer, and `kept_first` what is kept of one
+//! written into there before its writer's copy is laid over it.
 
 use std::io::Write as _;
 
 use super::*;
 
 mod emptied_here;
+mod kept_first;
 
 const NEWER: &str = "what home wrote meanwhile\n";
 
@@ -182,6 +184,21 @@ fn a_workers_copy_cut_to_nothing_is_let_be_and_said_once() {
         [line],
         "wanted the log told once a link of one file, however often it is cut"
     );
+}
+
+/// What `machine`'s node keeps of the record's file at `path` in
+/// its own folder of what went at another machine's word: the text
+/// of each lot's copy, the first kept first.
+pub(super) fn kept_of(machine: &Machine, path: &str) -> Vec<String> {
+    let lots = machine.places.state.join("before-share/deleted");
+    let listed = fs::read_dir(lots.join(QUEST))
+        .into_iter()
+        .flatten()
+        .flatten();
+    let mut lots: Vec<PathBuf> = listed.map(|lot| lot.path()).collect();
+    lots.sort();
+    let read = |lot: &PathBuf| fs::read_to_string(lot.join("record").join(path)).ok();
+    lots.iter().filter_map(read).collect()
 }
 
 /// The copies skiff's node keeps of [`NOTES`] in its own folder of

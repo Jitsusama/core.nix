@@ -17,19 +17,19 @@ use super::*;
 /// The day of skiff's own journey.
 const SKIFFS: &str = "attachments/journey/2026-12-18-from-skiff.md";
 /// The same day of kestrel's.
-const KESTRELS: &str = "attachments/journey/2026-12-18-from-kestrel.md";
+pub(super) const KESTRELS: &str = "attachments/journey/2026-12-18-from-kestrel.md";
 /// The same day of tern's.
-const TERNS: &str = "attachments/journey/2026-12-18-from-tern.md";
-const DAY: &str = "- 09:14 a line of the day\n";
+pub(super) const TERNS: &str = "attachments/journey/2026-12-18-from-tern.md";
+pub(super) const DAY: &str = "- 09:14 a line of the day\n";
 /// The day as its writer wrote it next.
-const NEXT: &str = "- 09:14 a line of the day\n- 09:20 and one more\n";
+pub(super) const NEXT: &str = "- 09:14 a line of the day\n- 09:20 and one more\n";
 /// The day as its writer wrote it after that, which neither begins
 /// with [`NEXT`] nor begins it.
 const LAST: &str = "- 09:14 a line of the day\n- 09:21 one more, said again\n";
 
 /// Skiff and kestrel sharing the hypha, each holding its README,
 /// with each one's end of their link.
-fn two_sharing() -> (Machine, Machine, Exchange, Exchange) {
+pub(super) fn two_sharing() -> (Machine, Machine, Exchange, Exchange) {
     let skiff = Machine::new("skiff");
     let kestrel = Machine::new("kestrel");
     skiff.write("README.md", "# Shared\n");
@@ -46,24 +46,24 @@ fn two_sharing() -> (Machine, Machine, Exchange, Exchange) {
 
 /// Skiff and tern, a worker lent the hypha to write, with each
 /// one's end of their link.
-fn lent_to_tern() -> (Machine, Machine, Exchange, Exchange) {
+pub(super) fn lent_to_tern() -> (Machine, Machine, Exchange, Exchange) {
     lent("tern", "# A Quest\n", &journey_of(&[]))
 }
 
 /// Each one's end of a link of skiff's to kestrel made anew, as
 /// after their nodes begin again.
-fn begun_again(skiff: &Machine, kestrel: &Machine) -> (Exchange, Exchange) {
+pub(super) fn begun_again(skiff: &Machine, kestrel: &Machine) -> (Exchange, Exchange) {
     (skiff.exchange(kestrel), kestrel.exchange(skiff))
 }
 
 /// Each one's end of a link of skiff's to its worker tern made anew.
-fn begun_again_lent(skiff: &Machine, tern: &Machine) -> (Exchange, Exchange) {
+pub(super) fn begun_again_lent(skiff: &Machine, tern: &Machine) -> (Exchange, Exchange) {
     (skiff.exchange(tern).for_worker(), tern.exchange(skiff))
 }
 
 /// Has `writer` write the file at `path` as [`DAY`], and the two
 /// ends talk until `taker` holds it.
-fn taken_by(
+pub(super) fn taken_by(
     taker: &Machine,
     writer: &Machine,
     path: &str,
@@ -82,12 +82,16 @@ fn taken_by(
 }
 
 /// What each of `one` and `two` holds of the file at `path`.
-fn each_holds(one: &Machine, two: &Machine, path: &str) -> (Option<String>, Option<String>) {
+pub(super) fn each_holds(
+    one: &Machine,
+    two: &Machine,
+    path: &str,
+) -> (Option<String>, Option<String>) {
     (one.read(path), two.read(path))
 }
 
 /// What two machines that each hold a file as `text` read of it.
-fn both(text: &str) -> (Option<String>, Option<String>) {
+pub(super) fn both(text: &str) -> (Option<String>, Option<String>) {
     (Some(text.to_owned()), Some(text.to_owned()))
 }
 
@@ -228,7 +232,7 @@ fn a_day_emptied_here_reaches_no_third_machine_empty() {
 
 /// The files tern's sessions write of one hypha, each named for
 /// tern as the harness names it.
-const MANY: [&str; 12] = [
+pub(super) const MANY: [&str; 12] = [
     "attachments/sessions-from-tern.json",
     "attachments/notes-from-tern.json",
     "attachments/changes-from-tern.json",
@@ -245,7 +249,7 @@ const MANY: [&str; 12] = [
 
 /// How many of [`MANY`] `machine` holds, each as its own name and
 /// a line.
-fn whole_of_many(machine: &Machine) -> usize {
+pub(super) fn whole_of_many(machine: &Machine) -> usize {
     MANY.iter()
         .filter(|path| machine.read(path) == Some(format!("{path}\n")))
         .count()
