@@ -21,24 +21,34 @@ if (name === undefined || request === undefined) {
 	process.exit(64);
 }
 
-let heard = "";
-const asking = connect(name);
-asking.setEncoding("utf8");
-asking.on("connect", () => asking.write(`${request}\n`));
-asking.on("data", (said) => {
-	heard += said;
-	const end = heard.indexOf("\n");
-	if (end < 0) return;
-	process.stdout.write(`${heard.slice(0, end)}\n`, () => process.exit(0));
-});
-asking.on("error", (error) => {
-	const code = "code" in error ? error.code : error.message;
-	process.stderr.write(`no node took the ask there: ${code}\n`);
-	process.exitCode = 1;
-});
-asking.on("close", () => {
-	if (process.exitCode === undefined) {
-		process.stderr.write("the node hung up before it answered\n");
+/**
+ * Asks the node at the socket named `name` and ends on its one line.
+ *
+ * @param {string} name
+ * @param {string} request
+ */
+function asks(name, request) {
+	let heard = "";
+	const asking = connect(name);
+	asking.setEncoding("utf8");
+	asking.on("connect", () => asking.write(`${request}\n`));
+	asking.on("data", (said) => {
+		heard += said;
+		const end = heard.indexOf("\n");
+		if (end < 0) return;
+		process.stdout.write(`${heard.slice(0, end)}\n`, () => process.exit(0));
+	});
+	asking.on("error", (error) => {
+		const code = "code" in error ? error.code : error.message;
+		process.stderr.write(`no node took the ask there: ${code}\n`);
 		process.exitCode = 1;
-	}
-});
+	});
+	asking.on("close", () => {
+		if (process.exitCode === undefined) {
+			process.stderr.write("the node hung up before it answered\n");
+			process.exitCode = 1;
+		}
+	});
+}
+
+asks(name, request);
