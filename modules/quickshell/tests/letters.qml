@@ -180,6 +180,14 @@ QtObject {
                 changed(null)],
             [[{ said: "It asks something else since your word there, 11:57.", hung: false,
                 apart: true, kept: true }], [], [], []]);
+        const tookWords = "asks something else since {clock}";
+        check(failures, "an ask that took the place of another of its want says so from "
+            + "when it did, and nothing where it took none or has no words for it",
+            [AskChanged.took(7, tookWords, at => `11:5${at % 10}`),
+                AskChanged.took(Number.NaN, tookWords, String),
+                AskChanged.took(undefined, tookWords, String),
+                AskChanged.took(7, undefined, String)],
+            ["asks something else since 11:57", "", "", ""]);
         check(failures, "an ask he has answered is none of the pile, though it's asked still",
             names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
                 { is: "c", asks: true, answered: false }])), "b c");

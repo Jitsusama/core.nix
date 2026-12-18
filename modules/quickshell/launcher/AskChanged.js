@@ -7,6 +7,14 @@
 // side and in its drawer (Now.qml's changedSaid) and Super+N's letter last under
 // what led to it (LetterPile.qml's saysOf), so tests/letters.qml holds what both
 // read here.
+//
+// And one its session raised over another of its want with no word of his between:
+// the row keeps its place and its beginning and takes the new ask's words, so it
+// read as one thing standing where two were asked (a rerun's row became a merge's
+// nineteen seconds on, his laptop, 2026-12-18). A changed ask under one want says
+// it changed (DM2UB0's ruling, that day): For You's row says so from when the
+// shell's bell kept it as taking the other's place (Sessions.qml's wantTook), in
+// the words `took` fills, where its want marks no word of his.
 .pragma library
 
 // When the word of his came that `want` says it changed after, in milliseconds, or
@@ -20,6 +28,13 @@ function came(want) {
 // where `want` says no such time.
 function said(want, words, clock) {
     const at = came(want);
+    return Number.isFinite(at)
+        ? String(words ?? "").replace("{clock}", () => String(clock(at))) : "";
+}
+
+// `words` with its moment filled in, as `clock` says the time `at`, in milliseconds,
+// that an ask took the place of another of its want, or "" where `at` is no time.
+function took(at, words, clock) {
     return Number.isFinite(at)
         ? String(words ?? "").replace("{clock}", () => String(clock(at))) : "";
 }

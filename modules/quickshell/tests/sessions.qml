@@ -1562,7 +1562,11 @@ ShellRoot {
     // over it, which rings; and unmoved as the first comes up again
     // from beneath, for nothing. The journal says each taking once
     // before the line of its bell, and whether the one before it rang
-    // or was held (sessions-heard.sh counts the lines).
+    // or was held (sessions-heard.sh counts the lines). His row is told
+    // that time of the very ask that took the place, as a later start
+    // says it again too, and none of the first as it leads again. And
+    // an ask that took no place, said again by a later start, has no
+    // second bell and no such time.
     function bellKeepsWhenAnAskTookAnothersPlace(bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
@@ -1588,10 +1592,13 @@ ShellRoot {
         const none = tookAt(10);
         heard.push(told(merge));
         const took = tookAt(10);
+        const rowTold = [Sessions.wantTook("live01", merge),
+            Sessions.wantTook("LIVE01", rerun)];
         heard.push(told(Object.assign({}, merge, { known: `${row(10)} asks:merge` })),
             told(Object.assign({}, merge, { said: "Merge it now?" })),
             told(ask(10, 1006, "Merge it?")));
         const kept = tookAt(10);
+        rowTold.push(Sessions.wantTook("LIVE01", ask(10, 1006, "Merge it?")));
         // The time kept is set back, so a third's is told from it
         // whatever the clock reads within one pass.
         Sessions.raisings = Object.assign({}, Sessions.raisings,
@@ -1600,6 +1607,7 @@ ShellRoot {
         const moved = tookAt(10);
         heard.push(told(rerun));
         const beneath = tookAt(10);
+        rowTold.push(Sessions.wantTook("LIVE01", rerun));
         // One whose bell was held behind the lock, and one over it.
         Sessions.behindTheLock = true;
         heard.push(told(ask(20, 5, "Rerun the checks?")));
@@ -1607,12 +1615,27 @@ ShellRoot {
         Sessions.lockLetGo = true;
         heard.push(told(ask(20, 6, "Merge it?")));
         const afterHeld = tookAt(20);
+        // One that took no place, and a later start saying it again.
+        const alone = ask(30, 1005, "Rerun the checks?");
+        heard.push(told(ask(30, 5, "Rerun the checks?")), told(alone));
+        rowTold.push(Sessions.wantTook("LIVE01", alone), tookAt(30));
+        const tooks = Sessions.wantsTook.split("\n")
+            .map(line => line.split(" ").slice(0, 2).join(" "));
         told(null);
         Sessions.rung = rungWas;
         expect("an ask raised over another of its want rings, as does a third over it, and "
             + "that ask named anew, worded anew or said again by a later start rings for "
-            + "nothing, as the first does come up again from beneath",
-            JSON.stringify(heard) === "[1,2,2,2,2,3,3,3,4]", JSON.stringify(heard));
+            + "nothing, as the first does come up again from beneath and as one that took "
+            + "no place does said again by a later start",
+            JSON.stringify(heard) === "[1,2,2,2,2,3,3,3,4,5,5]", JSON.stringify(heard));
+        expect("his row is told when the very ask that took the place did, as a later start "
+            + "says it again too, and no time of the first, before or as it leads again, "
+            + "or of an ask a later start says again that took none",
+            rowTold[0] === took && Number.isNaN(rowTold[1]) && rowTold[2] === took
+                && Number.isNaN(rowTold[3]) && Number.isNaN(rowTold[4])
+                && rowTold[5] === undefined
+                && tooks.includes(row(10)) && tooks.includes(row(20)) && !tooks.includes(row(30)),
+            JSON.stringify([rowTold, took, tooks]));
         expect("the raisings keep when an ask took the place of one that went by the bell, "
             + "rung or held: unmoved while that ask is said again, moved by a third over "
             + "it and unmoved from beneath",
@@ -2202,7 +2225,7 @@ ShellRoot {
                 === JSON.stringify([0,
                     [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
                     { first: 3, newest: 3, belled: 3, belledAt: got[4].belledAt,
-                        asked: 3, sounded: "rung" }, [8, 2], 0,
+                        asked: 3, sounded: "rung", soundedOf: 3 }, [8, 2], 0,
                     [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));

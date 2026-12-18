@@ -8,6 +8,12 @@
 // after they began (his desktop, 2026-12-16), and nothing kept showed
 // whether their sums or their wants had moved.
 //
+// And what an ask raised over another of its want took the place of:
+// each has a bell of its own, and without its line the journal said
+// the same words twice for two asks (tookSaid), while his row, which
+// keeps its place and its beginning, read as one thing standing
+// (wantTook).
+//
 // And the two pains of the bell that it can tell by itself, each a
 // line of fixed words the machine's count of its own pains hears
 // (pain, painSaid): until the shell said them a session watching his
@@ -63,15 +69,21 @@ function wantElsewhere(heard, address, thing) {
 // (`bell`, as Sessions.qml's sounds is told it). As they were where
 // no sound was asked or nothing is kept of that want: a bell told of
 // after its ask left makes no want. The newest bell of a want is the
-// one kept, so one held and then rung is one he heard.
+// one kept, so one held and then rung is one he heard. Which raising
+// it was the bell of is kept beside it (`soundedOf`), where the thing
+// counts one: an ask shown in its window makes no sound, so the
+// newest bell of its want is an earlier ask's, and the line of an ask
+// that takes its place must not say that bell was its own (tookSaid).
 function sounded(heard, address, thing, bell) {
     const want = WantRaisings.wantOf(address, thing);
     if (bell === "" || heard?.[want] === undefined) {
         return heard ?? {};
     }
     const came = bell === "rung" ? "rung" : "held";
+    const raised = thing?.answers?.raised;
     return Object.assign({}, heard,
-        { [want]: Object.assign({}, heard[want], { sounded: came }) });
+        { [want]: Object.assign({}, heard[want], { sounded: came },
+            Number.isFinite(raised) ? { soundedOf: raised } : {}) });
 }
 
 // Which pain a bell that rang is, for an ask whose sum went by the
@@ -110,13 +122,66 @@ function asked(address, thing, shown) {
         + `(${SessionLines.wantSaid(kind, shown)})`;
 }
 
+// Whole seconds since `at`, in milliseconds, and never fewer than
+// none: how long ago an ask came to the bell, for the journal alone.
+function secondsSince(at) {
+    return Math.max(0, Math.floor((Date.now() - at) / 1000));
+}
+
 // A panel's remainder (WantRaisings.bareAfter). Time since the first
 // bell decision, held or rung, is for the journal alone.
 function bareSaid(address, thing, shown, bare) {
-    const seconds = Math.max(0, Math.floor((Date.now() - bare.at) / 1000));
     return SessionLines.unrungFor(address, thing.wants, shown)
-        + `the same ask said again, which came to the bell ${seconds} s before, `
+        + `the same ask said again, which came to the bell ${secondsSince(bare.at)} s before, `
         + `row ${Viewers.wordsSaid(bare.row, shown)}`;
+}
+
+// When a thing asked took the place of another ask of its want, in
+// milliseconds, and NaN where it took none: it is the highest raising
+// of its want that went by the bell, and that one took a lower one's
+// place (WantRaisings.js's wantBelled keeps when). Asked of the very
+// ask a row shows, so the first, leading its row again once the one
+// over it is answered, says nothing of a change, and neither does one
+// that counts no raising. One a later start says again is that ask
+// still, and keeps the time it had.
+function wantTook(heard, address, thing) {
+    const was = heard?.[WantRaisings.wantOf(address, thing)];
+    const raised = thing?.answers?.raised;
+    return Number.isFinite(raised) && was?.belled === raised && Number.isFinite(was.tookAt)
+        ? was.tookAt : Number.NaN;
+}
+
+// Each want that keeps such a time, with the raising it is of and the
+// time, a line each: words, so what reads them is told only as one
+// moves. A row made before the bell weighed its ask is made again by
+// this (launcher/Now.qml's forYouHeard).
+function wantsTook(heard) {
+    return Object.keys(heard ?? {}).filter(want => Number.isFinite(heard[want]?.tookAt))
+        .map(want => `${want} ${heard[want].belled} ${heard[want].tookAt}`).join("\n");
+}
+
+// An ask that took the place of another of its want (WantRaisings.js's
+// wantTakes, asked of the raisings kept before it went by the bell,
+// `heard`), said once and before the line of what came of its own
+// bell: how long before it the highest raising of its want that went
+// by came to the bell, and what came of that one's bell, rung or
+// held, where the bell kept of its want is its own (sounded): one
+// shown in its window, put off or older than the shell made no sound.
+// Then the row both stood on, last, as a panel's remainder says its
+// own (bareSaid). Counted from the journal as asks changed under a
+// standing want (K205V7, 2026-12-18), so it holds none of the words
+// the bell's own lines are counted by. "" where it took no place.
+function tookSaid(heard, address, thing, shown) {
+    if (!WantRaisings.wantTakes(heard, address, thing)) {
+        return "";
+    }
+    const row = WantRaisings.wantOf(address, thing);
+    const was = heard[row];
+    const own = was.soundedOf === was.belled ? was.sounded : "";
+    const came = { rung: " and rang", held: " and was held" }[own] ?? " with no sound kept";
+    return `${asked(address, thing, shown)} took the place of another under one want, `
+        + `which came to the bell ${secondsSince(was.belledAt)} s before${came}, row `
+        + Viewers.wordsSaid(row, shown);
 }
 
 // An ask a later start of its session said again under another sum

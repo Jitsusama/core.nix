@@ -314,7 +314,9 @@ in
   # is held that failed telling nothing, SessionLines.js to journal lines
   # that keep outside words in them, SessionReturns.js to who brings
   # back each session a boot ended, WantRaisings.js to which raising of
-  # its want an ask is, WantMoves.js to what a start moved of one, and
+  # its want an ask is and whether it took another's place, WantMoves.js
+  # to what a start moved of one and to the line of one that took
+  # another's place, and
   # WantTurns.js to the one bell of an ask whose answer was turned back
   # and to the line of a refused watch of the asks he answered.
   reopening-finds-each-screen =

@@ -18,8 +18,12 @@
 // is said again under the stamp it had and a count from that start's
 // clock, the same ask counted a second time: wantAgain holds that
 // one, by its want and that count alone. An ask has one bell, sounded
-// or held, and no later start of its session gives it another. The
-// places cases hold each answer here.
+// or held, and no later start of its session gives it another. One
+// raised over another of its want is another ask, with a bell of its
+// own, and is kept as having taken that one's place (wantTakes), so
+// his row and the journal say it changed (WantMoves.js); a start's
+// saying of an ask takes no place. The places cases hold each answer
+// here.
 .pragma library
 
 // How many names or wants of asks no record asks now are kept, the
@@ -162,6 +166,33 @@ function wantAgain(heard, address, thing) {
     return Number.isFinite(raised) && Number.isFinite(went) && raised - went >= START_APART;
 }
 
+// Whether a thing asked takes the place of another ask of its want
+// that went by the bell: it counts a raising, the highest of its want
+// that went by counts lower, and by less than another start puts
+// between two, so it is no ask a later start says again (wantAgain).
+// The harness says the topmost ask of a want alone, so his row for
+// the want keeps its place and its beginning and takes the new ask's
+// words: a session asked his word to run a change's checks again and,
+// nineteen seconds on, his word to merge it, and the row read as one
+// thing standing while the journal said one line twice (his laptop,
+// 2026-12-18). A changed ask under one want says it changed and keeps
+// its own bell, and the same ask said again keeps none (DM2UB0's
+// ruling, that day). Told by the count alone, never by words or time
+// (VV0WMB, that day): one worded anew at its count is the same ask.
+// None where nothing of its want went by, or only an ask that counts
+// nothing: a shell's start hears the topmost alone and cannot say
+// what that one stands over.
+//
+// What that leaves wrong: an ask that serves no answers says no
+// count, so one that takes another's place is not told from the same
+// ask said again, and is kept as none.
+function wantTakes(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    const went = heard?.[wantOf(address, thing)]?.belled;
+    return Number.isFinite(raised) && Number.isFinite(went) && raised > went
+        && raised - went < START_APART;
+}
+
 // The counts kept by sum of what went by the bell of one want, once an
 // ask of `sum` has at `raised`: the newest SUMS_KEPT, this one last.
 function sumsRang(rang, sum, raised) {
@@ -217,6 +248,12 @@ function wantHeard(heard, address, thing) {
 // which only the journal is told from), where the daemon serves a sum.
 // Keep when that raising first went by too (bareAfter). A repeated
 // reading, even under a later start's count, never moves that time.
+// And keep when it took the place of a lower one that went by
+// (`tookAt`, wantTakes): one time, which a third over the second moves
+// and nothing else does, so a row says one change and never two.
+// A later start's count is the same ask, so the bell kept of the
+// highest raising goes with it to that count (`soundedOf`, WantMoves.js's
+// sounded).
 function wantBelled(heard, address, thing, now = Date.now()) {
     const raised = thing?.answers?.raised;
     const want = wantOf(address, thing);
@@ -231,10 +268,12 @@ function wantBelled(heard, address, thing, now = Date.now()) {
         return was;
     }
     const belled = Math.max(raised, was[want]?.belled ?? raised);
-    const belledAt = was[want]?.belled >= raised || wantAgain(was, address, thing)
-        ? was[want].belledAt : now;
+    const again = wantAgain(was, address, thing);
+    const belledAt = was[want]?.belled >= raised || again ? was[want].belledAt : now;
     return Object.assign({}, was,
         { [want]: Object.assign({}, was[want], { belled, belledAt },
+            wantTakes(was, address, thing) ? { tookAt: now } : {},
+            again && was[want].soundedOf === was[want].belled ? { soundedOf: raised } : {},
             rang === undefined ? {} : { rang }) });
 }
 

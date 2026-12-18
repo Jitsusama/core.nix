@@ -195,8 +195,9 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # And four about an ask that takes the place of another of its want:
 # the first, the one raised over it, a third over that one once a
 # later start has said it again, and one over an ask whose bell was
-# held behind the lock.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and 53 more" 57 \
+# held behind the lock. And one that takes no place, which a later
+# start then says again for nothing.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and 54 more" 58 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -260,9 +261,10 @@ heard "no bell rung for an ask come up from beneath one gone by the bell, said e
 # was parked heard only as kept. And twice for an ask whose answer its
 # session turned back: said again by a start before the word of that
 # answer came, and by a later start once a second was turned back.
-# And once for one that took the place of another of its want.
+# And once for one that took the place of another of its want, and
+# once for one that took none.
 restarted="sessions: rang no want bell for LIVE01 (approval), since its session, started again, "
-heard "no bell rung for an ask a start of its session's harness says again, said each time" 10 \
+heard "no bell rung for an ask a start of its session's harness says again, said each time" 11 \
   "${restarted}said again an ask heard before"
 # Each of the two said again under another sum says both sums, the one
 # it came back under and the one that went by the bell, and no ask
@@ -313,22 +315,31 @@ heard "a panel taken back after a bell rung or held is heard only once" 2 \
 the bell"
 heard "both bare approvals name the row and how long ago it came to the bell" 2 \
   ' s before, row "LIVE01 approval@'
-heard "a bell not rung, the thirty-five above and no other" 35 "sessions: rang no want bell for "
+heard "a bell not rung, the thirty-six above and no other" 36 "sessions: rang no want bell for "
 # An ask raised over another of its want that went by the bell says so,
 # once, before the line of its own bell, with what came of the bell of
 # the one before it: one over an ask that rang, a third over that one
 # once a later start has said it again, and one over an ask whose bell
 # was held behind the lock. None is said for that ask named anew,
 # worded anew at its count or said again by a later start, nor for the
-# first come up again from beneath.
-heard "an ask that took the place of another of its want says so, once each" 3 \
+# first come up again from beneath, nor for one that took no place as
+# a later start says it again. And six among the cases of asks come
+# up from beneath, of a start's saying and of the launcher holding
+# his keys, each raised over one of its want that went by the bell:
+# two of the pile, one of the want older than the shell, whose ask
+# before it made no sound here, one of the want he put an ask of
+# off, one worded the same that a start raises after an ask it said
+# again, and one raised after an ask that rang beneath the launcher.
+heard "an ask that took the place of another of its want says so, once each" 9 \
   "sessions: an ask of LIVE01 (approval) took the place of another under one want, which \
 came to the bell "
-heard "an ask that took the place of one that rang says that one rang, and the row" 2 \
+heard "an ask that took the place of one that rang says that one rang, and the row" 7 \
   ' s before and rang, row "LIVE01 approval@'
 heard "an ask that took the place of one whose bell was held says so, and the row" 1 \
   ' s before and was held, row "LIVE01 approval@'
-heard "an ask that took another's place, the three above and no other" 3 \
+heard "an ask that took the place of one that made no sound here says none is kept" 1 \
+  ' s before with no sound kept, row "LIVE01 approval@old"'
+heard "an ask that took another's place, the nine above and no other" 9 \
   "took the place of another under one want"
 # An answer of his that its session took nothing of says what came of
 # it as its ask is weighed: the bell asked once for seven, one of them
@@ -444,9 +455,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the eighty-six bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 87 "sessions: as it rang "
-heard "no window having the keys as it rang" 66 "sessions: as it rang no window had the keys"
+# Under the eighty-seven bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 88 "sessions: as it rang "
+heard "no window having the keys as it rang" 67 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
