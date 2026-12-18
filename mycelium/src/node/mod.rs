@@ -12608,7 +12608,7 @@ impl<S: Store> Shared<S> {
         // Only how the node was started tells it, so it says so: a node
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
-        here.holds = Some(hold::running(&self.held));
+        worker::holds_said(self, &mut here);
         // Which build this node is, by what that build said of itself
         // as the node started, so a person's view of the machines shows
         // which run which.

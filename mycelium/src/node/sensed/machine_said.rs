@@ -1,7 +1,8 @@
 //! What a machine's line says beside how its links reach it and the
 //! sessions it runs: the commits its system and its harness were
-//! built from, when its last update ended, its node's build and
-//! start, and how full its disks are, each read from the record the
+//! built from, how its holds follow that harness, when its last
+//! update ended, its node's build and start, and how full its disks
+//! are, each read from the record the
 //! node already keeps of the machine ([`facts::Machine`]). No reader
 //! and no ask of the machine makes them: a cell that waits on an
 //! update, a lay, a node's start or a disk senses the machine and is
@@ -12,6 +13,11 @@
 //! field holds is left unsaid too, since the tray refuses whole a
 //! line that holds one thing out of shape, and a machine's reach is
 //! worth more than its commit.
+//!
+//! A lay is said whole or not at all: its state, the hold that went
+//! first and why it stopped go together, the two names as no name
+//! where the record says none, so a harness laid anew is said with
+//! no hold and no cause standing over from the lay before.
 //!
 //! A disk is said as the hundredths of it in use, in steps of
 //! [`STEP`], and its step moves only once the disk stands a whole
@@ -76,9 +82,19 @@ impl Stood {
         let work = (machine.work_disk.as_ref()).map(|disk| (disk.size, disk.free));
         let in_use = [home, work].map(|disk| disk.and_then(in_use));
         let [disk, workdisk] = steps.settled(&machine.name, in_use);
+        let lay = machine.lay.as_deref();
         let fields = [
             ("system", commit(&machine.built_from)),
             ("harness", commit(&machine.starts_under)),
+            ("lay", lay.map(|lay| json!(lay.state))),
+            (
+                "layhold",
+                lay.map(|lay| json!(lay.hold.as_deref().unwrap_or_default())),
+            ),
+            (
+                "laywhy",
+                lay.map(|lay| lay.why.map_or_else(|| json!(""), |why| json!(why))),
+            ),
             ("updated", updated.cloned()),
             ("revision", revision.and_then(time)),
             ("started", started.and_then(time)),
