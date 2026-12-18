@@ -22,6 +22,9 @@ mod sessions_here;
 // A window joined back, asked of the end that dialled.
 mod joins_back;
 
+// The moves a machine holds, asked over its link by a worker it made.
+mod moves_here;
+
 /// What skiff, a machine kestrel made, answers each ask of `asks` that
 /// `carrier` makes by the lines `asked`, as JSON, and what its node
 /// was asked for them.
