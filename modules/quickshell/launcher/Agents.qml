@@ -104,7 +104,6 @@ Provider {
         returns: (row, acts) => provider.placeReturns(row, acts)
         under: row => provider.placeUnder(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
-        read: address => provider.heard(address)
         pressSaid: line => Report.say(line)
         stepSaid: line => Report.say(line)
     }
@@ -1337,36 +1336,9 @@ Provider {
                     return;
                 provider.drawerWanted = key;
                 provider.watchDrawers();
-                staying.stop();
-                staying.address = "";
-                staying.reads = "";
             });
         void rowsKind?.revision;
         const made = rowsKind?.held?.[key]?.drawer ?? null;
-        // The stay is counted from when the drawer shows what it holds,
-        // which the daemon serves a moment after it's asked for. The cursor
-        // may have left the row by the time this runs, as keys come in a
-        // burst, and a stay begun then would run on to the row's return.
-        //
-        // It is a stay on the answer the drawer says its glance leads with
-        // (`reads`, the daemon's drawer.rs), and on none where it names
-        // none: one asking him at length folds its talk, and a stay there
-        // told an answer read that was never drawn. Counted by what is
-        // named and not by the row alone, it begins when a drawer comes to
-        // lead with an answer under a cursor that never left, where the
-        // one stay a visit had been spent on the fold (a council,
-        // 2026-12-11).
-        const reads = String(made?.reads ?? "");
-        if (made !== null && (staying.address !== address || staying.reads !== reads))
-            Qt.callLater(() => {
-                if (provider.drawerWanted !== key
-                    || (staying.address === address && staying.reads === reads)
-                    || String(provider.launcher?.selected?.key ?? "") !== `agent:${address}`)
-                    return;
-                staying.address = address;
-                staying.reads = reads;
-                staying.restart();
-            });
         return made === null ? null : SessionDrawer.shown(made, {
             clock: at => started(at),
             since: word("since")
@@ -1401,45 +1373,11 @@ Provider {
         });
     }
 
-    // A drawer kept on its session's row is Joel reading what that session
-    // answered him, which the daemon says in the talk's own file. The
-    // drawer follows the cursor, so one only passed over on the way down
-    // isn't read: it must stay two seconds, as a window must before the
-    // sorter holds it (VKCF3Z, 2026-11-12, on #3547).
-    Timer {
-        id: staying
-
-        property string address: ""
-        // The talk whose answer the drawer leads with, unread; "" where
-        // it leads with none, and no stay is counted.
-        property string reads: ""
-
-        interval: 2000
-        onTriggered: {
-            const launcher = provider.launcher;
-            if (reads !== "" && launcher?.open
-                && provider.drawerWanted === `drawer:agents:${address}`
-                && String(launcher.selected?.key ?? "") === `agent:${address}`)
-                provider.heard(address);
-        }
-    }
-    // The cursor leaving the row ends the stay, so coming back counts
-    // two seconds afresh.
-    Connections {
-        target: provider.launcher
-
-        function onSelectedChanged() {
-            const launcher = provider.launcher;
-            if (staying.address !== ""
-                && String(launcher?.selected?.key ?? "") !== `agent:${staying.address}`) {
-                staying.stop();
-                staying.address = "";
-                staying.reads = "";
-            }
-        }
-    }
-
-    // Joel has read what a session answered him.
+    // Joel has read what a session answered him: by a key of his alone, his
+    // Go To the session or his Talk showing the answer under the field. A
+    // drawer kept on its row reads nothing, however long: it follows the
+    // selection unasked, and where that rests is no act of his (Joel,
+    // 2026-12-18: "some just hovering over them marks them as read").
     function heard(address) {
         rowsKind?.ask({ ask: "heard", address });
     }
@@ -3607,8 +3545,10 @@ Provider {
     // sentence the row has no room for beside its ref. Return goes to the
     // change, or to its session where no link to the change is known, and
     // marks it read, as opening a notice or a mail does: a mark, never an
-    // ending, since no Return ends or takes away; its drawer shown reads it
-    // too (`landingDrawn`). Its own step in holds Open the Change, Go To the
+    // ending, since no Return ends or takes away; its drawer shown reads
+    // nothing, since it follows the selection unasked (Joel, 2026-12-18:
+    // "some just hovering over them marks them as read"). Its own step in
+    // holds Open the Change, Go To the
     // Session and Copy What to Try. Read, it stays, in Landed and in For
     // You's History, so nothing read is lost, and the daemon keeps what he
     // read. What landed is kept 30 days past its session's end, so a
@@ -4257,8 +4197,6 @@ Provider {
             verb: Words.verb(`verb:agents:landed:${way || "read"}`),
             glyph: Words.glyph("agents:landed"),
             hue: "action",
-            // Its drawer shown is it read (`landingDrawn`).
-            readsLanding: one.key,
             later: way !== "",
             // Read where it goes nowhere, which keeps the launcher, as a
             // setting's change does, so the next landing is under the cursor.
@@ -4332,23 +4270,6 @@ Provider {
         });
     }
 
-    // A landing whose drawer was out is read, as Return on it makes it
-    // (VKCF3Z, 2026-11-10: it clears itself once he opens its drawer or
-    // presses Return on it), wherever its row is, in Landed or For You.
-    // It's read once the drawer leaves it, for another row's or as the
-    // launcher closes, so the row he's on stays there for his Return,
-    // which a row gone dimmed would not take. Stepped into, he's on it
-    // still, though its drawer goes in (Landed.js's on).
-    readonly property string landingDrawn: provider.openHere()
-        ? Landed.on(provider.launcher?.drawerOut === true ? provider.launcher.drawerRow : null,
-            provider.launcher?.held ?? []) : ""
-    property string landingShown: ""
-    onLandingDrawnChanged: {
-        if (landingShown !== "" && landingShown !== landingDrawn)
-            provider.readLanding(landingShown);
-        landingShown = landingDrawn;
-    }
-
     // No carry stands in For You, though an orchestrator made it in Joel's
     // stead: it asks nothing of him, and five there read "A Session on Its
     // Way" hours after they went, naming nothing he could act on (Joel,
@@ -4398,7 +4319,6 @@ Provider {
             // leading) rather than the Go To of the session that landed it.
             verb: Words.verb("verb:on:look:open"),
             glyph: Theme.glyph.toTry,
-            readsLanding: one.key,
             trail: provider.landingTrail(one),
             spot: "",
             stays: true,
@@ -4411,11 +4331,7 @@ Provider {
             // Asked as it's stepped into, since its session may have gone;
             // a read one's in History too, since who landed it is still
             // whom Joel would talk to of it.
-            // Each act names the landing as the row does, so a drawer out on
-            // the row that follows into its step doesn't read the landing and
-            // take its row from To Try while Joel stands in it.
-            verbs: () => [own(one)].concat(provider.landerActs(one))
-                .map(act => Object.assign(act, { readsLanding: one.key })),
+            verbs: () => [own(one)].concat(provider.landerActs(one)),
             run: () => opens(one)
         }, provider.landingShows(one), fields));
         const kept = (one, fields) => provider.keptOr(forYouKeeping, fields.key,
