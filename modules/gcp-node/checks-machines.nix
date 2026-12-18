@@ -76,6 +76,11 @@ let
           ];
           from = "192.0.2.0/24";
         };
+        ownKey = {
+          mark = "/run/made-mark/signs";
+          trusted = "/run/made-list/keys";
+          dropped = "/run/made-list/dropped";
+        };
       };
       # A line of the machine's repository's own for sshd, which no
       # block the module lays may take in.
