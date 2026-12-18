@@ -228,3 +228,32 @@ async fn a_pick_that_can_go_nowhere_now_is_answered_unreached_and_any_other_refu
         "wanted nothing handed to kestrel's link for a row out of reach"
     );
 }
+
+// An agent's process that says a pick as the person's is refused
+// as it is for any steer, before and after a stub's row took one.
+#[tokio::test]
+async fn a_pick_an_agent_says_as_the_persons_is_refused_and_handed_to_no_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_told_of_heron(&dir, By::Person);
+    let handed = skiff.asks.steering_for("kestrel", "heron");
+    grouped(
+        &dir,
+        "/user.slice/user-1000.slice/user@1000.service/agents.slice/\
+         pi-host-work-background.service",
+    );
+    let answer = answered_telling(&skiff, ON_HERON, None, pick()).await;
+    let why = answer
+        .get("Err")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    assert!(
+        why.ends_with("only the person's own login says what they say"),
+        "wanted an agent's pick refused as no word of the person's: {answer}"
+    );
+    assert_eq!(
+        handed_to(&handed),
+        Vec::<Steer>::new(),
+        "wanted nothing handed to kestrel's link of it"
+    );
+}
