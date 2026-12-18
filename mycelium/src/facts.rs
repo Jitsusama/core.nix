@@ -4,11 +4,10 @@
 //! can't be read is unknown, never a guess.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::busy;
 use crate::declared::{self, Declared};
 use crate::disk::{self, Band};
 use crate::own_health::{self, Health};
@@ -17,12 +16,15 @@ use crate::room::{self, Room};
 use crate::update;
 use crate::within;
 
+pub(crate) mod agents_slice;
 mod attended;
 mod booted;
 mod built_from;
 mod declares;
+mod disk_uses;
 mod emptied_by;
 mod hardware;
+mod how_busy;
 mod keeps_unattended;
 mod kept_as_said;
 #[cfg(any(target_os = "linux", test))]
@@ -34,6 +36,7 @@ pub(crate) mod misread;
 mod own_node;
 mod reached;
 mod runs_beside;
+mod runs_listed;
 mod sources;
 mod stopped;
 mod stops_and_starts;
@@ -44,16 +47,22 @@ mod talked;
 mod unplaced;
 mod waited;
 mod work_disk;
+pub use agents_slice::AgentsSlice;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
+pub use disk_uses::{DiskUses, PARTS_MOST, Part};
 pub use hardware::{Accelerator, Cpu, Power, power};
+use how_busy::{busy_now, busy_of};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
 pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
+pub use runs_listed::RunsListed;
 pub use sources::Sources;
+#[cfg(test)]
+pub(crate) use sources::find_at;
 pub use stopped::Stopped;
 pub use stops_and_starts::JudgedToEmpty;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
@@ -637,6 +646,20 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// What its agents' slice takes ([`AgentsSlice`]); none where it keeps none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "agents_slice::heard"
+    )]
+    pub agents_slice: Option<AgentsSlice>,
+    /// What holds its disks, by part ([`DiskUses`]); none where its guard counts none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "disk_uses::heard"
+    )]
+    pub disk_uses: Option<DiskUses>,
     /// What its node of the realm refused sessions because they run
     /// on a worker machine, the UTC day and the day before
     /// ([`crate::unlike`]). None from a machine measured to stand in
@@ -685,6 +708,14 @@ pub struct Machine {
         deserialize_with = "unplaced::heard"
     )]
     pub unplaced: Option<Box<Unplaced>>,
+    /// The machines its placer lists to place runs on and the one
+    /// it lets go, as the placer's file says them ([`RunsListed`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "runs_listed::heard"
+    )]
+    pub runs_listed: Option<Box<RunsListed>>,
     /// Whether its node's build reads a hypha's id under `HYPH`
     /// ([`TakesHyph`]): its node's word alone, none once put back.
     #[serde(
@@ -888,29 +919,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// The count processor use is measured from, kept between measures.
-static SAMPLER: std::sync::Mutex<Option<busy::Sampler>> = std::sync::Mutex::new(None);
-
-/// How busy this machine's processors were over the last stretch, where
-/// its system counts it.
-fn busy_now() -> Option<f64> {
-    let ticks = here::ticks()?;
-    // A measure that panicked holding the count left it whole, since a
-    // take writes it at once, so its count is still good to read on.
-    let mut sampler = SAMPLER
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    sampler
-        .get_or_insert_with(busy::Sampler::default)
-        .take(std::time::Instant::now(), ticks)
-}
-
-/// How busy the machine measured from `sources` is, as `count` says, where
-/// they say it is counted.
-fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
-    if sources.busy { count() } else { None }
 }
 
 /// The kinds of accelerator. The module's check of what work needs
@@ -1186,12 +1194,15 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        agents_slice: AgentsSlice::read(sources, &now.to_string()),
+        disk_uses: DiskUses::read(sources.disk_account.as_deref()),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(sources),
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),
+        runs_listed: RunsListed::read(sources, now),
         takes_hyph: sources.takes_hyph,
         misread: Vec::new(),
     }
@@ -1891,53 +1902,6 @@ mod macos {
     }
 }
 
-/// Has every [`Sources::here`] made on this thread look for the
-/// queue's record another account keeps at `found`, as a node's data
-/// home would hold it, for as long as what it answers is kept. The
-/// crate's own tests otherwise look for none, since the data home they
-/// run in is whoever builds them's.
-#[cfg(test)]
-#[must_use = "the thread looks there only while this is kept"]
-pub(crate) fn find_at(found: PathBuf) -> Looking {
-    FOUND_AT.set(Some(found));
-    Looking
-}
-
-/// A test's thread looking for a record found where the test said
-/// ([`find_at`]), until this is dropped: a thread that runs a test
-/// after it looks for none again.
-#[cfg(test)]
-pub(crate) struct Looking;
-
-#[cfg(test)]
-impl Drop for Looking {
-    fn drop(&mut self) {
-        FOUND_AT.set(None);
-    }
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Where a test has this thread look for a record found.
-    static FOUND_AT: std::cell::RefCell<Option<PathBuf>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Where [`Sources::here`] looks for a record found: in the data home
-/// ([`crate::place::found_queue`]).
-#[cfg(not(test))]
-fn found_here() -> Option<PathBuf> {
-    crate::place::found_queue()
-}
-
-/// Where [`Sources::here`] looks for a record found in the crate's own
-/// tests: only where one had its thread look ([`find_at`]), since the
-/// data home they run in is whoever builds them's.
-#[cfg(test)]
-fn found_here() -> Option<PathBuf> {
-    FOUND_AT.with_borrow(Clone::clone)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1947,6 +1911,7 @@ mod tests {
     mod keeps_the_word;
 
     // When a machine booted and what its network carried since.
+    mod says_its_agents_slice;
     mod says_its_boot;
 
     // What a machine's node of the realm itself takes of it.
@@ -1980,8 +1945,10 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
-    // The runs its placer holds, sent to no door yet, and those its
-    // node turned away.
+    // The machines its placer lists, the runs that placer holds,
+    // sent to no door yet, and those its node turned away.
+    mod says_the_runs_listed;
+    mod says_what_holds_its_disks;
     mod says_what_it_holds_unplaced;
     mod says_what_waited;
 
@@ -4617,7 +4584,7 @@ mod tests {
         // no room of its own once told, so nothing of what it lacks.
         let told = home.path().join("told.json");
         std::fs::copy(home.path().join("queue.json"), &told).expect("kept");
-        let within_told = |told: Option<PathBuf>| Sources {
+        let within_told = |told: Option<std::path::PathBuf>| Sources {
             declared: Some(home.path().join("declared.json")),
             queue: Some(home.path().join("queue.json")),
             told_queue: told,

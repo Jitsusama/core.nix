@@ -462,7 +462,9 @@ impl Record {
 
     /// The record as its cell reads it, the sense going by `want`; or,
     /// where `proof` is only a name, as any reader may: a refusal then
-    /// says no row of the table its cell alone may read.
+    /// says no row of the table its cell alone may read. A refusal
+    /// of a sound sense whose unit is shut to its cell says `shut`:
+    /// it passes once the unit is open, so its cell keeps it said.
     pub(super) fn shown(&self, want: &str, proof: Proof) -> Value {
         let (state, why) = match (&self.stands, self.ended) {
             (Stands::Refused(refused), _) => {
@@ -485,7 +487,7 @@ impl Record {
                 })
             })
             .collect();
-        json!({
+        let mut shown = json!({
             "cell": self.cell,
             "want": want,
             "said": self.said,
@@ -493,7 +495,11 @@ impl Record {
             "why": why,
             "seq": self.seq,
             "told": told,
-        })
+        });
+        if matches!(&self.stands, Stands::Refused(refused) if refused.shut) {
+            shown["shut"] = json!(true);
+        }
+        shown
     }
 
     /// What rests of this record, the sense of `session` going by
@@ -652,6 +658,7 @@ fn standing(sense: &Sense, unit: &Unit, fields: &Fields) -> Option<Fields> {
         unit: Some(unit.clone()),
         changed: sense.fields().map(str::to_owned).collect(),
         fields: fields.clone(),
+        before: Fields::new(),
     };
     sense.takes(&stood).then(|| told_of(unit, fields, sense))
 }

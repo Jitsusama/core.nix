@@ -1353,16 +1353,22 @@ ShellRoot {
         column = west;
         home = { x: 98, y: 336 };
         tile = { id: 3, column: 1, row: 2, left: 20, top: 400, width: 344, height: 200 };
-        doing = rides({ x: 474, y: 136 });
-        after(40, () => {
+        // Her seat said there and every tile heard before she's off with it, longer
+        // than any blink: a slow niri's was, and the row fell from under her.
+        doing = does({ place: { x: 474, y: 136 }, tiles: [loft, west] });
+        after(600, () => {
+            const bided = [ledge.drawnAt, falling(), ledge.fall, ledge.beat];
+            doing = rides({ x: 474, y: 136 });
             doing = rides({ x: 286, y: 236 });
             after(40, () => {
-                expect("her own window moved with her sat on it and the row laid: "
+                expect("her own window moved with her sat on it and the row laid: it holds "
+                    + "where she sits until she's off with it, then "
                     + "the row is beside her as she's borne, all as it lay, nothing fallen "
                     + "and nothing packed",
-                    [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], falling(),
+                    [bided, ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], falling(),
                         ledge.fall, ledge.beat],
-                    [{ x: 286, y: 236 }, lay, false, null, ""]);
+                    [[{ x: 474, y: 136 }, false, null, ""], { x: 286, y: 236 }, lay, false,
+                        null, ""]);
                 // Borne no longer a word before her last place, as niri said it.
                 doing = does({ place: { x: 97.1, y: 335.4 }, sitting: false,
                     tiles: [loft, west] });

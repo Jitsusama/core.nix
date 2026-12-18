@@ -1514,7 +1514,30 @@ it begins and every five seconds while it runs
 at its next tree, saying `stood down for a call the person is on`.
 Where the program can't be asked, or gives no answer in five
 seconds, the runner says so once a run and sweeps, and a session's
-sweep logs it as `callUnasked`.
+sweep logs it as `callUnasked`. A worker machine, where no person
+sits, with no such program says nothing of it and reads no call as
+on: one that names its node's worker socket, or whose disk is a
+cloud machine's, since a unit there names no socket
+(`nobodySitsHere`, in `sweep-call.ts`). On 18 December a cloud
+machine's unit said at every quarter hour's run that it swept
+through a call nobody could be on.
+
+A release that leaves its tree for a reason says so by `treeRefused`
+on what it throws (`saysTreeRefused`, in `lib/core/work/tree-ended.ts`):
+the tree is logged under `refused` with the reason, its removal's
+mark stays stopped as after any failed release, and the outside
+runner counts the call as answered, so its unit ends 0 and the
+provider is stamped. A release that throws with no such word, and
+without saying the tree stands, is one the provider couldn't make:
+the runner names the provider under `failedCalls` and ends 1. On
+18 December a cloud machine's unit stood failed at every run over
+three trees whose release said, in plain errors, that each held
+commits no remote had. A tree refused again for the reason it was
+refused the run before is said in one line of the journal with how
+many runs and since when, at most five by name, and named with its
+reason under `refusedAgain` on the log's line; the count is kept in
+`refused-again.json` beside the lock (`sweep-refused-again.ts`), and
+a tree whose release left it standing is counted with them.
 Every phase asks before each tree: the ended trees, those whose
 repository is gone, removals an earlier run was stopped in, the idle
 trees and the other providers'. So a run that has stood down, for a
@@ -1920,6 +1943,28 @@ aside by this rule, since it asks nothing by name. Not known from
 a fence: that the earlier pi ended. The rule rests on a session's
 log being one pi's at a time; of two pis on one session in two
 fences, the later reads the earlier as ended.
+
+A release says «Released» only where the tree's folder is gone,
+which it looks at once the release has answered. On 18 December a
+release of a clean tree on a cloud machine said «Released» while
+its folder stood whole, 71 GB of it, and the disk gave nothing
+back: the provider's answer was taken on trust. Where a provider
+answers as done and the folder stands, the broker's release throws
+inside the removal (`lib/core/work/folder-stands.ts`), so the
+tree's records are put back as they stood and the session holds it
+still, the record being all a second release finds the tree by.
+The answer is then a refusal (`tools/release-stands.ts`): where
+the folder stands, what it holds at its top, and which provider to
+tell where a second release leaves it too; its details carry
+`stands`, `provider` and `held`. What the folder holds is one
+reading of one folder, never a walk, so no size is said: counting
+a standing tree reads its whole disk. Where another removal held
+the tree's record, a sweep's or another session's release, the
+provider is asked nothing and only the session's hold goes, which
+was said as «Released» too: it is now said as that, with `stands`
+in its details, while the folder stands. Left as they are: the
+sweep's own releases, which take a provider's answer as the tree
+gone.
 
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of

@@ -1,9 +1,9 @@
 /**
  * What a sweep says to a provider of a tree whose sessions ended for
- * good, and the word a release may answer by failing: that its tree
- * stands. Apart from the broker, since the record store reads that
- * word too as it ends a removal, and the broker is built on that
- * store.
+ * good, and the two words a release may answer by failing: that its
+ * tree stands, and that it refused the tree. Apart from the broker,
+ * since the record store reads the first word too as it ends a
+ * removal, and the broker is built on that store.
  */
 
 import type { TreeCallOptions } from "./broker.ts";
@@ -67,5 +67,36 @@ export interface TreeEndedOptions extends TreeCallOptions {
 export function saysTreeStands(error: unknown): boolean {
 	return (
 		error instanceof Error && "treeStands" in error && error.treeStands === true
+	);
+}
+
+/**
+ * Whether a release failed saying it refused its tree: an error with
+ * `treeRefused` set true, as a provider throws where it chose to leave
+ * the tree, for a reason its message gives and ends on what frees the
+ * tree: commits no remote has, changes not committed, a cut still
+ * under way. It is the provider's answer of the tree, as a keep is a
+ * judging's, and no failure of the provider: the sweep outside the
+ * hosts counts the call as answered, so its unit ends 0 and the
+ * provider is stamped (`watched-provider.ts`), where a throw with no
+ * word is a release it couldn't make and ends the unit 1. On
+ * 18 December a cloud machine's unit ended 1 at every quarter hour's
+ * run and stood failed over three trees whose release said, in plain
+ * errors, that each held commits no remote had.
+ *
+ * It says nothing of what the tree is now, so nothing else changes:
+ * the tree is logged as refused with the message, its removal's mark
+ * stays stopped, and whoever asks for it next finishes the removal
+ * first, as after any failed release. A provider that knows the tree
+ * whole says that it stands instead ({@link saysTreeStands}), or
+ * beside this word, and the tree is then kept as it stood. A judging
+ * refuses by what it answers, never by throwing, so the word is read
+ * off a release alone. Read off the error itself, as the other is.
+ */
+export function saysTreeRefused(error: unknown): boolean {
+	return (
+		error instanceof Error &&
+		"treeRefused" in error &&
+		error.treeRefused === true
 	);
 }

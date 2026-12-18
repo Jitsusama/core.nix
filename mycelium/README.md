@@ -640,12 +640,25 @@ The harness mesh's messages and presence, carried between machines:
   provider's words. Any doubt leaves the machine up.
   An armed node reads the balance past each machine it may
   never stop: its own and each the arming file doesn't name.
+  It reads past each machine a placer lists to place runs on
+  too, as the placer's machine says its list (`runs_listed`),
+  so one that stands idle between two runs while a placer's
+  count stands on it is never the one to go. The one a list
+  lets go (`lets_go`) isn't read past. A list is taken only
+  from a machine a link reaches at that look, so it keeps no
+  machine up once its placer's machine is out of reach; and
+  where two machines say a list each, what either names is
+  kept and none is let go.
+  And it reads past a machine that says it booted within
+  twenty minutes, so one started at need has that long for
+  what it was started for to reach it, or for a placer to list
+  it, before its idle count begins.
   Each is weighed as any machine and is never the one to go,
   so the verdict is of the first machine the node may stop,
   and the look's line says which of them stood before the
   machine its reading names, as `"passed": [{"machine":
-  "tern", "why": "unarmed"}]`, `why` being `own` or
-  `unarmed`, eight at the most and the rest counted as
+  "tern", "why": "unarmed"}]`, `why` being `own`, `unarmed`,
+  `listed` or `booted`, eight at the most and the rest counted as
   `passed_more`. A look whose reading names no machine, or a
   machine that none it read past stood before, says neither,
   and a node that isn't armed reads past none.
@@ -840,14 +853,14 @@ The harness mesh's messages and presence, carried between machines:
   it. A line is written as a start ends well and at no other
   time. It goes at the look that finds its machine in the file
   `stopped`, or read stopped on a word its way in said after
-  the line's second, or named by the arming file no longer, or
+  the line's second, or that the arming file doesn't name, or
   held by the book: so a machine a hand stops stays dialled
   until its record reads stopped, and a line goes up to a look
   after its machine did. A look writes the file only where a
   line goes, and the file keeps 128 machines at the most, the
   first started let go past that. The file is followed only
   where the folder is there as the node begins, so a node that
-  has kept no look yet follows it from its next start; and
+  has kept no look follows it from its next start; and
   until its first line is laid the node's log says once that
   it can't be read, as of any such file that isn't there. How
   long each stop and each start it asked took, a start's through
@@ -1196,6 +1209,9 @@ The harness mesh's messages and presence, carried between machines:
   so a realm of thousands of sessions still fits a screen: the
   worrying first, then the busiest few, then one row
   counting the rest; `--all` unfolds it, and a name opens any one.
+  Where more than one living session works on one hypha, each is
+  drawn by what it says it works on, or by its title and the cell
+  that started it, so the list tells them apart.
   `mycelium cells --standing needs-you,stuck` lists only the cells
   standing so. Into a pipe, as `watch` and `less` read it, swarm's,
   networks' and cells' tables, and machines' asked for with `-o

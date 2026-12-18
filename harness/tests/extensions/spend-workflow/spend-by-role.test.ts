@@ -67,6 +67,24 @@ const FOUND = [
 	answer("f2", 2, 2),
 ];
 
+/**
+ * A log of a session handed the kind of work `list` in its seed: it
+ * opens on what its machine starts any session on, is moved, and says
+ * the role in the entry its move writes.
+ */
+const HANDED = [
+	header(),
+	changed("osprey", "kestrel-small"),
+	changed("osprey", "kestrel-large"),
+	{
+		type: "custom",
+		id: "kept",
+		customType: "started-on-role",
+		data: { role: "list", kind: "list", rank: 0 },
+	},
+	answer("h1", 4, 16),
+];
+
 /** A log a person opened on a model by name. */
 const OPENED = [
 	header(),
@@ -131,6 +149,19 @@ describe.each(["first", "numbered"] as const)(
 			expect(await byRole()).toEqual([
 				["no role", 4, 1],
 				["find", 3, 2],
+			]);
+			expect(await store.rolesUnread()).toEqual([]);
+		});
+
+		it("keeps the role the entry of its start says, for a session handed a kind of work that named no model", async () => {
+			log("handed.jsonl", HANDED);
+			log("opened.jsonl", OPENED);
+
+			await pass();
+
+			expect(await byRole()).toEqual([
+				["list", 16, 1],
+				["no role", 4, 1],
 			]);
 			expect(await store.rolesUnread()).toEqual([]);
 		});

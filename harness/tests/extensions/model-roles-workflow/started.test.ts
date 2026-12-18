@@ -2,196 +2,28 @@
  * A session started on a role: the models registered for the roles,
  * the one move onto what the role runs on here, the machine's default
  * where the table names nothing it can ask, and the way back onto the
- * model that answered a session started again.
+ * model that answered a session started again. A session handed a
+ * kind of work in place of a role is started-kind.test.ts's.
  */
 
 import { describe, expect, it } from "vitest";
 import {
-	ROLE_ENTRY,
-	type RolesDeps,
 	registerWorkRoles,
 	resolvedHere,
 } from "../../../extensions/model-roles-workflow/started.ts";
-import {
-	parseRolesTable,
-	type SettledRoles,
-	WORK_ROLE_NAMES,
-} from "../../../lib/roles/index.ts";
+import { ROLE_ENTRY, WORK_ROLE_NAMES } from "../../../lib/roles/index.ts";
 import { fakePi } from "../../support/fake-pi.ts";
-
-interface Model {
-	provider: string;
-	id: string;
-}
-
-interface Route {
-	model: Model;
-	thinkingLevel: string;
-}
-
-interface Virtual extends Model {
-	thinkingLevels: readonly string[];
-	route(request: object, ctx: unknown): Promise<Route>;
-}
-
-const ASTRA = { provider: "openai", id: "astra" };
-const OPUS = { provider: "anthropic", id: "opus" };
-const FABLE = { provider: "anthropic", id: "fable" };
-const NEON = { provider: "google", id: "neon" };
-const FIND = { provider: "role", id: "find" };
-
-/** A machine's table: finding on Astra then Opus, reports on Fable, nothing else. */
-function settled(): Promise<SettledRoles> {
-	const parsed = parseRolesTable(
-		{
-			table: {
-				find: ["openai/astra:high", "anthropic/opus:medium"],
-				report: ["anthropic/fable"],
-			},
-		},
-		"roles",
-	);
-	if (!parsed.ok) throw new Error(parsed.error);
-	return Promise.resolve({ table: parsed.value });
-}
-
-/** How a test's session differs from one with no words and no default. */
-interface Given {
-	/** The words pi was started with. */
-	readonly argv?: readonly string[];
-	/** The model the machine's settings start a session on. */
-	readonly machine?: Model | (() => never);
-	/** The entries the session's branch already holds. */
-	readonly branch?: readonly object[];
-	/** The models pi refuses to move the session onto. */
-	readonly refuses?: readonly Model[];
-	/** The level pi started the session at; xhigh where a test names none. */
-	readonly startedAt?: string;
-	/** The models pi can ask only once their provider's credentials are settled. */
-	readonly settles?: readonly Model[];
-	/** Why the machine's own rows aren't read. */
-	readonly warning?: string;
-	/** The highest level pi holds a session to, whatever is asked. */
-	readonly holdsTo?: string;
-	/** Whether the session has no window to say a warning in. */
-	readonly headless?: boolean;
-}
-
-/** The level pi's own move leaves a session at: its settings' default. */
-const SETTINGS_LEVEL = "minimal";
-
-/** A session that can ask `has`, on a machine as `given` says. */
-function session(has: readonly Model[], given: Given = {}) {
-	const moved: Model[] = [];
-	const levels: string[] = [];
-	const virtual: Virtual[] = [];
-	const settledProviders: string[][] = [];
-	const notices: string[] = [];
-	const trusts: boolean[] = [];
-	let asks = [...has];
-	let level = given.startedAt ?? "xhigh";
-	const pi = fakePi({
-		registerVirtualModel: ((model: Virtual) => {
-			virtual.push(model);
-		}) as never,
-		// As pi's own: a move is refused onto a model it can't ask, and sets
-		// the level its settings name over the session's.
-		setModel: (async (model: Model) => {
-			if (given.refuses?.includes(model) || !asks.includes(model)) return false;
-			moved.push(model);
-			level = SETTINGS_LEVEL;
-			return true;
-		}) as never,
-		getThinkingLevel: (() => level) as never,
-		// As pi's own: a level the model doesn't have is held to one it has.
-		setThinkingLevel: ((to: string) => {
-			level = given.holdsTo ?? to;
-			levels.push(to);
-		}) as never,
-	});
-	const deps: RolesDeps = {
-		settled: async () => ({
-			...(await settled()),
-			...(given.warning === undefined ? {} : { warning: given.warning }),
-		}),
-		argv: () => given.argv ?? [],
-		machineDefault: (_cwd, trusted) => {
-			trusts.push(trusted);
-			return typeof given.machine === "function"
-				? given.machine()
-				: given.machine;
-		},
-	};
-	registerWorkRoles(pi, deps);
-	const all = [...has, ...(given.settles ?? [])];
-	const ctx = (on: Model | undefined) => ({
-		model: on,
-		cwd: "/work",
-		hasUI: given.headless !== true,
-		ui: { notify: (text: string) => notices.push(text) },
-		isProjectTrusted: () => false,
-		modelRegistry: {
-			getAvailable: () => asks,
-			find: (provider: string, id: string) =>
-				all.find((model) => model.provider === provider && model.id === id),
-			refresh: async (options: { providers: string[] }) => {
-				settledProviders.push(options.providers);
-				asks = [
-					...asks,
-					...(given.settles ?? []).filter(
-						(model) =>
-							options.providers.includes(model.provider) &&
-							!asks.includes(model),
-					),
-				];
-				return { aborted: false, errors: new Map() };
-			},
-		},
-		sessionManager: { getBranch: () => given.branch ?? [] },
-	});
-	return {
-		pi,
-		deps,
-		moved,
-		levels,
-		virtual,
-		settledProviders,
-		notices,
-		trusts,
-		ctx,
-		start: async (on: Model) => {
-			for (const handler of pi.recorded.handlers.get("session_start") ?? []) {
-				await handler({}, ctx(on));
-			}
-		},
-		/** What the role `id` routes a request to, made as `request` says. */
-		route: (id: string, request: object = {}) => {
-			const model = virtual.find((one) => one.id === id);
-			if (model === undefined) throw new Error(`no role ${id} registered`);
-			return model.route(
-				{ thinkingLevel: "xhigh", reason: "user", ...request },
-				ctx(FIND),
-			);
-		},
-	};
-}
-
-/** An answer `model` gave, as a branch keeps it. */
-const answer = (model: Model, stopReason = "stop") => ({
-	type: "message",
-	message: {
-		role: "assistant",
-		provider: model.provider,
-		model: model.id,
-		stopReason,
-	},
-});
-
-/** The session's level changed, as a branch keeps it. */
-const levelled = (thinkingLevel: string) => ({
-	type: "thinking_level_change",
-	thinkingLevel,
-});
+import {
+	ASTRA,
+	answer,
+	FABLE,
+	FIND,
+	type Given,
+	levelled,
+	NEON,
+	OPUS,
+	session,
+} from "./role-session.ts";
 
 describe("roles as models", () => {
 	it("registers every role under the provider role, at any effort", () => {
@@ -210,10 +42,15 @@ describe("roles as models", () => {
 		]);
 	});
 
-	it("registers nothing, and listens for nothing, on a pi with no virtual models", () => {
+	it("registers nothing, and hears no session's start, on a pi with no virtual models", () => {
 		const pi = fakePi({ registerVirtualModel: undefined as never });
 		expect(() => registerWorkRoles(pi)).not.toThrow();
 		expect([...pi.recorded.handlers.keys()]).toEqual([]);
+	});
+
+	it("loads on a pi with no bus to hear a kind on", () => {
+		const pi = fakePi({ events: undefined as never });
+		expect(() => registerWorkRoles(pi)).not.toThrow();
 	});
 
 	it("listens for a session's start alone, so no session pays for it at each turn", () => {

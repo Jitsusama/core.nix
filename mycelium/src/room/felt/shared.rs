@@ -20,16 +20,12 @@
 //! beside it, below no group read here.
 
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use super::super::stalled_all_over;
 use crate::balance::OVER_MEMORY_PRESSURE;
+use crate::facts::agents_slice::below_manager;
 use crate::hold::uses::mounted;
-
-/// The slice a hold's scope is started in
-/// ([`crate::hold::start::Scope`]), below its account's service
-/// manager.
-const SLICE: &str = "agents.slice";
 
 /// Whether a group every session of this machine's node runs below
 /// is at its ceiling of memory with all its work stalling, as the
@@ -55,19 +51,12 @@ pub(super) fn spent(procs: &Path) -> bool {
 /// group's path climbs, as the kernel writes one this node isn't
 /// shown.
 fn shared(own: &str) -> Vec<PathBuf> {
-    let group = own.lines().find_map(|line| line.strip_prefix("0::/"));
-    let group = Path::new(group.unwrap_or_default());
-    let of_a_manager = |group: &&Path| {
-        let name = group.file_name().and_then(std::ffi::OsStr::to_str);
-        name.is_some_and(|name| name.starts_with("user@") && name.ends_with(".service"))
-    };
-    let below = (group.components()).all(|part| matches!(part, Component::Normal(_)));
-    let Some(manager) = group.ancestors().find(of_a_manager).filter(|_| below) else {
+    let Some(slice) = below_manager(own) else {
         return Vec::new();
     };
-    let above = manager.ancestors().map(Path::to_owned);
+    let above = slice.ancestors().skip(1).map(Path::to_owned);
     let mut groups: Vec<PathBuf> = above.filter(|group| group.file_name().is_some()).collect();
-    groups.push(manager.join(SLICE));
+    groups.push(slice);
     groups
 }
 

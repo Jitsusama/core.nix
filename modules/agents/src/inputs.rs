@@ -349,14 +349,56 @@ pub struct LandedCache(Mutex<Option<LandedMade>>);
 /// were made from reads the same.
 struct LandedMade {
     from: LandedFrom,
+    /// How many times the quests had moved as their titles last read
+    /// as `titles`.
+    quests: u64,
+    /// Each quest's id and title, all a landing reads of a quest.
+    titles: Vec<(String, String)>,
+    /// The minute they were made in, which only a clock set back
+    /// comes before.
+    minute: i64,
     records: Arc<Vec<Value>>,
     held: Arc<HashSet<String>>,
-    /// When the next landing leaves the day it asks for, to the minute
-    /// Landed is weighed in, or none while none is to.
+    /// When a landing next reads otherwise by the clock alone, as one
+    /// leaving the day it asks for does (landed.rs's `turns`), to the
+    /// minute Landed is weighed in, or none while none is to.
     due: Option<i64>,
 }
 
-/// All that Landed's records are made from: how many times each source
+impl LandedMade {
+    /// Whether the clock at `now` leaves each landing reading as it
+    /// was made: no time one waits for has come, and the clock was not
+    /// set back to before they were made.
+    fn stands_at(&self, now: i64) -> bool {
+        now.div_euclid(60_000) >= self.minute && self.due.is_none_or(|due| now < due)
+    }
+
+    /// Whether `quests` title each quest as they did when these were
+    /// made. A quest moves by much that is no title, so the titles
+    /// are compared only once the quests moved, and not again until
+    /// they move anew.
+    fn titled_by(&mut self, quests: &Held) -> bool {
+        if self.quests == quests.taken() {
+            return true;
+        }
+        let kept = self.titles.iter().map(|(id, title)| (&**id, &**title));
+        let same = titles(quests).eq(kept);
+        if same {
+            self.quests = quests.taken();
+        }
+        same
+    }
+}
+
+/// Each quest's id and title as the node's quest records give them.
+fn titles(quests: &Held) -> impl Iterator<Item = (&str, &str)> {
+    quests
+        .records()
+        .filter_map(|(_, one)| Some((one["id"].as_str()?, one["title"].as_str()?)))
+}
+
+/// All that Landed's records are made from but the quests' titles and
+/// the clock, which `LandedMade` weighs: how many times each source
 /// they read moved, and of what moves with every session, only what a
 /// landing says of its session. Making them all again whenever any
 /// session's step moved was over a third of the agents daemon's work
@@ -365,7 +407,6 @@ struct LandedMade {
 struct LandedFrom {
     landings: u64,
     seen: u64,
-    quests: u64,
     /// Read only while Joel's words were sent on a landing, else none.
     talks: u64,
     /// How many landings were fed back, which stands for them only while
@@ -376,8 +417,6 @@ struct LandedFrom {
     carried: Carried,
     /// Each running or parked session's address, title, id and landings.
     live: Vec<(String, String, String, Value)>,
-    /// The minute it's made in, since To Try holds a landing a day.
-    minute: i64,
 }
 
 impl Inputs {
@@ -411,18 +450,23 @@ impl Inputs {
 
     /// What a cell spent today, by its own quest or pi's id for its
     /// session as the watch's books name it, where its page's
-    /// Today says an amount (`cell_spend.rs`), a floor where `short`.
-    fn spent(&self, who: cell_spend::Who, short: bool) -> Option<String> {
-        let (said, _) = cell_spend::amount(self.spend.as_ref(), self.sharing, who, short)?;
+    /// Today says an amount (`cell_spend.rs`'s `today`), a floor where
+    /// `short`, and where the watch says nothing of it the floor its
+    /// `own` harness counts.
+    fn spent(
+        &self,
+        named: (cell_spend::Who, bool),
+        own: cell_spend::Harness,
+        quiet: impl FnOnce() -> bool,
+    ) -> Option<String> {
+        let spend = self.spend.as_ref();
+        let (said, _) = cell_spend::today(spend, self.sharing, named, own, quiet)?;
         Some(said.into_owned())
     }
 
     /// Each quest's title as the node's quest records give it, by its id.
     fn quest_titles(&self) -> HashMap<&str, &str> {
-        self.quests
-            .records()
-            .filter_map(|(_, one)| Some((one["id"].as_str()?, one["title"].as_str()?)))
-            .collect()
+        titles(&self.quests).collect()
     }
 
     /// What a quest and those under it spent today, in all.
@@ -767,8 +811,13 @@ impl Inputs {
     /// how many landed each day, and the keys of every landing held
     /// (landed.rs). A session ended is named by its quest's title, as the
     /// node's quest records give it.
-    /// Made again only once what they're made from moved (`LandedFrom`),
-    /// so the same records are shared until then.
+    /// Made again only once what they're made from moved (`LandedFrom`,
+    /// a quest's title) or a time one of them waits for came, so the
+    /// same records are shared until then. Made again each minute, and
+    /// whenever a quest moved at all, weighing and making them was
+    /// 18.8% of the daemon's samples on the laptop's fast cores at
+    /// rest, before the read of each against the last served (perf,
+    /// 2026-12-18).
     pub fn landed(&self) -> (Arc<Vec<Value>>, Arc<HashSet<String>>) {
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -786,7 +835,6 @@ impl Inputs {
         let from = LandedFrom {
             landings: self.landings.taken(),
             seen: self.seen.moved(),
-            quests: self.quests.taken(),
             talks: if self.fed_back.is_empty() {
                 0
             } else {
@@ -809,14 +857,17 @@ impl Inputs {
                     )
                 })
                 .collect(),
-            minute: now.div_euclid(60_000),
         };
         let mut made = self
             .landed_made
             .0
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if let Some(made) = made.as_ref().filter(|made| made.from == from) {
+        if let Some(made) = made.as_mut()
+            && made.from == from
+            && made.stands_at(now)
+            && made.titled_by(&self.quests)
+        {
             return (Arc::clone(&made.records), Arc::clone(&made.held));
         }
         let (records, held) = self.landed_from(&live, now);
@@ -832,13 +883,16 @@ impl Inputs {
             .map(|(_, one)| one)
             .chain(self.seen.records())
             .chain(carried)
-            .filter_map(|one| clock::ms_of(&one["at"]))
-            .map(|at| at.saturating_add(landed::TRY_FOR_MS))
-            .filter(|leaves| *leaves > now)
+            .flat_map(|one| landed::turns(one, now))
             .min()
-            .map(|leaves| leaves.saturating_add(59_999).div_euclid(60_000) * 60_000);
+            .map(|turn| turn.saturating_add(59_999).div_euclid(60_000) * 60_000);
         *made = Some(LandedMade {
             from,
+            quests: self.quests.taken(),
+            titles: titles(&self.quests)
+                .map(|(id, title)| (id.to_owned(), title.to_owned()))
+                .collect(),
+            minute: now.div_euclid(60_000),
             records: Arc::clone(&records),
             held: Arc::clone(&held),
             due,
@@ -1202,7 +1256,12 @@ impl Inputs {
         let (answers, waiting) = (self.answers(), self.waiting());
         self.laying(now_ms, |by| {
             let (_, orchestrating) = row::laid(&sessions, by);
-            self.drawers(&sessions, &orchestrating, (&answers, &waiting), &named)
+            self.drawers(
+                &sessions,
+                &orchestrating,
+                (&answers, &waiting),
+                (&named, now_ms),
+            )
         })
     }
 
@@ -1269,26 +1328,40 @@ impl Inputs {
         // amount is said at all. Read as a row first says what that one
         // spent and kept for the rows after it: a search lists fifty
         // rows at the most, and read for every session before each it
-        // was a ninth of a search at 472 cells.
+        // was a ninth of a search at 472 cells. The node may hold a
+        // closed record of a session beside the one that runs again
+        // (`seen.rs`), whose usage is what it counted before, so an id
+        // is read of a record that isn't closed where one says it.
+        // Which sessions the watch is trusted to have left out is read
+        // of them all, and only once a row has a floor of its own
+        // harness's to say.
         let by_id: OnceCell<HashMap<&str, Session>> = OnceCell::new();
         let today = OnceCell::new();
         let named = RefCell::new(HashMap::new());
+        let now = i64::try_from(now_ms).unwrap_or(i64::MAX);
+        let trusted = OnceCell::new();
         let spent = |id: &str| {
-            if self.sharing || self.spend.is_none() {
+            if self.sharing {
                 return None;
             }
             let sessions = by_id.get_or_init(|| {
-                let sessions = self.sessions.records().map(|(_, one)| Session(one));
-                sessions.map(|session| (session.id(), session)).collect()
+                let mut by_id = HashMap::new();
+                for session in self.sessions.records().map(|(_, one)| Session(one)) {
+                    let held = by_id.entry(session.id()).or_insert(session);
+                    if held.lives() == Lives::Closed {
+                        *held = session;
+                    }
+                }
+                by_id
             });
             let (id, session) = sessions.get_key_value(id)?;
             let (who, short) = *named.borrow_mut().entry(*id).or_insert_with(|| {
-                let today =
-                    today.get_or_init(|| clock::date_of(i64::try_from(now_ms).unwrap_or(i64::MAX)));
+                let today = today.get_or_init(|| clock::date_of(now));
                 let short = cell_spend::short_today(self.spend.as_ref(), *session, today);
                 (cell_spend::Who::of(*session), short)
             });
-            self.spent(who, short)
+            let quiet = || (trusted.get_or_init(|| cell_spend::quiet_of(self, now))).contains(id);
+            self.spent((who, short), cell_spend::Harness::of(*session, now), quiet)
         };
         let family = |quest: &str| self.family(quest);
         let listed = |address: &str| self.listed(address);
@@ -1327,7 +1400,8 @@ impl Inputs {
         let rows = self.rows(&sessions, known, (&answers, &waiting));
         let mut orchestrating = HashSet::new();
         orchestrators(&rows, &mut orchestrating);
-        let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting), drawn);
+        let talked = (&answers[..], &waiting[..]);
+        let drawers = self.drawers(&sessions, &orchestrating, talked, (drawn, now_ms));
         let made = served::made(&rows)
             .with_drawers(drawers)
             .with_recent(recent)
@@ -1358,16 +1432,24 @@ impl Inputs {
         sessions: &[Session],
         orchestrating: &HashSet<&str>,
         (answers, waiting): (&[Answer], &[Waiting]),
-        named: &Drawn,
+        (named, now_ms): (&Drawn, u128),
     ) -> Vec<Value> {
         let needs = |quest: &str| self.needs(quest);
         let today = clock::today();
+        // Read of every session, and only for a drawer that has a
+        // floor of its own harness's to say (`cell_spend.rs`).
+        let now_ms = i64::try_from(now_ms).unwrap_or(i64::MAX);
+        let trusted = OnceCell::new();
+        let quiet =
+            |id: &str| (trusted.get_or_init(|| cell_spend::quiet_of(self, now_ms))).contains(id);
         let drawn = drawer::Known {
             needs: &needs,
             spend: self.spend.as_ref(),
             budgets: self.budgets.as_ref(),
             sharing: self.sharing,
             today: &today,
+            now_ms,
+            quiet: &quiet,
         };
         let called = |name: &str| session::called(sessions, name);
         sessions
@@ -1546,8 +1628,57 @@ mod tests {
         );
         let (later, _) = inputs.landed_at(now + 60_000);
         assert!(
-            !Arc::ptr_eq(&renamed, &later),
-            "a minute on, To Try's day is weighed again, yet they were kept"
+            Arc::ptr_eq(&renamed, &later),
+            "a minute on no landing left To Try's day, yet they were made again"
+        );
+        let (earlier, _) = inputs.landed_at(now - 60_000);
+        assert!(
+            !Arc::ptr_eq(&later, &earlier),
+            "a clock set back weighs To Try's day again, yet they were kept"
+        );
+    }
+
+    // A landing reads otherwise by the clock alone as it leaves To
+    // Try's day, and a post dated further ahead than a clock runs as
+    // the clock nears its date: made again then, and at no minute
+    // between.
+    #[test]
+    fn landed_is_made_again_as_a_time_a_landing_waits_for_comes() {
+        let mut inputs = inputs();
+        let ahead = NOON + 20 * 60_000;
+        inputs.landings.took(&json!({"records": [
+            {"key": "landing:s-p:o#1", "session": "s-p", "ref": "o#1", "what": "One",
+             "person": "Press Ctrl+V to try it.", "at": NOON - landed::TRY_FOR_MS + 90_000},
+            {"key": "landing:s-p:o#2", "session": "s-p", "ref": "o#2", "at": ahead,
+             "posted": {"kind": "review", "change": "o/r#2"}}
+        ]}));
+        let tries = |records: &[Value]| {
+            let one = records.iter().find(|one| one["landed"]["ref"] == "o#1");
+            one.map(|one| one["landed"]["tries"].clone())
+        };
+        let (first, _) = inputs.landed_at(NOON);
+        let (within, _) = inputs.landed_at(NOON + 119_999);
+        assert!(
+            Arc::ptr_eq(&first, &within),
+            "until the minute after one leaves its day nothing reads otherwise"
+        );
+        let (left, _) = inputs.landed_at(NOON + 120_000);
+        assert_eq!(
+            (tries(&first), tries(&left)),
+            (Some(json!(true)), Some(json!(false))),
+            "made again on the minute after it left, it asks him to try no more"
+        );
+        assert_eq!(
+            inputs.landed_due(NOON + 120_000),
+            Some(Duration::from_mins(13)),
+            "and the post dated twenty minutes ahead is waited for until five from it"
+        );
+        let (before, _) = inputs.landed_at(NOON + 15 * 60_000 - 1);
+        let (neared, _) = inputs.landed_at(NOON + 15 * 60_000);
+        assert_eq!(
+            (Arc::ptr_eq(&left, &before), Arc::ptr_eq(&before, &neared)),
+            (true, false),
+            "kept until the clock nears the post's date, and made again as it does"
         );
     }
 
@@ -1828,10 +1959,23 @@ mod tests {
             );
             *was = made;
         };
-        inputs
-            .quests
-            .took(&json!({"changed": [{"key": "quest:QEST-O", "title": "Kelp"}]}));
-        remade(&mut was, &inputs, "a quest");
+        let quest = |title: &str, updated: &str| {
+            json!({"changed": [{"key": "quest:QEST-O", "id": "QEST-O", "title": title,
+                "updated": updated}]})
+        };
+        inputs.quests.took(&quest("Kelp", "07:00"));
+        remade(&mut was, &inputs, "a quest's title");
+        inputs.quests.took(&quest("Kelp", "07:01"));
+        assert!(
+            Arc::ptr_eq(&was, &inputs.landed_at(now).0),
+            "a quest moved by what no landing reads, yet they were made again"
+        );
+        inputs.quests.took(&quest("Wrack", "07:01"));
+        remade(
+            &mut was,
+            &inputs,
+            "a quest's title, after it moved by another field",
+        );
         inputs
             .read
             .at

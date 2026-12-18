@@ -295,7 +295,7 @@ fn node_of_a_takeover(socket: &std::path::Path) -> Arc<AtomicUsize> {
                     return;
                 };
                 let carry = serde_json::from_str::<crate::wire::Request>(&line);
-                if !matches!(carry, Ok(crate::wire::Request::Carry { .. })) {
+                if !matches!(carry, Ok(crate::wire::Request::Carry(_))) {
                     return;
                 }
                 let turn = asked.fetch_add(1, Ordering::Relaxed);

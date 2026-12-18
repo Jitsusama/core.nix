@@ -474,12 +474,31 @@ fn placed(notice: &Notice, sender: &Sender, words: &Words, looked: bool) -> [Opt
     ]
 }
 
+/// A row lent from what was made, and whether the last making made it
+/// anew: one that wasn't reads as it did, so what serves it copies and
+/// weighs it no more (served.rs).
+#[derive(Clone, Copy, Debug)]
+pub struct Lent<'a> {
+    pub row: &'a Value,
+    pub fresh: bool,
+}
+
+impl std::ops::Deref for Lent<'_> {
+    type Target = Value;
+
+    fn deref(&self) -> &Value {
+        self.row
+    }
+}
+
 /// Each notice's rows and its card's sender and words, each made again
 /// only once its notice reads differently, so a notice arriving reads
 /// one body rather than every one the history keeps.
 #[derive(Default)]
 pub struct Rows {
     made: BTreeMap<u32, Made>,
+    /// The notices whose rows the last making made anew.
+    fresh: BTreeSet<u32>,
 }
 
 impl Rows {
@@ -492,20 +511,25 @@ impl Rows {
     /// Every notice's rows, by place, newest first as `notices` are: the
     /// mixed place's, then Desktop's, then History's. `looked` are the
     /// notices Desktop shows while Joel looks at it, kept there once read.
+    /// They're lent, not copied: a history at its thousand is two
+    /// thousand rows, and copying each at every change, to serve a page
+    /// of them, was 17 ms of every notice Joel let go (2026-12-18).
     pub fn make<'a>(
         &mut self,
         notices: impl Iterator<Item = &'a Notice>,
         signs: &Signs,
         looked: &BTreeSet<u32>,
-    ) -> [Vec<Value>; 3] {
-        let mut places: [Vec<Value>; 3] = Default::default();
+    ) -> [Vec<Lent<'_>>; 3] {
         let mut made = BTreeMap::new();
+        let mut order = Vec::new();
+        self.fresh.clear();
         for notice in notices {
             let shown = looked.contains(&notice.id);
             let one = match self.made.remove(&notice.id) {
                 Some(was) if was.notice == *notice && was.looked == shown => was,
                 _ => {
                     let sender = signs.sender(&notice.app, &notice.entry, notice.hint("x-from"));
+                    self.fresh.insert(notice.id);
                     Made {
                         notice: notice.clone(),
                         looked: shown,
@@ -520,26 +544,42 @@ impl Rows {
                     }
                 }
             };
-            for (place, row) in places.iter_mut().zip(&one.rows) {
-                place.extend(row.iter().cloned());
-            }
+            order.push(notice.id);
             made.insert(notice.id, one);
+        }
+        self.made = made;
+        let mut places: [Vec<Lent>; 3] = Default::default();
+        for (id, one) in order.iter().filter_map(|id| Some((id, self.made.get(id)?))) {
+            let fresh = self.fresh.contains(id);
+            for (place, row) in places.iter_mut().zip(&one.rows) {
+                place.extend(row.iter().map(|row| Lent { row, fresh }));
+            }
         }
         // History is in the order each was done with, newest first, as
         // Now's History is, rather than the order each came in.
-        places[2].sort_by_key(|row| std::cmp::Reverse(row["held"]["readAt"].as_i64()));
-        self.made = made;
+        places[2].sort_by_cached_key(|row| std::cmp::Reverse(row["held"]["readAt"].as_i64()));
         places
     }
 
+    /// Whether the last making made a notice's rows anew, as it does
+    /// once the notice reads differently.
+    pub fn fresh(&self, id: u32) -> bool {
+        self.fresh.contains(&id)
+    }
+
     /// Each notice's row in the mixed place, as last made, by notice.
-    pub fn mixed(&self) -> impl Iterator<Item = &Value> {
-        self.made.values().filter_map(|made| made.rows[0].as_ref())
+    pub fn mixed(&self) -> impl Iterator<Item = (u32, &Value)> {
+        self.placed(0)
     }
 
     /// Each read notice's row in History, as last made, by notice.
-    pub fn history(&self) -> impl Iterator<Item = &Value> {
-        self.made.values().filter_map(|made| made.rows[2].as_ref())
+    pub fn history(&self) -> impl Iterator<Item = (u32, &Value)> {
+        self.placed(2)
+    }
+
+    fn placed(&self, place: usize) -> impl Iterator<Item = (u32, &Value)> {
+        let made = self.made.iter();
+        made.filter_map(move |(id, made)| Some((*id, made.rows.get(place)?.as_ref()?)))
     }
 
     /// What a notice's card reads beside the notice: who sent it, signed
@@ -551,7 +591,7 @@ impl Rows {
 
 /// The notices Desktop shows, by id, so those read while it's looked at
 /// stay there.
-pub fn shown(desktop: &[Value]) -> BTreeSet<u32> {
+pub fn shown(desktop: &[Lent]) -> BTreeSet<u32> {
     desktop
         .iter()
         .filter_map(|row| row["held"]["id"].as_u64())
@@ -563,10 +603,10 @@ pub fn shown(desktop: &[Value]) -> BTreeSet<u32> {
 /// them: the mixed place and History a page each (see [`paged`]) with the
 /// count it has rows for, History's of each source too, and Desktop every
 /// row, since it holds only the unread and those read while Joel looks at
-/// it.
-pub fn served(made: [Vec<Value>; 3]) -> [(Vec<Value>, Vec<Value>); 3] {
+/// it. The rows stay lent: what serves them copies those that moved.
+pub fn served<'a>(made: &[Vec<Lent<'a>>; 3]) -> [(Vec<Lent<'a>>, Vec<Value>); 3] {
     let [mixed, desktop, history] = made;
-    let page = |key: &str, rows: Vec<Value>| {
+    let page = |key: &str, rows: &[Lent<'a>]| {
         let count = json!({ "key": key, "kind": "summary", "summary": { "count": rows.len() } });
         (paged(rows), vec![count])
     };
@@ -581,10 +621,14 @@ pub fn served(made: [Vec<Value>; 3]) -> [(Vec<Value>, Vec<Value>); 3] {
     let sources = json!({ "desktop": of("desktop"), "slack": of("slack") });
     let (rows, mut counted) = page(HISTORY_SUMMARY, history);
     counted[0]["summary"]["sources"] = sources;
-    let senders = senders(&mixed);
+    let senders = senders(mixed);
     let (mixed, mut summed) = page(SUMMARY, mixed);
     summed[0]["summary"]["senders"] = senders;
-    [(mixed, summed), (desktop, Vec::new()), (rows, counted)]
+    [
+        (mixed, summed),
+        (desktop.clone(), Vec::new()),
+        (rows, counted),
+    ]
 }
 
 /// How many notices each sender sent, by the name it sent them as, and
@@ -592,7 +636,7 @@ pub fn served(made: [Vec<Value>; 3]) -> [(Vec<Value>, Vec<Value>); 3] {
 /// hundred: a program's own row counts its notices from this alone,
 /// rather than asking for every row past the page and counting those
 /// (KP0L6A and RTOIMQ, 2026-11-14).
-fn senders(mixed: &[Value]) -> Value {
+fn senders(mixed: &[Lent]) -> Value {
     let mut senders: BTreeMap<&str, [usize; 2]> = BTreeMap::new();
     for held in mixed.iter().map(|row| &row["held"]) {
         let app = held["app"].as_str().unwrap_or_default();
@@ -608,18 +652,17 @@ fn senders(mixed: &[Value]) -> Value {
 
 /// The rows of a paged place it serves, of every one made, in their
 /// order: each unread or live one, and the newest [`PAGE`] read.
-fn paged(rows: Vec<Value>) -> Vec<Value> {
+fn paged<'a>(rows: &[Lent<'a>]) -> Vec<Lent<'a>> {
     let mut read = 0;
-    rows.into_iter()
-        .filter(|row| {
-            let held = &row["held"];
-            if held["read"] != true || held["live"] == true {
-                return true;
-            }
-            read += 1;
-            read <= PAGE
-        })
-        .collect()
+    let served = |row: &&Lent| {
+        let held = &row["held"];
+        if held["read"] != true || held["live"] == true {
+            return true;
+        }
+        read += 1;
+        read <= PAGE
+    };
+    rows.iter().filter(served).copied().collect()
 }
 
 #[cfg(test)]
@@ -642,6 +685,7 @@ mod tests {
         making_into(&mut Rows::default(), notices, looked)
     }
 
+    /// What a making lends, copied, so a case holds it past the next.
     fn making_into(rows: &mut Rows, notices: &[Notice], looked: &[u32]) -> [Vec<Value>; 3] {
         let senders: Senders =
             serde_json::from_str(include_str!("../senders.json")).expect("senders.json reads");
@@ -656,6 +700,22 @@ mod tests {
             words: &words,
         };
         rows.make(notices.iter(), &signs, &looked.iter().copied().collect())
+            .map(|place| place.iter().map(|lent| lent.row.clone()).collect())
+    }
+
+    /// Rows lent again, as `served` and `shown` take them.
+    fn lent(rows: &[Value]) -> Vec<Lent<'_>> {
+        let fresh = false;
+        rows.iter().map(|row| Lent { row, fresh }).collect()
+    }
+
+    /// What `served` serves of a making, its rows copied.
+    fn serving(made: &[Vec<Value>; 3]) -> [(Vec<Value>, Vec<Value>); 3] {
+        let lent = made.each_ref().map(|place| lent(place));
+        served(&lent).map(|(rows, beside)| {
+            let rows = rows.iter().map(|lent| lent.row.clone()).collect();
+            (rows, beside)
+        })
     }
 
     #[test]
@@ -818,7 +878,10 @@ mod tests {
         notices.extend((0..read).map(|at| notice(199 - at, &json!({ "read": true }))));
         notices.push(notice(1, &json!({})));
         let [mixed, _, _] = making(&notices, &[]);
-        let served = paged(mixed);
+        let served: Vec<Value> = paged(&lent(&mixed))
+            .iter()
+            .map(|lent| lent.row.clone())
+            .collect();
         let served = keys(&served);
         assert_eq!(
             served.len(),
@@ -852,7 +915,7 @@ mod tests {
             notice(2, &read("pi")),
             notice(1, &read("waiting")),
         ];
-        let [_, _, history] = served(making(&notices, &[]));
+        let [_, _, history] = serving(&making(&notices, &[]));
         let rows = keys(&history.0);
         let kept = [
             "row:notices-history:5",
@@ -876,7 +939,7 @@ mod tests {
         let mut notices = vec![notice(200, &json!({}))];
         let read = u32::try_from(PAGE).expect("a page fits") + 2;
         notices.extend((0..read).map(|at| notice(199 - at, &json!({ "read": true }))));
-        let [mixed, desktop, history] = served(making(&notices, &[]));
+        let [mixed, desktop, history] = serving(&making(&notices, &[]));
         let rows = keys(&history.0);
         assert_eq!(rows.len(), PAGE, "a page of the read: {rows:?}");
         let newest = rows.first();
@@ -897,7 +960,7 @@ mod tests {
         let mut notices = vec![notice(300, &mail), notice(299, &mail)];
         let read = u32::try_from(PAGE).expect("a page fits") + 1;
         notices.extend((0..read).map(|at| notice(298 - at, &json!({ "read": true }))));
-        let [mixed, _, _] = served(making(&notices, &[]));
+        let [mixed, _, _] = serving(&making(&notices, &[]));
         let senders = &mixed.1[0]["summary"]["senders"];
         let wanted = json!({
             "Mail": { "count": 2, "unread": 2 },
@@ -964,7 +1027,7 @@ mod tests {
             keys(&history),
             ["row:notices-history:2", "row:notices-history:1"]
         );
-        assert_eq!(shown(&desktop), BTreeSet::from([3, 2]));
+        assert_eq!(shown(&lent(&desktop)), BTreeSet::from([3, 2]));
         let passing = [notice(4, &json!({ "transient": true, "live": true }))];
         assert!(
             making(&passing, &[]).iter().all(Vec::is_empty),

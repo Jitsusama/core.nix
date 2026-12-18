@@ -200,7 +200,10 @@ describe("showing a quest kept on another machine", () => {
 		);
 
 		expect(oldest.guidance).toContain("show that hypha by its id first");
-		expect(asked).toEqual([[quests[1], `plans/${plan(1, 0)}.md`]]);
+		expect(asked).toEqual([
+			[plan(0, 0), undefined],
+			[quests[1], `plans/${plan(1, 0)}.md`],
+		]);
 	});
 
 	it("keeps the documents of a quest shown again as its newest", async () => {
@@ -236,19 +239,23 @@ describe("showing a quest kept on another machine", () => {
 		expect(oldest.guidance).toContain("show that hypha by its id first");
 	});
 
-	it("says to show its quest first for a document's id no shown quest named", async () => {
+	it("asks the node by a document's id no shown quest named, and reads it where a record names it", async () => {
 		const { ask, asked } = keeping();
+		const other = "RSCH-20261201-ABCDEF";
 
 		const answer = refused(
-			await showFar(
-				here(),
-				{ action: "show", id: "RSCH-20261201-ABCDEF" },
-				NONE,
-				ask,
-			),
+			await showFar(here(), { action: "show", id: other }, NONE, ask),
+		);
+		const shown = succeeded(
+			await showFar(here(), { action: "show", id: PLAN }, NONE, ask),
 		);
 
-		expect(asked).toEqual([]);
+		expect(asked).toEqual([
+			[other, undefined],
+			[PLAN, undefined],
+			[QUEST, `plans/${PLAN}.md`],
+		]);
+		expect(shown.message).toContain(`${PLAN}: The Order of Work`);
 		expect(answer.guidance).toContain(
 			"give its hypha before it, as `show` with id <the hypha's tag>/RSCH-20261201-ABCDEF, or show that hypha by its id first: its record names its documents",
 		);

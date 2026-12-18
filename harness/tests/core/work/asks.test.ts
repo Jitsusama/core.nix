@@ -4,7 +4,7 @@
  * took the tree up meanwhile, and the tree is judged and marked
  * leaving in one step, so no ask is handed one on its way out.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -21,15 +21,23 @@ import {
 import type { TreeRequest } from "../../../lib/core/work/tree.ts";
 import { until } from "../../support/until.ts";
 
+/** The test's own folder, and the one folder every tree is, within it. */
+let root: string;
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "broker-asks-"));
+	root = mkdtempSync(join(tmpdir(), "broker-asks-"));
+	dir = join(root, "tree");
 });
 
 afterEach(() => {
-	rmSync(dir, { recursive: true, force: true });
+	rmSync(root, { recursive: true, force: true });
 });
+
+/** Take the one folder away, as a provider's release does. */
+function takeDir(): void {
+	rmSync(dir, { recursive: true, force: true });
+}
 
 /** A snapshot of one repository at `commit`. */
 function snapshot(commit = "a".repeat(40)): TreeRequest {
@@ -49,9 +57,12 @@ function provider(gate?: Promise<void>): TreeProvider {
 		appliesTo: () => true,
 		async ensure() {
 			await gate;
+			mkdirSync(dir, { recursive: true });
 			return { path: dir };
 		},
-		async release() {},
+		async release() {
+			takeDir();
+		},
 	};
 }
 
@@ -76,11 +87,13 @@ function telling(gate?: Promise<void>): TreeProvider & {
 		appliesTo: () => true,
 		async ensure() {
 			said.push("cut");
+			mkdirSync(dir, { recursive: true });
 			return { path: dir };
 		},
 		async release() {
 			said.push("removing");
 			await gate;
+			takeDir();
 			said.push("removed");
 		},
 	};
@@ -88,7 +101,7 @@ function telling(gate?: Promise<void>): TreeProvider & {
 
 /** The records a session's brokers share, as each process of it would. */
 function records(): TreeMemory {
-	return createTreeMemory(join(dir, "records"));
+	return createTreeMemory(join(root, "records"));
 }
 
 /** What the rounds made of `path` if one ask of theirs cut it, by `broker`'s count. */
@@ -257,12 +270,12 @@ describe("a broker's count of its own asks", () => {
 	it("says a tree taken up from a record was cut by no ask of its own", async () => {
 		const first = createTreeBroker({
 			providers: [provider()],
-			memory: createTreeMemory(join(dir, "records")),
+			memory: createTreeMemory(join(root, "records")),
 		});
 		await first.ensure(snapshot());
 		const second = createTreeBroker({
 			providers: [provider()],
-			memory: createTreeMemory(join(dir, "records")),
+			memory: createTreeMemory(join(root, "records")),
 		});
 		const held = await second.ensure(snapshot());
 		expect(second.asks(held.path)).toMatchObject({ answered: 1, cut: false });

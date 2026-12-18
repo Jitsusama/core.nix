@@ -127,6 +127,7 @@ fn patch(session: &str) -> Frame {
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     }
 }
 
@@ -229,6 +230,7 @@ async fn a_patch_saying_whose_a_session_is_moves_how_it_is_counted() {
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     };
     let (tally, lines) = counted(&[
         presence("lane", Some("wren")),

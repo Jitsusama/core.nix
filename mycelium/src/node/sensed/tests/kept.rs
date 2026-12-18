@@ -5,6 +5,8 @@
 
 use super::*;
 
+mod machine_fields;
+
 const CELL: &str = "cells/tern/skiff/BBBBBB";
 
 /// What `tray` takes of `lines` the node says of `source` at second

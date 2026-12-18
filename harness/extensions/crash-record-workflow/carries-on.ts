@@ -54,4 +54,8 @@ export function namesItsRecord(
 		});
 	});
 	pi.on("agent_end", () => namer.ended());
+	// A reload, a resume or a fork starts a runtime whose own namer asks
+	// afresh. A quit may be for a start made again, named to begin at
+	// once on a tree, and a naming landing after that one would undo it.
+	pi.on("session_shutdown", () => namer.left());
 }

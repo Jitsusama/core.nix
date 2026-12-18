@@ -569,7 +569,9 @@ in order and says each step:
    those done files, waited for on the step's own wait: that machine
    takes a part only under a done file it holds. The carry waits for
    no part, since the node sends by itself and the session's harness
-   lays them once all have come. Once the sessions run it asks once
+   lays them once all have come, asked by the node of the machine
+   they landed on as the last lands, or at the session's next turn
+   (The Bulk Road). Once the sessions run it asks once
    how the parts fare and says so after how many run, each clause
    led by `; `: `the 2 parts of ADDRESS's scratch landed on TO`; `1
    of the 2 parts of ADDRESS's scratch landed on TO, and HERE's node
@@ -687,14 +689,19 @@ nothing.
 
 A made machine tells so too of a quest a sprout of its gave a made
 machine beside it on its own word, for a lane begun there (A Shared
-Quest). Once the lane's start is answered in any words but that
-nothing started, and that machine is given the quest to write, its
-node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
-as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
-`sprout` the name the gift was noted under, where a carry's line
-names its `session`, the `quest`, `from` this machine, `to` the
-machine given, and `left` true. It tells the line among its carries
-for a day, the newest alone of each machine and quest. The machine
+Quest), where its node is one from before this. Only a node from
+before this gives so (The Worker Socket, a sprout's `quest`): once
+the lane's start is answered in any words but that nothing
+started, and that machine is given the quest to write, it keeps a
+line in `carries-given.jsonl`
+beside `carries.jsonl`: `at` when it was kept, `sprout` the name
+the gift was noted under, where a carry's line names its `session`,
+the `quest`, `from` this machine, `to` the machine given, and
+`left` true. A node tells each line that stands in that file among
+its carries for a day from its `at`, the newest alone of each
+machine and quest, so what a session begun under such a gift writes
+comes home; a node writes the file only where it is one from
+before this, and any node reads it while it stands. The machine
 that made both gives by it as by a carry that left its teller, under
 the same marks, and its log says a sprout of it and the sprout's
 name. Nothing that reads a carry by its session reads such a line,
@@ -1280,9 +1287,19 @@ can't be kept, nothing is started and the carry is asked after
 again. A node stopped between that `failed` line and the start does
 it at its next look: a `failed` line kept after the `told` line of
 an earlier one is untold. What it doesn't cure: a session that was
-present where it went, however briefly, or that the machine it
-went to carried on from there within the day, is never run again
-here by it. And an asked node from before a start in hand was read
+present where it went since its arrival's start was asked there,
+however briefly, or that the machine it went to carried on from
+there since, is never run again here by it. A session that stood
+there before, left and is carried back is no such one: what that
+machine keeps of the earlier stay was last said before the start
+was asked, and says nothing of the arrival. A carry asked after
+by its session alone, one that failed at `start`, names no start
+to read them by: whatever that machine keeps of the session's
+presence refuses it, whenever it was kept, and so does a carry on from
+there within the day. And a machine whose clock was set back
+between the start being asked and what its session next said
+takes that session for the earlier stay (The Socket). And an
+asked node from before a start in hand was read
 (The Socket) may say none began of a start it took 65 seconds or
 more before, where no hold stands of it yet: the session then
 runs on both machines.

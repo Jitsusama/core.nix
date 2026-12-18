@@ -50,3 +50,6 @@ ignore = [
 "tests/vm/screens/screens_session.py" = ["S101"]
 # wifid as the Wi-Fi test's areas reach it asserts what a refusal says, as the desktop does.
 "tests/vm/network/wifi/wifi_session.py" = ["S101"]
+# What an act's fence runs inside it ends by becoming the act's own command, words a machine's
+# declaration names by a whole path and only root writes, so no shell is wanted between them.
+"modules/mycelium/acts/reach.py" = ["S606"]
