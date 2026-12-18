@@ -19,6 +19,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	renameSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -405,9 +406,13 @@ describe("how a file stands", () => {
 
 		writeFileSync(file, "{}");
 
-		expect(standingOf(file), "written again with the same bytes").not.toBe(
-			stood,
-		);
+		const written = standingOf(file);
+		expect(written, "written again with the same bytes").not.toBe(stood);
+
+		writeFileSync(join(dir, "other"), "{}");
+		renameSync(join(dir, "other"), file);
+
+		expect(standingOf(file), "another file under its name").not.toBe(written);
 	});
 
 	it("is none of a link, a folder or a name nothing lies at", () => {
