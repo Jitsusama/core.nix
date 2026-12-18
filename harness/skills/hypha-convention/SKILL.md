@@ -485,6 +485,13 @@ folder too. `undo` brings back a sweep's status and
 growth, never a scratch folder, so a `dryRun` first names
 the folders it would remove. `regress` needs a `reason`.
 
+A hypha a cell asked for that is autolysed with lines
+unticked sends them, whole, to that cell, and its record
+keeps that it did. Where another cell holds one of those
+lines, end the line `(held by ADDRESS)`, the address in
+capitals, before autolysing: the record then names that
+holder beside the asker.
+
 A document's ending has its own words, `sporulate` and
 `abort`: they act on the focused document, or on the one
 `id` names, and never end a hypha.
