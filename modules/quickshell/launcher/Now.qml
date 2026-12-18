@@ -4702,6 +4702,9 @@ Provider {
             key: key,
             // Only to read, a session's, as :filter reads it.
             forYou: { kind: "read", source: "sessions" },
+            // Its own Return clears it and nothing here is an ending, so d
+            // says which key does (ForYouClears.js).
+            unended: "returned",
             name: one.name,
             glyph: Words.glyph("on:waiting:ungiven"),
             hue: "muted",

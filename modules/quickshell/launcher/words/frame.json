@@ -474,7 +474,8 @@
         "menu": "dd clears an entry, not a menu \u00b7 \u21b5 in",
         "kept": "History keeps this \u00b7 \u21b5 open",
         "act": "dd clears the entry, from its own line \u00b7 - up",
-        "shown": "only opening it ends this one \u00b7 \u21b5 open, and it's seen"
+        "shown": "only opening it ends this one \u00b7 \u21b5 open, and it's seen",
+        "returned": "only Return clears this one \u00b7 \u21b5 clear"
       },
       "noCopy": "nothing to copy",
       "alone": "copied the rest \u00b7 some copy only on their own",
