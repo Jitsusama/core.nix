@@ -176,6 +176,45 @@ async fn a_machine_says_so_of_a_presence_last_said_before_the_arrivals_start_too
     );
 }
 
+// The edges of an earlier stay: what a session last said at the
+// very moment the arrival's start was asked is not before it, and a
+// time that doesn't read is no time before it either. Each is the
+// no, so a session the arrival began is never taken for one that
+// left.
+#[tokio::test]
+async fn pin_a_stay_said_at_the_very_start_is_no_earlier_stay() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_asked_by_tern(dir.path());
+    let held = by_its_hold(&skiff);
+    let start = (skiff.starts)
+        .started("0a1b2c3d", &skiff.machine)
+        .expect("the arrival's start is booked");
+    let asked = jiff::Timestamp::from_millisecond(start.at).expect("a time");
+    ended_here(&skiff, asked);
+    assert_eq!(
+        asked_after(&skiff, held).await,
+        Err(was_present()),
+        "what was said at the very time the start was asked is not before it"
+    );
+}
+
+#[tokio::test]
+async fn pin_a_stay_said_at_no_time_that_reads_is_no_earlier_stay() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_asked_by_tern(dir.path());
+    let held = by_its_hold(&skiff);
+    let said = json!({"session": "s-harbour", "addresses": ["HARBOR"], "groups": [],
+                      "busy": false, "state": "idle", "quest": QUEST,
+                      "at": "an hour ago"});
+    skiff.store.start_here("s-harbour", said, false);
+    skiff.read_sessions();
+    assert_eq!(
+        asked_after(&skiff, held).await,
+        Err(was_present()),
+        "a time that doesn't read is no time before the start"
+    );
+}
+
 /// What a machine says of HARBOR's session as it stands there, idle.
 fn standing() -> Value {
     let at = jiff::Timestamp::now().to_string();
