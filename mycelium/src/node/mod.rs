@@ -24460,6 +24460,10 @@ mod tests {
     mod sprout_said;
     // And an agent's held start that a Mac whose pi fences itself lifts.
     mod fence_lifted;
+    // And a session's fence lowered where it was seen fenced by mistake.
+    mod fence_lowered;
+    // And an ask of the socket said as the JSON a client writes.
+    mod asked_as_json;
     // And a bid a surface asks, kept only where the surface is proved.
     mod bid_asked;
     // And an arrangement a surface asks, kept by the same proving.
