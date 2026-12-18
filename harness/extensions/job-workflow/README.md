@@ -377,7 +377,12 @@ when a reopen replaced that pi a minute later.
   the same way, by the same ask and mark, and lets a wait for word
   go where a bash call still holds it
   ([reload-workflow](../reload-workflow/)); where it stays up after
-  all, it takes its mark back.
+  all, it takes its mark back. For a start a cell or the person
+  asked for, that seat waits on no bash call: just ahead of its
+  quit it asks this workflow to stop each its session has out
+  (`stopped-for-start.ts`), as the agent's own stop does, so
+  nothing is said of their ends, and is answered each command
+  whole, as the session's log has its call, for the start to say.
 
 ## Through a Host's Restart
 

@@ -114,10 +114,6 @@ describe("a pi made by a start asked from outside", () => {
 
 	it.each<[string, unknown[]]>([
 		["a start that stopped nothing", [restarting()]],
-		[
-			"a start made since for a harness laid, which stopped nothing",
-			[restarting({ stopped: [TIMER], askedBy: ["85PKB2"] }), restarting()],
-		],
 		["a conversation no start was made on", []],
 	])("says nothing, and takes no turn, after %s", (_what, held) => {
 		const seat = started(held);
@@ -126,6 +122,19 @@ describe("a pi made by a start asked from outside", () => {
 
 		expect(seat.turns).toEqual([]);
 		expect(seat.branch).toHaveLength(held.length);
+	});
+
+	it("says what an earlier start stopped, where the pi it made ended before it spoke", () => {
+		const seat = started([
+			restarting({ stopped: [TIMER], askedBy: ["85PKB2"] }),
+			restarting(),
+		]);
+
+		sayStopped(seat.pi, seat.ctx);
+
+		expect(seat.turns.map(({ text }) => text)).toEqual([
+			stoppedSaid(["85PKB2"], [TIMER]),
+		]);
 	});
 
 	// The seat stayed, and said so then; the start before it is the one

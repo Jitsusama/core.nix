@@ -58,7 +58,9 @@
  * again whatever harness is laid
  * (lib/internal/reload/begin-again.ts). That ask is weighed by the
  * same checks and started by the same steps, and each answer goes to
- * whoever asked (asked-again.ts).
+ * whoever asked (asked-again.ts). It alone waits on no command: the
+ * seat stops each its session has out as it goes, and the pi it
+ * starts tells its session which (stopped-said.ts).
  *
  * Long because the seat's one decision reads every hold and every miss
  * that would leave its start nothing to open, each before its node is
@@ -146,20 +148,15 @@ import {
 	type RestartAsk,
 	restartCommand,
 } from "../../lib/internal/session/park.ts";
-import {
-	exitWith,
-	takeBackExit,
-} from "../../lib/internal/session/parked-exit.ts";
-import {
-	askQuit,
-	takeBackQuit,
-} from "../../lib/internal/session/quit-asker.ts";
+import { exitWith } from "../../lib/internal/session/parked-exit.ts";
 import { NAMING_TAKEN_BACK } from "../../lib/internal/session/record-named.ts";
 import { sitsInRemoved } from "../../lib/internal/session/remade-folder.ts";
 import {
 	answerStartsAhead,
 	lostAtStart,
+	type StoppedCall,
 	startsAgainOn,
+	stopForStart,
 } from "../../lib/internal/session/restart-carries.ts";
 import { logWritten } from "../../lib/internal/session/restart-checks.ts";
 import { CALL_VARIABLE } from "../../lib/internal/shell/reap.ts";
@@ -180,7 +177,9 @@ import {
 	toldBefore,
 } from "./kept-said.ts";
 import { startsNow } from "./room-now.ts";
+import { quitAsParked, startedFor } from "./room-quit.ts";
 import { RESTARTING_ENTRY } from "./start-over.ts";
+import { sayStoppedAndStayed } from "./stopped-said.ts";
 import {
 	type Onto,
 	ontoStayed,
@@ -210,9 +209,6 @@ export const AT_ITS_WINDOW_MS = 10 * 60_000;
  * looks, so the result that try kept back is said at the next.
  */
 const AHEAD_AGAIN_MS = 3_000;
-
-/** Who asks pi to quit as the seat starts again. */
-const QUIT_BY = "reload-workflow, starting again on the harness its node laid";
 
 /** The seat's one follower of its node's link, so a reload replaces it. */
 const ROOM_CELL = "agentic-harness.reload.room-follower";
@@ -248,6 +244,16 @@ interface Lasting {
 	readonly roads?: string;
 	/** What was read for the check, where an asker needs it to mend it. */
 	readonly read?: string;
+}
+
+/** How one start is made, beside the harness it is made on. */
+interface Start {
+	readonly before?: () => void;
+	readonly own?: boolean;
+	readonly quiet?: boolean;
+	readonly ahead?: boolean;
+	readonly onto?: Onto;
+	readonly askedBy?: readonly string[];
 }
 
 /** A room's seat following its node's link. */
@@ -498,15 +504,17 @@ export function followLaid(
 	// reads the messages that wait and answers the prompt it opened.
 	// `ahead` reads it ahead of the results its job workflow holds
 	// unsent, which the quit writes in the log: no loss, then.
+	// `stops` reads it for a start that stops its commands: none is one.
 	const held = (
 		settled: boolean,
 		afterRun = false,
 		ahead = false,
+		stops = false,
 	): string | undefined =>
 		whatHolds({
 			agentIdle: afterRun || (!underWay() && (settled || ctx.isIdle())),
 			pendingMessages: !afterRun && ctx.hasPendingMessages(),
-			...lostAtStart(pi.events, session, ahead),
+			...lostAtStart(pi.events, session, ahead, stops),
 			prompting: !afterRun && prompting(),
 			typed: ctx.ui.getEditorText().trim() !== "",
 		}) ??
@@ -520,6 +528,9 @@ export function followLaid(
 	// `ahead` of results kept unsent, they are no loss at any of its looks.
 	// `onto` is its session's own ask: the start names its tree, where it
 	// has one, and the log carries the ask for the pi it starts to answer.
+	// `askedBy` names who asked from outside: such a start waits on no
+	// command, stops each its session has out just ahead of the quit, and
+	// writes them in the log for the pi it starts to tell its session.
 	// A run's end vouches for no look made here: each comes after its
 	// node has answered, and a run asked for at that end, as a
 	// compaction's resume is, has begun by then. pi puts a quit asked
@@ -527,16 +538,21 @@ export function followLaid(
 	// through it, said parked (9EK21T, 17 December).
 	const startAgain = async (
 		laid: string,
-		before?: () => void,
-		own = true,
-		quiet = false,
-		ahead = false,
-		onto?: Onto,
+		{
+			before,
+			own = true,
+			quiet = false,
+			ahead = false,
+			onto,
+			askedBy,
+		}: Start = {},
 	): Promise<string | undefined> => {
 		asking = true;
 		const sayWhy: typeof sayLaid = quiet ? () => {} : sayLaid;
+		const stops = askedBy !== undefined;
 		// What starting again now would lose, or whose eyes it would take.
-		const keptBy = () => held(false, false, ahead) ?? watched(own);
+		const keptBy = () => held(false, false, ahead, stops) ?? watched(own);
+		let stopped: readonly StoppedCall[] = [];
 		try {
 			const sessionFile = ctx.sessionManager.getSessionFile();
 			const unwritten = logWritten(sessionFile ?? "");
@@ -599,12 +615,12 @@ export function followLaid(
 			// Marked with it, for the job workflow: whichever quit exits
 			// armed carries what is out, this seat's own or another hand's.
 			const unmark = startsAgainOn(sessionFile);
-			let answer: AgainAnswer & { ok: true };
+			let granted: AgainAnswer & { ok: true };
 			let goes = false;
 			try {
 				const answered = await ask(socket, command);
 				if (!answered.ok) return refused(answered.why);
-				answer = answered;
+				granted = answered;
 				clear = false;
 				// What began while the node was asked goes on: the naming is
 				// taken back, and the next look or the run's end asks again.
@@ -688,9 +704,10 @@ export function followLaid(
 					clear = (await takeBack(socket)).ok;
 					return `what its start was to find couldn't be left: ${messageOf(error)}`;
 				}
+				if (stops) stopped = stopForStart(pi.events, session);
 				// Whoever asked it from outside is told it goes, and its log
 				// says when, whichever of a lay or an ask it goes for.
-				asks?.left();
+				asks?.left(stopped);
 				goes = true;
 			} finally {
 				// It stays up: a later quit is a quit, not a park.
@@ -703,8 +720,9 @@ export function followLaid(
 			pi.appendEntry(RESTARTING_ENTRY, {
 				laid,
 				from: running().root,
-				held: answer.held,
+				held: granted.held,
 				...(onto === undefined ? {} : { asked: onto }),
+				...(stopped.length === 0 ? {} : { stopped, askedBy }),
 				at: new Date().toISOString(),
 			});
 			// Said for the mesh, which then keeps the seat's talks for the
@@ -736,6 +754,8 @@ export function followLaid(
 						stayed: true,
 						at: new Date().toISOString(),
 					});
+					// What it stopped to go is stopped all the same.
+					sayStoppedAndStayed(pi, answer, askedBy ?? [], stopped);
 				} catch {
 					// A stale runtime has no log to write to.
 				}
@@ -957,7 +977,11 @@ export function followLaid(
 	};
 	const startOnto = async (asked: Onto): Promise<void> => {
 		const on = asked.tree ?? laidNow(link) ?? running().root;
-		const stayed = await startAgain(on, undefined, false, true, false, asked);
+		const stayed = await startAgain(on, {
+			own: false,
+			quiet: true,
+			onto: asked,
+		});
 		if (stayed === undefined) return;
 		try {
 			answer(ontoStayed(asked, stayed));
@@ -997,7 +1021,7 @@ export function followLaid(
 		},
 		judge: () => judge(false, false, false),
 		lag: () => lacked.lag(now()),
-		go: (laid, before) => startAgain(laid, before, false),
+		go: (laid, before) => startAgain(laid, { before, own: false }),
 	});
 
 	// The job workflow's ask, as a result is free to go and would start
@@ -1014,7 +1038,7 @@ export function followLaid(
 		if (since >= 0 && since < AHEAD_AGAIN_MS) return false;
 		const { laid, why } = judge(false, false, true, true);
 		if (laid === undefined || why !== undefined) return false;
-		const going = startAgain(laid, undefined, true, false, true);
+		const going = startAgain(laid, { ahead: true });
 		void going.then((stayed) => {
 			aheadStayedAt = stayed === undefined ? undefined : now();
 		});
@@ -1047,12 +1071,12 @@ export function followLaid(
 		folder: () => ctx.cwd,
 		refuses,
 		holds: (settled, own) =>
-			held(settled) ??
+			held(settled, false, false, true) ??
 			watched(own) ??
 			(now() < retryAt
 				? `it was kept from starting again less than ${heldMs / 1000} s ago`
 				: undefined),
-		go: (own) => startAgain(startsOn(), undefined, own, true),
+		go: (own, askedBy) => startAgain(startsOn(), { own, quiet: true, askedBy }),
 		busy: () => asking || done,
 		out: () => {
 			const out = findJobHost(pi.events)?.running?.() ?? [];
@@ -1110,56 +1134,4 @@ function heldElsewhere(session: string): string | undefined {
 	if (carrying !== undefined) return `its work is being carried to ${carrying}`;
 	const moving = moveWaiting(session);
 	return moving === undefined ? undefined : `a move to ${moving} waits`;
-}
-
-/**
- * Whether the newest entry a start-again left in `branch` was for the
- * harness at `laid`: this process is then the one that start made, and
- * it runs another all the same. One that says the seat stayed, its quit
- * not having held, was left by this process and is no start.
- */
-function startedFor(branch: readonly unknown[], laid: string): boolean {
-	for (let at = branch.length - 1; at >= 0; at--) {
-		const entry = branch.at(at);
-		if (
-			typeof entry !== "object" ||
-			entry === null ||
-			!("type" in entry) ||
-			entry.type !== "custom" ||
-			!("customType" in entry) ||
-			entry.customType !== RESTARTING_ENTRY
-		) {
-			continue;
-		}
-		const data = "data" in entry ? entry.data : undefined;
-		return (
-			typeof data === "object" &&
-			data !== null &&
-			"laid" in data &&
-			data.laid === laid &&
-			!("stayed" in data && data.stayed === true)
-		);
-	}
-	return false;
-}
-
-/**
- * End this pi with the code that says it parked: its node wrote the
- * hold's wake with the command it named, so that exit starts the
- * command at once, and any other exit would end the hold and its window.
- */
-function quitAsParked(ctx: ExtensionContext, stayed: () => void): void {
-	// It stays up after all: a later quit is a quit, not a park.
-	const takeBack = () => {
-		takeBackExit();
-		takeBackQuit(QUIT_BY);
-		stayed();
-	};
-	exitWith(PARKED_EXIT);
-	askQuit(QUIT_BY);
-	try {
-		void Promise.resolve(ctx.shutdown()).catch(takeBack);
-	} catch {
-		takeBack();
-	}
 }

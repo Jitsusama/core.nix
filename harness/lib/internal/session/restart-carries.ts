@@ -81,6 +81,19 @@
  * Known wrong: a command that never ends has no end to go ahead of, and
  * two that overlap for good never leave a last one, so a session with
  * either keeps the harness it runs.
+ *
+ * A start asked from outside (lib/internal/reload/begin-again.ts)
+ * waits on no command. On 17 December eighteen sessions were each
+ * asked to stop, by hand, the timers and watchers that kept them from
+ * such a start. So a fourth thing joins them:
+ *
+ * - An ask on the bus to stop them ({@link stopForStart}). The seat's
+ *   follower counts no command a loss for such a start
+ *   ({@link lostAtStart}, `stops`), and asks just ahead of its quit;
+ *   the job workflow stops each command its session has out, saying
+ *   nothing of their ends, and answers what each was, so the start
+ *   made again can tell its session what to lay again. Nobody there
+ *   to answer stops nothing, and the quit then carries as it did.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -129,6 +142,61 @@ export function answerStartsAhead(
 	return bus.on(START_AHEAD, (data) => {
 		if (!isRecord(data) || typeof data.session !== "string") return;
 		if (data.ahead !== true && ahead(data.session)) data.ahead = true;
+	});
+}
+
+/**
+ * Asked by a room's seat just ahead of a quit made for a start asked
+ * from outside, of whoever holds its session's commands.
+ */
+const STOP_FOR_START = "session:stop-for-start:v1";
+
+/** A command stopped for a start asked from outside. */
+export interface StoppedCall {
+	readonly id: string;
+	/** Its command whole, where its session's log holds it, else its label. */
+	readonly command: string;
+	/** When it was begun, an ISO time: what a timer had left is read from it. */
+	readonly since: string;
+}
+
+/** The kind of job a background command is. */
+export const COMMAND_KIND = "shell";
+
+/**
+ * Stop each command `session` has out, for a start asked from outside,
+ * and answer what each was: done before `emit` returns, so nobody
+ * there stops nothing.
+ */
+export function stopForStart(
+	bus: Pick<EventBus, "emit">,
+	session: string,
+): readonly StoppedCall[] {
+	const ask: { session: string; stopped: StoppedCall[] } = {
+		session,
+		stopped: [],
+	};
+	bus.emit(STOP_FOR_START, ask);
+	return ask.stopped;
+}
+
+/**
+ * Answer a seat's ask with what `stop` stopped for each session asked
+ * of. Returns a disposer.
+ */
+export function answerStopForStart(
+	bus: Pick<EventBus, "on">,
+	stop: (session: string) => readonly StoppedCall[],
+): () => void {
+	return bus.on(STOP_FOR_START, (data) => {
+		if (
+			!isRecord(data) ||
+			typeof data.session !== "string" ||
+			!Array.isArray(data.stopped)
+		) {
+			return;
+		}
+		data.stopped.push(...stop(data.session));
 	});
 }
 
@@ -231,18 +299,24 @@ export function startsAnew(): boolean {
  * all but a wait for word, and each end not yet said; `ahead` of the
  * results its job workflow holds unsent ({@link startsAhead}), an end
  * not yet said is none of them, since the quit writes it in the log.
+ * Where the start `stops` its commands ({@link stopForStart}), a
+ * command out is none of them either, nor an end not yet said.
  */
 export function lostAtStart(
 	bus: Pick<EventBus, "emit">,
 	session: string,
 	ahead = false,
+	stops = false,
 ): Pick<Holding, "jobs" | "heldBy"> {
 	const jobs = findJobHost(bus);
 	const pending = jobs?.pending?.() ?? 0;
 	if (!jobs?.holds || !jobs.running || !restartCarried(bus, session))
 		return { jobs: pending };
-	const heldBy = jobs.holds((work) => work.kind === SENSE_WAIT_WORK);
-	const unsaid = ahead ? 0 : Math.max(0, pending - jobs.running().length);
+	const heldBy = jobs
+		.holds((work) => work.kind === SENSE_WAIT_WORK)
+		.filter((job) => !(stops && job.kind === COMMAND_KIND));
+	const unsaid =
+		ahead || stops ? 0 : Math.max(0, pending - jobs.running().length);
 	return {
 		jobs: heldBy.length + unsaid,
 		...(heldBy.length > 0 && unsaid === 0 ? { heldBy } : {}),
