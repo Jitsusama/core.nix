@@ -20,7 +20,7 @@ use super::*;
 /// and, where `own` is given, declare it beside its way to cut a tree
 /// as the program that makes a sprout's own folder, written as its
 /// image writes it.
-fn runs_apart(machine: &mut Shared<Memory>, own: Option<&Path>) {
+pub(super) fn runs_apart(machine: &mut Shared<Memory>, own: Option<&Path>) {
     let node = rustix::process::geteuid().as_raw();
     machine.launches_as = Some(u32::MAX - 2 - node % 2);
     declares_own(machine, own);
@@ -37,7 +37,7 @@ fn declares_own(machine: &Shared<Memory>, own: Option<&Path>) {
 }
 
 /// What a lane asked for with no repository is answered on `machine`.
-async fn sprouts_none(machine: &Shared<Memory>) -> Started {
+pub(super) async fn sprouts_none(machine: &Shared<Memory>) -> Started {
     match sprouts(
         machine,
         json!({"words": ["plan the trip"], "folder": "none"}),
@@ -50,7 +50,7 @@ async fn sprouts_none(machine: &Shared<Memory>) -> Started {
 }
 
 /// The words the holder `given` keeps was told each run goes within.
-fn within(given: &Path) -> Vec<String> {
+pub(super) fn within(given: &Path) -> Vec<String> {
     let told = fs::read_to_string(given).expect("its words");
     // The holder is told them as one word of JSON.
     let within = told

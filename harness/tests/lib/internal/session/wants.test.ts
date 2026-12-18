@@ -14,7 +14,6 @@ import {
 	cutShows,
 	forgetWants,
 	type GivenAnswer,
-	givenFrom,
 	onWants,
 	ownWants,
 	SAID_CHARS,
@@ -763,17 +762,6 @@ describe("an ask answered from away", () => {
 		expect(answerWant(ID, { value: "keep" }, old), "an old copy's wants").toBe(
 			false,
 		);
-	});
-
-	it("reads an answer given from outside, and nothing that is none", () => {
-		expect(givenFrom({ value: "keep" }), "a choice").toEqual({
-			value: "keep",
-		});
-		expect(givenFrom({ other: "Shorter" }), "words").toEqual({
-			other: "Shorter",
-		});
-		expect(givenFrom({ value: 3 }), "not words").toBeUndefined();
-		expect(givenFrom("keep"), "not an answer").toBeUndefined();
 	});
 });
 

@@ -8,4 +8,7 @@ What `../cut.rs` keeps apart from itself for its length:
   has a checkout of, by its `repository`. The word is judged here
   whatever node asked the start, so the program is handed only a
   zone of plain parts or a repository as a node spells one itself;
-  and the tree each makes, as a start's answer says one.
+  and the tree each makes, as a start's answer says one. And
+  which of the words a start goes within names such a program, or
+  the one that makes a sprout's own folder, as its holder is told
+  it, to read it anew with its launcher as each start begins.

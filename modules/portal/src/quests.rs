@@ -55,7 +55,7 @@ fn rank(standing: Standing) -> u8 {
         Standing::NeedsYou => 0,
         Standing::Stuck => 1,
         Standing::Moving => 2,
-        Standing::Quiet | Standing::Shows => 3,
+        Standing::Quiet | Standing::Shows | Standing::Answered => 3,
         Standing::Unreachable => 4,
         Standing::Unsaid => 5,
         Standing::Dormant => 6,
@@ -190,6 +190,26 @@ mod tests {
             cells: Vec::new(),
         };
         assert_eq!(none.worst(), Standing::Unsaid, "a quest of no cell");
+    }
+
+    #[test]
+    fn a_quest_whose_cell_he_answered_stands_as_one_at_rest_does() {
+        let stands = |others: &[Standing]| {
+            let answered = Standing::Answered;
+            let mut cells = vec![working("KELP01", "Kelp Is Cut", answered, "QEST-K")];
+            for (nth, standing) in others.iter().enumerate() {
+                let address = format!("REEF{nth:02}");
+                cells.insert(0, working(&address, "Kelp Is Cut", *standing, "QEST-K"));
+            }
+            among(&cells)[0].worst().word()
+        };
+        assert_eq!(stands(&[]), "has your answer", "alone");
+        // A cell that needs him, is stuck or moves says more of it.
+        for worse in [Standing::NeedsYou, Standing::Stuck, Standing::Moving] {
+            assert_eq!(stands(&[worse]), worse.word(), "under {worse:?}");
+        }
+        let lesser = [Standing::Unreachable, Standing::Dormant];
+        assert_eq!(stands(&lesser), "has your answer", "over the lesser");
     }
 
     #[test]

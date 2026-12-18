@@ -190,7 +190,9 @@ Singleton {
     // start by its session's address in capitals, as the daemon says them under a kind
     // of their own, `answer-held`. It serves no want of such an ask, so nothing draws or rings
     // for one; a presence says its ask on all the same until its session reads the
-    // answer, seconds for most and minutes for one compacting.
+    // answer, seconds for most and minutes for one compacting. It says so too of an ask
+    // he answered in reach, whose answer went to its session at once and is kept by
+    // nobody, until that session says it read the answer: that ask's want is served on.
     readonly property var answersHeld: {
         void heldWatch.revision;
         const by = {};
@@ -209,7 +211,7 @@ Singleton {
     // reach stood among them again for 4.4 s as its node came back (his laptop,
     // 2026-12-18). Held to the daemon's word and the start, it is never left out for
     // good: an ask raised since shows at once, as does one whose answer the daemon let
-    // go, and one the daemon never kept an answer to is never left out.
+    // go, and one the daemon says nothing of is never left out.
     function answerHeld(session) {
         const since = session?.presence?.wants?.since;
         return typeof since === "string" && since !== ""
@@ -8883,9 +8885,13 @@ Singleton {
                 // Nor is such a session's ask ever from beneath one that
                 // went by the bell: it rings as the raising it is.
                 const hushed = HeardOf.hushed(thing, beneath, again);
-                if (hushed !== "") {
-                    console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, hushed));
+                // A panel's bare remainder is no raising, even from afar.
+                const bare = WantRaisings.bareAfter(before, session.address, thing);
+                if (hushed !== "" || bare) {
+                    console.info(bare
+                        ? WantMoves.bareSaid(session.address, thing, wordsShown, bare)
+                        : SessionLines.wantBellUnrung(session.address, thing.wants,
+                            wordsShown, hushed));
                     // One a start said again under another sum than the
                     // one that went by says both, so how often a start
                     // moves a sum is counted (WantMoves.js's sumWent).

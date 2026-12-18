@@ -1849,16 +1849,30 @@ QtObject {
         const belled = [piled("approval@pile", 7), piled("approval@pile", 9),
             piled("approval@pile", 8), piled("question@one", 3), piled("approval@new", 5),
             piled("question@one", null), { answers: null }]
-            .reduce((heard, one) => WantRaisings.wantBelled(heard, "live01", one), raisings);
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "live01", one, 123), raisings);
         expect("what went by the bell is kept as the highest raising of its want that did, "
             + "beside what was heard, and none is from beneath what was only heard",
             [belled, WantRaisings.wantBeneath(raisings, "LIVE01", piled("approval@pile", 8)),
                 WantRaisings.wantHeard(belled, "live01", piled("approval@pile", 12))[
                     "LIVE01 approval@pile"]],
-            [{ "LIVE01 approval@pile": { first: 6, newest: 9, belled: 9 },
-                "LIVE01 question@one": { first: 3, newest: 3, belled: 3 },
-                "LIVE01 approval@new": { first: 5, newest: 5, belled: 5 } }, false,
-                { first: 6, newest: 12, belled: 9 }]);
+            [{ "LIVE01 approval@pile": { first: 6, newest: 9, belled: 9, belledAt: 123 },
+                "LIVE01 question@one": { first: 3, newest: 3, belled: 3, belledAt: 123 },
+                "LIVE01 approval@new": { first: 5, newest: 5, belled: 5, belledAt: 123 } }, false,
+                { first: 6, newest: 12, belled: 9, belledAt: 123 }]);
+        const pile = `approval@${stamp}`;
+        const came = WantRaisings.wantBelled(floored, "live01", piled(pile, 6), 123);
+        const againBare = WantRaisings.wantBelled(came, "live01", piled(pile, 2006), 456);
+        const bare = answerless("approval", stamp);
+        expect("only a bare remainder of the same session, kind and start inherits the time "
+            + "a counted ask first came to the bell, even across a restart",
+            [WantRaisings.bareAfter(againBare, "live01",
+                answerless("approval", "2026-12-12T02:00:00.000-05:00")),
+                WantRaisings.bareAfter(floored, "LIVE01", bare),
+                WantRaisings.bareAfter(came, "OTHER1", bare),
+                WantRaisings.bareAfter(came, "LIVE01", answerless("question", stamp)),
+                WantRaisings.bareAfter(came, "LIVE01",
+                    Object.assign({}, bare, piled(pile, null)))],
+            [{ row: `LIVE01 ${pile}`, at: 123 }, null, null, null, null]);
         // An ask went by the bell itself where the highest raising of
         // its want that did is its own. Its names are let go while
         // another ask of its want stands over it, the daemon serving
@@ -1892,11 +1906,12 @@ QtObject {
             Object.assign(piled(want, raised), sum === null ? {} : { sum: sum });
         const sumsBelled = [summed(started, sameSum), summed(started + 1, other),
             summed(started - 1, sameSum), summed(started + 1, ""), summed(started + 1, null)]
-            .reduce((heard, one) => WantRaisings.wantBelled(heard, "nw0krt", one), undefined);
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "nw0krt", one, 456), undefined);
         expect("what went by the bell is kept by its sum too, at the highest count that sum "
             + "went by at, and an ask that says no sum keeps none",
             sumsBelled, { "NW0KRT approval@kept": { first: started, newest: started + 1,
-                belled: started + 1, rang: { [sameSum]: started, [other]: started + 1 } } });
+                belled: started + 1, belledAt: 456,
+                rang: { [sameSum]: started, [other]: started + 1 } } });
         const apart = 1000;
         const wentAt = started + 1;
         expect("an ask of a want that went by the bell, counted again as only a later start "

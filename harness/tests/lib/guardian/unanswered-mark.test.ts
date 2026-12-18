@@ -6,74 +6,38 @@
  * next call (the third round on #2733).
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
-import { setGuardReportSink } from "../../../lib/guardian/report.ts";
-import {
-	resetUnanswered,
-	settleUnanswered,
-	TAKEN_BACK_AFTER_MS,
-} from "../../../lib/guardian/unanswered.ts";
+import { TAKEN_BACK_AFTER_MS } from "../../../lib/guardian/unanswered.ts";
 import {
 	comeBack,
 	goAway,
-	hearLines,
-	resetAway,
 	sawTyping,
 } from "../../../lib/internal/away/state.ts";
 import { sessionWants } from "../../../lib/internal/session/wants.ts";
-import { watchKeys } from "../../../lib/ui/dock.ts";
+import { type HeardInWindow, watchedSession } from "./watched-session.ts";
 
 const GUARD = "t-mark";
 const MINUTE = 60_000;
 const FOCUS_LEAVING = "\x1b[O";
 
-/** Stops the window's watch. */
-let unwatch: () => void;
+/** Ends the session a case started. */
+let leave: () => void;
 /** What the terminal sends the session's window. */
-let heardInWindow: (data: string) => unknown;
+let heardInWindow: HeardInWindow;
 
 /** Cases run, each a day on: the window's last key outlives a case. */
 let cases = 0;
 
 beforeEach(() => {
-	vi.useFakeTimers();
 	cases += 1;
-	vi.setSystemTime(Date.UTC(2031, 5, cases));
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
-	resetAway();
-	setGuardReportSink(() => {});
-	declareGuard({
-		name: GUARD,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
+	leave = watchedSession(GUARD, Date.UTC(2031, 5, cases), (heard) => {
+		heardInWindow = heard;
 	});
-	// As away mode and the panel lifecycle do at a session's start.
-	hearLines();
-	unwatch = watchKeys(
-		{
-			hasUI: true,
-			ui: {
-				onTerminalInput: (heard: (data: string) => unknown) => {
-					heardInWindow = heard;
-					return () => {};
-				},
-			},
-		} as unknown as ExtensionContext,
-		settleUnanswered,
-	);
 });
 
 afterEach(() => {
-	unwatch();
-	vi.useRealTimers();
-	vi.unstubAllEnvs();
-	setGuardReportSink(undefined);
-	resetUnanswered();
-	resetAway();
+	leave();
 });
 
 /** Asks under the guard with a panel nobody answers. */

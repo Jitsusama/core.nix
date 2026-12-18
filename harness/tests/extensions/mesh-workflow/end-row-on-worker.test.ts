@@ -319,7 +319,7 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 
 describe("a session on a worker machine ending itself on a hypha whose record names nobody", () => {
 	it("writes no row where nothing shows the person asked, and says what to do instead", async () => {
-		onQuest();
+		onQuest(false);
 		const { end, fire, quits } = await ending(false, []);
 
 		const said = await end({ undelivered: UNDELIVERED });
@@ -334,7 +334,7 @@ describe("a session on a worker machine ending itself on a hypha whose record na
 	});
 
 	it("writes the row where its log may hold the person's words", async () => {
-		onQuest();
+		onQuest(false);
 		const { end } = await ending();
 
 		const said = await end({ undelivered: UNDELIVERED });

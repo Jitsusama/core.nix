@@ -322,8 +322,18 @@ describe("sessionReader", () => {
 				questions,
 				"Nothing was decided: take no recommendation.",
 			),
+			...called(
+				3,
+				"ask",
+				questions,
+				"Cleared by the person: no yes and no no. Nothing was decided.",
+			),
 		]);
-		expect(asks.map((ask) => ask.outcome)).toEqual(["answered", "unanswered"]);
+		expect(asks.map((ask) => ask.outcome)).toEqual([
+			"answered",
+			"unanswered",
+			"unanswered",
+		]);
 	});
 
 	it("counts nothing from before the span, and keeps its marks in step", () => {

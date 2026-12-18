@@ -216,16 +216,6 @@ export const FENCED_AT_HOME =
 	"The agent fence on the person's own machine refuses: user units, gcloud as the person, work services past the change host, signed commits from bash (`work record` signs), node verbs by kept-out sockets, desktop, browser, home devices, secret asks, senses on changes and Slack.";
 
 /**
- * What a refusal ends on in a session begun fenced by default: who
- * started it, and how that cell begins it again with none. It says
- * what that brings back only sometimes too: the node keeps the
- * strictest fence it ever saw a session in and judges a sense by it,
- * and lowers it only when asked for a session that has ended, which a
- * node older than the ask never does. So the words promise the
- * commands, say what brings the rest back, and name a fresh session
- * with none as the way where it didn't.
- */
-/**
  * What a refusal in `session` ends on, read as the refusal is said: by
  * the session's own listing, which its start settles after its shell
  * is drawn, else `started`, what its start read before it stood.
@@ -238,6 +228,16 @@ export function wayBackOf(
 	return wayBack(begunAs(session, folder)) ?? started;
 }
 
+/**
+ * What a refusal ends on in a session begun fenced by default: who
+ * started it, and how that cell begins it again with none. It says
+ * what that brings back only sometimes too: the node keeps the
+ * strictest fence it ever saw a session in and judges a sense by it,
+ * and lowers it only when asked for a session that has ended, which a
+ * node older than the ask never does. So the words promise the
+ * commands, say what brings the rest back, and name a fresh session
+ * with none as the way where it didn't.
+ */
 export function wayBack(begun: Begun | undefined): string | undefined {
 	if (begun?.fence !== "default") return undefined;
 	const starter = begun.by

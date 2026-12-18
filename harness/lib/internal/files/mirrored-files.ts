@@ -25,10 +25,14 @@
 export interface MirroredFiles<T> {
 	/** The ending of a file the mirror keeps, such as `.json`. */
 	readonly suffix: string;
-	/** A path's file parsed on the thread, handed what it read as (reread.ts); none unreadable. */
-	read(path: string, was?: T): T | undefined;
-	/** A path's file parsed off the thread, handed what it read as; none when unreadable. */
-	readOff(path: string, was?: T): Promise<T | undefined>;
+	/**
+	 * A path's file parsed on the thread, handed what it read as
+	 * (reread.ts) and, by a folder read as asked, what `by` said at
+	 * that ask; none unreadable.
+	 */
+	read(path: string, was?: T, by?: string): T | undefined;
+	/** A path's file parsed off the thread, handed what `read` is; none when unreadable. */
+	readOff(path: string, was?: T, by?: string): Promise<T | undefined>;
 	/**
 	 * Follow the folder `dir` through what already follows it once for
 	 * every process, telling `events` each file; none when nothing does,
@@ -46,7 +50,8 @@ export interface MirroredFiles<T> {
 	 * one that scrubs goes by the credentials known. A folder read as
 	 * asked asks it before it answers anything it kept, and where it
 	 * says other than it did lets go all of it, so what a file reads as
-	 * is never older than what its parse goes by.
+	 * is never older than what its parse goes by. What it says is handed
+	 * to each read of that ask, so a parse need not work it out again.
 	 */
 	by?(): string;
 }

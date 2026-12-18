@@ -46,6 +46,10 @@ without being led out of it.
   for the hold, when the pass is most owed), stamps what it took and
   left, and says it in one line. The temporary folder's cache and the runtime folder's go
   by it (`fence/temp-code-aging.ts`, `fence/compile-cache-sweep.ts`).
+- **`listed-paths.ts`**: the paths of a folder's files of one
+  ending, each joined once and answered as the string it was while
+  its file stays listed, and a listing's files by path with what is
+  kept of a file no longer listed let go, for a folder read as asked.
 - **`move-file.ts`**: a file or a link moved whole, by rename, or by a
   copy renamed in beside its new place where a rename can't cross, as
   from outside a btrfs subvolume into it, so a carry's staging reaches a

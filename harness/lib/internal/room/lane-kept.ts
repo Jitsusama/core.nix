@@ -69,7 +69,12 @@ export interface KeptNote extends LaneCapture {
 /** Whether a capture is kept, or why nothing of it is. */
 export type Kept =
 	| { readonly ok: true }
-	| { readonly ok: false; readonly why: string };
+	| {
+			readonly ok: false;
+			readonly why: string;
+			/** That the capture is more than a record keeps of one folder, however often it is asked. */
+			readonly over?: true;
+	  };
 
 /** How a kept file comes back, the first step its note says. */
 const UNPACK =
@@ -94,6 +99,9 @@ const isText = (data: Buffer): boolean =>
 const hashOf = (data: Buffer): string =>
 	createHash("sha256").update(data).digest("hex");
 
+/** How a refusal opens that says a capture is more than a record keeps of one folder. */
+const OVER = "what is only in it comes to more than";
+
 /** Writes the capture at `raw` into `into`; answers why it isn't whole, or nothing. */
 function written(
 	capture: LaneCapture,
@@ -113,7 +121,7 @@ function written(
 		}
 		bytes += at.size;
 		if (bytes > most) {
-			return `what is only in it comes to more than ${most} bytes, which is as much as a hypha's record keeps of one folder`;
+			return `${OVER} ${most} bytes, which is as much as a hypha's record keeps of one folder`;
 		}
 		const data = readFileSync(from);
 		const parts: string[] = [];
@@ -189,6 +197,7 @@ export function keepInRecord(
 	const left = tidyTree(into);
 	return {
 		ok: false,
+		...(why.startsWith(OVER) ? { over: true as const } : {}),
 		why:
 			left === undefined
 				? why

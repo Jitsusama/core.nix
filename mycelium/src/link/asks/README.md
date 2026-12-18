@@ -64,6 +64,11 @@ folder for each thing asked.
   when this end first keeps that it holds the quest on that
   machine's word, with no handover marked as taken, and the one
   sentence that refuses it, why going to the log alone.
+- `joins_back.rs`: a window joined back, both halves. A machine's
+  node asks it of the machine that dialled their link; and the end
+  that dialled hands the other end's ask to its own node, naming
+  that end as the window's machine, for no worker and only by words
+  shaped as a machine's name, a hold's id and a window's token.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked

@@ -1319,7 +1319,12 @@ impl Inputs {
             .copied()
             .filter(|one| !self.beyond_reach(*one, joel_can.now()))
             .collect();
-        let wants = wants::records(&asking, joel_can, (&self.put_off, now_ms));
+        // A panel's mark rings as the whole making last judged it, or
+        // judges it from the panel still kept (wants/unanswered.rs).
+        let wants = wants::unanswered::heard(
+            wants::records(&asking, joel_can, (&self.put_off, now_ms)),
+            self.kept_wants.records(),
+        );
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
             .with_wants(self.kept_wants.served_with_held(wants))

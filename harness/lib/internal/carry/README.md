@@ -176,7 +176,10 @@ checkout that are given their commits and files beside one another,
 `catching-up.ts` for how long a tree has to reach origin and the
 commits its bundle left out,
 `trees-ahead.ts` for a session's trees as its ahead file names them
-before any carry is ordered, `trees-ahead-cut.ts` for those trees cut
+before any carry is ordered, `trees-ahead-named.ts` for which of the
+trees a session holds are named so, read on the machine it runs on,
+`trees-ahead-road.ts` for the road a pass ahead calls to name them
+and to cut them, `trees-ahead-cut.ts` for those trees cut
 where the session will land, on no branch at the commit its carry
 stands on, held under the disk's line, `trees-ahead-record.ts` for
 what a machine writes down of them, `trees-ahead-held.ts` for the one
