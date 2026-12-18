@@ -535,7 +535,8 @@ them. A replace goes only where the host's head is the one the
 push named, and git's own lease holds it again at the push. The
 bundle is unpacked in a folder of its own, beside the commits it
 leans on, and no checkout of the person's is touched. Each pass and
-refusal is a line of that machine's `written-for-machines.jsonl`.
+refusal is a line of that machine's `for-machines/written.jsonl`,
+in its review state folder.
 
 The answer says the push went from the person's own machine, and
 the upstream and tracking ref are written as after a push of git's.

@@ -745,9 +745,7 @@ impl Folders {
         if refused.is_empty() {
             return ids;
         }
-        let copies: BTreeSet<String> = (messages.copies().unwrap_or_default())
-            .into_iter()
-            .collect();
+        let copies = messages.copies_held().unwrap_or_default();
         for id in refused {
             if copies.contains(&format!("{id}.json")) {
                 self.forgets(&id);

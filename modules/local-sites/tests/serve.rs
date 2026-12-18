@@ -40,6 +40,8 @@ mod acts;
 mod proving;
 #[path = "serve/relapses.rs"]
 mod relapses;
+#[path = "serve/rests.rs"]
+mod rests;
 #[path = "serve/starts.rs"]
 mod starts;
 #[path = "serve/threads.rs"]

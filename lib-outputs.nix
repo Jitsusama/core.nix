@@ -300,8 +300,28 @@
   # How a repository built on core holds its docs to naming only what
   # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
   # exempt = [ ... ]; }` is a check that fails on a link or a backticked
-  # path from one of its top folders that names nothing.
+  # path from one of its top folders that names nothing. Given
+  # `descriptions = "check-descriptions";` too, the folder it says what
+  # its checks prove in, a path one of those names is held the same way.
   docsNameWhatExists = pkgs: pkgs.callPackage ./tests/repository/docs-name-what-exists.nix { };
+
+  # How a repository built on core says what each of its checks proves
+  # as core does, a file for each check so that two changes meet only in
+  # the same check's: `(core.lib.checkDescriptions pkgs { folder =
+  # ./check-descriptions; }).descriptions` is each file's sentence by
+  # its check's name, for a check's `meta.description`, and
+  # `core.lib.everyCheckIsDescribed pkgs { folder = ./check-descriptions;
+  # named = [ ... ]; }` is a check that fails on a check with no file, a
+  # file naming no check and a file that isn't a description, each
+  # fault by its file and line. Given `clauseALine = true;` it holds
+  # each sentence to a clause a line, so two changes to one description
+  # meet only in the same clause or the one beside it
+  # (tests/repository/descriptions.nix says what else it takes).
+  checkDescriptions =
+    pkgs: (import ./tests/repository/descriptions.nix { inherit (pkgs) lib; }).folder;
+  everyCheckIsDescribed =
+    pkgs:
+    pkgs.callPackage (import ./tests/repository/descriptions.nix { inherit (pkgs) lib; }).check { };
 
   # How a repository built on core holds its code comments to naming only
   # what exists, as core does: `core.lib.commentsNameWhatExists pkgs { src

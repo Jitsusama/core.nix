@@ -220,6 +220,54 @@ fn a_stub_keeps_what_its_session_wants_of_its_person_as_the_session_said_it() {
     }
 }
 
+// A session the person opened and types in says `ownWindow`, and
+// whoever puts a question to it is told by that word to send it to
+// the person. On a worker such a session is told as a stub, and a
+// stub cut of the word said nothing there: a session on a worker
+// put a question to such a window on another machine, was told
+// nothing, and waited two hours on a turn the window never takes.
+#[test]
+fn a_stub_says_its_session_is_the_persons_own_window() {
+    let own = json!({"session": "s", "ownWindow": true});
+    for reads in [Reads::Stub, Reads::StubBeside] {
+        assert_eq!(cut(&own, reads), own, "{reads:?} keeps the word");
+    }
+}
+
+// A stub goes to machines its session never chose, and what a
+// presence holds under `ownWindow` is its harness's to write: a
+// stub says the one word a harness writes there and nothing else
+// under that name. A stub of a session on a quest kept home says
+// none, until whoever owns that risk names it; a body told whole
+// says it as its session did.
+#[test]
+fn a_stub_says_of_its_own_window_the_one_word_and_one_kept_home_none() {
+    let said = |own: Value| json!({"session": "s", "ownWindow": own});
+    let unsaid = json!({"session": "s"});
+    let others = [json!(false), json!("true"), json!(1), json!({"own": true})];
+    for other in others {
+        for reads in [Reads::Stub, Reads::StubBeside, Reads::Home] {
+            assert_eq!(
+                cut(&said(other.clone()), reads),
+                unsaid,
+                "{reads:?} says nothing of a window said as {other}"
+            );
+        }
+        for reads in [Reads::Whole, Reads::Beside] {
+            assert_eq!(
+                cut(&said(other.clone()), reads),
+                said(other.clone()),
+                "{reads:?} keeps a window said as {other}"
+            );
+        }
+    }
+    assert_eq!(
+        cut(&said(json!(true)), Reads::Home),
+        unsaid,
+        "a stub of a quest kept home says no window"
+    );
+}
+
 #[test]
 fn a_sessions_footer_goes_to_no_worker() {
     // The status line a session says in parts for a viewer to draw

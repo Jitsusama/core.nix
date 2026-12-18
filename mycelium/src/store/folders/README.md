@@ -12,6 +12,13 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   still known by who ran it. They are kept between asks as the
   machine rows are, so an ask opens only the files that moved; its
   cases are under `gone/tests/`.
+- `heard.rs`: the messages' copies as the store's watch hears them.
+  A watch made where `messages/` opens closed hears the folder that
+  keeps its copies too, and each event it tells brings the names
+  kept of them up to it (`../folder/copied.rs`), so a listing of the
+  messages and the judging of one by which names a copy is kept of
+  list the copies' folder once, not at every ask. Its cases are in
+  `tests/copied.rs`.
 - `held.rs`: the record of what was held back from a machine, read
   and written: the hour's file and the file of what is older. A file
   of what is older that can't be read is said by its name and takes
@@ -46,7 +53,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   soon as the disk would; it is read from the disk again half a
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
-  missed something. With no watch standing nothing is kept.
+  missed something. With no watch standing nothing is kept. It
+  holds what keeps the names of the messages' copies, which outlast
+  a listing dropped (`heard.rs`).
 - `marked.rs`: the machines the store answers, which are what the
   machine rows say with the marks its node laid on each. A row is
   judged where it lies kept, by the node's word that its machine

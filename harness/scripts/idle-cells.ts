@@ -22,7 +22,8 @@
  * machine (`waits-on-one.ts`) and the asks that reached the person
  * (`asks-of-realm.ts`) where a run from another machine reads them:
  * a session starts `--sums` for a closed day on a machine no daily
- * measure runs on, and those counts have no other start there.
+ * measure runs on, and those counts have no other start there. It
+ * says beside the sums which of them it offered (`idle-day.ts`).
  */
 
 import {
@@ -36,6 +37,10 @@ import {
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+import {
+	idleDayPath,
+	sayOffered,
+} from "../extensions/observability-workflow/idle-day.ts";
 import { sessionsDir } from "../extensions/spend-workflow/indexer.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
@@ -750,7 +755,9 @@ async function main(): Promise<void> {
 			);
 		process.exitCode = await sumsRun(day, now, own);
 		if (process.exitCode === 0) {
-			console.log(shareClosedDay(day, [closedAsks(day, now)]).trimEnd());
+			const shared = shareClosedDay(day, [closedAsks(day, now)]);
+			sayOffered(idleDayPath(day), shared);
+			console.log(shared.trimEnd());
 		}
 		return;
 	}

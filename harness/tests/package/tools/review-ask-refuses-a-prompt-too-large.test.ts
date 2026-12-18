@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { askFunctions } from "./ask-source.ts";
+import { askFunctions } from "../../extensions/review-integration/rounds/ask-source.ts";
 
 /** Where a round puts its prompt to a council, judge, critique or audit. */
 const ASKS =

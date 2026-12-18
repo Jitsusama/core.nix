@@ -350,7 +350,7 @@ pub(super) enum Said {
     /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
-    Stands(BTreeMap<String, crate::wire::Stands>),
+    Stands(BTreeMap<String, crate::wire::StandsSaid>),
     /// What became of the trees its session left on the machine it
     /// asked, as that machine said it.
     Settled(crate::wire::Settled),

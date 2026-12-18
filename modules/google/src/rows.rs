@@ -434,6 +434,7 @@ mod tests {
             cc: String::new(),
             others: Vec::new(),
             subject: "Engines".into(),
+            sort: crate::sorted::Sort::Direct,
             invitation: None,
             sent: false,
             went: Vec::new(),

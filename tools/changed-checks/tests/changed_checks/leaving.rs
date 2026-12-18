@@ -272,9 +272,10 @@ fn a_change_of_the_crates_own_lines_leaves_the_listed_check_unbuilt_and_says_so(
     assert!(
         said.contains(
             "changed-checks: left to the writers' gate: a; this change moves only mycelium/, \
-             and no manifest, lock, mycelium/nix/ or cfg line, so that gate's run of the \
-             library at fedcba987654 speaks for it before the merge, and it is built on the \
-             merge after it"
+             and no manifest, lock, mycelium/nix/ or cfg line, so that gate's run at \
+             fedcba987654 speaks for it before the merge, by the library's tests or, for a \
+             head that moves nothing compiled, by leaving them to the merge, and it is built \
+             on the merge after it"
         ),
         "the run didn't say what it left, and to which commit's gate: {said}"
     );
@@ -460,8 +461,9 @@ fn a_path_outside_the_crate_that_the_listed_check_never_read_leaves_it_to_the_ga
         said.contains(
             "changed-checks: left to the writers' gate: a; this change moves no manifest, \
              lock, mycelium/nix/ or cfg line under mycelium/, and nothing outside it that it \
-             read at 0123456789ab, so that gate's run of the library at fedcba987654 speaks \
-             for it before the merge, and it is built on the merge after it"
+             read at 0123456789ab, so that gate's run at fedcba987654 speaks for it before \
+             the merge, by the library's tests or, for a head that moves nothing compiled, \
+             by leaving them to the merge, and it is built on the merge after it"
         ),
         "the run didn't say what it left, and by which record: {said}"
     );

@@ -1431,7 +1431,12 @@ ShellRoot {
     // by the bell, of a sum that did under another want of its kind,
     // is judged as any new ask is, the journal told both wants: a
     // want is named by its start, which is the harness's to keep
-    // (sessions-heard.sh counts each line).
+    // (sessions-heard.sh counts each line). Where that one sounds it
+    // is a pain of the bell's own, said in fixed words for the
+    // machine's count: he is rung again for an act he heard, or, its
+    // first bell held behind the lock, hears now what was asked then
+    // (WantMoves.js's pain). One held itself says no pain: he heard
+    // nothing twice.
     function bellLeavesWhatAStartSaysAgain(live, bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
@@ -1468,7 +1473,9 @@ ShellRoot {
             () => told([ask("anew", later, "13579bdf02468ace")]),
             () => locked([ask("locked", started, "aaaaaaaaaaaaaaa1")]), () => told(null),
             () => told([ask("locked", restarted, "aaaaaaaaaaaaaaa2")]), () => told(null),
-            () => told([ask("moved", restarted, "0123456789abcdef")])].map(step => {
+            () => told([ask("moved", restarted, "0123456789abcdef")]), () => told(null),
+            () => told([ask("shifted", restarted, "aaaaaaaaaaaaaaa1")]), () => told(null),
+            () => locked([ask("hushed", restarted, "0123456789abcdef")])].map(step => {
             step();
             return bells() - before;
         });
@@ -1477,8 +1484,10 @@ ShellRoot {
         expect("the bell rings for nothing as a later start says an ask that rang again "
             + "under another sum, nor for one held behind the lock, nor as a start says "
             + "that one again under another sum with his screen unlocked; and once for an "
-            + "ask of a want that never went by the bell, though its sum did under another",
-            JSON.stringify(spent) === "[2,2,2,2,2,2,3]", JSON.stringify(spent));
+            + "ask of a want that never went by the bell, though its sum did under another, "
+            + "whether that one's bell rang or was held behind the lock; and for nothing "
+            + "for such a one that comes behind the lock itself",
+            JSON.stringify(spent) === "[2,2,2,2,2,2,3,3,4,4,4]", JSON.stringify(spent));
         expect("the bell rings for nothing for an ask that stood before the shell, nor as its "
             + "session's harness, started again, says it under a new count; once for a new "
             + "ask and for nothing as a start says that one again; and again for one worded "
@@ -1683,8 +1692,10 @@ ShellRoot {
     // rings once for it, told by the daemon's word for the why's kind
     // and by none of its sentence, and its notice says his answer could
     // not be given and why. Once for each answer let go, however often
-    // its record leaves and comes back, and once for a row: a second
-    // answer to it let go rings for nothing, and so does the daemon's
+    // its record leaves and comes back: a second answer to its row let
+    // go rings too, news after a new act of his (DM2UB0's word,
+    // 2026-12-18), and one the daemon serves late, no newer than one
+    // weighed on that row, rings for nothing. Nor does the daemon's
     // telling of a turning back its session's own word rang for, or
     // that word after the daemon's. One of no kind rings all the same.
     // One whose ask changed is another asking, left to the bell's own
@@ -1757,6 +1768,15 @@ ShellRoot {
                 served(asks("aged", letGo(1797420000001, "", "node")));
             },
             () => {
+                served(first);
+                served(asks("aged", letGo(1797420000001, "", "node")));
+            },
+            () => {
+                Sessions.visit("live01");
+                served(first);
+                served(asks("aged", letGo(1797419999999, "your yes grew old", "aged")));
+            },
+            () => {
                 answered("plain");
                 served(asks("plain", letGo(1797420000000, "the node said no", "")));
             },
@@ -1811,8 +1831,10 @@ ShellRoot {
         Sessions.rung = rungWas;
         expect("an ask standing again because the agents daemon let his answer go rings "
             + "once and its notice says his answer could not be given, with the why; for "
-            + "nothing as its record leaves and comes back, for a second answer to it let "
-            + "go, for one whose ask changed, for the daemon's telling of a turning back "
+            + "nothing as its record leaves and comes back; once more for a second answer "
+            + "to it let go, with no why, and for nothing as that one comes back or for "
+            + "one given before it, served late; for nothing for one whose ask changed, "
+            + "for the daemon's telling of a turning back "
             + "its session's word rang for or that word after the daemon's, where his "
             + "keys are in its window or for one standing as the first shell to weigh "
             + "them begins; all the same for one of no kind and for one a later shell "
@@ -1821,17 +1843,17 @@ ShellRoot {
             JSON.stringify(stood) === JSON.stringify([[0, false, ""],
                 [1, true, "gone: your yes grew old"], [2, true, ""], [2, false, ""],
                 [2, false, ""], [3, true, "gone: your yes grew old"],
-                [3, true, "gone: your yes grew old"], [3, false, ""],
-                [5, true, "gone: the node said no"], [6, false, ""],
-                [8, true, "back: it moved"], [8, true, "back: it moved"],
-                [10, true, "gone: it moved"], [10, true, "gone: it moved"], [11, false, ""],
-                [12, true, "gone: your yes grew old"],
-                [14, true, "gone: your yes grew old"]]),
+                [3, true, "gone: your yes grew old"], [4, true, "gone"], [4, true, "gone"],
+                [4, false, ""], [6, true, "gone: the node said no"], [7, false, ""],
+                [9, true, "back: it moved"], [9, true, "back: it moved"],
+                [11, true, "gone: it moved"], [11, true, "gone: it moved"], [12, false, ""],
+                [13, true, "gone: your yes grew old"],
+                [15, true, "gone: your yes grew old"]]),
             JSON.stringify(stood));
         expect("each answer let go is kept by its row and when he gave it beside the row's "
-            + "count, and the journal counts those weighed, those of no kind, those past "
-            + "their row's first and those that stood as the shell began",
-            JSON.stringify(rows) === JSON.stringify([["aged", 2],
+            + "count, and the journal counts those weighed, those of no kind, those no "
+            + "newer than one weighed on their row and those that stood as the shell began",
+            JSON.stringify(rows) === JSON.stringify([["aged", 3], ["aged 1797419999999", 1],
                 ["aged 1797420000000", 1], ["aged 1797420000001", 1], ["daemon", 1],
                 ["daemon 1797420000000", 1], ["down before", 1],
                 ["down before 1797420000000", 1], ["far", 1], ["far 1797420000000", 1],
@@ -1840,7 +1862,7 @@ ShellRoot {
                 ["plain 1797420000000", 1], ["stood before 1797420000000", 1],
                 ["worded", 1], ["worded 1797420000000", 1],
                 ["answers let go are weighed", 1]])
-                && JSON.stringify(counts) === JSON.stringify([2, 6, 1, 0, 8, 1, 1, 1]),
+                && JSON.stringify(counts) === JSON.stringify([2, 7, 1, 0, 9, 1, 1, 1]),
             JSON.stringify([rows, counts]));
     }
 
@@ -2043,7 +2065,8 @@ ShellRoot {
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen]))
                 === JSON.stringify([0,
                     [[256, "GONE44"], [256, "GONE44"], [256, "GONE44"]], true, true,
-                    { first: 3, newest: 3, belled: 3, asked: 3 }, [8, 2], 0, [false, false], 0,
+                    { first: 3, newest: 3, belled: 3, asked: 3, sounded: "rung" }, [8, 2], 0,
+                    [false, false], 0,
                     [false, false], [stands.known], [null, null]]),
             JSON.stringify(got.concat([after, flushed, again, putOff, hushedAs, countsThen])));
     }

@@ -40,12 +40,14 @@
 //! an order: the cell gives the lane work or ends it.
 //!
 //! It names a door that opens: `mycelium holds HELD end` for a lane here
-//! or one this node's book started there, since a far machine ends a
-//! hold for its starter only where its own book took the start as
-//! relayed from here. On 30 Nov 2026 a lane on a laptop its own machine
+//! or one this node's book names a starter of there, since a far
+//! machine ends a hold for its starter only where its own book took the
+//! start as relayed from here. On 30 Nov 2026 a lane on a laptop its own machine
 //! had started was offered that end, which refused. Any other lane is
 //! asked to end itself, with `mycelium holds self end`, and so is every
-//! lane in what a cell that didn't start it is told ([`Door::told_to`]).
+//! lane in what a cell that didn't start it, or that asks by another
+//! address than the book names, is told ([`Door::told_to`]). A notice
+//! closes on the doors its own lanes open ([`Door::closing`]).
 //!
 //! The hold a lane elsewhere is held as is its machine's word, and it
 //! may be an id a hold on this machine bears. This node reads an id as
@@ -376,7 +378,7 @@ pub fn notices(
             if told.told(&cell, &stretch) {
                 continue;
             }
-            let door = lane.door.told_to(session, &cell);
+            let door = lane.door.told_to(session, &cell, (sessions, machine));
             due.entry(cell).or_default().push(Idle { door, ..lane });
         }
     }
@@ -484,12 +486,7 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
     if count > LISTED_MOST {
         let _ = write!(text, "\n- and {} more", count - LISTED_MOST);
     }
-    text.push_str(if lanes.iter().all(|lane| lane.door == Door::ByItsHold) {
-        "\nGive each work, or end it with `mycelium holds HELD end`."
-    } else {
-        "\nGive each work, or end it with `mycelium holds HELD end`, or, where it ends \
-         only itself, by asking it to run `mycelium holds self end`."
-    });
+    text.push_str(Door::closing(lanes.iter().map(|lane| lane.door)));
     text.push_str(" Each is told once until it runs a turn and goes idle again.");
     text
 }

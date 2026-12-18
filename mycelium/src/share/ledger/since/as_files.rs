@@ -120,23 +120,19 @@ pub(super) fn lay(as_files: AsFiles, ledger: &mut Ledger) {
             };
             let (state, hash) = (file.state(), file.hash.clone());
             for map in maps.chars() {
-                let (machine, key) = (machine.clone(), key.clone());
+                let key = key.clone();
                 match (map, &hash) {
                     (READ, _) => {
-                        let read = ledger.read.entry(machine).or_default();
-                        read.insert(key, state.clone());
+                        ledger.read.hold(&machine, key, state.clone());
                     }
                     (THEIRS, _) => {
-                        let theirs = ledger.theirs.entry(machine).or_default();
-                        theirs.insert(key, state.clone());
+                        ledger.theirs.hold(&machine, key, state.clone());
                     }
                     (HELD_BY, Some(hash)) => {
-                        let held_by = ledger.held_by.entry(machine).or_default();
-                        held_by.insert(key, hash.clone());
+                        ledger.held_by.hold(&machine, key, hash.clone());
                     }
                     (SENT, Some(hash)) => {
-                        let sent = ledger.sent.entry(machine).or_default();
-                        sent.insert(key, vec![hash.clone()]);
+                        ledger.sent.hold(&machine, key, vec![hash.clone()]);
                     }
                     _ => {}
                 }

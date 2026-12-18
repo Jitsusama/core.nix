@@ -817,10 +817,12 @@ approved a change, a later approval or request for changes is
 posted only where the host says the person is asked again. A
 remark whose line is not in the diff goes into the summary
 there. What is posted is a line in that machine's own record
-(`posted-for-machines.jsonl`, in the review state folder),
+(`for-machines/posted.jsonl`, in the review state folder),
 written before the post: where the line can't be written nothing
 is posted, and where the host then takes no review the line is
-taken back.
+taken back. That folder, `for-machines/`, holds only what the
+machine wrote for others, so a row that runs the program in a
+fence lets it write there and nothing else of the review state.
 
 Run in a fence, that program is given no socket of the node's to
 read the person's biddings and arrangements from. The act's row
@@ -833,6 +835,23 @@ what each prints as a read-only file the program finds in
 or a file that doesn't read, nothing is posted. The reader ends
 without a line where no node lists the kind, so no post is made on
 a guess of what the person said.
+
+The person may decline, or bid to be shown the review, while the
+program reads the host. So it asks their say twice: once to judge,
+and again as its last step before the record's line and the post,
+judging again by that answer. A socket answers what stands then.
+The two files are read again, and each line says when its reader
+asked the node: one read more than ten seconds from that step
+posts nothing and ends 9, and the act asked again has its readers
+read anew: the asking machine asks it once more at once, and says
+so to its session where the second ends 9 too. It ends 9 as well
+where a node listed their biddings at the first ask and none does
+at the last, since a decline made since can't be told. Ten runs of the reader and the program on a real node
+and a real host, with no fence, took 2.1 to 2.5 seconds from the
+first read to the post. So in a fence that lays the files once,
+the longest between the read and the post is ten seconds, and a
+decline made inside them is not seen; where the files are laid
+again as they are read, it is.
 
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held
@@ -862,7 +881,7 @@ refuses this machine, the session's node is asked for the act
 page as its one word, and the program that act runs
 (`scripts/pi-pull-update-at-home.ts`) judges the same way there.
 A strict session asks no act and is told so. Each pass and
-refusal is a line of `written-for-machines.jsonl` in the review
+refusal is a line of `for-machines/written.jsonl` in the review
 state folder of the machine that asked the host.
 
 The answer says the commit the branch stood at. Its new head is

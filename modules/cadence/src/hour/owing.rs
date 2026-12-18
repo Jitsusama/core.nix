@@ -3546,7 +3546,7 @@ mod tests {
         let told = file(&mut ledger, std::slice::from_ref(&out), "2026-12-08", 1000);
         assert!(
             told.iter()
-                .any(|(owner, text)| owner == "CGFUHT" && text.contains("zone, harness")),
+                .any(|(owner, text)| owner == crate::KEEPER && text.contains("zone, harness")),
             "code-health's keeper wasn't told which repositories were left out: {told:?}"
         );
         let whole = read(&hour("[]")).expect("a line for a whole read");

@@ -1,0 +1,393 @@
+//! `nix-offload cargo` run as a dev shell's cargo runs it, on a machine
+//! that says it sends its builds away: what compiles is handed to the
+//! machine's program or refused aloud, and never runs where it was asked
+//! unless its caller typed so. Each run has a stand-in for cargo and for
+//! the machine's program that record what they were given, in a home of
+//! its own.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A machine in a folder of its own: its home, the tree cargo is asked
+/// in, and the stand-ins.
+struct Machine {
+    home: tempfile::TempDir,
+}
+
+impl Machine {
+    /// A machine whose `nix-offload/sends-away` holds `away`, with a tree
+    /// of one commit no remote holds.
+    fn sending(away: &str) -> Self {
+        let machine = Self {
+            home: tempfile::tempdir().expect("a home folder"),
+        };
+        let config = machine.at("config/nix-offload");
+        fs::create_dir_all(&config).expect("the config folder");
+        fs::write(config.join("sends-away"), away).expect("the machine's file");
+        fs::create_dir_all(machine.tree()).expect("the tree");
+        fs::write(machine.tree().join("a"), "a\n").expect("a file");
+        for words in [
+            &["init", "--quiet", "--initial-branch", "main"][..],
+            &["add", "a"],
+            &["commit", "--quiet", "--message", "a"],
+        ] {
+            machine.git(words);
+        }
+        for (name, script) in [
+            (
+                "cargo",
+                "#!/bin/sh\necho \"$*\" > \"$(dirname \"$0\")/cargo-ran\"\n",
+            ),
+            (
+                "hand-over",
+                "#!/bin/sh\nhere=$(dirname \"$0\")\nprintf '%s\\n' \"$@\" > \"$here/handed\"\n\
+                 exit \"$(cat \"$here/status\")\"\n",
+            ),
+        ] {
+            let path = machine.at(name);
+            fs::write(&path, script).expect("a stand-in");
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+                .expect("a stand-in that runs");
+        }
+        fs::write(machine.at("status"), "0").expect("the program's status");
+        machine
+    }
+
+    /// A machine that names its stand-in program, saying where else to go.
+    fn handing() -> Self {
+        let machine = Self::sending("{}");
+        fs::write(
+            machine.at("config/nix-offload/sends-away"),
+            format!(
+                r#"{{"through":"{}","says":"or start the work on a machine in the cloud"}}"#,
+                machine.at("hand-over").display()
+            ),
+        )
+        .expect("the machine's file");
+        machine
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.home.path().join(name)
+    }
+
+    fn tree(&self) -> PathBuf {
+        self.at("tree")
+    }
+
+    /// git asked `words` in the tree, reading no config but the tree's.
+    fn git(&self, words: &[&str]) -> String {
+        let ran = Command::new("git")
+            .arg("-C")
+            .arg(self.tree())
+            .args(words)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "a")
+            .env("GIT_AUTHOR_EMAIL", "a@example.com")
+            .env("GIT_COMMITTER_NAME", "a")
+            .env("GIT_COMMITTER_EMAIL", "a@example.com")
+            .output()
+            .expect("git runs");
+        assert!(
+            ran.status.success(),
+            "git {words:?} failed: {}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+    }
+
+    /// The tree's commit, held by a branch of the remote it names.
+    fn pushed(&self) -> String {
+        let head = self.git(&["rev-parse", "HEAD"]);
+        self.git(&["remote", "add", "origin", "https://github.com/o/r"]);
+        self.git(&["update-ref", "refs/remotes/origin/main", &head]);
+        head
+    }
+
+    /// `nix-offload cargo` given `words` in the tree, as an agent's dev
+    /// shell asks it, with `set` in its environment: how it ended, and
+    /// what it said, each run of space closed to one.
+    fn cargo(&self, words: &[&str], set: &[(&str, &str)]) -> (Output, String) {
+        let ran = Command::new(env!("CARGO_BIN_EXE_nix-offload"))
+            .args(["cargo", "--cargo"])
+            .arg(self.at("cargo"))
+            .arg("--")
+            .args(words)
+            .current_dir(self.tree())
+            .env_clear()
+            .env("PATH", std::env::var("PATH").expect("a path"))
+            .env("HOME", self.home.path())
+            .env("XDG_STATE_HOME", self.at("state"))
+            .env("XDG_CONFIG_HOME", self.at("config"))
+            .env("XDG_RUNTIME_DIR", self.at("runtime"))
+            .env("XDG_CACHE_HOME", self.at("cache"))
+            .env("NIX_OFFLOAD_DIR", self.at("lender"))
+            .env("NIX_OFFLOAD_MORE_DIR", self.at("lender-more"))
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .envs(set.iter().copied())
+            .output()
+            .expect("nix-offload runs");
+        let said = String::from_utf8_lossy(&ran.stderr)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        (ran, said)
+    }
+
+    /// What the stand-in cargo was given, where it ran.
+    fn cargo_ran(&self) -> Option<String> {
+        fs::read_to_string(self.at("cargo-ran"))
+            .ok()
+            .map(|words| words.trim().to_owned())
+    }
+
+    /// What the machine's program was given, a word a line, where it ran.
+    fn handed(&self) -> Option<Vec<String>> {
+        fs::read_to_string(self.at("handed"))
+            .ok()
+            .map(|words| words.lines().map(str::to_owned).collect())
+    }
+}
+
+/// That `said` holds each of `words`.
+fn says(said: &str, words: &[&str]) {
+    for word in words {
+        assert!(said.contains(word), "it didn't say {word:?}: {said}");
+    }
+}
+
+fn exists(path: &Path) -> bool {
+    path.exists()
+}
+
+// From 02:30 to 03:30 UTC on 18 December an agent's named tests, clippy
+// and debug builds all compiled on a machine a person sits at, which
+// lends no builder: 495 processor seconds, said at most as running here
+// in their turn.
+#[test]
+fn with_nowhere_to_send_it_what_compiles_is_refused_and_never_runs_here() {
+    let machine = Machine::sending("{}");
+    machine.pushed();
+    for words in [
+        &["test", "reads_the_lease"][..],
+        &["build"],
+        &["clippy", "--all-targets"],
+        &["run", "--bin", "a"],
+        &["nextest", "run"],
+        &["test", "--no-run", "--message-format=json"],
+    ] {
+        let (ran, said) = machine.cargo(words, &[]);
+        assert_eq!(ran.status.code(), Some(77), "cargo {words:?}: {said}");
+        says(
+            &said,
+            &[
+                &format!(
+                    "cargo {} wasn't run, since no lent builder stands",
+                    words[0]
+                ),
+                "this machine names no program to hand it to",
+                "this machine sends its builds away, so none runs here unasked",
+                "NIX_OFFLOAD_CARGO=here runs here a build that must touch this machine's hardware",
+            ],
+        );
+        assert_eq!(machine.cargo_ran(), None, "cargo {words:?} ran here");
+    }
+}
+
+#[test]
+fn a_tree_with_changes_is_refused_saying_to_commit_them() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(machine.tree().join("a"), "changed\n").expect("a change");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test wasn't run, since the tree has changes not committed",
+            "commit them and ask again",
+            "or start the work on a machine in the cloud",
+        ],
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+    assert_eq!(
+        machine.handed(),
+        None,
+        "a tree with changes was handed over"
+    );
+}
+
+#[test]
+fn a_commit_its_remote_lacks_is_refused_saying_to_push_it() {
+    let machine = Machine::handing();
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &["cargo test wasn't run, since the tree names no origin"],
+    );
+    machine.git(&["remote", "add", "origin", "https://github.com/o/r"]);
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test wasn't run, since its commit is on no branch of its remote",
+            "push it and ask again",
+        ],
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+    assert_eq!(
+        machine.handed(),
+        None,
+        "a commit no remote holds was handed over"
+    );
+}
+
+#[test]
+fn a_pushed_commit_is_handed_to_the_machines_program_and_ends_as_it_did() {
+    let machine = Machine::handing();
+    let head = machine.pushed();
+    for (status, words) in [
+        ("0", &["test", "-p", "a", "--offline"][..]),
+        ("3", &["build"]),
+    ] {
+        fs::write(machine.at("status"), status).expect("the program's status");
+        let (ran, said) = machine.cargo(words, &[]);
+        assert_eq!(
+            ran.status.code(),
+            status.parse().ok(),
+            "cargo {words:?} didn't end as the program did: {said}"
+        );
+        says(
+            &said,
+            &[
+                &format!(
+                    "nix-offload: cargo {} of {} is handed to",
+                    words[0],
+                    &head[..12]
+                ),
+                "since this machine sends its builds away",
+                "what it builds stays where it runs",
+                "NIX_OFFLOAD_CARGO=here runs here a build that must touch this machine's hardware",
+            ],
+        );
+        assert_eq!(machine.cargo_ran(), None, "cargo {words:?} ran here too");
+    }
+    assert_eq!(
+        machine.handed().expect("the program ran"),
+        [
+            "run",
+            "https://github.com/o/r",
+            &head,
+            ".",
+            "nix",
+            "develop",
+            "-c",
+            "cargo",
+            "build"
+        ],
+        "the program wasn't given the origin, the commit, the folder and the words"
+    );
+    fs::write(machine.at("status"), "0").expect("the program's status");
+    machine.cargo(&["test", "-p", "a", "--offline"], &[]);
+    assert_eq!(
+        machine.handed().expect("the program ran")[8..],
+        ["test", "-p", "a", "--locked"],
+        "a run asked offline wasn't handed over held to its lockfile"
+    );
+}
+
+#[test]
+fn a_program_that_finds_no_machine_or_cant_start_is_a_refusal() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(machine.at("status"), "75").expect("the program's status");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test wasn't run, since",
+            "hand-over found no machine to run it",
+            "ask again once one has room",
+        ],
+    );
+    fs::remove_file(machine.at("hand-over")).expect("the program is gone");
+    let (ran, said) = machine.cargo(&["test"], &[]);
+    assert_eq!(ran.status.code(), Some(77), "{said}");
+    says(
+        &said,
+        &["cargo test wasn't run, since", "hand-over couldn't start"],
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+}
+
+#[test]
+fn what_compiles_nothing_runs_here_as_asked() {
+    let machine = Machine::sending("{}");
+    let (ran, said) = machine.cargo(&["fmt", "--check"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(machine.cargo_ran().as_deref(), Some("fmt --check"));
+    assert_eq!(said, "", "a light command said more than cargo does");
+    // The dev shell's cargo asks with no words, to learn whether this
+    // nix-offload knows `cargo` at all.
+    let (ran, said) = machine.cargo(&[], &[]);
+    assert_eq!(ran.status.code(), Some(0), "asked with no words: {said}");
+}
+
+#[test]
+fn a_subcommand_nothing_knows_runs_here_and_says_so() {
+    let machine = Machine::sending("{}");
+    let (ran, said) = machine.cargo(&["deny", "check"], &[]);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(machine.cargo_ran().as_deref(), Some("deny check"));
+    says(
+        &said,
+        &["cargo deny is no subcommand nix-offload knows to compile, so it runs here"],
+    );
+}
+
+#[test]
+fn what_changes_files_where_it_runs_is_refused_whatever_stands() {
+    let machine = Machine::handing();
+    machine.pushed();
+    for words in [&["fix", "--allow-dirty"][..], &["clippy", "--fix"]] {
+        let (ran, said) = machine.cargo(words, &[]);
+        assert_eq!(ran.status.code(), Some(77), "cargo {words:?}: {said}");
+        says(&said, &["wasn't run, since it changes files where it runs"]);
+        assert!(
+            !exists(&machine.at("handed")),
+            "cargo {words:?} was handed over"
+        );
+        assert_eq!(machine.cargo_ran(), None, "cargo {words:?} ran here");
+    }
+}
+
+#[test]
+fn a_build_its_caller_typed_for_here_runs_here_and_says_so() {
+    let machine = Machine::handing();
+    machine.pushed();
+    let here = [("NIX_OFFLOAD_CARGO", "here")];
+    let (ran, said) = machine.cargo(&["build", "--release"], &here);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    assert_eq!(machine.cargo_ran().as_deref(), Some("build --release"));
+    assert_eq!(
+        said,
+        "nix-offload: cargo build runs on this machine, as NIX_OFFLOAD_CARGO=here asked"
+    );
+    assert_eq!(
+        machine.handed(),
+        None,
+        "a build typed for here was handed over"
+    );
+    let (_, said) = machine.cargo(&["fmt"], &here);
+    assert_eq!(
+        said, "",
+        "a light command typed for here said more than cargo does"
+    );
+}

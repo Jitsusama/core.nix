@@ -99,6 +99,15 @@ impl<'a> Book<'a> {
         ))
     }
 
+    /// Whether the books say nothing of that cell over `span`, as its
+    /// own page reads them (`cell_spend.rs`'s `unread`): the one state
+    /// in which its own harness speaks for it.
+    #[must_use]
+    pub fn unread(&self, session: &str, span: &str) -> bool {
+        let quiet = self.quiet.contains(session);
+        cell_spend::unread(self.spend, self.who(session), quiet, span)
+    }
+
     /// Whether that cell, which no book of `watch`'s names, is read as
     /// having spent nothing (`cell_spend.rs`'s `nothing`).
     #[must_use]
