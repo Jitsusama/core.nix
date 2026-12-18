@@ -2424,7 +2424,7 @@ kept after it, of a quest grown again, waits its day. A mark that
 isn't there, is empty or says no time hurries nothing, and at most
 its first 4096 bytes are read. The try that finds no carry waited on
 takes the mark away, the log naming each carry it named that never
-settled, whose trees then stay for good; so does one that finds the
+settled, whose trees stay for good; so does one that finds the
 handover folder gone. At most 64 marks stand: past that none is
 laid, the log saying so once, the scratch stays all the same and its
 carry is settled at its day. A carry this node never saw arrive is
@@ -2433,7 +2433,7 @@ trees stay after. A quest a session ends on the machine a carry left
 has its scratch taken by that session's own program, which asks
 nothing here. An end from before this word lays no mark and takes
 the scratch as it did; a node from before it reads none and settles
-at its day, the scratch held until then.
+at its day, the scratch held until that day.
 
 A `pi-carry settle` of a whole carry says one line more, last, of
 the record its machine keeps of the session it carried:

@@ -2472,7 +2472,7 @@ A change found while hearing the other end is said at the next look:
   scratch counts as in use.
   A scratch that holds the done file of a session carried from this
   machine, in the quest's handover folder for it, is let be the same
-  way, with the quest still shared, and tried again a minute on,
+  way, with the quest shared meanwhile, and tried again a minute on,
   while that carry's settling has no answer kept for good: the trees
   the session left here are let go by that file alone. It is held no
   longer than a week from the carry's order, and also where the
