@@ -6,7 +6,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ASKED_MOST,
 	landsAskedOf,
@@ -16,7 +16,10 @@ import { QUEST, SESSION } from "./support/arriving.ts";
 import { exec, folder, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
-afterEach(() => removeAll(made));
+afterEach(() => {
+	vi.unstubAllEnvs();
+	removeAll(made);
+});
 
 /** A tree as an ask names one. */
 const TREE = {
@@ -26,10 +29,20 @@ const TREE = {
 	head: "1".repeat(40),
 };
 
-/** Asks a machine with an empty home what it would refuse of `handed`. */
-async function asks(handed: string, shape: (home: string) => void = () => {}) {
+/**
+ * Asks a machine with an empty home what it would refuse of `handed`.
+ * Its state is a folder of the case's own, so it keeps one realm
+ * whatever the machine the case runs on keeps, unless `shape` makes
+ * it another.
+ */
+async function asks(
+	handed: string,
+	shape: (home: string, state: string) => void = () => {},
+) {
 	const home = folder(made, "arriving");
-	shape(home);
+	const state = folder(made, "kept");
+	vi.stubEnv("XDG_STATE_HOME", state);
+	shape(home, state);
 	const said: object[] = [];
 	const code = await landsHere({
 		exec,
@@ -79,6 +92,22 @@ describe("pi-carry lands", () => {
 				],
 			},
 		]);
+	});
+
+	it("says nothing of a tree no record names its session on, on a machine that keeps another realm", async () => {
+		const { code, said } = await asks(
+			JSON.stringify({ from: "kestrel", trees: [TREE] }),
+			(home, state) => {
+				mkdirSync(join(home, "src", "app"), { recursive: true });
+				writeFileSync(join(home, "src", "app", "notes.txt"), "notes\n");
+				mkdirSync(join(state, "pi", "agentic-harness.pi", "realms", "other"), {
+					recursive: true,
+				});
+			},
+		);
+
+		expect(code).toBe(0);
+		expect(said).toEqual([{ kind: "lands", refusals: [] }]);
 	});
 
 	it("ends 0 where it is asked of no tree", async () => {
