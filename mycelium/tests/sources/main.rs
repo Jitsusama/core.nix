@@ -28,6 +28,7 @@ mod quest_said;
 mod reads;
 mod said;
 mod takes;
+mod waits;
 mod words;
 
 /// The crate's folder of sources.
