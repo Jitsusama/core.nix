@@ -198,6 +198,35 @@ fn it_counts_the_answers_that_moved_what_it_holds() {
 }
 
 #[test]
+fn it_says_when_each_record_last_moved() {
+    let mut held = Held::default();
+    held.took(&json!({"records": [{"key": "a", "step": 1}, {"key": "b", "step": 1}]}));
+    assert_eq!(
+        (held.moved_at("a"), held.moved_at("b"), held.moved_at("c")),
+        (Some(1), Some(1), None),
+        "each record held moved as it came, and one not held never"
+    );
+    held.took(&json!({"changed": [{"key": "a", "step": 2}]}));
+    assert_eq!(
+        (held.moved_at("a"), held.moved_at("b")),
+        (Some(2), Some(1)),
+        "a change to one record moved the other too, or not the one"
+    );
+    held.took(&json!({"changed": [{"key": "b", "step": 1}]}));
+    assert_eq!(
+        held.moved_at("b"),
+        Some(1),
+        "a change restating a record moved it"
+    );
+    held.took(&json!({"records": [{"key": "a", "step": 2}]}));
+    assert_eq!(
+        (held.moved_at("a"), held.moved_at("b")),
+        (Some(2), None),
+        "records said whole moved one that reads as it did, or kept one gone"
+    );
+}
+
+#[test]
 fn over_its_socket_a_watch_hears_each_change_and_its_end() {
     let folder = std::env::temp_dir().join(format!("daemon-serve-watch-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("a folder for the socket");
