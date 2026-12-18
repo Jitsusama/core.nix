@@ -23,7 +23,10 @@
 //! the machine came up, in the sessions' terminal, a unit of the agents'
 //! slice, whose other windows each hold a session and what that runs in
 //! place, as a terminal an agent started holds an agent's. So a portal
-//! is taken by where it lives: a window of the app slice, or one of the
+//! is taken by where it lives: a window of the app slice whose scope
+//! names the terminal the portal runs under, the nearest process above
+//! it running the store's terminal, so a scope only named as a
+//! window's is none; or one of the
 //! sessions' terminal's own, that unit's main process as its manager
 //! names it, where the portal is that terminal's own child, the program
 //! its window was opened to run: what a session starts there is no child
@@ -35,7 +38,9 @@
 //! that the sorter of busy work (the slices' jobs-sorter) has moved out
 //! of its window is refused from then on, and asks by its own road. So
 //! is one typed in a shell the person opened from a session's window,
-//! which the daemon can't tell from a shell a session opened there.
+//! which the daemon can't tell from a shell a session opened there, and
+//! one under a program that left its terminal's processes, as a
+//! multiplexer's server does.
 //!
 //! A page of the person's says words to a session, or answers one in
 //! the person's own words, through the sites' server on this machine
@@ -53,9 +58,14 @@
 //! cgroup, but an unfenced process of Joel's could write itself into the
 //! shell's, as any process of his may steer his sessions here already.
 //! A portal's proof holds to less: a scope's name is its starter's to
-//! choose, the store takes a build of any account's, a file named as
-//! the portal is among them, and the program is read as the ask is
+//! choose, and the terminal runs what it is handed, so a process that
+//! starts the store's terminal, and a portal beneath it in a scope
+//! named for it, passes. The store takes a build of any account's, a
+//! file named as the portal or the terminal is among them, and the
+//! program is read as the ask is
 //! judged, so a process that asked and then became the portal passes.
+//! What is above a process is read by pid, which may be another's by
+//! the next read.
 //! With nothing forged, an unfenced process can have a real portal
 //! opened and typed into for it, by the compositor or by the sessions'
 //! terminal's own socket, which opens a window and types into any. And
@@ -146,6 +156,14 @@ pub const NOT_THE_SITES: &str = "it didn't come from the sites' server's main pr
 /// The names the portal's program goes by, the one it has and the one
 /// it is to take.
 const PORTAL_PROGRAMS: [&str; 2] = ["portal", "ostiole"];
+
+/// The names the terminal's program goes by, as the shell's does
+/// ([`SHELL_PROGRAMS`]).
+const TERMINAL_PROGRAMS: [&str; 2] = [".kitty-wrapped", "kitty"];
+
+/// How many processes above one are read for its terminal: a portal
+/// typed in a shell has it two above, and what wraps a shell adds few.
+const FOREBEARS: usize = 16;
 
 /// Where a program of the store lives, which holds what was built and
 /// nothing a program wrote in place.
@@ -239,10 +257,10 @@ pub fn portal_or_why(
 }
 
 /// Whether `seen` is a portal in a window of the person's under account
-/// `uid`: the portal's program, in a window of a terminal of the app
-/// slice, or the sessions' terminal's own child in one of its windows,
-/// which `sessions_terminal` asks the manager for only once the rest
-/// holds.
+/// `uid`: the portal's program, in a window of the app slice whose
+/// scope names the terminal it runs under, or the sessions' terminal's
+/// own child in one of its windows, which `sessions_terminal` asks the
+/// manager for only once the rest holds.
 ///
 /// # Errors
 ///
@@ -256,7 +274,9 @@ pub fn portals(
         return Ok(false);
     }
     match window_of(&seen.cgroup, uid) {
-        Some(Window::Own) => Ok(true),
+        // A scope only named as a window's has no terminal of the pid
+        // it names above what runs in it.
+        Some(Window::Own(terminal)) => Ok(seen.terminal == Some(terminal)),
         // What a session in such a window starts is no child of the
         // terminal's; the session is one, and isn't the portal's program.
         // 0 where the unit has no main process, which no terminal's pid is.
@@ -319,6 +339,9 @@ pub struct Seen {
     pub cgroup: String,
     /// Where its `/proc/<pid>/exe` points.
     pub exe: String,
+    /// The terminal it runs under ([`terminal_above`]), none where it
+    /// runs under none.
+    pub terminal: Option<u32>,
 }
 
 /// Whether `seen` is the shell under account `uid`: in its unit, running
@@ -524,8 +547,9 @@ fn stores_program(exe: &str) -> Option<&str> {
 /// Which terminal a window's scope is of.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Window {
-    /// One of the account's app slice, where the person's own run.
-    Own,
+    /// One of the account's app slice, where the person's own run, by
+    /// the pid its scope names.
+    Own(u32),
     /// One of the agents' slice, by the pid its scope names: the
     /// sessions' terminal's where that is its main process, and else one
     /// an agent started.
@@ -549,7 +573,7 @@ pub fn window_of(cgroup: &str, uid: u32) -> Option<Window> {
     }
     let terminal = terminal_of(scope)?;
     match *slice {
-        "app.slice" => Some(Window::Own),
+        "app.slice" => Some(Window::Own(terminal)),
         "agents.slice" => Some(Window::Agents(terminal)),
         _ => None,
     }
@@ -570,9 +594,64 @@ fn terminal_of(scope: &str) -> Option<u32> {
         .flatten()
 }
 
+/// Whether `exe`, as `/proc/<pid>/exe` points, is the terminal's
+/// program by its name, held as the portal's is
+/// ([`the_portals_program`]).
+pub fn the_terminals_program(exe: &str) -> bool {
+    stores_program(exe).is_some_and(|name| TERMINAL_PROGRAMS.contains(&name))
+}
+
+/// The nearest process above one started by `parent` that runs the
+/// terminal's program, within [`FOREBEARS`] of it: `kin` says what
+/// started a process and its program, empty where that can't be read,
+/// and none of one that has ended. Each is read as it runs, so the one
+/// named was alive then.
+pub fn terminal_above(parent: u32, kin: impl Fn(u32) -> Option<(u32, String)>) -> Option<u32> {
+    let mut pid = parent;
+    for _ in 0..FOREBEARS {
+        // 1 starts everything, and 0 is what the kernel itself started.
+        if pid <= 1 {
+            return None;
+        }
+        let (above, exe) = kin(pid)?;
+        if the_terminals_program(&exe) {
+            return Some(pid);
+        }
+        pid = above;
+    }
+    None
+}
+
+/// What started process `pid` and where its program points, as `procs`,
+/// a `/proc`, says them: the program empty where it is another
+/// account's to read.
+fn kin_in(procs: &Path, pid: u32) -> Option<(u32, String)> {
+    let of = procs.join(pid.to_string());
+    let above = parent_in(&std::fs::read_to_string(of.join("status")).ok()?)?;
+    let exe = std::fs::read_link(of.join("exe")).ok();
+    let exe = exe.map(|exe| exe.to_string_lossy().into_owned());
+    Some((above, exe.unwrap_or_default()))
+}
+
+/// What `procs`, a `/proc`, says of process `pid`.
+fn seen_in(procs: &Path, pid: u32) -> io::Result<Seen> {
+    let of = procs.join(pid.to_string());
+    let parent = parent_in(&std::fs::read_to_string(of.join("status"))?)
+        .ok_or_else(|| io::Error::other("the kernel named no parent for the process asking"))?;
+    let cgroup = std::fs::read_to_string(of.join("cgroup"))?;
+    let exe = std::fs::read_link(of.join("exe"))?;
+    Ok(Seen {
+        pid,
+        parent,
+        cgroup,
+        exe: exe.to_string_lossy().into_owned(),
+        terminal: terminal_above(parent, |pid| kin_in(procs, pid)),
+    })
+}
+
 /// The pidfd of the process at the other end of `stream`, and its pid,
-/// parent, cgroup and program, read through that pid: `alive` on the pidfd after
-/// they're judged says whether they were its own.
+/// parent, cgroup, program and terminal, read through that pid: `alive`
+/// on the pidfd after they're judged says whether they were its own.
 fn peer_of(stream: &UnixStream) -> io::Result<(OwnedFd, Seen)> {
     let mut fd: libc::c_int = -1;
     let mut length = libc::socklen_t::try_from(size_of::<libc::c_int>())
@@ -613,19 +692,7 @@ fn peer_of(stream: &UnixStream) -> io::Result<(OwnedFd, Seen)> {
         .and_then(|pid| pid.trim().parse::<u32>().ok())
         .filter(|pid| *pid > 0)
         .ok_or_else(gone)?;
-    let parent = parent_in(&std::fs::read_to_string(format!("/proc/{pid}/status"))?)
-        .ok_or_else(|| io::Error::other("the kernel named no parent for the process asking"))?;
-    let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))?;
-    let exe = std::fs::read_link(format!("/proc/{pid}/exe"))?
-        .to_string_lossy()
-        .into_owned();
-    let seen = Seen {
-        pid,
-        parent,
-        cgroup,
-        exe,
-    };
-    Ok((pidfd, seen))
+    Ok((pidfd, seen_in(Path::new("/proc"), pid)?))
 }
 
 /// The parent's pid in `status`, as `/proc/<pid>/status` reads: its
