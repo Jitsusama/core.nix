@@ -231,7 +231,7 @@ describe("a need carrying a pain's key", () => {
 			sent.filter((one) => one.message.content.includes(word));
 		await until("the word is handed over", () => handed().length === 1);
 		expect(handed()[0]?.message.content).toContain(
-			`5HJZ8Z said it is no work of its own, and no other cell works on a word of it. No cell was started for it: hypha KESTRL «The Gate Refuses a Substitution» (active) holds ${KEY} already, and no live cell is on it. hypha show with ${GATE} reads how it stands.`,
+			`5HJZ8Z said it is no work of its own, and no other cell works on a word of it. No cell was started for it: hypha KESTRL «The Gate Refuses a Substitution» (active) holds ${KEY} already, and no live cell is on it. hypha show with ${GATE} reads how it stands; where that is not the cause on this machine, put the need again in words of what happened here, leaving ${KEY} out, and it goes its way.`,
 		);
 		expect(existsSync(standIn.asked), "a cell was asked of the node").toBe(
 			false,
