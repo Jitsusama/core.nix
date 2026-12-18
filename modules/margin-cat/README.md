@@ -284,7 +284,13 @@ out it blinks and breathes the same, the letter a row up with its
 mouth on the breath, and wags about once a minute and never within 25
 seconds of its last, since a letter held out must not nag. All of it
 clocks about 165 frames a minute at ease and 136 with a letter out,
-where its idles before clocked 504 and 226.
+where its idles before clocked 504 and 226. She sets off as one
+plays, and it's cut at the next drawing it may stop at (`Posts.cut`,
+`Rests.leaves`): its look up at her is left that frame for its sit,
+its scratch at its next leg raised, its two blinks, twitches or wags
+at the sit between them, so none holds its pack over 20 frames, a
+third of a second, where its look held it 80 and it packed 0.8
+seconds late one time in four (E6N55C, 2026-12-18).
 
 Its head goes after her as she plays in sight of it, sat at ease: up at
 her once her square is 20 pixels over her ground and down under 8; and
