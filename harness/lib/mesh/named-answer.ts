@@ -30,6 +30,7 @@
  *   by `re` alone.
  */
 
+import { shortOf } from "./hearers.ts";
 import { isPutTo, type Message } from "./message.ts";
 import type { Reader } from "./thread.ts";
 import { SAID_BY_THE_MESH } from "./unanswered.ts";
@@ -74,9 +75,9 @@ export function namedAmong(
 		if (listed === undefined || now - at >= LISTED_FOR_MS || now < at) {
 			const byShort = new Map<string, string | undefined>();
 			for (const id of list()) {
-				const tail = id.slice(id.lastIndexOf("-") + 1);
+				const short = shortOf(id);
 				// A short id two messages share names neither.
-				byShort.set(tail, byShort.has(tail) ? undefined : id);
+				byShort.set(short, byShort.has(short) ? undefined : id);
 			}
 			listed = byShort;
 			at = now;

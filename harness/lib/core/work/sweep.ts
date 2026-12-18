@@ -347,7 +347,7 @@ export interface SweepDeps extends UseSigns {
 	 * judging the rest after it; none before it by default. Judged only
 	 * after it, they got what the ended worktrees and the idle phase left:
 	 * on 1 December the 03:15 run spent its 80 minutes on those and left
-	 * 688 of them, most of them World's, unjudged, as the runs before had
+	 * 688 of them, most of them a heavy checkout's, unjudged, as the runs before had
 	 * left 489 and 666. It stops new judging only, as under `idleWithinMs`.
 	 */
 	othersFirstWithinMs?: number;
@@ -2118,7 +2118,7 @@ async function judgeOtherProviders(
 	},
 ): Promise<"stopped" | "lost" | "done"> {
 	// One turn a folder: a turn judges and takes every record there, as
-	// World files one tree under two keys, and a second would find none
+	// one provider files one tree under two keys, and a second would find none
 	// left and report the tree taken as kept too.
 	for (const tree of others) {
 		// One judged already, in an earlier pass or as a twin, is passed
@@ -2263,7 +2263,7 @@ function unreadWhy(
 
 /**
  * When the tree at `path` was last asked for, by any record there, since
- * the removal marks and takes them all: World files one tree under two
+ * the removal marks and takes them all: one provider files one tree under two
  * keys. A marked record's file was rewritten by the mark, which is no
  * ask, so it counts the time its mark kept, or none; a run killed
  * mid-removal would otherwise leave its tree kept a day as just asked
@@ -2297,7 +2297,7 @@ function lastAsked(
  * nothing would be lost.
  *
  * Such a tree can't be moved aside first: its provider finds it by
- * where it stands, and may have more to undo than the folder, as World
+ * where it stands, and may have more to undo than the folder, as one provider
  * resets a tree's processes and datastores. So instead this session
  * becomes its only holder under the record's lock and marks it as
  * going, which makes the broker hand it to nobody else, a shareable one
@@ -2336,7 +2336,7 @@ async function releaseThroughProvider(
 	// in may be. A snapshot is not: it is pinned to a commit and cut
 	// again for the asking, a quest lists every one a review round of its
 	// cut, and on 6 December those lists alone kept 131 of one machine's
-	// 140 World snapshots, each as it was cut. So it is judged as any
+	// 140 snapshots of a heavy checkout, each as it was cut. So it is judged as any
 	// other is: by when it was asked for, and by what its provider says.
 	// Every record of its folder must say so, as the idle rules ask of
 	// one: a record is a file anybody may edit, and one folder may be
@@ -3441,7 +3441,7 @@ async function takenUpAgain(
  * commit, for its log line, when trunk doesn't hold it. Read from the
  * refs the tree already has, never fetched: a fetch costs time and fails
  * inside the agent fence. Only its own branch is asked, never every
- * remote branch: on 3 December a sweep asking World's every remote
+ * remote branch: on 3 December a sweep asking a heavy checkout's every remote
  * branch, a tree at a time, read 17 GB from the disk in 11 minutes while
  * Joel worked. A tree with no branch, or held only under another name,
  * is logged with no remote named.

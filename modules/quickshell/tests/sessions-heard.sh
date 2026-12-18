@@ -371,6 +371,12 @@ heard "a not-now the daemon wouldn't do that says no code, said so" 1 \
   "sessions: the agents daemon wouldn't put off an ask of LIVE01 (no code said), so"
 heard "a not-now refused, the two above and no other" 2 \
   "sessions: the agents daemon wouldn't put off an ask of "
+# A save the daemon put off and did not keep for later, as one from before
+# it kept any answers, is said once, and one it kept says nothing.
+heard "a save the daemon put off without saving, said with what its answer lacks" 1 \
+  "sessions: the agents daemon put off an ask of LIVE01 and did not save it for later: its"
+heard "a save not kept as saved, the one above and no other" 1 \
+  "and did not save it for later: its answer names no later, so it is asked again each time"
 unbelieved="sessions: the portal's file FARAWY isn't believed, "
 heard "a portal's line that is no line, once, though another reason came between" 1 \
   "${unbelieved}its line being no cell, a space, a pid and its end, so its window shows no cell"

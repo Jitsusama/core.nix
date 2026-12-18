@@ -2433,13 +2433,19 @@ Singleton {
     function wantsHeard(address, known, answer) {
         // One it won't do is said, by its code where that is one: read
         // for nothing, a row left in alert said nowhere why. It is asked
-        // no more while that ask stands (WantsLeft.js's again).
+        // no more while that ask stands (WantsLeft.js's again). And one
+        // it put off without saving, as a daemon from before it kept any
+        // for later answers, is said too: it is back at the hour's end.
+        const whose = Viewers.idSaid(String(address).toUpperCase(), wordsShown);
         if (answer?.error !== undefined) {
             const code = String(answer.error?.code ?? "");
-            console.info(`sessions: the agents daemon wouldn't put off an ask of `
-                + `${Viewers.idSaid(String(address).toUpperCase(), wordsShown)} (`
+            console.info(`sessions: the agents daemon wouldn't put off an ask of ${whose} (`
                 + `${/^[a-z][a-z-]{0,31}$/u.test(code) ? code : "no code said"}), so it is asked `
                 + `no more while that ask stands`);
+        } else if (answer !== null && answer?.later !== true) {
+            console.info(`sessions: the agents daemon put off an ask of ${whose} and did not `
+                + `save it for later: its answer names no later, so it is asked again each `
+                + `time its put-off ends`);
         }
         if (answer !== null)
             return;

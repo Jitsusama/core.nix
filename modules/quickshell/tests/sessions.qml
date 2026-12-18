@@ -3449,11 +3449,15 @@ ShellRoot {
         // What the daemon answers a not-now it won't do was read for
         // nothing, so a row left in alert said nowhere why: it is said
         // in the journal, by its code where that is one
-        // (sessions-heard.sh), and one it did says nothing.
+        // (sessions-heard.sh), and one it did says nothing. One it put
+        // off without saving, as a daemon from before it kept any for
+        // later answers, is said too, so a save kept for an hour alone
+        // is read in the journal the hour it happens.
         const answered = answer => Sessions.wantsHeard("live01", "LIVE01 gone-1", answer);
         answered({ error: { code: "not-an-ask", message: "LIVE01 asks something new" } });
         answered({ error: { code: "Words of\nits own" } });
-        answered({ "not-now": "LIVE01 gone-1" });
+        answered({ putOff: "LIVE01 gone-1", later: true });
+        answered({ putOff: "LIVE01 gone-1", forMs: 3600000 });
     }
 
     // Forgotten, one carried is offered no more, as the daemon says; put
@@ -6395,8 +6399,9 @@ ShellRoot {
                             root.joinsTold ? [root.shutTold(ask)] : []));
                         return;
                     }
-                    // An ask Joel puts off, answered as the daemon does and
-                    // told of in no record: Sessions keeps it itself.
+                    // An ask Joel puts off, answered as the daemon does
+                    // (wants.rs's `answered`) and told of in no record:
+                    // Sessions keeps it itself.
                     if (ask.ask === "not-now") {
                         // One he brings back is kept apart, and so is one
                         // asked put off with no word that it is for later.
@@ -6407,7 +6412,9 @@ ShellRoot {
                             root.hourAsked = root.hourAsked.concat(named);
                         else
                             root.notNowAsked = root.notNowAsked.concat(named);
-                        said([{ id: ask.id, "not-now": ask.known }]);
+                        const kept = ask.later === true ? { later: true } : { forMs: 3600000 };
+                        said([Object.assign({ id: ask.id }, ask.back === true
+                            ? { back: ask.known } : Object.assign({ putOff: ask.known }, kept))]);
                         return;
                     }
                     // His answer to what an unheard session asked, kept as

@@ -8,7 +8,9 @@
  * message and a watcher is told about each message once it is whole.
  * Ids begin with the time they were stamped, so sorted ids are the order
  * messages were sent in, and a peer remembers how far it has read by the
- * last id it was handed.
+ * last id it was handed. An id may name the only peers its message
+ * concerns (hearers.ts), so a watcher that is none of them passes the
+ * file by on its name.
  *
  * Every peer looks through the folder once a minute for anything its
  * watch missed, and a week of messages ran to 48,299 files on 11
@@ -37,6 +39,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { processGlobal } from "../internal/process/process-global.ts";
 import { clearWriting, writeWhole } from "../internal/write-whole.ts";
+import { hearersFor, tailNaming } from "./hearers.ts";
 import { type Draft, ENVELOPE, type Message } from "./message.ts";
 import {
 	filedAt,
@@ -47,7 +50,7 @@ import {
 	type Unread,
 } from "./message-file.ts";
 import { omniRefusal } from "./omni.ts";
-import { sentBy } from "./thread.ts";
+import { type Reader, sentBy } from "./thread.ts";
 import type { TidyKind } from "./worker-tidies.ts";
 
 /** What the mesh needs of wherever messages travel. */
@@ -150,13 +153,20 @@ export interface Transport {
 /** No kind left to anybody else: a sweep lets go of all of it. */
 const NONE_LEFT: ReadonlySet<TidyKind> = new Set();
 
-/** A fresh id, sorting after every one stamped before it. */
-export function stampId(draft: Pick<Draft, "from" | "pid">): string {
+/**
+ * A fresh id, sorting after every one stamped before it, that names
+ * `hearers` as the only peers its message concerns, where any are given.
+ */
+export function stampId(
+	draft: Pick<Draft, "from" | "pid">,
+	hearers: readonly string[] = [],
+): string {
 	// One process's ids always rise, even within a millisecond, since a
 	// later id is how a reply or a replacement is known to come after
 	// what it names. A random tail keeps two processes' ids apart.
 	stamps.last = Math.max(Date.now(), stamps.last + 1);
-	return `${stamps.last}-${draft.from}-${draft.pid}-${randomBytes(4).toString("hex")}`;
+	const tail = tailNaming(hearers, randomBytes(4).toString("hex"));
+	return `${stamps.last}-${draft.from}-${draft.pid}-${tail}`;
 }
 
 /** The address a stamped id was sent from, or nothing for another id. */
@@ -380,17 +390,20 @@ async function readOffEither(
  * A draft as the message it is sent as: stamped with a fresh id and the
  * time that id carries, to the millisecond, as a mycelium node holds a
  * message sent through it to (mycelium#421). A proposal is only ever
- * beside the ask it is for, as it is read.
+ * beside the ask it is for, as it is read. Its id names the peers it
+ * concerns where `read`, which reads what it answers, lets its sender
+ * tell that it concerns nobody else (hearers.ts); with no `read` it
+ * names nobody.
  *
  * Throws on a draft whose `omni` no node would carry (omni.ts): a
  * sender judges it first and refuses in its own words, so one that
  * reaches here unjudged is stopped rather than sent short of what
  * its text counts on, or sent whole to be refused by a room's node.
  */
-export function stamped(draft: Draft): Message {
+export function stamped(draft: Draft, read?: Reader): Message {
 	const unfit = draft.omni === undefined ? undefined : omniRefusal(draft.omni);
 	if (unfit !== undefined) throw new Error(`A message wasn't sent: ${unfit}.`);
-	const id = stampId(draft);
+	const id = stampId(draft, read === undefined ? [] : concerned(draft, read));
 	const { proposes, ...rest } = draft;
 	return {
 		v: ENVELOPE,
@@ -403,6 +416,19 @@ export function stamped(draft: Draft): Message {
 	};
 }
 
+/**
+ * The hearers a draft's id names, read with `read`; nobody where what
+ * it answers can't be read now, since a send never fails for its name.
+ */
+function concerned(draft: Draft, read: Reader): readonly string[] {
+	try {
+		return hearersFor(draft, read);
+	} catch {
+		// Unread, what it answers may be anyone's: everyone reads this one.
+		return [];
+	}
+}
+
 /** Messages as files in this folder, made on first send. */
 export function folderTransport(dir: string): Transport {
 	const marker = (address: string) => join(dir, `.read-${address}`);
@@ -412,9 +438,13 @@ export function folderTransport(dir: string): Transport {
 			.filter((id): id is string => id !== undefined)
 			.sort()
 			.pop();
+	const read = (id: string) => {
+		const one = readEither(dir, id);
+		return isUnread(one) ? undefined : one;
+	};
 	return {
 		send(draft) {
-			const message = stamped(draft);
+			const message = stamped(draft, read);
 			writeAtomically(dir, `${message.id}.json`, JSON.stringify(message));
 			return message;
 		},
@@ -427,10 +457,7 @@ export function folderTransport(dir: string): Transport {
 		listIds: async () => (await listedIn(dir)).ids.sort(),
 		listAllIds: async () => (await listedFrom(dir, "")).ids,
 		listFromDayOf: (id) => listedFrom(dir, dayOf(id) ?? ""),
-		read(id) {
-			const read = readEither(dir, id);
-			return isUnread(read) ? undefined : read;
-		},
+		read,
 		async readOff(id) {
 			const read = await readOffEither(dir, id);
 			return isUnread(read) ? undefined : read;

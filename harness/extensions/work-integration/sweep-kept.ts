@@ -227,7 +227,7 @@ export function commonest(whys: readonly string[]): Record<string, number> {
 				LOCK_BUSY,
 				"its record's lock changed hands for $1s without the sweep getting a turn",
 			)
-			// The World provider's words for a tree whose src git can't read.
+			// One provider's words for a tree whose src git can't read.
 			.replace(/^git can't read .+$/s, "git can't read its folder");
 		counts.set(why, (counts.get(why) ?? 0) + 1);
 	}

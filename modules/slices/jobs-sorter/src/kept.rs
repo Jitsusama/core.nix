@@ -120,6 +120,18 @@ impl<K: Hash + Eq> Kept<K> {
         K: Borrow<Q>,
         Q: Hash + Eq + ToOwned<Owned = K> + ?Sized,
     {
+        // What the kernel writes of a process or a cgroup is text, but for
+        // a process's name, which a reader of it takes as nothing read.
+        std::str::from_utf8(self.bytes(key, path)?).ok()
+    }
+
+    /// [`Kept::read`] of a file that needn't be text, as a process's
+    /// command line is whatever it was started with.
+    pub fn bytes<Q>(&mut self, key: &Q, path: impl FnOnce() -> PathBuf) -> Option<&[u8]>
+    where
+        K: Borrow<Q>,
+        Q: Hash + Eq + ToOwned<Owned = K> + ?Sized,
+    {
         let kept = self
             .open
             .get(key)
@@ -133,9 +145,7 @@ impl<K: Hash + Eq> Kept<K> {
             }
             self.open.insert(key.to_owned(), file);
         }
-        // What the kernel writes of a process or a cgroup is text, but for
-        // a process's name, which a reader of it takes as nothing read.
-        std::str::from_utf8(&self.text).ok()
+        Some(&self.text)
     }
 
     /// Closes each file whose key `keeps` doesn't take, as those of
