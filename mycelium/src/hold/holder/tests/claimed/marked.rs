@@ -52,13 +52,16 @@ fn a_mark_laid_says_its_claim_whole_and_goes_when_lifted() {
     );
     let said: Value =
         serde_json::from_slice(&fs::read(&mark).expect("the mark is read")).expect("it is JSON");
+    let at = said["at"].as_str();
+    let at = at.expect("the mark says when its claim was made");
     assert_eq!(
         said,
         json!({
             "carry": "c-1", "run": "run-1", "pid": std::process::id(),
-            "pid_started": claim.pid_started,
+            "pid_started": claim.pid_started, "at": at,
         }),
-        "the mark names the carry, its run and its claimer with when it started"
+        "the mark names the carry, its run, its claimer with when it started, and when \
+         the claim was made"
     );
     assert!(claimed::stands(dir.path(), ID), "the mark stands");
     assert_eq!(
@@ -116,6 +119,57 @@ fn a_mark_that_says_no_time_reads_as_its_claim_and_says_none() {
         said["at"].is_null(),
         "wanted: no time said of a mark that names none: {said}"
     );
+}
+
+// The time a claim says is its node's own, read as the claim is
+// made. The program that settles a carry takes away only a park
+// made at or before it, so a time from anywhere else could keep a
+// marker that should go, or take one that should stay.
+#[test]
+fn a_claim_says_when_it_was_made_by_the_clock_of_the_process_that_makes_it() {
+    let before = jiff::Timestamp::now();
+    let claim = Claim::of_this_process("c-1", "run-1").expect("a claim of this process");
+    let after = jiff::Timestamp::now();
+
+    let said = serde_json::to_value(&claim).expect("a claim is JSON");
+    let at: Option<jiff::Timestamp> = said["at"].as_str().and_then(|at| at.parse().ok());
+    assert!(
+        at.is_some_and(|at| before <= at && at <= after),
+        "wanted: a time from {before} to {after}, as RFC 3339 says one; the claim says {said}"
+    );
+}
+
+// A mark is never unread for its time: what it says of when its
+// claim was made is given back as it stands where it is a string,
+// a time or not, and as none where it is anything else, and the
+// claim is read all the same.
+#[test]
+fn a_mark_gives_back_the_time_it_says_and_is_never_unread_for_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let claim = Claim::of_this_process("c-1", "run-1").expect("a claim of this process");
+    for (at, given) in [
+        (json!("2026-12-18T15:59:58.123456789Z"), true),
+        (json!("yesterday at four"), true),
+        (json!(1_797_609_598), false),
+        (json!({"seconds": 5}), false),
+        (Value::Null, false),
+    ] {
+        let named = json!({
+            "carry": "c-1", "run": "run-1", "pid": claim.pid, "pid_started": claim.pid_started,
+            "at": at,
+        });
+        fs::write(claimed::mark(dir.path(), ID), named.to_string()).expect("the mark is written");
+
+        let laid = claimed::laid(dir.path(), ID);
+
+        let said = serde_json::to_value(&laid).expect("a claim is JSON");
+        let wanted = if given { at.clone() } else { Value::Null };
+        assert_eq!(
+            (&said["run"], &said["at"]),
+            (&json!("run-1"), &wanted),
+            "wanted: a mark whose `at` is {at} to read as its claim, saying {wanted} of when"
+        );
+    }
 }
 
 #[test]

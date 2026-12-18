@@ -66,6 +66,16 @@ fn settles() -> Vec<String> {
         .to_vec()
 }
 
+/// [`settles`], saying `at` of when the claim was made where the
+/// claim's mark says it.
+fn settles_at(at: Option<&str>) -> Vec<String> {
+    let said = at.into_iter().flat_map(|at| ["--claimed-at", at]);
+    settles()
+        .into_iter()
+        .chain(said.map(str::to_owned))
+        .collect()
+}
+
 /// The command the hold [`HOLD`] is given to start next.
 fn given(shared: &Shared<Memory>) -> Vec<String> {
     let named = fs::read(hold::next(&shared.held, HOLD)).expect("a command is named for the hold");
@@ -87,6 +97,27 @@ async fn parked(dir: &Path) -> Shared<Memory> {
 fn claims(shared: &Shared<Memory>) {
     let claim = Claim::of_this_process(&carried().id, "packs-05f6").expect("a claim");
     claimed::lay(&shared.held, HOLD, &claim).expect("the mark is laid");
+}
+
+/// Lays on [`HOLD`] the claim the carry was packed under as a mark
+/// written by hand, which says `at` of when the claim was made, or
+/// nothing of it.
+fn claims_saying(shared: &Shared<Memory>, at: Option<&str>) {
+    let pid = std::process::id();
+    let started = crate::receptor::started_at(pid).expect("this system says when it started");
+    let mut said = json!({"carry": carried().id, "run": "packs-05f6", "pid": pid,
+                          "pid_started": started});
+    if let Some(at) = at {
+        said["at"] = json!(at);
+    }
+    fs::write(claimed::mark(&shared.held, HOLD), said.to_string()).expect("the mark is laid");
+}
+
+/// What the mark on [`HOLD`] says of when its claim was made.
+fn laid_at(shared: &Shared<Memory>) -> Option<String> {
+    let mark = fs::read(claimed::mark(&shared.held, HOLD)).expect("a mark stands on the hold");
+    let said: Value = serde_json::from_slice(&mark).expect("the mark is JSON");
+    said["at"].as_str().map(str::to_owned)
 }
 
 /// [`parked`], its hold claimed.
@@ -508,11 +539,16 @@ async fn a_claimed_hold_whose_settling_cant_start_starts_no_pi_and_says_what_it_
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = parked_and_claimed(dir.path()).await;
     let (record, wake, _) = hold_of(&shared);
+    let at = laid_at(&shared);
 
     shared.claim_ended(&carried(), None).await;
 
     let named = given(&shared);
-    assert_eq!(named, settles(), "the command that settles the carry");
+    assert_eq!(
+        named,
+        settles_at(at.as_deref()),
+        "the command that settles the carry"
+    );
     assert!(
         named_by(&named).is_empty(),
         "which names no session a hold could start: {named:?}"
@@ -554,57 +590,79 @@ async fn a_claimed_hold_whose_settling_cant_start_starts_no_pi_and_says_what_it_
     .await;
 }
 
-// The program that settles a carry reads which park it retires from
-// the session's done file, which a fenced command's account writes,
-// unless it is given when the session was parked. The carry hands
-// the time its node holds, and the command says it as handed.
+// The program that settles a carry takes away the marker of the
+// park that was packed and of none made after it. It reads which
+// that is from no file a fenced command's account writes where it
+// is given when the node made its claim, so the node reads that off
+// its own mark and the command says it as the mark does.
 #[tokio::test]
-async fn the_settling_is_given_when_the_session_was_parked_as_the_carry_hands_it() {
+async fn the_settling_is_given_when_the_claim_was_made_as_its_mark_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = parked_and_claimed(dir.path()).await;
-    let parked_at = "2026-12-18T15:59:58.123Z";
+    let at = laid_at(&shared).expect("the node's own claim says when it was made");
 
-    shared.claim_ended(&carried(), Some(parked_at)).await;
+    shared.claim_ended(&carried(), None).await;
 
-    let mut wanted = settles();
-    wanted.extend(["--parked-at", parked_at].map(str::to_owned));
     assert_eq!(
         given(&shared),
-        wanted,
-        "the time follows the session, unchanged"
+        settles_at(Some(&at)),
+        "the time follows the session, as the mark says it"
     );
-    assert_eq!(says("reads as no time"), 0, "and the log faults none");
+    assert_eq!(says("is given no"), 0, "and the log faults none");
+}
+
+// A mark an older node laid says nothing of when its claim was made.
+// The node guesses no time for it, from the file or from its clock:
+// the program is given none, so it reads the park as it does with
+// none, and the log says so.
+#[tokio::test]
+async fn a_mark_that_says_nothing_of_when_it_was_laid_gives_the_settling_no_time() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = parked(dir.path()).await;
+    claims_saying(&shared, None);
+
+    shared.claim_ended(&carried(), None).await;
+
+    assert_eq!(given(&shared), settles(), "no time is named");
+    assert_eq!(
+        says(
+            "says nothing of when it was laid, so the program that settles its carry is \
+             given no time"
+        ),
+        1,
+        "and the log says so once"
+    );
 }
 
 // What reads as no time would stand in a program's command as a
 // word that says nothing, or as one read for a flag: it is given as
-// none, so the program reads the park as it does handed nothing, and
-// the log says so without the words it was handed.
+// none, and the log says so without the words the mark holds.
 #[tokio::test]
-async fn a_park_handed_as_what_reads_as_no_time_is_given_as_none_and_said() {
+async fn a_mark_whose_time_reads_as_none_gives_the_settling_none_and_says_so() {
     let unread = [
         "",
         "-2026-12-18T15:59:58Z",
         "yesterday at four",
         "2026-12-18T15:59:58Z\n",
     ];
-    for (before, handed) in unread.into_iter().enumerate() {
+    for (before, said) in unread.into_iter().enumerate() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let shared = parked_and_claimed(dir.path()).await;
+        let shared = parked(dir.path()).await;
+        claims_saying(&shared, Some(said));
 
-        shared.claim_ended(&carried(), Some(handed)).await;
+        shared.claim_ended(&carried(), None).await;
 
-        assert_eq!(given(&shared), settles(), "no time is named of {handed:?}");
+        assert_eq!(given(&shared), settles(), "no time is named of {said:?}");
         assert_eq!(
-            says("was handed, for when it was parked, what reads as no time"),
+            says("says, for when it was laid, what reads as no time"),
             before + 1,
-            "and the log says so of {handed:?}"
+            "and the log says so of {said:?}"
         );
     }
     assert_eq!(
         says("yesterday at four"),
         0,
-        "with none of the words it was handed"
+        "with none of the words the mark holds"
     );
 }
 

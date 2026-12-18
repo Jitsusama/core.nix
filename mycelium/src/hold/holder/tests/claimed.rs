@@ -308,9 +308,9 @@ async fn a_mark_that_says_when_its_claim_was_made_is_answered_and_holds() {
     stands_parked(&dir, "its wake file");
 }
 
-// A node that gives a claim up names the command the hold starts
-// with next and lifts the mark last (HTYFEI ec91b0b5), so the wake
-// kept under the mark starts that command and never the one held.
+// A node that ends a claim names the command the hold starts with
+// next and lifts the mark last, so the wake kept under the mark
+// starts that command and never the one held.
 #[tokio::test]
 async fn a_command_named_under_a_claim_is_what_starts_once_the_mark_goes() {
     let root = tempfile::tempdir().expect("a temporary folder");
