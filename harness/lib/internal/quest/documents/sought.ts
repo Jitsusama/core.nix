@@ -16,7 +16,9 @@
  * `bound by` had one word to count and was told no line held it, of a
  * line that said `bound, by`: one of 5 searches of a plan that 3
  * sessions on one machine then made from the shell, in the day to
- * 2026-12-18.
+ * 2026-12-18. A line that holds most of the longer words is still
+ * found, whatever short ones were asked for beside them, so a word
+ * like `to` or `a` that a session adds from memory hides no line.
  */
 
 /** How well a line holds what a search asks for whole, above any count of words. */
@@ -49,7 +51,8 @@ export interface Sought {
 	/**
 	 * How well `line` holds it: {@link WHOLE} where it holds one of the
 	 * alternatives as written, else how many of the words it holds, and
-	 * 0 where that is not most of them: fewer than two, or half or less.
+	 * 0 where that is not most of them, nor most of those of three
+	 * letters or more: most is at least two, and more than half.
 	 */
 	held(line: string): number;
 	/**
@@ -72,24 +75,28 @@ export function soughtBy(query: string): Sought {
 	].filter(Boolean);
 	const words = counted.length > 1 ? counted : [];
 	const places = words.map(placeOf);
-	const fewest = Math.max(2, Math.floor(words.length / 2) + 1);
+	const longer = places.filter((_, at) => isLong(words[at] ?? ""));
+	const most = (of: number) => Math.max(2, Math.floor(of / 2) + 1);
 	return {
 		alternatives,
 		words,
 		held(line) {
 			const lower = line.toLowerCase();
 			if (alternatives.some((one) => lower.includes(one))) return WHOLE;
-			const count = places.filter((at) => at(lower) >= 0).length;
-			return count >= fewest ? count : 0;
+			const holds = (at: (lower: string) => number) => at(lower) >= 0;
+			const count = places.filter(holds).length;
+			const enough =
+				count >= most(places.length) ||
+				longer.filter(holds).length >= most(longer.length);
+			return enough ? count : 0;
 		},
 		firstAt(line) {
 			const lower = line.toLowerCase();
 			const first = (found: readonly number[]) =>
 				Math.min(...found.filter((at) => at >= 0));
-			const long = (word: string) => [...word].length >= HELD_INSIDE_LETTERS;
 			const at = [
 				alternatives.map((one) => lower.indexOf(one)),
-				places.filter((_, n) => long(words[n] ?? "")).map((one) => one(lower)),
+				longer.map((one) => one(lower)),
 				places.map((one) => one(lower)),
 			]
 				.map(first)
@@ -99,6 +106,11 @@ export function soughtBy(query: string): Sought {
 	};
 }
 
+/** Whether a word is long enough to be held inside another. */
+function isLong(word: string): boolean {
+	return [...word].length >= HELD_INSIDE_LETTERS;
+}
+
 /**
  * Where a line in lower case first holds `word`, or -1: anywhere, for
  * one of three letters or more, and for a shorter one or a mark only
@@ -106,9 +118,7 @@ export function soughtBy(query: string): Sought {
  * edge, so `by` is not held by `nearby`, nor `§3` by `§31`.
  */
 function placeOf(word: string): (lower: string) => number {
-	if ([...word].length >= HELD_INSIDE_LETTERS) {
-		return (lower) => lower.indexOf(word);
-	}
+	if (isLong(word)) return (lower) => lower.indexOf(word);
 	const edge = new RegExp(LETTER, "u");
 	const letters = [...word];
 	const before = edge.test(letters[0] ?? "") ? `(?<!${LETTER})` : "";

@@ -72,6 +72,13 @@ describe("what a search asks of a line", () => {
 		expect(marked.held("§31 is the rule.")).toBe(0);
 	});
 
+	it("is held by a line saying most of its longer words, whatever short ones it asks for", () => {
+		const sought = soughtBy("node bound to §3");
+		expect(sought.held("The read is bound by its node.")).toBe(2);
+		expect(sought.held("A node, to §3.")).toBe(3);
+		expect(sought.held("Bound to nothing.")).toBe(0);
+	});
+
 	it("says where a line first holds it, its longer words before its short", () => {
 		expect(soughtBy("own socket").firstAt("Chose its own socket.")).toBe(10);
 		const apart = soughtBy("a socket own");

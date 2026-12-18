@@ -1091,9 +1091,11 @@ while it waits its turn leaves without running.
   that holds the words. Where no line holds the words as
   written, the search lists the lines holding the most of
   them, in any order: at least two, and more than half of
-  them. A word of one or two letters, or a mark, is held
-  only where it stands by itself
-  (`lib/internal/quest/documents/sought.ts`). A session
+  them or of those of three letters or more. A word of one
+  or two letters, or a mark, is held only where it stands
+  by itself (`lib/internal/quest/documents/sought.ts`). A
+  read of one item named by words says the line it is on
+  and the lines outside it that hold those words. A session
   remembers a row of its record by a few of its words, in
   another order or form than the record says them. A search
   that finds nothing says so in a line, without the list of
