@@ -179,6 +179,11 @@
     "Waiting.js"
     "WaitingWord.js"
   ];
+  "WaitingRises.js" = [
+    "Waiting.js"
+    "WaitingAfar.js"
+    "WaitingWord.js"
+  ];
   "WantMoves.js" = [
     "SessionLines.js"
     "Viewers.js"

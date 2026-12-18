@@ -20,8 +20,9 @@ pragma ComponentBehavior: Bound
 // The orchestrator's own queue.json is no longer read: it raises its asks
 // through mesh_wait under its own quest, as every session does (VKCF3Z,
 // 2026-10-30). An item that can be done now
-// is said once as a notice, the moment it's heard, and remembered as said
-// across restarts, so the agents never have to wait on a turn to tell him;
+// is said once as a notice, as its row rises on his list
+// (WaitingRises.js), and remembered as said across restarts for as long
+// as it is told, so the agents never have to wait on a turn to tell him;
 // its notice goes, read, once it can't be done now any more.
 // All of it is heard rather than read on a clock, and nothing goes by its
 // age. Nothing is said, or withdrawn, until the node has answered for
@@ -50,10 +51,11 @@ pragma ComponentBehavior: Bound
 // with which of three it is, and once more as it leaves, with how long
 // it stood and whether he answered it, so a bell can be counted
 // against what came of it; and it is remembered in waiting-back.json, since
-// only some ring: one raised anew, and one put off whose time moved to
-// one that has come, once each; one whose ask changed under his put-off
-// is drawn and counted and rings nothing. None rings that is found the
-// first time this is ever run, at the update that brought it.
+// only some ring: one raised anew, one said done that asks otherwise,
+// and one put off whose time moved to one that has come, once each; one
+// whose ask changed under his put-off is drawn and counted and rings
+// nothing. None rings that is found the first time this is ever run, at
+// the update that brought it.
 //
 // Long because every row of For You is weighed here from the same few
 // things: the folder's items, those said on other machines, his word on
@@ -64,6 +66,7 @@ import Quickshell.Io
 import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
+import "WaitingRises.js" as Rises
 import "WaitingWord.js" as Word
 
 Singleton {
@@ -402,7 +405,10 @@ Singleton {
         afarShows();
         afarCount();
     }
-    onAfarChanged: Qt.callLater(afarTend)
+    onAfarChanged: {
+        Qt.callLater(afarTend);
+        Qt.callLater(notice);
+    }
     onWantedByChanged: Qt.callLater(afarTend)
     onWantsHeardChanged: {
         Qt.callLater(afarTend);
@@ -536,7 +542,11 @@ Singleton {
             backKeep(tended.memory);
     }
     onItemsChanged: Qt.callLater(backTend)
-    onHeardNowChanged: Qt.callLater(backTend)
+    // Weighed again as what is told moves or is heard whole, whether or
+    // not what he can do now moved: one told no longer is forgotten
+    // then, so it is new should it rise again (WaitingRises.js).
+    onAskedChanged: Qt.callLater(notice)
+    onHeardNowChanged: Qt.callLater(notice)
     onSettledReadChanged: Qt.callLater(notice)
     onBackRememberedChanged: Qt.callLater(notice)
 
@@ -643,19 +653,27 @@ Singleton {
         Sessions.wakeToGo(deal.wake ? deal.session : null, deal.session);
     }
 
-    // Those said as a notice, by identity, kept so a restart says none
-    // twice.
+    // When each to-do told was said as a notice, by identity, kept so a
+    // restart says none twice, and forgotten as its to-do is told no
+    // longer (WaitingRises.js).
     property var noticed: ({})
     property bool remembered: false
-    readonly property real forgetting: 7 * 24 * 3600 * 1000
+    // What the weighing before left of each row drawn, in memory alone
+    // (WaitingRises.js's `stood`). Plain, so changing it notifies nothing.
+    readonly property var rises: ({ stood: null })
 
+    // A notice is given as a row rises on his list, once, by one rule
+    // for the folder's own and one said on another machine, which
+    // WaitingRises.js weighs and says in the journal: none for one said
+    // again while its row stands, for one renamed, or for one that
+    // stood before this shell began.
     // Nothing is said until the node has answered for every kind, so an
     // ended quest's item is never said in the moment before the index is.
-    // One said on another machine is said as the folder's is, once, by its
-    // key, but for those standing the first time the daemon's were ever
-    // heard whole here (afarHeard): each is remembered as said with no
-    // notice, and that first hearing is written down, so every one after
-    // it rings. None of them is weighed before waiting-afar.json is read.
+    // Of those said on another machine, none rings that stood the first
+    // time the daemon's were ever heard whole here (afarHeard): each is
+    // remembered as said with no notice, and that first hearing is
+    // written down, so every one after it rings. None of them is weighed
+    // before waiting-afar.json is read.
     // An end hold held back while its session's ask stands, where he has
     // had that ask (Sessions.qml's wantsNoticed), is remembered as said
     // too: that ask's bell was the hold's one bell, so its to-do rises
@@ -673,80 +691,78 @@ Singleton {
         hush();
         spend();
         const first = afarRemembered && afarNow && afarHeard === null;
-        const fresh = now.filter(item => unsaid(item)
-            && (item.far === undefined || afarRemembered));
-        if (fresh.length > 0) {
-            const next = Object.assign({}, noticed);
-            let kept = backKept;
-            for (const item of fresh) {
-                next[identity(item)] = saidAt(item);
-                if ((item.back ?? null) !== null)
-                    kept = Word.rung(kept, identity(item));
-                if (item.far !== undefined && afarHeard === null)
-                    continue;
-                asking.createObject(root, { item: item });
-                if (item.far !== undefined)
-                    console.info(`waiting: a notice was given for a to-do ${Afar.sayer(item)}`
-                        + " said on another machine");
-            }
-            noticed = next;
-            memory.setText(JSON.stringify(noticed));
-            if (kept !== backKept)
-                backKeep(kept);
+        const owed = {};
+        for (const item of now) {
+            const id = identity(item);
+            if (Word.owes(backKept, id, item))
+                owed[id] = backKept.back[id].letter;
         }
+        const told = { home: {}, afar: {} };
+        for (const item of asked)
+            told.home[identity(item)] = true;
+        for (const item of afar)
+            told.afar[item.far.key] = true;
+        const said = Rises.weighed(rises.stood, {
+            lists: weighed,
+            noticed: noticed,
+            told: told,
+            whole: { home: heardNow, afar: afarNow },
+            owed: owed,
+            first: first,
+            farRead: afarRemembered,
+            hushed: hushedRaised,
+            at: Date.now()
+        });
+        rises.stood = said.stood;
+        for (const item of said.give)
+            asking.createObject(root, { item: item });
+        for (const line of said.lines)
+            console.info(`waiting: ${line}`);
+        if (said.noticed !== noticed) {
+            noticed = said.noticed;
+            memory.setText(JSON.stringify(noticed));
+        }
+        let kept = backKept;
+        for (const id of said.rung)
+            kept = Word.rung(kept, id);
+        if (kept !== backKept)
+            backKeep(kept);
         if (!first)
             return;
-        const hushed = fresh.filter(item => item.far !== undefined).length;
         afarHeard = Date.now();
         afarMemory.setText(JSON.stringify({ heard: afarHeard, words: afarWords }));
-        console.info(`waiting: ${Afar.firstSaid(hushed)}`);
+        console.info(`waiting: ${Afar.firstSaid(said.hushedFirst)}`);
     }
     onAfarNowChanged: Qt.callLater(notice)
     onAfarPartedChanged: Qt.callLater(notice)
 
-    // Whether nothing has been said of an item yet: none was, or it is
-    // one said on another machine that its session raised since. A
-    // to-do's id is its session's to choose, and one that ends
-    // unfinished a second time raises its end hold under the id the
-    // first had: a new hold, which rings (DM2UB0, 2026-12-17). Reworded
-    // in place it keeps when it was raised, and stays said.
-    function unsaid(item) {
-        if ((item.back ?? null) !== null)
-            return Word.owes(backKept, identity(item), item);
-        const at = noticed[identity(item)];
-        return !at || (item.far !== undefined && Date.parse(item.raisedAt ?? "") > at);
-    }
-    // When an item is remembered as said: now, and for one said on
-    // another machine no earlier than its session says it raised it, so
-    // a machine whose clock runs ahead of this one's has one raising
-    // said once.
-    function saidAt(item) {
-        const raised = item.far === undefined ? Number.NaN : Date.parse(item.raisedAt ?? "");
-        return Number.isFinite(raised) ? Math.max(Date.now(), raised) : Date.now();
-    }
     // The sessions an ask of whose he has had, by address in capitals.
     readonly property string wantsNoticed: Sessions.wantsNoticed ?? ""
     onWantsNoticedChanged: Qt.callLater(notice)
 
     // Remembers each end hold held back for an ask of its session's he
-    // has had as said, by its identity, where it isn't yet, and that
-    // this shell saw it so.
+    // has had as said, by its identity, once for each raising of it
+    // seen held back so, and that this shell saw it so. A to-do's id is
+    // its session's to choose, and one that ends unfinished a second
+    // time raises its end hold under the id the first had: held back
+    // again, that raising's notice is its session's ask once more.
     function hush() {
         if (!afarRemembered || !afarNow || !wantsHeard)
             return;
         const had = wantsNoticed.split(" ");
         const quiet = afarParted.held
             .filter(item => had.includes(String(item.owner.address).toUpperCase()));
+        const fresh = quiet.filter(item => noticed[identity(item)] === undefined
+            || hushedRaised[identity(item)] !== item.raisedAt);
         for (const item of quiet) {
             afarTold.hushed[item.far.key] = true;
             hushedRaised[identity(item)] = item.raisedAt;
         }
-        const fresh = quiet.filter(item => unsaid(item));
         if (fresh.length === 0)
             return;
         const next = Object.assign({}, noticed);
         for (const item of fresh)
-            next[identity(item)] = saidAt(item);
+            next[identity(item)] = Date.now();
         noticed = next;
         memory.setText(JSON.stringify(noticed));
     }
@@ -785,11 +801,10 @@ Singleton {
     // A notice goes, marked read, a moment after its item stops being one
     // Joel can do now: done, put off, gone or of an ended quest. The
     // moment lets a file replaced by rename, which takes its items away
-    // for an instant, pass. What's remembered as said forgets one that no
-    // longer waits once it was said a week ago, so the memory never grows;
-    // a week, rather than at once, so one that went while the shell wasn't
-    // running is still known as said should it come back. Nothing is
-    // withdrawn before the node has answered, while every item looks gone.
+    // for an instant, pass. Nothing is withdrawn before the node has
+    // answered, while every item looks gone. What's remembered as said
+    // is forgotten as its to-do is told no longer, as it is weighed
+    // (notice), so the memory never grows.
     Timer {
         id: withdrawing
         interval: 1000
@@ -810,19 +825,6 @@ Singleton {
             // And one already gone from the screen unseen, so it isn't
             // counted missed once its item is done.
             Notices.settleWaiting(standing);
-            const waits = {};
-            for (const item of root.items)
-                waits[root.identity(item)] = true;
-            const forgotten = Date.now() - root.forgetting;
-            const kept = Object.keys(root.noticed)
-                .filter(said => waits[said] || root.noticed[said] > forgotten);
-            if (kept.length === Object.keys(root.noticed).length)
-                return;
-            const next = {};
-            for (const said of kept)
-                next[said] = root.noticed[said];
-            root.noticed = next;
-            memory.setText(JSON.stringify(next));
         }
     }
 

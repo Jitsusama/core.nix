@@ -86,6 +86,7 @@ modules/quickshell/WantsLeft.js
 modules/quickshell/Waiting.js
 modules/quickshell/WaitingAfar.js
 modules/quickshell/WaitingOnYou.qml
+modules/quickshell/WaitingRises.js
 modules/quickshell/ForYouHolds.qml
 modules/quickshell/Away.qml
 modules/quickshell/Knock.js ?

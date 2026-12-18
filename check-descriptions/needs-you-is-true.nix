@@ -12,6 +12,13 @@
   let go once the to-do is raised anew or says other words and a week after it is told no
   longer, each one drawn said to the daemon once a saying by its record's own ask, and an
   end hold held back while a want of its session is served, or until the wants are heard;
+  and a to-do's notice is given as its row rises on his list, once, the folder's and a far
+  one's by one rule: none for one remembered as a run begins, said again while its row
+  stands whenever its session says it raised it, renamed by its session in one telling and
+  asking the same, or able to be done now a second time; one told no longer is forgotten
+  as that is heard whole and is new should it rise again; one back under his word rings
+  only where a bell is owed that return, which a done asking otherwise is, its time come
+  or not; and the journal is told each notice given and each withheld, with why;
   and an ask he put off stays put off while its session stands on it or raises one of its
   kind anew within twelve hours of his putting it off, one of no kind held to its name, is
   let go once it asks something of another kind or one raised later, is from his being at its

@@ -9,6 +9,9 @@
   reads, a key the folder holds is one row, the folder's, the daemon is told each one drawn
   once a saying, those standing at the first hearing too and again once it is heard anew,
   an end hold whose session asks him itself is neither drawn, rung nor said as drawn while
-  the agents daemon serves that session's want and stands as any other after, and the
-  journal says each in its words
+  the agents daemon serves that session's want and stands as any other after, a notice is
+  given as a row rises on his list and at no other time, so one that left and rises again
+  in a later telling rings, one said again while its row stands doesn't, a far one raised
+  since its notice too, and one its session took back and said under another key in the
+  same telling, asking the same, doesn't, and the journal says each in its words
 ''
