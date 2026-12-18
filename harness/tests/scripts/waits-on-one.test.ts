@@ -241,7 +241,7 @@ describe("a machine's count", () => {
 		expect(read.waits.map((wait) => [wait.on, wait.act])).toEqual([
 			["cell", "say"],
 			["program", undefined],
-			["machine", "lay"],
+			["machine", "home-lay"],
 		]);
 	});
 
@@ -333,7 +333,11 @@ describe("the count where a run from another machine reads it", () => {
 	it("says each day, each day's most-asked cells and each act as a row", () => {
 		const shared = sharedOf(read(), "2026-12-15");
 		expect(shared).toMatchObject({ name: "waits-on-one", day: "2026-12-15" });
-		expect(shared.rows.filter((row) => row.day === "2026-12-15")).toEqual([
+		expect(
+			shared.rows.filter(
+				(row) => row.day === "2026-12-15" && row.kind !== "day-act",
+			),
+		).toEqual([
 			{
 				kind: "day",
 				day: "2026-12-15",
@@ -354,7 +358,9 @@ describe("the count where a run from another machine reads it", () => {
 		]);
 		const acts = shared.rows.filter((row) => row.kind === "act");
 		expect(acts.map((row) => row.act).sort()).toEqual(
-			"end home key lay merge other owner restart review say work".split(" "),
+			"end gate home home-lay key lay merge other owner restart review say work".split(
+				" ",
+			),
 		);
 		expect(acts.filter((row) => row.waits !== 0)).toEqual([
 			{
@@ -367,13 +373,47 @@ describe("the count where a run from another machine reads it", () => {
 			},
 			{
 				kind: "act",
-				act: "lay",
+				act: "home-lay",
 				safely: "program",
 				waits: 1,
 				hours: 1,
 				"longest-hours": 1,
 			},
 		]);
+	});
+
+	it("says each act of the offered day itself, and of no other day", () => {
+		const { rows } = sharedOf(read(), "2026-12-15");
+		const ofDay = rows.filter((row) => row.kind === "day-act");
+		expect(new Set(ofDay.map((row) => row.day))).toEqual(
+			new Set(["2026-12-15"]),
+		);
+		expect(ofDay).toHaveLength(13);
+		expect(ofDay.filter((row) => row.waits !== 0)).toEqual([
+			{
+				kind: "day-act",
+				day: "2026-12-15",
+				act: "say",
+				safely: "itself",
+				waits: 1,
+				hours: 2,
+				"longest-hours": 2,
+			},
+			{
+				kind: "day-act",
+				day: "2026-12-15",
+				act: "home-lay",
+				safely: "program",
+				waits: 1,
+				hours: 1,
+				"longest-hours": 1,
+			},
+		]);
+		expect(
+			sharedOf(read(), "2026-12-01").rows.filter(
+				(row) => row.kind === "day-act",
+			),
+		).toEqual([]);
 	});
 
 	it("leaves out of a day's row what the day gives no number for", () => {

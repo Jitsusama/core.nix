@@ -205,10 +205,13 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"longest-hours",
 		// What a row is.
 		"asked",
+		"day-act",
 		// A cell asked under an address of other than six characters.
 		"another cell",
 		// The acts a cell or machine is waited on for.
 		"key",
+		"gate",
+		"home-lay",
 		"lay",
 		"merge",
 		"restart",

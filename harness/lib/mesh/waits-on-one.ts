@@ -48,6 +48,13 @@
  * those that read as a cell's read of a change, 13 were reads of
  * something else), and the road to who holds a thing is the need that
  * may itself have named the cell.
+ *
+ * Two places have rows of their own, since most waits name them: on
+ * one cloud machine on 17 December, of 637 waits first said on a cell
+ * or machine, 176 named a gate desk or a merge loop and 142 an update
+ * of the person's own machine, which the acts sorted under a merge,
+ * another cell's work, anything else and a lay. Whoever keeps such a
+ * place reads its day from its row.
  */
 
 import { namesNoCell } from "./address.ts";
@@ -95,13 +102,21 @@ export interface Act {
 	 * can't tell whose change a merge is of.
 	 */
 	readonly road?: string;
+	/**
+	 * A place rather than an act: a desk is waited on for whatever it
+	 * does, so the road a session is told is that of the act its words
+	 * name beside the place.
+	 */
+	readonly place?: true;
 }
 
 /**
  * The acts, the first whose words a wait says being the wait's. The
- * order is from the narrowest words to the widest: an update that
- * carries a merge to a machine is a lay, a merge that waits on a cell's
- * yes is a merge, and a read at home is a read at home.
+ * order is from the narrowest words to the widest: a desk that gates
+ * or merges is a gate whatever it is waited on for, an update that
+ * carries a merge to a machine is a lay, and one of the person's own
+ * machine a lay at home, a merge that waits on a cell's yes is a
+ * merge, and a read at home is a read at home.
  */
 export const ACTS: readonly Act[] = [
 	{
@@ -111,6 +126,22 @@ export const ACTS: readonly Act[] = [
 			/\b(secrets?|tokens?|log-?ins?|sign-?ins?|credentials?|grants?|permissions?)\b|\baccess to\b/i,
 		safely: "program",
 		how: "a broker hands it out by the person's standing rule",
+	},
+	{
+		act: "gate",
+		what: "a gate desk's run or a merge loop's merge",
+		words: /\b(gate|merge) ?(desk|loop|line|keeper)(s|'s)?\b/i,
+		safely: "itself",
+		how: "the gate is a program any cell runs on its own head, and merges on its yes",
+		place: true,
+	},
+	{
+		act: "home-lay",
+		what: "an update of the person's own machine that carries a change",
+		words:
+			/^(?=.*\b(home|laptop|mac|macbook|desktop)('s)?\b).*(\b(lay|lays|laid|switch|switches|switched|update|updates|rollout|release|newer build|new harness)\b|\bimage \d+\b|\bgo(es)? live\b)/i,
+		safely: "program",
+		how: "the machine takes what is green by itself, with no cell asked",
 	},
 	{
 		act: "lay",
@@ -261,7 +292,8 @@ const HELD = /\bholds?\b|\bheld\b/i;
 /**
  * What a session is told as it says what it waits on: for the first
  * thing in `line` that reads as a wait on a cell or a machine for an
- * act with an open road, the road. Nothing where the line names none,
+ * act with an open road, the road, the act being the first its words
+ * say that is no place. Nothing where the line names none,
  * and nothing of a thing that names the person or a hold, whose wait
  * is theirs to end. The mesh's record is not read here, so a cell is
  * known only by the word for one, never by an address. The words can't
@@ -273,7 +305,7 @@ export function roadOf(line: string): string | undefined {
 		const on = onOf(item, new Set());
 		if (on !== "cell" && on !== "machine") continue;
 		if (PERSON.test(item) || HELD.test(item)) continue;
-		const act = ACTS.find((one) => one.words.test(item));
+		const act = ACTS.find((one) => !one.place && one.words.test(item));
 		if (act?.road === undefined) continue;
 		return `"${item}" reads as a wait on one cell or machine for ${act.what}. ${act.road}. If it is another cell's change, a hold or the person's leave that you wait on, the line stands as you said it.`;
 	}

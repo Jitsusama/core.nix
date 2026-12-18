@@ -52,7 +52,25 @@ describe("a machine's answer", () => {
 				{ act: "merge", safely: "itself", waits: 5, hours: 2.5 },
 				{ act: "lay", safely: "program", waits: 1, hours: 4 },
 			],
+			actsOfDay: [],
 		});
+	});
+
+	it("gives each act of the day itself, where the file says them", () => {
+		const { rows } = JSON.parse(file()) as { rows: unknown[] };
+		const gate = { act: "gate", safely: "itself", waits: 2, hours: 1.5 };
+		const read = dayIn(
+			file({
+				rows: [
+					...rows,
+					{ kind: "day-act", day: DAY, ...gate },
+					{ kind: "day-act", day: "2026-12-14", ...gate, waits: 9 },
+				],
+			}),
+			DAY,
+		);
+		expect(read).toMatchObject({ actsOfDay: [gate] });
+		expect(read).toMatchObject({ acts: [{ act: "merge" }, { act: "lay" }] });
 	});
 
 	it.each([
@@ -143,6 +161,34 @@ describe("the realm's day", () => {
 			"- 1: it gave no file of the day, or no answer (tern)\n",
 		);
 		expect(report).toContain("- 1: its answer is no file of a count (skiff)\n");
+	});
+
+	it("sums each act's waits on the day over the machines whose files say them", () => {
+		const day = (waits: number, hours: number) => ({
+			sessions: 1,
+			needless: waits,
+			needlessHours: hours,
+			onePlace: 0,
+			onePlaceHours: 0,
+			acts: [],
+			actsOfDay:
+				waits === 0 ? [] : [{ act: "gate", safely: "itself", waits, hours }],
+		});
+		const report = renderRealm(DAY, [
+			{ machine: "kestrel", day: day(2, 1.5) },
+			{ machine: "osprey", day: day(3, 0.25) },
+			{ machine: "tern", day: day(0, 0) },
+		]);
+		expect(report).toContain(
+			[
+				"By act on 2026-12-15, in the 2 of them whose files say it:",
+				"",
+				"| Act | Could the waiting cell safely do it | Waits | Hours |",
+				"| --- | --- | --- | --- |",
+				"| gate | itself | 5 | 1.75 |",
+			].join("\n"),
+		);
+		expect(report).not.toContain("over the seven days");
 	});
 
 	it("says a realm none of whose machines gave a day as a sum of nought", () => {

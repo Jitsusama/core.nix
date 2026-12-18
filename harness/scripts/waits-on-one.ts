@@ -334,8 +334,10 @@ const SIX = /^[A-Z0-9]{6}$/;
 
 /**
  * The count as rows a run from another machine may read, offered for
- * `day`: a row a day, each day's most-asked cells, and a row an act
- * over the span. They hold numbers, days, acts' names and cells'
+ * `day`: a row a day, each day's most-asked cells, a row an act
+ * over the span and a row an act of `day` itself, by which whoever
+ * keeps what an act waits on reads its own day. They hold numbers,
+ * days, acts' names and cells'
  * addresses, and never a word a session said: a wait's line is
  * written for the person. A cell asked under an address of other
  * than six characters is said as another cell.
@@ -374,6 +376,18 @@ export function sharedOf(counted: Counted, day: string): Shared {
 	for (const act of counted.acts) {
 		rows.push({
 			kind: "act",
+			act: act.act,
+			safely: act.safely,
+			waits: act.waits,
+			hours: act.hours,
+			"longest-hours": act.longestHours,
+		});
+	}
+	const offered = counted.days.find((one) => one.day === day);
+	for (const act of offered?.acts ?? []) {
+		rows.push({
+			kind: "day-act",
+			day,
 			act: act.act,
 			safely: act.safely,
 			waits: act.waits,
