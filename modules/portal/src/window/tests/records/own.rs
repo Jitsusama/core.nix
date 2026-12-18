@@ -71,6 +71,54 @@ fn a_cell_opened_by_the_record_s_program_is_its_own_record_and_the_line_says_so(
 }
 
 #[test]
+fn a_cell_that_is_its_own_record_is_said_looked_at_for_nothing_and_any_other_is_as_ever() {
+    let (opens, state) = showing("shows-own", "echo the gate; sleep 30", Came::Named);
+    let mut opened = window_on(opens, (60, 15));
+    opened.until("the gate");
+    opened.window.recorded.program = ["sh", "-c", RECORD, "sh"].map(str::to_owned).to_vec();
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let said = |name: &str| shown_under(&state, name);
+    let names = ["kitty-4242", "GATE01"];
+    // The gate's screen is in front of him, and is said so.
+    for name in names {
+        assert_eq!(said(name).as_deref(), Some("GATE01"), "the gate, {name}");
+    }
+    // The mirror is shown as its record, whose page writes nothing
+    // its session asks him: no look is said, so what it comes to
+    // ask rings as it does from a cell he can't see.
+    runs(&mut opened, "e MIRROR");
+    let record = opens_as_its_record(&opened, "MIRROR");
+    opened.window.hear(record).expect("it hears");
+    opened.until("all said in s2");
+    assert!(opened.window.is_its_record(), "the mirror, joined so");
+    for name in names {
+        assert_eq!(said(name), None, "its record said looked at, {name}");
+    }
+    // Nor with his line to it open, nor once he has said it.
+    opened.type_in("i");
+    let line = Mode::Command("Say ".to_owned());
+    assert_eq!(opened.window.modes.mode, line, "i at its record");
+    for name in names {
+        assert_eq!(said(name), None, "said looked at from his line, {name}");
+    }
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    for name in names {
+        assert_eq!(said(name), None, "said looked at after his line, {name}");
+    }
+    // A cell with a screen shown after it is said as ever.
+    runs(&mut opened, "b 1");
+    opened.hears_joined("GATE01", "echo the gate; sleep 30");
+    opened.until("the gate");
+    for name in names {
+        assert_eq!(
+            said(name).as_deref(),
+            Some("GATE01"),
+            "the gate again, {name}"
+        );
+    }
+}
+
+#[test]
 fn keys_that_begin_typing_at_a_cell_that_is_its_own_record_open_his_line_to_it() {
     let (mut opened, said) = on_its_record();
     let line = Mode::Command("Say ".to_owned());

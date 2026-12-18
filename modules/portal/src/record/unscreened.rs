@@ -165,12 +165,13 @@ mod tests {
         r#""presence":{"hosted":{"host":"h1","conversation":"c1"}}}]}"#
     );
 
-    fn heron() -> Cell {
+    /// The cell of that one session, asking nothing of him.
+    fn tern() -> Cell {
         Cell {
-            address: "HERON1".to_owned(),
-            name: "Sounding the Bar".to_owned(),
+            address: "TERN01".to_owned(),
+            name: "Marking the Channel".to_owned(),
             session: "s1".to_owned(),
-            standing: Standing::NeedsYou,
+            standing: Standing::Quiet,
             quest: String::new(),
         }
     }
@@ -194,18 +195,18 @@ mod tests {
             record
         };
         let (_kept, alone) = reach("unscreened-words", UNSCREENED);
-        let words = alone.words(&heron()).expect("it opens");
+        let words = alone.words(&tern()).expect("it opens");
         assert_eq!(words, record(&alone), "the join of one cell");
         let (_kept, several) = reach("unscreened-joins", UNSCREENED);
-        let answered = several.joins(&heron()).expect("the node answered");
+        let answered = several.joins(&tern()).expect("the node answered");
         assert_eq!(answered, Ok(record(&several)), "one of several");
         // One that says nothing of it is joined by the node's words.
         let node = ["ssh", "kestrel", "pi", "attach"].map(str::to_owned);
         let (_kept, alone) = reach("screened-words", SCREENED);
-        let words = alone.words(&heron()).expect("it joins");
+        let words = alone.words(&tern()).expect("it joins");
         assert_eq!(words, node, "the join of one cell with a screen");
         let (_kept, several) = reach("screened-joins", SCREENED);
-        let answered = several.joins(&heron()).expect("the node answered");
+        let answered = several.joins(&tern()).expect("the node answered");
         assert_eq!(answered, Ok(node.to_vec()), "one of several with a screen");
     }
 }

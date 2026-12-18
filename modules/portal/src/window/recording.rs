@@ -626,6 +626,30 @@ impl<Out: Write> Window<Out> {
         shown.is_some_and(|shown| shown.cell == self.join) && self.modes.mode != Mode::Cell
     }
 
+    /// Whether what he looks at is the screen of the cell shown: no
+    /// record is read over it, and it isn't its own record. A look
+    /// silences a bell only for what is in front of him (ruled 18
+    /// December 2026), and a record's page writes nothing its
+    /// session asks him. So a cell shown as its record is said
+    /// looked at for nothing, his line to it open or not, and what
+    /// its session comes to ask rings as from a cell he can't see.
+    fn looks_at_its_screen(&self) -> bool {
+        !self.reads_a_record() && !self.is_its_record()
+    }
+
+    /// Says which cell the window is on, looked at or not, and
+    /// that he looks at it where `looks` and its screen is what is
+    /// in front of him; else that he looks at none. Gives whether
+    /// what is said of his look changed by it.
+    pub(super) fn says_his_look(&mut self, looks: bool) -> bool {
+        self.shows.runs_on(&self.cell.address);
+        if looks && self.looks_at_its_screen() {
+            self.shows.keep(&self.cell.address)
+        } else {
+            self.shows.gone()
+        }
+    }
+
     /// What the line says of the record shown, while it says nothing
     /// else: that it is one, and what goes back.
     pub(super) fn record_says(&self) -> Option<&[String]> {
