@@ -102,8 +102,8 @@
 # of one answered and held, was owed the rows' two tests and not this
 # one, and its stand-in, which wrote no presence after its receipt,
 # failed on main for an hour and fifty-eight minutes, until #15622. Of
-# the 57 merges that moved the daemon's source in the day before, 37
-# moved these files: the rest are left to the net, since no case of the
+# the 52 merges that moved the daemon's source in the day to that mend,
+# 32 moved these files: the rest are left to the net, since no case of the
 # meetings test reads a row they make.
 boot: modules/plymouth/* modules/console/* modules/kmscon/* modules/systemd/* tests/vm/boot/plymouth* tests/vm/boot/shutdown* => vm-boot-* vm-reboot-cannot-hang
 a machine's initrd: check:example-*-initrd => vm-boot-* vm-hibernation-*
