@@ -30,6 +30,9 @@ What `../facts.rs` keeps apart from itself for its length:
 - `hardware.rs`: what a machine is made of: its processor, its
   graphics and neural processors, and what it runs on, with how
   that last is read alone.
+- `how_busy.rs`: how busy a machine's processors are as it is
+  measured: the count its use is made from, kept between measures,
+  and which machine measured says it at all.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
 - `kept_for.rs`: a reading kept for a span from when it ended, by

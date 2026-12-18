@@ -8,7 +8,6 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::busy;
 use crate::declared::{self, Declared};
 use crate::disk::{self, Band};
 use crate::own_health::{self, Health};
@@ -23,6 +22,7 @@ mod built_from;
 mod declares;
 mod emptied_by;
 mod hardware;
+mod how_busy;
 mod keeps_unattended;
 mod kept_as_said;
 #[cfg(any(target_os = "linux", test))]
@@ -49,6 +49,7 @@ pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
 pub use hardware::{Accelerator, Cpu, Power, power};
+use how_busy::{busy_now, busy_of};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
@@ -900,29 +901,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// The count processor use is measured from, kept between measures.
-static SAMPLER: std::sync::Mutex<Option<busy::Sampler>> = std::sync::Mutex::new(None);
-
-/// How busy this machine's processors were over the last stretch, where
-/// its system counts it.
-fn busy_now() -> Option<f64> {
-    let ticks = here::ticks()?;
-    // A measure that panicked holding the count left it whole, since a
-    // take writes it at once, so its count is still good to read on.
-    let mut sampler = SAMPLER
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    sampler
-        .get_or_insert_with(busy::Sampler::default)
-        .take(std::time::Instant::now(), ticks)
-}
-
-/// How busy the machine measured from `sources` is, as `count` says, where
-/// they say it is counted.
-fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
-    if sources.busy { count() } else { None }
 }
 
 /// The kinds of accelerator. The module's check of what work needs
