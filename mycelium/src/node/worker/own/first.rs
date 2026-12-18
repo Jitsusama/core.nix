@@ -118,11 +118,17 @@ enum Left {
 /// after `named`, when a hold was named its start, that a start of
 /// its program failed ([`crate::hold::outcome::unstarted`]). A
 /// start named for the hold that succeeds takes that file away.
+///
+/// It says the node's own words and the system's number, where the
+/// holder kept one, and never the error the holder kept: that names
+/// a folder where the folder is what failed, a word of the session
+/// that asked for it, and this goes out to every other hold.
 fn didnt_start(dir: &Path, id: &str, named: &str) -> Option<String> {
     let tried = crate::hold::outcome::unstarted::read(dir, id)?;
     let at = |said: &str| said.parse::<jiff::Timestamp>().ok();
     let since = (at(&tried.at).zip(at(named))).is_some_and(|(failed, named)| failed >= named);
-    since.then(|| format!("its program didn't start: {}", tried.error))
+    let number = tried.errno.map(|number| format!(" (os error {number})"));
+    since.then(|| format!("its program didn't start{}", number.unwrap_or_default()))
 }
 
 /// The most bytes a refusal for the lay says.
