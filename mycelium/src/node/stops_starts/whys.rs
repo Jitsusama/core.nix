@@ -19,7 +19,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::armed::May;
-use super::passes::Passed;
+use super::passes::{Passed, Passes};
 use super::unstarted::Start;
 use super::{Line, Looking, acts, is_none, keep, keep_as};
 use crate::balance::{self, Act, Emptiest, Reading};
@@ -159,6 +159,12 @@ impl Weighing {
             refusing: listed(|pack| &pack.refusing),
             emptiest: pack.and_then(|pack| pack.emptiest.clone()),
         }
+    }
+
+    /// The same, of a look that read `past` these machines: a
+    /// stand-in that keeps none of them, laid with the cases.
+    pub(super) fn past(self, _past: &Passes) -> Self {
+        self
     }
 
     /// The machine that would go first, where it is `machine`.
