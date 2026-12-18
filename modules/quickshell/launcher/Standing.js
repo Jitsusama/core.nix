@@ -112,6 +112,20 @@ function keysFitted(keys, wide, room, yielding = []) {
     return kept;
 }
 
+// An operator's key as it is pressed on one row, doubled, as the foot
+// says it at rest ("dd close", "yy copy"): the key named is the key that
+// does it, where the letter alone only begins it. And `pairs`, a foot's
+// keys with what each does, with every operator of `operators` so
+// doubled said once, as visual takes its rows on one press.
+function pressed(key) {
+    return key + key;
+}
+
+function pressedOnce(pairs, operators) {
+    const doubled = Object.keys(operators).map(pressed);
+    return pairs.map(pair => doubled.includes(pair[0]) ? [pair[0][0]].concat(pair.slice(1)) : pair);
+}
+
 // Where a key says its ending lasts: fifth, past the key, its word and
 // their two colours, which are all KeyHints.qml draws of one. Third,
 // where a key's colour stands, the mark was taken for one, and For You's

@@ -4085,8 +4085,9 @@ Scope {
         return Commands.written(asked ? Object.assign({}, line, { banged: true }) : line, "");
     }
 
-    // What an ending row's side names for the key that carries it: d with
-    // its verb where the row is d's own ending act (Operators.endingOf), else
+    // What an ending row's side names for the key that carries it: dd, as
+    // it's pressed on one row, with its verb where the row is d's own
+    // ending act (Operators.endingOf), else
     // the line Return writes, ":disconnect" (VKCF3Z, 2026-11-05). A row
     // whose side says how it stands rather than what it does, as Sleep's
     // does, says `carries: false`, and the foot alone names its line
@@ -4097,7 +4098,7 @@ Scope {
         if (Operators.endingOf(choice, []) === choice) {
             const key = Object.keys(Operators.operators)
                 .find(one => Operators.operators[one] === "ending") ?? "";
-            return `${key} ${verbOf(choice)}`;
+            return `${Standing.pressed(key)} ${verbOf(choice)}`;
         }
         return `:${endsLine(choice)}`;
     }
@@ -4307,7 +4308,8 @@ Scope {
         const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
         return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
             [":", hints.commands ?? ""]]
-            .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
+            .concat(Standing.pressedOnce(operatorKeys(choice), Operators.operators),
+                [[hintKey("keys", "visual"), hints.keys ?? ""]]);
     }
 
     // A row's keys, as the foot says them outside a drawer and visual.
@@ -4499,8 +4501,10 @@ Scope {
     readonly property var hintKeys: ({})
 
     // d and y where the row has an ending or a copy that its Return isn't,
-    // d by the ending's own verb, as docs/design.md's foot says "d
-    // disconnect", each by the operator's key (Operators.operators). Only
+    // d by the ending's own verb, as docs/design.md's foot says "dd
+    // disconnect", each by the operator's key (Operators.operators) as it's
+    // pressed on one row, doubled, where visual's foot says each once
+    // (visualKeys). Only
     // the one row's actions are read, as pendingSaid reads them, and only
     // once it's selected (selectedActions), never in the foot's binding.
     function operatorKeys(choice) {
@@ -4512,8 +4516,8 @@ Scope {
         const ending = Operators.endingOf(choice, actions);
         const copy = Operators.copyOf(choice, actions,
             one => verbOf(one) === "copy" && !!one.run);
-        const keyOf = act => Object.keys(Operators.operators)
-            .find(key => Operators.operators[key] === act) ?? "";
+        const keyOf = act => Standing.pressed(Object.keys(Operators.operators)
+            .find(key => Operators.operators[key] === act) ?? "");
         const keys = [];
         // d says what it ends by, as the pending operator's room does
         // (pendingSaid): a window's close, a notice's read or forget, never

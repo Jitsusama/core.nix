@@ -3551,8 +3551,9 @@ the same width, so nothing beside it moves. Pending, a prompt's normal and
 the key list are NOR. It then gives its surface's own facts, the glance
 where the launcher has it, the mode word's room, then the cursor row's keys
 in this mode by letter and lowercase verb, each key in text and its word
-muted, joined by a muted dot a mark each side, "d disconnect · Space ?
-keys · ↵ go to": Return
+muted, joined by a muted dot a mark each side, "dd disconnect · Space ?
+keys · ↵ go to", an operator's key written as it is pressed on one row,
+doubled, and once in visual, which takes its rows on one press: Return
 at the right end, as Joel chose, and Space ? just before it, so the way to
 the keys is always on screen. Short of room, once the facts read their
 least, the keys drawn furthest from Return give way first, never Return
