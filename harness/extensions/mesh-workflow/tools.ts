@@ -7,7 +7,7 @@
  * Each registers here, with its parameters and how it renders. What
  * each does lives in tools/, a file for each: send.ts and reach.ts
  * for sending, read.ts, groups.ts for joining, leaving and listing,
- * stop.ts, end.ts, sprout.ts and sense.ts, beside what they all act through (local.ts) and
+ * stop.ts, end.ts, sprout.ts, sense.ts and sense-sources.ts, beside what they all act through (local.ts) and
  * how they say times and wants (said.ts).
  */
 
@@ -48,6 +48,7 @@ import {
 import { SENT_INTENTS } from "../../lib/mesh/message.ts";
 import { SENSE_WAIT_WORK } from "../../lib/mesh/sense.ts";
 import { findSenseWatcher } from "../../lib/mesh/sense-watch.ts";
+import { askSenseable } from "../../lib/mesh/senseable.ts";
 import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
@@ -111,14 +112,9 @@ import {
 	unsentIsAnError,
 } from "./tools/send.ts";
 import { SEND_SNIPPET } from "./tools/send-words.ts";
-import {
-	carriedCell,
-	type SenseParams,
-	type SenseState,
-	sense,
-	takeUpWait,
-} from "./tools/sense.ts";
+import { carriedCell, type SenseState, takeUpWait } from "./tools/sense.ts";
 import { keepStood, senseSlot } from "./tools/sense-carried.ts";
+import { type SenseAsked, senseAsked } from "./tools/sense-sources.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { SETTLE_TOOL, settle } from "./tools/settle.ts";
 import {
@@ -688,14 +684,14 @@ export function registerTools(
 		label: "Mesh",
 		...SENSE_SAYS,
 		parameters: Type.Object({
-			action: StringEnum(["want", "drop", "read", "wait"] as const, {
+			action: StringEnum(["want", "drop", "read", "wait", "sources"] as const, {
 				description:
-					"want: say a sense. drop: lower one. read: show each sense and what was sensed. wait: be told when one changes.",
+					"want: say a sense. drop: lower one. read: show each sense and what was sensed. wait: be told when one changes. sources: what this machine's node says may be sensed here, each source with the units of it open to this cell; call it before a want of a source or unit these words don't name.",
 			}),
 			said: Type.Optional(
 				Type.String({
 					description:
-						"For want: the unit and its terms, on one line. For drop: the same, in place of id.",
+						"For want: the unit and its terms, on one line. For drop: the same, in place of id. For sources: a source's name, or words to find one by, to read its units and each field in full; left out, every source in brief.",
 				}),
 			),
 			id: Type.Optional(
@@ -709,12 +705,12 @@ export function registerTools(
 				}),
 			),
 		}),
-		execute: using((at, params: SenseParams, ctx, signal) => {
+		execute: using((at, params: SenseAsked, ctx, signal) => {
 			// Named now, as a string: a wait outlives this call, and a reload
 			// replaces the peer it was made through.
 			const cell = at.peer.signature;
 			const session = ctx ? sessionKeyOf(ctx) : ambientSession();
-			return sense(
+			return senseAsked(
 				at,
 				params,
 				{
@@ -727,6 +723,7 @@ export function registerTools(
 						findJobHost(pi.events)?.start({ kind: "sense", label, carry }),
 					watched: (id) => findSenseWatcher(pi.events)?.reads(id) ?? false,
 				},
+				(of, stop) => askSenseable(of, session, stop),
 				signal,
 			);
 		}),
