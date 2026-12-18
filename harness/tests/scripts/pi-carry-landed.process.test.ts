@@ -114,6 +114,16 @@ describe("pi-carry settle --landed", () => {
 			["settle", QUEST, "--session", SESSION, "--tree", "/t"],
 		],
 		["another verb is given it", HANDED, ["takes"]],
+		[
+			"a pass ahead's mark is said beside it",
+			HANDED,
+			["settle", QUEST, "--session", SESSION, "--whole"],
+		],
+		[
+			"a pass's number follows it",
+			HANDED,
+			["settle", QUEST, "--session", SESSION, "3"],
+		],
 	])(
 		"is refused as asked wrongly where %s",
 		{ timeout: 60_000 },

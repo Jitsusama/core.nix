@@ -120,7 +120,6 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
 import { laneAtSettle } from "../extensions/quest-workflow/sessions/lane-ends.ts";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
@@ -164,6 +163,7 @@ import {
 	ASKED_WRONGLY,
 	asksForHelp,
 	CARRY_HELP,
+	carryWords,
 } from "../lib/internal/carry/help.ts";
 import * as lands from "../lib/internal/carry/lands-here.ts";
 import {
@@ -241,29 +241,8 @@ if (asksForHelp(process.argv.slice(2))) {
 }
 
 const asked = (() => {
-	const args = process.argv.slice(2);
-	const options = {
-		to: { type: "string" },
-		from: { type: "string" },
-		session: { type: "string" },
-		tree: { type: "string" },
-		by: { type: "string" },
-		why: { type: "string" },
-		whole: { type: "boolean" },
-		dropped: { type: "boolean" },
-		say: { type: "string", multiple: true },
-	} as const;
 	try {
-		// A settle says `--landed` bare and a pass ahead says it with a
-		// number, so the form is read first: it says which this one is.
-		const loose = { args, allowPositionals: true, strict: false, options };
-		const bare = parseArgs(loose).positionals[0] === "settle";
-		const landed = { type: bare ? "boolean" : "string" } as const;
-		return parseArgs({
-			args,
-			allowPositionals: true,
-			options: { ...options, landed },
-		});
+		return carryWords(process.argv.slice(2));
 	} catch (error) {
 		return refuse(messageOf(error));
 	}
@@ -286,9 +265,9 @@ if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 }
 const { positionals } = asked;
 const last = saysAsked(saying, positionals[0]) ?? refuse(SAY_HOW);
-// First, so no other verb runs with a flag it never read.
-await landedAsked(positionals, told, landed === true, process.pid);
 await aheadAsked(positionals, values, { whole: wholePass, dropped });
+// After it, which refuses a settle that says a pass ahead's mark.
+await landedAsked(positionals, told, landed === true, process.pid);
 await askedToRead(positionals, values);
 if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
