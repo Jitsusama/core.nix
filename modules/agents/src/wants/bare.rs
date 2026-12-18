@@ -89,10 +89,13 @@ mod tests {
                 "relayedFrom": "kestrel", "wants": wants}})
     }
 
-    /// The want records served of `sessions`.
-    fn served(sessions: &[Value]) -> Vec<Value> {
-        let sessions: Vec<Session> = sessions.iter().map(Session).collect();
-        records(&sessions, &JoelCan::default(), (&PutOff::default(), 0))
+    /// The want records served of the one session `session`.
+    fn served(session: &Value) -> Vec<Value> {
+        records(
+            &[Session(session)],
+            &JoelCan::default(),
+            (&PutOff::default(), 0),
+        )
     }
 
     /// A question of two choices at its fourth raising.
@@ -179,7 +182,7 @@ mod tests {
             "ask": {"choices": [], "raised": 9}});
         let session = json!({"standing": "running", "presence": {"addresses": ["SKIFF"],
             "title": "Sounding the Bar", "wants": question(), "wanting": [beside]}});
-        let made = served(&[session]);
+        let made = served(&session);
         assert_eq!(
             (made[0].get("bareRaised"), &made[0]["also"][0]["bareRaised"]),
             (None, &json!(9)),
@@ -197,7 +200,7 @@ mod tests {
     fn a_yes_asked_on_another_machine_says_which_raising_it_is() {
         let yes = json!({"kind": "approval", "said": "Run it", "since": SINCE,
             "ask": {"choices": [{"value": "yes"}, {"value": "no"}], "raised": 5}});
-        let made = served(&[stub(&yes, &json!(true))]);
+        let made = served(&stub(&yes, &json!(true)));
         assert_eq!(
             (
                 &made[0]["answers"],
@@ -221,7 +224,7 @@ mod tests {
     #[test]
     fn an_ask_whose_pick_does_not_cross_says_which_raising_it_is() {
         for crosses in [json!(false), Value::Null] {
-            let made = served(&[stub(&question(), &crosses)]);
+            let made = served(&stub(&question(), &crosses));
             assert_eq!(
                 (&made[0]["answers"], &made[0]["bareRaised"]),
                 (&Value::Null, &json!(4)),
@@ -231,14 +234,14 @@ mod tests {
         }
         let mut bids = question();
         bids["ask"]["choices"][0]["bid"] = json!({"change": "core#1", "mode": "post"});
-        let made = served(&[stub(&bids, &json!(true))]);
+        let made = served(&stub(&bids, &json!(true)));
         assert_eq!(
             (&made[0]["answers"], &made[0]["bareRaised"]),
             (&Value::Null, &json!(4)),
             "an ask whose choice bids offers an answer here, or doesn't say which \
              raising it is"
         );
-        let made = served(&[stub(&question(), &json!(true))]);
+        let made = served(&stub(&question(), &json!(true)));
         assert_eq!(
             (&made[0]["answers"]["raised"], made[0].get("bareRaised")),
             (&json!(4), None),
@@ -247,7 +250,7 @@ mod tests {
         );
         let words = json!({"kind": "question", "said": "which trip?", "since": SINCE,
             "ask": {"choices": [], "allowOther": true, "raised": 4}});
-        let made = served(&[stub(&words, &json!(true))]);
+        let made = served(&stub(&words, &json!(true)));
         assert_eq!(
             (&made[0]["answers"], made[0].get("bareRaised")),
             (&Value::Null, None),
