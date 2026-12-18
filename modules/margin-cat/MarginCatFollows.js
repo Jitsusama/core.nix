@@ -60,11 +60,9 @@ const JUMPS = {
 const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 11, low: 120 };
 // How much further off her than the bag's place it keeps as it runs
 // after her, by what it's told of her way, so it's never seen bearing
-// down on her; and the frames it stands watching her go between the wags
-// of a long wait; and to how many pixels it's found where its gallop to
+// down on her; and to how many pixels it's found where its gallop to
 // close on her comes down to its trot.
 const CLEAR = 16;
-const LOOKS = 24;
 const CLOSES = 16;
 
 // Letters slide while the puppy does what the script already has it doing
@@ -237,6 +235,25 @@ function fastest(run, tick) {
         Math.abs(step.x - run[nth].x) / (step.ms / tick)));
 }
 
+// At its gallop a gap between tops is under a stride, and it takes it in that one
+// (E6N55C, 2026-12-18), where it stood seven frames in its landing at each, stopped
+// dead from its race: the frames of its way from `from` to where its `rest` begins,
+// `how.frames` or as many as hold each drawing whole, its flying drawing over the
+// gap, then down on its forelegs, and gathered too where its push is next.
+function strides(to, from, rest, how) {
+    const tail = rest[0].pose === how.gallops[0] ? [2, 3] : [2];
+    const frames = Math.max(how.frames, Trots.TURNS * (tail.length + 1));
+    const flown = frames - Trots.TURNS * tail.length;
+    return Array.from({ length: frames }, (_, frame) => {
+        const left = Math.ceil((frames - frame) / Trots.TURNS);
+        const share = (frame + 0.5) / flown;
+        return Rounds.held(to, 1, { facing: rest[0].facing,
+            pose: how.gallops[left > tail.length ? 1 : tail[tail.length - left]],
+            x: from - Math.round(((from - rest[0].x) * (frame + 1)) / (frames + 1)),
+            y: Math.max(0, Math.round(4 * LEAPS.least * share * (1 - share))) });
+    });
+}
+
 // Its way's `steps` (Trots.way) with a jump over each of the `gaps` on
 // it, as hers is: off the ground as its drawing comes over the further
 // top's end, down as it's whole on the nearer, an arc as a thing thrown
@@ -277,6 +294,19 @@ function jumps(to, steps, gaps, bears) {
             ? Math.max(fastest(run, tick), Trots.FLIES * (to.glass ?? 1))
             : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
         const ground = from - land;
+        // One drawing of its gallop's before and after, the one it was in.
+        const up = Trots.launched(run.slice(0, off), calmed, tick);
+        const rest = Trots.strode(Trots.alit(run.slice(on), long ? land : null,
+            { tick, glass: to.glass ?? 1 }), paced);
+        for (let nth = 0; nth < rest.length && rest[nth].pose !== calmed(rest[nth].pose);
+            nth += 1) {
+            rest[nth] = Object.assign({}, rest[nth], { pose: gathers });
+        }
+        if (!long && pace > Trots.BOLTS * (to.glass ?? 1) - 0.5) {
+            run = up.concat(strides(to, from, rest,
+                { gallops: paced.gallops, frames: Math.ceil(ground / pace) - 1 }), rest);
+            continue;
+        }
         const most = Math.round(2 * Math.sqrt((2 * LEAPS.rises) / LEAPS.gravity) * 60);
         const frames = Math.max(LEAPS.frames,
             Math.min(long ? ground : most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
@@ -299,33 +329,9 @@ function jumps(to, steps, gaps, bears) {
         });
         const down = Rounds.held(to, Rests.spread(to, Rounds.AIRS.lands, 1),
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
-        // One drawing of its gallop's before and after, the one it was in.
-        const up = Trots.launched(run.slice(0, off), calmed, tick);
-        const rest = Trots.strode(Trots.alit(run.slice(on), long ? land : null,
-            { tick, glass: to.glass ?? 1 }), paced);
-        for (let nth = 0; nth < rest.length && rest[nth].pose !== calmed(rest[nth].pose);
-            nth += 1) {
-            rest[nth] = Object.assign({}, rest[nth], { pose: gathers });
-        }
         run = up.concat(air, long ? [] : [down], rest);
     }
     return run;
-}
-
-// It stands with its bag on and watches her go, `frames` long, its
-// tail wagging now and then so it's never a dead hold (Rests.halts).
-function watches(to, frames) {
-    let left = frames;
-    while (left > 0) {
-        const wag = 2 * Mail.HELD.halts;
-        const still = left >= LOOKS + wag ? LOOKS : left;
-        Mail.show(to, still, "follows", {});
-        left -= still;
-        if (left >= wag) {
-            Rests.halts(to, "follows", {});
-            left -= wag;
-        }
-    }
 }
 
 // How many frames more a `way` begun `wait` frames from now must wait
@@ -410,7 +416,7 @@ function runs(to, chase) {
     // flow of what it does"); with her to watch first, about where it stands.
     const swung = sets(Mail.TURNED.away);
     const { wait, way } = Math.round(swung.wait) > 0 ? sets(Mail.TURNED.spot) : swung;
-    watches(to, Math.round(wait));
+    Rests.watches(to, Math.round(wait));
     for (const step of to.steps.slice(begun)) {
         step.stands.puppy.past = 1;
     }

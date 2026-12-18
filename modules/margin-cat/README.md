@@ -363,7 +363,13 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its gallop, then its landing. Its
+its trot, flatter and sooner from its canter, then its landing. At its
+gallop and its race a gap between tops is under a stride, and it takes
+it in that one (`Follows.strides`; E6N55C, 2026-12-18): off its push,
+its flying drawing over the gap four pixels up, down on its forelegs
+three frames, gathered and on, no frame slower than it came. It stood
+seven frames in its landing at each, stopped dead from its race, and a
+long run across his thirds was three runs. Its
 pack hangs across its trunk, so nothing stands over its head and the
 three have eleven rows clear over each with a letter in its jaws: on
 his laptop a top window's top is one of its squares under the screen's,
@@ -474,8 +480,8 @@ ledge is drawn there and it runs to her along that top
 (`Hops.back`); for another window its way is found again from where
 it sits; with no way it goes by the air (`Leaps.quits`).
 
-Between the rows of its own column, and up from a lower row to
-another column's top, it goes round by the screen's edge
+Between the rows of its own column, and between a top and another
+column's at another level, up or down, it goes round by the screen's edge
 (`Comes.rounds`, `Leaps.goes`): she climbs the side because she has
 claws, and a dog goes round. It sprang a window's height straight up
 beside the side, one drawing all the way, a thing hoisted on a wire,
@@ -510,9 +516,11 @@ has no way to an edge from its lower row, and there it hops yet:
   top only at the fall's foot, in two frames, and out from under it as
   it springs in two, no higher there than its drawing has rows clear
   (`Leaps.UNDER`): over six its head was behind that window's corner.
-- To the next column it goes forward all the way: off the inner end of
-  its top, down or up beside the next column's side in the gap, onto
-  that top's end; level tops between it jumps as in its run.
+- To the next column where no edge serves both tops it goes forward all
+  the way (down, it fell a window's height in the gap where an edge
+  would serve, until 2026-12-18): off the inner end of its top, down or
+  up beside the next column's side in the gap, onto that top's end; level tops between
+  it jumps as in its run.
 - To or from a window that floats it goes in one arc, of at most 1.3
   seconds and 480 pixels across, from as near where it stands as leaves
   it a leap of 64, down as near the bag's place as that leap is easy.
