@@ -290,9 +290,13 @@ fn offered(
     let status = offload
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
-    Ok(went(status.code(), itself, || {
-        takes().is_some_and(|takes| takes.lines().any(|line| line == HOLDS_SESSIONS))
-    }))
+    Ok(went(status.code(), itself, holds_sessions_now))
+}
+
+/// Whether nix-offload says this machine holds sessions now, asked
+/// afresh, or not where it can't be asked.
+fn holds_sessions_now() -> bool {
+    takes().is_some_and(|takes| takes.lines().any(|line| line == HOLDS_SESSIONS))
 }
 
 /// Where a run went that nix-offload ended with `code`, on a machine
