@@ -15,9 +15,12 @@
 //! The line of a carry is the one its timings keep of its session
 //! going to that machine, asked no later than the carry was ordered
 //! and ended no sooner: a carry is asked before its order is kept
-//! and ends after, and a session is carried from here again only
-//! once it came back. So a carry on its way says nothing, and never
-//! what an earlier carry of its session took.
+//! and ends after. So a carry on its way says nothing, except in
+//! one case. The line of a carry that failed is kept only once its
+//! session is brought back here, so a carry of that session to the
+//! same machine, ordered before then, is ordered within that line's
+//! time: it says what the failed carry took and where it failed,
+//! until its own line is kept and, asked later, takes its place.
 //!
 //! What it tells is bounded as what it reads is ([`Timed::said`]),
 //! and in bytes ([`MOST`]): a telling is written whole where it is

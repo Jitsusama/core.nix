@@ -1451,8 +1451,11 @@ three the line's own and the rest as the line's `sessions` say them
 of that session, each left out where the line says none. The line of
 a carry is the one its timings keep of that session going to that
 machine, asked no later than the carry was ordered and ended no
-sooner: so a carry on its way says no `timed`, and none says what an
-earlier carry of its session took. A step is told by the rule a
+sooner: so a carry on its way says no `timed`, except in one case.
+The line of a carry that failed is kept only once its session is
+brought back, so a carry of that session to the same machine,
+ordered before then, says what the failed one took and where it
+failed, until its own line is kept. A step is told by the rule a
 line's are kept by, and `timed` comes to at most 768 bytes as JSON:
 past that `handover` is left out, then `told`, then every step of the
 carry's own but its last. The node tells of its carries again as
