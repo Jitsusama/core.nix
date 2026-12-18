@@ -2,7 +2,8 @@
 # Stands in for the node's command in gather-test.py: it answers `machines`
 # and `sessions` with the files the test wrote under $STAND_IN, and runs
 # what `run --need machine=<name> --folder <folder> --` is given as that
-# machine's login, in the folder the test made for it, $STAND_IN/far/<name>,
+# machine's login, in the home the test made for it, the folder `login`
+# of $STAND_IN/far/<name>, where any other folder is another account's home,
 # or ends 75 where the test made none, as the node does for a machine out
 # of reach. A run that names no folder, or names `/`, is refused as a
 # machine another made refuses its maker's: its node begins such a run in
@@ -63,7 +64,7 @@ case "$1" in
     cat "$STAND_IN/$1.json"
     ;;
   stands)
-    there="$STAND_IN/far/$3"
+    there="$STAND_IN/far/$3/login"
     if [ -d "$there" ]; then
       echo "$*" >> "$there/stands.asked"
     fi
@@ -113,11 +114,12 @@ case "$1" in
     fi
     echo "$machine $asked" >> "$STAND_IN/ran"
     printf '%s' "$3" > "$STAND_IN/sent"
-    if [ ! -d "$STAND_IN/far/$machine" ]; then
+    there="$STAND_IN/far/$machine/login"
+    if [ ! -d "$there" ]; then
       echo "mycelium: no machine $machine is in reach" >&2
       exit 75
     fi
-    if [ -e "$STAND_IN/far/$machine/minds" ]; then
+    if [ -e "$there/minds" ]; then
       flags=
       while read -r key; do
         case "$tolerated" in
@@ -132,8 +134,8 @@ case "$1" in
             flags="$flags --tolerate $key"
             ;;
         esac
-      done < "$STAND_IN/far/$machine/minds"
-      if [ -n "$flags" ] && [ -e "$STAND_IN/far/$machine/minds.there" ]; then
+      done < "$there/minds"
+      if [ -n "$flags" ] && [ -e "$there/minds.there" ]; then
         minds="takes only work that tolerates stepping, since kept for trials of a node's"
         placed="build, so no session or carry is placed on it; a trial's run asks with"
         lifts="--tolerate stepping, and whoever keeps this machine lifts it"
@@ -153,26 +155,26 @@ case "$1" in
         exit 1
       fi
     fi
-    if [ -e "$STAND_IN/far/$machine/complaint" ]; then
-      cat "$STAND_IN/far/$machine/complaint" >&2
+    if [ -e "$there/complaint" ]; then
+      cat "$there/complaint" >&2
       exit 75
     fi
-    if [ -e "$STAND_IN/far/$machine/$asked.once" ]; then
+    if [ -e "$there/$asked.once" ]; then
       # Taken away before it is said, since whoever hears enough stops this.
-      once=$(cat "$STAND_IN/far/$machine/$asked.once")
-      rm "$STAND_IN/far/$machine/$asked.once"
+      once=$(cat "$there/$asked.once")
+      rm "$there/$asked.once"
       printf '%s\n' "$once"
       exit 0
     fi
-    if [ -e "$STAND_IN/far/$machine/$asked.says" ]; then
-      cat "$STAND_IN/far/$machine/$asked.says"
-      if [ -e "$STAND_IN/far/$machine/$asked.dies" ]; then
-        cat "$STAND_IN/far/$machine/$asked.dies" >&2
+    if [ -e "$there/$asked.says" ]; then
+      cat "$there/$asked.says"
+      if [ -e "$there/$asked.dies" ]; then
+        cat "$there/$asked.dies" >&2
         exit 75
       fi
       exit 0
     fi
-    HOME="$STAND_IN/far/$machine" XDG_STATE_HOME='' exec "$@"
+    HOME="$there" XDG_STATE_HOME='' exec "$@"
     ;;
   *)
     exit 64
