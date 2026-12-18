@@ -46,10 +46,24 @@
 //!
 //! Every word the file holds is written again each time it is
 //! written, so the file costs what it holds and not what moved. It
-//! is held to [`HOLDS`]: past that, once it is written, the records
-//! of what is held back that it says most of are written whole, most
-//! first and each alone, until what it will say next is within it
-//! ([`Folders::hold_to_bound`]).
+//! is held to no length of its own. Each record is held to what may
+//! be said of it: a mark and a tally to what each says whole, a
+//! machine's record to the keys that moved, and a record of what is
+//! held back, and what is older beside it, to 16 KiB each, past
+//! which it is written whole and nothing is said of it
+//! ([`super::held_pair`]). So the file is as long as the machines
+//! this store holds the claims of make it, and a claim let go takes
+//! that machine's records out of it. What a node killed left said
+//! of a machine stays said, in no more than it was, until that
+//! machine's claim is taken.
+//!
+//! A length of the file's own, past which the records it said most
+//! of were written whole, held nothing. With fifty machines linked
+//! their marks, tallies and machine records came to four fifths of
+//! such a length and a record written whole said as much again a
+//! minute later, so each write of the file was followed by some six
+//! records written whole: four fifths of the records of what is
+//! held back that the node wrote.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -84,22 +98,6 @@ const UNWRITTEN_FOR: Duration = Duration::from_secs(60);
 /// machines' five records come to, each said within its bound.
 const TOGETHER_AT_MOST: u64 = 64 * 1024 * 1024;
 
-/// The most bytes the file says before the records it says most of
-/// are written whole. On one node with 35 machines linked their
-/// marks, tallies and measures came to 150 kB of it, which no whole
-/// takes out, and a record of what is older than the hour to 46 kB
-/// whole: held to half this, the file left so little room for what
-/// is held back that fifteen such pairs were written whole a
-/// minute, 0.9 MB where the file itself cost 0.2.
-const HOLDS: usize = 384 * 1024;
-
-/// The least a record's word comes to before the record is written
-/// whole to take it out of the file. A file made anew cost the drive
-/// some 8 KiB past its bytes, measured in a machine made for it: so
-/// this much said costs in a few writes of the file what its whole
-/// costs once.
-const WORTH: usize = 2 * 1024;
-
 /// What the name of a link's mark ends with, and its tally's.
 const SMALL: [&str; 2] = [".linked", ".sent"];
 
@@ -116,34 +114,6 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn unwritten_for_here(wait: Duration) {
     UNWRITTEN_FOR_HERE.set(Some(wait));
-}
-
-#[cfg(test)]
-thread_local! {
-    /// The bound a test has its own thread hold the file to
-    /// ([`holds_here`]).
-    static HOLDS_HERE: std::cell::Cell<Option<usize>> =
-        const { std::cell::Cell::new(None) };
-}
-
-/// Has the thread that calls it hold the file to `most` bytes, so a
-/// test of that bound needs no file as large as a node's.
-#[cfg(test)]
-pub(crate) fn holds_here(most: usize) {
-    HOLDS_HERE.set(Some(most));
-}
-
-/// The most bytes this thread has the file hold: [`HOLDS`].
-#[cfg(not(test))]
-const fn holds() -> usize {
-    HOLDS
-}
-
-/// The most bytes this thread has the file hold: [`HOLDS`], but what
-/// a test asked of its own thread.
-#[cfg(test)]
-fn holds() -> usize {
-    HOLDS_HERE.get().unwrap_or(HOLDS)
 }
 
 /// How long this thread leaves a word unwritten: [`UNWRITTEN_FOR`].
@@ -374,23 +344,6 @@ impl Together {
         let ends = held.said.iter().filter(|(file, _)| file.ends_with(ending));
         ends.map(|(file, (number, _))| (file.clone(), *number))
             .collect()
-    }
-
-    /// How many bytes the file comes to as this store would write it
-    /// now, and how many of them each record's word is, most first.
-    fn weighed(&self) -> (usize, Vec<(String, usize)>) {
-        let held = self.held();
-        let share = |(file, (_, since)): (&String, &(u64, Since))| {
-            let word = serde_json::to_vec(since).map_or(0, |word| word.len());
-            // Its name in quotes, a colon, its word, and the comma
-            // or the brace that follows it.
-            (file.clone(), file.len() + word + 4)
-        };
-        let mut shares: Vec<(String, usize)> = held.said.iter().map(share).collect();
-        drop(held);
-        let weight = 1 + shares.iter().map(|(_, share)| share).sum::<usize>();
-        shares.sort_by_key(|(_, share)| std::cmp::Reverse(*share));
-        (weight, shares)
     }
 
     /// What is said of the record `file` since its whole.
@@ -679,38 +632,6 @@ impl Folders {
         Ok(())
     }
 
-    /// Writes whole the records of what is held back, and of what is
-    /// older beside one, that the file says most of, most first and
-    /// each alone ([`Self::rest_record`]), until what the file will
-    /// say next is within [`HOLDS`], and says nothing of them after.
-    /// It is called once the file is written, which then holds what
-    /// moved in the record beside each. A record whose word is under
-    /// [`WORTH`] is left said. So is a mark or a tally, which is
-    /// said whole each time it moves; a machine's record, of which
-    /// most that is said moves again within the minute; and a record
-    /// of a machine this store holds no claim of: so a file those
-    /// take past its bound stays past it. Every record is tried, and
-    /// the first failure answered.
-    fn hold_to_bound(&self) -> io::Result<()> {
-        let (mut weight, shares) = self.together.weighed();
-        let mut held = Ok(());
-        for (file, share) in shares {
-            if weight <= holds() || share < WORTH {
-                break;
-            }
-            let whole = match (file.strip_suffix(HELD_LONG), file.strip_suffix(HELD)) {
-                (Some(name), _) => self.rest_record(name, true),
-                (None, Some(name)) => self.rest_record(name, false),
-                _ => Ok(()),
-            };
-            if !self.together.says(&file) {
-                weight = weight.saturating_sub(share);
-            }
-            held = held.and(whole);
-        }
-        held
-    }
-
     /// Writes out what moved where the oldest of it has stood
     /// unwritten as long as it may. A write that fails is said and
     /// tried again once as long has passed again.
@@ -727,9 +648,7 @@ impl Folders {
 
     /// Writes out what moved in the claims and stands unwritten,
     /// however lately it moved, as a node does when it stops: each
-    /// record of what was held back first, then the file, and then,
-    /// where the file is past its bound, the records that bring the
-    /// next within it.
+    /// record of what was held back first, then the file.
     ///
     /// # Errors
     ///
@@ -747,9 +666,6 @@ impl Folders {
         if written.is_err() || !self.held_keeps.unwritten().is_empty() {
             self.together.wait_again();
         }
-        // Only over a file that stands as this store holds it: a
-        // record written whole alone leans on what that file says of
-        // the one beside it.
-        written.and_then(|()| self.hold_to_bound())
+        written
     }
 }

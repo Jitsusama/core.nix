@@ -151,9 +151,10 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   nothing moved. Every reader lays what the file says of a record
   over the whole it follows; the node writes a machine's records
   whole, and says nothing more of them, as its claim is taken and
-  as it is let go. The file is held to 384 KiB: past that, once it
-  is written, the records of what is held back that it says most
-  of are written whole, most first and each alone.
+  as it is let go. The file is held to no length of its own: what
+  it says of a record of what is held back is held to 16 KiB, past
+  which that record is written whole, and a record said in less
+  lies as it was however long the file is.
 - `vouched.rs`: a far session's file given a new time, as a link's
   keep gives each it carried every minute and a far word that goes
   unwritten gives its own, and not opened again for it. Where this
