@@ -407,14 +407,6 @@ export class HostedAgent {
 			}
 			throw new Error("Cannot continue from message role: assistant");
 		}
-		// A word a boundary's handler had pi commit after the answer, asking to go on, is pi's
-		// alone: durable's transcript ends on the answer, so a bare continue had nothing to answer
-		// and ended quiet, twice in one conversation on 18 December.
-		const unheard = await this.transcript.unheard();
-		if (unheard.length > 0 && givableAsInput(unheard)) {
-			await this.continueOnUnheard(unheard);
-			return;
-		}
 		await this.continueOrThrow();
 	}
 
@@ -565,38 +557,6 @@ export class HostedAgent {
 		});
 	}
 
-	/**
-	 * pi's continue on `messages` pi holds and durable never heard: given
-	 * to durable as the run's input, which pi already shows and its next
-	 * request already carries, so durable has them to answer and keeps them
-	 * for a restart. A refused admission throws once the run has failed, as
-	 * `continueOrThrow` does.
-	 */
-	private async continueOnUnheard(messages: AgentMessage[]): Promise<void> {
-		let refused: { readonly error: unknown } | undefined;
-		await this.runWithLifecycle(async (run) => {
-			await this.emit({ type: "agent_start" });
-			await this.emit({ type: "turn_start" });
-			const hostId = randomUUID();
-			const data: InputData = { hostId, messages };
-			// pi holds them already: marked before admission, so the mirror never shows them again.
-			this.transcript.markShown(hostId);
-			try {
-				await this.admit(run, {
-					type: "input",
-					content: userContent(messages),
-					whenBusy: "reject",
-					entry: { kind: INPUT_KINDS.prompt, data },
-				});
-			} catch (error) {
-				run.refused = true;
-				refused = { error };
-				throw error;
-			}
-		});
-		if (refused) throw refused.error;
-	}
-
 	/** pi's continue: a run that asks the model again on what the session holds. */
 	private continueRun(): Promise<Run> {
 		return this.continueRunRefusing(false).then(({ run }) => run);
@@ -623,6 +583,10 @@ export class HostedAgent {
 	 * refusal is a run never admitted, as for pi's own loop; the
 	 * recovery's ask again is the carried run itself, so its refusal is
 	 * that run failing, and is left unmarked.
+	 *
+	 * pi's own continue first gives durable what pi holds and durable never
+	 * heard (`admitContinue`), looked up inside the run, so no other run
+	 * can begin between the look and the admission.
 	 */
 	private async continueRunRefusing(marked = true): Promise<{
 		readonly run: Run;
@@ -633,8 +597,8 @@ export class HostedAgent {
 			await this.emit({ type: "agent_start" });
 			await this.emit({ type: "turn_start" });
 			try {
-				const continued = await this.admit(started, { type: "continue" });
-				if (marked) started.continued = continued;
+				if (marked) await this.admitContinue(started);
+				else await this.admit(started, { type: "continue" });
 			} catch (error) {
 				started.refused = marked;
 				refused = { error };
@@ -642,6 +606,38 @@ export class HostedAgent {
 			}
 		});
 		return refused ? { run, refused } : { run };
+	}
+
+	/**
+	 * Admit pi's continue. A word a boundary's handler had pi commit after
+	 * the answer, asking to go on, is pi's alone: durable's transcript ends
+	 * on the answer, so a bare continue found nothing to answer and ended
+	 * quiet, twice in one conversation on 18 December. So what pi holds
+	 * after the newest message durable holds is given to durable as the
+	 * run's input, which pi already shows and its request already carries,
+	 * and durable keeps it for a restart. What holds an answer or a result
+	 * can't be given so, and the continue goes bare, noted on the run so a
+	 * settle with nothing to answer is said (`sayNothingToAnswer`).
+	 */
+	private async admitContinue(run: Run): Promise<void> {
+		const unheard = await this.transcript.unheard().catch(
+			// A read that fails leaves the continue bare, whose own admission says what is wrong.
+			() => [],
+		);
+		if (unheard.length === 0 || !givableAsInput(unheard)) {
+			run.continued = await this.admit(run, { type: "continue" });
+			return;
+		}
+		const hostId = randomUUID();
+		const data: InputData = { hostId, messages: unheard };
+		// pi holds them already: marked before admission, so the mirror never shows them again.
+		this.transcript.markShown(hostId);
+		await this.admit(run, {
+			type: "input",
+			content: userContent(unheard),
+			whenBusy: "reject",
+			entry: { kind: INPUT_KINDS.prompt, data },
+		});
 	}
 
 	private runWithLifecycle(start: (run: Run) => Promise<void>): Promise<Run> {
