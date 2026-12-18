@@ -199,6 +199,7 @@ describe("a question a node said for a program, as its session reads it", () => 
 				session.sent.some(
 					(sent) => JSON.stringify(sent.options) === '{"triggerTurn":true}',
 				),
+				"a turn started",
 			).toBe(false);
 		},
 	);

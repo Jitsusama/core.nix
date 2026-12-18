@@ -74,7 +74,10 @@ describe("a line a node said for a program", () => {
 	});
 
 	it("is owed an answer to its question", () => {
-		expect(owesAnswer(read({ program: "cadence" }))).toBe(true);
+		expect(
+			owesAnswer(read({ program: "cadence" })),
+			"a program's question owes an answer",
+		).toBe(true);
 	});
 });
 
@@ -132,7 +135,7 @@ describe("the node's own word, beside a program's line", () => {
 		word.told(line);
 
 		expect(word.claims(line), "nothing to ask the node of").toBe(false);
-		expect(word.vouches(line)).toBe(false);
+		expect(word.vouches(line), "vouched for as the node's own").toBe(false);
 	});
 
 	it("is not what a program's question is, though the node serves it", async () => {
@@ -147,7 +150,7 @@ describe("the node's own word, beside a program's line", () => {
 
 		expect(marked?.saidByNode).toBeUndefined();
 		expect(asked, "the node is asked of no program's line").toEqual([]);
-		expect(marked && owesAnswer(marked)).toBe(true);
+		expect(marked && owesAnswer(marked), "it owes an answer").toBe(true);
 	});
 
 	it("is still a question the node told with no label beside it, which owes no answer", async () => {
@@ -157,8 +160,8 @@ describe("the node's own word, beside a program's line", () => {
 		word.told(line);
 		const [marked] = await vouchedNow([line], word, async () => undefined);
 
-		expect(word.vouches(line)).toBe(true);
-		expect(marked?.saidByNode).toBe(true);
-		expect(marked && owesAnswer(marked)).toBe(false);
+		expect(word.vouches(line), "the node vouches for it").toBe(true);
+		expect(marked?.saidByNode, "marked the node's own").toBe(true);
+		expect(marked && owesAnswer(marked), "it owes an answer").toBe(false);
 	});
 });
