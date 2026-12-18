@@ -32,9 +32,9 @@
 # The count's script and the journalctl here are stand-ins: the one adds
 # the words it was given to a file, the other keeps what it was asked and
 # prints the lines the case laid that the journal would give for what
-# heard.sh asks: those with either kind, the node's and the shell's. The
-# table is rows of the node's, one with an opening, one without, and one
-# its program counted to a bar of its own among them, and one of a shell
+# heard.sh asks: those with either kind, and every plain line. The table
+# is rows of the node's, one with an opening, one without, and one its
+# program counted to a bar of its own among them, and one of a shell
 # that colours its lines, which journald then keeps as bytes.
 set -euo pipefail
 
@@ -70,7 +70,7 @@ case " $* " in
   printf '%s\n' "$*" > "$ASKED"
   jq --compact-output 'select(
     (.OWN_PAIN | type) != "string" or .OWN_PAIN == "failed" or .OWN_PAIN == "refused"
-    or ._COMM == "mycelium" or ._COMM == ".shell-wra"
+    or ._COMM == "mycelium"
   )' "$LAID"
   exit "${JOURNAL_ENDS:-0}"
   ;;

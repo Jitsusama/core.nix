@@ -38,7 +38,9 @@ let
   # and to what the row says the source writes where it builds the line
   # from them, each on a line of it, so a line built another way fails
   # with the array untouched. Words a row says its line lacks are words
-  # the program prints, as those it looks for are.
+  # the program prints, as those it looks for are. Every opening and
+  # word is plain letters, since a line the journal kept as bytes is
+  # read by those alone.
   sound =
     row:
     let
@@ -48,7 +50,8 @@ let
       ends = row.ends or "";
       worded = line: lib.all (held: lib.hasInfix held line) row.holds;
       written = line: lib.hasInfix "\"${row.opens or ""}" line && worded line;
-      printed = words: builtins.match "[^{}\\]*" words != null;
+      plain = words: builtins.match "[ -~]*" words != null;
+      printed = words: builtins.match "[^{}\\]*" words != null && plain words;
       source = lib.splitString "\n" (builtins.readFile row.said);
       says = words: lib.any (lib.hasInfix words) source;
       whole =
@@ -134,7 +137,7 @@ onLinux {
   # source fails here rather than being read by nothing from then on.
   pi-reads-words-their-programs-still-write =
     holds "pi-reads-words-their-programs-still-write"
-      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, says other than yes or no whether its program counted it or its line names what it is about, says either of a line with no opening, names what its line is about without its source saying the line whole so, is counted and not among the words checks.nix lists as counted, names an array of its line's fixed parts that its source doesn't keep whole as the row's opening and words in their order, or builds the line from in the ways the row says, says its line lacks words that are empty or hold a brace or backslash, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
+      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words, for a brace or backslash or for other than plain letters, says other than yes or no whether its program counted it or its line names what it is about, says either of a line with no opening, names what its line is about without its source saying the line whole so, is counted and not among the words checks.nix lists as counted, names an array of its line's fixed parts that its source doesn't keep whole as the row's opening and words in their order, or builds the line from in the ways the row says, says its line lacks words that are empty or hold a brace or backslash, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
       (
         lib.all sound rows
         && map (row: row.words) (lib.filter (row: row.counted or false) rows) == countedWords
@@ -167,6 +170,9 @@ onLinux {
           )
           && !sound (row // { lacks = [ "" ]; })
           && !sound (row // { lacks = [ "{}" ]; })
+          # A word that is not plain letters is refused though no source
+          # need say what a line lacks.
+          && !sound (row // { lacks = [ "«" ]; })
         ) rows
         # The array's parts are held in their order, and the line to how
         # the source builds it: shown on each row that names an array,

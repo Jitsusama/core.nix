@@ -31,6 +31,14 @@
 # program's that opens the same and goes on in words it was sent can
 # quote every word the row looks for, and is told apart by those.
 #
+# A program that colours what it writes, as the shell of windows does,
+# has its every line kept by the journal as bytes, behind the colour's
+# own, so no line of it opens with its words. A row of such a program
+# gives no opening and one string to hold, the line's fixed words whole,
+# which is heard wherever it stands by its plain letters. So every
+# opening and word of every row is plain letters, held by checks.nix:
+# one that is not would never be heard in such a line.
+#
 # A row marked `counted` is a line its program writes only once it has
 # counted the thing to a bar of its own, so the one line is the pain and
 # the count is told so: it is sore at that line, where five would never
@@ -128,5 +136,26 @@
     lacks = [ " failed: " ];
     kind = "failed";
     words = "A link stayed down while another stood";
+  }
+  {
+    # An ask the agents daemon serves stood on no row of the person's
+    # list for ninety seconds, said by the shell once an ask, with the
+    # ask's session and kind after the words. Before this the standing
+    # watch alone found a row left off the list. It is met, not
+    # counted, so five in a day are sore. The shell colours its lines,
+    # so the row gives no opening.
+    #
+    # Known wrong: the daemon may still serve an ask its session let go,
+    # and the shell then says this line of the daemon's lag. A line of
+    # the shell's that quoted these words would be counted too, there
+    # being no opening to tell it by.
+    program = "ask-life";
+    comm = ".quickshell-wra";
+    unit = "quickshell";
+    slice = "session";
+    said = ../../quickshell/launcher/AskLife.js;
+    holds = [ "Now: an ask the agents daemon serves stood on no row of his list, of " ];
+    kind = "failed";
+    words = "An ask the agents daemon served stood on no row of the person's list";
   }
 ]
