@@ -39,7 +39,7 @@ pub struct Rest {
     /// where it wouldn't.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rests: bool,
-    /// How many rooms beside it name it as one their own link stands
+    /// How many machines beside it name it as one their own link stands
     /// with ([`crate::facts::Machine::stands`]), counting only a
     /// worker of the node's that the node links itself and hears,
     /// and whose own link the node keeps for what is on it or as
@@ -63,9 +63,8 @@ impl Rest {
     /// machine the node links none of; `starting`, a start the node
     /// placed is on its way there; `handed`, a run the node handed
     /// on runs there; `carries`, a carry the node asked has it in
-    /// hand; `unnamed`, no room beside it names it; `ground`, it is
-    /// one of the few rooms kept linked so that work has somewhere
-    /// to land.
+    /// hand; `unnamed`, no machine beside it names it; `ground`, it is one
+    /// of the few machines kept linked so that work has somewhere to land.
     pub const WEIGHS: [&'static str; 14] = [
         "lasting", "sessions", "parked", "unheard", "holds", "runs", "untold", "leaving", "tells",
         "starting", "handed", "carries", "unnamed", "ground",
