@@ -331,6 +331,34 @@ describe("a Journey the node did not give", () => {
 		expect(shown.details?.journey).toHaveLength(40);
 	});
 
+	// A day is kept in parts, and as text part 10 sorts before part 2:
+	// the forty newest would leave out a day's last parts for its first.
+	it("asks for a day's parts with its last part first, each read as the day's first file is", async () => {
+		const part = (number: number) =>
+			`attachments/journey/2026-12-17.${number}-from-kestrel.md`;
+		const parts = [NEWER, ...[2, 3, 9, 10, 11].map(part)];
+		const nearly = "attachments/journey/2026-12-17.1-from-kestrel.md";
+		const texts = Object.fromEntries(
+			parts.map((name) => [
+				name,
+				"# Journey\n\n- **2026-12-17 09:40 +00:00**: A socket.\n",
+			]),
+		);
+		const { ask, asked } = node({
+			"README.md": README,
+			attachments: listing([OLDER, nearly, ...parts]),
+			[OLDER]: FILES[OLDER] ?? "",
+			...texts,
+		});
+
+		const shown = succeeded(await show(ask, "socket"));
+
+		expect(asked.slice(2), "the newest part first, the older day last").toEqual(
+			[part(11), part(10), part(9), part(3), part(2), NEWER, OLDER],
+		);
+		expect(shown.message).toContain("Its Journey, 7 lines holding it,");
+	});
+
 	it("counts a file its node keeps where it is as not read", async () => {
 		const { ask } = node(
 			{

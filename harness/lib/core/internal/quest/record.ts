@@ -172,10 +172,14 @@ export const FORMER_JOURNEY_FILE_NAME = "journey.md";
  * One machine's Journey entries of one day, by its name in the Journey's
  * folder: `2026-12-04-from-osprey.md`. Each machine writes only its
  * own, so two machines writing one quest never write one file
- * (`lib/internal/quest/documents/journey.ts`).
+ * (`lib/internal/quest/documents/journey.ts`). A day is kept in parts,
+ * each later one saying a dot and its number after the day,
+ * `2026-12-04.2-from-osprey.md`, from 2 and with no zero first
+ * (`lib/internal/quest/documents/journey-parts.ts`): the name gives the
+ * day, the part where it says one, and the machine.
  */
 export const JOURNEY_DAY_FILE_NAME =
-	/^(\d{4}-\d{2}-\d{2})-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.md$/;
+	/^(\d{4}-\d{2}-\d{2})(?:\.(?!1-)([1-9]\d*))?-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.md$/;
 
 /**
  * One machine's file, for one day, of the lines the person typed that a

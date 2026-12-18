@@ -8,6 +8,11 @@
  * is created. The one-shot migration moved every README's whole Journey
  * through the same planner.
  *
+ * The day's file is kept in parts (`journey-parts.ts`): what a sweep
+ * adds goes into the day's last part, or begins the next where that
+ * one holds an entry and would pass its size with what is added. A part
+ * so closed is never written again, so an entry writes at most a part.
+ *
  * Only this machine's file is written. `JOURNEY.md` and a Journey left
  * at its former place, `attachments/journey.md`, are read with it and
  * never written: another machine may write them still, and a README
@@ -34,12 +39,19 @@ import { nowYmd } from "../dates.ts";
 import { atomicWriteFile, withQuestLock } from "../io.ts";
 import {
 	isJourneyPointer,
+	JOURNEY_FOLDER,
 	JOURNEY_POINTER,
 	journeyBody,
 	journeyDayFilePath,
+	journeyMachine,
 	readmeJourneySection,
 	renderJourneyFile,
 } from "./journey.ts";
+import {
+	JOURNEY_PART_BYTES,
+	openJourneyPart,
+	partAfter,
+} from "./journey-parts.ts";
 
 /** How the former citations line opens, which is how a sweep drops it. */
 export const CITATIONS_OPENING =
@@ -173,21 +185,34 @@ export function sweepJourneyUnlocked(
 		return undefined;
 	}
 	const today = nowYmd(into.now);
-	const filePath = journeyDayFilePath(
-		questDir,
-		into.machine ?? thisMachine(),
+	const machine = into.machine ?? thisMachine();
+	const open = openJourneyPart(
+		join(questDir, JOURNEY_FOLDER),
+		journeyMachine(machine),
 		today,
 	);
-	const current = textAt(filePath);
-	const plan = planJourneySweep(readme, {
+	let filePath = journeyDayFilePath(questDir, machine, today, open);
+	let current = textAt(filePath);
+	// The day's first entry has the README written for its date, so the
+	// pointer naming the folder, which the backup needs, goes in with it.
+	const renewPointer = prepend.length > 0 && datedBefore(readme, today);
+	let plan = planJourneySweep(readme, {
 		journey: current,
 		prepend,
-		// The day's first entry has the README written for its date, so
-		// the pointer naming the folder, which the backup needs, goes in
-		// with it.
-		renewPointer: prepend.length > 0 && datedBefore(readme, today),
+		renewPointer,
 	});
 	if (!plan) return 0;
+	if (closes(current, plan, prepend)) {
+		// The open part is left as it stands, byte for byte, and what the
+		// sweep adds begins the next: planned afresh, so the new part
+		// holds the link definitions its own lines use.
+		const begun = planJourneySweep(readme, { prepend, renewPointer });
+		if (begun) {
+			plan = begun;
+			filePath = journeyDayFilePath(questDir, machine, today, partAfter(open));
+			current = undefined;
+		}
+	}
 	// A README with nothing to move and nothing to add has no file made
 	// for it: the section gains its pointer, and the day's file waits for
 	// an entry.
@@ -200,6 +225,23 @@ export function sweepJourneyUnlocked(
 	}
 	if (plan.readme !== readme) atomicWriteFile(readmePath, plan.readme);
 	return plan.moved;
+}
+
+/**
+ * Whether what a sweep adds closes the day's open part, `current`, and
+ * begins the next: where the part holds an entry and would pass a
+ * part's size with the lines added. A part holding no entry takes
+ * what is added whatever its size, so one entry past the size has a
+ * part of its own rather than none.
+ */
+function closes(
+	current: string | undefined,
+	plan: SweepPlan,
+	prepend: readonly string[],
+): boolean {
+	if (current === undefined || journeyBody(current).length === 0) return false;
+	const adds = prepend.length > 0 || plan.moved > 0;
+	return adds && Buffer.byteLength(plan.journey, "utf8") > JOURNEY_PART_BYTES;
 }
 
 /**

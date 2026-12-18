@@ -463,7 +463,11 @@ the README to learn what a hypha is for doesn't pay for its
 whole history. Each machine that writes a hypha adds to a
 file of its own for the day,
 `attachments/journey/YYYY-MM-DD-from-MACHINE.md`, so two
-machines writing one hypha never write the same file. They
+machines writing one hypha never write the same file. A
+file that an entry would take past 32 KiB is closed, and
+the entry begins the day's next part,
+`YYYY-MM-DD.2-from-MACHINE.md` and so on by number, so
+an entry writes a part and never a long day whole. They
 are read as one Journey, ordered by when each entry was
 written, together with the `JOURNEY.md` beside the README
 that held the Journey before, which is still read and no
