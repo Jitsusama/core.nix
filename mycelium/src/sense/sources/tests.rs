@@ -93,12 +93,12 @@ fn a_line_of_a_said_source_is_held_by_the_kinds_its_table_names() {
 }
 
 #[test]
-fn a_line_with_one_thing_outside_its_source_is_refused_whole_and_no_value_is_said_back() {
+fn a_line_holding_nothing_its_source_could_hold_is_refused_and_no_value_is_said_back() {
     let secret = "a-secret-nobody-says-back";
     for (unsound, why) in [
         (json!({"title": secret}), "threads has no field title"),
         (
-            json!({"latest": "1796497260.000300", "text": secret}),
+            json!({"text": secret, "title": secret}),
             "threads has no field text",
         ),
         (
