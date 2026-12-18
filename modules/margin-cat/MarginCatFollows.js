@@ -367,16 +367,17 @@ function trails(way, wait, her) {
 // landing with no crouch. Turned to her first where it faced away, it watches her go and
 // sets off so that it's never nearer her than the bag's place and never before her
 // (lacks()); it runs first to close where she's further ahead than HEEL and then trails
-// her at her `pace` (Trots.hers, trails(); E6N55C,
-// 2026-12-18: "a dog that hurries to catch her up and then falls in behind her", where it
-// kept whatever gap its pack left, a second late), and once she has sat it gallops to
-// HURRIES short of its stop (Trots.between), no pile lying there yet: of the two it takes
-// the way that's sooner there. The letter somebody waits on goes in its jaws all the way.
+// her at her `pace` (Trots.hers, trails(); E6N55C, 2026-12-18: "a dog that hurries to catch
+// her up and then falls in behind her", where it kept whatever gap its pack left, a second
+// late), and once she has sat it gallops to HURRIES short of its stop (Trots.between), no
+// pile lying there yet: of the two it takes the way that's sooner there. The letter
+// somebody waits on goes in its jaws all the way.
 function runs(to, chase) {
     const begun = to.steps.length;
     const bears = to.now.held !== null;
     const stood = Mail.copied(to.now);
     const tick = Trots.TICK * to.slow;
+    to.plans = to.plans ?? Rests.plans(Infinity);
     // Its wait and its way, turned to her first as said: `on` the spot, or
     // through a step, its run then whole from its first stride (Mail.TURNED).
     const sets = on => {
@@ -392,9 +393,12 @@ function runs(to, chase) {
         const paced = Object.assign(Rounds.gaited(bears, to), Rounds.stands(bears),
             chase.landed ? { sets: null } : {}, { starts: true, stops: true,
             slowdown: to.slow, turned: to.steps.length > begun && on !== Mail.TURNED.spot });
-        const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
-            Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
-        return paces(from, her, hurried);
+        // A way is made once in a plan, kept where it's cut short (Rests.kept), named by its makings.
+        const scope = JSON.stringify([from, her.pace, paced, chase.gaps, bears, tick, to.screen]);
+        const hurried = (out, back) => Rests.kept(to.plans, `${scope}${out} ${back}`,
+            () => jumps(to, Trots.way(from, Mail.OVER, Object.assign({ hurries:
+                { out, back, pace: her.pace } }, paced)), chase.gaps, bears), Rests.costs(from));
+        return paces(from, Object.assign(her, { plans: to.plans, scope }), hurried);
     };
     // Through a step where it sets off at once (Joel, 2026-12-16: "natural flow of what it
     // does"); with her to watch first, about where it stands, where it has a turn to make.
@@ -415,21 +419,15 @@ function runs(to, chase) {
 }
 
 // Its way after `her` to the bag's place `from` that far out, and the frames it waits
-// first, by the rules of runs(): `tried` gives the way that trots at her pace for so far
-// `out` from its start and gallops to so far `back` from its stop, each made once however
-// often it's asked for.
-function paces(from, her, tried) {
-    const made = {};
-    const hurried = (out, back) => {
-        const which = `${out} ${back}`;
-        made[which] = made[which] ?? tried(out, back);
-        return made[which];
-    };
+// first, by the rules of runs(): `hurried` gives the way that trots at her pace for so far
+// `out` from its start and gallops to so far `back` from its stop, and what `her` plans
+// keep is asked for once (Rests.kept), named by her `scope`.
+function paces(from, her, hurried) {
     const trot = hurried(from, 0);
     // Set off that many frames from now: at its trot till she sits and its gallop then, or,
     // where she's far enough ahead, at its gallop first, down to its trot the least way back
     // from its stop that keeps her pace behind her (trails()).
-    const planned = after => {
+    const found = after => {
         const late = hurried(after >= her.sits ? 0
             : from - Trots.read(trot, (her.sits - after) * her.tick).x, 0);
         const leads = her.sits > after ? her.out * (1 - after / her.sits) : 0;
@@ -449,6 +447,8 @@ function paces(from, her, tried) {
         const soon = hurried(0, most);
         return Trots.lasts(soon) < Trots.lasts(late) ? soon : late;
     };
+    const planned = after => Rests.kept(her.plans,
+        `${her.scope}${her.sits} ${her.out} ${after}`, () => found(after), 1);
     // Too near her yet, it waits NEAR frames more at a time till it isn't: how many, found
     // by halving (Rests.fewest), not one by one, each a search of ways. A walk of hers of
     // 24 s held the thread that hears Joel's keys nine seconds (0AC8C136, 2026-12-18).

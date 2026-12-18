@@ -28,6 +28,7 @@ QtObject {
             heeds(expect);
             costs(expect);
             spreads(expect);
+            slices(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -297,5 +298,40 @@ QtObject {
                 new Set(each(180, 1)).size > 3,
                 [1, 2, 3].map(nth => Rests.spread(rolled(0.37), 180, nth))],
             [90, true, true, true, true, [208, 207, 149]]);
+    }
+
+    // A plan made a turn's room at a time (E6N55C, 2026-12-18: "no one stretch
+    // of his planning over a frame").
+    function slices(expect) {
+        const plans = Rests.plans(10);
+        let made = 0;
+        const way = name => Rests.kept(plans, name, () => {
+            made += 1;
+            return name;
+        }, 4);
+        const thrown = name => {
+            try {
+                return way(name);
+            } catch (late) {
+                return late;
+            }
+        };
+        expect("what a plan keeps is made once and costs its turn room; with too little "
+            + "left the plan is cut short, nothing made, and what's kept is had for nothing",
+            [way("one"), way("one"), way("two"), thrown("three") === Rests.LATER, made,
+                plans.room, thrown("two")],
+            ["one", "one", "two", true, 2, 2, "two"]);
+        const chase = { her: 300, left: 5000 };
+        const first = Rests.slices(null, "a row by her", chase, 1000);
+        first.memo.room = 0;
+        const next = Rests.slices(first, "a row by her", { her: 296, left: 4983 }, 1017);
+        const other = Rests.slices(next, "gone", chase, 1034);
+        const late = Rests.slices(next, "a row by her", chase, 1000 + Rests.STALE);
+        expect("a first turn has a turn's room and her as she is; cut short, the next has "
+            + "that room again and all the first made, for her as she was then; another "
+            + "want, or the same one half a second on, is planned anew",
+            [first.cuts === 1, next === first, next.chase === chase, next.memo.room,
+                other === next, other.cuts, late === next, late.memo === next.memo],
+            [true, true, true, Rests.ROOM, false, 0, false, false]);
     }
 }

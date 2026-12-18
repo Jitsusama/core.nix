@@ -397,7 +397,8 @@ function plays(to, chase, wait) {
 }
 
 // Its `chase` as plays() takes it: her as her plan said, by the frame, and the way
-// she went (`faces`).
+// she went (`faces`). Its legs played whole cost a plan's turn as 2,000 pixels of way do.
+const PLAYED = 20;
 function chased(to, chase) {
     const tick = Trots.TICK * to.slow;
     return { legs: chase.legs, tick, faces: chase.faces, her: { tick, out: chase.her,
@@ -406,14 +407,17 @@ function chased(to, chase) {
 
 // How many frames it watches her go before its legs, so it's never by her before
 // she sits (lacks()): the fewest that does, or over `most` where none so few does. Its
-// script counts how often its legs were `asked` for, which its case holds few.
+// script counts how often its legs were `asked` for, which its case holds few; each
+// answer is kept in its plans, and its ways with it, where it's cut short (Rests.kept).
 function bides(to, told, most) {
-    const lack = after => {
+    to.plans = to.plans ?? Rests.plans(Infinity);
+    const scope = JSON.stringify([to.now, told.her, told.faces, told.legs.length]);
+    const lack = after => Rests.kept(to.plans, `bides ${scope}${after}`, () => {
         to.asked = (to.asked ?? 0) + 1;
         const trial = Object.assign({}, to, { steps: [], now: Mail.copied(to.now) });
         plays(trial, told, after);
         return lacks(trial, 0, told.her);
-    };
+    }, PLAYED);
     // Too near her yet, how many times Follows.NEAR frames more it waits is found by
     // halving, as its run's wait is (Follows.paces): each asking plays its legs whole.
     const { NEAR } = Follows;
