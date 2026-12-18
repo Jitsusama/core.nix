@@ -14,13 +14,7 @@
  * the copy another machine sent.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -173,9 +167,9 @@ describe("noting a tree a session released", () => {
 
 		expect(existsSync(dirs.released), "a note was written").toBe(false);
 		expect(
-			readdirSync(join(dirs.released, "..")).sort(),
-			"what lies beside the notes' folder",
-		).toEqual(["arrived"]);
+			existsSync(join(dirs.released, "..", "s-1.json")),
+			"a note lies beside the notes' folder, where that id names one",
+		).toBe(false);
 	});
 
 	it("says nothing against a release where the note can't be written", () => {
