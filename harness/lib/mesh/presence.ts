@@ -101,7 +101,7 @@ import {
 	moveOffFrom,
 	movingFrom,
 } from "./moving.ts";
-import { homeNodeSocket } from "./node.ts";
+import { homeNodeSocket, isWords } from "./node.ts";
 import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
 import {
@@ -330,6 +330,13 @@ export interface Presence
 		 * Mycelium's node gives them as the session's attach.
 		 */
 		readonly view?: readonly string[];
+		/**
+		 * `true` where its host bound it with no screen of pi's, and left
+		 * out otherwise: a window that is not pi's reads it to show the
+		 * session's record rather than join it. It grants nothing, and
+		 * nothing in the harness acts on it: key no refusal or wake on it.
+		 */
+		readonly drawsNothing?: true;
 	};
 	/**
 	 * The terminal window title pi gives its session, exactly, so the
@@ -1462,17 +1469,15 @@ function isPresenceLeases(value: unknown): value is PresenceLeases {
 
 /**
  * The hosted conversation a presence names, read field by field: the
- * host and conversation make it, and an opening time or window words
- * this version can't read are passed over alone. Dropping the whole
- * part for one bad extra would leave only the owner, the shared host's
- * process, for an ending to signal.
+ * host and conversation make it, and an opening time, window words or
+ * a word of what it draws that isn't `true` are passed over alone.
+ * Dropping the whole part for one bad extra would leave only the owner,
+ * the shared host's process, for an ending to signal.
  */
 function hostedFrom(value: unknown): Presence["hosted"] {
 	if (typeof value !== "object" || value === null) return undefined;
-	const { host, conversation, openedAt, view } = value as Record<
-		string,
-		unknown
-	>;
+	const said = value as Record<string, unknown>;
+	const { host, conversation, openedAt, view } = said;
 	if (typeof host !== "string" || host === "") return undefined;
 	if (typeof conversation !== "string" || conversation === "") {
 		return undefined;
@@ -1484,16 +1489,8 @@ function hostedFrom(value: unknown): Presence["hosted"] {
 			? { openedAt }
 			: {}),
 		...(isWords(view) ? { view } : {}),
+		...(said.drawsNothing === true ? { drawsNothing: true } : {}),
 	};
-}
-
-/** Whether a value is a non-empty list of words. */
-function isWords(value: unknown): value is readonly string[] {
-	return (
-		Array.isArray(value) &&
-		value.length > 0 &&
-		value.every((word) => typeof word === "string")
-	);
 }
 
 /**
