@@ -73,6 +73,19 @@ export interface SteerVouch {
 	readonly typed: boolean;
 }
 
+/**
+ * What a seat lays on a steer a page said as it gives the steer back
+ * to its inbox (extensions/mesh-workflow/peer/steer-handed.ts), so a
+ * take that reads the file by its name still knows it for a page's:
+ * the `asked` a file bears is believed for that word alone, which
+ * only takes away. It says no time a node proved it at and no typing.
+ */
+export const SAID_BY_A_PAGE: SteerVouch = {
+	surface: PAGE,
+	at: 0,
+	typed: false,
+};
+
 /** What a session asks its node of a steer: where it lay, its name and its bytes' sha. */
 export interface AskedOfNode {
 	/** The address whose inbox it lay in, in upper case. */

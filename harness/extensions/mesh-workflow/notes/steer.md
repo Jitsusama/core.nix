@@ -280,6 +280,42 @@ Until 18 December 2026 the look was made three seconds into
 every start. Four wakes of a parked session by a steer, clocked
 that day, each took the steer 2.8 to 3.0 s after its pi was up.
 
+## Words Held as a Seat Ends
+
+Words handed to an idle session while earlier words have yet to
+begin their run wait in memory for that run
+([`peer/steer-handed.ts`](../peer/steer-handed.ts)). A seat that
+ends holding some, or whose pi takes no more, writes each back to
+the inbox it came from and stops taking from its inboxes, so the
+seat that follows takes it once. A talk goes back as its writer
+put it.
+
+The person's answer from away goes back as a talk of theirs, with
+the answer's writer, time and talk and none of what it answered
+([`peer/answer-back.ts`](../peer/answer-back.ts)): their words to
+an ask of no choices under the frame for words written to an
+earlier ask, naming the line they were shown, and their answer to a
+look as the session was to read it. An answer written again would
+answer nothing: their words ended the ask as they were taken and
+the look's record says it answered, so nothing of either is undone,
+no row returns and nothing rings. Until 18 December 2026 such words
+went to a `mesh-words-unhanded` log entry alone and reached no
+session. That entry is now left for a disk that refused the file
+and for words no steer brought, and says whose they were (`whose`)
+by the steer, never by their text.
+
+Each giving back is a `mesh-steer-given-back` entry in the
+session's log: the file taken, the file it went back as (`back`),
+why, and for an answer which it was (`answer`: `ask` or `look`). The
+file given back bears no mark of the node's, so where the next
+seat's node knows the word it comes under the harness's header, as
+a writer's nobody vouches for, and the session may rest nothing done
+in the person's name on it. That take's `mesh-steer-unvouched` entry
+names the same file, so an answer given back and taken unvouched is
+counted by the two. One function writes a steer back, `givenBack`,
+which is where a road through the node would mark the file as the
+person's again.
+
 ## Words That Ask No Turn
 
 A steer of words with no act that says `"no_turn": true` only tells

@@ -59,7 +59,7 @@ const FIRST = "No builder answers.";
 const SECOND = "A builder answers again.";
 const EARLIER = "2026-01-05T10:00:00.000Z";
 const LATER = "2026-01-05T10:00:01.000Z";
-const ANSWER = "Their answer to a look.";
+const UNBROUGHT = "Words no steer brought.";
 
 describe("a steer's words handed to pi as a run begins", () => {
 	it("are read once, after the run a note began just as they were handed", async () => {
@@ -149,6 +149,10 @@ describe("a steer whose words can't be handed to pi", () => {
 					address: ADDRESS,
 					talk: "talk-1",
 					why: PI_GONE,
+					// The file it went back as, which the next take names it by.
+					back: readdirSync(inboxOf(session.root, ADDRESS)).find((name) =>
+						name.endsWith(".json"),
+					),
 				},
 			],
 		]);
@@ -178,16 +182,17 @@ describe("a steer whose words can't be handed to pi", () => {
 		]);
 	});
 
-	it("has its words kept in the log where no steer brought them and the session ends as they wait", () => {
+	// An answer's words come with their answer (steerer-answer-given-back).
+	it("has its words kept in the log, whose they were unsaid, where no steer brought them and the session ends as they wait", () => {
 		const session = atRest();
 		session.stall();
-		session.steerer.steered("An earlier answer.", true);
-		session.steerer.steered(ANSWER, true);
+		session.steerer.steered("Earlier words.", true);
+		session.steerer.steered(UNBROUGHT, true);
 
 		session.end();
 
 		expect(session.logged).toEqual([
-			[UNHANDED_ENTRY, { text: ANSWER, why: SEAT_ENDED }],
+			[UNHANDED_ENTRY, { text: UNBROUGHT, why: SEAT_ENDED, whose: "unsaid" }],
 		]);
 	});
 });
