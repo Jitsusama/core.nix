@@ -7,7 +7,9 @@
 // the whole harness again, and that is most of a start by the clock. Run
 // by node with the jiti pi carries, the harness's folder as a session
 // will read it, and the folder to fill: it turns every .ts of the
-// harness but its dependencies' and runs none of it. Whatever starts a
+// harness but its dependencies', and every .js of what bundled.mjs
+// built of it, which jiti turns as well for being written as a module,
+// and runs none of it. Whatever starts a
 // session copies the folder in before pi starts. jiti takes a kept file
 // only where its name says the same path and its last line the same
 // source, under the one number jiti gives its way of keeping: a file
@@ -18,10 +20,13 @@
 // back code that says the error where pi would run it, so such a file
 // is said here and left to pi.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 const TYPESCRIPT = /\.m?ts$/u;
 const DECLARATION = /\.d\.m?ts$/u;
+const JAVASCRIPT = /\.js$/u;
+// The folder under the harness's that holds what bundled.mjs built.
+const BUILT = "built";
 // The folders it reads past: the dependencies', and its own.
 const PASSED = new Set(["node_modules", ".jiti"]);
 // What jiti writes into the code it gives back of a file it can't turn.
@@ -41,6 +46,7 @@ const { createJiti } = await import(join(jitiDir, "lib/jiti.mjs"));
 // where it keeps what it turns.
 const jiti = createJiti(import.meta.url, { moduleCache: false, fsCache: out });
 
+const built = join(root, BUILT) + sep;
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir).sort()) {
@@ -50,6 +56,8 @@ const walk = (dir) => {
     } else if (statSync(path).isDirectory()) {
       walk(path);
     } else if (TYPESCRIPT.test(name) && !DECLARATION.test(name)) {
+      files.push(path);
+    } else if (path.startsWith(built) && JAVASCRIPT.test(name)) {
       files.push(path);
     }
   }
@@ -61,7 +69,7 @@ for (const filename of files) {
     const turned = jiti.transform({
       source: readFileSync(filename, "utf8"),
       filename,
-      ts: true,
+      ts: TYPESCRIPT.test(filename),
       async: true,
     });
     if (String(turned).includes(NOT_TURNED)) {
