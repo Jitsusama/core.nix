@@ -85,3 +85,30 @@ async fn the_agents_own_program_held_in_the_agent_fence_goes_to_no_mac_whose_pi_
         );
     }
 }
+
+// Only the start such a Mac begins outside its launcher, told a fence
+// pi lifts there, is kept off it: what its node starts within a
+// fence is placed there still, and so is every held start on a Mac
+// that declares nothing of pi.
+#[tokio::test]
+async fn what_a_mac_starts_within_its_fence_goes_there_whatever_it_declares_of_pi() {
+    let bare = || vec!["pi".to_owned()];
+    let shelled = ["bash", "-c", "pi"].map(str::to_owned).to_vec();
+    let mut longer = sprout::command("mend the harbour", None);
+    longer.push("-e".to_owned());
+    for (pi_fences_itself, kind, command, what) in [
+        (true, Kind::Fence, shelled, "a shell in the agent fence"),
+        (true, Kind::Fence, longer, "what is no sprout's own command"),
+        (true, Kind::Strict, bare(), "the agent's own held strictly"),
+        (false, Kind::Fence, bare(), "the agent's own, fenced"),
+        (false, Kind::Strict, bare(), "or held strictly"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_knowing_a_mac(dir.path(), pi_fences_itself);
+        let refused = held_on_osprey(&skiff, kind, command).await;
+        assert!(
+            refused.contains(AS_FAR_AS_THE_LINK) && !refused.contains("held on a Mac"),
+            "{what} is placed on osprey ({pi_fences_itself}), as far as the link: {refused}"
+        );
+    }
+}

@@ -669,3 +669,25 @@ fn a_fenced_carry_to_a_mac_whose_pi_fences_itself_is_refused_before_anything_end
         "nor is a Mac that declares nothing of pi, whose node starts it within its launcher"
     );
 }
+
+// An offer can't say which node its machine would run, nor what that
+// node would start outside its launcher, so no Mac is made for an
+// agent's held start, in either fence.
+#[test]
+fn no_mac_is_made_of_an_offer_for_an_agents_held_start() {
+    for (kind, said) in [(Kind::Fence, "fenced"), (Kind::Strict, "strictly fenced")] {
+        assert_eq!(
+            lifts_fence_offered(kind, "osprey", Some(MAC)),
+            Some(format!(
+                "osprey would be a Mac, where a {said} session started held would run outside \
+                 any fence"
+            )),
+            "an offer of a Mac is refused a {said} agent's held start before it is made"
+        );
+        assert_eq!(
+            lifts_fence_offered(kind, "osprey", Some("linux")),
+            None,
+            "and one of a Linux machine is left to what it would declare"
+        );
+    }
+}
