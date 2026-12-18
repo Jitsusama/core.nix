@@ -353,6 +353,119 @@ fn a_run_that_is_laid_names_its_command_inside_its_laying_and_none_of_its_own() 
     );
 }
 
+// A node that lays runs and knows no stranger's laying lays one
+// said `stranger` beside `laid` in a scratch it takes away as the
+// laying's line is answered. So a stranger's laying rides under a
+// key of its own, which such a node reads past, left a run that
+// names no command; and a run names one key, never both.
+#[test]
+fn a_strangers_laying_rides_under_a_key_of_its_own_and_reads_back_as_written() {
+    let said = r#"{"Run":{"work":{},"command":[],"stranger":true,"laid_stranger":{"command":["nix","build"],"life":900}}}"#;
+    let written = serde_json::to_value(Request::Run(run_read(said))).expect("it writes");
+    let run = &written["Run"];
+    assert_eq!(
+        (&run["laid_stranger"], run.get("laid"), &run["stranger"]),
+        (
+            &serde_json::json!({"command": ["nix", "build"], "life": 900}),
+            None,
+            &serde_json::json!(true)
+        ),
+        "its laying is written under its own key, and under no other: {written}"
+    );
+    assert_eq!(
+        run_read(&written.to_string()),
+        run_read(said),
+        "it reads back as written: {written}"
+    );
+    let before: RunBefore = serde_json::from_value(run.clone()).expect("it reads past the key");
+    assert!(
+        before.command.is_empty() && before.laid.is_none(),
+        "a node from before the key is left a run that names no command and lays none"
+    );
+    let both = r#"{"Run":{"work":{},"command":[],"laid":{"command":["true"]},"laid_stranger":{"command":["true"]}}}"#;
+    let read = serde_json::from_str::<Request>(both);
+    let twice = "a run lays one command, under `laid` or under `laid_stranger`, and this says \
+                 both, so it is no run: say one of them alone";
+    assert!(
+        read.is_err_and(|error| error.to_string().contains(twice)),
+        "a run that lays under both keys is no run"
+    );
+    let inside = r#"{"Run":{"work":{},"command":[],"laid":{"command":["true"],"stranger":true}}}"#;
+    assert!(
+        serde_json::from_str::<Request>(inside).is_err(),
+        "no word inside a laying says whose code it runs"
+    );
+}
+
+/// A run as a node from before a stranger's laying reads one: its
+/// command and the laying it knows, any other key read past.
+#[derive(serde::Deserialize)]
+struct RunBefore {
+    command: Vec<String>,
+    #[serde(default)]
+    laid: Option<serde_json::Value>,
+}
+
+// A laying's key and its run's own word each say whose code runs,
+// and a reader that believed the laxer would lay a stranger's code
+// as the person's own. The stricter holds, each pairing is written
+// one way, under the key a node from before it reads past, and the
+// key said as anything that is no laying is no run.
+#[test]
+fn a_laying_and_its_run_say_whose_code_runs_alike_and_the_stricter_holds() {
+    let written = |laying: &str, stranger: &str| {
+        let said = format!(
+            r#"{{"Run":{{"work":{{}},"command":[]{stranger},"{laying}":{{"command":["true"]}}}}}}"#
+        );
+        let written = serde_json::to_value(Request::Run(run_read(&said))).expect("it writes");
+        let run = &written["Run"];
+        let strangers = run.get("stranger") == Some(&serde_json::json!(true));
+        (
+            run.get("laid").is_some(),
+            run.get("laid_stranger").is_some(),
+            strangers,
+        )
+    };
+    let (own, strangers) = ((true, false, false), (false, true, true));
+    let each = [
+        ("laid", "", own),
+        ("laid", r#","stranger":false"#, own),
+        ("laid", r#","stranger":true"#, strangers),
+        ("laid_stranger", r#","stranger":true"#, strangers),
+        ("laid_stranger", "", strangers),
+        ("laid_stranger", r#","stranger":false"#, strangers),
+    ];
+    for (laying, stranger, as_written) in each {
+        assert_eq!(
+            written(laying, stranger),
+            as_written,
+            "{laying}{stranger}: whether it is written under `laid`, under `laid_stranger`, \
+             and as a stranger's"
+        );
+    }
+    // One built here a stranger's, its laying saying nothing of it.
+    let mut built = run_read(r#"{"Run":{"work":{},"command":[],"stranger":true}}"#);
+    let laying = serde_json::json!({"command": ["true"]});
+    built.laid = Some(Box::new(
+        serde_json::from_value(laying).expect("a laying reads"),
+    ));
+    let built = serde_json::to_value(Request::Run(built)).expect("it writes");
+    assert!(
+        built["Run"].get("laid").is_none() && built["Run"].get("laid_stranger").is_some(),
+        "no writer writes a stranger's laying under `laid`: {built}"
+    );
+    for none in ["null", "7", r#""true""#, "{}"] {
+        for beside in ["", r#","laid":{"command":["true"]}"#] {
+            let said =
+                format!(r#"{{"Run":{{"work":{{}},"command":[],"laid_stranger":{none}{beside}}}}}"#);
+            assert!(
+                serde_json::from_str::<Request>(&said).is_err(),
+                "the key said as no laying is no run: {said}"
+            );
+        }
+    }
+}
+
 #[test]
 fn an_ask_of_a_laid_run_names_it_and_nothing_to_run() {
     let said = r#"{"Run":{"work":{},"command":[],"ran":{"name":"tern:abcdefghijklmnop","within":60,"output":true,"end":true}}}"#;
