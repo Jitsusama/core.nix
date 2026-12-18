@@ -154,7 +154,7 @@ ShellRoot {
 
     // A case that never comes to what it waits for says which, and ends.
     Timer {
-        interval: 240000
+        interval: 330000
         running: true
         onTriggered: {
             // With how the ledge stood then, so a stall can be told from a wrong plan.

@@ -200,9 +200,10 @@ function lasted(speed, deep) {
 // her fall's weight (Ways.falling, for a cat of her `cell` and `tall`),
 // and beside her wherever she's straight over or under where the row
 // is drawn (`her`, else null), at her height however she comes down:
-// she set off first, and a row behind her would be behind the window
-// niri grows into the place wherever the ledge is drawn under the
-// windows. Where a window grown from under her lifts her, it rises
+// she set off first, and they fall in front of the window niri grows
+// into the place as one piece (MarginCat.inFront raises her surface,
+// the ledge on it, for the fall's leg), so a row behind her would be
+// two falls. Where a window grown from under her lifts her, it rises
 // with her. From `fall`, how
 // it fell so far ({ from, at }, null as it begins), the row's `y` now
 // and the y it lands at (`to`), by the `clock` in ms: its new `y`,

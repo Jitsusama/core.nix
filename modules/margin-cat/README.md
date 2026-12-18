@@ -537,8 +537,8 @@ and judges nothing until they're heard:
   with its ground gone, all of the row at one speed, and no other way
   but by the puppy. Where she leaves the row's side on her way down it
   falls on by itself to the top or the floor under her seat. The fall
-  waits on no blink, since a window grown into the place would be over
-  the row.
+  waits on no blink: she falls at once, in front of the window grown
+  into the place, and the row is one piece with her.
 - Landed where she sits, as on the floor of a workspace left empty,
   it lies as it lay. Landed on the floor with a window left, which is
   no seat, the puppy packs there and goes round by the screen's edge
