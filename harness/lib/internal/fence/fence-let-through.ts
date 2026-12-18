@@ -2,9 +2,11 @@
  * What the fence lays of its own accord: in the runtime folder, by name
  * within it, the doors it lets through read-only and pi's own folder,
  * and outside it, the folders it covers after a machine's grants. Its
- * own module, since two readers need the same names: the fence, which
- * lays them, and a machine's grants (`../sandbox/machine-grants.ts`),
- * which must never bind over one and undo how the fence laid it.
+ * own module, since three readers need the same names: the fence, which
+ * lays them, a machine's grants (`../sandbox/machine-grants.ts`),
+ * which must never bind over one and undo how the fence laid it, and
+ * the names a machine lets through (`fence-machine-through.ts`), none
+ * of which may be one.
  */
 
 /**

@@ -1,12 +1,17 @@
 /**
  * A line the person writes to a session that rests blocked ends no
- * block: it stands, marked as written to, and the run that line
- * starts settles it.
+ * block: it stands, marked as written to, and the reply to that
+ * line settles it.
  *
  * Their line used to end a `Blocked:` at once. A run that was then
  * stopped, that ended with no words, or that ended with its process
  * put nothing back: their answer was spent, the session had taken
- * nothing of it, and the ask was gone from their list.
+ * nothing of it, and the ask was gone from their list. Then such a
+ * run took the mark off in place, and so did a reply that rested on
+ * the same line: the block they had answered read as waiting on them
+ * again with nothing said. So only a reply settles the mark, and one
+ * that rests on the same line again ends the block as of their line
+ * and raises it anew, once, saying when it first stood.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -121,58 +126,72 @@ describe("a line of theirs to a session that rests blocked", () => {
 });
 
 describe("a line written to a block whose run takes nothing of it", () => {
-	it("leaves the block as it stood when that run is stopped", () => {
-		const { block, ended, logged, later, ends, writes, stops, onDisk } =
-			blocked();
+	it("leaves the block marked when that run is stopped, and its log says the run had no reply", () => {
+		const rig = blocked();
+		const { block, blocks, ended, logged, unreplied, later, ends, writes } =
+			rig;
+		const { stops, onDisk } = rig;
 		ends(WHOLE);
-		const before = block();
 		later(3);
 		writes();
+		const marked = block();
 		later(1);
 
 		stops();
 
-		expect(logged, "only a question kept is counted as one").toEqual([]);
 		expect(ended("blocked"), "never off their list").toBe(false);
-		expect(block(), "its since to the millisecond, mark off").toEqual(before);
-		expect(onDisk()).not.toHaveProperty("writtenTo");
+		expect(blocks(), "and nothing said of it").toBe(2);
+		expect(block()).toEqual(marked);
+		expect(onDisk()?.writtenTo).toBe(new Date(T0 + 3 * MINUTE).toISOString());
+		expect(logged, "no ask was asked again").toEqual([]);
+		expect(unreplied).toEqual([
+			{
+				kind: "blocked",
+				asked: "on the key only you hold.",
+				since: new Date(T0).toISOString(),
+				at: new Date(T0 + 3 * MINUTE).toISOString(),
+				ended: new Date(T0 + 4 * MINUTE).toISOString(),
+				cause: "stopped",
+			},
+		]);
 	});
 
-	it("leaves the block as it stood when that run ends with no words", () => {
+	it("leaves the block marked when that run ends with no words", () => {
 		const { block, ended, later, ends, writes } = blocked();
 		ends(WHOLE);
-		const before = block();
 		later(3);
 		writes();
+		const marked = block();
 
 		ends("");
 
 		expect(ended("blocked"), "a run with no words ends no block").toBe(false);
-		expect(block()).toEqual(before);
+		expect(block()).toEqual(marked);
 	});
 
-	it("leaves the block as it stood when that run ends with its process", () => {
+	it("leaves the block marked when that run ends with its process", () => {
 		const first = blocked();
 		first.ends(WHOLE);
-		const before = first.block();
 		first.later(3);
 		first.writes();
+		const marked = first.block();
 
 		// A new process, its wants read from the session's file.
 		const again = blocked();
 		again.here.restore();
 
-		expect(again.block()).toEqual(before);
-		expect(again.onDisk()).not.toHaveProperty("writtenTo");
+		expect(again.block()).toEqual(marked);
+		expect(again.onDisk()).toHaveProperty("writtenTo");
+		expect(again.unreplied.map((one) => one.cause)).toEqual(["start"]);
 	});
 
-	it("leaves a question beside it as it stood too", () => {
+	it("leaves a question beside it marked too", () => {
 		const { block, question, ended, later, ends, writes, stops } = blocked();
 		ends(ASK);
 		ends(WHOLE);
-		const before = { block: block(), question: question() };
 		later(2);
 		writes();
+		const marked = { block: block(), question: question() };
 
 		stops();
 
@@ -180,13 +199,13 @@ describe("a line written to a block whose run takes nothing of it", () => {
 			ended("blocked") || ended("question"),
 			"a stopped run ends neither",
 		).toBe(false);
-		expect({ block: block(), question: question() }).toEqual(before);
+		expect({ block: block(), question: question() }).toEqual(marked);
 	});
 });
 
 describe("the reply to a line written to a block", () => {
-	it("keeps the row it was where it ends on that very line", () => {
-		const { block, blocks, ended, logged, later, ends, writes } = blocked();
+	it("ends it as of their line and raises it anew, once, where it ends on that very line", () => {
+		const { block, blocks, logged, later, ends, writes, onDisk } = blocked();
 		ends(WHOLE);
 		const before = block();
 		later(3);
@@ -194,11 +213,38 @@ describe("the reply to a line written to a block", () => {
 		later(2);
 
 		ends(`I tried the old key, which is refused.\n\n${BLOCK}`);
+		ends(`A peer wrote.\n\n${BLOCK}`);
 
-		expect(logged, "only a question kept is counted as one").toEqual([]);
-		expect(ended("blocked"), "one ask, never raised a second time").toBe(false);
-		expect(block(), "the words that first laid it out").toEqual(before);
-		expect(blocks(), "said, marked, and said with the mark off").toBe(3);
+		const again = new Date(T0 + 5 * MINUTE).toISOString();
+		const first = new Date(T0).toISOString();
+		expect(blocks(), "said, marked, ended and said anew, once").toBe(4);
+		expect(block()).toMatchObject({
+			said: before?.said,
+			since: again,
+			firstSince: first,
+		});
+		expect(
+			block(),
+			"the mark went with the one they wrote to",
+		).not.toHaveProperty("writtenTo");
+		expect(onDisk(), "kept so through a start").toMatchObject({
+			since: again,
+			firstSince: first,
+		});
+		expect(logged).toEqual([
+			{
+				asked: "on the key only you hold.",
+				taken: {
+					said: "on the key only you hold.",
+					since: first,
+					at: new Date(T0 + 3 * MINUTE).toISOString(),
+					by: "word",
+				},
+				kept: again,
+				cause: "reply",
+				kind: "blocked",
+			},
+		]);
 	});
 
 	it("ends it as of their line where it rests on another, which rises anew", () => {
@@ -227,14 +273,16 @@ describe("the reply to a line written to a block", () => {
 		);
 	});
 
-	it("keeps the row, and ends a question marked beside it, as of their line", () => {
-		for (const judged of [true, false]) {
-			forgetWants();
+	it.each([
+		["here", true],
+		["by their absence", false],
+	])(
+		"raises it anew, and ends a question marked beside it, as of their line, judged %s",
+		(_how, judged) => {
 			const { block, blocks, ended, here, later, ends, writes, awayEnds } =
 				blocked();
 			ends(ASK);
 			ends(WHOLE);
-			const before = block();
 			later(3);
 			writes();
 			later(2);
@@ -243,21 +291,23 @@ describe("the reply to a line written to a block", () => {
 			if (judged) ends(reply);
 			else here.restedBlocked(reply, awayEnds(reply));
 
-			const how = judged ? "judged here" : "judged by their absence";
-			expect(ended("question"), how).toBe(true);
-			expect(block(), how).toEqual(before);
-			expect(blocks(), how).toBe(3);
-		}
-	});
+			expect(ended("question"), "their line answered it too").toBe(true);
+			expect(block()).toMatchObject({
+				since: new Date(T0 + 5 * MINUTE).toISOString(),
+				firstSince: new Date(T0).toISOString(),
+			});
+			expect(blocks()).toBe(4);
+		},
+	);
 
-	it("stands, the mark off, where their absence judges a run stopped after an earlier reply", () => {
+	it("stands, marked, where their absence judges a run stopped after an earlier reply", () => {
 		const { block, question, ended, here, later, ends, writes } = blocked();
 		ends(ASK);
 		ends(WHOLE);
-		const before = block();
-		const asked = question();
 		later(3);
 		writes();
+		const before = block();
+		const asked = question();
 		later(1);
 
 		// The run ended on a reply, went on, and was stopped before it
@@ -304,21 +354,24 @@ describe("the reply to a line written to a block", () => {
 });
 
 describe("the reply to a line written to a block, in a run their absence judges", () => {
-	it("keeps the row it was where it rests on that very line", () => {
-		const { block, blocks, ended, here, later, ends, writes, awayEnds } =
-			blocked();
+	it("raises it anew, once, where it rests on that very line", () => {
+		const { block, blocks, here, later, ends, writes, awayEnds } = blocked();
 		ends(WHOLE);
 		const before = block();
 		later(3);
 		writes();
+		later(1);
 		const reply = `The old key is refused.\n\n${BLOCK}`;
 
 		const answers = awayEnds(reply);
 		here.restedBlocked(reply, answers);
 
-		expect(ended("blocked"), "the same line keeps its row").toBe(false);
-		expect(block()).toEqual(before);
-		expect(blocks()).toBe(3);
+		expect(block()).toMatchObject({
+			said: before?.said,
+			since: new Date(T0 + 4 * MINUTE).toISOString(),
+			firstSince: new Date(T0).toISOString(),
+		});
+		expect(blocks(), "said, marked, ended and said anew").toBe(4);
 	});
 
 	it("ends it as of their line where the run rests on another", () => {

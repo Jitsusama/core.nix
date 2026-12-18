@@ -62,6 +62,7 @@ import {
 import { type ParentCame, parentArrives } from "./parent-laid.ts";
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
+import type { PartsTaken } from "./scratch-parts-taken.ts";
 import type { TakenSaid } from "./scratch-taken.ts";
 import {
 	inTurnByName,
@@ -192,6 +193,12 @@ export interface Arriving extends Placing, TreesArriving {
 	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
 	/** Hears what an earlier arrival's record says of that archive taken away since. */
 	readonly archiveTaken?: (taken: TakenSaid) => void;
+	/**
+	 * Hears what an earlier arrival's record says of the scratch's
+	 * parts taken, where this one found them laid and gone
+	 * (scratch-parts-taken.ts).
+	 */
+	readonly partsTaken?: (taken: PartsTaken) => void;
 	/** Hears what became of the whole log its done file says its file was rolled from (parent-laid.ts). */
 	readonly parentCame?: (came: ParentCame) => void;
 	/**

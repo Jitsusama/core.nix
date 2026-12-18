@@ -1457,7 +1457,7 @@ impl Store for Memory {
         if held.carries(session, machine) {
             if let Some(presence) = held.presences.remove(session) {
                 held.stuck.forget_far(session);
-                held.let_go(session, machine, presence);
+                held.let_go(session, machine, &presence);
             }
             let late = held.removes_fail_late;
             if late.is_none() && held.holds_for(session, machine) {

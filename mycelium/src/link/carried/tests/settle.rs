@@ -21,6 +21,40 @@ fn said_of(tree: Option<&str>) -> Value {
     json!({ "Settle": asked })
 }
 
+/// Holds that `said`, an ask as a node says it to a link, is handed
+/// to no link whose `Carry` said `older` and no `word`, its asker
+/// told `why`, and is handed to one that said `word`, as a link of
+/// this build says as it connects.
+pub(super) fn handed_only_to_a_link_that_says(word: &str, said: &Value, older: &str, why: &str) {
+    let asked = || {
+        let carried: Carried = serde_json::from_value(said.clone()).expect("the ask reads");
+        (carried, ())
+    };
+    let said_by = |word: &str| {
+        let line = json!({"Carry": {"machine": "tern", word: true}});
+        let line: Request = serde_json::from_value(line).expect("the line reads");
+        Carries::asked(&line).expect("a link's line").1
+    };
+    assert_eq!(
+        said_by(older).reads(asked(), "tern").map(|_| ()),
+        Err(why.to_owned()),
+        "a link that said no `{word}` is handed none"
+    );
+    assert_eq!(
+        said_by(word).reads(asked(), "tern").map(|_| ()),
+        Ok(()),
+        "a link that said the word is handed the ask"
+    );
+    let this = Carries::asked(&carries("tern", false))
+        .expect("a link's line")
+        .1;
+    assert_eq!(
+        this.reads(asked(), "tern").map(|_| ()),
+        Ok(()),
+        "a link of this build says the word as it connects"
+    );
+}
+
 // The machine asked lets go the trees of the session named, or the
 // one tree, so both reach the link that carries the ask as the
 // node said them: no tree where it names none.
@@ -73,36 +107,11 @@ fn an_ask_to_settle_is_put_to_no_end_whose_hello_says_no_settles() {
 // connected, which a link of this build says.
 #[test]
 fn an_ask_to_settle_is_handed_to_no_link_that_said_no_settles() {
-    let asked = || {
-        let carried: Carried = serde_json::from_value(said_of(None)).expect("the ask reads");
-        (carried, ())
-    };
-    let said_by = |line: Value| {
-        let line: Request = serde_json::from_value(line).expect("the line reads");
-        Carries::asked(&line).expect("a link's line").1
-    };
-    let before = said_by(json!({"Carry": {"machine": "tern", "stands": true}}));
-    assert_eq!(
-        before.reads(asked(), "tern").map(|_| ()),
-        Err(
-            "tern's link here is from before this ask, so tern was asked nothing and let no \
-             tree go; ask again once that link is made afresh"
-                .to_owned()
-        ),
-        "a link that said no `settles` is handed none"
-    );
-    let newer = said_by(json!({"Carry": {"machine": "tern", "settles": true}}));
-    assert_eq!(
-        newer.reads(asked(), "tern").map(|_| ()),
-        Ok(()),
-        "a link that said the word is handed the ask"
-    );
-    let this = Carries::asked(&carries("tern", false))
-        .expect("a link's line")
-        .1;
-    assert_eq!(
-        this.reads(asked(), "tern").map(|_| ()),
-        Ok(()),
-        "a link of this build says the word as it connects"
+    handed_only_to_a_link_that_says(
+        "settles",
+        &said_of(None),
+        "stands",
+        "tern's link here is from before this ask, so tern was asked nothing and let no tree \
+         go; ask again once that link is made afresh",
     );
 }

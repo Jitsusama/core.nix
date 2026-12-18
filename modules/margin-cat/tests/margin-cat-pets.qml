@@ -66,7 +66,7 @@ QtObject {
                 && /[%&~;:]/.test(Drawings.poses[name].join(""))),
             []);
         // His bag is one drawing (Joel, 2026-12-17 23:10Z: "Even his bag changes sizes
-        // when it is on or off him"): wherever its canvas shows, across his back, behind
+        // when it is on or off him"): wherever its canvas shows, across his back, by
         // him or laid, it's the laid bag's own pixels, moved and never redrawn, so no
         // drawing of him can hold a smaller bag or a bigger one.
         const laid = Drawings.poses.mailbag;
@@ -81,14 +81,38 @@ QtObject {
         expect("his bag is the laid bag's own pixels wherever he has it",
             [bagged.length > 60, bagged.filter(name => !itsOwn(canvas(Drawings.poses[name])))],
             [true, []]);
+        // And it's seen as one size (the same words): it's on his near side, so he's behind
+        // it and never it behind him. Where it lies, as he stands over it, squats and sits
+        // against it, every pixel of it is in sight; on his back, every pixel past his head
+        // and his flown ear, his tail behind it. Under him it was a sliver three
+        // columns wide and a wedge past his haunch, and worn it had his tail on its face.
+        // Turning about he's square on, and it's behind him where he isn't.
+        const ink = laid.reduce((cells, row, y) => cells.concat(Array.from(row)
+            .map((cell, x) => ({ x: x + 7, y: y - 20, cell })).filter(at => at.cell !== ".")), []);
+        const top = name => Drawings.poses[name].findIndex(row => /[%&]/.test(row)) - 1;
+        const lost = (name, from) => ink.filter(at => at.x >= from
+            && (Drawings.poses[name][at.y + top(name)] ?? "")[at.x] !== at.cell).length;
+        const side = bagged.filter(name => !/^mailbag$|(About|Veering)$/.test(name));
+        expect("his bag is whole where it lies and whole past his head on his back",
+            [side.length > 60, side.filter(name => lost(name, top(name) < 20 ? 25 : 0) > 0)],
+            [true, []]);
+        // Stood behind it he was a head on a box, no leg of his seen. A foreleg stands
+        // on the ledge before the bag's near edge, his chest over its lip, and none is
+        // up on it (Joel, 2026-12-14 16:52Z, of two paws up on a letter: "it looks
+        // weird"), which the bag whole where it lies holds.
+        const planted = name => /[#=+']/.test(Drawings.poses[name][square - 2].slice(0, 12));
+        expect("where his bag lies a paw of his is on the ledge before it",
+            [side.filter(name => top(name) === 20).length,
+                side.filter(name => top(name) === 20 && !planted(name))], [16, []]);
     }
 
     // The puppy sat is one dog (Joel, 2026-12-17 23:10Z: "the puppy currently has way less
     // care and attention than the kitty in so many ways, timing, sizing, animation
     // quality"): facing or three quarters round, a letter in his jaws or none, his bag
-    // behind him or laid by, each sit he holds and its blink, wag and ear has its top on
+    // by him or laid by, each sit he holds and its blink, wag and ear has its top on
     // the one row and as much of him lit as when he stands, his bag none of him. He sat
-    // at 81 to 96% of his stand, his tops on three rows.
+    // at 81 to 96% of his stand, his tops on three rows. Sat with his bag it stands before
+    // his haunch, so there he's counted over its top, against his bare sit over that row.
     function sits(expect) {
         const held = /^puppy(Sitting|Waiting|Settling|Offering|(Posting|Bearing)Sat)/;
         const eased = /(Lidded|Shut|Wag|Cocked|Perked|Flicked)?$/;
@@ -97,10 +121,12 @@ QtObject {
         const his = name => Drawings.poses[name].map(row => row.replace(/[%&~;:]/g, "."));
         const top = name => his(name).findIndex(row => /[^.]/.test(row));
         const lit = name => his(name).join("").replace(/\./g, "").length;
-        const stood = lit("puppyStanding");
+        const over = name => his(name).slice(0, 20).join("").replace(/\./g, "").length;
+        const sized = name => /Sat/.test(name)
+            ? over(name) / over("puppySettling") : lit(name) / lit("puppyStanding");
         expect("sat, his every sit is one height and no smaller than he stands",
-            [sat.length, sat.filter(name => top(name) !== 9 || lit(name) < 0.95 * stood
-                || lit(name) > 1.08 * stood)], [25, []]);
+            [sat.length, sat.filter(name => top(name) !== 9 || sized(name) < 0.95
+                || sized(name) > 1.08)], [25, []]);
     }
 
     // Falling he's one dog too (the same words of Joel's): legs out and then legs down for

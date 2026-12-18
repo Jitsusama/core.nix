@@ -17,9 +17,8 @@ import {
 	SEEN_EACH_MS,
 } from "../../../../lib/internal/room/lane-aside-keep-goes.ts";
 import { lies } from "../carry/support/machines.ts";
-import { NOW } from "./support/aside.ts";
+import { DAY, NOW } from "./support/aside.ts";
 import {
-	DAY,
 	folderWent,
 	iso,
 	keepsKept,
@@ -91,25 +90,35 @@ describe("a keep named as past its days", () => {
 });
 
 describe("a keep whose hypha's Journey doesn't take its line", () => {
-	it("is not named, and so never taken, while this machine keeps that record", async () => {
-		const at = await keptAside();
-		folderWent(at, NOW);
-		const journal = () => false;
+	it.each([
+		["answers that it took none", () => false],
+		[
+			"throws",
+			() => {
+				throw new Error("the hypha's folder is gone");
+			},
+		],
+	])(
+		"is not named, and so never taken, while this machine keeps that record and its Journey %s",
+		async (_how, journal) => {
+			const at = await keptAside();
+			folderWent(at, NOW);
 
-		const first = await passAt(at, NOW + KEPT_FOR_MS, { journal });
-		const later = await passAt(at, NOW + KEPT_FOR_MS + 9 * DAY, { journal });
+			const first = await passAt(at, NOW + KEPT_FOR_MS, { journal });
+			const later = await passAt(at, NOW + KEPT_FOR_MS + 9 * DAY, { journal });
 
-		for (const passed of [first, later]) {
-			expect(passed.went).toMatchObject({ named: [], gone: [] });
-			expect(passed.went.stayed).toEqual([
-				{
-					at: at.keep.at,
-					why: "its hypha's Journey didn't take the line that names it, so a pass after this one names it",
-				},
-			]);
-		}
-		expect(lies(join(at.keep.at, GOES_NOTE))).toBe("gone");
-	});
+			for (const passed of [first, later]) {
+				expect(passed.went).toMatchObject({ named: [], gone: [] });
+				expect(passed.went.stayed).toEqual([
+					{
+						at: at.keep.at,
+						why: "its hypha's Journey didn't take the line that names it, so a pass after this one names it",
+					},
+				]);
+			}
+			expect(lies(join(at.keep.at, GOES_NOTE))).toBe("gone");
+		},
+	);
 
 	it("stays where the line that it goes isn't taken, though it was named a day ago", async () => {
 		const at = await keptAside();
@@ -194,6 +203,25 @@ describe("a keep whose hypha's Journey doesn't take its line", () => {
 		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
 	});
 
+	it("stays where its Journey took the line that names it and this machine keeps that hypha's record no more", async () => {
+		const at = await keptAside();
+		folderWent(at, NOW);
+		const due = NOW + KEPT_FOR_MS;
+		await namedADay(at, due);
+		rmSync(at.record, { recursive: true });
+
+		const took = await passAt(at, due + NAMED_FOR_MS);
+
+		expect(took.went).toMatchObject({ gone: [], named: [] });
+		expect(took.went.stayed).toEqual([
+			{
+				at: at.keep.at,
+				why: "its hypha's Journey took the line that names it, and this machine keeps that hypha's record no more, so the line that it goes can't be written there",
+			},
+		]);
+		expect(lies(join(at.keep.at, "repository-1.bundle"))).toBe("there");
+	});
+
 	it("is told nothing of a keep whose mark can't be written: the line that names it waits for the mark", async () => {
 		const at = await keptAside();
 		folderWent(at, NOW);
@@ -235,8 +263,12 @@ describe("the mark a pass names a keep by", () => {
 		["says no time it was named", '{"goesAfter":"GOES"}'],
 		["was named ahead of the clock", '{"named":"AHEAD","goesAfter":"GOES"}'],
 		[
-			"counts hours of running to a time ahead of the clock",
+			"counts its passes to a time ahead of the clock",
 			'{"named":"GOES","seen":"AHEAD","hours":99,"told":true,"goesAfter":"GOES"}',
+		],
+		[
+			"counts its passes to no time that reads",
+			'{"named":"GOES","seen":"lately","hours":99,"told":true,"goesAfter":"GOES"}',
 		],
 	])("lets no pass take the keep where it %s", async (_what, text) => {
 		const at = await keptAside();
@@ -244,7 +276,7 @@ describe("the mark a pass names a keep by", () => {
 		const due = NOW + KEPT_FOR_MS;
 		writeFileSync(
 			join(at.keep.at, GOES_NOTE),
-			text.replace("GOES", iso(due)).replace("AHEAD", iso(due + 9 * DAY)),
+			text.replaceAll("GOES", iso(due)).replace("AHEAD", iso(due + 9 * DAY)),
 		);
 
 		const passed = await passAt(at, due + 2 * DAY);
@@ -252,5 +284,21 @@ describe("the mark a pass names a keep by", () => {
 		expect(passed.went.gone).toEqual([]);
 		expect(passed.went.named).toMatchObject([{ at: at.keep.at }]);
 		expect(markOf(at.keep.at).named).toBe(iso(due + 2 * DAY));
+	});
+
+	it("earns no more passes than its own times allow: one that says ninety-nine, named two hours before, takes no keep", async () => {
+		const at = await keptAside();
+		folderWent(at, NOW);
+		const due = NOW + KEPT_FOR_MS;
+		const named = iso(due + 23 * SEEN_EACH_MS);
+		writeFileSync(
+			join(at.keep.at, GOES_NOTE),
+			JSON.stringify({ named, seen: named, hours: 99, goesAfter: iso(due) }),
+		);
+
+		const passed = await passAt(at, due + 25 * SEEN_EACH_MS);
+
+		expect(passed.went).toMatchObject({ gone: [], named: [], waiting: 1 });
+		expect(markOf(at.keep.at)).toMatchObject({ named, hours: 1 });
 	});
 });

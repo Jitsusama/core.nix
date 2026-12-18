@@ -41,6 +41,19 @@
 # head whose lent-check-run.sh names no lane, as one cut before this
 # is: its check would run whole in each.
 #
+# The host lane is started first, and says the moment it starts
+# test:host here on a runtime (gate_lane_starts). Only then is the
+# rest lane told to leave test:host's own files to it
+# (LENT_CHECK_HOSTED, which the head's lent-check-run.sh reads): the
+# rest ran the host's whole suites among the process files a change
+# reaches wherever the gate named a runtime, beside a test:host that
+# ran them too, and one gate's rest took 1,904 s so on 18 December
+# 2026 for 652 s of test:host. Where the host lane says none is owed,
+# refuses, or takes a keeper's run, the rest lane is told nothing and
+# runs them as before, and so it is for a head whose lent-check-run.sh
+# doesn't name that word. Nothing is green by the rest lane alone:
+# the host lane that said it starts ends 0 only where test:host does.
+#
 # The first lane to end other than 0 stops the others, so a head the
 # type check refuses in a minute doesn't hold the room for the unit
 # lane's twenty. A lane is stopped by its processes, read from /proc:
@@ -97,6 +110,11 @@ GATE_LANE_REST_WORKERS=4
 # each paid a whole gate again. It goes back to `wider` once a gate
 # takes its width from the room as it starts.
 GATE_UNIT_WORKERS=four
+
+# The one word that has the rest lane run test:host's files again
+# beside it: `once` leaves them to a test:host the host lane started,
+# and any other word never does.
+GATE_HOST_FILES=once
 
 # The most unit files a gate names at once, whatever the room: no
 # room past 64 cores has run the lane wider.
@@ -166,6 +184,16 @@ gate_lane_done() {
   exit "$code"
 }
 
+# gate_lane_starts WORDS...: where this gate was started as a lane,
+# says WORDS, that test:host starts here and on which runtime, in a
+# file beside the one it ends in, before the run is made; otherwise
+# nothing. The gate that started the lanes waits for it, or for the
+# lane's end, before it starts the check's two.
+gate_lane_starts() {
+  [[ -n $gate_lane_says ]] || return 0
+  echo "$*" > "${gate_lane_says%.said}.starts"
+}
+
 # Sets gate_lane_unit, gate_lane_rest and gate_lane_host, the files
 # each lane runs at once on a room of CORES, which together never
 # pass CORES. The rest's is as named above. test:host's is what it
@@ -216,6 +244,20 @@ gate_lane_widens() {
   [[ $GATE_UNIT_WORKERS == wider ]] || return 0
   config=$(stored cat-file blob "$head_id:vitest.config.ts" 2> /dev/null) || config=
   if [[ $config == *PI_UNIT_WORKERS* ]]; then gate_lane_wider=1; fi
+}
+
+# Sets gate_lane_left to 1 where the rest lane of head_id is told to
+# leave test:host's files to test:host, and to nothing where it runs
+# them itself: the gate's word says once, the host lane has said that
+# test:host starts, and the head's own lent-check-run.sh names the
+# variable it is told in. A head cut before that would run them
+# whatever it was told, and its lane's line would say otherwise.
+gate_lane_leaves() {
+  local check
+  gate_lane_left=""
+  [[ $GATE_HOST_FILES == once && -e $gate_lanes_folder/host.starts ]] || return 0
+  check=$(stored cat-file blob "$head_id:scripts/lent-check-run.sh" 2> /dev/null) || check=
+  if [[ $check == *LENT_CHECK_HOSTED* ]]; then gate_lane_left=1; fi
 }
 
 # Sets gate_lanes_why to why the lanes of head_id run in turn on this
@@ -355,7 +397,7 @@ gate_lanes() {
   local said=$1 base=$2 room=$3 cores rest_said=${1%.log}-rest.log
   local hosted=$gate_said/$asked_id.test-host.log
   local name pid code took load failed="" began=$SECONDS
-  local live=(unit rest host) still word=() first second ran_on how
+  local live=(unit rest host) still word=() first second ran_on how left
   local -A ended=() seconds=() loads=() at_once=()
   if ! gate_lanes_folder=$(mktemp -d "$gate_home/lanes.XXXXXX"); then
     echo "lent-check-gate: no folder could be made under $gate_home for the lanes to say how they ended in, so nothing was checked." >&2
@@ -370,15 +412,22 @@ gate_lanes() {
   at_once=([unit]=$gate_lane_unit [rest]=$gate_lane_rest [host]=$gate_lane_host)
   echo "lent-check-gate: its lanes run beside each other on $cores cores: the unit tests it reaches $gate_lane_unit files at once, the rest of the check $gate_lane_rest, and test:host $gate_lane_host where it is owed"
   rm -f "$rest_said" "$hosted"
+  # The host lane first, and its first word or its end: whether
+  # test:host starts here, which takes a few seconds to tell.
+  gate_lane_start host gate_lane_host_gate
+  until [[ -e $gate_lanes_folder/host.starts || -e $gate_lanes_folder/host.said ||
+    -e $gate_lanes_folder/host.ended ]] || ! gate_lane_runs "${gate_lane_pid[host]}"; do
+    sleep 0.1
+  done
+  gate_lane_leaves
   gate_lane_start unit gate_here "$said" ${gate_tools[@]+"${gate_tools[@]}"} \
-    env -u PI_UNIT_WORKERS LENT_CHECK_INSIDE=1 LENT_CHECK_LANE=unit \
+    env -u PI_UNIT_WORKERS -u LENT_CHECK_HOSTED LENT_CHECK_INSIDE=1 LENT_CHECK_LANE=unit \
     ${gate_lane_wider:+"PI_UNIT_WORKERS=$gate_lane_unit"} \
     "${gate_lane_own[@]}" bash scripts/lent-check-run.sh "$base"
   gate_lane_start rest gate_here "$rest_said" ${gate_tools[@]+"${gate_tools[@]}"} \
-    env -u PI_UNIT_WORKERS LENT_CHECK_INSIDE=1 LENT_CHECK_LANE=rest \
-    PI_HOST_WORKERS="$gate_lane_rest" \
+    env -u PI_UNIT_WORKERS -u LENT_CHECK_HOSTED LENT_CHECK_INSIDE=1 LENT_CHECK_LANE=rest \
+    PI_HOST_WORKERS="$gate_lane_rest" ${gate_lane_left:+"LENT_CHECK_HOSTED=1"} \
     "${gate_lane_own[@]}" bash scripts/lent-check-run.sh "$base"
-  gate_lane_start host gate_lane_host_gate
 
   # Each lane as it ends; the first to end other than 0 stops the rest.
   while [[ ${#live[@]} -gt 0 ]]; do
@@ -428,7 +477,15 @@ gate_lanes() {
     elif [[ $name == host && ${word[0]-} != ran ]]; then
       echo "lent-check-gate: lane host: host-gate ended ${ended[$name]} in ${seconds[$name]} s before any test:host ran"
     else
-      echo "lent-check-gate: lane $name, ${at_once[$name]} at once: ended ${ended[$name]} in ${seconds[$name]} s, load ${loads[$name]}"
+      # What the rest lane said it left to test:host, where it was
+      # told to: how many files, and under which folders, as the
+      # first such line of its words says.
+      left=""
+      if [[ $name == rest && -n $gate_lane_left ]]; then
+        left=$(sed -n '/^lent-check-run: \([0-9][0-9]*\) process files this change reaches are left to test:host, which its gate runs beside this lane: \(.*\)$/{s//\1 files left to test:host: \2/p;q;}' "$rest_said" 2> /dev/null) || left=
+        left=", ${left:-an unread count of files left to test:host}"
+      fi
+      echo "lent-check-gate: lane $name, ${at_once[$name]} at once: ended ${ended[$name]} in ${seconds[$name]} s, load ${loads[$name]}$left"
     fi
   done
   echo "lent-check-gate: the lanes took $((SECONDS - began)) s beside each other"

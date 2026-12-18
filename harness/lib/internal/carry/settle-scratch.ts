@@ -424,7 +424,10 @@ function staysUnlooked(pass: Pass, name: string): string | undefined {
 }
 
 /** Why the entry at `path` stays for what a `looked` through it found, or its bytes. */
-function staysLooked(looked: Looked): string | { readonly bytes: number } {
+function staysLooked(
+	looked: Looked,
+	went: string,
+): string | { readonly bytes: number } {
 	if (looked === undefined) {
 		return `It holds more than ${WEIGHED_MOST} entries or couldn't be read through in ${WEIGHED_FOR_MS / 1000} seconds, so whether all of it went can't be told.`;
 	}
@@ -432,10 +435,10 @@ function staysLooked(looked: Looked): string | { readonly bytes: number } {
 		return `A repository lies in it at ${quoted(looked.repository)}.`;
 	}
 	if ("only" in looked) {
-		return `${quoted(looked.only)} is neither in the archive that went nor made again by this machine's rules, so this machine holds the only copy of it.`;
+		return `${quoted(looked.only)} is neither in ${went} that went nor made again by this machine's rules, so this machine holds the only copy of it.`;
 	}
 	if ("since" in looked) {
-		return `${quoted(looked.since)} was written here since it was held against the archive, so this machine holds the newer one.`;
+		return `${quoted(looked.since)} was written here since it was held against ${went}, so this machine holds the newer one.`;
 	}
 	return looked;
 }
@@ -472,6 +475,7 @@ async function shedOne(pass: Pass, name: string): Promise<Became> {
 	if (unlooked !== undefined) return stays(unlooked);
 	const looked = staysLooked(
 		await lookedThrough(top, name, pass, now() + WEIGHED_FOR_MS, now),
+		"taken" in pass.rests ? "the archive" : "the parts",
 	);
 	if (typeof looked === "string") return stays(looked);
 	// Asked after the look, which may take long, and so nearest the
@@ -625,7 +629,12 @@ async function passOf(
 	if (seated !== undefined) return { why: seated };
 	if (asked.shared(hypha) === "unread") return { why: SHARE_UNREAD };
 	const listed = existsSync(listedMark(asked.state));
-	const copy = ownCopy(asked, done, top, rests);
+	// Nothing is read where no entry is left to judge: an asking made
+	// again once all went would sum this machine's copy for no line.
+	const copy =
+		entriesOf(top).length === 0
+			? { holds: new Map<string, Stood>(), newer: [] }
+			: ownCopy(asked, done, top, rests);
 	if ("why" in copy) return copy;
 	const made = await madeAgainIn(done, top);
 	const { holds, newer } = copy;

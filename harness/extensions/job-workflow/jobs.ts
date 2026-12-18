@@ -15,6 +15,7 @@ import {
 	type JobHold,
 	type JobHost,
 	type JobOutcome,
+	type JobSaid,
 	type JobSpec,
 	jobStopReason,
 	type RunningJob,
@@ -27,6 +28,23 @@ import type { JobResult } from "./outbox.ts";
  * did not.
  */
 export const MAX_SUMMARY_CHARS = 4_000;
+
+/**
+ * How many ended jobs a registry keeps for a read after their end: as
+ * many as a session is likely to ask after, each a label and the end of
+ * what its work said.
+ */
+export const ENDED_KEPT = 16;
+
+/** A job that has ended, as a read after its end says it. */
+export interface JobEnd {
+	readonly kind: string;
+	readonly label: string;
+	/** True when the agent stopped it here, so no message said its end. */
+	readonly stopped?: true;
+	/** What its work said, where its producer held it. */
+	readonly said?: JobSaid;
+}
 
 /** One job as the list shows it. */
 export interface JobEntry {
@@ -70,6 +88,13 @@ export interface Jobs extends JobHost {
 	 * nothing more is said: `stopped`, or why it was not.
 	 */
 	stopForAgent(id: string): AgentStop;
+	/**
+	 * How the job once held as `id` ended, and what its work said where
+	 * its producer held that, for one of the last `ENDED_KEPT` to end
+	 * here; nothing for a job still running or one never held. Asking
+	 * changes nothing.
+	 */
+	endOf(id: string): JobEnd | undefined;
 	/** These results are in the session: tell their producers and let go. */
 	delivered(isWaiting: (id: string) => boolean): void;
 	/** The session ended: stop everything and accept nothing more. */
@@ -108,11 +133,18 @@ interface Held {
 	finished: boolean;
 }
 
-/** What a finished job says, bounded. */
+/**
+ * What a finished job says, bounded: both its ends, cut in the middle.
+ * A summary opens on how the work ended and closes on where the rest of
+ * it is kept, so a cut that kept only its start took the file's name
+ * off the very summaries long enough to need one.
+ */
 function bounded(outcome: JobOutcome): string {
 	const text = outcome.failed ? `Failed. ${outcome.summary}` : outcome.summary;
 	if (text.length <= MAX_SUMMARY_CHARS) return text;
-	return `${text.slice(0, MAX_SUMMARY_CHARS)}\n[cut at ${MAX_SUMMARY_CHARS} characters]`;
+	const half = MAX_SUMMARY_CHARS / 2;
+	const left = text.length - MAX_SUMMARY_CHARS;
+	return `${text.slice(0, half)}\n[${left} characters left out here, to keep to ${MAX_SUMMARY_CHARS}]\n${text.slice(-half)}`;
 }
 
 /**
@@ -130,8 +162,19 @@ export function createJobs(
 	now: () => number = Date.now,
 ): Jobs {
 	const held = new Map<string, Held>();
+	// The jobs that ended here, oldest first, for a read after their end.
+	const past = new Map<string, JobEnd>();
 	let next = 1;
 	let closed = false;
+
+	const remember = (id: string, end: JobEnd) => {
+		past.delete(id);
+		past.set(id, end);
+		for (const oldest of past.keys()) {
+			if (past.size <= ENDED_KEPT) break;
+			past.delete(oldest);
+		}
+	};
 
 	const end = (id: string, spec: JobSpec, failed: boolean) => {
 		ended({
@@ -143,10 +186,26 @@ export function createJobs(
 	};
 
 	const finish = (id: string, outcome: JobOutcome) => {
+		if (closed) return;
 		const job = held.get(id);
-		if (!job || job.finished || closed) return;
+		if (!job || job.finished) {
+			// Its end is said already, by a stop here or the person's: only
+			// what its work said, which arrives once that work is down, is
+			// still wanted, for a read of what the stop cut short.
+			const was = past.get(id);
+			if (was && was.said === undefined && outcome.said !== undefined) {
+				past.set(id, { ...was, said: outcome.said });
+			}
+			return;
+		}
 		job.finished = true;
-		post({ jobId: id, label: job.spec.label, text: bounded(outcome) });
+		const { kind, label } = job.spec;
+		remember(id, {
+			kind,
+			label,
+			...(outcome.said !== undefined ? { said: outcome.said } : {}),
+		});
+		post({ jobId: id, label, text: bounded(outcome) });
 		end(id, job.spec, outcome.failed === true);
 		changed();
 	};
@@ -169,6 +228,8 @@ export function createJobs(
 		};
 		if (closed) controller.abort(jobStopReason("session"));
 		else held.set(id, job);
+		// Work run again under the id it had is read as it runs, not as it ended.
+		past.delete(id);
 		changed();
 		return {
 			id,
@@ -180,6 +241,8 @@ export function createJobs(
 			withdraw: () => {
 				if (!job.finished || !held.has(id) || !retract(id)) return false;
 				held.delete(id);
+				// What it said stopped being true, so no read says it either.
+				past.delete(id);
 				// Nothing will be said, so whatever showed it waiting can go.
 				for (const listener of job.listeners.splice(0)) listener();
 				changed();
@@ -269,6 +332,11 @@ export function createJobs(
 			// finish, arriving once its work is down, is ignored.
 			job.finished = true;
 			held.delete(id);
+			remember(id, {
+				kind: job.spec.kind,
+				label: job.spec.label,
+				stopped: true,
+			});
 			// The work stops first, then whoever holds a lease on it hears it
 			// end: a lease let go while the work ran would hand its place on.
 			job.controller.abort(jobStopReason("agent"));
@@ -277,6 +345,7 @@ export function createJobs(
 			changed();
 			return "stopped";
 		},
+		endOf: (id) => past.get(id),
 		delivered(isWaiting) {
 			for (const [id, job] of held) {
 				if (!job.finished || isWaiting(id)) continue;

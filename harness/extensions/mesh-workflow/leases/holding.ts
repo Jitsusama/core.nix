@@ -30,24 +30,28 @@ function leaseSaid(lease: Lease): string {
  * The current leases `session` holds, and those its hands hold for it,
  * as a reason it can't go; nothing when it holds none. A run's own
  * leases (a change, an answer) count only once `runEnded`, since the run
- * ending gives them up.
+ * ending gives them up. A lease of its own that `aside` names isn't
+ * counted, as the claim of the command that asked the carry looking
+ * (own-ask.ts); a hand's always is, since `aside` knows only the
+ * session's own.
  */
 export function leasesHolding(
 	board: Board,
 	session: string,
 	runEnded: boolean,
 	at: number = Date.now(),
+	aside: (lease: Lease) => boolean = () => false,
 ): string | undefined {
 	const hands = board
 		.all()
 		.filter((holding) => holding.handOf === session)
 		.sort((one, other) => one.session.localeCompare(other.session));
-	const held = [board.of(session), ...hands]
-		.flatMap((holding) => holding?.leases ?? [])
-		.filter(
-			(lease) =>
-				isCurrent(lease, at) && (runEnded || !RUN_KINDS.has(lease.kind)),
-		);
+	const own = (board.of(session)?.leases ?? []).filter(
+		(lease) => !aside(lease),
+	);
+	const held = [...own, ...hands.flatMap((holding) => holding.leases)].filter(
+		(lease) => isCurrent(lease, at) && (runEnded || !RUN_KINDS.has(lease.kind)),
+	);
 	if (held.length === 0) return undefined;
 	const count = held.length === 1 ? "a lease" : `${held.length} leases`;
 	return `it holds ${count} (${held.map(leaseSaid).join("; ")})`;

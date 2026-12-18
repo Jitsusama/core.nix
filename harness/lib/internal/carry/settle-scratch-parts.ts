@@ -18,22 +18,33 @@
  * its bytes and its sum are the ones the done file names. A part
  * swapped between its sum and its holding is therefore never the
  * file that was summed, and one that changed while it was read is
- * refused.
+ * refused: one written in place with its time set back too, since
+ * it is looked at once more by when it was last changed
+ * ({@link standsAsRead}). Where a system names no open file, as a Mac does, the
+ * folder is held by its name alone, and is looked at again once
+ * every part is read: a link put there for the length of that
+ * reading and taken away before its end isn't seen.
  *
  * What it answers is what an archive's holding answers: each file
  * the parts hold that stands here as it went, as it stood then, and
- * the files that stand newer. A file goes only for standing byte for
- * byte in a part, and THE PARTS STAY: nothing under `bulk` is this
- * letting-go's to take, so every file that goes is still in this
- * machine's own parts, as it is in its own archive where the scratch
- * went in one. What takes a handover's parts away is the node's, on
- * a proof of its own.
+ * the files that stand newer. A file the carry took goes only for
+ * standing byte for byte in a part; what else goes is what this
+ * machine's own rules call made again, and folders that hold
+ * nothing else. THE PARTS STAY: nothing under `bulk` is this
+ * letting-go's to take, so every such file that goes is still in
+ * this machine's own parts, as it is in its own archive where the
+ * scratch went in one. What lets the parts go is a count of the
+ * laid scratch made outside the fence where it landed, which this
+ * doesn't read.
  *
  * Every part is summed and read through, and the files it holds
  * read beside it: three readings of the scratch's bytes in all, at
- * each asking, and the first asking on a machine only lists. A
- * scratch of 7 GiB is some 21 GiB read, on the machine the session
- * left, where no session waits on it.
+ * each asking that finds an entry to judge, and the first asking on
+ * a machine only lists. A scratch of 7 GiB is some 21 GiB read, on
+ * the machine the session left, where no session waits on it. An
+ * asking made again while an entry stays sums every part anew, and
+ * a node asks up to sixteen times of one word: nothing is kept
+ * between askings of a part that summed right.
  *
  * What it doesn't do: tell two names in different parts that stand
  * here as one file, as names that differ only in case do on a disk
@@ -41,12 +52,12 @@
  * parts.
  */
 
-import type { Stats } from "node:fs";
+import { lstatSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { heldFolder } from "./held-folder.ts";
 import { BOUNDS, type Bounds, BULK } from "./scratch-goes.ts";
-import { held, quoted } from "./scratch-held.ts";
+import { held, quoted, sameFile } from "./scratch-held.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 
 /** A file as it stood when it was held against what it went in. */
@@ -88,6 +99,26 @@ const WITHIN: Bounds = {
 	entries: PART_BOUNDS.entries,
 };
 
+/**
+ * Whether the part that stands as `now` is the one read as `stood`,
+ * unchanged since: the same file, its bytes and the time it was
+ * written, and the time anything of it was last changed, which a
+ * writing in place moves whatever time it then sets.
+ */
+export function standsAsRead(stood: Stats, now: Stats): boolean {
+	return sameFile(stood, now) && stood.ctimeMs === now.ctimeMs;
+}
+
+/** What stands at `path` by now, itself and no link's end, or nothing. */
+function standsAt(path: string): Stats | undefined {
+	try {
+		return lstatSync(path);
+	} catch {
+		// Gone since it was read, which is no part to rest on.
+		return undefined;
+	}
+}
+
 /** This machine's parts of a scratch, and which they must be. */
 export interface OwnParts {
 	/** The scratch, as the disk names it. */
@@ -98,8 +129,6 @@ export interface OwnParts {
 	readonly parts: readonly Part[];
 	/** The machine the session landed on, for a line that names it. */
 	readonly on: string;
-	/** A part's entries; a part's own unless a test names smaller. */
-	readonly entries?: number;
 }
 
 /**
@@ -126,7 +155,7 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 			const proof = held({
 				archive: join(folder.at, part.file),
 				scratch: top,
-				bounds: { ...WITHIN, entries: own.entries ?? WITHIN.entries },
+				bounds: WITHIN,
 				bytes: part.bytes,
 				// Nothing is flushed: the parts stay, and what stands goes.
 				flush: { file() {}, folder() {} },
@@ -153,7 +182,17 @@ export function ownParts(own: OwnParts): OwnCopy | { readonly why: string } {
 					why: `${nth} isn't the part this carry's done file names, by its SHA-256, so the scratch stays whole here.`,
 				};
 			}
+			const now = standsAt(join(folder.at, part.file));
+			if (now === undefined || !standsAsRead(proof.stood, now)) {
+				return { why: `${nth} is no longer the file that was read.` };
+			}
 			newer.push(...proof.newer);
+		}
+		// Held by its name alone, it may have come to lead elsewhere.
+		if (folder.byName && folder.lies() !== partsFolderOf(top, here)) {
+			return {
+				why: `The folder this machine's own parts lie in, ${quoted(lies)}, came to be a link while they were read, so what was read may be another's.`,
+			};
 		}
 	} finally {
 		folder.close();

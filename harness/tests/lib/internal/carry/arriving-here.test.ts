@@ -336,6 +336,29 @@ describe("what the machine hands an arrival on a room", () => {
 		]);
 	});
 
+	it("keeps what an earlier arrival's record said of the scratch's parts taken, for this one's records", () => {
+		const here = arrivingHere({
+			session: SESSION,
+			quest: folder(made, "quest"),
+			registry: folder(made, "registry"),
+			steers: folder(made, "steer"),
+			records: join(folder(made, "records"), "cut"),
+			room: undefined,
+			say: () => {},
+			warn: () => {},
+		});
+		const taken = {
+			parts: 2,
+			bytes: 4096,
+			sha256: "a".repeat(64),
+			at: "2026-12-16T12:05:00.000Z",
+		};
+
+		here.arriving.partsTaken?.(taken);
+
+		expect(here.laid()).toEqual({ scratchPartsTaken: taken });
+	});
+
 	it("keeps each line it says, and tells as it ends of a tree the records don't name the session on", () => {
 		const steers = folder(made, "steer");
 		const heard: ArrivalLine[] = [];

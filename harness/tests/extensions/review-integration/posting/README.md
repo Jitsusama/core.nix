@@ -37,3 +37,8 @@ of the acts `typed.ts` beside it hears a typed line for.
   and so a comment said as an issue's, a close's or a reopening's
   comment and any edit, while a comment on an issue that is no
   pull request runs.
+- `a-typed-yes-takes-the-row-that-stands.test.ts`: one plain yes
+  typed in a session's window does the first act that session
+  holds for their word, however its row came to stand, or the
+  reply to it says what still holds the act; what a refusal says
+  of a typed yes, and the entry each such yes leaves in the log.

@@ -34,11 +34,13 @@ import {
 	HOUR_READ_FROM,
 	isPutToCell,
 	keepStrain,
+	needPutInLog,
 	notOffered,
 	OVERLOADED_FROM,
 	overloadedKey,
 	overloadSaid,
 	putToEach,
+	type Sender,
 	STOPPED,
 	type Stood,
 	type StrainLine,
@@ -91,6 +93,15 @@ export interface StrainAt {
 	readonly dir: string;
 	/** Whether a stop of the person's stands, or the stops can't be read. */
 	readonly stopStands: () => boolean;
+	/**
+	 * The session's own log, which goes with it to another machine as
+	 * the record of strains does not: read for a need put within the
+	 * day, and told each one put.
+	 */
+	readonly log?: {
+		readonly entries: () => readonly unknown[];
+		readonly keep: (put: { need: string; at: string }) => void;
+	};
 	readonly now?: () => number;
 }
 
@@ -217,16 +228,35 @@ async function judge(
 		return { stands: false, read: false, owed: false };
 	}
 	const { weight, each } = await heardInTheHour(at, now);
-	const { heard, spread, asks, median, by, cells } = weight;
-	const line: Keep = (moved, more) =>
-		keepStrain(where.dir, now, {
+	const { heard, spread, asks, median, by, cells, most } = weight;
+	const line: Keep = async (moved, more) => {
+		await keepStrain(where.dir, now, {
 			at: strainTime(now),
 			strain: key,
 			moved,
 			...more,
 		});
-	const owed = !kept.needed && (kept.tried ?? 0) < MOST_TRIES;
-	const strain = { cell, heard, median, by, asks, each };
+		// Kept where the session goes too, once its need is with a cell.
+		if (moved === "needed" && more?.need !== undefined) {
+			where.log?.keep({ need: more.need, at: strainTime(now) });
+		}
+	};
+	// One need a day, by this machine's record and by the session's own
+	// log, which says one it put while it ran on another machine.
+	const elsewhere = needPutInLog(where.log?.entries() ?? [], now);
+	const owed =
+		!kept.needed && elsewhere === undefined && (kept.tried ?? 0) < MOST_TRIES;
+	const session = at.peer.session;
+	const strain = {
+		cell,
+		heard,
+		median,
+		by,
+		asks,
+		each,
+		session,
+		most,
+	};
 	if (kept.since !== undefined && kept.said !== undefined) {
 		if (easedFrom(spread)) {
 			const seconds = Math.max(0, Math.round((now - kept.since) / 1000));
@@ -390,6 +420,8 @@ async function putNeed(
 		by: number;
 		asks: number;
 		each: ReadonlyMap<string, number>;
+		session: string;
+		most: readonly Sender[];
 	},
 	now: number,
 	kept: Stood,
