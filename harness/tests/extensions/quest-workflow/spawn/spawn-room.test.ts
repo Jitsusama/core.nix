@@ -335,8 +335,114 @@ describe("a pi that starts strict on a cloud room", () => {
 				.strict,
 		);
 		expect(!outcome.ok && outcome.refusal).toContain(
-			`${ROOM} began this session's hold in the agent fence, not strict as it was declared, and its hold 183beccf couldn't be ended (no mycelium node answered), so it runs there until it is ended: mycelium holds 183beccf end.`,
+			`${ROOM} began this session's hold in the agent fence, not strict as it was declared, and its hold 183beccf couldn't be ended (no mycelium node answered), so it runs there until it is ended: mycelium holds '183beccf' end.`,
 		);
+	});
+
+	// A start that drew no answer names no hold, so none can be ended
+	// and none is known strict: it is never said as started, and its
+	// fence is read back by the ask its kept name answers.
+	it.each<[string, { reason: string; mayLand?: true }]>([
+		[
+			"no answer inside the bound",
+			{
+				reason: "the node took the ask and answered nothing within 120 s",
+				mayLand: true,
+			},
+		],
+		[
+			"an answer this harness can't read",
+			{ reason: "the node answered what this harness can't read" },
+		],
+	])(
+		"is no start where its start drew %s, and says its fence is unread and how it is read",
+		async (_how, silent) => {
+			const { ends, strict } = saying();
+			const outcome = await spawnHeld(
+				lane({ sandbox: "strict" }),
+				async () => ({ ok: false, ...silent }),
+				sharing().share,
+				named(),
+				making().make,
+				strict,
+			);
+			expect(outcome.ok, "it is no start").toBe(false);
+			const refusal = outcome.ok ? "" : outcome.refusal;
+			expect(
+				refusal.startsWith(
+					`${ROOM}'s start of this session drew no answer to read: ${silent.reason}. So the fence its hold began in can't be read back, and no hold is named to end: one that began there after all isn't known to run strict. Spawn it again within ten minutes: it is asked under the same name, which a node that knows start names answers with that start, and its fence is then read back and its hold ended where that isn't strict.`,
+				),
+				refusal,
+			).toBe(true);
+			expect(refusal.endsWith(WAY_ON), refusal).toBe(true);
+			expect(ends, "no hold was named to end").toEqual([]);
+			expect(!outcome.ok && outcome.mayStillStart).toBe(true);
+		},
+	);
+
+	// A session on a log is never asked again while its name is kept,
+	// so its way is to find its hold and end it.
+	it("says how to find and end one on a session's log, which is not asked again", async () => {
+		const outcome = await spawnHeld(
+			{ ...lane({ sandbox: "strict" }), resumes: "ours" },
+			async () => ({ ok: false, reason: "answered nothing", mayLand: true }),
+			sharing().share,
+			named(),
+			making().make,
+			saying().strict,
+		);
+		expect(!outcome.ok && outcome.refusal).toContain(
+			"isn't known to run strict. Look for it there, as session ours, and end its hold where it runs (mycelium holds HELD end): spawned again from this session within ten minutes it is refused rather than asked again",
+		);
+	});
+
+	// No node ruled on a start none was there to hear, so the room's
+	// node is blamed for nothing and no looser fence is pointed at.
+	it("says a start no node heard as nothing started, with no fence to declare instead", async () => {
+		const outcome = await spawnHeld(
+			lane({ sandbox: "strict" }),
+			async () => ({
+				ok: false,
+				reason: "no mycelium node answered",
+				nothingStarted: true,
+				unreached: true,
+			}),
+			sharing().share,
+			named(),
+			making().make,
+			saying().strict,
+		);
+		expect(!outcome.ok && outcome.refusal).toBe(
+			`Nothing was started on ${ROOM}: no mycelium node answered.`,
+		);
+	});
+
+	// The ask its kept name answers: the same start, named now, whose
+	// fence is read back as any is.
+	it("is ended by the ask under its kept name, where that start began looser", async () => {
+		const names = startNames();
+		const { asked, start } = room("fence");
+		const { ends, strict } = saying();
+		const asking = lane({ sandbox: "strict" });
+		await spawnHeld(
+			asking,
+			async () => ({ ok: false, reason: "answered nothing", mayLand: true }),
+			sharing().share,
+			names,
+			making().make,
+			strict,
+		);
+		const outcome = await spawnHeld(
+			asking,
+			start,
+			sharing().share,
+			names,
+			making().make,
+			strict,
+		);
+		expect(asked, "it was asked again").toHaveLength(1);
+		expect(ends, "the hold that start began was ended").toEqual(["183beccf"]);
+		expect(outcome.ok, "it is no start").toBe(false);
 	});
 
 	// A node's own refusal of a strict start, as one whose machine
@@ -440,7 +546,7 @@ describe("a pi that starts strict on a cloud room", () => {
 		const { after, ends, strict } = saying({ kind: "unknown", why: "" });
 		const outcome = await spawnHeld(
 			lane({ machine: "kestrel", needs: [], sandbox: "strict" }),
-			room().start,
+			room("strict").start,
 			sharing().share,
 			named(),
 			making().make,
@@ -448,6 +554,9 @@ describe("a pi that starts strict on a cloud room", () => {
 		);
 		expect(outcome.ok, "a Mac starts it as before").toBe(true);
 		expect([after, ends]).toEqual([[], []]);
+		// Its node's word is not its launcher's there, where pi fences
+		// itself, so no answer is raised to strict by it.
+		expect(outcome.ok && outcome.details.began).toBeUndefined();
 	});
 });
 

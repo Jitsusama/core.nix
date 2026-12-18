@@ -809,7 +809,7 @@ shipped and tested.
   strict on one (a `cloud` need, or a machine a provider
   named), declared so or undeclared under a strict spawner,
   is asked of the room's node as strict
-  (`verbs/spawn-room-fence.ts`). It never starts looser than
+  (`verbs/spawn-room-fence.ts`). It never stays looser than
   that. Before anything is shared or started the room's own
   declaration is read from the node
   (`lib/mesh/strict-start.ts`): a room that declares no
@@ -821,11 +821,19 @@ shipped and tested.
   in any other, or in one its node didn't say, is ended
   through the node, the refusal saying what it began in and
   that it was ended, or how to end it where the node
-  wouldn't. Each refusal says the room first and then the
+  wouldn't. A start that drew no answer to read names no
+  hold, so none can be ended: it is never said as started,
+  and the refusal says its fence is unread and that the
+  spawn asked again under its kept name reads it back.
+  Each refusal says the room first and then the
   cause, and ends naming `fence: "fence"`, the two tests
   and the person's own machine. Not seen: a room whose node
   says the hold began strict and whose launcher then ends
-  the session as it begins, which answers as started. One
+  the session as it begins, which answers as started; and
+  a hold that began looser runs, told its first words,
+  until its end lands. A room known by neither a `cloud`
+  need nor the room names the asking machine's config
+  tells is read as no room, as before. One
   handed no fence starts, and the answer says it runs at the
   room's fence level. Each of those lines, and the refusal of a pi whose
   words a cloud machine can't take, sends work a cloud machine

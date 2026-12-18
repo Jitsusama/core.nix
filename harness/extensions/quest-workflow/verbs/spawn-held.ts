@@ -102,6 +102,7 @@ import {
 	strictByNode,
 	strictPlanned,
 	strictRefused,
+	strictUnread,
 	strictUnstarted,
 	toldStrict,
 	wordsRefused,
@@ -1441,9 +1442,11 @@ export async function spawnHeld(
 			: "No answer this harness can read came";
 		return {
 			ok: false,
-			refusal: onLog
-				? `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, as session ${onLog}, so look for it there. Spawned again from this session within ten minutes of this answer, it is refused rather than asked again, since a second start could put two pis on its log.${unshared}`
-				: `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, so look for it there before spawning it again. Spawned again within ten minutes, it is asked under the same name, which a node that knows start names answers with that start rather than starting another; an older node starts another.${unshared}`,
+			refusal: strict
+				? strictUnread(asked, answer.reason, onLog, unshared)
+				: onLog
+					? `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, as session ${onLog}, so look for it there. Spawned again from this session within ten minutes of this answer, it is refused rather than asked again, since a second start could put two pis on its log.${unshared}`
+					: `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, so look for it there before spawning it again. Spawned again within ten minutes, it is asked under the same name, which a node that knows start names answers with that start rather than starting another; an older node starts another.${unshared}`,
 			mayStillStart: true,
 		};
 	}
@@ -1458,7 +1461,7 @@ export async function spawnHeld(
 			ok: false,
 			refusal:
 				earlier === undefined
-					? strict
+					? strict && !answer.unreached
 						? strictUnstarted(asked, answer.reason, unshared)
 						: `Nothing was started on ${asked.machine}: ${answer.reason}.${unshared}`
 					: answer.unreached
@@ -1480,13 +1483,17 @@ export async function spawnHeld(
 	const outcome = window
 		? await joined(asked, answer.started, here)
 		: leftHeld(asked, answer.started);
-	// The fence its node says its hold began in, where it says one.
+	// The fence a room's node says its hold began in, where it says one:
+	// on a machine whose pi fences itself that word is not its launcher's.
 	const inFence = answer.started.fence;
 	return outcome.ok
 		? {
 				...outcome,
 				message: `${outcome.message}${began?.said ?? ""}${aside}${unmade}${unshared}`,
-				details: { ...outcome.details, ...(inFence ? { began: inFence } : {}) },
+				details: {
+					...outcome.details,
+					...(inFence && onRoom ? { began: inFence } : {}),
+				},
 				...(named ? { named } : {}),
 			}
 		: { ...outcome, refusal: `${outcome.refusal}${unmade}${unshared}` };

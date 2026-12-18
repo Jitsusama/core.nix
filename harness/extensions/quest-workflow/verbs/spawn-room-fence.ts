@@ -1,6 +1,6 @@
 /**
  * The fence a pi begins in on a cloud room, and what a spawn does so
- * that one never begins looser than it was declared.
+ * that one never stays looser than it was declared.
  *
  * A room's launcher starts each session at the fence its node began
  * the hold in, whatever the session's own words say, so a pi handed
@@ -20,11 +20,19 @@
  * - Once started, the fence its node says the hold began in is read
  *   from the start's answer. A hold that began in any other, or in one
  *   the node didn't say, is ended, and the answer says so.
+ * - A start that drew no answer to read names no hold, so it is never
+ *   said as started, and its refusal says its fence is unread.
+ *
+ * Which machine is a room is read as it was: by a cloud need, or by
+ * the room names the asking machine's config tells. A room it knows
+ * by neither, named as the machine, is read here as none.
  *
  * Not seen: a room whose node says the hold began strict and whose
  * launcher then ends the session as it begins. Nothing runs looser
  * there, but the start answers as started. Both systems the rooms
- * ran on as this was written take strict (9R6RA6 [b2f4acfc]).
+ * ran on as this was written take strict (9R6RA6 [b2f4acfc]). And a
+ * hold that began looser runs, told its first words, until its end
+ * lands: the read back comes after the start.
  *
  * A fence is a claim about the work that only its spawner can make
  * (ISXEG8's tests), so nothing is declared for a spawn that is
@@ -32,6 +40,7 @@
  * person's own machine, which starts what a room can't.
  */
 
+import { shellQuote } from "../../../lib/core/internal/terminal/drivers/shared.ts";
 import {
 	FENCE_TESTS,
 	type FenceDeclaration,
@@ -168,6 +177,26 @@ export function strictUnstarted(
 	return `${asked.machine}'s node started nothing strict: ${reason}.${unshared} ${waysOn(asked)}`;
 }
 
+/**
+ * A strict start that drew no answer this harness can read, said
+ * machine first. Its hold, where one began, is named by nobody, so its
+ * fence can't be read back and nothing can be ended from here: the
+ * refusal says so, and how its fence is read after all. `onLog` is
+ * the session a resumed one would run as, which is never asked again.
+ */
+export function strictUnread(
+	asked: RoomStart,
+	reason: string,
+	onLog: string | undefined,
+	unshared: string,
+): string {
+	const again =
+		onLog === undefined
+			? "Spawn it again within ten minutes: it is asked under the same name, which a node that knows start names answers with that start, and its fence is then read back and its hold ended where that isn't strict."
+			: `Look for it there, as session ${onLog}, and end its hold where it runs (mycelium holds HELD end): spawned again from this session within ten minutes it is refused rather than asked again, since a second start could put two pis on its log.`;
+	return `${asked.machine}'s start of this session drew no answer to read: ${reason}. So the fence its hold began in can't be read back, and no hold is named to end: one that began there after all isn't known to run strict. ${again}${unshared} ${waysOn(asked)}`;
+}
+
 /** What reading back a strict start came to. */
 export type BeganStrict =
 	| { readonly ok: true; readonly said: string }
@@ -200,7 +229,7 @@ export async function beganStrict(
 	const ended = await room.end(held);
 	const came = ended.ok
 		? `so its hold ${held} was ended and no session of it runs there`
-		: `and its hold ${held} couldn't be ended (${ended.reason}), so it runs there until it is ended: mycelium holds ${held} end`;
+		: `and its hold ${held} couldn't be ended (${ended.reason}), so it runs there until it is ended: mycelium holds ${shellQuote(held)} end`;
 	return {
 		ok: false,
 		refusal: `${machine} began this session's hold ${began}, not strict as it was declared, ${came}. ${waysOn(asked)}`,
