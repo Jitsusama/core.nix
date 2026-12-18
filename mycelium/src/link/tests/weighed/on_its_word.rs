@@ -311,7 +311,7 @@ fn landing_parked(session: &str) -> Start {
     start
 }
 
-// KP0L6A's term of 18 December 2026: a sibling's end reads an arrival
+// A sibling's end reads an arrival
 // that lands parked as the ordered arrival it says it is, so it is
 // let on the asking machine's word as a session's own and handed to
 // the node whole; and one that says neither who ordered it nor why

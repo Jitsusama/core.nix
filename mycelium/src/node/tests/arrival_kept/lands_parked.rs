@@ -43,7 +43,7 @@ fn booked_under(dir: &Path, key: &str) -> Value {
     line[key].clone()
 }
 
-// KP0L6A's term of 18 December 2026: the node a session leaves finds
+// The node a session leaves finds
 // the carry it kept by who the parked arrival says ordered it and
 // why, as it does an ordered arrival's. So it says on the start it
 // relays that it kept the carry, and its book keeps the starter the
