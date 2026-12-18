@@ -2706,12 +2706,12 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
 
 /// A share's answer: what its wait found, and as `writing` what stands
 /// of the machine's writing as the share answers, where there is any to
-/// speak of ([`writing_left`]), `seat` of one given a seat and `given`
+/// speak of ([`writing_left`]), `seat` of one given a session and `given`
 /// of one given the quest whole, and as `attachments`, `given` where its
 /// mark says then that it is given the quest's attachments whole. As
 /// `lifted_taking_back` it says when the quest was last taken back
 /// from the machine, where this share is the gift by hand that lifts
-/// that taking back for the machine's own seats ([`kept_as_given`]):
+/// that taking back for the machine's own sessions ([`kept_as_given`]):
 /// whoever runs a share for another reads the answer and may drop
 /// stderr, as a harness's spawn does, and the person is owed the word.
 #[derive(serde::Serialize)]
@@ -7348,8 +7348,8 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether the machine `to` is marked as writing `quest`, whole or as a
-/// seat, read only where `to` is one folder's name, so no mark is read
+/// Whether the machine `to` is marked as writing `quest`, whole or for a
+/// session, read only where `to` is one folder's name, so no mark is read
 /// outside the gifts'.
 fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
     let name = std::path::Component::Normal(to.as_ref());
@@ -7359,10 +7359,10 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 
 /// Says on stderr what a share that takes no writing back leaves of
 /// the writing it found the machine `to` given of `quest`: one that
-/// names none, that it stays, whole or a seat; and one that asked
-/// `--seat` of a machine given the quest whole, that it stays whole,
-/// a seat being less, with what narrows it. A seat asked of a seat
-/// is said nothing.
+/// names none, that it stays, whole or for a session; and one that
+/// asked `--for-a-session` of a machine given the quest whole, that it
+/// stays whole, a session's being less, with what narrows it. One
+/// asked for a session of a machine given it for one is said nothing.
 fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
     let given_a_session = shares.given_a_session(to, quest);
     match (gift, given_a_session) {
@@ -7394,10 +7394,10 @@ fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
 /// them yet, once the quest is shared. A machine given the quest to
 /// write while that sharing waited, as a carry of it does, is left
 /// writing it and given no attachments apart, a writer being sent
-/// them all: [`writing_left`] says so as the share answers. `--seat`
-/// gives a seat once the quest is shared, to a machine not given it
-/// whole, and `--write` gives a seat the rest, which the mark's
-/// writer says.
+/// them all: [`writing_left`] says so as the share answers.
+/// `--for-a-session` gives the quest for a session once it is shared,
+/// to a machine not given it whole, and `--write` gives one given it
+/// for a session the rest, which the mark's writer says.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),

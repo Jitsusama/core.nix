@@ -1649,12 +1649,19 @@ impl Kept {
     /// to the ask its session says again, named by the want that ask
     /// goes by now, which a session started again may have named
     /// anew. It names no raising, so it goes with the count the
-    /// session's ask says now (wants.rs's `answer_of`). One marked for
+    /// session's ask says now (wants.rs's `handed_of`). One marked for
     /// a session that asks it no more (`settled`) is a talk of the
     /// words `worded` makes, which is no answer to anything. His own
     /// words to a line that offers no answers, said again, are a talk
     /// of those words alone that says when he gave them (`at`), which
-    /// the daemon dates the steer by (main.rs's `kept_steer`).
+    /// the daemon dates the steer by (main.rs's `kept_steer`). Where
+    /// they bear a count they were typed to another raising than the
+    /// one kept (kept/unreached.rs's `laid`), and go as his answer in
+    /// words naming that count, dated the same, so its session reads
+    /// which asking they answer as it does a line typed now. That
+    /// answer names the handing's talk as any does (turned.rs): a
+    /// session whose harness reads no earlier asking turns it back,
+    /// and by the talk his words come back on the ask.
     #[must_use]
     pub fn to_give(&self, now_ms: i64) -> Vec<Give> {
         self.asks
@@ -1682,6 +1689,12 @@ impl Kept {
                     // program wrote reads as his, and dated as his.
                     let at = answer["at"].as_i64().map(clock::text_of);
                     ask = json!({"ask": "talk", "address": one.address, "text": own, "at": at});
+                    if answer["raised"].is_number() {
+                        ask = json!({"ask": "answer", "address": one.address, "other": own,
+                            "want": one.record["answers"]["want"], "at": at,
+                            "raised": answer["raised"],
+                            "talk": crate::receipts::minted(now_ms)});
+                    }
                 }
                 Some(Give {
                     address: one.address.clone(),

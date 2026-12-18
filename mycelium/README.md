@@ -608,8 +608,8 @@ The harness mesh's messages and presence, carried between machines:
   that machine first, as one it would empty is cordoned below,
   says in a line of the day's file that the cordon began, and
   asks nothing at that look. Its stop is asked no sooner than
-  three minutes on, at a look where its watch would stop it
-  still: a placer that reads the cordon sends new work there
+  the third look on, three minutes or seconds under, at a look
+  where its watch would stop it still: a placer that reads the cordon sends new work there
   last meanwhile, and the record the stop is judged by is
   measured once the cordon stands. It asks one machine stopped
   at a time and none again
@@ -1208,7 +1208,8 @@ The harness mesh's messages and presence, carried between machines:
   on, and on any other machine every quest in one. Such a machine's node
   that is still at its first look at its store lists none, where a
   worker machine's says to ask again.
-  `mycelium hyphae show ID` says one quest's record and each document
+  `mycelium hyphae show ID` says one quest's record, whether the node
+  shares it, and each document
   it names with its size, and `mycelium hyphae show ID DOCUMENT`
   prints one of them whole. `mycelium hyphae show ID --open` says
   what the quest leaves open, for a cell that has none of its files:
