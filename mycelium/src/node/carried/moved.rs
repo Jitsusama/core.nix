@@ -30,58 +30,12 @@ use serde_json::Value;
 use crate::carry::through;
 use crate::record::Session;
 use crate::share::exchange::Places;
-use crate::timings::{CARRIED, CARRIED_KEPT as KEPT, Carry, Log, Moved, Record, Timed, Took};
-
-/// How many steps of an act are kept at most: the hundred `pi-carry`
-/// says and the one it sums the rest as.
-const STEPS_MOST: usize = 101;
-
-/// The most bytes of a step's name.
-const NAME_MOST: usize = 24;
+use crate::timings::{CARRIED, CARRIED_KEPT as KEPT, Carry, Log, Moved, Record, Timed};
 
 /// How far before a carry was asked the file an arrival sent home may
 /// be stamped and still be this carry's: it is stamped by the clock
 /// of the machine it arrived on, and two clocks differ.
 const CLOCKS_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(1);
-
-/// Whether `name` is a step's as a line keeps it: a lowercase letter,
-/// then lowercase letters, digits and dashes, [`NAME_MOST`] bytes at
-/// the most. A session writes these files, and the node's log names
-/// nothing in a session's own words.
-fn plain(name: &str) -> bool {
-    let mut bytes = name.bytes();
-    name.len() <= NAME_MOST
-        && bytes.next().is_some_and(|first| first.is_ascii_lowercase())
-        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-}
-
-/// What `said` says an act took, as `pi-carry` writes one: its `ms`,
-/// each of its first [`STEPS_MOST`] `steps` that is a plain name and
-/// whole milliseconds, and where it `failed`. One that says no `ms`
-/// says nothing.
-fn act(said: &Value) -> Option<Timed> {
-    let ms = said.get("ms")?.as_u64()?;
-    let steps = said.get("steps").and_then(Value::as_array);
-    let steps = steps
-        .into_iter()
-        .flatten()
-        .take(STEPS_MOST)
-        .filter_map(|one| {
-            let step = one.get("step")?.as_str().filter(|step| plain(step))?;
-            let ms = one.get("ms")?.as_u64()?;
-            Some(Took {
-                step: step.to_owned(),
-                ms,
-            })
-        })
-        .collect();
-    let failed = said.get("failed").and_then(Value::as_str);
-    Some(Timed {
-        ms,
-        steps,
-        failed: failed.filter(|step| plain(step)).map(str::to_owned),
-    })
-}
 
 /// What the file `session` names in `folder` holds, its name ending
 /// `ending`, read as a carry reads a done file: none where the
@@ -164,7 +118,8 @@ impl Moves {
         // earlier carry left.
         let done = read(&self.handover, session, through::DONE)
             .and_then(|done| Some((time(&done, "at").filter(|at| *at >= self.asked)?, done)));
-        let handover = (done.as_ref()).and_then(|(_, done)| act(&done["timed"]["handover"]));
+        let handover =
+            (done.as_ref()).and_then(|(_, done)| Timed::said(&done["timed"]["handover"]));
         let told = done
             .as_ref()
             .zip(handover.as_ref())
@@ -180,7 +135,7 @@ impl Moves {
                     .zip(since)
                     .is_some_and(|(at, since)| at >= since)
             })
-            .and_then(|arrival| act(&arrival["timed"]["arrive"]));
+            .and_then(|arrival| Timed::said(&arrival["timed"]["arrive"]));
         Moved {
             session: session.to_owned(),
             asked: asked.map(|asked| asked.to_string()),
@@ -285,8 +240,8 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::{CARRIED, KEPT, Moves, NAME_MOST, STEPS_MOST, act};
-    use crate::timings::{Act, Log, Record, Timed, Took};
+    use super::{CARRIED, KEPT, Moves};
+    use crate::timings::{Act, Log, Record, STEP_MOST as NAME_MOST, STEPS_MOST, Timed, Took};
 
     /// The quest carried.
     const QUEST: &str = "QEST-20261128-HARBOR";
@@ -504,7 +459,7 @@ mod tests {
             {"step": "a-2nd-tree", "ms": 1},
         ]});
         assert_eq!(
-            act(&said),
+            Timed::said(&said),
             Some(Timed {
                 ms: 7,
                 steps: vec![
@@ -523,14 +478,14 @@ mod tests {
              are kept"
         );
         let many: Vec<Value> = (0..150).map(|_| json!({"step": "tree", "ms": 1})).collect();
-        let kept = act(&json!({"ms": 150, "steps": many})).expect("an act");
+        let kept = Timed::said(&json!({"ms": 150, "steps": many})).expect("an act");
         assert_eq!(
             kept.steps.len(),
             STEPS_MOST,
             "no more steps than a file says"
         );
         assert_eq!(
-            act(&json!({"steps": []})),
+            Timed::said(&json!({"steps": []})),
             None,
             "an act that says no time says nothing"
         );

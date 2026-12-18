@@ -124,6 +124,55 @@ pub struct Timed {
     pub failed: Option<String>,
 }
 
+/// How many steps of an act are kept at most: the hundred `pi-carry`
+/// says and the one it sums the rest as.
+pub const STEPS_MOST: usize = 101;
+
+/// The most bytes of a step's name.
+pub const STEP_MOST: usize = 24;
+
+/// Whether `name` is a step's as a line keeps it: a lowercase letter,
+/// then lowercase letters, digits and dashes, [`STEP_MOST`] bytes at
+/// the most. A session writes the files that say one, and a node's
+/// log names nothing in a session's own words.
+fn plain(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    name.len() <= STEP_MOST
+        && bytes.next().is_some_and(|first| first.is_ascii_lowercase())
+        && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+impl Timed {
+    /// What `said` says an act took, as `pi-carry` writes one: its
+    /// `ms`, each of its first [`STEPS_MOST`] `steps` that is a plain
+    /// name and whole milliseconds, and where it `failed`. One that
+    /// says no `ms` says nothing.
+    #[must_use]
+    pub fn said(said: &Value) -> Option<Self> {
+        let ms = said.get("ms")?.as_u64()?;
+        let steps = said.get("steps").and_then(Value::as_array);
+        let steps = steps
+            .into_iter()
+            .flatten()
+            .take(STEPS_MOST)
+            .filter_map(|one| {
+                let step = one.get("step")?.as_str().filter(|step| plain(step))?;
+                let ms = one.get("ms")?.as_u64()?;
+                Some(Took {
+                    step: step.to_owned(),
+                    ms,
+                })
+            })
+            .collect();
+        let failed = said.get("failed").and_then(Value::as_str);
+        Some(Self {
+            ms,
+            steps,
+            failed: failed.filter(|step| plain(step)).map(str::to_owned),
+        })
+    }
+}
+
 /// What a carry's line says of one session it carried, each part only
 /// where a file on the machine that keeps the line says it: one left
 /// out was said nowhere this machine reads, and took no time of none.
