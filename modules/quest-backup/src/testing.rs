@@ -242,6 +242,17 @@ impl Home {
         }
     }
 
+    /// Take from memory the facts whose text holds these words.
+    pub fn forget(&self, words: &str) {
+        Connection::open(&self.sources.memory)
+            .unwrap()
+            .execute(
+                "delete from facts where instr(text, ?) > 0",
+                [words.to_owned()],
+            )
+            .unwrap();
+    }
+
     /// Each fact's id, scope and text, in id order.
     pub fn fact_rows(&self) -> Vec<(i64, String, String)> {
         let connection = Connection::open(&self.sources.memory).unwrap();

@@ -9,8 +9,6 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use rusqlite::Connection;
-
 use super::*;
 use crate::chain::Plugins;
 use crate::memory::memory_statements;
@@ -31,17 +29,6 @@ fn held(outcome: &Outcome) -> Vec<(&str, Problem)> {
         .collect()
 }
 
-/// Take from memory the facts whose text holds these words.
-fn forget(scene: &Scene, words: &str) {
-    Connection::open(&scene.home.sources.memory)
-        .unwrap()
-        .execute(
-            "delete from facts where instr(text, ?) > 0",
-            [words.to_owned()],
-        )
-        .unwrap();
-}
-
 /// Whether the last commit's memory dump holds these words.
 fn committed(scene: &Scene, words: &str) -> bool {
     scene
@@ -59,7 +46,7 @@ fn a_fact_that_hides_a_file(scene: &Scene) -> String {
         .iter()
         .find_map(|statement| statement.find("MARK"))
         .expect("the fact's statement");
-    forget(scene, "MARK");
+    scene.home.forget("MARK");
     format!("{}DICM", "x".repeat(128 - lead))
 }
 
@@ -87,7 +74,7 @@ fn test_a_fact_that_hides_a_scan_from_gitleaks_passes_nothing() {
 
     // The fact that hides the scan is still unscanned an hour on, and
     // still hides it: the dump is scanned whole again, and found clean.
-    forget(&scene, "the token is");
+    scene.home.forget("the token is");
     let clean = scene.back_up().unwrap();
 
     assert_eq!(held(&clean), []);
@@ -146,11 +133,11 @@ fn test_a_finding_is_laid_to_its_fact_deep_in_a_large_dump() {
     let (tools, kept) = scene.scans_kept();
     assert_eq!(held(&scene.back_up_by(&tools).unwrap()), [HELD_DUMP]);
 
-    forget(&scene, "the fact before it");
+    scene.home.forget("the fact before it");
     assert_eq!(held(&scene.back_up_by(&tools).unwrap()), [HELD_DUMP]);
-    forget(&scene, "the fact after");
+    scene.home.forget("the fact after");
     assert_eq!(held(&scene.back_up_by(&tools).unwrap()), [HELD_DUMP]);
-    forget(&scene, "the token is");
+    scene.home.forget("the token is");
     let outcome = scene.back_up_by(&tools).unwrap();
 
     assert_eq!(held(&outcome), []);
@@ -215,7 +202,7 @@ fn test_a_finding_gitleaks_lays_to_the_wrong_fact_passes_nothing() {
 
     // With the fact the finding was laid to gone, only the token's own
     // fact holds the dump: passed, it would be committed here.
-    forget(&scene, "the fact before it");
+    scene.home.forget("the fact before it");
     let after = scene.back_up_by(&tools).unwrap();
 
     assert_eq!(held(&after), [HELD_DUMP]);

@@ -9,8 +9,6 @@ use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::Connection;
-
 use super::*;
 use crate::chain::Plugins;
 use crate::memory::dump_memory;
@@ -29,17 +27,6 @@ fn an_hour_on() {
 /// Whether git was handed a file under a folder to hash.
 fn read_under(runs: &crate::testing::Runs, folder: &Path) -> bool {
     hashed(runs).iter().any(|path| path.starts_with(folder))
-}
-
-/// Take from memory the facts whose text holds these words.
-fn forget(scene: &Scene, words: &str) {
-    Connection::open(&scene.home.sources.memory)
-        .unwrap()
-        .execute(
-            "delete from facts where instr(text, ?) > 0",
-            [words.to_owned()],
-        )
-        .unwrap();
 }
 
 #[test]
@@ -463,11 +450,11 @@ fn test_holds_the_dump_while_its_flagged_fact_stays_and_commits_it_once_that_is_
     let held = [("memory/facts.sql".to_owned(), Problem::Secret)];
     assert_eq!(scene.back_up_by(&tools).unwrap().held, held);
 
-    forget(&scene, "a fact over");
+    scene.home.forget("a fact over");
     assert_eq!(scene.back_up_by(&tools).unwrap().held, held);
-    forget(&scene, "a fact after it");
+    scene.home.forget("a fact after it");
     assert_eq!(scene.back_up_by(&tools).unwrap().held, held);
-    forget(&scene, "the token is");
+    scene.home.forget("the token is");
     scene.home.facts(&["a fact come since"], "s");
     let outcome = scene.back_up_by(&tools).unwrap();
 
