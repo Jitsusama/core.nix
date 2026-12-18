@@ -1,5 +1,6 @@
 //! Who runs under a cgroup, walked once a pass for all that ask, over a
-//! tree of cgroups listed again only where it changed.
+//! tree of cgroups listed again only where it changed and read through
+//! files kept open.
 //!
 //! On 18 December the sorter took 95 CPU s an hour on a machine with 1,068
 //! processes in 173 cgroups under jobs.slice: 11,300 reads a second, two
@@ -22,11 +23,19 @@
 //! would leave a new cgroup unseen that long at most.
 //!
 //! A cgroup's processes are read at every walk: the kernel says nothing
-//! when one starts, ends or is moved.
+//! when one starts, ends or is moved. With the directories no longer
+//! listed, that read was still a quarter of the sorter's time, most of it
+//! the kernel finding each cgroup's files again by a path nine names deep.
+//! So each cgroup's directory and its list of processes stay open from one
+//! walk to the next, and a walk asks each for its count and its list where
+//! it stands. A cgroup removed fails that read, or counts no links on a
+//! filesystem that keeps a removed file readable, and is forgotten with
+//! what it held open; one made again under its name is opened anew. A
+//! cgroup whose files can't be opened, as with too many open, is read by
+//! its path each walk, as all were.
 
-use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::os::unix::fs::MetadataExt;
+use std::fs::{self, File};
+use std::os::unix::fs::{FileExt, MetadataExt};
 use std::path::{Path, PathBuf};
 
 /// How many walks of a cgroup go by before every directory under it is
@@ -34,40 +43,171 @@ use std::path::{Path, PathBuf};
 /// walks each second.
 pub const RELIST: u32 = 60;
 
+/// How much of a list of processes one read asks for.
+const CHUNK: usize = 4096;
+
 /// A process and the cgroup that lists it.
 pub type Found = (u32, PathBuf);
 
-/// What reads a directory's link count, or none for one that can't be
-/// read.
-type Links = Box<dyn Fn(&Path) -> Option<u64>>;
+/// What says a directory's link count from the one its filesystem gave,
+/// or none for one that can't be read.
+type Links = Box<dyn Fn(&Path, Option<u64>) -> Option<u64>>;
 
-/// What was walked, and each directory as it was last listed.
+/// One cgroup: its files kept open, and the cgroups right under it as
+/// last listed.
+struct Node {
+    path: PathBuf,
+    /// Its directory, which says its link count, or none when it couldn't
+    /// be opened.
+    dir: Option<File>,
+    /// Its list of processes, or none when it couldn't be opened.
+    procs: Option<File>,
+    /// Its link count when the cgroups under it were last listed whole, or
+    /// none when they're to be listed again.
+    listed: Option<u64>,
+    below: Vec<Node>,
+}
+
+impl Node {
+    fn open(path: PathBuf) -> Self {
+        Self {
+            // One that can't be opened is asked by its path at each walk.
+            dir: File::open(&path).ok(),
+            // One that can't be opened is read by its path at each walk.
+            procs: File::open(path.join("cgroup.procs")).ok(),
+            path,
+            listed: None,
+            below: Vec::new(),
+        }
+    }
+
+    /// The link count its filesystem gives it now, or none when it can't
+    /// be read.
+    fn links(&self) -> Option<u64> {
+        match &self.dir {
+            // A directory that can't be asked counts nothing, and is
+            // listed at each walk.
+            Some(dir) => dir.metadata().ok().map(|dir| dir.nlink()),
+            // The same of one asked by its path.
+            None => fs::metadata(&self.path).ok().map(|dir| dir.nlink()),
+        }
+    }
+
+    /// Reads its list of processes into `text`, saying whether it could.
+    fn read(&self, text: &mut Vec<u8>) -> bool {
+        text.clear();
+        let Some(procs) = &self.procs else {
+            // One that can't be read has gone, as the walk takes it.
+            return fs::read(self.path.join("cgroup.procs")).is_ok_and(|read| {
+                *text = read;
+                true
+            });
+        };
+        loop {
+            let held = text.len();
+            text.resize(held + CHUNK, 0);
+            let at = u64::try_from(held).unwrap_or(u64::MAX);
+            match procs.read_at(&mut text[held..], at) {
+                Ok(0) => {
+                    text.truncate(held);
+                    return true;
+                }
+                Ok(read) => text.truncate(held + read),
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                    text.truncate(held);
+                }
+                // One that can't be read has gone, as the walk takes it.
+                Err(_) => return false,
+            }
+        }
+    }
+
+    /// Forgets how each directory in it was listed, so all are listed
+    /// again.
+    fn forget_listings(&mut self) {
+        self.listed = None;
+        for child in &mut self.below {
+            child.forget_listings();
+        }
+    }
+
+    /// Adds the processes in it and below it to `found`, reading into
+    /// `text`, and says whether it could be read itself.
+    fn walk(&mut self, links: &Links, text: &mut Vec<u8>, found: &mut Vec<Found>) -> bool {
+        let real = self.links();
+        // A removed directory an ordinary filesystem keeps readable.
+        if real == Some(0) || !self.read(text) {
+            return false;
+        }
+        found.extend(
+            text.split(|byte| *byte == b'\n')
+                .filter_map(|pid| std::str::from_utf8(pid).ok()?.parse().ok())
+                .map(|pid| (pid, self.path.clone())),
+        );
+        let count = links(&self.path, real).filter(|count| *count >= 2);
+        let remembered = count.is_some() && self.listed == count;
+        if !remembered {
+            let listed = sub_cgroups(&self.path);
+            self.below.retain(|child| listed.contains(&child.path));
+            for path in listed {
+                if self.below.iter().all(|child| child.path != path) {
+                    self.below.push(Node::open(path));
+                }
+            }
+        }
+        let before = self.below.len();
+        self.below
+            .retain_mut(|child| child.walk(links, text, found));
+        let mut whole = self.below.len() == before;
+        if !whole && remembered {
+            // One it remembered has gone, so another may have come in its
+            // place with the count as it was, even under its name.
+            whole = true;
+            for path in sub_cgroups(&self.path) {
+                if self.below.iter().any(|child| child.path == path) {
+                    continue;
+                }
+                let mut child = Node::open(path);
+                if child.walk(links, text, found) {
+                    self.below.push(child);
+                } else {
+                    whole = false;
+                }
+            }
+        }
+        self.listed = if whole { count } else { None };
+        true
+    }
+}
+
+/// What was walked, and each cgroup asked of as it was last found.
 pub struct Census {
-    /// How a directory's link count is read.
+    /// How a directory's link count is said.
     links: Links,
-    /// Each cgroup's sub-cgroups as last listed, with its link count then.
-    below: HashMap<PathBuf, (u64, Vec<PathBuf>)>,
+    /// Each cgroup asked of, with how many walks it has had since its
+    /// last whole listing.
+    roots: Vec<(Node, u32)>,
     /// The cgroups walked since [`Census::begin`], each with what it found.
     walked: Vec<(PathBuf, Vec<Found>)>,
-    /// How many walks each cgroup asked of has had since its last whole
-    /// listing.
-    walks: HashMap<PathBuf, u32>,
+    /// What a list of processes is read into.
+    text: Vec<u8>,
 }
 
 impl Default for Census {
     fn default() -> Self {
-        Self::counting(|dir| fs::metadata(dir).ok().map(|dir| dir.nlink()))
+        Self::counting(|_, real| real)
     }
 }
 
 impl Census {
-    /// A census that reads each directory's link count with `links`.
-    pub fn counting(links: impl Fn(&Path) -> Option<u64> + 'static) -> Self {
+    /// A census that says each directory's link count with `links`, from
+    /// its path and the count its filesystem gives.
+    pub fn counting(links: impl Fn(&Path, Option<u64>) -> Option<u64> + 'static) -> Self {
         Self {
             links: Box::new(links),
-            below: HashMap::new(),
+            roots: Vec::new(),
             walked: Vec::new(),
-            walks: HashMap::new(),
+            text: Vec::new(),
         }
     }
 
@@ -88,19 +228,26 @@ impl Census {
                 .cloned()
                 .collect();
         }
-        let walks = self.walks.entry(dir.to_path_buf()).or_insert(0);
+        let place = self
+            .roots
+            .iter()
+            .position(|(root, _)| root.path == dir)
+            .unwrap_or_else(|| {
+                self.roots.push((Node::open(dir.to_path_buf()), 0));
+                self.roots.len() - 1
+            });
+        let (root, walks) = &mut self.roots[place];
         *walks += 1;
         if *walks >= RELIST {
             *walks = 0;
-            self.below.retain(|listed, _| !listed.starts_with(dir));
+            root.forget_listings();
         }
         let mut found = Vec::new();
-        let mut seen = HashSet::new();
-        self.walk(dir, &mut found, &mut seen);
-        // A cgroup that has gone is forgotten, so one made again under its
-        // name is listed anew.
-        self.below
-            .retain(|listed, _| !listed.starts_with(dir) || seen.contains(listed));
+        if !root.walk(&self.links, &mut self.text, &mut found) {
+            // One that can't be read is opened anew at the next ask, as
+            // one made since would need.
+            self.roots.swap_remove(place);
+        }
         self.walked.push((dir.to_path_buf(), found.clone()));
         found
     }
@@ -108,55 +255,6 @@ impl Census {
     /// The pids alone of [`Census::under`].
     pub fn pids_under(&mut self, dir: &Path) -> Vec<u32> {
         self.under(dir).into_iter().map(|(pid, _)| pid).collect()
-    }
-
-    /// Adds the processes in `dir` and below it to `found` and each cgroup
-    /// walked to `seen`, saying whether `dir` itself could be read.
-    fn walk(&mut self, dir: &Path, found: &mut Vec<Found>, seen: &mut HashSet<PathBuf>) -> bool {
-        let procs = fs::read_to_string(dir.join("cgroup.procs"));
-        if let Ok(text) = &procs {
-            found.extend(
-                text.lines()
-                    .filter_map(|pid| Some((pid.parse().ok()?, dir.to_path_buf()))),
-            );
-        }
-        seen.insert(dir.to_path_buf());
-        let links = (self.links)(dir).filter(|links| *links >= 2);
-        let kept = match (self.below.get(dir), links) {
-            (Some((then, below)), Some(now)) if *then == now => Some(below.clone()),
-            _ => None,
-        };
-        let remembered = kept.is_some();
-        let mut below = kept.unwrap_or_else(|| sub_cgroups(dir));
-        let gone: Vec<PathBuf> = below
-            .iter()
-            .filter(|child| !self.walk(child, found, seen))
-            .cloned()
-            .collect();
-        let mut whole = gone.is_empty();
-        if !whole && remembered {
-            // One it remembered has gone, so another may have come in its
-            // place with the count as it was.
-            let listed = sub_cgroups(dir);
-            whole = true;
-            for child in &listed {
-                if gone.contains(child) {
-                    whole = false;
-                } else if !below.contains(child) {
-                    whole &= self.walk(child, found, seen);
-                }
-            }
-            below = listed;
-        }
-        match links {
-            Some(links) if whole => {
-                self.below.insert(dir.to_path_buf(), (links, below));
-            }
-            _ => {
-                self.below.remove(dir);
-            }
-        }
-        procs.is_ok()
     }
 }
 
@@ -200,7 +298,7 @@ mod tests {
     /// as a cgroup's would stay through one made as another went.
     fn counted(count: &Rc<RefCell<u64>>) -> Census {
         let count = Rc::clone(count);
-        Census::counting(move |_| Some(*count.borrow()))
+        Census::counting(move |_, _| Some(*count.borrow()))
     }
 
     #[test]
@@ -357,7 +455,7 @@ mod tests {
         let second = root.join("work-2.scope");
         cgroup(&root, "");
         cgroup(&first, "8\n");
-        let mut census = Census::counting(|_| Some(1));
+        let mut census = Census::counting(|_, _| Some(1));
         census.under(&root);
         cgroup(&second, "9\n");
         census.begin();
@@ -389,6 +487,49 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
         assert_eq!(found, vec![(8, first), (9, second)]);
         assert_eq!(walks, RELIST, "only the whole listing finds it");
+    }
+
+    #[test]
+    fn a_list_longer_than_one_read_is_read_whole() {
+        let root = tree("long");
+        let pids: Vec<u32> = (100_000..102_000).collect();
+        let lines: Vec<String> = pids.iter().map(u32::to_string).collect();
+        let text = lines.join("\n") + "\n";
+        assert!(text.len() > 3 * CHUNK, "the list is over three reads long");
+        cgroup(&root, &text);
+        let mut census = Census::default();
+        let first = census.pids_under(&root);
+        census.begin();
+        let again = census.pids_under(&root);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(first, pids);
+        assert_eq!(again, pids, "and from its start at the next walk");
+    }
+
+    #[test]
+    fn a_list_that_shrinks_is_read_as_it_stands() {
+        let root = tree("shrinks");
+        cgroup(&root, "7\n8\n9\n");
+        let mut census = Census::default();
+        census.under(&root);
+        fs::write(root.join("cgroup.procs"), "9\n").unwrap();
+        census.begin();
+        let found = census.pids_under(&root);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, [9]);
+    }
+
+    #[test]
+    fn a_cgroup_made_after_it_was_asked_of_is_found_at_the_next_ask() {
+        let root = tree("late");
+        let late = root.join("late.slice");
+        let mut census = Census::default();
+        assert_eq!(census.under(&late), Vec::new());
+        cgroup(&late, "7\n");
+        census.begin();
+        let found = census.under(&late);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, vec![(7, late)]);
     }
 
     #[test]
