@@ -19,7 +19,9 @@ top said a day's cost that left the machines out.
 
 **Model Calls** is today's own row, served with its key, note, drawer and the
 cuts behind it as they were. Its side is the collection's `today` ("about $960
-today · ahead"), since its name no longer says the day.
+today · ahead"), since its name no longer says the day. What it copies opens
+"Model Calls today:" and its drawer is headed Model Calls, so neither reads as
+the day's whole beside All Told.
 
 **Machines** and **All Told** come straight after what's behind Model Calls,
 at the top level, each with `kind` its own (`rent`, `all-told`) and
@@ -80,7 +82,8 @@ what made it.
 
 `session` is the session's whole id. `limit` is fifty unless it says a whole
 number, two hundred at most, and nought for no turn at all, which still
-answers `more` and `over`. `before` is a turn's `at`, to page older.
+answers `more` and `over`. `before` is a turn's `at`, to page older: a whole
+number, or left out or null for the newest page.
 
 ```json
 {
@@ -123,11 +126,14 @@ What it refuses, each as `error.code` with why in `error.message`:
 | Code            | When                                                          |
 | --------------- | ------------------------------------------------------------- |
 | `no-session`    | no id, or one the history holds no header and no turn of      |
+| `bad-ask`       | a `before` that is no whole number, as a fraction or a text   |
 | `not-answering` | before a first pass, and under `spend-watch serve`            |
 | `not-done`      | the history can't be opened or read                           |
 
 An unknown session is refused rather than answered empty, since an empty
-list would read as a session that spent nothing.
+list would read as a session that spent nothing. A `before` that doesn't read
+is refused rather than passed over, since a reader paging by it would be told
+the newest page for ever.
 
 ### How a Turn Is Priced
 
@@ -137,9 +143,10 @@ A turn is priced when asked, from its own row:
    nowhere. Its `budget` names the plan, so the nought reads as a true one.
 2. Else, once anything has billed, it says its list price times its model's
    ratio of bill to list as the last pass learned it, `estimated: true`,
-   since no bill names a turn.
+   since no bill names a turn. A model with no ratio of its own takes the
+   ratio of everything together, as the hours do.
 3. Else it says its list price, `estimated: false`: nothing ever billed, or
-   no ratio is learned for its model.
+   no ratio is learned at all, its model's or everything's.
 
 The budget is worked out as the cuts work it out: its provider's, else its
 log's, else the default (`Budgets::of_turn`). One difference stands: a run's
@@ -160,6 +167,11 @@ says nought.
 It is the local socket's alone. Nothing of it is written to `collection.json`
 or `budgets.json`, which go on to other machines; no record holds it and no
 watch is told it, so a session's turns never leave the machine.
+
+It has no quiet form. The watch never learns whether the screen is shared:
+the shell picks the place it shows, and the quiet one holds no amount. So a
+reader of this ask must itself show no turn's dollars while the screen is
+shared, since the watch can't withhold them.
 
 It adds no reading to a pass. The history is opened as the ask comes, as the
 Expect act opens it, and read off the hub's lock by the index that begins

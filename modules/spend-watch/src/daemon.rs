@@ -811,11 +811,12 @@ pub fn pass(
     shown.heartbeat = time::now();
     writer.write(&config.runtime()?, &shown, &collection, Some(&standing))?;
     steps.wrote(config, &shown);
+    // What the ask `turns` prices a turn by: a few models' ratios, the
+    // one thing a pass does for it. Handed over before the hub says it
+    // is answering, so a reader that asks at that word isn't refused.
+    hub.priced(&picture.ratios, picture.fed);
     hub.publish(&collection, Some(&standing));
     hub.offer(&shown.actions);
-    // What the ask `turns` prices a turn by: a few models' ratios, the
-    // one thing a pass does for it.
-    hub.priced(&picture.ratios, picture.fed);
     steps.ended("written");
     // Telling is best effort: the shell has its figures whether or not a
     // notice could be given, as with no notification server yet at login.

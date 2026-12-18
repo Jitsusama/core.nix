@@ -30,6 +30,8 @@ pub const MACHINES: &str = "row:spend:rent";
 /// The key of the row that sums the two.
 pub const ALL_TOLD: &str = "row:spend:all-told";
 
+/// What today's row is named where the split stands.
+const CALLED: &str = "Model Calls";
 /// The launcher's place Machines opens: the agents daemon's, which
 /// alone says what idles.
 const DOOR: &str = "agents:machines";
@@ -53,14 +55,34 @@ pub fn split(rows: &mut Vec<Value>, whole: &Value) {
     let Some(at) = rows.iter().position(top) else {
         return;
     };
-    rows[at]["name"] = json!("Model Calls");
+    rows[at]["name"] = json!(CALLED);
     if let Some(today) = whole["today"].as_str().filter(|said| !said.is_empty()) {
         rows[at]["side"] = json!([{"said": today}]);
     }
+    renamed(&mut rows[at]);
     let behind = rows[at + 1..].iter().take_while(|row| under(row)).count();
     let after = at + 1 + behind;
     let made = [Some(machines(rent)), all_told(&whole["todaySpent"], rent)];
     rows.splice(after..after, made.into_iter().flatten());
+}
+
+/// Says the row's new name wherever it said its old one: in what it
+/// copies and at the head of its drawer. Left as they were, a pasted
+/// «Today: about $960» beside All Told's larger figure would read as
+/// the day's whole, which the split is there to stop.
+fn renamed(row: &mut Value) {
+    for act in row["acts"].as_array_mut().into_iter().flatten() {
+        let copy = act["copy"]
+            .as_str()
+            .and_then(|copy| copy.strip_prefix("Today:"));
+        if let Some(copy) = copy.map(|rest| format!("{CALLED} today:{rest}")) {
+            act["copy"] = json!(copy);
+        }
+    }
+    let titled = row.get("drawer").and_then(|drawer| drawer.get("title"));
+    if titled.is_some_and(|title| title == "Today") {
+        row["drawer"]["title"] = json!(CALLED);
+    }
 }
 
 /// Whether a row is behind another of the place, and not behind an
@@ -146,9 +168,10 @@ fn machines(rent: &Value) -> Value {
 
 /// Each machine rent lists that cost half a cent or more today, as a
 /// drawer's fact, largest first and by name where two cost alike: the
-/// first twelve by name, the rest as one fact that counts them and sums
-/// their day. A day is a floor where rent's is, or where the machine's
-/// rate is short of something the table has no rate for.
+/// twelve that cost most, the rest as one fact that counts them and
+/// sums their day, a floor where any of theirs is. A day is a floor
+/// where rent's is, or where the machine's rate is short of something
+/// the table has no rate for.
 fn days(rent: &Value, floor: bool) -> Vec<Value> {
     let mut each: Vec<(&str, f64, bool)> = rent["machines"]
         .as_object()

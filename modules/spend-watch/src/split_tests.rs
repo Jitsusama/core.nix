@@ -37,6 +37,8 @@ fn rent() -> Value {
 fn collection(rent: &Value) -> Value {
     let mut today = line("period:today", "Today", "about $960 \u{b7} ahead");
     today["mark"] = json!("date");
+    today["drawn"] = json!({"eyebrow": "today", "title": "",
+        "facts": [{"id": "cache", "label": "Cache", "value": "$3.00"}]});
     today["rows"] = json!([line("today/model", "By Model", "")]);
     let mut burn = line("finding:burn", "Burning Fast", "3\u{d7} usual");
     burn["role"] = json!("warning");
@@ -81,6 +83,8 @@ fn row<'a>(told: &'a BTreeMap<String, Value>, key: &str) -> &'a Value {
 // and month as floors where rent says them short, with a door to the
 // agents daemon's Machines and no idle figure; and the two summed, a
 // floor where either is. A finding that wants a look still comes first.
+// What today's row copies and its drawer's title say its new name too,
+// lest a pasted «Today: …» read as the day's whole.
 #[test]
 fn the_top_of_spend_is_three_rows_of_today_in_order() {
     let told = served(&collection(&rent()));
@@ -102,6 +106,15 @@ fn the_top_of_spend_is_three_rows_of_today_in_order() {
         json!([{"said": "about $960 today \u{b7} ahead"}])
     );
     assert_eq!(calls["glyph"], "date", "today's row is otherwise as it was");
+    assert_eq!(
+        calls["acts"][0]["copy"], "Model Calls today: about $960 \u{b7} ahead",
+        "what the row copies still says its old name"
+    );
+    assert_eq!(
+        calls["drawer"]["title"], "Model Calls",
+        "the row's drawer is still headed by its old name"
+    );
+    assert_eq!(calls["drawer"]["facts"][0]["said"], "$3.00");
     assert_eq!(
         row(&told, "row:spend:today/model")["parent"],
         CALLS,
@@ -178,7 +191,9 @@ fn rent_unread_says_the_mark_with_why_and_never_nought() {
 }
 
 // Past twelve machines the drawer names the twelve that cost most today
-// and counts the rest in one fact, with their day summed.
+// and counts the rest in one fact, with their day summed. Under a day
+// counted whole, a machine the table has no rate for something of is
+// still a floor, and so is the rest's sum where one of them is.
 #[test]
 fn machines_past_twelve_are_counted_as_the_rest() {
     let mut rent = rent();
@@ -192,6 +207,8 @@ fn machines_past_twelve_are_counted_as_the_rest() {
         })
         .collect();
     rent["machines"] = machines.into();
+    rent["machines"]["m15"]["unpriced"] = json!(true);
+    rent["machines"]["m02"]["unpriced"] = json!(true);
     rent["uncounted"] = json!({"today": 0, "month": 0});
     rent["said"] = json!({"rate": "about $15 an hour", "today": "about $120",
         "month": "about $120"});
@@ -210,10 +227,17 @@ fn machines_past_twelve_are_counted_as_the_rest() {
         ]
     );
     assert_eq!(
-        facts[0]["said"], "about $15",
+        facts[0]["said"], "about $15+",
+        "a machine short of a rate isn't said as a floor"
+    );
+    assert_eq!(
+        facts[1]["said"], "about $14",
         "a day counted whole is no floor"
     );
-    assert_eq!(facts[12]["said"], "about $6.00", "the rest's days, summed");
+    assert_eq!(
+        facts[12]["said"], "about $6.00+",
+        "the rest's days, summed, a floor since one of them is"
+    );
 }
 
 // A day rent counted whole is said without the floor's mark, in the sum
@@ -259,6 +283,16 @@ fn a_floor_is_said_only_where_rent_says_its_day_short() {
     assert_eq!(
         row(&told, ALL_TOLD)["side"],
         json!([{"said": "about $960+ today"}])
+    );
+    // With every minute counted but no list within the hour to speak
+    // of now, as a last sample over an hour old read just past
+    // midnight, nought is still a floor.
+    rent["uncounted"] = json!({"today": 0, "month": 0});
+    rent["rate"] = Value::Null;
+    let told = served(&collection(&rent));
+    assert_eq!(
+        row(&told, MACHINES)["side"][0],
+        json!({"said": "$0.00+ today"})
     );
 }
 

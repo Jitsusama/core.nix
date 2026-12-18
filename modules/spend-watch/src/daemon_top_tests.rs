@@ -14,6 +14,9 @@ use std::sync::Arc;
 
 const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
 const SESSION: &str = "01a1271f-aaaa";
+/// The turn's time as the ask says it, in milliseconds: ten minutes
+/// before now.
+const AT: i64 = 1_791_987_600_000;
 
 /// One line asked of `hub` on a connection of its own, and its answer.
 fn heard(hub: &Arc<Hub>, line: &str) -> Value {
@@ -68,6 +71,21 @@ fn turn() -> Turn {
     }
 }
 
+/// The rows at the top level of AI Spend as `hub` lists them, in the
+/// order the launcher places them.
+fn top(hub: &Arc<Hub>) -> Vec<Value> {
+    let rows = heard(hub, r#"{"id":2,"ask":"list","kind":"row","place":"spend"}"#);
+    let mut top: Vec<Value> = rows["records"]
+        .as_array()
+        .expect("a list of records")
+        .iter()
+        .map(|record| record["row"].clone())
+        .filter(|row| row.get("parent").is_none())
+        .collect();
+    top.sort_by_key(|row| row["order"].as_i64());
+    top
+}
+
 // One machine rented at two dollars an hour, sampled a quarter of an
 // hour apart, and one session's turn of ten dollars today: the pass
 // that reads them serves today's row as the model calls, the machines'
@@ -100,18 +118,7 @@ fn a_pass_serves_the_top_split_and_prices_a_session_s_turns() {
     };
     let mut kept = crate::picture::Kept::default();
     pass(&history, &config, told, &mut kept, NOW, &mut Steps::begun()).expect("the pass ends");
-    let rows = heard(
-        &hub,
-        r#"{"id":2,"ask":"list","kind":"row","place":"spend"}"#,
-    );
-    let mut top: Vec<&Value> = rows["records"]
-        .as_array()
-        .expect("a list of records")
-        .iter()
-        .map(|record| &record["row"])
-        .filter(|row| row.get("parent").is_none())
-        .collect();
-    top.sort_by_key(|row| row["order"].as_i64());
+    let top = top(&hub);
     let said: Vec<(&Value, &Value, &Value)> = top
         .iter()
         .take(3)
@@ -142,16 +149,47 @@ fn a_pass_serves_the_top_split_and_prices_a_session_s_turns() {
         top[1]["drawer"]["facts"],
         json!([{"name": "rent-a", "said": "about $0.50+"}])
     );
+    // What goes on to other machines and what every watch is told, as
+    // they stand before the ask: the two files, and every record.
+    let files = || {
+        ["collection.json", "budgets.json"].map(|name| {
+            std::fs::read_to_string(dir.path().join("runtime").join(name))
+                .unwrap_or_else(|error| panic!("{name} isn't written: {error}"))
+        })
+    };
+    let records = || heard(&hub, r#"{"id":3,"ask":"list"}"#)["records"].clone();
+    let (wrote, held) = (files(), records());
+    assert!(
+        held.as_array().is_some_and(|held| !held.is_empty()),
+        "the hub lists no record to hold the ask against: {held}"
+    );
     let turns = heard(&hub, &asked);
     assert_eq!(turns["turns"][0]["dollars"], 10.0);
     assert_eq!(turns["turns"][0]["estimated"], false);
+    assert_eq!(turns["turns"][0]["at"], AT);
     assert_eq!(turns["over"]["count"], 1);
-    let written = std::fs::read_to_string(dir.path().join("runtime/collection.json"))
-        .expect("the collection is written");
-    let budgets = std::fs::read_to_string(dir.path().join("runtime/budgets.json"))
-        .expect("the budgets are written");
-    for (name, text) in [("collection.json", written), ("budgets.json", budgets)] {
-        let whole: Value = serde_json::from_str(&text).expect("the file is JSON");
-        assert_eq!(whole.get("turns"), None, "{name} holds a session's turns");
+    // The ask is the local socket's alone: answering it wrote nothing,
+    // changed no record, and the pass after it writes what the pass
+    // before it wrote, none of it a turn's.
+    assert_eq!(files(), wrote, "the ask wrote to a file that goes on");
+    assert_eq!(records(), held, "the ask changed a record a watch is told");
+    let told = Told {
+        writer: &mut writer,
+        desk: &mut desk,
+        hub: &hub,
+    };
+    pass(&history, &config, told, &mut kept, NOW, &mut Steps::begun()).expect("a second pass");
+    assert_eq!(
+        files(),
+        wrote,
+        "the pass after the ask wrote other than the one before it"
+    );
+    assert_eq!(records(), held, "the pass after the ask told other records");
+    let said = format!("{}{}{held}", wrote[0], wrote[1]);
+    for of_a_turn in ["cache_write", &AT.to_string()] {
+        assert!(
+            !said.contains(of_a_turn),
+            "a file that goes on or a record holds {of_a_turn}, a turn's own"
+        );
     }
 }

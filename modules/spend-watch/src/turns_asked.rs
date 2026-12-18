@@ -17,7 +17,9 @@
 //! whose turns cost nothing past its price; else its list price times
 //! its model's ratio of bill to list as the last pass learned it, said
 //! as estimated, since no bill names a turn; else its list price, where
-//! nothing ever billed. Known wrong by that choice: over an hour the
+//! nothing ever billed. A model with no ratio of its own takes the
+//! ratio of everything together, as the hours do (`Ratios::of`), so
+//! list is said only where none is learned at all. Known wrong by that choice: over an hour the
 //! bill has settled, a session's turns sum to the estimate and not to
 //! its share of the bill, so they need not add up to the session's
 //! figure in the collection. The budget is the one the cuts work out
@@ -53,12 +55,13 @@ pub struct Asked {
     /// How many turns to answer.
     pub limit: usize,
     /// A turn's `at`, in milliseconds: only turns older than it are
-    /// answered.
-    pub before: Option<i64>,
+    /// answered. An ask that said one that is no whole number holds
+    /// what it said, and is refused: answered as though it named none,
+    /// a reader paging by it would be told the newest page for ever.
+    pub before: Result<Option<i64>, String>,
 }
 
 impl Asked {
-    /// What an ask's line names.
     /// What an ask's line names: fifty turns unless it says a whole
     /// number of them, two hundred at most. Nought is a limit said, for
     /// an ask that wants only what the turns are over.
@@ -66,10 +69,14 @@ impl Asked {
         let limit = said["limit"].as_u64().map_or(LIMIT, |limit| {
             usize::try_from(limit).map_or(MOST, |limit| limit.min(MOST))
         });
+        let before = match &said["before"] {
+            Value::Null => Ok(None),
+            before => before.as_i64().map(Some).ok_or_else(|| before.to_string()),
+        };
         Asked {
             session: said["session"].as_str().unwrap_or_default().to_owned(),
             limit,
-            before: said["before"].as_i64(),
+            before,
         }
     }
 }
@@ -123,18 +130,41 @@ fn whole(count: f64) -> i64 {
     count.round() as i64
 }
 
-/// One kept turn, priced.
+/// One kept turn, priced. It is said as JSON only where a page holds
+/// it (`Kept::said`): every kept turn is priced at each ask, for what
+/// they are over, and a long session's would else each be built and
+/// dropped.
 struct Kept {
     at: i64,
+    model: String,
+    kind: String,
+    budget: String,
     dollars: f64,
-    said: Value,
+    estimated: bool,
+    /// Input, output, the cache's read and its written.
+    tokens: [i64; 4],
+}
+
+impl Kept {
+    /// The turn as the answer says it.
+    fn said(&self) -> Value {
+        let [input, output, cache_read, cache_write] = self.tokens;
+        json!({
+            "at": self.at, "model": self.model, "kind": self.kind,
+            "budget": self.budget, "dollars": self.dollars,
+            "estimated": self.estimated,
+            "tokens": {"input": input, "output": output,
+                "cache_read": cache_read, "cache_write": cache_write},
+        })
+    }
 }
 
 /// The budget a turn drew on, its dollars and whether they are
 /// estimated, from its own row, in the order the hours' pieces price a
 /// budget no meter reads (`series`): a plan's turn costs nothing, a
-/// model with a learned ratio is estimated by it once anything has
-/// billed, and the rest is its list price.
+/// model is estimated by its learned ratio, or by the ratio of
+/// everything together where it has none, once anything has billed,
+/// and the rest is its list price.
 fn priced(
     budgets: &Budgets,
     prices: &Prices,
@@ -167,17 +197,21 @@ fn kept(
             let logged: Option<String> = row.get(4)?;
             let of = (model.as_str(), provider.as_str(), logged.as_deref());
             let (budget, dollars, estimated) = priced(budgets, prices, of, row.get(9)?);
-            let at = milliseconds(row.get(0)?);
-            let tokens = json!({
-                "input": whole(row.get(5)?), "output": whole(row.get(6)?),
-                "cache_read": whole(row.get(7)?), "cache_write": whole(row.get(8)?),
-            });
-            let said = json!({
-                "at": at, "model": model, "kind": row.get::<_, String>(3)?,
-                "budget": budget, "dollars": dollars, "estimated": estimated,
-                "tokens": tokens,
-            });
-            Ok(Kept { at, dollars, said })
+            let tokens = [
+                whole(row.get(5)?),
+                whole(row.get(6)?),
+                whole(row.get(7)?),
+                whole(row.get(8)?),
+            ];
+            Ok(Kept {
+                at: milliseconds(row.get(0)?),
+                model,
+                kind: row.get(3)?,
+                budget,
+                dollars,
+                estimated,
+                tokens,
+            })
         })
         .map_err(fail)?;
     rows.collect::<Result<_, _>>().map_err(fail)
@@ -222,7 +256,8 @@ fn over(kept: &[Kept], now: f64) -> Value {
 ///
 /// When the history knows neither a header nor a turn of the session,
 /// or none is named: an empty list would read as one that spent
-/// nothing. And when the history can't be read.
+/// nothing. When its `before` is no whole number. And when the history
+/// can't be read.
 pub fn answer(
     history: &History,
     budgets: &Budgets,
@@ -240,18 +275,20 @@ pub fn answer(
     if session.is_empty() {
         return Err(unknown("no session is named".into()));
     }
+    let before = asked.before.as_ref().map_err(|said| Refusal {
+        code: "bad-ask",
+        message: format!("before is a turn's at in whole milliseconds, not {said}"),
+    })?;
     let kept = kept(history, budgets, prices, session).map_err(unread)?;
     if kept.is_empty() && !known(history, session).map_err(unread)? {
         return Err(unknown(format!("no session {session} here")));
     }
-    let from = asked
-        .before
-        .map_or(0, |before| kept.partition_point(|turn| turn.at >= before));
+    let from = before.map_or(0, |before| kept.partition_point(|turn| turn.at >= before));
     let mut to = (from + asked.limit.min(MOST)).min(kept.len());
     while to > from && to < kept.len() && kept[to].at == kept[to - 1].at {
         to += 1;
     }
-    let turns: Vec<&Value> = kept[from..to].iter().map(|turn| &turn.said).collect();
+    let turns: Vec<Value> = kept[from..to].iter().map(Kept::said).collect();
     Ok(json!({"turns": turns, "more": to < kept.len(), "over": over(&kept, now)}))
 }
 

@@ -85,7 +85,7 @@ fn asked(limit: usize, before: Option<i64>) -> Asked {
     Asked {
         session: SESSION.into(),
         limit,
-        before,
+        before: Ok(before),
     }
 }
 
@@ -169,6 +169,25 @@ fn before_pages_older_turns_with_none_twice_and_none_skipped() {
     );
 }
 
+// A `before` that is no whole number is refused in words. Answered as
+// though the ask named none, a reader paging by a stamp it holds as a
+// fraction or as text would be told the newest page for ever.
+#[test]
+fn a_before_that_is_no_whole_number_is_refused() {
+    let history = history(&[(60.0, 1.0), (120.0, 1.0)]);
+    for odd in [json!(120_000.0), json!("120000"), json!(true), json!([])] {
+        let asked = Asked::of(&json!({"session": SESSION, "before": odd}));
+        let refused = answer(&history, &budgets(), &list(), &asked, NOW)
+            .expect_err("a before that is no whole number was answered");
+        assert_eq!(refused.code, "bad-ask", "of {odd}");
+        assert!(
+            refused.message.contains(&odd.to_string()),
+            "the refusal doesn't say what was asked: {}",
+            refused.message
+        );
+    }
+}
+
 // The limit is fifty unless said and two hundred at most; nought is a
 // limit said, which answers what the turns are over and none of them.
 #[test]
@@ -188,6 +207,10 @@ fn the_limit_is_fifty_unless_said_and_two_hundred_at_most() {
     }
     let said = Asked::of(&json!({"session": SESSION, "before": 1_791_988_140_000_i64}));
     assert_eq!(said, asked(50, Some(1_791_988_140_000)));
+    assert_eq!(
+        Asked::of(&json!({"session": SESSION, "before": null})),
+        asked(50, None)
+    );
     let turns: Vec<(f64, f64)> = (1..=210_u32).map(|at| (f64::from(at), 1.0)).collect();
     let history = history(&turns);
     let count = |limit: usize| ats(&told(&history, &list(), &asked(limit, None))).len();
@@ -249,7 +272,7 @@ fn an_unknown_session_is_refused_in_words() {
         let asked = Asked {
             session: unknown.into(),
             limit: 50,
-            before: None,
+            before: Ok(None),
         };
         let refused = answer(&history, &budgets(), &list(), &asked, NOW).expect_err("a refusal");
         assert_eq!(refused.code, "no-session");
@@ -321,7 +344,24 @@ fn a_metered_turn_is_priced_by_its_model_s_learned_ratio() {
     assert_eq!(
         priced(1),
         (json!("proxy"), json!(2.0), json!(false)),
-        "a model with no ratio learned is said at list"
+        "a model with no ratio of its own, where none is learned overall, is said at list"
+    );
+    // Once enough has billed the ratios hold one of everything
+    // together, which a model never billed takes, as the hours do.
+    let mut together = fed.clone();
+    together.ratios.overall = Some(crate::estimate::Ratio {
+        ratio: 0.25,
+        ..crate::estimate::Ratio::default()
+    });
+    let said = told(&history, &together, &asked(50, None));
+    assert_eq!(
+        (&said["turns"][1]["dollars"], &said["turns"][1]["estimated"]),
+        (&json!(0.5), &json!(true)),
+        "a model never billed isn't priced by the ratio of everything together"
+    );
+    assert_eq!(
+        said["turns"][0]["dollars"], 2.0,
+        "its own ratio comes first"
     );
     let unfed = Prices {
         ratios: Ratios::fixed(&[("opus", 0.5)]),
