@@ -1,7 +1,7 @@
 //! The cases of a row that says its act is told its asker (`asker`):
 //! read as an act, alone or beside the most input it is fed, and run
 //! for no ask, its asker told what mends it, where it says the hosts
-//! of a word too.
+//! or the folders of a word too.
 
 use serde_json::json;
 
@@ -60,5 +60,34 @@ fn a_row_told_its_asker_that_takes_a_word_too_runs_for_no_ask_and_says_what_mend
         )),
         "a row that is told its asker and takes a word names what mends it, whose that \
          is and who is told"
+    );
+}
+
+// A path is a word of the asker's as an address is: a row that says
+// the folders of one beside `asker` would hand its program two
+// words too. So it runs for no ask the same way, and what mends it
+// names the key the row holds.
+#[test]
+fn a_row_told_its_asker_that_takes_a_path_too_runs_for_no_ask_and_says_what_mends_it() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = declaring(
+        folder.path(),
+        &json!({"raises-a-window": {
+            "runs": ["/bin/true"],
+            "asker": true,
+            "takes": {"path": ["/srv/pages"]},
+        }}),
+    );
+    assert_eq!(
+        asked(&file, "raises-a-window", &declarers(), "kestrel"),
+        Err(format!(
+            "kestrel's act raises-a-window says it is told its asker and takes a word of \
+             that asker too, and an act is handed one word, so it is run for no ask. What \
+             mends it is its declaration leaving out \"asker\" or the \"path\" of its \
+             \"takes\", in kestrel's configuration, which is for whoever keeps kestrel to \
+             bring about. No ask runs raises-a-window there until then: {TELLS}"
+        )),
+        "a row that is told its asker and takes a path names the key that mends it, \
+         whose that is and who is told"
     );
 }
