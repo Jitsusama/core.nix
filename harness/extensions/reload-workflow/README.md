@@ -577,6 +577,28 @@ loads the install and the install is `main`.
     that went can't say whether another came. It writes none where
     it began before the ask, as the pi that asked did, or where the
     entry is answered or says the session stayed.
+    A start takes seconds: of 197 in one worker machine's logs on
+    18 December 2026, 193 came up within eight, and the other four
+    took from 145 seconds to ten minutes. That day a session that
+    quit at 08:50 had no pi until 11:27, and its first turn opened
+    on its command's result with two cells' questions under it, as
+    if no time had passed. So a mark made two minutes or more after
+    the ask keeps the milliseconds between (`downMs`), and the pi
+    that writes it tells its session once, in a message that starts
+    no turn (`lib/internal/reload/long-down.ts`): when it went,
+    when this pi came up, how long between, the harness asked for
+    and the one it runs, that what started it is not known to it,
+    and that whatever peers sent meanwhile waited as long, to be
+    said to each it answers. It is laid before the start waits on
+    git, ahead of what other extensions hand the session as it
+    comes up; into a turn already under way it is put as that turn
+    runs. A start inside the two minutes is told nothing, and its
+    mark is as it was; a log that asked for no start, as one moved
+    or reopened, is told nothing either. Known wrongs: a start in
+    place over links or a grown process (`start-over.ts`) names no
+    harness, so it writes no mark and is told nothing however late;
+    a pi that ends between its mark and the message leaves it
+    unsaid; and nothing counts `downMs` yet.
     `scripts/restarts-came-up.ts` counts a machine's logs by the
     two, for each harness laid: starts begun, came up, and what
     became of the rest, with the starts asked onto a tree counted
