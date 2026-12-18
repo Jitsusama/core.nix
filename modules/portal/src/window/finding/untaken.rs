@@ -42,9 +42,9 @@ struct Said {
 
 impl Said {
     /// Whether `look` is the to-do it was said of, as its session
-    /// said it then.
+    /// said it then: what names a to-do holds its key.
     fn of(&self, look: &Look) -> bool {
-        self.key == look.key && self.names == look.offers.names
+        self.names == look.offers.names
     }
 }
 

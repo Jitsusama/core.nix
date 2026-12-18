@@ -7,7 +7,12 @@ use super::super::*;
 /// QEST-1, which holds the to-dos named `held`: one to-do, to sign
 /// in, at its third saying.
 fn mirror_holds(held: &[&str]) -> Told {
-    let item = json!({"quest": "QEST-1", "id": "sign-in", "said": 3, "done": "person",
+    mirror_says(held, 3)
+}
+
+/// The same, the to-do at its `said`th saying.
+fn mirror_says(held: &[&str], said: u64) -> Told {
+    let item = json!({"quest": "QEST-1", "id": "sign-in", "said": said, "done": "person",
         "title": "Sign in to the registry", "why": "The push waits on your key.",
         "ready": true, "raisedAt": "2026-12-08T11:30:00.000Z"});
     let presence = json!({"quest": "QEST-1", "toDos": [item], "toDosHeld": held});
@@ -145,6 +150,19 @@ fn a_to_do_back_a_minute_on_with_his_done_untaken_says_so_and_the_journal_is_tol
 }
 
 #[test]
+fn a_to_do_its_session_says_anew_inside_the_minute_is_his_at_once_and_no_done_of_his() {
+    let mut opened = lists_the_to_do();
+    says_it_is_done(&mut opened, 2);
+    assert!(!is_listed(&opened), "listed still: {:#?}", opened.rows());
+    // Its fourth saying is another than the third he said is done.
+    opened.window.clock = || NOW + 10;
+    let anew = mirror_says(&["QEST-1:sign-in"], 4);
+    opened.window.hear(anew).expect("it hears");
+    assert!(is_listed(&opened), "kept from him: {:#?}", opened.rows());
+    assert!(!says_untaken(&opened), "a Done he never said of it");
+}
+
+#[test]
 fn a_done_the_node_didn_t_take_lists_its_to_do_as_one_whose_done_was_never_said() {
     let mut opened = lists_the_to_do();
     says_it_is_done(&mut opened, 2);
@@ -230,6 +248,7 @@ fn a_done_its_session_took_after_one_it_turned_back_is_said_turned_back_no_more(
     opened.window.hear(held).expect("it hears");
     assert!(is_listed(&opened), "said again and not listed");
     assert!(!turned(&opened), "turned back still: {:#?}", opened.rows());
+    assert!(!says_untaken(&opened), "a Done taken, said untaken");
 }
 
 #[test]

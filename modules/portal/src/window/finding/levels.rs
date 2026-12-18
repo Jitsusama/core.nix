@@ -122,13 +122,11 @@ impl<Out: Write> Window<Out> {
         self.recalls_afar();
     }
 
-    /// Tells the journal of each to-do the list of looks now holds
+    /// Tells the journal of each to-do the list of looks holds
     /// again after he said it is done, nothing become of that: once
-    /// for each, with the seconds since (untaken.rs).
+    /// for each, with the seconds since (untaken.rs). No other list
+    /// has a look for a row.
     fn tells_of_the_untaken(&mut self) {
-        if self.finding.lists != Lists::Looks || self.sought().is_none() {
-            return;
-        }
         let listed = self.finding.found.iter().filter_map(|found| match found {
             Found::Look(look) => Some(look),
             _ => None,

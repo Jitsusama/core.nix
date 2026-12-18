@@ -79,11 +79,11 @@ impl Kept {
     /// and a to-do as its session said it then, whatever its row
     /// has come to say of his Dones since (turned.rs, untaken.rs),
     /// which would else tell a to-do he said done twice from the
-    /// one he read.
+    /// one he read. What names a to-do holds its key, and names no
+    /// question.
     fn of(&self, asked: &Look) -> bool {
         if asked.kind == Kind::ToDo {
-            let named = self.read.offers.names == asked.offers.names;
-            return self.read.kind == Kind::ToDo && self.read.key == asked.key && named;
+            return self.read.offers.names == asked.offers.names;
         }
         self.read == answer::read(asked)
     }
