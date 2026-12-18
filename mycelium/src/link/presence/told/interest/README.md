@@ -5,8 +5,9 @@ kept beside it so the file that says what a worker reads stays short:
 which sessions a worker and a room beside work with, what each
 reading cuts of a session's body, what a stub holds and says of the
 code its session runs, of when it ended, of the person's own
-window and of its mission, and that a body moved only in what is
-cut away gives the cut before.
+window and of its mission, that a body moved only in what is cut
+away gives the cut before, and that links which read a body alike
+keep one cut of it between them.
 
 What a worker is told of a session on a quest kept home is held
 whole here, by the case that says the nineteen fields such a stub

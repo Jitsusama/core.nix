@@ -98,6 +98,69 @@ async fn a_strangers_run_goes_through_the_machine_that_made_this_one_only_where_
     assert_eq!(said["stranger"], json!(true), "said a stranger's: {said}");
 }
 
+// A stranger's run a session asks is cut each time the session's
+// own node starts again, so a long one never ended. One laid is
+// held by the machine that runs it. The session says it under a
+// key of its own, which a node from before this refuses unread,
+// and the machine beside is asked it under that key, only where it
+// says the words for a stranger's run.
+#[tokio::test]
+async fn a_session_lays_a_strangers_run_under_a_key_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_to_work(dir.path());
+    let tern = skiff.asks.running_as("tern", vec![Ran::Exited(0)]);
+    let lays = json!({"on": "tern", "laid_stranger": {"command": ["true"], "life": 900}});
+    let read = serde_json::from_value::<Running>(lays.clone());
+    assert!(
+        read.is_ok(),
+        "the worker socket reads a stranger's laying: {:?}",
+        read.err().map(|error| error.to_string())
+    );
+    assert_eq!(
+        refused(&skiff, lays.clone()).await,
+        stranger::says_none("tern"),
+        "tern says no words for one"
+    );
+    assert!(asked_of(&tern).is_empty(), "and is asked nothing");
+    says_it_runs_one(&skiff, "tern");
+    let mut asking = asks(&skiff, lays.clone());
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "where it is laid, as the node's own socket answers a run"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+    let asked = asked_of(&tern);
+    let [run] = asked.as_slice() else {
+        panic!("tern is asked one run: {asked:?}");
+    };
+    let said = serde_json::to_value(run).expect("a run writes");
+    assert_eq!(
+        (&said["stranger"], said.get("laid"), &said["command"]),
+        (&json!(true), None, &json!([])),
+        "a stranger's, under no key a node from before this lays by: {said}"
+    );
+    assert_eq!(
+        said["laid_stranger"], lays["laid_stranger"],
+        "its laying as it was asked, under its own key: {said}"
+    );
+    let mut both = lays;
+    both["laid"] = both["laid_stranger"].clone();
+    let why = refused(&skiff, both).await;
+    assert_eq!(
+        why,
+        "a run lays one command, under `laid` or under `laid_stranger`, and this ask says \
+         both, so nothing is asked: ask again with one of them alone",
+        "one that says both is refused, in words that end on a way"
+    );
+    let null = json!({"on": "tern", "laid_stranger": null, "command": ["true"]});
+    assert!(
+        serde_json::from_value::<Running>(null).is_err(),
+        "its key said as no laying is no ask, and never one that lays nothing"
+    );
+    assert_eq!(asked_of(&tern).len(), 1, "with nothing more asked");
+}
+
 // An act runs its machine's own words, so it is no stranger's code,
 // and one marked so is refused before any machine is asked.
 #[tokio::test]

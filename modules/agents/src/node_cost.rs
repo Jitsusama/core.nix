@@ -348,7 +348,8 @@ fn summed(spoken: &Spoken, costs: &[Cost], reached: usize) -> Vec<Value> {
 /// all; where no machine's record says `node` it says the unread mark
 /// and steps nowhere.
 #[must_use]
-pub fn part(spoken: &Spoken, reached: &[&Value], part: Row) -> Vec<Row> {
+pub fn part(survey: &Survey, reached: &[&Value], part: Row) -> Vec<Row> {
+    let spoken = survey.spoken;
     let costs: Vec<Cost> = reached
         .iter()
         .filter_map(|machine| Cost::of(machine))
@@ -379,7 +380,9 @@ pub fn part(spoken: &Spoken, reached: &[&Value], part: Row) -> Vec<Row> {
     rows.extend(named.filter_map(|cost| {
         let name = survey::name_of(cost.machine);
         let id = format!("{}:machine:{name}", PLACE[1]);
-        Some(figure(footprint::PLACE, &id, name, &cost.over_said(spoken)?).under(&key))
+        let (said, found) = (survey.called(name), survey.found_by(name));
+        let row = figure(footprint::PLACE, &id, said, &cost.over_said(spoken)?).under(&key);
+        Some(row.with_some("keywords", found.map(Value::from)))
     }));
     rows
 }
@@ -398,9 +401,9 @@ pub fn place(survey: &Survey) -> Made {
         .map(|cost| {
             let name = survey::name_of(cost.machine);
             let to = ready::named(&["machine", name]);
-            footprint::taking(spoken, &place, cost.machine, cost.side(spoken, most))
+            footprint::taking(survey, &place, cost.machine, cost.side(spoken, most))
                 .acts(vec![page::step_to(&to), page::peek()])
-                .with("drawer", cost.drawer(spoken, name))
+                .with("drawer", cost.drawer(spoken, survey.called(name)))
                 .made()
         })
         .collect();

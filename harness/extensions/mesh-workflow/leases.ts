@@ -62,10 +62,12 @@ import { heavySaid } from "./leases/heavy-calls.ts";
 export {
 	createHeavyCalls,
 	heavySaid,
+	parkAskingCalls,
 	parkHeavyCalls,
 	parkWaitingCalls,
 	reloading,
 	type TakenCall,
+	takeAskingCalls,
 	takeHeavyCalls,
 	takeWaitingCalls,
 } from "./leases/heavy-calls.ts";

@@ -18,7 +18,9 @@ What `../folders.rs` keeps apart from itself, each a module of it:
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
   still known by who ran it. They are kept between asks as the
-  machine rows are, so an ask opens only the files that moved. A
+  machine rows are, so an ask opens only the files that moved, each
+  presence as its text and not as the values it reads as, which
+  took seven times the text. A
   session let go is laid at the end of its machine's file, which
   is written whole only now and then (`gone/written.rs`), so what
   a let-go writes doesn't grow with the sessions kept; its cases

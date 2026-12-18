@@ -52,6 +52,27 @@ export function wantingOf(want: Want): string {
 	return want.ask?.look ? "showing the person a look" : WANTING[want.kind];
 }
 
+/**
+ * Whether a line of the peer's person was written to `want`'s ask
+ * and the reply to it has not settled it yet: they have answered,
+ * so the peer waits on them no longer (lib/mesh/want.ts).
+ */
+export function answered(want: Want): boolean {
+	return want.writtenTo !== undefined;
+}
+
+/**
+ * What `want` says of its peer, each time said by `clock`: what it
+ * waits on and since when, or, once its person wrote to it, when
+ * they answered. On 18 December 2026 a peer whose person had
+ * answered it was still listed as asking them since the ask began.
+ */
+export function wantSaid(want: Want, clock: (at: string) => string): string {
+	return want.writtenTo === undefined
+		? `${wantingOf(want)} since ${clock(want.since)}`
+		: `answered at ${clock(want.writtenTo)}, its reply still to come`;
+}
+
 /** A want's kind, as mesh_groups says it. */
 export const WANTING: Record<WantKind, string> = {
 	question: "asked",

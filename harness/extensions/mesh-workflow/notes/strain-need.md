@@ -29,10 +29,16 @@ one need, with no turn of its model and nobody's word
 - **The need:** a finding in fixed words that only the cell's
   address and its counts fill: what it was put and by how many
   cells, the median, and how much of it asks something of the cell
-  (a question or a finding) against how much is news. It asks its
-  taker first for what feeds the flood, said once to the cell and
-  to whoever's rule or habit sends the most, and only then for
-  work a waiting question names: on 16 December a cell started for
+  (a question or a finding) against how much is news, and the
+  three cells that sent it the most with what each sent. It asks
+  its taker first for what feeds the flood, said once to the cell
+  and to whoever's rule or habit sends the most, and only then for
+  work a waiting question names. It says where the hour is kept,
+  the cell's own log by `mycelium entries` and the mesh's record
+  by `mycelium messages`, since one cell started for a need could
+  read 15 of the 60 lines and another none; and that load which is
+  the cell's alone to answer is said once and left. Why it asks
+  for the cause: on 16 December a cell started for
   a lead's need found 87 of the hour's 110 were reports asking
   nothing, sent by a rule of the lead's own, which the lead took
   away eighteen minutes after the strain was sensed. No cell could
@@ -64,8 +70,12 @@ one need, with no turn of its model and nobody's word
   two hours after it was put, when what it named had ended, and
   that cell found nothing to take up. It is an offer: it orders
   nothing, and asks no answer.
-- **What holds it:** one need in twenty-four hours for a cell, and
-  only while both bars are met again; three tries in a day that the
+- **What holds it:** one need in twenty-four hours for a cell, by
+  this machine's record and by the session's own log, which keeps
+  an entry as a need reaches a cell or starts one: a session moved
+  between two machines was put two needs five hours apart, a cell
+  started for each, while the bound was the first machine's record
+  alone. And only while both bars are met again; three tries in a day that the
   network answered with none, then it is left until the next; none
   while a stop of the person's stands, and none for a session on no
   hypha that declares no subject. What holds a need back before the

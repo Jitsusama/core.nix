@@ -412,7 +412,12 @@ cores. Only a gate's
 unit lane is named one, and only its first run; every other run of
 the unit tests, a session's own among them, keeps four.
 `GATE_UNIT_WORKERS` in that script is the one word that puts the
-lane back to four. A gate that came through a room's door is held
+lane back to four, and it stands at `four` since 18 December 2026:
+within the hour that twelve at once reached main, one host case
+timed out in `test:host` on four heads' gates, on rooms whose load
+ran past what one gate makes, and each paid a whole gate again. It
+goes back to `wider` once a gate takes its width from the room as it
+starts. A gate that came through a room's door is held
 to the cores the door was asked for (`GATE_CORES` in
 `gate-there-run.sh`, sixteen), whatever the room has, since the
 door lets other runs in by that count; its unit lane keeps four.
@@ -421,7 +426,21 @@ door lets other runs in by that count; its unit lane keeps four.
 `unit` or `rest`), starts `host-gate.sh` as the third, and says each
 lane's own seconds, its files at once and the load as it ended; what
 the rest said follows the unit tests' in the one file the check
-keeps. The first lane to end other than 0 stops the others, so a
+keeps. The host lane is started first, and says the moment it
+starts `test:host` here on a runtime; the rest lane is then told
+(`LENT_CHECK_HOSTED`) to leave `test:host`'s own files out of the
+process tests the change reaches, the folders that script names in
+`package.json` (`scripts/lent-check-left.ts`), and its line says how
+many files it left and under which folders. Until then the host's
+whole suites ran twice at a time wherever the gate named a runtime,
+and one gate's rest took 1904 s for 652 s of `test:host`. Where the
+host lane finds none owed, refuses or takes a kept run, and for a
+head whose `lent-check-run.sh` doesn't name that word, the rest runs
+them as before, and `GATE_HOST_FILES` in that script is the one word
+that has it run them everywhere. Nothing passes by the rest lane
+alone: the host lane that said it starts ends 0 only where
+`test:host` does, and every lane must end 0. The first lane to end
+other than 0 stops the others, so a
 head the type check refuses in a minute doesn't hold the room for
 the unit tests. Once every lane has passed, `host-gate.sh` runs as
 the last gate, as ever, handed the word that `test:host` passed

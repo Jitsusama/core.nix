@@ -1,6 +1,6 @@
 /**
  * A question that stands for its person through a run no line of
- * theirs began, while they are away.
+ * theirs began, whether or not they are away.
  *
  * A `Blocked:` stands through a reply to a peer (block-stands.ts),
  * and a question the session asked them did not: a `Done:` or
@@ -28,6 +28,13 @@
  * question stood through is said in the session's log
  * ({@link QUESTION_STOOD_ENTRY}), so the rows kept by a `Done:` or
  * `Waiting:` that said nothing of the question can be counted.
+ *
+ * With them here the ruling holds as it does in their absence, since
+ * it names the run and not where they are. A line of theirs written
+ * to the question marks it, and the reply to that line settles it
+ * (here.ts): so there the question is held through every run that
+ * ends with no such mark on it, and each is logged as one they were
+ * here for. An unmarked reply is sent back to nobody, as before.
  */
 
 import { endingOf } from "../../lib/internal/session/ending.ts";
@@ -42,6 +49,8 @@ export interface QuestionStood {
 	readonly asked: string;
 	/** How the run's last reply ended. */
 	readonly ended: "unmarked" | "done" | "waiting";
+	/** That they were here as it settled; left out, they were away. */
+	readonly here?: true;
 }
 
 /** The most of a question's line that is said back to its session. */
@@ -69,7 +78,7 @@ const HELD =
 	"A reply to a peer or to background work is no word on it: the `Done:` or `Waiting:` line such a reply ends on leaves the question standing, and takes it back only where that line says `no longer asked`, with what answered it; write that only once it no longer needs their answer. A reply to a line of theirs is its word on the question, as before.";
 
 /** What the away tool teaches of a question that stands, in one line. */
-export const QUESTION_STANDS_RULE = `While away, a question of yours that stands on the person's list stands through every reply to a peer or to background work. ${HELD}`;
+export const QUESTION_STANDS_RULE = `Away or not, a question of yours that stands on the person's list stands through every reply to a peer or to background work. ${HELD}`;
 
 /** What a session is told of the question `line` that stands, as a run of its absence starts or is sent back. */
 export function questionStandsText(line: string): string {

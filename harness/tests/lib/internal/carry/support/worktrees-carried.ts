@@ -5,10 +5,11 @@
  * trees cut ahead of their carry (trees-ahead-arrive.test.ts).
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec } from "../../../../../lib/core/exec/index.ts";
 import { carryAway } from "../../../../../lib/internal/carry/carry-away.ts";
+import type { HandedTree } from "../../../../../lib/internal/carry/handover.ts";
 import { git } from "../../../../support/git-fixture.ts";
 import { arrivals, fakeClock, QUEST, SESSION } from "./arriving.ts";
 import { cloneAt, exec, folder, worktreesOf } from "./machines.ts";
@@ -73,6 +74,21 @@ export function worktreesCarried(made: string[]) {
 	}
 
 	return { carried, carriedWorktrees, arrivingHome, arriveAt };
+}
+
+/**
+ * Has the done file in the handover folder `from` say of its tree
+ * `at` what `more` adds, as a carry that brought that would.
+ */
+export function saidOfTree(
+	from: string,
+	at: number,
+	more: Partial<HandedTree>,
+): void {
+	const done = join(from, `${SESSION}.done.json`);
+	const said = JSON.parse(readFileSync(done, "utf8"));
+	said.trees[at] = { ...said.trees[at], ...more };
+	writeFileSync(done, JSON.stringify(said));
 }
 
 /** How the tree `name` under `home` stands: its checkout, branch, head and the file it changed. */

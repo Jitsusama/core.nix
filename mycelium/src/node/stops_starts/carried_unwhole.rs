@@ -22,10 +22,18 @@
 //! ([`crate::carry::settle::asks::left_unwhole`]) and stays counted
 //! however old it grows, though the node reads its carries only as
 //! far back as settling looks: it leaves the count where a settling
-//! of it says whole or a newer carry of its session is kept, and it
-//! isn't counted while its session is seen running here again. Past
+//! of it says whole or a newer carry of its session is kept. Past
 //! the carries that file keeps, one is counted only while the node
 //! still reads it.
+//!
+//! A carry written down whose session came back is marked there
+//! and isn't counted, though the session ends here after, until
+//! the session is seen running on another machine. What says it
+//! came back is this machine's own book of the sessions on it,
+//! never what another machine's node told of where one runs; and
+//! of a carry whose own line the node still reads, the judging any
+//! carry is held back by ([`kept::standing`]), so one whose session
+//! runs here and wrote no done file since is counted on.
 //!
 //! The count holds no clock. Which carries wait to be counted and
 //! which were written down is read from the node's carries and its
@@ -38,6 +46,7 @@
 //! one that can't read its carries or those files: neither is a
 //! count of none.
 
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io;
 use std::os::unix::fs::MetadataExt as _;
@@ -46,7 +55,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::Slot;
 use crate::carry::kept::{self, Kept, State};
-use crate::carry::settle::asks::left_unwhole::LeftUnwhole;
+use crate::carry::settle::asks::left_unwhole::{LeftUnwhole, Sighted};
 use crate::carry::settle::{self, Settler};
 use crate::node::Shared;
 use crate::store::Store;
@@ -123,6 +132,9 @@ struct Held {
     /// The carries written down as left unwhole, read as the node
     /// first counts.
     left: Option<LeftUnwhole>,
+    /// Each carry written down whose own line the node read with
+    /// those waiting, by its id.
+    lines: HashMap<String, Kept>,
     /// How many times the files were read, for the tests that hold
     /// a count to its files.
     #[cfg(test)]
@@ -166,7 +178,7 @@ impl<S: Store> Shared<S> {
             let [settled, said] = settler.counted_from();
             let read = [&self.carries, &settled, &said].map(|file| Read::of(file));
             let read: Vec<Read> = read.into_iter().collect::<io::Result<_>>().ok()?;
-            held.waiting = self.reads_unwhole(settler, written)?;
+            (held.waiting, held.lines) = self.reads_unwhole(settler, written)?;
             held.read = Some(read);
             #[cfg(test)]
             {
@@ -177,6 +189,7 @@ impl<S: Store> Shared<S> {
         let runs_on = self.where_run(sessions.chain(written.sessions()));
         let now = jiff::Timestamp::now();
         let mut beside = 0_usize;
+        let lines = &mut held.lines;
         held.waiting.retain(|carry| {
             let mut seen = self.handed(carry);
             seen.runs_on = runs_on.get(carry.said("session")).cloned();
@@ -185,28 +198,75 @@ impl<S: Store> Shared<S> {
             }
             // One the file doesn't take is counted while it waits.
             let kept = written.add(carry, now);
+            if kept {
+                lines.insert(carry.id.clone(), carry.clone());
+            }
             beside += usize::from(!kept);
             !kept
         });
-        let away = |session: &&str| runs_on.get(*session) != Some(&self.machine);
-        u32::try_from(written.sessions().filter(away).count() + beside).ok()
+        if written.sessions().next().is_some() {
+            let here = self.stand_here();
+            let seen = |carry: &str, session: &str| {
+                self.sighted(lines.get(carry), session, (&here, &runs_on))
+            };
+            written.sight(seen, now);
+        }
+        u32::try_from(written.counted() + beside).ok()
+    }
+
+    /// Where a count sees `session`, whose carry written down is
+    /// `carry` where the node still reads its line. It is back
+    /// where this machine's own book holds it standing, `here`,
+    /// and, of a carry still read, where that carry stands back as
+    /// any is judged; away where `runs_on` says it runs on another
+    /// machine; and nowhere else.
+    fn sighted(
+        &self,
+        carry: Option<&Kept>,
+        session: &str,
+        (here, runs_on): (&HashSet<String>, &HashMap<String, String>),
+    ) -> Sighted {
+        if here.contains(session) {
+            let back = carry.is_none_or(|carry| {
+                let mut seen = self.handed(carry);
+                seen.runs_on = Some(self.machine.clone());
+                matches!(kept::standing(carry, &seen), State::Back)
+            });
+            return if back {
+                Sighted::Back
+            } else {
+                Sighted::Nowhere
+            };
+        }
+        match runs_on.get(session) {
+            Some(on) if *on != self.machine => Sighted::Away,
+            _ => Sighted::Nowhere,
+        }
     }
 
     /// The carries from here that wait to be counted, read anew: the
     /// newest of each session the node ordered as far back as
     /// settling looks, where no settling says it whole and it isn't
-    /// among `written`; none where the carries or what settling said
+    /// among `written`; and with them each that is among `written`,
+    /// by its id. None where the carries or what settling said
     /// can't be read. `written` lets go of each carry a settling says
     /// whole and of each whose session has a newer carry kept.
-    fn reads_unwhole(&self, settler: &Settler, written: &mut LeftUnwhole) -> Option<Vec<Kept>> {
+    fn reads_unwhole(
+        &self,
+        settler: &Settler,
+        written: &mut LeftUnwhole,
+    ) -> Option<(Vec<Kept>, HashMap<String, Kept>)> {
         let carries = settle::newest_each(self.carries_looked_at_read().ok()?);
         let (said, _) = settler.said_whole().ok()?;
         written.leave(|id, session| {
             let newer = |carry: &Kept| carry.said("session") == session && carry.id != id;
             said.get(id).is_some_and(|line| line["whole"] == true) || carries.iter().any(newer)
         });
-        let waits = |carry: &Kept| carry.said("from") == self.machine && !written.holds(&carry.id);
-        (settler.unwhole(carries.into_iter().filter(waits).collect())).ok()
+        let from_here = |carry: &Kept| carry.said("from") == self.machine;
+        let (lines, waits): (Vec<Kept>, Vec<Kept>) =
+            (carries.into_iter().filter(from_here)).partition(|carry| written.holds(&carry.id));
+        let lines = lines.into_iter().map(|carry| (carry.id.clone(), carry));
+        Some((settler.unwhole(waits).ok()?, lines.collect()))
     }
 
     /// How many times this node read the files its count is made

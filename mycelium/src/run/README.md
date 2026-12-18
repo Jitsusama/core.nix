@@ -16,7 +16,9 @@ What `../run.rs` keeps apart from itself for its length:
 - `stranger.rs`: a stranger's run, a command whose code is not the
   person's own: what refuses one on a machine that declares no
   words for it, one handed on to a machine that says none, and an
-  act said to be one, and whether a command asks its node one.
+  act said to be one, whether a command asks its node one, and
+  the command that clears the scratch made for one as the account
+  that wrote there.
 
 - `laid.rs`, `laid/`: a run that is laid, held on its machine as a
   session is, so it outlives its asker and that machine's node:

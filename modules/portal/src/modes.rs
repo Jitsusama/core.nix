@@ -37,6 +37,7 @@ use terminal_kit::layout;
 
 use crate::keys;
 
+mod between;
 mod caret;
 mod changing;
 mod command;
@@ -371,6 +372,9 @@ pub enum Does {
     /// What the look he came to the cell shown for points at is
     /// opened, as his editor's `gx` opens what is under its cursor.
     Opens,
+    /// The answer of that number, counted from none, is given to
+    /// what the cell shown asks, as the row under the line named it.
+    Picks(usize),
     /// The line says which cell is shown and how far down its lines
     /// his cursor is, as his editor's Ctrl+G says it of a buffer.
     Names,
@@ -1321,39 +1325,6 @@ impl Modes {
             _ => return false,
         }
         true
-    }
-
-    /// What a key that goes from one buffer to another does, where
-    /// it's one: his own keys for `:bn` and `:bp`, his editor's for
-    /// `:bfirst` and `:blast` beside them, and Vim's own key
-    /// for the buffer he was in before, which with a count is the
-    /// buffer of that number. A terminal says that key as Ctrl+^ or
-    /// as Ctrl+6, with Shift held or not, as Vim takes either. Each
-    /// is held as the leader's letters are: held, it would say it
-    /// isn't here over the cell opened.
-    fn between(
-        &mut self,
-        first: Option<char>,
-        key: &KeyEvent,
-        count: Option<u32>,
-        now: Instant,
-    ) -> Option<Does> {
-        let held = key.modifiers.difference(KeyModifiers::SHIFT);
-        let does = match (first, key.code) {
-            (Some(way @ (']' | '[')), KeyCode::Char('b')) if held.is_empty() => Does::Along {
-                back: way == '[',
-                times: count.unwrap_or(1),
-            },
-            (Some(way @ (']' | '[')), KeyCode::Char('B')) if held.is_empty() => {
-                Does::Edge { last: way == ']' }
-            }
-            (None, KeyCode::Char('^' | '6')) if held == KeyModifiers::CONTROL => {
-                count.map_or(Does::Back, |count| Does::Numbered(count, Counted::Key))
-            }
-            _ => return None,
-        };
-        self.asked = Some((key.code, now, Pressed::Once));
-        Some(does)
     }
 
     /// Whether a key begins typing, as one of Vim's does on a line: `i`,

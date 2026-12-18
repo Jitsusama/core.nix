@@ -26,7 +26,8 @@
 //!
 //! A lane held elsewhere is judged by less. A link takes a session's
 //! presence away as its machine says it ended and keeps what it last
-//! said for a week ([`crate::store::Store::gone`]); how it ended stays
+//! said for a week ([`crate::store::Store::gone_when`]); how it ended
+//! stays
 //! on its machine, which says none of it over a link. So such a lane
 //! is told as ended, how not known here, once this node has known it
 //! gone for [`SETTLED_AFTER`] and it has come back nowhere: a holder

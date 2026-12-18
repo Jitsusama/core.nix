@@ -9,23 +9,24 @@
  * its trees, a process each, to make that tree's bundle and patch
  * where the carry would (tree-hand.ts); `takes`, the line of what
  * this pi-carry's arrival takes (arrival-takes.ts); and `begins`,
- * the folder a start made again begins a session in (begins.ts).
+ * the folder a start made again begins a session in (begins.ts),
+ * which reaches here only where it wasn't asked as a launcher asks
+ * it: pi-carry's first file has begins-hand.ts answer that ask before
+ * this program loads.
  * Each answers and exits by itself, so the script asks here once and
  * goes on only where none was asked.
  */
 
-import { homedir } from "node:os";
-import { sessionsDir } from "../paths.ts";
 import { takesSaid } from "./arrival-takes.ts";
-import { beginsOf } from "./begins.ts";
+import { beginsAnswered, SESSION_ID } from "./begins-hand.ts";
 import { bringsAsked } from "./brings.ts";
 import { fencedFormAsked } from "./fenced-forms.ts";
-import { ASKED_WRONGLY, NO_BEGINNING } from "./help.ts";
+import { ASKED_WRONGLY } from "./help.ts";
 import { leftAsked } from "./left.ts";
 import { packsTreeAsked } from "./tree-hand.ts";
 
-/** A session's id as a done file's name may hold it. */
-export const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+// Named from here still by the program, which reads it for every form.
+export { SESSION_ID };
 
 type Words = Readonly<Record<string, string | undefined>>;
 
@@ -50,11 +51,9 @@ function takesAsked(positionals: readonly string[], values: Words): never {
 }
 
 /**
- * Answers `begins` and exits. It prints the folder a start made
- * again begins in, or nothing where a plain start reads what there
- * is (exit 0 each); a line of why where no start is led to the
- * session (exit {@link NO_BEGINNING}); and how to ask where it was
- * asked wrongly (exit {@link ASKED_WRONGLY}).
+ * Answers `begins` and exits: how to ask where it was asked wrongly
+ * (exit {@link ASKED_WRONGLY}), and else what a launcher's own ask
+ * is answered ({@link beginsAnswered}).
  */
 function beginsAsked(positionals: readonly string[], values: Words): never {
 	const { session, to, from, by, why } = values;
@@ -70,16 +69,7 @@ function beginsAsked(positionals: readonly string[], values: Words): never {
 			ASKED_WRONGLY,
 		);
 	}
-	const begins = beginsOf(sessionsDir(homedir()), session);
-	if (begins === undefined) process.exit(0);
-	if ("why" in begins) {
-		failed(
-			`No start made again is led to ${session}: ${begins.why}.`,
-			NO_BEGINNING,
-		);
-	}
-	process.stdout.write(`${begins.folder}\n`);
-	process.exit(0);
+	return beginsAnswered(session);
 }
 
 /**

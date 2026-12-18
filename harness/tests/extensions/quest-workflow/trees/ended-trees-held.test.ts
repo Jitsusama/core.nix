@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { LISTED_FIRST_MS } from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import { LISTED_FIRST_MS } from "../../../../lib/core/work/listed-first.ts";
 import { oneLine } from "../../../../lib/core/work/stranded.ts";
 import { SWEEP_NUMBERS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";

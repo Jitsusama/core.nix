@@ -33,6 +33,16 @@
 //! they keep lost the key from both. A cell the node holds no words
 //! for says nothing, as it did, and what a key refused says stays
 //! as his editor says it, with nothing after it.
+//!
+//! A cell that asks him to pick has each answer named between the
+//! ask and that key, by the key that gives it ([`PICKS`]), once the
+//! node has said what its session asks (finding/picks.rs): he read
+//! that an act was held for his word with only the key that types
+//! after it, typed his yes twice, and neither was the pick (18
+//! December 2026). The ask gives way to them as it does to the one
+//! key, and where they are more than have keys, or than the row has
+//! room for beside [`LEAST`] squares of the ask, the row says what
+//! lists them.
 
 use std::io::Write;
 use std::time::{Duration, Instant};
@@ -69,6 +79,30 @@ const NAMED_FOR: Duration = Duration::from_millis(1500);
 /// the line names it after what a cell asks of him as he comes to
 /// the cell, the keys being the window's then.
 const TYPES: &str = "i types to the cell";
+
+/// What each answer's key opens with on the row: the figure after
+/// it counts the answers from one, and the key is the two held
+/// together (modes/between.rs).
+const PICKS: &str = "Alt+";
+
+/// The most answers the row names: one for each figure but 0.
+const KEYED: usize = 9;
+
+/// The most squares of an answer's label the row says after its
+/// key, so three answers leave a row of his room for the ask.
+const LABEL: usize = 20;
+
+/// What the row opens with after an ask whose answers it doesn't
+/// name, and what follows how many they are.
+const LISTS: (&str, &str) = (":Answer lists its ", " answers");
+
+/// Whether `keys`, what a note says after its first part, are the
+/// keys that answer the ask that part is: the one that types, the
+/// ones that pick, or what lists the answers.
+fn keyed(keys: &[String]) -> bool {
+    let key = |key: &String| key == TYPES || key.starts_with(PICKS) || key.starts_with(LISTS.0);
+    keys.first().is_some_and(key)
+}
 
 /// The fewest squares of an ask worth saying beside the key's name.
 /// In a window with room for fewer the ask stands alone, as it did:
@@ -147,16 +181,21 @@ fn asked(asks: &str, room: usize) -> String {
 /// said `whole` or not at all is the leader's verbs, of one part,
 /// and never an ask.
 pub(super) fn noted(frame: &mut Frame, row: u16, note: &[String], whole: bool, theme: &Theme) {
-    let named = Frame::wide(&separator(theme)) + Frame::wide(TYPES);
+    let between = Frame::wide(&separator(theme));
     let columns = usize::from(frame.columns);
-    let room = columns.saturating_sub(named);
     match note {
-        [asks, key] if key == TYPES && room >= LEAST => {
-            let fitted = [asked(asks, room), key.clone()];
+        [asks, keys @ ..] if keyed(keys) => {
+            let named: usize = keys.iter().map(|key| between + Frame::wide(key)).sum();
+            let room = columns.saturating_sub(named);
+            if room < LEAST {
+                line::noted(frame, row, &[asked(asks, columns)], whole, theme);
+                return;
+            }
+            let fitted: Vec<String> = [asked(asks, room)]
+                .into_iter()
+                .chain(keys.to_vec())
+                .collect();
             line::noted(frame, row, &fitted, whole, theme);
-        }
-        [asks, key] if key == TYPES => {
-            line::noted(frame, row, &[asked(asks, columns)], whole, theme);
         }
         _ => line::noted(frame, row, note, whole, theme),
     }
@@ -194,14 +233,55 @@ impl<Out: Write> Window<Out> {
         if self.modes.note.is_some() || self.sought().is_some() {
             return;
         }
-        let asks = cells::wants(&self.held)
-            .into_iter()
-            .find(|want| want.address == self.cell.address)
-            .map(|want| kept(&want.asks))
-            .filter(|asks| !asks.is_empty());
-        if let Some(asks) = asks {
+        if let Some(asks) = self.its_ask() {
             self.modes.note = Some(vec![asks, TYPES.to_owned()]);
+            self.asks_its_picks(false);
         }
+    }
+
+    /// What the cell shown asks of him, as the note keeps it,
+    /// where it needs him and the node holds words for it.
+    fn its_ask(&self) -> Option<String> {
+        let mut wants = cells::wants(&self.held).into_iter();
+        let ask = wants.find(|want| want.address == self.cell.address)?;
+        Some(kept(&ask.asks)).filter(|asks| !asks.is_empty())
+    }
+
+    /// Whether the note that stands is what the cell shown asks,
+    /// said as he came to it, or none stands: what the answers to
+    /// a question may be named over, and no note of anything else.
+    pub(super) fn says_only_its_ask(&self) -> bool {
+        let said = self.modes.note.as_deref();
+        said.is_none_or(|note| matches!(note, [_, keys @ ..] if keyed(keys)))
+    }
+
+    /// Says on the row what the cell shown asks, which its session
+    /// words as `asked` where the node holds no words of the cell's,
+    /// and after it each answer of `labels` by the key that gives
+    /// it, with the key that types where it takes `words` of his.
+    /// Gives whether the answers were named: where they are more
+    /// than have keys, or than the window has room for beside the
+    /// least of the ask, the row says what lists them and no key
+    /// is named for one.
+    pub(super) fn names_its_answers(&mut self, asked: &str, labels: &[&str], words: bool) -> bool {
+        let asks = self.its_ask().unwrap_or_else(|| kept(asked));
+        let key = |(nth, label): (usize, &&str)| {
+            let label = one_line(label);
+            format!("{PICKS}{} {}", nth + 1, cut(label.trim(), LABEL))
+        };
+        let types = words.then(|| TYPES.to_owned());
+        let keys = labels.iter().enumerate().map(key).chain(types);
+        let keys: Vec<String> = keys.collect();
+        let between = Frame::wide(&separator(&self.theme));
+        let taken: usize = keys.iter().map(|key| between + Frame::wide(key)).sum();
+        let named = labels.len() <= KEYED && LEAST + taken <= usize::from(self.columns);
+        let after = if named {
+            keys
+        } else {
+            vec![format!("{}{}{}", LISTS.0, labels.len(), LISTS.1)]
+        };
+        self.modes.note = Some([asks].into_iter().chain(after).collect());
+        named
     }
 
     /// Says which cell is shown, at his Ctrl+G, as his editor says

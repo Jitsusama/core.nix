@@ -261,10 +261,20 @@ describe("a run pi settles as stopped, its last reply whole, its person here", (
 		expect(session.did()).toEqual([{ did: "nothing" }]);
 	});
 
-	it("takes the question back where that reply ends the work", async () => {
+	// No line of theirs was written to it: a Done: is no word on it.
+	it("leaves the question where that reply ends the work with no word of it", async () => {
 		await session.ends(ASK);
 
 		await session.stopped(DONE);
+
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.did()).toEqual([{ did: "nothing" }]);
+	});
+
+	it("takes the question back where that reply's Done: says it is asked no longer", async () => {
+		await session.ends(ASK);
+
+		await session.stopped(`${DONE} That is no longer asked.`);
 
 		expect(session.stands()).toEqual([]);
 		expect(session.did()).toEqual([{ did: "took back" }]);
