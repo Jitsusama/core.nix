@@ -1,11 +1,16 @@
 /**
  * How a machine is asked to sync the one disk a folder lies on
- * (lib/internal/carry/disk-synced.ts), by a `sync` the cases stand in
- * for: what it is asked, and what is answered where it can't be.
+ * (lib/internal/carry/disk-synced.ts): what its `sync` is asked, what
+ * is answered where it fails or the system has none, and the system's
+ * own run once for real.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { diskSynced } from "../../../../lib/internal/carry/disk-synced.ts";
+import { folder, removeAll } from "./support/machines.ts";
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
 
 describe("the disk a folder lies on, synced whole", () => {
 	it("is asked of the system's sync, by the folder and no other", () => {
@@ -14,35 +19,43 @@ describe("the disk a folder lies on, synced whole", () => {
 			asked.push([command, ...words]);
 		};
 
-		expect(diskSynced("/scratch/Q-ONE", "linux", run)).toBeUndefined();
-		expect(asked).toEqual([["sync", "-f", "--", "/scratch/Q-ONE"]]);
+		const synced = diskSynced("linux", run)?.("/scratch/Q-ONE");
+
+		expect([synced, asked]).toEqual([
+			true,
+			[["sync", "-f", "--", "/scratch/Q-ONE"]],
+		]);
 	});
 
-	it("answers why where the system's sync isn't there or refuses", () => {
+	it("answers that it isn't where the system's sync isn't there or fails", () => {
 		const gone = () => {
 			throw Object.assign(new Error("spawnSync sync ENOENT"), {
 				code: "ENOENT",
 			});
 		};
-		const refuses = () => {
+		const fails = () => {
 			throw new Error("Command failed: sync -f -- /scratch/Q-ONE");
 		};
 
 		expect([
-			diskSynced("/scratch/Q-ONE", "linux", gone),
-			diskSynced("/scratch/Q-ONE", "linux", refuses),
-		]).toEqual(["ENOENT", "Command failed: sync -f -- /scratch/Q-ONE"]);
+			diskSynced("linux", gone)?.("/scratch/Q-ONE"),
+			diskSynced("linux", fails)?.("/scratch/Q-ONE"),
+		]).toEqual([false, false]);
 	});
 
-	it("is asked of no system but Linux, whose sync takes one disk", () => {
-		let asked = 0;
-		const run = () => {
-			asked += 1;
-		};
-
-		expect([diskSynced("/scratch/Q-ONE", "darwin", run), asked]).toEqual([
-			"this system syncs no one disk by itself",
-			0,
-		]);
+	it("has no way on a system but Linux, whose sync alone takes one disk", () => {
+		expect(diskSynced("darwin")).toBeUndefined();
 	});
+
+	it.skipIf(process.platform !== "linux")(
+		"is synced by this system's own sync, and isn't where no folder stands",
+		() => {
+			const here = folder(made, "synced");
+
+			expect([diskSynced()?.(here), diskSynced()?.(`${here}/none`)]).toEqual([
+				true,
+				false,
+			]);
+		},
+	);
 });

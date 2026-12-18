@@ -39,10 +39,13 @@
  * Until that sync a file laid from the part may stand under its
  * name with less than its bytes if the power fails, and the part
  * still stands: the arrival asked again lays it over such a file,
- * which bears the time the part gave it and so is no newer. Where a
- * machine can't sync one disk, which is asked once before the first
- * part, each file is flushed before it takes its name instead; and a
- * part whose sync fails stays, with each after it. An arrival asked
+ * which bears the time the part gave it and so is no newer; a file
+ * dated ahead of this clock is never laid over, so that one is
+ * flushed before it takes its name. Where a machine can't sync one
+ * disk, or a sync fails, the part it failed after is laid again and
+ * each after it laid, a file at a time: each file is then flushed
+ * before it takes its name, and one standing that holds what comes
+ * is flushed where it stands. An arrival asked
  * again, after one that ended whole or one that was cut short,
  * takes the laying up from there: it lays no part twice and says
  * what the whole of it came to, never that a scratch didn't come
@@ -78,10 +81,11 @@ import {
 import { basename, dirname, join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
-import { diskSynced } from "./disk-synced.ts";
+import { diskSynced, type Synced } from "./disk-synced.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDS, BULK, type Stayed, saidOf } from "./scratch-goes.ts";
 import { layingInto, type ScratchLaid } from "./scratch-laid.ts";
+import type { Stands } from "./scratch-laid-stands.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
 import {
 	type Remembered,
@@ -109,10 +113,10 @@ export interface PartsLaying {
 	 */
 	readonly record?: Remembered;
 	/**
-	 * Syncs the disk the scratch lies on whole and answers why it
-	 * couldn't; the system's own unless a test names one.
+	 * Syncs the disk the scratch lies on whole, or false where none
+	 * does and each file is flushed; the system's own left out.
 	 */
-	readonly synced?: (scratch: string) => string | undefined;
+	readonly synced?: Synced | false;
 }
 
 /** The parts' folder held open, and how it is gone by. */
@@ -211,12 +215,46 @@ export function partsBeside(
  */
 export function layParts(laying: PartsLaying): ScratchLaid {
 	const stood = stoodIn(laying.record, laying.parts);
-	const sure = sureOf(laying, stood.next);
+	const synced = (laying.synced ?? diskSynced()) || undefined;
+	const hand = handOn(laying, stood.stands, synced);
+	const kept = [...stood.kept];
+	let ended: Stayed | undefined;
+	try {
+		ended = endedIn(laying, stood.next, hand, kept);
+	} catch (error) {
+		const why = `its parts couldn't be laid (${messageOf(error)})`;
+		ended = { path: "./", why };
+	}
+	const said = hand.into.said(ended === undefined ? [] : [ended], kept);
+	// What wasn't laid is in the parts that stay here, where any came.
+	return ended === undefined || ended.why === NO_FOLDER
+		? said
+		: { ...said, partsHere: true };
+}
+
+/** The scratch as parts are laid into it, and how each is made sure of. */
+interface Hand {
+	/** The scratch laid into: another from the part a sync fails after. */
+	into: ReturnType<typeof layingInto>;
+	/** Syncs the scratch's disk after a part; none where each file is flushed. */
+	synced: Synced | undefined;
+}
+
+/**
+ * The scratch of `laying` to lay parts into from where `from` says
+ * an earlier laying stood, each part made sure of by `synced`, or
+ * each file flushed as it is laid where there is none.
+ */
+function handOn(
+	laying: PartsLaying,
+	from: Stands | undefined,
+	synced: Synced | undefined,
+): Hand {
 	const into = layingInto(
 		{
 			scratch: laying.scratch,
 			now: laying.now,
-			...(sure === undefined && { durable: true as const }),
+			...(synced === undefined && { durable: true as const }),
 			bounds: {
 				...BOUNDS,
 				archiveBytes: Number.POSITIVE_INFINITY,
@@ -224,37 +262,9 @@ export function layParts(laying: PartsLaying): ScratchLaid {
 				entries: laying.bounds?.entries ?? PART_BOUNDS.entries,
 			},
 		},
-		stood.stands,
+		from,
 	);
-	const kept = [...stood.kept];
-	let ended: Stayed | undefined;
-	try {
-		ended = endedIn(laying, { next: stood.next, sure }, into, kept);
-	} catch (error) {
-		const why = `its parts couldn't be laid (${messageOf(error)})`;
-		ended = { path: "./", why };
-	}
-	const said = into.said(ended === undefined ? [] : [ended], kept);
-	// What wasn't laid is in the parts that stay here, where any came.
-	return ended === undefined || ended.why === NO_FOLDER
-		? said
-		: { ...said, partsHere: true };
-}
-
-/** Syncs the scratch's disk after a part; answers why it couldn't. */
-type Sure = () => string | undefined;
-
-/**
- * How each part still to lay is made sure of once it is laid, or
- * nothing where each file is flushed as it is laid instead: none is
- * left to lay past the first `next`, or the scratch's disk can't be
- * synced whole, which is asked here once.
- */
-function sureOf(laying: PartsLaying, next: number): Sure | undefined {
-	if (next >= laying.parts.length) return undefined;
-	const synced = laying.synced ?? diskSynced;
-	const sure = () => synced(laying.scratch);
-	return sure() === undefined ? sure : undefined;
+	return { into, synced };
 }
 
 /**
@@ -264,8 +274,8 @@ function sureOf(laying: PartsLaying, next: number): Sure | undefined {
  */
 function endedIn(
 	laying: PartsLaying,
-	{ next, sure }: Pick<Under, "next" | "sure">,
-	into: ReturnType<typeof layingInto>,
+	next: number,
+	hand: Hand,
 	kept: Stayed[],
 ): Stayed | undefined {
 	const folder = heldFolder(laying);
@@ -278,7 +288,7 @@ function endedIn(
 		goneAgain(folder, laying.parts.slice(0, next), kept);
 		const summed = summedIn(folder, rest);
 		if (Array.isArray(summed)) {
-			return laidFrom(folder, { laying, next, sure, into, kept, summed });
+			return laidFrom(folder, { laying, next, hand, kept, summed });
 		}
 		const before =
 			next === 0
@@ -432,9 +442,7 @@ interface Under {
 	readonly laying: PartsLaying;
 	/** How many parts an earlier laying laid. */
 	readonly next: number;
-	/** How a part laid is made sure of; none where each file was. */
-	readonly sure: Sure | undefined;
-	readonly into: ReturnType<typeof layingInto>;
+	readonly hand: Hand;
 	/** Each part that is laid and stays, added to as one does. */
 	readonly kept: Stayed[];
 	/** What each part still to lay was counted over. */
@@ -444,23 +452,25 @@ interface Under {
 /**
  * Lays each part still to lay in turn as one scratch, makes sure
  * the disk holds it, writes down that it is laid and takes it away;
- * answers the first that isn't laid to its end or made sure of,
- * which stays with each after it, or nothing.
+ * answers the first that isn't laid to its end, which stays with
+ * each after it, or nothing.
  */
 function laidFrom(folder: Folder, under: Under): Stayed | undefined {
-	const { laying, next, sure, into, kept, summed } = under;
+	const { laying, next, hand, kept, summed } = under;
 	for (const [at, part] of laying.parts.slice(next).entries()) {
 		const path = folder.said(part);
-		const stayed = into.stands().stayed.length;
-		const ended = laidAs(folder, part, summed[at], into);
-		if (ended !== undefined) return { path, why: ended };
-		const unsure = sure?.();
-		if (unsure !== undefined) {
-			const why = `it was laid, and this machine's disk couldn't be made sure to hold it (${unsure}), ${STAYS}`;
-			return { path, why };
+		const before = hand.into.stands();
+		let ended = laidAs(folder, part, summed[at], hand.into);
+		if (ended === undefined && hand.synced?.(laying.scratch) === false) {
+			// What stands of the part is laid over a file at a time: each
+			// file holds its bytes already, and is flushed where it stands.
+			hand.into.said([]);
+			Object.assign(hand, handOn(laying, before, undefined));
+			ended = laidAs(folder, part, summed[at], hand.into);
 		}
-		const stands = into.stands();
-		const holds = stands.stayed.length > stayed;
+		if (ended !== undefined) return { path, why: ended };
+		const stands = hand.into.stands();
+		const holds = stands.stayed.length > before.stayed.length;
 		const also = { path, needed: false, bytes: part.bytes };
 		if (holds) kept.push({ ...also, why: HOLDS_WHAT_STAYED });
 		const written = () =>

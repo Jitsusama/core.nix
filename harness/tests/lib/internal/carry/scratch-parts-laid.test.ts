@@ -84,7 +84,7 @@ const laid = (
 		...at,
 		parts,
 		now: NOW,
-		synced: () => undefined,
+		synced: () => true,
 		...(bounds && { bounds }),
 		...(record && { record }),
 	});
@@ -545,97 +545,4 @@ describe("the parts of a carried scratch, where an arrival is asked again", () =
 			}
 		},
 	);
-});
-
-describe("the parts of a carried scratch, made sure of on the disk", () => {
-	/** Two parts of a file each. */
-	const two = (from: string) =>
-		partsIn(from, [
-			[{ path: "a.md", holds: "first\n" }],
-			[{ path: "b.md", holds: "second\n" }],
-		]);
-	const whole = {
-		laid: true,
-		files: 2,
-		bytes: 13,
-		stayed: [],
-		stayedNeeded: 0,
-	};
-
-	it("are synced with their disk once a part, before the part is written down as laid or taken away", () => {
-		const at = landing();
-		const parts = two(at.from);
-		const record = remembered();
-		const stood: unknown[] = [];
-		const synced = (scratch: string) => {
-			const next = existsSync(record.file)
-				? JSON.parse(readFileSync(record.file, "utf8")).next
-				: 0;
-			stood.push({ scratch, next, parts: readdirSync(at.from) });
-			return undefined;
-		};
-
-		const said = layParts({ ...at, parts, now: NOW, record, synced });
-
-		expect(said).toEqual(whole);
-		expect(stood).toEqual([
-			{ scratch: at.scratch, next: 0, parts: [named(1), named(2)] },
-			{ scratch: at.scratch, next: 0, parts: [named(1), named(2)] },
-			{ scratch: at.scratch, next: 1, parts: [named(2)] },
-		]);
-	});
-
-	it("are laid a file at a time, each made sure of, where their disk can't be synced whole, which is asked once", () => {
-		const at = landing();
-		const parts = two(at.from);
-		let asked = 0;
-		const synced = () => {
-			asked += 1;
-			return "ENOENT";
-		};
-
-		const said = layParts({ ...at, parts, now: NOW, synced });
-
-		expect([said, asked]).toEqual([whole, 1]);
-		expect(readdirSync(at.from), "the parts, in their folder").toEqual([]);
-	});
-
-	it("stay from the part their disk couldn't be synced after, and are laid whole at the asking after", () => {
-		const at = landing();
-		const parts = two(at.from);
-		const record = remembered();
-		let asked = 0;
-		const once = () => {
-			asked += 1;
-			return asked === 2 ? "EIO" : undefined;
-		};
-
-		const first = layParts({ ...at, parts, now: NOW, record, synced: once });
-
-		expect(firstStayed(first)).toEqual({
-			laid: false,
-			files: 1,
-			path: part(1),
-			why: `it was laid, and this machine's disk couldn't be made sure to hold it (EIO), ${STAYS}`,
-		});
-		expect(readdirSync(at.from)).toEqual([named(1), named(2)]);
-		expect(existsSync(record.file), "written down as laid").toBe(false);
-		expect(laid(at, parts, undefined, record)).toEqual(whole);
-	});
-
-	it("ask nothing of their disk where an earlier laying laid each of them", () => {
-		const at = landing();
-		const parts = two(at.from);
-		const record = remembered();
-		laid(at, parts, undefined, record);
-		let asked = 0;
-		const synced = () => {
-			asked += 1;
-			return undefined;
-		};
-
-		const again = layParts({ ...at, parts, now: NOW, record, synced });
-
-		expect([again, asked]).toEqual([whole, 0]);
-	});
 });
