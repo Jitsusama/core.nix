@@ -1514,6 +1514,28 @@ asking the node; and a store at its gibibyte, or on a disk at its
 mark, keeps nothing further until something of it is let go, which
 only a quest coming to keep its documents home does.
 
+A session on a machine beside reads what a node kept too. The end of
+a link that asks the node, at its own socket, for a quest its index
+holds none of is answered what the node kept of it: asked whole,
+for a record or a document, once the link judged by the kept README
+that the asking session is read the quest
+([A Link](../a-link.md#a-link), `Hypha`). The record so answered says
+one word more, `keptOf`, the machine the node kept it of. The node
+whose session asked says such an answer as a copy is said, above:
+`from` the machine that answered, `asked` the machine this node
+hangs from, and `asOf` as that record says it; it counts the read
+under that machine's name, and keeps none of it. So a quest one
+worker machine read is read from each worker machine a link reaches
+it by, while the machine they hang from gives no answer. Known
+wrong: the first machine beside to answer is the one taken, which
+may hold an older copy than another does; a node from before this
+says such an answer as that machine's own record, with no word of a
+copy; a piece of a kept document is answered to no link's end, so
+one past what a link writes in a line is not read so; a view is not
+read so; what the machine hung from answers with `keptOf` is said
+as its own word, and not kept; and the machine that answered counts
+nothing for it.
+
 Where that machine can't be asked, a worker machine's node asks the
 machines beside it too: those a link here reaches which its own record
 says were given the quest (`siblings/<machine>/<quest>/given` of

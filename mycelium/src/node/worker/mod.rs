@@ -725,7 +725,7 @@ mod went;
 
 use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
-pub(super) use hyphae::own_socket::asked_beside;
+pub(super) use hyphae::own_socket::{asked_beside, kept_for_a_link, sensed_with_kept};
 pub(super) use own::first::laid_before;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;

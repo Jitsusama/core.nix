@@ -198,8 +198,29 @@ impl OneSaid {
     /// order of their own across the two, since no row says how much
     /// of the words it says.
     #[must_use]
-    pub fn with(self, other: Self, most: u64) -> Self {
-        let _unjoined = (other, most);
+    pub fn with(mut self, other: Self, most: u64) -> Self {
+        let most = usize::try_from(most).unwrap_or(usize::MAX);
+        let mut past = 0_u64;
+        for row in other.rows {
+            if self.rows.iter().any(|said| said.quest == row.quest) {
+                continue;
+            }
+            if self.rows.len() < most {
+                self.rows.push(row);
+            } else {
+                past += 1;
+            }
+        }
+        let together = |one: u64, more: u64| one.saturating_add(more);
+        self.more = together(together(self.more, other.more), past);
+        self.kept_home = together(self.kept_home, other.kept_home);
+        self.unread = together(self.unread, other.unread);
+        self.quests = together(self.quests, other.quests);
+        let mut saying = other.saying.into_iter();
+        for said in &mut self.saying {
+            *said = together(*said, saying.next().unwrap_or(0));
+        }
+        self.saying.extend(saying);
         self
     }
 }

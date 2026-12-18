@@ -34,11 +34,11 @@ fn asked_by_a_links_end(anew: &Path, dir: &Path) -> Shared<Memory> {
 }
 
 /// Who a link's end says asked: a session on tern.
-fn of_tern() -> Option<AskedBy> {
-    Some(AskedBy {
+fn of_tern() -> AskedBy {
+    AskedBy {
         machine: "tern".to_owned(),
         by: "the session in 5e551011".to_owned(),
-    })
+    }
 }
 
 /// What `skiff`'s own socket answers for `quest`, and its document
@@ -74,21 +74,21 @@ async fn a_links_end_is_answered_a_quest_this_node_kept_of_the_machine_it_hangs_
     let anew = tempfile::tempdir().expect("a temporary folder");
     let mut again = asked_by_a_links_end(anew.path(), dir.path());
 
-    let plan = told(&again, (OSPREY, Some(PLAN)), of_tern()).await;
+    let plan = told(&again, (OSPREY, Some(PLAN)), Some(of_tern())).await;
     let read = &plan["Ok"]["Hypha"];
     assert_eq!(
         (&read["document"]["Said"], &read["record"]["keptOf"]),
         (&json!(FISHES), &json!("osprey")),
         "the plan as osprey said it, its record saying whose it was kept of: {plan}"
     );
-    let by_tag = told(&again, ("OSPREY", None), of_tern()).await;
+    let by_tag = told(&again, ("OSPREY", None), Some(of_tern())).await;
     let read = &by_tag["Ok"]["Hypha"]["record"];
     assert_eq!(
         (&read["id"], &read["keptOf"]),
         (&json!(OSPREY), &json!("osprey")),
         "its record by the tag its id ends in, which says the whole id: {by_tag}"
     );
-    let never_read = told(&again, (OSPREY, Some("JOURNEY.md")), of_tern()).await;
+    let never_read = told(&again, (OSPREY, Some("JOURNEY.md")), Some(of_tern())).await;
     assert_eq!(
         never_read,
         json!({"Err": HOLDS_NONE}),
@@ -103,7 +103,7 @@ async fn a_links_end_is_answered_a_quest_this_node_kept_of_the_machine_it_hangs_
         "an asker that names nobody is answered of the node's own store alone"
     );
     again.client_user = again.client_user.map(|user| user + 1);
-    let unbelieved = told(&again, (OSPREY, Some(PLAN)), of_tern()).await;
+    let unbelieved = told(&again, (OSPREY, Some(PLAN)), Some(of_tern())).await;
     assert_eq!(
         unbelieved,
         json!({"Err": HOLDS_NONE}),
