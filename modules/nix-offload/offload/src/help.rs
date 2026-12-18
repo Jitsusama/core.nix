@@ -82,6 +82,7 @@ pub fn help() -> Help {
     .subcommand(lines())
     .subcommand(prove_standing())
     .subcommand(keep())
+    .subcommand(bring())
     .subcommand(door())
     .subcommand(busy())
 }
@@ -599,6 +600,19 @@ fn keep() -> Help {
     .option("--folder DIR", "where the passes are kept")
 }
 
+fn bring() -> Help {
+    Help::new(
+        "bring",
+        "brings back, as root, what a lent builder root vouches for built, for one asking",
+    )
+    .example(
+        "nix-offload bring --config /etc/nix-offload/lines.json",
+        "as its socket's unit starts it, on the asker's connection",
+    )
+    .option("--config PATH", "the lines' settings")
+    .exit(Exit::Config, "its settings can't be read")
+}
+
 fn door() -> Help {
     Help::new(
         "door",
@@ -727,6 +741,7 @@ mod tests {
             "lines",
             "prove-standing",
             "keep",
+            "bring",
             "door",
             "busy",
         ] {

@@ -275,6 +275,8 @@ describe("a measure beside a pass holding the ledger", () => {
 				`\n## What Sessions Were Told of Their Own Record, ${day}\n`,
 			);
 			expect(report).toContain("- readings-day: written, 1 rows");
+			expect(report).toContain(`\n## Strains Sensed Here, ${day}\n`);
+			expect(report).toContain("- strains-sensed: written, 1 rows");
 			expect(readFileSync(week, "utf8")).not.toContain(
 				"Counts a Run From Another Machine May Read",
 			);

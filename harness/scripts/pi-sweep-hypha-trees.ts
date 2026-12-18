@@ -1,6 +1,6 @@
 /**
  * The sweeper's pass over the trees of hyphae nobody will come back to
- * (`extensions/quest-workflow/sessions/ended-trees-swept.ts`), as `pi-sweep.ts`
+ * (`extensions/quest-workflow/sessions/trees/ended-trees-swept.ts`), as `pi-sweep.ts`
  * runs it: last in every run that swept, or alone where asked by
  * `--hypha-trees`, and only listing, changing nothing, by
  * `--hypha-trees=list`.
@@ -13,7 +13,7 @@
  */
 
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
-import { endedTreesPass } from "../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import { endedTreesPass } from "../extensions/quest-workflow/sessions/trees/ended-trees-swept.ts";
 import { freesNothingFor } from "../extensions/work-integration/node-word-frees.ts";
 import { logSweep } from "../extensions/work-integration/sweep.ts";
 import { ON_A_CALL } from "../extensions/work-integration/sweep-call.ts";

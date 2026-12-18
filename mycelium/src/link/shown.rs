@@ -546,7 +546,7 @@ impl Gone {
     /// thread, since it reads files.
     #[must_use]
     pub fn read(store: &impl Store) -> HashSet<String> {
-        (store.gone().into_iter())
+        (store.gone_when().into_iter())
             .map(|gone| gone.session)
             .collect()
     }
@@ -556,5 +556,36 @@ impl Gone {
         self.ids = Arc::new(ids);
         self.read_at = Some(moved);
         Arc::clone(&self.ids)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{Written, memory};
+
+    // A link asks which sessions are gone each time presence moved
+    // since it last did: by their ids alone, which the store keeps
+    // beside what each presence says, so none is read.
+    #[test]
+    fn the_ids_of_the_sessions_gone_are_read_with_no_presence_read() {
+        let store = memory::Memory::default();
+        for session in ["s-tern", "s-gull"] {
+            let said = json!({"session": session, "addresses": []});
+            store
+                .put_presence(session, "tern", &said)
+                .expect("its link keeps it");
+            store
+                .remove_presence(session, "tern")
+                .expect("its link lets it go");
+        }
+        let before = Written::reads();
+        let ids = Gone::read(&store);
+        assert_eq!(Written::reads(), before, "no presence is read for an id");
+        assert_eq!(
+            ids,
+            HashSet::from(["s-tern".to_owned(), "s-gull".to_owned()]),
+            "each session let go, by its id"
+        );
     }
 }

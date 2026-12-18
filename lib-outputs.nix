@@ -164,10 +164,14 @@
   # How such a machine makes a store key of its own and trusts the
   # keys a list names, for a repository whose machines aren't given
   # nixosModules.gcp-node: `core.lib.ownStoreKey { pkgs, nix,
-  # systemctl, mark, trusted, dropped }` gives the units a made
-  # machine runs and the lines its nix.conf includes
-  # (modules/gcp-node/store/own-key.nix).
+  # systemctl, mark, trusted, dropped, signed, signers }` gives the
+  # units a made machine runs and the lines its nix.conf includes
+  # (modules/gcp-node/store/own-key.nix). A line of the list is
+  # taken only where one of `signers` signed it, by the program
+  # `core.lib.storeKeyLineSigner pkgs` gives the one machine that
+  # holds a signer's secret half (modules/gcp-node/store/line-signer.nix).
   ownStoreKey = import ./modules/gcp-node/store/own-key.nix;
+  storeKeyLineSigner = pkgs: import ./modules/gcp-node/store/line-signer.nix { inherit pkgs; };
 
   # When the kit such a machine's node is given says it was made:
   # `core.lib.kitMade [ input ... ]` is the newest date among the

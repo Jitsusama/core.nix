@@ -46,7 +46,6 @@ fn laid_on(machine: &str, script: &str, life: Option<u64>) -> Run {
         command: std::mem::take(&mut run.command),
         life,
         word: None,
-        stranger: run::stranger::Whose::Own,
     }));
     named(&mut run).expect("it names what it lays");
     run
@@ -203,7 +202,6 @@ fn a_laying_that_names_more_than_its_command_is_refused_before_it_is_placed() {
             command: std::mem::take(&mut run.command),
             life: None,
             word: None,
-            stranger: run::stranger::Whose::Own,
         }));
         change(&mut run);
         named(&mut run).map(|()| run.command)
@@ -282,7 +280,6 @@ async fn a_run_that_is_laid_and_is_fed_or_runs_at_a_commit_too_lays_nothing() {
         command: std::mem::take(&mut laid.command),
         life: None,
         word: None,
-        stranger: run::stranger::Whose::Own,
     }));
     let mut fed = serde_json::json!(laid);
     fed["fed"] = serde_json::json!({"command": ["cat"], "bytes": 0});
