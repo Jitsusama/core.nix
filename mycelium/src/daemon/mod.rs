@@ -40,7 +40,7 @@ mod split;
 mod tests;
 mod watching;
 
-pub use ask::{Ask, CarryAsk, Refusal, What, read, refused};
+pub use ask::{Ask, CarryAsk, Refusal, SteerAsk, What, read, refused};
 pub use built::{Built, Given};
 pub use cut::Cut;
 pub use made::Made;
@@ -199,6 +199,16 @@ fn listed_at(record: &Record) -> i64 {
     at.map_or_else(|| record.heard(), jiff::Timestamp::as_millisecond)
 }
 
+/// Where a steer was told, as [`Steers::steer`] answers it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Steered {
+    /// The machine whose session has it.
+    pub machine: String,
+    /// The surface the daemon proved asked it, where it laid one on
+    /// the steer's line or its mark.
+    pub surface: Option<String>,
+}
+
 /// What a daemon does for its clients beyond reading: what the person says
 /// put to one of its sessions.
 pub trait Steers: Send + Sync + 'static {
@@ -219,12 +229,16 @@ pub trait Steers: Send + Sync + 'static {
     /// it can't be told, as the refusal it is answered with:
     /// [`Refusal::Unreached`] where it was handed nowhere because its
     /// session's machine is out of reach, [`Refusal::Refused`] for
-    /// any other.
+    /// any other. `surface` is which of the person's surfaces its
+    /// asker says asks it, as it said it: the daemon refuses one
+    /// that names none ([`Refusal::NotAnAsk`]), keeps one only where
+    /// it proves it, and the answer names the one it laid.
     fn steer(
         &self,
         address: &str,
         said: &Value,
-    ) -> impl Future<Output = Result<String, Refusal>> + Send;
+        surface: Option<&Value>,
+    ) -> impl Future<Output = Result<Steered, Refusal>> + Send;
 
     /// Updates `machine` to its configuration's main, here or through the
     /// link reaching it, answering how its updater said it ended, or why
@@ -529,16 +543,15 @@ fn answer<H: Holds + Steers + Shows>(
             }
             return None;
         }
-        What::Steer { address, said } => {
+        What::Steer(asked) => {
             // Read before it is handed on, so a steer nobody takes is
             // told apart from one that may be told once asked again.
-            if let Some(why) = holds.not_a_steer(&address, &said) {
+            if let Some(why) = holds.not_a_steer(&asked.address, &asked.said) {
                 Err(Refusal::NotASteer(why))
             } else {
                 // A session on another machine is told over the link, which
                 // may take a while, so the connection's other asks go on.
-                let told = steered(Arc::clone(holds), address, said);
-                later_saying(answering, id, begun, told);
+                later_saying(answering, id, begun, steered(Arc::clone(holds), asked));
                 return None;
             }
         }
@@ -617,16 +630,21 @@ fn later(
     });
 }
 
-/// What `holds` answers a steer of `address` with `said`, once its
-/// session's machine has it: that machine, under the field that says
-/// so, or the refusal it names. It owns all three until it has.
-async fn steered<H: Steers>(
-    holds: Arc<H>,
-    address: String,
-    said: Value,
-) -> Result<Map<String, Value>, Refusal> {
-    let machine = holds.steer(&address, &said).await?;
-    let steered = json!({"machine": machine});
+/// What `holds` answers the steer `asked`, once its session's
+/// machine has it: that machine, and the surface `holds` proved and
+/// laid where it laid one, under the field that says so, or the
+/// refusal it names. It owns both until it has.
+async fn steered<H: Steers>(holds: Arc<H>, asked: SteerAsk) -> Result<Map<String, Value>, Refusal> {
+    let SteerAsk {
+        address,
+        said,
+        surface,
+    } = asked;
+    let told = holds.steer(&address, &said, surface.as_ref()).await?;
+    let mut steered = json!({"machine": told.machine});
+    if let Some(surface) = told.surface {
+        steered["surface"] = surface.into();
+    }
     Ok(Map::from_iter([("steered".to_owned(), steered)]))
 }
 

@@ -335,8 +335,13 @@ pub(super) fn all_of<'a>(said: &'a Value, keys: &[&str]) -> Option<&'a Map<Strin
 
 /// The surface `said` names: none where it is left out or `null`,
 /// and refused where it is anything but a word a surface is named
-/// by ([`super::Sprout::is_a_surface`]).
-pub(super) fn surface(said: Option<&Value>) -> Result<Option<String>, &'static str> {
+/// by ([`super::Sprout::is_a_surface`]). The one judgement of a
+/// surface said, for every ask that refuses one said wrongly.
+///
+/// # Errors
+///
+/// [`SURFACE`], where `said` is anything but such a word or none.
+pub fn surface(said: Option<&Value>) -> Result<Option<String>, &'static str> {
     match said {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(word)) if super::Sprout::is_a_surface(word) => Ok(Some(word.clone())),

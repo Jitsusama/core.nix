@@ -752,7 +752,8 @@ impl<S: Store> daemon::Steers for Listed<S> {
         &self,
         _address: &str,
         _said: &Value,
-    ) -> impl Future<Output = Result<String, daemon::Refusal>> + Send {
+        _surface: Option<&Value>,
+    ) -> impl Future<Output = Result<daemon::Steered, daemon::Refusal>> + Send {
         std::future::ready(Err(daemon::Refusal::Refused(READS_ALONE.to_owned())))
     }
 
