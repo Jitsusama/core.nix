@@ -84,7 +84,12 @@ export const NOTE_END = ".note.json";
 /** What a file beside a folder set aside is named once its removal begins. */
 export const GOES_MARK = ".goes";
 
-/** The note written in a keep as its folder goes: when, and the day before which nothing takes the keep. */
+/**
+ * The note written in a keep as its folder goes: when, the day before
+ * which nothing takes the keep, and where this machine kept the
+ * record of its hypha. The keep's days are counted from it
+ * (`lane-aside-keep-goes.ts`).
+ */
 export const WENT_NOTE = "went.json";
 
 /** How long a folder set aside stands quiet before it goes whole. */
@@ -619,9 +624,10 @@ export async function asideGoes(
 			// taken, and before the folder is removed, so that a removal cut
 			// short still has it and a folder that stays has none.
 			const went = { folder: fresh.at, went: new Date(now).toISOString() };
+			const record = note.record === undefined ? {} : { record: note.record };
 			writeWhole(
 				join(keep.at, WENT_NOTE),
-				`${JSON.stringify({ ...went, noneBefore }, null, 2)}\n`,
+				`${JSON.stringify({ ...went, noneBefore, ...record }, null, 2)}\n`,
 				{ durable: true },
 			);
 			try {
