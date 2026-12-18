@@ -54,6 +54,17 @@
 # ref says no more than whoever may push to the repository does. Once the
 # harness is in this repository, the ref a machine follows is one of this
 # repository's.
+#
+# A package may be guarded (`guards`): commands its swap waits on, one
+# that says whether the swap restarts something the person meets, and one
+# that reads how the swap went and turns it back (src/guard.rs). They
+# stand however an update runs, a switch's own run included. A Linux
+# machine that says how often (`every`) updates between switches too, by a
+# timer whose runs keep the hour's pace: through 17 December a session
+# armed each swap of the harness on a laptop by hand, on a second
+# session's word that its person's keys were still, and a guard asks the
+# same of the machine itself. What became of each swap is kept beside the
+# versions, and `pi-packages status` says the last (src/moves.rs).
 {
   config,
   lib,
@@ -100,7 +111,8 @@ let
       key = lib.removePrefix "git:" source;
     }
     // lib.optionalAttrs (held != null) { inherit (held) folder; }
-    // lib.optionalAttrs (cfg.follows ? ${source}) { follows = cfg.follows.${source}; };
+    // lib.optionalAttrs (cfg.follows ? ${source}) { follows = cfg.follows.${source}; }
+    // lib.optionalAttrs (cfg.guards ? ${source}) { guard = cfg.guards.${source}; };
   # The names in `folders` that are no git package of `sources`: each
   # would turn nothing, and its package go on being fetched whole from
   # where it was.
@@ -112,6 +124,15 @@ let
   # branch's head.
   unfollowed = builtins.filter (source: !builtins.elem source gitPackages) (
     builtins.attrNames cfg.follows
+  );
+  # The names in `guards` that are no git package of `sources`: each
+  # would guard nothing, and its package go on swapping unasked.
+  unguarded = builtins.filter (source: !builtins.elem source gitPackages) (
+    builtins.attrNames cfg.guards
+  );
+  # A command of a guard: its words, the program first.
+  words = lib.types.addCheck (lib.types.listOf lib.types.str) (
+    command: command != [ ] && builtins.head command != ""
   );
   # What a name here must be for the program to take it, held to the one
   # list of spellings the program's own test reads (checks.nix,
@@ -182,6 +203,9 @@ let
   # switch 1420 came inside the hour, its run swapped nothing, and the
   # timer then swapped at 16:28, restarting both hosts between switches.
   atASwitch = "${command} --now";
+  # A run between switches keeps the hour's pace, so what merges inside
+  # an hour swaps in together (src/run.rs).
+  betweenSwitches = pkgs.stdenv.hostPlatform.isLinux && cfg.every != null;
   # The command, told its settings, for the account to run. It reads its
   # own line, help included, wherever `--help` stands (src/ask.rs).
   configured = pkgs.writeShellScriptBin "pi-packages" ''
@@ -270,6 +294,120 @@ in
       example = {
         "git:example.org/someone/package" = "refs/judged/main";
       };
+    };
+    guards = lib.mkOption {
+      description = ''
+        The `git:` sources whose swaps are guarded, each by its name in
+        `sources`. Once a new version is built, and again as the last
+        thing before it is swapped in, the update asks the guard's
+        commands, each told the swap in its environment
+        (`PI_PACKAGES_FROM` and `PI_PACKAGES_TO`, the two versions'
+        folders, with their commits, the package's key, its mirror,
+        whether this update fetched it and the folder of its repository
+        the package is, where it is one).
+        A swap that waits leaves the version built and `current` where it
+        is, and the next update asks again. A guard stands however an
+        update runs, a switch's own included; a package's first install
+        asks none.
+      '';
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            restarts = lib.mkOption {
+              description = ''
+                The command that says whether the swap restarts something
+                the person meets: 0 that it does, 1 that it doesn't, and
+                anything else, or no answer in thirty seconds, read as
+                that it does. Left null, no swap is one that restarts,
+                unless a wait is asked only of one that does: then every
+                swap is read as restarting, since nothing tells them apart.
+              '';
+              # One command, so two modules that each say one clash
+              # where their words would otherwise join into neither's.
+              type = lib.types.nullOr (lib.types.uniq words);
+              default = null;
+            };
+            waitsWhile = lib.mkOption {
+              description = ''
+                Commands that answer as `test` does: 0 while the swap
+                waits, 1 while it may go, and anything else, or no answer
+                in thirty seconds, as a wait it couldn't tell. The first
+                that waits ends the asking. A plain 1 is the one answer
+                that lets a swap go, so a command here ends 1 only where
+                it has decided so, and any failure of its own otherwise.
+              '';
+              type = lib.types.listOf (
+                lib.types.submodule {
+                  options = {
+                    command = lib.mkOption {
+                      description = "The command's words, the program first.";
+                      type = words;
+                    };
+                    why = lib.mkOption {
+                      description = ''
+                        Why the swap waits while it answers 0, said with
+                        the last line the command wrote to stderr.
+                      '';
+                      type = lib.types.strMatching ".*[^[:space:]].*";
+                    };
+                    restarting = lib.mkOption {
+                      description = "Whether it is asked only of a swap that restarts.";
+                      type = lib.types.bool;
+                      default = false;
+                    };
+                  };
+                }
+              );
+              default = [ ];
+            };
+            after = lib.mkOption {
+              description = ''
+                The command that reads how a swap went. It is run with
+                the word `before` just ahead of the swap, which waits
+                unless it ends 0, and what it prints is kept in a file;
+                and with `after` once `current` has moved, given that
+                file as `PI_PACKAGES_BEFORE`: 0 keeps the swap, with the
+                last line it wrote to stderr kept beside the move, 1
+                turns `current` back to the version it left and keeps
+                the commit, and each commit that holds it, from every
+                update until one names it, and anything else leaves the
+                swap made and says it went unread. A swap turned back or
+                unread fails its run.
+              '';
+              type = lib.types.nullOr (
+                lib.types.submodule {
+                  options = {
+                    command = lib.mkOption {
+                      description = "The command's words, the program first.";
+                      # One command, as `restarts` is.
+                      type = lib.types.uniq words;
+                    };
+                    seconds = lib.mkOption {
+                      description = "How long its reading after may take before it is stopped.";
+                      type = lib.types.ints.positive;
+                    };
+                  };
+                }
+              );
+              default = null;
+            };
+          };
+        }
+      );
+      default = { };
+    };
+    every = lib.mkOption {
+      description = ''
+        How often a Linux machine updates its packages between switches,
+        as systemd says a span of time, counted from the end of the run
+        before. Left null, it updates only at a switch, as before. Each
+        run keeps the hour's pace, and swaps nothing a hold or a
+        package's guard keeps waiting. A Mac updates every fifteen
+        minutes whatever this says.
+      '';
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "15min";
     };
     root = lib.mkOption {
       description = "Where each package's mirror, versions and current link are kept.";
@@ -371,6 +509,10 @@ in
         assertion = misfollowed == [ ];
         message = "jitsusama.pi-packages.follows gives ${lib.concatStringsSep ", " misfollowed} a ref that isn't said whole: refs, then two names or more of letters, digits, -, _ and ., none starting or ending with a dot, ending .lock or holding two dots together, as refs/judged/main is.";
       }
+      {
+        assertion = unguarded == [ ];
+        message = "jitsusama.pi-packages.guards names ${lib.concatStringsSep ", " unguarded}, which jitsusama.pi-packages.sources has no git: source of.";
+      }
     ];
 
     # Where the harness comes from when the account says nothing: this
@@ -416,6 +558,29 @@ in
         ExecStart = atASwitch;
         Slice = "background.slice";
       };
+    };
+
+    # Between switches, where the machine says how often: the same
+    # update at the hour's pace, so only a hold, the pace or a package's
+    # guard decides what it swaps in.
+    systemd.user.services.pi-packages-between-switches = lib.mkIf betweenSwitches {
+      Unit = {
+        Description = "Updates pi's packages between switches";
+        X-RestartIfChanged = false;
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = command;
+        Slice = "background.slice";
+      };
+    };
+    systemd.user.timers.pi-packages-between-switches = lib.mkIf betweenSwitches {
+      Unit.Description = "Updates pi's packages between switches";
+      Timer = {
+        OnStartupSec = cfg.every;
+        OnUnitInactiveSec = cfg.every;
+      };
+      Install.WantedBy = [ "timers.target" ];
     };
 
     # A pi starting, reloading or ending changes what it says it loaded,

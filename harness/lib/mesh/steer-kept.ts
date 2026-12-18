@@ -158,18 +158,35 @@ export function keptSaid(
 
 /**
  * What a session is told of a kept answer one of its asks took with
- * no line of the person's handed over, as a pick is: the same, under
- * the harness's header, since no words of theirs come with it.
- * Nothing where {@link keptSaid} says nothing.
+ * no line of the person's handed over, as a pick is: the same as
+ * their frame says, of the session, with no header. An ask whose take
+ * tells its session of the answer in a line of its own says this in
+ * that line, which the session reads before it acts on the answer
+ * (lib/internal/session/given-by.ts). Nothing where {@link keptSaid}
+ * says nothing.
  */
-export function keptTakenSaid(
+export function keptPassedSaid(
 	steer: KeptSteer,
 	reached: number = Date.now(),
 ): string | undefined {
 	const kept = keptOf(steer, reached);
 	if (kept === undefined) return undefined;
+	return `What this session asked the person was answered just now by an answer they gave at ${kept.given}, ${kept.lasted} before it reached this session at ${kept.reached}${askOf(kept, "it")}. It is their word of that second, for what the ask showed them then: weigh what it lets through as any yes of that age, and stop where what it acts on has moved since.`;
+}
+
+/**
+ * {@link keptPassedSaid} as a message of its own, under the
+ * harness's header, since no words of the person's come with it: for
+ * an ask whose take says nothing to its session itself.
+ */
+export function keptTakenSaid(
+	steer: KeptSteer,
+	reached: number = Date.now(),
+): string | undefined {
+	const said = keptPassedSaid(steer, reached);
+	if (said === undefined) return undefined;
 	const header = automatedHeader(
 		"said by the harness of an answer of the person's it handed on, not typed by them now",
 	);
-	return `${header} What this session asked the person was answered just now by an answer they gave at ${kept.given}, ${kept.lasted} before it reached this session at ${kept.reached}${askOf(kept, "it")}. It is their word of that second, for what the ask showed them then: weigh what it lets through as any yes of that age, and stop where what it acts on has moved since.`;
+	return `${header} ${said}`;
 }

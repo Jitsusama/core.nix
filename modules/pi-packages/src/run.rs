@@ -10,8 +10,10 @@ use crate::crossing::{self, Crossing};
 use crate::environment;
 use crate::follows::{self, Followed, Names};
 use crate::hold::{self, Hold};
+use crate::swap::{Again, Built, swap_built};
 use crate::version::{self, Place};
 use crate::{jiti, loaded, warm};
+use crate::{owed, turned};
 
 /// The least time between two swaps on this machine, across every package.
 ///
@@ -40,6 +42,22 @@ pub enum Wait {
     Spacing(SystemTime),
     /// Somebody holds swaps.
     Hold(Hold),
+}
+
+impl Wait {
+    /// What an update did for a package whose `commit` waits so.
+    fn of(&self, commit: String) -> Done {
+        match self {
+            Self::Spacing(until) => Done::Held {
+                commit,
+                until: *until,
+            },
+            Self::Hold(hold) => Done::OnHold {
+                commit,
+                hold: hold.clone(),
+            },
+        }
+    }
 }
 
 /// What an update did for one package.
@@ -78,6 +96,59 @@ pub enum Done {
     OnHold { commit: String, hold: Hold },
     /// The new commit's build failed, so `current` was left where it was.
     Failed { commit: String, why: String },
+    /// The new commit was built, and the package's guard says its swap
+    /// waits, so `current` stays and the version is kept for the run
+    /// that finds nothing waiting (guard.rs).
+    Waits {
+        commit: String,
+        why: String,
+        /// Whether the swap restarts something its person meets.
+        restarts: bool,
+    },
+    /// `current` moved to `commit`, and what read how the swap went
+    /// turned it back to `to`, the commit it had left. The commit is
+    /// kept as turned back (moves.rs).
+    TurnedBack {
+        commit: String,
+        to: String,
+        why: String,
+    },
+    /// `current` stays at `commit`, since `turned`, the commit an update
+    /// would take, was turned back before, and nothing named it since.
+    KeptFrom {
+        commit: String,
+        turned: String,
+        why: String,
+    },
+    /// `current` moved from `from` to `to`, and what read how the swap
+    /// went couldn't tell, so it stands, unread.
+    Unread {
+        from: String,
+        to: String,
+        why: String,
+    },
+}
+
+impl Done {
+    /// Whether `current` moved to another commit: a swap that went
+    /// unread stands, and one turned back was made, so each crossed
+    /// where one kept would have, and is filed as it.
+    fn swapped(&self) -> bool {
+        matches!(
+            self,
+            Self::Moved { .. } | Self::Unread { .. } | Self::TurnedBack { .. }
+        )
+    }
+}
+
+/// Keep what a run before this noted and didn't keep, as one stopped
+/// once the link had moved, before anything moves again: a crossing
+/// (crossing.rs), and a guarded swap made and never read (owed.rs).
+fn settle(place: &Place) -> Result<(), String> {
+    crossing::settle(place)
+        .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
+    owed::settle(place)
+        .map_err(|why| format!("a swap noted before this run as unread couldn't be kept: {why}"))
 }
 
 /// What an update did for one package, with what it removed and what it
@@ -97,6 +168,27 @@ pub struct Outcome {
     /// Why each pi whose cache could not be warmed before the swap
     /// wasn't (warm.rs); the swap went ahead.
     pub unwarmed: Vec<String>,
+    /// Why what became of the swap couldn't be kept among the package's
+    /// lines (moves.rs), when it couldn't; the swap went as it says.
+    pub unkept: Option<String>,
+    /// What the reading after a swap said as it kept it, where it said
+    /// anything: that it saw less than it was to (guard.rs).
+    pub noted: Option<String>,
+}
+
+impl Outcome {
+    /// What an update that found another holding the package did.
+    fn busy() -> Self {
+        Self {
+            done: Done::Busy,
+            crossed: false,
+            removed: 0,
+            unfetched: None,
+            unwarmed: Vec::new(),
+            unkept: None,
+            noted: None,
+        }
+    }
 }
 
 /// Update each package in turn; one failing never stops the next.
@@ -251,18 +343,18 @@ fn chosen(
     )
 }
 
-/// Swap `folder` in as `current` and mark the swap. A move that is a
+/// Swap in what the link `target` says as `current` and mark the swap. A move that is a
 /// crossing, given as the commit left and the one taken, is noted
 /// before the link moves and kept on file once `current` reads the
 /// commit taken, whatever failed after the link moved: a crossing
 /// that landed is kept though its update ends in an error and says
 /// nothing of it, and one whose line can't be written stays noted,
 /// for the next run to keep (crossing.rs).
-fn swap_in(
+pub(crate) fn swap_in(
     config: &Config,
     package: &Package,
     place: &Place,
-    folder: &str,
+    target: &Path,
     now: SystemTime,
     crossing: Option<(&str, &str)>,
 ) -> Result<(), String> {
@@ -280,7 +372,7 @@ fn swap_in(
             )
         })?;
     }
-    let swapped = version::swap(place, folder, now);
+    let swapped = version::swap(place, target, now);
     if let Some((from, to)) = crossing {
         crossing::settle(place).map_err(|why| {
             format!(
@@ -328,19 +420,11 @@ fn update_to(
 ) -> Result<Outcome, String> {
     let place = Place::of(config, package);
     let Some(_held) = hold(&place)? else {
-        return Ok(Outcome {
-            done: Done::Busy,
-            crossed: false,
-            removed: 0,
-            unfetched: None,
-            unwarmed: Vec::new(),
-        });
+        return Ok(Outcome::busy());
     };
-    // A crossing a run before this noted and didn't keep, as one stopped
-    // once the link had moved, is kept before anything moves again.
-    crossing::settle(&place)
-        .map_err(|why| format!("a crossing noted before this run couldn't be kept: {why}"))?;
+    settle(&place)?;
     let env = environment::build_env(config);
+    let by_hand = named.is_some();
     let (head, unfetched) = version::fetch(config, package, &place, &env)?;
     // A refusal says the fetch that failed beside it: what was refused
     // may be there and unfetched, as a ref that names nothing may.
@@ -358,8 +442,18 @@ fn update_to(
         } => (installed, Some(told), false),
     };
     let from = place.current_commit();
-    let mut unwarmed = Vec::new();
+    // What a swap leaves beside what it did: the pis it couldn't warm,
+    // why its line wasn't kept and what its reading said.
+    let mut beside = (Vec::new(), None, None);
+    let lifts = by_hand.then(|| commit.clone());
     let installed = from.as_deref() == Some(commit.as_str());
+    // A commit turned back, and each that holds it, is taken again
+    // only where an update names it, which is somebody's word that it
+    // may be (turned.rs).
+    let turned_back = match &from {
+        Some(_) if !installed && !by_hand => turned::keeps(config, &place, &commit, &env),
+        _ => None,
+    };
     // A version that stays is made again, for its links or as its
     // settings turned it, only where its commit can be laid so: one of
     // a repository the package left stays as it is until the ref names
@@ -374,7 +468,13 @@ fn update_to(
         place.versions().join(&commit)
     };
     let turned = relays && version::laid_otherwise(package, &named);
-    let done = if installed && !stale && !turned {
+    let done = if let (Some(why), Some(stays)) = (turned_back, &from) {
+        Done::KeptFrom {
+            commit: stays.clone(),
+            turned: commit,
+            why,
+        }
+    } else if installed && !stale && !turned {
         match stays {
             Some(told) => Done::Stays {
                 commit,
@@ -383,16 +483,7 @@ fn update_to(
             None => Done::Current { commit },
         }
     } else if let (Some(_), Some(wait)) = (&from, wait) {
-        match wait {
-            Wait::Spacing(until) => Done::Held {
-                commit,
-                until: *until,
-            },
-            Wait::Hold(hold) => Done::OnHold {
-                commit,
-                hold: hold.clone(),
-            },
-        }
+        wait.of(commit)
     } else {
         let built = if stale || turned {
             version::rebuild(config, package, &place, &commit, now, &env)
@@ -401,37 +492,39 @@ fn update_to(
                 .map(|built| (built, commit.clone()))
         };
         match built {
-            Ok((built, folder)) => {
-                unwarmed = warm::warm(config, package, &built, &warm::pis(config), &env);
-                // A hold put while the warm ran stands too; a package with
-                // no version is installed whatever holds, as before.
-                if let Some(hold) = hold::standing(config, now).filter(|_| from.is_some()) {
-                    Done::OnHold { commit, hold }
-                } else {
-                    let crossing = from
-                        .as_deref()
-                        .filter(|_| crosses && !installed)
-                        .map(|from| (from, commit.as_str()));
-                    swap_in(config, package, &place, &folder, now, crossing)?;
-                    if stale {
-                        Done::Rebuilt { commit }
-                    } else if installed {
-                        Done::Relaid { commit }
-                    } else {
-                        Done::Moved { from, to: commit }
-                    }
-                }
+            Ok((path, folder)) => {
+                let again = Again::of(stale, installed);
+                let built = Built {
+                    commit: &commit,
+                    folder: &folder,
+                    path: &path,
+                    from: from.as_deref(),
+                    crosses,
+                    again,
+                    fetched: unfetched.is_none(),
+                };
+                let swapped = swap_built(config, package, &place, &built, now, &env)?;
+                beside = (swapped.unwarmed, swapped.unkept, swapped.noted);
+                swapped.done
             }
             Err(why) => Done::Failed { commit, why },
         }
     };
+    // Only once the named commit stands: one that waits on its guard
+    // stays turned back for every run that doesn't name it.
+    if let (Some(named), Done::Moved { .. } | Done::Unread { .. }) = (&lifts, &done) {
+        turned::take_again(config, &place, named, &env)?;
+    }
+    let (unwarmed, unkept, noted) = beside;
     let removed = version::sweep(&place, first_pi_started(config), &caches(config))?;
     Ok(Outcome {
-        crossed: crosses && matches!(done, Done::Moved { .. }),
+        crossed: crosses && done.swapped(),
         done,
         removed,
         unfetched,
         unwarmed,
+        unkept,
+        noted,
     })
 }
 

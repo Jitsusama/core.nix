@@ -1,12 +1,14 @@
 /**
  * Who a `review_ask` round asks: the roster its config and layers
- * choose, the overrides one call makes, the models a call may name, and
+ * choose, the reviewers of it one call names, the overrides one call
+ * makes, the models a call may name, and
  * the listing `review_ask roster` gives. The rules of a roster itself
  * (layers, sets, sizes) are `../roster.ts`; this is the tool's side,
  * apart from the rounds that use it because it changes for its own
  * reasons.
  */
 
+import { askOnly } from "../../../lib/core/review/ask/roster.ts";
 import {
 	agentsInRepo,
 	chartersOnDisk,
@@ -49,8 +51,30 @@ import { type Answer, say } from "./shared.ts";
 
 /** What of a call's parameters choosing its roster reads. */
 interface WhoParams {
-	/** One round's changes to who is asked and how. */
+	/** One round's changes to how each participant is asked. */
 	readonly who?: Record<string, ParticipantOverride>;
+	/** The roster's reviewers one round asks, by id, leaving out the rest. */
+	readonly only?: readonly string[];
+}
+
+/**
+ * Why `only` is refused on this action, or nothing: a council and a
+ * background round ask the reviewers it names, and no other action
+ * reads it. Refused there, not passed over: a round that asked its
+ * whole roster under an `only` of two is the bill `only` exists to end.
+ */
+export function onlyRefused(
+	action: string,
+	only: readonly string[] | undefined,
+): string | undefined {
+	if (only === undefined || action === "council" || action === "start") {
+		return undefined;
+	}
+	const taken =
+		"Leave `only` out: it names the reviewers a council or a start asks.";
+	return action === "judge" || action === "audit"
+		? `A round of action ${action} asks the roster's judge and no reviewer, so \`only\` would leave nobody out of it. ${taken}`
+		: `Action ${action} reads no \`only\`, so every reviewer it asks would still be asked. ${taken}`;
 }
 
 /**
@@ -89,6 +113,8 @@ interface ChosenRoster {
 	readonly roster: Roster;
 	/** Which layer chose it, as a phrase: "the deep set, which ...". */
 	readonly chosen: string;
+	/** The reviewers the call's `only` left out of it, where it gave one. */
+	readonly notAsked?: readonly string[];
 }
 
 /**
@@ -113,17 +139,19 @@ export async function rosterOrThrow(
 	// Params rather than nothing, and required rather than optional, so
 	// every round kind picks the override up and none is left honouring
 	// a config nobody asked for. The compiler named all seven sites.
-	const { roster, source, max } = await rosterFromConfig(
+	const { roster, source, max, notAsked } = await rosterFromConfig(
 		loaded,
 		path,
 		params.who,
 		asks,
 		seat.place,
+		params.only,
 	);
 	const refused = await refusedWhoModel(params.who, loaded, path, asks, seat);
 	if (refused !== undefined) throw new Error(refused);
 	// Only for rounds that ask reviewers: a judge alone is one
-	// participant however large the roster it was read from.
+	// participant however large the roster it was read from. Counted
+	// once `only` has cut it, since the cap is on who a round asks.
 	if (asks !== "judge") {
 		const over = tooMany(roster.reviewers.length, max, path);
 		if (over !== undefined) throw new Error(over);
@@ -133,6 +161,7 @@ export async function rosterOrThrow(
 	return {
 		roster: asItRuns(roster, seat.sessionModel),
 		chosen: sourceSentence(source, path),
+		...(notAsked === undefined ? {} : { notAsked }),
 	};
 }
 
@@ -344,7 +373,9 @@ export async function reportRoster(seat: RoundSeat): Promise<Answer> {
 			"thinkingLevel, tools, persona or any of the three clocks for " +
 			'one round, e.g. {"hawk": {"thinkingLevel": "xhigh"}} or ' +
 			'{"hawk": {"backstopMs": 5400000}}. It is refused rather than ' +
-			"ignored when it names somebody this round will not ask. A " +
+			"ignored when it names somebody this round will not ask, or sets " +
+			"nothing: it leaves nobody out. Pass `only` to a council or a " +
+			'start to ask some of the reviewers above and leave out the rest, e.g. ["hawk", "owl"]. A ' +
 			"`repo:` persona is one the repo under review defines, and comes " +
 			"from the tree that round reads rather than from here. A " +
 			"participant with no clocks listed takes the round's.",
@@ -365,6 +396,8 @@ export interface ConfiguredRoster {
 	readonly source: RosterSource;
 	/** The most reviewers a round may ask. */
 	readonly max: number;
+	/** The reviewers `only` left out of it, where the call gave one. */
+	readonly notAsked?: readonly string[];
 }
 
 /**
@@ -390,6 +423,10 @@ export async function rosterFromConfig(
 	asks: RoundAsks = "everybody",
 	// Where the round is asked from, which picks among the layers.
 	place: RosterPlace = {},
+	// The reviewers this one call asks, by id. Cut here, before `who` is
+	// applied, for the reason `who` is applied here: the roster a round
+	// asks is one function with one answer.
+	only?: readonly string[],
 ): Promise<ConfiguredRoster> {
 	if (!loaded.ok) {
 		throw new Error(
@@ -403,14 +440,24 @@ export async function rosterFromConfig(
 	const parsed = parseRoster(choice.value);
 	if ("refusal" in parsed) throw new Error(parsed.refusal);
 	const max = maxReviewers(section);
+	const named =
+		only === undefined
+			? { roster: parsed.roster }
+			: askOnly(parsed.roster, only);
+	if ("refusal" in named) throw new Error(named.refusal);
+	const cut = "notAsked" in named ? { notAsked: named.notAsked } : {};
 	if (who === undefined) {
-		return { roster: parsed.roster, source: choice.source, max };
+		return { roster: named.roster, source: choice.source, max, ...cut };
 	}
-	const applied = overrideRoster(
-		parsed.roster,
-		who,
-		asking(parsed.roster, asks),
-	);
+	// Said of `only`, which is why nobody asks them: the roster's own
+	// refusal would say it has nobody of that name, and it has.
+	const left = (cut.notAsked ?? []).filter((id) => Object.hasOwn(who, id));
+	if (left.length > 0) {
+		throw new Error(
+			`This round's \`only\` leaves out ${left.map((id) => `"${id}"`).join(", ")}, so what \`who\` sets for them would change nothing. Name them in \`only\` too, or take them out of \`who\`.`,
+		);
+	}
+	const applied = overrideRoster(named.roster, who, asking(named.roster, asks));
 	if ("refusal" in applied) throw new Error(applied.refusal);
-	return { roster: applied.roster, source: choice.source, max };
+	return { roster: applied.roster, source: choice.source, max, ...cut };
 }

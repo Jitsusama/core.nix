@@ -10,7 +10,9 @@
 
 use std::sync::Arc;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
+
+use super::Rest;
 
 /// A session's presence whole as it was said: null where it says
 /// none, where it can't be read at all, and where a record may not
@@ -34,10 +36,10 @@ impl<'de> serde::Deserialize<'de> for Said {
 }
 
 /// What reads a message's rest a field at a time.
-struct Rest;
+struct Fields;
 
-impl<'de> serde::de::Visitor<'de> for Rest {
-    type Value = Map<String, Value>;
+impl<'de> serde::de::Visitor<'de> for Fields {
+    type Value = Rest;
 
     fn expecting(&self, says: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         says.write_str("the fields of a message")
@@ -47,21 +49,19 @@ impl<'de> serde::de::Visitor<'de> for Rest {
         self,
         mut handed: A,
     ) -> Result<Self::Value, A::Error> {
-        let mut rest = Map::new();
+        let mut rest = Vec::new();
         while let Some((key, Said(word))) = handed.next_entry::<String, Said>()? {
             if crate::heard::passed_on(&word) {
-                rest.insert(key, word);
+                rest.push((key, word));
             }
         }
-        Ok(rest)
+        Ok(rest.into_iter().collect())
     }
 }
 
 /// Every field a message's file says that this build names no field
 /// for, each as it was said, the last where one is said twice. One a
 /// record may not say again is left out, and the message is kept.
-pub(super) fn rest<'de, D: serde::Deserializer<'de>>(
-    said: D,
-) -> Result<Map<String, Value>, D::Error> {
-    said.deserialize_map(Rest)
+pub(super) fn rest<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Rest, D::Error> {
+    said.deserialize_map(Fields)
 }

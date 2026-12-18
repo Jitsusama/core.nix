@@ -35,7 +35,7 @@
 
 use std::collections::HashMap;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::link::declared_heard::Here;
 use crate::link::{End, HEARD_FROM};
@@ -64,9 +64,9 @@ pub(in crate::link) enum Leaves {
 /// heard over a link, kept as a worker's word or marked as heard
 /// from another machine, as [`crate::link::heard_over_a_link`]
 /// reads it.
-pub(crate) fn asked_of(said: &Map<String, Value>) -> Option<Bears> {
-    let heard = said.contains_key("worker") || said.contains_key(HEARD_FROM);
-    Some(mesh::bears(said.get(mesh::BEARS))).filter(|bears| *bears != Bears::Nothing && !heard)
+pub(crate) fn asked_of<'said>(said: impl Fn(&str) -> Option<&'said Value>) -> Option<Bears> {
+    let heard = said("worker").is_some() || said(HEARD_FROM).is_some();
+    Some(mesh::bears(said(mesh::BEARS))).filter(|bears| *bears != Bears::Nothing && !heard)
 }
 
 /// What an end does with the line `id`, which says `body`, by what
@@ -78,7 +78,8 @@ pub(in crate::link) fn leaves(
     body: &Value,
     made: impl FnOnce() -> bool,
 ) -> Leaves {
-    match body.as_object().and_then(asked_of) {
+    let said = body.as_object();
+    match said.and_then(|said| asked_of(|name| said.get(name))) {
         None => Leaves::Goes,
         Some(Bears::TypedLine) if made() => Leaves::Goes,
         Some(Bears::TypedLine) => match store.marked_leaves(id) {

@@ -6,16 +6,10 @@
 rustPlatform.buildRustPackage rec {
   pname = "claude-plan-feed";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../../..;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
-      ../../../terminal-kit/Cargo.toml
-      ../../../terminal-kit/src
-    ];
+  src = import ../../../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [ ../../../terminal-kit/Cargo.toml ];
   };
   sourceRoot = "${src.name}/spend-watch/feeds/claude";
   cargoLock.lockFile = ./Cargo.lock;

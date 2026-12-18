@@ -6,15 +6,9 @@
 rustPlatform.buildRustPackage rec {
   pname = "daemon-serve";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ../daemon-client/Cargo.toml
-      ../daemon-client/src
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    beside = [ ../daemon-client/Cargo.toml ];
   };
   sourceRoot = "${src.name}/daemon-serve";
   cargoLock.lockFile = ./Cargo.lock;

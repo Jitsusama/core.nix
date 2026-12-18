@@ -34,9 +34,12 @@
 //!   status (`stamped.rs`), so a yes written with no ask stands
 //!   here, where a whole weighing trusts nothing GitHub holds.
 //! - The checks that judge the whole tree aren't built, as they are
-//!   at every merge a head is weighed for (`merged.rs`). A held
-//!   count whose room other merges took since the yes is crossed by
-//!   the head that stands on it, and main's own run says so after.
+//!   at every merge a head is weighed for (`merged.rs`), but for the
+//!   check of held counts where main has moved since the yes: a
+//!   count the head raises over its figure, in room other merges
+//!   took, lets the yes go (`merged/held/recount.rs`). Where that
+//!   count can't be made the yes stands, and main's own run says
+//!   after what was crossed.
 //! - A page a program reads by a path this can't see lands joined
 //!   and unread until main's own run (`still/page.rs`).
 //! - A path of main's that is none of the head's is asked nothing
@@ -52,6 +55,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use crate::ready::merged::held::recount::{Counted, counted};
 use crate::ready::stamped::Stood;
 use crate::ready::{plainly, stands};
 use crate::state::short;
@@ -97,6 +101,14 @@ pub fn stands(commit: &str, main: &str, stood: &Stood) -> Option<ExitCode> {
         tell(&held);
         return Some(ExitCode::FAILURE);
     }
+    match recounted(&past, commit, main, &counted) {
+        Ok(Some(counts)) => tell(&counts),
+        Ok(None) => {}
+        Err(why) => {
+            tell(&weighed(commit, named, main, &why));
+            return None;
+        }
+    }
     let said = said(commit, main, &past);
     Some(stands::yes(commit, &|| {
         println!("{said}");
@@ -105,6 +117,26 @@ pub fn stands(commit: &str, main: &str, stood: &Stood) -> Option<ExitCode> {
         super::tools::beside(commit, main, &past.files);
         ExitCode::SUCCESS
     }))
+}
+
+/// What the held counts say of the yes on `commit` kept past `past`
+/// at origin's `main`, made again by `count` where main has moved
+/// since that yes and by nothing where it stands where it did: what
+/// is said of them as the yes stands, or `Err` with why the head is
+/// weighed instead.
+fn recounted(
+    past: &Past,
+    commit: &str,
+    main: &str,
+    count: &dyn Fn(&str, &str) -> Counted,
+) -> Result<Option<String>, String> {
+    if past.at == main {
+        return Ok(None);
+    }
+    match count(commit, main) {
+        Counted::Stands(said) => Ok(Some(said)),
+        Counted::Crossed(why) => Err(why),
+    }
 }
 
 /// What the yes on the head at `commit`, said at the main `named`

@@ -109,7 +109,10 @@
   # cloud fills one of the snapshot in minutes (provider.sh's
   # `clone_data`). Each zone a make lands in then keeps one disk of
   # the data disk's size and kind, which the realm pays for whether or
-  # not a machine is made, so it is off unless said; said no longer,
+  # not a machine is made, so it is off unless said. Makes asked
+  # inside forty seconds of each other each take another zone, since
+  # the cloud makes one clone of a disk in thirty (provider.sh's
+  # `turn_first`). Said no longer,
   # the next make with a token program deletes those disks. It is asked by Compute Engine's
   # API alone, so it needs `apiToken`.
   dataClones ? false,

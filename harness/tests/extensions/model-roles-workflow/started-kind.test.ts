@@ -531,6 +531,23 @@ describe("a session whose start handed it a kind of work", () => {
 		expect(levels).toEqual(["high"]);
 	});
 
+	// pi's bus outlives a reload and a seed's kind is handed at every
+	// start, so the runtime that ended would hear it beside the one
+	// that came next, and move or write where that one's write failed.
+	it("is not moved by the listener a runtime that has ended left", async () => {
+		const { pi, moved, hand, shutDown } = session([ASTRA, OPUS, FABLE], {
+			machine: FABLE,
+		});
+		await shutDown();
+
+		await hand("find", FABLE);
+
+		expect(
+			{ moved, entries: pi.recorded.entries },
+			"what became of it",
+		).toEqual({ moved: [], entries: [] });
+	});
+
 	it("is told, and its log keeps, why the machine's own rows aren't read", async () => {
 		const { pi, notices, hand } = session([ASTRA, FABLE], {
 			warning: "config.json: bad JSON",

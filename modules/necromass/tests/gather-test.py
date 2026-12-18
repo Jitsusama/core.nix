@@ -93,6 +93,7 @@ SOON = 0.05
 # is out of reach for whose image lays no necromass.
 HIDDEN = "it lets this run read none of its session logs"
 UNSHOWN = "it lists no log, though one is known of there"
+ELSEWHERE = "it lists no log of the run's own account, and another's home there holds one"
 BARE = "it has no necromass to read its logs with"
 # A pause long enough to tell from none, and short enough to sit out several of.
 PAUSE = 0.4
@@ -176,7 +177,10 @@ def spoken(at: float, text: str) -> str:
 
 @dataclass
 class Far:
-    """A machine another made: its login's folder, as the stand-in runs things in it."""
+    """A machine another made: its login's home, as the stand-in runs things in it.
+
+    The folder that home lies in holds every account's on that machine.
+    """
 
     name: str
     home: Path
@@ -352,7 +356,7 @@ class Realm:
         known = json.loads((self.root / "machines.json").read_text())
         known["Ok"]["Machines"].append({"name": name, "made_by": made_by, "state": state})
         (self.root / "machines.json").write_text(json.dumps(known))
-        far = Far(name, self.root / "far" / name)
+        far = Far(name, self.root / "far" / name / "login")
         if reached:
             far.sessions.mkdir(parents=True)
         return far
@@ -856,6 +860,31 @@ def a_machine_that_shows_no_log_where_one_is_known_is_out_of_reach(realm: Realm)
     fresh = realm.gather("far-new")["far-new"]
     assert (fresh.reached, fresh.why, fresh.logs) == (True, None, []), fresh
     # Once it shows its logs again it is read as any is.
+    far.log(3, written=LONG_QUIET)
+    assert realm.became("far-one") == {("far-one", session(3)): "wrote"}
+
+
+def a_machine_whose_logs_lie_in_another_accounts_home_is_out_of_reach(realm: Realm) -> None:
+    # Nothing is known here of this machine, and its node ran the ask as an account of its
+    # own, whose home holds no log: the sessions' home beside it holds one.
+    far = realm.machine("far-one")
+    theirs = Far("far-one", far.home.parent / "sessions-account")
+    theirs.log(1, written=LONG_QUIET)
+    shown = realm.gather("far-one")["far-one"]
+    assert (shown.reached, shown.why, shown.logs) == (False, ELSEWHERE, []), shown
+    assert realm.passed("far-one")["reached"] is False, realm.passed("far-one")
+    assert realm.asked_of("far-one") == ["lists"], realm.asked_of("far-one")
+    # A machine being let go so owes its lines, and no line of that log came here.
+    left = realm.run("once", "--leaving", "--by=a-tender", "far-one")
+    owed = "far-one wasn't reached\n"
+    assert (left.returncode, left.stderr.endswith(owed)) == (OWED, True), left
+    assert realm.humus("far-one") == []
+    # A home beside it that holds no log says nothing of it, and neither does one that
+    # holds logs once the run's own account lists one.
+    (theirs.sessions / named(1)).unlink()
+    none = realm.gather("far-one")["far-one"]
+    assert (none.reached, none.why, none.logs) == (True, None, []), none
+    theirs.log(2, written=LONG_QUIET)
     far.log(3, written=LONG_QUIET)
     assert realm.became("far-one") == {("far-one", session(3)): "wrote"}
 
@@ -1496,7 +1525,7 @@ def a_pass_of_every_machine_that_reaches_none_is_said_once(realm: Realm) -> None
         for _ in ("as it starts", "a day on", "and another"):
             assert [one["reached"] for one in watching.passed()] == [False, False]
         # Once one is reached it stands no longer, and is said anew when it does again.
-        (realm.root / "far/far-two/.pi/agent/sessions").mkdir(parents=True)
+        (realm.root / "far/far-two/login/.pi/agent/sessions").mkdir(parents=True)
         while [one["reached"] for one in watching.passed()] != [False, True]:
             pass
         shutil.rmtree(realm.root / "far/far-two")
@@ -1540,7 +1569,7 @@ def what_the_watch_cant_finish_is_tried_so_often_and_said(realm: Realm) -> None:
     realm.running((1, "far-one"))
     realm.machine("far-gone", reached=False)
     realm.machine("far-cut").log(3, written=LONG_QUIET)
-    (realm.root / "far/far-cut/about.says").write_text("")
+    (realm.root / "far/far-cut/login/about.says").write_text("")
     realm.machine("far-fled")
     # And one with more ended logs than a pass reads, which is done with in its turn.
     many = realm.machine("far-many")
@@ -1634,7 +1663,7 @@ def the_watch_says_each_machine_as_it_is_done(realm: Realm) -> None:
     for name, number in (("far-one", 1), ("far-two", 2)):
         realm.machine(name).log(number, written=LONG_QUIET)
     # The last machine never says what it holds until the first, out of reach, was said.
-    last = Far("far-two", realm.root / "far/far-two")
+    last = Far("far-two", realm.root / "far/far-two/login")
     os.mkfifo(last.home / "lists.says")
     realm.machine("far-gone", reached=False)
     with watched(realm) as watching:
@@ -2329,6 +2358,7 @@ def main() -> None:
         an_answer_past_what_one_may_hold_is_left_unread,
         a_line_is_taken_only_as_the_line_it_was_asked_for,
         a_machine_with_no_necromass_is_asked_nothing_more,
+        a_machine_whose_logs_lie_in_another_accounts_home_is_out_of_reach,
         a_log_necromass_fails_on_is_passed_over_and_costs_no_other,
         the_watch_goes_on_past_a_pass_that_fails,
         the_watch_ends_itself_at_what_it_is_held_to,

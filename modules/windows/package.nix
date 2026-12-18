@@ -28,25 +28,16 @@ rustPlatform.buildRustPackage rec {
   // lib.optionalAttrs (words != null) { WINDOWS_TEST_WORDS = "${words}"; }
   // lib.optionalAttrs readsAStandIn { WINDOWS_TEST_PROC = "1"; };
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [
       ../chrome/session/Cargo.toml
-      ../chrome/session/src
       ../programs/Cargo.toml
-      ../programs/src
       ../ready-rows/Cargo.toml
-      ../ready-rows/src
       ../daemon-client/Cargo.toml
-      ../daemon-client/src
       ../daemon-serve/Cargo.toml
-      ../daemon-serve/src
       ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/windows";
