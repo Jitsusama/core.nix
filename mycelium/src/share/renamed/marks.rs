@@ -15,14 +15,21 @@
 //!
 //! A look reads them once, all of them, where it is whole
 //! ([`Marks::standing`]), and a move of one makes each link's next
-//! look whole, as a move of any mark a look reads does.
+//! look whole, as a move of any mark a look reads does. Every link
+//! of a node read them so, a listing of the folder a look a link
+//! though no hypha had been renamed, so the folder's names are kept
+//! by the stamp the system gives it, one keeping for the process:
+//! a look asks for the stamp, and the folder is listed again only
+//! where it moved.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 use crate::share::ledger::is_quest;
+use crate::store::folders::plain::Files;
 
 /// The folder of a state that holds them.
 pub(crate) const FOLDER: &str = "renamed";
@@ -33,6 +40,11 @@ const MOVING: &str = ".moving";
 /// What the mark of a rename under way holds where the record's
 /// files are still to be rewritten.
 const MENTIONS: &str = "mentions\n";
+
+/// The names each state's folder of these marks last held, kept by
+/// the folder's stamp: this process's one keeping, which the look
+/// of every link reads.
+static KEPT: LazyLock<Files> = LazyLock::new(Files::default);
 
 /// The marks of the hyphae renamed on this machine.
 pub(crate) struct Marks {
@@ -175,27 +187,26 @@ impl Marks {
 
     /// Every mark that stands; none where the folder isn't there. A
     /// name that is no hypha's id, as a mark being laid has, is no
-    /// mark.
+    /// mark. The folder is listed where its stamp moved since it
+    /// was last asked for, and else read as it was listed then.
     ///
     /// # Errors
     ///
-    /// When the folder is there and can't be listed.
+    /// When the folder is there and can't be listed, each name or
+    /// all.
     pub(crate) fn standing(&self) -> io::Result<Standing> {
-        #[cfg(test)]
-        crate::store::folders::plain::LISTED.with(|listed| listed.set(listed.get() + 1));
-        let entries = match fs::read_dir(&self.folder) {
-            Ok(entries) => entries,
+        let named = match KEPT.names(&self.folder) {
+            Ok(named) => named,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 return Ok(Standing::default());
             }
             Err(error) => return Err(error),
         };
+        if let Some((kind, why)) = &named.unsaid {
+            return Err(io::Error::new(*kind, why.clone()));
+        }
         let mut standing = Standing::default();
-        for entry in entries {
-            let name = entry?.file_name();
-            let Some(name) = name.to_str() else {
-                continue;
-            };
+        for name in named.said() {
             match name.strip_suffix(MOVING) {
                 Some(quest) if is_quest(quest) => standing.moving.insert(quest.to_owned()),
                 None if is_quest(name) => standing.done.insert(name.to_owned()),
