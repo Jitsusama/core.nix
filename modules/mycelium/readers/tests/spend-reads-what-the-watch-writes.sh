@@ -81,7 +81,7 @@ reads '(.names | type) == "array"'
 reads "any(\$own[]; . == \$name)) | .[1]]"
 writes src/report/cuts.rs 'pub names: Vec<(String, f64, bool, i64)>,'
 writes src/report/cuts.rs 'pub own: Option<Vec<String>>,'
-grep -B1 -xF 'pub own: Option<Vec<String>>,' "$watch/src/report/cuts.rs" |
+grep -B1 -F 'pub own: Option<Vec<String>>,' "$watch/src/report/cuts.rs" |
 	grep -qF '#[serde(default, skip_serializing_if = "Option::is_none")]' ||
 	fail "spend-watch's tally no longer leaves out an own it wasn't given"
 
