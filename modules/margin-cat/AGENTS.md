@@ -1577,7 +1577,7 @@ like shit". Drawn over him now, whole.
   are to her window"
 - Held by `margin-cat.qml`: "at the screen's foot, or under it, holds it nowhere"
 - Held by `margin-cat-rides.qml`: "rides with it to its new row"
-- Held by `margin-cat-rides.qml`: "across its window, carried in"
+- Held by `margin-cat-rides.qml`: "to its seat and no further"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from

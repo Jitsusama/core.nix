@@ -165,6 +165,15 @@ function unlapped(at) {
         { rows: one.rows.map((row, i) => cut(row, one.rows[i + 1])) })) });
 }
 
+// Where a ride ends that would set it down at `place`: on the `seat` its walk goes to, where
+// that's on the same top and within its own width of there (its seat isn't always the dead
+// middle: a column part off the screen, the corner's things), so no walk follows.
+function seated(place, seat, at) {
+    const near = seat && Math.abs(seat.y - place.y) < 1e-6
+        && Math.abs(seat.x - place.x) <= at.wide;
+    return near ? { x: seat.x, y: seat.y } : place;
+}
+
 // Carried as niri moves the top or side it held before the windows
 // changed (`at.before`, columns() of the tiles as they were, each row
 // its window's `id`), a window grown or shrunk against it: on niri's own
@@ -203,18 +212,20 @@ function rides(way, cols, at) {
             return;
         }
         const row = column.rows.find(one => id !== undefined && one.id === id);
-        const across = way.x + column.left - was.left;
-        const middle = across + at.wide / 2;
-        const over = middle >= column.left && middle <= column.right;
-        // Its window taken into a column, or put out of one, narrower than where it stood
-        // across it (niri's place for its row changed), the window's edge carries it in,
-        // whole on its row: it goes with the window it's perched on (Joel, 2026-12-16
-        // 06:19Z), which is under it all the way. A window only made narrower, in its own
-        // place, has left from under it, as it did.
+        // Its window taken into a column or put out of one (niri's place for its row
+        // changed), it keeps its share across its window, not how far it is from the left
+        // edge: sat at the window's middle it's at its middle all the way, as niri slides
+        // and sizes a window on one spring, and so at its seat on a top narrower or wider
+        // (Joel, 2026-12-16 06:19Z: "instead of staying fixed on the window it is perched
+        // on"; E6N55C, 2026-12-18: it walked to its seat after, and the puppy packed and
+        // followed). A window only made narrower, in its own place, leaves from under it.
         const moved = row && (row.row !== stood.row || row.column !== stood.column);
-        const whole = Math.min(Math.max(across, column.left), column.right - at.wide);
-        if (row && (over || moved)) {
-            to = { x: over ? across : whole, y: Routes.stands(row.top, at) };
+        const share = (way.x + at.wide / 2 - was.left) / (was.right - was.left);
+        const middle = moved ? column.left + share * (column.right - column.left)
+            : way.x + column.left - was.left + at.wide / 2;
+        if (row && middle >= column.left && middle <= column.right) {
+            to = seated({ x: middle - at.wide / 2, y: Routes.stands(row.top, at) },
+                moved ? at.seat : null, at);
             room = column.rows.indexOf(row) > 0 || (row.row ?? 1) > 1 ? 0 : room;
         }
     }
