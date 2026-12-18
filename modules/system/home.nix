@@ -33,8 +33,9 @@ in
   home.file.".pi/agent/skills/system/SKILL.md".source = ./SKILL.md;
 
   systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    # In background.slice: it asks the owners on a pace whether or not
-    # anyone watches, and what it holds is a breath old at worst, so the
+    # In background.slice: it asks the owners on a pace, each fifteen
+    # seconds while a view looks and each two minutes otherwise
+    # (src/serve/pace.rs), and what it holds is that old at worst, so the
     # work Joel is doing comes first.
     services.system = {
       Unit = {
