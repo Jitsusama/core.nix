@@ -5,9 +5,8 @@
  * On 18 December a session on a machine its pull's host refuses asked
  * six times, 20 s apart, was refused each time by a node on an older
  * build, gave up and kept nothing, so two reviews the person had asked
- * for were posted by another session's hand. The person, that day:
- * "i want for this to not be possible". So the review is written down
- * before anything is asked and asked again for as long as nothing
+ * for were posted by another session's hand. So the review is written
+ * down before anything is asked and asked again for as long as nothing
  * began, and only the judge at that machine ends it without a post.
  */
 
@@ -25,6 +24,7 @@ import {
 	KEPT_SOON_MS,
 	type KeptPost,
 	keptBook,
+	keptDigest,
 	keptUntilEnded,
 } from "../../../../../lib/core/review/posting/home/kept.ts";
 import type {
@@ -149,6 +149,27 @@ describe("the book of reviews kept for the person's own machine", () => {
 		const dir = join(mkdtempSync(join(tmpdir(), "kept-")), "never-made");
 
 		expect(keptBook(dir).held()).toEqual([]);
+	});
+});
+
+describe("the digest a session's log holds of a review it kept", () => {
+	it("is of where the review goes and its words, whichever session keeps it and when", () => {
+		const later: KeptPost = { ...KEPT, session: "session-two", kept: 2 };
+
+		expect(keptDigest(later)).toBe(keptDigest(KEPT));
+		expect(keptDigest(KEPT)).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it.each([
+		["its summary", { ...KEPT, draft: { ...DRAFT, body: "Another." } }],
+		[
+			"its verdict",
+			{ ...KEPT, draft: { ...DRAFT, verdict: "approve" as const } },
+		],
+		["a remark", { ...KEPT, draft: { ...DRAFT, remarks: [] } }],
+		["the pull it goes on", { ...KEPT, page: `${PAGE}0` }],
+	])("is another once %s is another", (_what, other) => {
+		expect(keptDigest(other)).not.toBe(keptDigest(KEPT));
 	});
 });
 

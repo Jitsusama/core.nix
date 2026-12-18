@@ -180,6 +180,10 @@ describe("a publish of a review the person's own machine did not take", () => {
 		const { run, stub, jobs, posted } = await drafted([BEGINS_NONE, POSTS]);
 		await run({ action: "publish", head: HEAD });
 		jobs[0]?.controller.abort(jobStopReason("session"));
+		// pi writes to the log what the session asked it to.
+		for (const { customType, data } of stub.entries) {
+			HEADLESS.sessionManager.appendCustomEntry(customType, data);
+		}
 
 		await stub.lifecycle.get("session_start")?.(
 			{ type: "session_start", reason: "startup" },
@@ -194,5 +198,21 @@ describe("a publish of a review the person's own machine did not take", () => {
 		expect(posted()).toHaveLength(1);
 		expect(keptBook().held()).toEqual([]);
 		expect(road.asked).toBe(2);
+	});
+
+	it("is asked for by no start of a session whose log does not say it kept it", async () => {
+		const { run, stub, jobs } = await drafted([BEGINS_NONE]);
+		await run({ action: "publish", head: HEAD });
+		jobs[0]?.controller.abort(jobStopReason("session"));
+
+		// Nothing the session asked pi to write is in its log: the file
+		// in the book is then as one another laid under its name.
+		await stub.lifecycle.get("session_start")?.(
+			{ type: "session_start", reason: "startup" },
+			HEADLESS,
+		);
+
+		expect(jobs).toHaveLength(1);
+		expect(road.asked).toBe(1);
 	});
 });

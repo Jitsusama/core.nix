@@ -10,7 +10,9 @@
  * asking to a job where the first round began nothing, and the job
  * says the post, or the cause that machine's judge gave, as a message
  * of its own. A session that starts again takes up what it kept, and
- * a move carries it.
+ * a move carries it. What it kept is what its own log says it kept:
+ * a file laid in the book under its name, by whoever can write the
+ * folder, is no review of its own, and it asks for none of it.
  */
 
 import { existsSync, mkdtempSync } from "node:fs";
@@ -34,6 +36,7 @@ import {
 import {
 	type KeptPost,
 	keptBook,
+	keptDigest,
 } from "../../../../lib/core/review/posting/home/kept.ts";
 import type {
 	HomeDraft,
@@ -94,6 +97,7 @@ function machine(
 	rounds: (HomePosted | HomePostRefused)[],
 	hosted = true,
 	dir = mkdtempSync(join(tmpdir(), "kept-home-")),
+	log: { id: string; digest: string }[] = [],
 ) {
 	const bus = createEventBus();
 	const specs: JobSpec[] = [];
@@ -128,6 +132,11 @@ function machine(
 		book,
 		posts,
 		session: "session-one",
+		notes: (post) => {
+			log.push({ id: post.id, digest: keptDigest(post) });
+		},
+		noted: (post) =>
+			log.some((one) => one.id === post.id && one.digest === keptDigest(post)),
 		landed: (post, posted) => landed.push({ post, posted }),
 		pause: async (_ms, signal) => {
 			await Promise.race([
@@ -145,6 +154,8 @@ function machine(
 	return {
 		here,
 		book,
+		dir,
+		log,
 		specs,
 		jobs,
 		landed,
@@ -301,7 +312,7 @@ describe("a session that starts again", () => {
 			draft: DRAFT,
 			kept: 1,
 		});
-		const after = machine([POSTED], true, dir);
+		const after = machine([POSTED], true, dir, before.log);
 		await until("the old keeper let go", () => resumeKept(after.here) === 1);
 
 		expect(resumeKept(after.here)).toBe(0);
@@ -316,6 +327,41 @@ describe("a session that starts again", () => {
 				.held()
 				.map((post) => post.session),
 		).toEqual(["session-two"]);
+	});
+});
+
+describe("a file laid in the book under a session's name", () => {
+	it("is asked for by no start of that session, whose log does not say it kept it", () => {
+		const at = machine([POSTED]);
+		at.book.keep({
+			id: "fedcba9876543210",
+			session: "session-one",
+			page: PAGE,
+			change: CHANGE,
+			draft: { ...DRAFT, verdict: "approve", body: "Ship it." },
+			kept: 1,
+		});
+
+		expect(resumeKept(at.here)).toBe(0);
+		expect(at.jobs).toHaveLength(0);
+		expect(at.asked()).toBe(0);
+	});
+
+	it("is asked for by none where its words are not those the log says were kept", async () => {
+		const at = machine([NODE]);
+		await keepsHome(at.here)(PAGE, CHANGE, DRAFT);
+		at.jobs[0]?.controller.abort(jobStopReason("session"));
+		const [kept] = at.book.held();
+		if (kept === undefined) throw new Error("nothing was kept");
+		at.book.keep({
+			...kept,
+			draft: { ...DRAFT, verdict: "approve", body: "Ship it." },
+		});
+		const after = machine([POSTED], true, at.dir, at.log);
+
+		expect(resumeKept(after.here)).toBe(0);
+		expect(after.jobs).toHaveLength(0);
+		expect(after.asked()).toBe(0);
 	});
 });
 
