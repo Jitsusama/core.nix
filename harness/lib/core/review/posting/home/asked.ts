@@ -234,10 +234,17 @@ export function postingHome(road: HomeRoad): PostsHome {
 		}
 		const words = ["act", HOME_ACT, "--on", home, "--input", "--", page];
 		const input = draftWritten(draft);
+		let old = false;
 		for (let asks = 1; ; asks++) {
 			const ran = await road.acts(words, signal, input);
 			const posted = ran.code === 0 ? postedFrom(ran.stdout) : undefined;
 			if (posted !== undefined) return posted;
+			// That machine reads the person's say anew at each ask, so one
+			// read too old to post by is asked once more, at once.
+			if (ran.code === ENDS.old && !old) {
+				old = true;
+				continue;
+			}
 			const busy = ran.code === ENDS_REFUSED && ran.stderr.includes(ASK_AGAIN);
 			if (!busy || asks >= ASKS_MOST) throw refused(page, ran, asks);
 			await pause(ASK_AGAIN_MS, signal);

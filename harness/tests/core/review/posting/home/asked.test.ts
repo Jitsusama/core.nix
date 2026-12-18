@@ -107,6 +107,32 @@ describe("asking the person's own machine to post a review", () => {
 		expect(paused).toEqual([20_000]);
 	});
 
+	const OLD = ran(
+		ENDS.old,
+		"",
+		"pi-review-at-home: PI_REVIEW_BIDDINGS holds what its reader read 14 s before this machine's clock now",
+	);
+
+	it("asks once more at once where what that machine read of the person's say was too old to post by", async () => {
+		const { road, asked, paused } = standIn(OLD, ran(0, postedWritten(POSTED)));
+
+		expect(await postingHome(road)(PAGE, DRAFT)).toEqual(POSTED);
+		expect(asked).toHaveLength(2);
+		expect(paused).toEqual([]);
+	});
+
+	it("says so where it was too old the second time too, and asks no third", async () => {
+		const refused = await refusal(OLD, OLD);
+
+		expect(refused.kind).toBe("old");
+		expect(refused.message).toContain("person's own machine");
+		expect(refused.message).toContain("read 14 s before");
+		expect(refused.message).toContain("Nothing was posted.");
+		expect(refused.message).toContain(
+			"Publish again: each ask has that machine read the person's say anew",
+		);
+	});
+
 	it("says so where it was posting for others every time", async () => {
 		const refused = await refusal(BUSY, BUSY, BUSY, BUSY, BUSY, BUSY);
 
@@ -168,16 +194,6 @@ describe("what a session is told where nothing was posted", () => {
 			ran(ENDS.shape, "", "pi-review-at-home: the draft's head is no commit"),
 			"shape",
 			"say that part again and publish",
-		],
-		[
-			"what that machine read of the person's say was too old to post by",
-			ran(
-				ENDS.old,
-				"",
-				"pi-review-at-home: PI_REVIEW_BIDDINGS holds what its reader read 14 s before this machine's clock now",
-			),
-			"old",
-			"Publish again: each ask has that machine read the person's say anew",
 		],
 		[
 			"the host took no review",
