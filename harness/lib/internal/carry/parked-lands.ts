@@ -16,19 +16,27 @@
  *    parts, or an archive that follows its session, lands after and is
  *    laid then against a parked session; nothing here waits for it.
  * 3. `copy`: no copy of the session here may answer its address.
- * 4. `warm`: its cache carry and the warms sent while it was parked
+ * 4. `again`: no marker here is of this very park. One is only where
+ *    this park already landed here and no pi of the session has run
+ *    since, so the arrival was started again in its hold: by a wake
+ *    that ran the hold's first words, or after a landing that died
+ *    past its marker. Either way the session comes up, awake, and
+ *    takes that marker as a woken pi takes its own; parked again, the
+ *    word that woke it would wait unread, and the warms sent while it
+ *    was parked would be laid twice.
+ * 5. `warm`: its cache carry and the warms sent while it was parked
  *    are laid (parked-warm.ts), waited for a little where they haven't
  *    landed whole. A carry drawn on its machine's default is laid
  *    only where the node says the machine it left was made by the
  *    one that made this, so the node is asked of the hold here, once, ahead of
- *    the carry; what it answers of the hold is judged at step 8. It
+ *    the carry; what it answers of the hold is judged at step 9. It
  *    writes nothing for that ask.
- * 5. `time`: a timed wake that travelled has not come yet. One whose
+ * 6. `time`: a timed wake that travelled has not come yet. One whose
  *    instant has passed wakes at once: the session lands awake.
- * 6. `log`: its log is where `pi --session` finds it.
- * 7. `wake`: a wake of it on this machine would come back as itself,
+ * 7. `log`: its log is where `pi --session` finds it.
+ * 8. `wake`: a wake of it on this machine would come back as itself,
  *    as a pi that parks here is held to (parked-wake.ts).
- * 8. `hold`: this machine's node says the hold this process runs in
+ * 9. `hold`: this machine's node says the hold this process runs in
  *    was started as this session's arrival, so the park marks no
  *    other hold: the node finds a hold by its asker's forebears, and
  *    a landing asked from inside a session's own hold would park that
@@ -37,12 +45,12 @@
  *    left and the session, with who carried it and why after them. A
  *    hold its node says is another session's own is refused whatever
  *    it was started with.
- * 9. `presence`: its last presence, as its log keeps it, is said to
+ * 10. `presence`: its last presence, as its log keeps it, is said to
  *    the node (parked-presence.ts), which judges it as a pi's, the
  *    addresses it names among the rest.
- * 10. `named`: the node names what a wake starts the hold with, the
+ * 11. `named`: the node names what a wake starts the hold with, the
  *    session itself, as a parking session names its own.
- * 11. `marker`: its park's marker is written, this boot's, with what
+ * 12. `marker`: its park's marker is written, this boot's, with what
  *     travelled and this machine's own log, folder, wake and process,
  *     paused where the presence said is, and answering to the
  *     addresses of that presence: those its node took, never the done
@@ -52,8 +60,8 @@
  *     is kept as a parking session keeps its own, so the start its
  *     node makes at that time reads as that wake (lib/mesh/
  *     own-wake.ts). A will signed by an address its presence doesn't
- *     name is refused at step 9, before the node is told anything.
- * 12. `park`: the node marks the hold parked, until the instant a
+ *     name is refused at step 10, before the node is told anything.
+ * 13. `park`: the node marks the hold parked, until the instant a
  *     timed wake travelled with where one did. It is asked last, since
  *     nothing takes that mark back.
  *
@@ -88,6 +96,7 @@ export type LandingStep =
 	| "said"
 	| "record"
 	| "copy"
+	| "again"
 	| "warm"
 	| "time"
 	| "log"
@@ -157,6 +166,8 @@ export interface ParkedLanding {
 	readonly recordedWhole: () => boolean;
 	/** Whether a copy of the session here may answer its address. */
 	readonly copyHere: boolean;
+	/** When the park a marker here says the session is in began, where one stands. */
+	readonly markedAt: () => string | undefined;
 	/** The folder it landed in, as `pi-carry where` answers. */
 	readonly cwd: string;
 	/** Its log as placed here, where one is found. */
@@ -367,6 +378,13 @@ async function stepped(
 		return refused(
 			"copy",
 			"A copy of the session here may answer its address.",
+		);
+	}
+	laid.step = "again";
+	if (landing.markedAt() === parked.parkedAt) {
+		return refused(
+			"again",
+			"This park is marked here already, so its arrival started again is its wake.",
 		);
 	}
 	laid.step = "warm";

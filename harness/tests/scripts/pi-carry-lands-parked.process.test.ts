@@ -502,9 +502,14 @@ describe("pi-carry arrive --parked, run as a node's hold runs it", () => {
 			"its launcher is told what to start its pi with",
 		).toEqual(await one.arrivedWith());
 		expect(
-			heard.connections.flatMap((on) => on.said).map((ask) => Object.keys(ask)),
+			heard.connections.flatMap((on) => on.said),
 			"its node is asked nothing the second time",
-		).toEqual([["HeldOwn"], ["Presence"], ["AgainOwn"], ["ParkOwn"]]);
+		).toEqual([
+			{ HeldOwn: expect.anything() },
+			{ Presence: expect.anything() },
+			{ AgainOwn: expect.anything() },
+			{ ParkOwn: expect.anything() },
+		]);
 		expect(
 			readParked(SESSION, parkOf(one.home))?.parkedAt,
 			"the marker its pi wakes by still stands",
