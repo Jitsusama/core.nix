@@ -1,6 +1,6 @@
 """Refuse a call on a component's name where the file doesn't import a script by that name.
 
-modules/quickshell/checks/shell.nix runs this over the shell as it's installed. A component and
+modules/quickshell/checks/core.nix runs this over the shell as it's installed. A component and
 the script holding its logic share a name, as StartsLeft.qml and StartsLeft.js do, and the
 component's own file imports the script by it. A file that makes the component can't, since the
 name is the component's there, so `StartsLeft.forgets(one)` in it calls nothing: it throws as it
