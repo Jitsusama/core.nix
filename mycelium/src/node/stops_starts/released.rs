@@ -169,6 +169,27 @@ pub(super) fn read_as(
     (place, lies)
 }
 
+/// One reading as [`read_as`] makes it, and the taints root's file
+/// tolerates: not yet written.
+pub(super) fn read_tolerating(
+    _root: (&Path, u32),
+    _own: &str,
+    _word: impl FnOnce(&Path, &str) -> Word,
+) -> (Read, Vec<String>) {
+    todo!()
+}
+
+/// What keeps up a machine its keeper released, whose root's file
+/// tolerates the taints under `tolerates`: not yet written.
+pub(super) fn kept(
+    _seen: super::super::rests::Seen,
+    _own: &crate::facts::Machine,
+    _tolerates: &[String],
+    _now: Timestamp,
+) -> Vec<String> {
+    todo!()
+}
+
 /// What a node keeps of asking for its machine's stop by its
 /// keeper's word, in memory alone: what its log was last told of
 /// root's file and of the word, so it is told once as each changes,
@@ -193,6 +214,11 @@ pub(super) struct Count {
 }
 
 impl Count {
+    /// Takes the taints root's file tolerates: not yet written.
+    pub(super) fn tolerating(&mut self, _keys: Vec<String>) {
+        todo!()
+    }
+
     /// Takes in a reading made at `now`, answering whether the node
     /// is to ask and what its log is told. What keeps the machine
     /// up is weighed, by `keeps`, only where its keeper's word lies.
@@ -402,5 +428,18 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(|error| Ended::Unlaid(error.to_string()));
         count.judged.end(&self.machine, Instant::now());
         said!("{}", said_of(&ended));
+    }
+
+    /// One reading as [`Self::released_by`] makes it, what keeps the
+    /// machine up weighed by the taints root's file tolerates: not
+    /// yet written.
+    pub(super) async fn released_tolerating(
+        &self,
+        _root: (&Path, u32),
+        _keeps: impl FnOnce(&Self, &[String]) -> Vec<String> + Send,
+        _count: &mut Count,
+        _state: &Path,
+    ) {
+        todo!()
     }
 }
