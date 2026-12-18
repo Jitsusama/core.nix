@@ -149,20 +149,25 @@ function under(place, cols, at, scrambles) {
     return found;
 }
 
-// `at` with no row of its `cols` told across the top of the row under it: such a one ends where
-// it stands on that row instead. No row of a column lies over the next, so one told there is
+// `cols` with no row told across the top of the row under it: such a one ends where it
+// stands on that row instead. No row of a column lies over the next, so one told there is
 // told from before it shrank, the shell hearing the two a word apart while it wants every tile
 // (a real niri at a sixteenth, 2026-12-18: its ride to its window's row in a stack was refused
 // as through the face of the window over it, and it stood in the air where its window had
 // been and climbed down after it).
-function unlapped(at) {
+function parted(cols, at) {
     const cut = (row, next) => {
         const ends = next ? Routes.stands(next.top, at) : row.bottom;
         return next && row.bottom > next.top && ends > row.top
             ? Object.assign({}, row, { bottom: ends }) : row;
     };
-    return Object.assign({}, at, { cols: (at.cols ?? []).map(one => Object.assign({}, one,
-        { rows: one.rows.map((row, i) => cut(row, one.rows[i + 1])) })) });
+    return cols.map(one => Object.assign({}, one,
+        { rows: one.rows.map((row, i) => cut(row, one.rows[i + 1])) }));
+}
+
+// `at` with its `cols` so parted.
+function unlapped(at) {
+    return Object.assign({}, at, { cols: parted(at.cols ?? [], at) });
 }
 
 // Where a ride ends that would set it down at `place`: on the `seat` its walk goes to, where
@@ -180,14 +185,18 @@ function seated(place, seat, at) {
 // spring, so it goes exactly as the window's edge does, never through a
 // window's face (the GPU rig, 2026-11-13). Its top gone, or no longer
 // under it, it's left where it is, in the air. Only before it sets off:
-// the change came first.
+// the change came first. The windows as they were are parted first: the screen keeps them
+// as its seat last moved, and taken into a stack its seat moved a word before the window
+// over it was told shrunk, so that window was kept across its own, nothing held it there,
+// and put out of the stack on a walk it fell to the floor (a real niri, 2026-12-18).
 function rides(way, cols, at) {
-    const held = at.before?.length && at.spring && way.legs.length === 0
-        ? holding(way, at.before, at) : null;
+    const before = at.before?.length && at.spring && way.legs.length === 0
+        ? parted(at.before, at) : [];
+    const held = before.length > 0 ? holding(way, before, at) : null;
     if (held === null || held.c < 0) {
         return;
     }
-    const was = at.before[held.c];
+    const was = before[held.c];
     // Where the window it stood on is now, or, hung by a side or that window gone, where
     // any of its column is: put out of a stack to the right with every tile heard, the
     // first column with any of them was the one it left, its own row not in it, and it
