@@ -141,9 +141,9 @@ fn a_record_let_go_as_its_whole_says_under_a_word_of_the_file_has_the_file_writt
     );
 }
 
-// Links come and go together, as when a network drops, and each
-// ends with its claim. Written for each, the file was over half of
-// all one node wrote into its claims.
+// Links end together as a node stops, and as a network drops, and
+// each ends with its claim. Written for each, the file was made
+// anew 64 times in six minutes that ended as one node stopped.
 #[test]
 fn claims_let_go_one_after_another_leave_the_file_of_what_moved_to_its_turn() {
     let (dir, store, claims) = together();

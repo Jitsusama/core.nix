@@ -5,12 +5,13 @@
 //! A link ends with its claim. Each of its machine's records is
 //! written whole as it now says, so a link apart that claims the
 //! machine next reads records that say everything. The file of what
-//! moved waits its turn. Written for each claim let go, it was over
-//! half of all one laptop's node wrote into its claims: 64 files of
-//! some 215 KB in six minutes of links that came and went. What the
-//! file holds of a record written whole since follows another whole
-//! than the one lying there, and every reader passes such a word
-//! over ([`super::Since::over`]), so the file left as it lies says
+//! moved waits its turn. Written for each claim let go, it was made
+//! anew 64 times by one laptop's node in six minutes that ended as
+//! the node stopped, which ends each of its links, where its turn
+//! alone would have made it twelve times. What the file holds of a
+//! record written whole since follows another whole than the one
+//! lying there, and every reader passes such a word over
+//! ([`super::Since::over`]), so the file left as it lies says
 //! nothing of that machine that is read.
 //!
 //! The file is written at once where waiting would leave a reader
