@@ -1,5 +1,6 @@
-//! A head no later one is compared with, and a break kept in memory
-//! alone, case by case.
+//! A head no later one is compared with, as a build from before
+//! 18 December left one whose round a folder's gate refused, and a
+//! break kept in memory alone, case by case.
 
 use super::*;
 
@@ -33,7 +34,7 @@ fn a_break_reaches_past_a_head_off_the_chain_that_ran_its_test() {
     let state = Scratch::named("green-break-past-aside");
     round(&state, "a", "vm-t", "vm-a");
     begins(&state, "j", "vm-t");
-    failed_aside(&state, "j", &[]);
+    failed_aside(&state, "j");
     round(&state, "m", "", "vm-b");
     broke(&state, "a", "vm-t", Broke::Failed);
     heard(&state, "j", "vm-t", Came::Passed);
@@ -53,7 +54,7 @@ fn a_head_let_go_takes_those_past_a_head_off_the_chain_that_ran_its_test() {
     let state = Scratch::named("green-trim-past-aside");
     round(&state, "h0", "vm-0", "vm-a");
     begins(&state, "h1", "vm-0");
-    failed_aside(&state, "h1", &[]);
+    failed_aside(&state, "h1");
     for at in 2..=KEPT {
         round(&state, &format!("h{at}"), "", "vm-a");
     }
@@ -75,7 +76,7 @@ fn a_pass_heard_at_a_head_let_go_that_kept_its_base_mends_nothing() {
     // is judged for none of them.
     let state = Scratch::named("green-aside-let-go");
     begins(&state, "h0", "vm-0");
-    failed_aside(&state, "h0", &[]);
+    failed_aside(&state, "h0");
     for at in 1..=KEPT {
         round(&state, &format!("h{at}"), "", "vm-a");
     }

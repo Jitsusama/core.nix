@@ -36,6 +36,19 @@ fn round(state: &State, head: &str, behind: &str, ran: &str) {
     passes(state, head, behind, ran);
 }
 
+/// The round at `head` failed as a build from before 18 December
+/// left it where a folder's gate was unpassed: off the chain, since
+/// the next round compared with the base before it and not with
+/// this head. No round ends so now, and a file kept from then may
+/// hold one.
+fn failed_aside(state: &State, head: &str) {
+    change(state, |kept| {
+        let at = kept.at(head);
+        kept.waits[at].dead = true;
+        Vec::new()
+    });
+}
+
 #[test]
 fn a_test_that_ends_before_its_round_does_is_counted_when_the_round_passes() {
     // A test is handed as its round begins and runs beside it, so
@@ -585,16 +598,17 @@ fn a_head_let_go_keeps_no_test_a_later_head_has_judged() {
 }
 
 #[test]
-fn a_round_that_keeps_its_base_mends_and_judges_nothing_for_the_next_head() {
-    // j's round fails with a folder's gate unpassed, so m is compared
-    // with g and builds g's tests: what passed at j says nothing of m.
+fn a_head_an_older_build_left_off_the_chain_mends_and_judges_nothing_for_the_next() {
+    // j's round failed with a folder's gate unpassed under a build
+    // that kept its base then, so m was compared with g and built
+    // g's tests: what passed at j says nothing of m.
     let state = Scratch::named("green-aside-break");
     begins(&state, "g", "");
     broke(&state, "g", "vm-t", Broke::Stalled);
     failed_round(&state, "g", (&[], &[]));
     begins(&state, "j", "vm-t");
     heard(&state, "j", "vm-t", Came::Passed);
-    failed_aside(&state, "j", &[]);
+    failed_aside(&state, "j");
     round(&state, "m", "", "vm-b");
     let log = said(&state);
     assert_eq!(
@@ -609,7 +623,7 @@ fn a_round_that_keeps_its_base_mends_and_judges_nothing_for_the_next_head() {
     round(&state, "g", "vm-long", "vm-a");
     begins(&state, "j", "vm-long");
     heard(&state, "j", "vm-long", Came::Passed);
-    failed_aside(&state, "j", &[]);
+    failed_aside(&state, "j");
     round(&state, "m", "", "vm-b");
     let log = said(&state);
     let waits = "m isn't said green before these, which its round didn't run and which run \
