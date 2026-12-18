@@ -139,14 +139,48 @@ question starts a turn in every cell it names.
 
 ## How a Head Lands
 
-A writer runs `pnpm check` in its own tree, pushes, and puts the
-head up with `review_offer propose`. It then asks the cell that holds
-the harness's gate, by question, to gate that sha; `mesh_send` with
-`to` set to `need`, about the harness's gate, finds that cell. The
-gate runs on that sha and hands a green head to the merge loop, which
-merges it, and the landing is said in the repository's group. A
-writer does not merge a harness head from a worker machine itself:
-`pnpm check` green in its tree is not the gate's pass, and the merge
-is refused without that pass. It hands the head on, `review_offer
-merge` with `handed: true` and its line for the person, which merges
-nothing and keeps that line for whoever merges.
+A writer lands its own head, and asks no cell to gate it or to merge
+it. It runs `pnpm check` in its own tree, pushes, puts the head up
+with `review_offer propose`, and has whatever yes the sections above
+say the head owes. Then it runs main's copy of one program, as a
+background command, from a checkout of the repository:
+
+```bash
+git fetch -q origin main &&
+  git show FETCH_HEAD:harness/scripts/head-lands/lay.sh |
+  bash -s -- ADDRESS HEAD_SHA BRANCH
+```
+
+`ADDRESS` is the writer's own on the mesh, `HEAD_SHA` the head's
+whole sha and `BRANCH` its branch on origin. The program lays one
+run on a run machine and waits for its end. That run is the whole
+road: the harness's gate at what git makes of main and the head,
+beside the checks the change moved, and last the repository's own
+gate, `merge-net ready`, which writes its yes on the head. Where
+main moves under the run, the run weighs the move or gates again by
+itself. [`scripts/head-lands/`](../scripts/head-lands/README.md)
+holds both programs. The writer does what the program's end says:
+
+- **It ends 0**, its last lines opening `GREEN`: the writer merges
+  its own change, `review_offer merge` with `expectedHead` the whole
+  sha and its line for the person. The yes stands an hour, and for as
+  long as main lands no path the change moves. A merge refused since
+  the yes stands no longer needs another run: the same words and a
+  fourth, `2`.
+- **It ends 1** with `RED`: the head was judged and found wanting,
+  and what is printed names the log. The writer mends it, pushes and
+  runs the program at the new head. With `NOT RUN` a machine or
+  main's moves kept the head from being judged, which is no word on
+  it: the same words and a fourth, `2`, run it again.
+- **It ends 65**: no run was laid, since the head can't land as it
+  is, and the line printed says the step that mends it.
+- **It ends 3**: the wait ran out with the run still going. The same
+  words again wait on the same run, and lay nothing.
+- **It ends 69**: the machine has no run road, or origin couldn't be
+  read. A writer on a machine with no road runs it from a session on
+  one that has one.
+
+A pass of `pnpm check` in the writer's tree is not the gate's pass,
+and a merge without the yes is refused. The program gates only what
+the repository's gate does: a yes a holder above owes the head stays
+the writer's to have first.

@@ -1,0 +1,226 @@
+/**
+ * scripts/head-lands/lay.sh, which a writer runs to land its own
+ * head: it reads origin, refuses a head that can't land with the step
+ * that mends it, lays one run folder in the machine's run road, waits
+ * for the run's end and ends as the run did. Run as a writer runs it,
+ * its text coming down a pipe, in a clone of an origin whose main
+ * holds a stand-in for the run.
+ */
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { git } from "../../support/git-fixture.ts";
+// Imported only to be named, so `--changed` runs this file when the
+// script it runs changes alone.
+import "../../../scripts/head-lands/lay.sh";
+import { keptGone, landed, pushed, SLOW } from "../support/hgate-run.ts";
+import {
+	bash,
+	type Ended,
+	endedWith,
+	LAY,
+	PACKAGE,
+	type Road,
+	RUN_ON_MAIN,
+	tagOf,
+	WRITER,
+	withRoad,
+} from "./support/road.ts";
+
+afterEach(keptGone);
+
+/** The run main holds, which a lay writes under its settings. */
+const RUN_TEXT = "#!/usr/bin/env bash\necho the run main holds\n";
+const MINE = { [`${PACKAGE}/mine.txt`]: "a change\n" };
+
+const holding = () => withRoad({ [RUN_ON_MAIN]: RUN_TEXT });
+
+/**
+ * Runs the lay for `head` on `on`, waiting no time for the run's end
+ * unless `given` says how long, with whatever else it sets.
+ */
+function lay(
+	on: Road,
+	head: string,
+	given: { branch?: string; again?: string; env?: NodeJS.ProcessEnv } = {},
+): Promise<Ended> {
+	const words = [WRITER, head, given.branch ?? "work"];
+	if (given.again !== undefined) words.push(given.again);
+	return bash(
+		["-s", "--", ...words],
+		on.checkout,
+		{
+			PATH: process.env.PATH ?? "",
+			HOME: on.state,
+			XDG_STATE_HOME: on.state,
+			GIT_CONFIG_GLOBAL: "/dev/null",
+			HEAD_LANDS_ROAD: on.road,
+			HEAD_LANDS_CARRIED: on.carried,
+			HEAD_LANDS_WAIT: "0",
+			...given.env,
+		},
+		LAY,
+	);
+}
+
+/** Has the lay wait for a run whose end is already laid. */
+const WAITING = { env: { HEAD_LANDS_WAIT: "30" } };
+
+/** What lies in `on`'s inbox. */
+const laid = (on: Road): string[] => readdirSync(join(on.road, "inbox"));
+
+/** The run.sh laid for `head` on `on`. */
+const runLaid = (on: Road, head: string): string =>
+	readFileSync(join(on.road, "inbox", tagOf(head), "run.sh"), "utf8");
+
+describe("a writer's lay of its own head", SLOW, () => {
+	it("lays main's run under the head's settings, in a folder named for the writer and the head", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const ended = await lay(on, head);
+		expect(laid(on)).toEqual([tagOf(head)]);
+		expect(runLaid(on, head)).toBe(
+			`# needs pi-host-runtime\n# cores 48\n# asker ${WRITER}\nexport HEAD_SHA=${head} BRANCH=work\n${RUN_TEXT}`,
+		);
+		expect(ended.out).toContain(`laid ${tagOf(head)} for ${head}`);
+		// The run has no end yet, and the wait given was none.
+		expect(ended.code).toBe(3);
+	});
+
+	it("lays nothing a second time for the same head, and another run where a fourth word names one", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		await lay(on, head);
+		const twice = await lay(on, head);
+		expect(twice.out).toContain("was laid before");
+		expect(laid(on)).toEqual([tagOf(head)]);
+		await lay(on, head, { again: "2" });
+		expect(laid(on).sort()).toEqual([tagOf(head), tagOf(head, "2")].sort());
+	});
+
+	it("reads the run from the commit named in place of main's", async () => {
+		const on = await withRoad();
+		const head = await pushed(on, {
+			...MINE,
+			[RUN_ON_MAIN]: "echo a run the head brings\n",
+		});
+		const refused = await lay(on, head);
+		expect(refused.code).toBe(69);
+		expect(refused.err).toContain(`holds no ${RUN_ON_MAIN}`);
+		const ended = await lay(on, head, { env: { HEAD_LANDS_FROM: head } });
+		expect(ended.code).toBe(3);
+		expect(runLaid(on, head)).toContain("echo a run the head brings");
+	});
+
+	it("lays no run bash can't read", async () => {
+		const on = await withRoad({ [RUN_ON_MAIN]: "echo 'cut short\n" });
+		const head = await pushed(on, MINE);
+		const ended = await lay(on, head);
+		expect(ended.code).toBe(69);
+		expect(ended.err).toContain("is no program bash reads");
+		expect(readdirSync(on.road).sort()).toEqual(["ended", "inbox"]);
+		expect(laid(on)).toEqual([]);
+	});
+});
+
+describe("a head the lay refuses, laying nothing", SLOW, () => {
+	it("is one origin's branch isn't at", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		const next = await pushed(on, { [`${PACKAGE}/more.txt`]: "more\n" });
+		const ended = await lay(on, head);
+		expect(ended.code).toBe(65);
+		expect(ended.err).toContain(`origin's work is at ${next}, not ${head}`);
+		expect(laid(on)).toEqual([]);
+	});
+
+	it("is one that moves nothing under the package's folder", async () => {
+		const on = await holding();
+		const head = await pushed(on, { "elsewhere.txt": "a change\n" });
+		const ended = await lay(on, head);
+		expect(ended.code).toBe(65);
+		expect(ended.err).toContain(`moves no path under ${PACKAGE}/`);
+		expect(laid(on)).toEqual([]);
+	});
+
+	it("is one git can't join with origin's main, said with the path", async () => {
+		const on = await holding();
+		const list = `${PACKAGE}/list.txt`;
+		const head = await pushed(on, { [list]: "the head's\n" });
+		await git(on.checkout, "checkout", "-q", "-B", "main", "origin/main");
+		await landed(on, { [list]: "main's\n" });
+		const ended = await lay(on, head);
+		expect(ended.code).toBe(65);
+		expect(ended.err).toContain(`1 path(s) conflict: ${list}`);
+		expect(ended.err).toContain("Take origin's main in by one merge");
+		expect(laid(on)).toEqual([]);
+	});
+
+	it("is one that meets origin's main at two commits", async () => {
+		const on = await holding();
+		// Two lines that cross: each of the head and main takes in what
+		// the other was cut from, by a merge of its own.
+		const left = await pushed(on, MINE, "left");
+		await git(on.checkout, "checkout", "-q", "-B", "right", "origin/main");
+		const right = await pushed(on, { "right.txt": "right\n" }, "right");
+		await git(on.checkout, "checkout", "-q", "-B", "main", left);
+		await git(on.checkout, "merge", "-q", "--no-ff", "-m", "main", right);
+		await git(on.checkout, "push", "-q", "origin", "HEAD:main");
+		await git(on.checkout, "checkout", "-q", "-B", "work", right);
+		await git(on.checkout, "merge", "-q", "--no-ff", "-m", "work", left);
+		await git(on.checkout, "push", "-q", "origin", "work");
+		const head = await git(on.checkout, "rev-parse", "HEAD");
+		const ended = await lay(on, head);
+		expect(ended.code).toBe(65);
+		expect(ended.err).toContain("meets origin's main at 2 commits");
+		expect(laid(on)).toEqual([]);
+	});
+
+	it("is one named by words of no form, before anything is read", async () => {
+		const on = await holding();
+		const short = await lay(on, "abc123");
+		expect(short.code).toBe(64);
+		expect(short.err).toContain("is no commit's whole id");
+		const head = "a".repeat(40);
+		const dashed = await lay(on, head, { branch: "-x" });
+		expect(dashed.code).toBe(64);
+		const noRoad = await lay(on, head, { env: { HEAD_LANDS_ROAD: on.state } });
+		expect(noRoad.code).toBe(69);
+		expect(noRoad.err).toContain("has no run road");
+		expect(readdirSync(on.state)).not.toContain("inbox");
+	});
+});
+
+describe("a run's end, as the lay says it", SLOW, () => {
+	it("ends 0 on a yes, and tells the writer to merge its own head", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		await lay(on, head);
+		endedWith(on, tagOf(head), 0, "GREEN: ready's yes is written\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(0);
+		expect(ended.out).toContain("GREEN: ready's yes is written");
+		expect(ended.out).toContain(`review_offer merge with expectedHead ${head}`);
+	});
+
+	it("ends 1 where the run found the head wanting, saying what it found", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		await lay(on, head);
+		endedWith(on, tagOf(head), 1, "RED: the harness's gate ended 1\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(1);
+		expect(ended.out).toContain("RED: the harness's gate ended 1");
+		expect(ended.out).toContain(`no yes was written on ${head}`);
+	});
+
+	it("ends 1 where the road ended the run 0 and its result is no yes", async () => {
+		const on = await holding();
+		const head = await pushed(on, MINE);
+		await lay(on, head);
+		endedWith(on, tagOf(head), 0, "RED: said by a run that ended 0\n");
+		const ended = await lay(on, head, WAITING);
+		expect(ended.code).toBe(1);
+	});
+});

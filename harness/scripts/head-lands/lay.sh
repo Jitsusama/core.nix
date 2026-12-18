@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# A writer lands its own harness head: this lays the one run that
+# gates it, waits for that run's end and says whether the head may
+# merge. No cell gates a head, lays a run for one or merges one.
+#
+#   git fetch -q origin main &&
+#     git show FETCH_HEAD:harness/scripts/head-lands/lay.sh |
+#     bash -s -- ADDRESS FULLSHA BRANCH [AGAIN]
+#
+# run from a checkout of the repository, as a background command of
+# the writer's session, so its end starts the writer's turn. It is
+# main's copy that runs, never the head's. ADDRESS is the writer's own
+# mesh address, FULLSHA the head as origin's BRANCH holds it. It sends
+# no message and asks nobody anything.
+#
+# Before it a writer asked the cell that held the harness's gate to
+# gate its sha, and a second cell merged what passed. On 17 December
+# the first was sent 6,165 messages and the second 3,327, about two
+# thirds of what cells sent the first being that one round: gate this
+# sha, here is the new sha, will you lay it. Each step of the round
+# was a read of git, a count or a run laid, so it is a program here
+# and whoever wrote the head runs it.
+#
+# What it reads first, of origin by git alone, refusing with the step
+# that mends each, since a head that can't land costs a run otherwise:
+#
+# - origin's BRANCH is at FULLSHA, and origin's main doesn't hold it;
+# - the head moves a path under harness/, the folder this gate judges;
+# - the head meets origin's main at one commit: the host refuses one
+#   that meets it at more as a conflict, where git merges it clean;
+# - git makes one tree of origin's main and the head.
+#
+# It reads no count: the gate's own count rules refuse a head in
+# seconds at what git makes of main and the head, and the repository's
+# gate judges the counts of what lands.
+#
+# Then it lays ONE run folder in the machine's run road, whose run.sh
+# is main's copy of laid-run.sh beside this file with its settings said
+# before its text. A run machine takes the folder, runs it and sends
+# ./out back; the road lays a file under ended/ named for the run
+# when that is done. The run gates the head at what git makes of main
+# and the head, builds the checks the change moved, weighs the merged
+# folder where main moved it meanwhile, gates again by itself, twice
+# at most, where main moved past what a gate judged, and asks the
+# repository's own gate, whose yes is written on the head where the
+# host shows it (laid-run.sh says each step). This waits for the run's end
+# and prints what it left, ending 0 on a yes.
+#
+# The writer then merges its own head: `review_offer merge` with the
+# head's whole id as expectedHead, which finds the yes standing and
+# merges. A yes another holder owes before the gate (docs/
+# before-the-gate.md) stays the writer's to get: nothing here asks
+# after one, and the repository's gate holds a head to none.
+#
+# A run's name is the writer's address, `hl`, and eight characters of
+# the head, and a name runs once. Run again for the same head, this
+# lays nothing and waits for the run already laid, so a session begun
+# again mid-run loses nothing. AGAIN (2, 3, a word of at most four
+# small letters or digits) names another run of the same head, for a
+# head a machine failed or one main moved past after its yes.
+#
+# Settings, each a machine's or a test's to say: HEAD_LANDS_ROAD, the
+# run road's folder, which holds inbox/ and ended/; HEAD_LANDS_CARRIED,
+# where a run's out comes back, a folder a run; HEAD_LANDS_FROM, the
+# commit laid-run.sh is read from in place of origin's main, for the head
+# that changes it; HEAD_LANDS_WAIT, the seconds it waits for the run's
+# end, three hours where unsaid; HEAD_LANDS_CORES, what the run asks
+# of the road, 48 where unsaid.
+#
+# It ends 0 on a yes; 1 where the run ended with none, having printed
+# why; 3 where the wait ran out, the run still going; 64 for words of
+# no form; 65 for a head it refuses to lay; 69 where the machine has
+# no run road or the checkout no such origin.
+
+PROGRAM=harness/scripts/head-lands/laid-run.sh
+
+# Ends `$1`, saying `$2`.
+refused() {
+  echo "head-lands: $2" >&2
+  exit "$1"
+}
+# What a file holds is another program's to write, so no return or
+# escape of its own reaches whoever reads this, and a line is bounded.
+plain() { tr -d '\000-\010\013-\037\177' | cut -c1-600; }
+
+# Reads origin, refuses a head that can't land, and lays the run
+# `$tag` for the head `$h` of the branch `$b`, asked by `$a`.
+lay() {
+  local origin heads main tip met count moved made paths such rc text laying from runtime
+  origin=$(git remote get-url origin 2> /dev/null) ||
+    refused 69 "this folder is no checkout with an origin, so nothing was read: run it from a checkout of the repository"
+  heads=$(git ls-remote origin refs/heads/main "refs/heads/$b" 2> /dev/null) ||
+    refused 69 "origin, $origin, couldn't be read, so nothing was laid"
+  main=$(awk '$2 == "refs/heads/main" { print $1 }' <<< "$heads") || main=
+  tip=$(awk -v ref="refs/heads/$b" '$2 == ref { print $1 }' <<< "$heads") || tip=
+  [[ ${#main} == 40 ]] || refused 69 "origin, $origin, names no main, so nothing was laid"
+  [[ $tip == "$h" ]] ||
+    refused 65 "origin's $b is at ${tip:-no commit}, not $h, so nothing was laid: push the head, or name the one origin holds"
+  # Asked by name and kept under none: no ref of the checkout moves.
+  git fetch --quiet --no-tags origin refs/heads/main "refs/heads/$b" 2> /dev/null || true
+  if ! git cat-file -e "$main^{commit}" 2> /dev/null || ! git cat-file -e "$h^{commit}" 2> /dev/null; then
+    refused 69 "origin's main $main and the head couldn't be fetched, or origin moved as they were, so nothing was read of them: run this again"
+  fi
+  ! git merge-base --is-ancestor "$h" "$main" 2> /dev/null ||
+    refused 65 "origin's main $main holds $h already, so there is nothing to land"
+  met=$(git merge-base --all "$main" "$h" 2> /dev/null) ||
+    refused 65 "$h and origin's main $main share no commit, so nothing was laid"
+  count=$(grep -c . <<< "$met") || count=0
+  [[ $count == 1 ]] ||
+    refused 65 "$h meets origin's main at $count commits, and the host refuses such a head as a conflict where git merges it with none: take origin's main in by one merge, push, and run this at that head"
+  moved=$(git diff --name-only --no-renames "$met" "$h" -- harness 2> /dev/null) || moved=
+  [[ -n $moved ]] ||
+    refused 65 "$h moves no path under harness/, so it owes no harness gate and this lays none: \`merge-net ready\` is asked of it as of any head"
+  made=$(git merge-tree --write-tree --name-only --no-messages "$main" "$h" 2> /dev/null)
+  rc=$?
+  if [[ $rc == 1 ]]; then
+    paths=$(tail -n +2 <<< "$made" | LC_ALL=C sort -u | plain) || paths=
+    count=$(grep -c . <<< "$paths") || count=0
+    such=$(head -n 12 <<< "$paths" | cut -c1-160 | tr '\n' ' ') || such=
+    refused 65 "git makes no one tree of origin's main $main and $h, where $count path(s) conflict: $such. Take origin's main in by one merge, mend them, push, and run this at that head"
+  fi
+  [[ $rc == 0 ]] ||
+    refused 69 "git couldn't say what it makes of origin's main $main and $h (merge-tree ended $rc), so nothing was laid: that is this machine's git and no fault of the head"
+
+  from=${HEAD_LANDS_FROM:-$main}
+  text=$(git cat-file blob "$from:$PROGRAM" 2> /dev/null) ||
+    refused 69 "$from holds no $PROGRAM, so there is no run to lay"
+  laying=$(mktemp -d "$road/.laying.XXXXXX") ||
+    refused 69 "nothing could be written under $road, so nothing was laid"
+  runtime=$(readlink -f "${XDG_STATE_HOME:-$HOME/.local/state}/pi-host/runtime" 2> /dev/null) || runtime=
+  mkdir "$laying/$tag"
+  {
+    echo "# needs pi-host-runtime"
+    echo "# cores $cores"
+    echo "# asker $a"
+    echo "export HEAD_SHA=$h BRANCH=$b"
+    [[ $runtime != /nix/store/* ]] || echo "export HGATE_RUNTIME=$runtime"
+    echo "$text"
+  } > "$laying/$tag/run.sh"
+  if ! bash -n "$laying/$tag/run.sh"; then
+    rm -rf "$laying"
+    refused 69 "$from's $PROGRAM is no program bash reads, so nothing was laid"
+  fi
+  # Moved in whole, so the road takes a folder or none.
+  if ! mv "$laying/$tag" "$road/inbox/$tag"; then
+    rm -rf "$laying"
+    refused 69 "the run couldn't be moved into $road/inbox, so nothing was laid"
+  fi
+  rmdir "$laying"
+  echo "head-lands: laid $tag for $h on origin's main $main; to stop it, make the empty file $road/inbox/$tag.stop"
+}
+
+# Waits for the end of the run `$tag`, prints what it left and ends
+# as it ended.
+await() {
+  local ended=$road/ended/$tag out=$carried/$tag/out
+  local until=$((EPOCHSECONDS + secs)) first='' word=''
+  until [[ -s $ended ]]; do
+    if [[ $EPOCHSECONDS -ge $until ]]; then
+      echo "head-lands: $tag has no end laid after $secs s; it runs still, and this run again waits on"
+      exit 3
+    fi
+    sleep 5
+  done
+  echo "head-lands: $tag ended"
+  plain < "$ended"
+  if [[ -r $out/result.txt ]]; then
+    plain < "$out/result.txt" | tail -n 80
+    read -r word < "$out/result.txt" || true
+  else
+    echo "head-lands: the run left no result at $out/result.txt, so what it found is said above alone"
+  fi
+  read -r first < "$ended" || true
+  if [[ $first == rc=0\ * && $word == GREEN* ]]; then
+    echo "head-lands: merge it now, yourself: review_offer merge with expectedHead $h"
+    exit 0
+  fi
+  echo "head-lands: no yes was written on $h. Mend what is said above and push, then run this at the new head; where a machine and not the head failed it, run this again at the same head with a fourth word, as 2"
+  exit 1
+}
+
+# Read whole before any of it runs, and run with nothing to read: it
+# comes down a pipe, and a command that read its input would take the
+# rest of this text.
+main() {
+  set -uo pipefail
+  unset GIT_DIR GIT_WORK_TREE
+  local a=${1-} h=${2-} b=${3-} n=${4-}
+  local road=${HEAD_LANDS_ROAD:-/world/kept-runs/ask-sh}
+  local carried=${HEAD_LANDS_CARRIED:-/world/carried-in/ask-sh}
+  local secs=${HEAD_LANDS_WAIT:-10800} cores=${HEAD_LANDS_CORES:-48}
+
+  # Each digit and letter named: a range takes more in some locales.
+  [[ ${#a} -ge 6 && ${#a} -le 8 && $a != *[!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ]* ]] ||
+    refused 64 "'$a' is no address: say your own, six to eight capitals and digits, then the head's whole id and its branch"
+  [[ ${#h} == 40 && $h != *[!0123456789abcdef]* ]] ||
+    refused 64 "'$h' is no commit's whole id, so nothing was laid"
+  [[ $b =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}$ ]] ||
+    refused 64 "'$b' is no branch's name, so nothing was laid"
+  [[ ${#n} -le 4 && $n != *[!0123456789abcdefghijklmnopqrstuvwxyz]* ]] ||
+    refused 64 "the fourth word, which names another run of the same head, is at most four small letters or digits, not '$n'"
+  [[ -n $secs && $secs != *[!0123456789]* && -n $cores && $cores != *[!0123456789]* ]] ||
+    refused 64 "HEAD_LANDS_WAIT and HEAD_LANDS_CORES are each a count, not '$secs' and '$cores'"
+  [[ -d $road/inbox ]] ||
+    refused 69 "this machine has no run road at $road (no inbox there), so nothing was laid: run this on a machine that has one, or name the road in HEAD_LANDS_ROAD"
+
+  local tag=${a,,}-hl${n}-${h:0:8}
+  if [[ -e $road/inbox/$tag || -e $carried/$tag || -e $road/ended/$tag ]]; then
+    echo "head-lands: the run $tag was laid before, so nothing is laid and this waits for it"
+  else
+    lay
+  fi
+  await
+}
+
+main "$@" < /dev/null

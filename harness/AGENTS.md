@@ -227,8 +227,10 @@ No head here asks this folder's owner for a yes. One on the fence,
 a guard, a token's reach, an ask of the person's, a disk sweep or
 a post in the person's name tells or asks its holder first:
 [`docs/before-the-gate.md`](./docs/before-the-gate.md).
-It says how a head lands too: its writer asks the gate's cell and
-hands the head on, and merges none from a worker machine.
+It says how a head lands too: its writer runs one program at the
+pushed head, which gates it on a run machine and asks the
+repository's gate, and merges its own change at that gate's yes,
+asking no cell.
 
 ## Bindings
 
