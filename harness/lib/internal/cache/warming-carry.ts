@@ -145,6 +145,39 @@ export async function writeWarmingCarryOff(
 	return written;
 }
 
+/**
+ * Where the carry of `sessionId` is kept in `dir`: its file, whose
+ * time says when its cache entry was last refreshed.
+ */
+export function warmingCarryFile(dir: string, sessionId: string): string {
+	return carryFile(dir, sessionId);
+}
+
+/**
+ * The carry of `sessionId` that `packed`, a carry's file's bytes, holds,
+ * read as a carry's file is read where it lies; nothing where they are
+ * no carry of that session, or unzip past `most` bytes where one is
+ * given. For bytes that came from another machine, as a session moved
+ * while no pi ran it brings its carry (../carry/parked-warm.ts): they
+ * are held to a bound there, where a carry's own file is its writer's.
+ */
+export function warmingCarryIn(
+	packed: Buffer,
+	sessionId: string,
+	most?: number,
+): WarmingCarry | null {
+	try {
+		const unpacked =
+			most === undefined
+				? gunzipSync(packed)
+				: gunzipSync(packed, { maxOutputLength: most });
+		return carryFrom(unpacked, sessionId);
+	} catch {
+		// Bytes that will not read are a carry nobody can use.
+		return null;
+	}
+}
+
 /** A session's carry, left where it is, or nothing when none reads as one. */
 export function readWarmingCarry(
 	dir: string,
@@ -157,12 +190,7 @@ export function readWarmingCarry(
 		// No file is the usual case: nothing was kept for this session.
 		return null;
 	}
-	try {
-		return carryFrom(gunzipSync(raw), sessionId);
-	} catch {
-		// A file that will not read is one nobody can use.
-		return null;
-	}
+	return warmingCarryIn(raw, sessionId);
 }
 
 /**

@@ -1,0 +1,7 @@
+{
+	"name": "WARM_LOOKS_EVERY_MS",
+	"where": "lib/internal/carry/parked-lands.ts",
+	"number": 250,
+	"unit": "ms",
+	"why": "How long between two looks for a file a parked landing waits for. Each look is one stat of a file, so four a second cost nothing, and a file that lands holds the park up a quarter of a second at most."
+}

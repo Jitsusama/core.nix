@@ -112,7 +112,6 @@ import {
 	keepsUnsaid,
 	LAID_HARNESS,
 	laidElsewhere,
-	roomStartReads,
 	startMisses,
 	TAKES_TREE,
 	takeBackAgain,
@@ -138,6 +137,7 @@ import {
 	withdrawStartAgain,
 } from "../../lib/internal/reload/start-again.ts";
 import { keepStartAsked } from "../../lib/internal/reload/start-asked.ts";
+import { roomStartReads } from "../../lib/internal/reload/start-reads.ts";
 import {
 	heldByRun,
 	jobsOut,

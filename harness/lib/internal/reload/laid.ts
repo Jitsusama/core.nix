@@ -23,12 +23,15 @@
  * ask of who started the hold (`StartedOwn`) goes the same way, and is
  * read by lib/mesh/started-own.ts; so does the ask of where the hold
  * was begun (`HeldOwn`), which begins-held.ts judges a start by.
+ *
+ * Nothing here imports pi: a carry's arrival, which plain node runs,
+ * puts these asks too. The folder a start reads, which pi alone says,
+ * is start-reads.ts's.
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { createConnection } from "node:net";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { recordSays } from "../carry/begins.ts";
 import { isGone } from "../files/errno.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
@@ -199,15 +202,6 @@ export const START_UNREAD =
 	"where its conversation lies, or where a start made again on its room would read it, can't be told";
 
 /**
- * The folder a start made again on a room reads a conversation from:
- * pi's sessions folder itself, which a room's launcher names for every
- * start but a carry's arrival.
- */
-export function roomStartReads(): string {
-	return join(getAgentDir(), "sessions");
-}
-
-/**
  * Why a start made again on a room wouldn't find the conversation in
  * `sessionFile`, or nothing where it would.
  *
@@ -240,7 +234,7 @@ export function roomStartReads(): string {
  */
 export function startMisses(
 	sessionFile: string | undefined,
-	startReads = roomStartReads(),
+	startReads: string,
 	begins?: BeginsCarried,
 ): string | undefined {
 	if (sessionFile === undefined) return START_UNREAD;
@@ -437,14 +431,17 @@ export async function endOwn(
  * its mission's stretch (lib/mesh/own-wake.ts), which only its node
  * can act on where the session may write no wake file. It answers
  * `{"Ok": "Parked"}`. A node from before the time parks the hold and
- * passes the time over; one from before the ask refuses it.
+ * passes the time over; one from before the ask refuses it. Given no
+ * time the ask names none, and the node keeps none for the hold: for
+ * a carry's landing that parks a session that named none
+ * (../carry/parked-node.ts), which asks the node itself either way.
  */
 export async function parkOwn(
 	socket: string,
-	wakesAt: string,
+	wakesAt: string | undefined,
 	withinMs: number = ANSWERS_WITHIN_MS,
 ): Promise<EndAnswer> {
-	const ask = { ParkOwn: { wakes_at: wakesAt } };
+	const ask = { ParkOwn: wakesAt === undefined ? {} : { wakes_at: wakesAt } };
 	const answer = await asked(socket, ask, "Parked", withinMs);
 	return answer.ok ? { ok: true } : answer;
 }

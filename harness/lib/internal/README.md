@@ -109,7 +109,10 @@ no caller reads by.
   process started, which only a new process loads afresh; and, on a
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
-  or end it (`laid.ts`), the mark a node's pacing of a lay puts on
+  or end it (`laid.ts`, which imports no pi, since a carry's arrival
+  puts those asks under plain node), the folder such a start reads a
+  conversation from, as pi says it (`start-reads.ts`), the mark a
+  node's pacing of a lay puts on
   a refusal of that ask (`lay-mark.ts`), when a seat's follower saw
   the first lay it lacks land, which places it against the bar a
   carry goes
@@ -170,7 +173,9 @@ no caller reads by.
   close (`park-window.ts`) and the calls to niri, kitty and the
   launcher that close them (`park-desktop.ts`), and a park's
   marker, what it says and which boot it was made in, by the token
-  it names (`park-marker.ts`); and an extension's
+  it names (`park-marker.ts`), and what a park names as its wake:
+  nothing on a room, whose node keeps the hold, and the process
+  elsewhere (`park-wake.ts`); and an extension's
   state, kept as entries in the session's log and restored from the
   last one (`state.ts`); and, for a window whose folder was removed
   and made again under it, the folder at its path for what comes

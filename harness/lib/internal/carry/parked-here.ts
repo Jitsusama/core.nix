@@ -1,0 +1,250 @@
+/**
+ * `pi-carry arrive --parked` on this machine, once the arrival has
+ * ended: the session it laid is parked with no pi started
+ * (parked-lands.ts), from what this machine's own files and node say,
+ * or its pi is started where a step of that is refused.
+ *
+ * It ends one of three ways. Parked: the process exits as a parking
+ * pi does ({@link PARKED_EXIT}), so the hold it ran in is kept for a
+ * wake. Awake: a step was refused, so this process becomes the
+ * session's pi, in place, as the shell that ran an arrival became it
+ * before (`pi-carry arrive … && exec pi --session <id>`); where it
+ * can't be replaced the pi runs as its child, and its end is this
+ * one's. Not whole: the arrival itself failed, and it exits 1 having
+ * started nothing, as it always has.
+ *
+ * Either way it says one line, `{"kind": "landed", "parked"}`, with
+ * the step refused and why where it isn't parked, and keeps the same
+ * in the scratch beside the arrival's record, as
+ * `arrivals/<session>.landed.json`: what a hold's program says goes
+ * with its screen, and a session found awake or resting unheard after
+ * a move is read back from there.
+ *
+ * It runs as the arrival does, as the session's account and at the
+ * level its own pi runs at, outside any fence. So it writes what a pi
+ * writes as it parks, in the harness's own state: the park's marker
+ * (park-workflow), the cache carry and the warms sent while parked
+ * (compaction-workflow), and its one record in the hypha's scratch.
+ * It reads the handover, which a fenced command can write, only as
+ * parked-said.ts and parked-warm.ts say.
+ */
+
+import { spawn } from "node:child_process";
+import { accessSync, constants, realpathSync } from "node:fs";
+import { constants as osConstants } from "node:os";
+import { delimiter, isAbsolute, join } from "node:path";
+import { workerSocket } from "../../mesh/worker-socket.ts";
+import { onRoom } from "../away/room.ts";
+import { logOf } from "../logs/recall-lines.ts";
+import { sessionsDir } from "../paths.ts";
+import { replaceInPlace } from "../process/replace-in-place.ts";
+import { sessionFolderOf } from "../quest/reopening/carried.ts";
+import { isRecord } from "../record.ts";
+import { againCommand } from "../reload/laid.ts";
+import { clearParked, PARKED_EXIT, sayParked } from "../session/park.ts";
+import { markParked } from "../session/park-marker.ts";
+import { wakeNamed } from "../session/park-wake.ts";
+import { writeWhole } from "../write-whole.ts";
+import { ARRIVALS, recordRead } from "./arrival-record.ts";
+import { arrivedIn } from "./arrive.ts";
+import { doneFileOf, readHandover } from "./handover.ts";
+import { messageOf } from "./message.ts";
+import { type Landed, landParked, type NodeAsks } from "./parked-lands.ts";
+import { nodeAsksAt } from "./parked-node.ts";
+import { keptPresenceIn, presenceLanded } from "./parked-presence.ts";
+import { parkedSaidIn } from "./parked-said.ts";
+import { layWarm } from "./parked-warm.ts";
+
+/** An arrival that has ended, and what its parked landing is given. */
+export interface ArrivedParked {
+	/** Whether the arrival ended whole. */
+	readonly whole: boolean;
+	readonly quest: string;
+	/** The machine the session left. */
+	readonly from: string;
+	readonly session: string;
+	/** The handover folder its done file lies in. */
+	readonly handover: string;
+	/** Its hypha's scratch here. */
+	readonly scratch: string;
+	readonly home: string;
+	/** Whether a copy of the session here may answer its address. */
+	readonly copyHere: boolean;
+	/** Says one line of pi-carry's. */
+	readonly say: (line: object) => void;
+	/**
+	 * The process the arrival runs in, which its hold holds: said by the
+	 * script, a program of its own, never read here.
+	 */
+	readonly pid: number;
+	/** This process's environment; its own unless given. */
+	readonly env?: NodeJS.ProcessEnv;
+	/** This machine's node; the one its worker socket names unless given. */
+	readonly node?: NodeAsks;
+	/** Starts the session's pi with `command`, answering what it ended with. */
+	readonly starts?: (command: readonly string[]) => Promise<number>;
+}
+
+/** Where a landing's own record is kept, beside the arrival's. */
+export function landedRecordOf(scratch: string, session: string): string {
+	return join(scratch, ARRIVALS, `${session}.landed.json`);
+}
+
+/** `program` as a file this account may run, found on `path`, or nothing. */
+function onPath(program: string, path: string | undefined): string | undefined {
+	const runs = (file: string): boolean => {
+		try {
+			accessSync(file, constants.X_OK);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	if (program.includes("/")) return runs(program) ? program : undefined;
+	return (path ?? "")
+		.split(delimiter)
+		.filter((dir) => isAbsolute(dir))
+		.map((dir) => join(dir, program))
+		.find(runs);
+}
+
+/**
+ * Starts `command` in this process's place, with `env`; where it can't
+ * be replaced, as its child, wired to this process's terminal, each
+ * ending signal passed on. Answers what the child ended with, 128 and
+ * the signal's number where a signal ended it, or 127 where it never
+ * started. Told it `replaces` nothing, it runs the child at once.
+ */
+export function startsInPlace(
+	command: readonly string[],
+	env: NodeJS.ProcessEnv,
+	replaces = true,
+): Promise<number> {
+	const [program = "", ...words] = command;
+	const file = onPath(program, env.PATH);
+	if (file !== undefined && replaces) {
+		// Node calls execve experimental and would print so on the screen.
+		process.removeAllListeners("warning");
+		replaceInPlace(process.execve?.bind(process), [file, ...words], env);
+	}
+	return new Promise((resolve) => {
+		const child = spawn(file ?? program, words, { env, stdio: "inherit" });
+		const passed = (["SIGTERM", "SIGINT", "SIGHUP"] as const).map((signal) => {
+			const pass = () => child.kill(signal);
+			process.on(signal, pass);
+			return [signal, pass] as const;
+		});
+		const ended = (code: number) => {
+			for (const [signal, pass] of passed) process.off(signal, pass);
+			resolve(code);
+		};
+		child.on("error", (error) => {
+			process.stderr.write(
+				`pi-carry: ${program} couldn't be started: ${error.message}\n`,
+			);
+			ended(127);
+		});
+		child.on("exit", (code, signal) =>
+			ended(code ?? 128 + (signal === null ? 0 : osConstants.signals[signal])),
+		);
+	});
+}
+
+/** Whether the arrival's record of `session` under `scratch` says it came whole. */
+function recordedWhole(scratch: string, session: string): boolean {
+	try {
+		const record = recordRead(scratch, session);
+		return isRecord(record) && record.whole === true;
+	} catch {
+		// No record that reads says nothing came whole.
+		return false;
+	}
+}
+
+/** The session's log as an arrival placed it for the folder `cwd`. */
+function logPlaced(
+	home: string,
+	cwd: string,
+	session: string,
+): string | undefined {
+	try {
+		// pi keeps a folder's logs by its real path, as the arrival placed it.
+		return logOf(
+			sessionFolderOf(sessionsDir(home), realpathSync(cwd)),
+			session,
+		);
+	} catch {
+		// A folder that isn't there holds no log.
+		return undefined;
+	}
+}
+
+/**
+ * Lands the session `arrived` brought: parked where every step goes,
+ * or awake on its pi. Answers what this process exits with; it doesn't
+ * answer where the pi took this process's place.
+ */
+export async function landedParked(arrived: ArrivedParked): Promise<number> {
+	const { session, quest, from, handover, scratch, home, say, pid } = arrived;
+	if (!arrived.whole) return 1;
+	const env = arrived.env ?? process.env;
+	const began = performance.now();
+	const done: unknown = readHandover(doneFileOf(handover, session));
+	const cwd = arrivedIn(handover, session, home, scratch) ?? scratch;
+	const socket = workerSocket(env);
+	const command = (flags: readonly string[]) => againCommand(session, flags);
+	const landed: Landed = await landParked({
+		session,
+		quest,
+		from,
+		done,
+		recordedWhole: () => recordedWhole(scratch, session),
+		copyHere: arrived.copyHere,
+		cwd,
+		log: logPlaced(home, cwd, session),
+		warm: (parked) => layWarm({ handover, session, parked }),
+		presence: (log) => {
+			const kept = keptPresenceIn(log, session, from);
+			return kept === undefined
+				? undefined
+				: presenceLanded(kept, { cwd, now: Date.now() });
+		},
+		node:
+			arrived.node ?? (socket === undefined ? undefined : nodeAsksAt(socket)),
+		command,
+		mark: (marker) => markParked(marker),
+		unmark: () => clearParked(session),
+		wake: wakeNamed(env, pid, onRoom(env)),
+		pid,
+		clock: {
+			now: () => Date.now(),
+			sleep: (ms) => new Promise((slept) => setTimeout(slept, ms)),
+		},
+	});
+	const line = {
+		kind: "landed",
+		session,
+		...landed,
+		ms: Math.round(performance.now() - began),
+	};
+	try {
+		writeWhole(
+			landedRecordOf(scratch, session),
+			`${JSON.stringify({ at: new Date().toISOString(), from, ...line })}\n`,
+		);
+	} catch (error) {
+		process.stderr.write(
+			`pi-carry: couldn't keep how ${session} landed: ${messageOf(error)}\n`,
+		);
+	}
+	say(line);
+	if (landed.parked) {
+		sayParked(env, pid);
+		return PARKED_EXIT;
+	}
+	const said = parkedSaidIn(done);
+	const flags = said.lands === "parked" ? said.parked.flags : [];
+	return (arrived.starts ?? ((words) => startsInPlace(words, env)))(
+		command(flags),
+	);
+}

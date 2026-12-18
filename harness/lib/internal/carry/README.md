@@ -25,6 +25,19 @@ node and with no pi started, so that it lands parked,
 `parked-along.ts` for what of its park goes beside its done file and
 what the done file says of it, and `pack-parked-asked.ts` for the two
 words that ask the pack, `--parked` and `--hypha`,
+`parked-here.ts` for an arrival asked `--parked`, which once whole
+parks the session it laid with no pi started, or becomes its pi
+where a step of that is refused, and keeps which in the scratch as
+`arrivals/<session>.landed.json`, `parked-lands.ts` for the steps of
+that landing in their order, each refused with its name and what it
+had written taken back, `parked-said.ts` for what a done file says
+of a session at rest, read as text a fenced command could have
+written, `parked-warm.ts` for its cache carry and the warms sent
+while it was parked, laid from the handover only as plain files of
+the bytes the done file names, `parked-presence.ts` for the presence
+its log keeps from the machine it left, said again as this machine's,
+and `parked-node.ts` for the landing's asks of this machine's node,
+the presence on a connection kept open until the process ends,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
 `within-share.ts` for a staged tree held to what the share carries,
