@@ -317,6 +317,15 @@ Item {
             afoot, spans,
             level: home !== null && drawnAt !== null && Math.abs(home.y - drawnAt.y) < 0.5
         }, now, column);
+        const ground = JSON.stringify({ based, afoot, rooted, held, asks: read.asks,
+            holds: read.holds, falls: read.falls, waits: read.waits,
+            on: read.on && [read.on.left, read.on.top, read.on.width], spans,
+            fall: fall !== null, perch: perch !== null, tailed, up, scout: scout.running,
+            drawnOn: drawnOn && [drawnOn.left, drawnOn.top, drawnOn.width], drawnAt });
+        if (ground !== groundSaid) {
+            groundSaid = ground;
+            console.warn(`LEDGEGR ${ground}`);
+        }
         if (held && !(read.falls || fall !== null))
             return true;
         if (read.asks && !astray)
@@ -464,7 +473,26 @@ Item {
     // was going. As the ground slides under it nothing is settled, and
     // the slide done it's settled from what she's `read` as doing
     // (slides()).
+    property string tilesSaid: ""
+    property string handedSaid: ""
+    property string groundSaid: ""
     function settle(read: var): void {
+        // SCRATCH, never merged: all it's handed, as a line a lab can play again.
+        const tiled = JSON.stringify((doing.tiles ?? []).map(one => [one.left, one.top, one.width]));
+        if (tiled !== tilesSaid) {
+            tilesSaid = tiled;
+            console.warn(`LEDGETILES ${tiled}`);
+        }
+        const far = doing.bound ?? null;
+        const handed = JSON.stringify({ home, col: column && [column.left, column.top, column.width],
+            d: Object.assign({}, doing, { tiles: undefined, bound: far && { x: far.x, y: far.y,
+                left: Math.round(far.left), col: far.column && [far.column.left, far.column.top,
+                    far.column.width], tops: far.tops ? far.tops.length : null } }),
+            read: Boolean(read), rode: rode.on, stale: stale(), blink: blink.running });
+        if (handed !== handedSaid) {
+            handedSaid = handed;
+            console.warn(`LEDGEIN ${handed}`);
+        }
         if (rode.on)
             return;
         const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(

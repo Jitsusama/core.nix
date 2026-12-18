@@ -2502,6 +2502,45 @@ def rounds_a_stack(shell: Shell, upper: Json, lower: Json) -> list[str]:
     return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
 
 
+def traced(shell: Shell, since: int) -> list[str]:
+    """SCRATCH: each report since then in a short line, runs of equal lines counted."""
+    with shell.log.open("rb") as log:
+        log.seek(since)
+        written = log.read().decode(errors="replace").splitlines()
+    runs: list[list] = []
+    for line in written:
+        if "LEDGE" in line:
+            runs.append([line[line.index("LEDGE") :][:900], 1])
+            continue
+        start = line.find("report[")
+        if start < 0 or not line.endswith("]"):
+            continue
+        report = line[start + len("report[") : -1]
+        if not report.startswith(SITS):
+            continue
+        at = placed(report[len(SITS) :])
+        if at is None:
+            line = "nowhere"
+        else:
+            ledge = at["ledge"]
+            puppy = ledge["puppy"]
+            seat = at.get("seat")
+            walk = at.get("walk") or {}
+            line = (
+                f"w{at.get('window')} seat {seat and (seat['left'], seat['top'], seat['width'])}"
+                f" xy {round(at['x'])},{round(at['y'])} dep {int(bool(at.get('departing')))}"
+                f" walk {int(bool(walk))} mv {at.get('move')} scr {at.get('scrolled')}"
+                f" | ask {ledge['asked']} let {ledge['letters']} drw {ledge['drawn']}"
+                f" side {ledge['side']} beat {ledge['beat']!r}"
+                f" pup {puppy and (puppy['pose'][5:], round(puppy['x']), puppy['up'])}"
+            )
+        if runs and runs[-1][0] == line:
+            runs[-1][1] += 1
+        else:
+            runs.append([line, 1])
+    return [f"{line} *{count}" for line, count in runs]
+
+
 def falls_as_its_top_goes(shell: Shell, lower: Json) -> bool:
     """Take her window into the column beside it and say whether the puppy's row fell.
 
@@ -2677,11 +2716,30 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     since = shell.mark()
     lower = shell.opened("a row the puppy follows her down to")
     sits_over(shell, lower, since)
-    assert falls_as_its_top_goes(shell, lower), (
-        "her window went into the column beside it and the puppy never fell: it stood where "
-        "no window was"
-    )
-    over += rounds_a_stack(shell, first, lower)
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    hogs = [
+        subprocess.Popen([sys.executable, "-c", "while True: pass"])
+        for _ in range(int(os.environ.get("HOGS", "0")))
+    ]
+    opened = shell.mark()
+    fell = []
+    try:
+        fell.append(falls_as_its_top_goes(shell, lower))
+        print("TRACE A DONE, fell", fell)
+        since = shell.mark()
+        shell.as_account("niri msg action consume-or-expel-window-right")
+        sits_over(shell, lower, since)
+        laid_beside(shell, lower, since, letters=2)
+        print("TRACE LAID, the consume next")
+        fell.append(falls_as_its_top_goes(shell, lower))
+    finally:
+        for hog in hogs:
+            hog.kill()
+        print(f"TRACE hogs {len(hogs)} cpus {os.cpu_count()} fell {fell}")
+        print("\n".join(f"TRACE {line}" for line in traced(shell, opened)))
+    raise AssertionError(f"SCRATCH, the trace is above; fell: {fell}")
     assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
     wake(shell)
     shell.as_account("niri msg action focus-workspace-down")
