@@ -804,7 +804,12 @@ def pages_filled(desktop: Desktop) -> Iterator[None]:
         desktop.as_account(f"rm -rf {folder}")
 
 
-@pytest.mark.usefixtures("loaded", "pages_filled")
+# The pages are named before the load, so they are made before it starts and taken away once
+# it has stopped: taken away under it, one of their two waits for a window or a program to be
+# gone ran 31.43 s, past the 30 s each is given, and the subtest that had passed was an error
+# (2026-12-18, the merge aa3ad199b7e6, once of two runs at that tree). keeps-pace-test.py
+# holds every test here to naming the load last, but for the storm, which waits under it.
+@pytest.mark.usefixtures("pages_filled", "loaded")
 def test_each_programs_place_is_stepped_into_soon_while_every_core_is_busy(
     desktop: Desktop,
 ) -> None:

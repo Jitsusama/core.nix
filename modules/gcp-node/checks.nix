@@ -605,11 +605,16 @@ onLinux {
   # attributes, each asked as node-said asks, with no .curlrc and no
   # proxy: the key once the network is up, read first so none is
   # published empty, asked again while it fails; the node's word from
-  # two minutes after boot and each minute on; and the node's account's
+  # two minutes after boot and each minute on; the boot's own id once
+  # its target, sshd and the host key's word are reached and the node
+  # runs, or a minute has gone waiting for it; and the node's account's
   # manager started again when it fails.
   a-made-machine-says-its-own-key-and-its-node =
+    let
+      booted = config.systemd.services.boot-answers-said;
+    in
     holds "a-made-machine-says-its-own-key-and-its-node"
-      "A machine given gcp-node no longer publishes its host key or its node's word as it must, so its maker could link to a machine it can't tell, or never hear that its node is down."
+      "A machine given gcp-node no longer publishes its host key, its node's word or that its boot answers as it must, so its maker could link to a machine it can't tell, never hear that its node is down, or say a machine started that doesn't answer yet."
       (
         published.wantedBy == [ "multi-user.target" ]
         && published.serviceConfig.Restart == "on-failure"
@@ -638,6 +643,19 @@ onLinux {
         && config.users.groups.mesh.gid == 1500
         && config.jitsusama.gcp-node.nodeUnit == "mycelium-node.service"
         && lib.hasInfix "is-active mycelium-node.service " (script config.systemd.services.node-down-said)
+        && booted.wantedBy == [ "multi-user.target" ]
+        && lib.all (unit: lib.elem unit booted.after) [
+          "multi-user.target"
+          "sshd.service"
+          "host-key-published.service"
+          "user@1000.service"
+        ]
+        && booted.serviceConfig.Restart == "on-failure"
+        && lib.hasInfix "boot=$(</proc/sys/kernel/random/boot_id)" booted.script
+        && lib.hasInfix "is-active mycelium-node.service " (script booted)
+        && lib.hasInfix asksAttribute (script booted)
+        && lib.hasInfix ''--data "$boot"'' booted.script
+        && lib.hasInfix "http://169.254.169.254/computeMetadata/v1/instance/guest-attributes/room/boot" booted.script
       );
 
   # A machine given the module takes no account from its metadata: its

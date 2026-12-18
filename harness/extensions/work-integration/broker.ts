@@ -51,6 +51,7 @@ import {
 	listTreeProviders,
 	registerTreeProvider,
 } from "../../lib/core/work/register.ts";
+import { FROM_HOME } from "../../lib/core/work/snapshot-home.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import {
 	QUEUED_LIMIT_MS,
@@ -63,12 +64,17 @@ import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import type { SpacedOwner } from "../../lib/internal/process-ticks.ts";
 import { roomConfinement } from "../../lib/internal/room/place.ts";
 import { repositoryHomesHere } from "../../lib/internal/room/repository-homes.ts";
+import {
+	type CutAsked,
+	cutRefused,
+} from "../../lib/internal/sandbox/cut-asked.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
 import type { Staging } from "../../lib/internal/sandbox/staged-back.ts";
 import {
 	aheadOfGit,
 	heldGit,
 	stagedBack,
+	within,
 } from "../../lib/internal/sandbox/tree-git.ts";
 import { UNATTENDED_LIMIT_MS } from "../../lib/internal/sandbox/unattended-exec.ts";
 import {
@@ -106,12 +112,27 @@ export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {
 			stateDir,
 			confined: roomConfinement(stateDir),
 			homes: repositoryHomesHere,
+			cutRefused: cutRefusedHere,
 			// A machine that can't say who stands where keeps the folders.
 			standsIn: async (folders) =>
 				((await useSigns().busyAmong?.(folders.map(resolvedPath)))?.size ?? 1) >
 				0,
 		}),
 	);
+}
+
+/**
+ * Why this machine's git provider cuts no tree as `asked`, said before
+ * anything is checked out: pi's git would not run in the tree once it
+ * stood, so its commit would be refused there
+ * (`lib/internal/sandbox/cut-asked.ts`). A snapshot from a store of
+ * commits another machine fetched (`tools/snapshot-home.ts`) is cut
+ * as before: the work tool made that store itself, the snapshot is
+ * read as files, and nothing else could give this machine the commit.
+ */
+export function cutRefusedHere(asked: CutAsked): string | undefined {
+	const fetched = within(asked.checkout, join(stateDir("work"), FROM_HOME));
+	return fetched ? undefined : cutRefused(asked, gitRules());
 }
 
 /**

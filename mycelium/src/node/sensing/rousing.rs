@@ -76,15 +76,20 @@ impl Rousings {
     }
 
     /// Holds `parks`, each a cell parked here whose senses the
-    /// gathering kept, as of the tray's count `seq`: one newly held is
-    /// roused only by what moves after it, and one no longer among
+    /// gathering kept, with the tray's count it is roused after where
+    /// it is newly held: what its cell was never shown before the
+    /// park was held, and what moves after, so a move made between
+    /// its last read and the gathering that first holds its park, or
+    /// while its park went unheld, still wakes it
+    /// ([`super::super::sensed::Tray::unshown_after`]). One held
+    /// before goes on from where it was, and one no longer among
     /// them is let go.
-    pub(super) fn hold(&self, parks: Vec<Parked>, seq: u64) {
+    pub(super) fn hold(&self, parks: Vec<(Parked, u64)>) {
         let mut held = self.lock();
         let mut cells = BTreeMap::new();
-        for park in parks {
+        for (park, after) in parks {
             let was = held.cells.remove(&park.session);
-            let (after, due) = was.map_or((seq, None), |was| (was.after, was.due));
+            let (after, due) = was.map_or((after, None), |was| (was.after, was.due));
             cells.insert(park.session.clone(), Rousing { park, after, due });
         }
         held.cells = cells;

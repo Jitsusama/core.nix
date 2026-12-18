@@ -6,6 +6,9 @@ in the tree's repository (`../sweep-put-aside.ts`), or, for a tree
 git won't read, a folder beside the trees set aside holding every
 file its checkout didn't write (`../set-aside/`). Here is the rule
 by which each of those goes in its turn, and the listing of each.
+A release asked of a tree holding uncommitted work makes such a
+commit too, and notes its repository the same way
+(`extensions/work-integration/tools/release-aside.ts`).
 
 Each is kept thirty days from its making, then taken by the sweeper
 outside every host, a few a run. It stays past its days while a

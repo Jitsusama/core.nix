@@ -120,7 +120,7 @@ describe("where a bash write lands", () => {
 });
 
 describe("a quest document read from the shell", () => {
-	it("is sent to quest show once, and goes through when asked again", async () => {
+	it("is sent to the one show call for it once, and goes through when asked again", async () => {
 		const state = await questInBuild();
 		const plan = join(
 			state.questsRoot,
@@ -128,7 +128,9 @@ describe("a quest document read from the shell", () => {
 			"plans",
 			"PLAN-20261025-QR647O.md",
 		);
-		const input = { command: `grep -n "^## " ${plan}` };
+		const input = {
+			command: `grep -n "wants nothing\\|kept presence" ${plan} | head -20`,
+		};
 		const call = () => `bash ${JSON.stringify(input)}`;
 		const verdicts = () =>
 			questVerdicts(state, "bash", input, tmpRoot, noScratch);
@@ -140,7 +142,7 @@ describe("a quest document read from the shell", () => {
 		const again = applyQuestGuards(state, await verdicts(), undefined, call);
 
 		expect(first?.reason).toContain(
-			"`hypha show` with id PLAN-20261025-QR647O",
+			'Make this call instead: `hypha show` with id PLAN-20261025-QR647O and query "wants nothing|kept presence".',
 		);
 		expect(again).toBeUndefined();
 		expect(reports.map((r) => r.kind)).toEqual(["refused", "overridden"]);

@@ -258,13 +258,18 @@ describe("a session its node moves while it rests", () => {
 		]);
 	});
 
-	it("has its carry beside the done file before the done file is written, and reads what waits last of all", async () => {
+	it("has its carry staged before its done file is written, reads what waits last of all, and places the two together", async () => {
 		const seen: string[] = [];
 		const one = await resting("s-rest-order", {
 			waits: () => {
 				const done = doneFileOf(one.into, "s-rest-order");
+				const staged =
+					existsSync(stagingOf(one.into)) &&
+					stagedFor(one.into).some((name) =>
+						name.endsWith(warmAlong("s-rest-order")),
+					);
 				seen.push(
-					`carry ${existsSync(one.warm) ? "laid" : "not laid"}, done file ${existsSync(done) ? "written" : "not written"}, kept presence ${keptWaits(entriesOf(one.file)) ? "in its log" : "not in its log"}`,
+					`carry ${staged ? "staged" : "not staged"} and ${existsSync(one.warm) ? "placed" : "not placed"}, done file ${existsSync(done) ? "written" : "not written"}, kept presence ${keptWaits(entriesOf(one.file)) ? "in its log" : "not in its log"}`,
 				);
 				return undefined;
 			},
@@ -276,9 +281,10 @@ describe("a session its node moves while it rests", () => {
 			doneFileOf(one.into, "s-rest-order"),
 		);
 		expect(seen, "each look at what waits, in order").toEqual([
-			"carry not laid, done file not written, kept presence not in its log",
-			"carry laid, done file not written, kept presence in its log",
+			"carry not staged and not placed, done file not written, kept presence not in its log",
+			"carry staged and not placed, done file not written, kept presence in its log",
 		]);
+		expect(existsSync(one.warm), "the carry, beside its done file").toBe(true);
 	});
 
 	it("reads what waits the second time only once its log is staged, which its trees go before", async () => {
@@ -468,20 +474,17 @@ describe("a session at rest whose pi holds no warming", () => {
 describe("what a session at rest laid, once its carry doesn't land it parked", () => {
 	it("is taken back where the carry fails before its done file", async () => {
 		const one = await resting("s-rest-failed");
-		let laid = false;
 		let went: boolean | undefined;
 
 		await expect(
 			one.through(async (places) => {
-				await places.rests?.(QUEST);
-				laid = existsSync(one.warm);
+				places.rests?.(QUEST);
 				went = one.went();
 				throw new Error("a tree can't go.");
 			}),
 			"the carry's own failure goes on",
 		).rejects.toThrow("a tree can't go.");
 
-		expect(laid, "the carry it laid, before it failed").toBe(true);
 		expect(
 			went,
 			"what its pi hears at a shutdown while it packs: the carry hasn't taken it",
@@ -506,7 +509,7 @@ describe("what a session at rest laid, once its carry doesn't land it parked", (
 
 		await expect(
 			one.through(async (places) => {
-				await places.rests?.(QUEST);
+				places.rests?.(QUEST);
 				// As an earlier carry's done file stands again once this one fails.
 				writeFileSync(
 					done,

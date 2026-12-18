@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ARRIVALS } from "../../../../lib/internal/carry/arrival-record.ts";
 import { aheadFileOf } from "../../../../lib/internal/carry/scratch-ahead.ts";
 import { HELD_BY_ANOTHER } from "../../../../lib/internal/carry/scratch-ahead-held.ts";
 import {
@@ -43,7 +44,6 @@ import {
 	PLACING_CUT,
 	placeAhead,
 } from "../../../../lib/internal/carry/scratch-ahead-placed.ts";
-import { recordOf } from "../../../../lib/internal/carry/scratch-parts-record.ts";
 import { folder } from "./support/machines.ts";
 import { linked, writtenAt, wrote } from "./support/scratch-archive.ts";
 import {
@@ -246,7 +246,7 @@ describe("a pass laid over what stands", () => {
 		await passed(at);
 		wrote(at.scratch, "notes.md", "read twice\n");
 		await passed(at);
-		rmSync(recordOf(at.scratch, LANDS, SESSION, "carry-ahead"));
+		rmSync(join(at.scratch, ARRIVALS, `${SESSION}@${LANDS}.ahead-sent.json`));
 		wrote(at.scratch, "notes.md", "read thrice\n");
 
 		const again = await passAhead(at.passing, how);
@@ -419,13 +419,11 @@ describe("a placing a fault stops", () => {
 		"answers, and throws nothing, where its hold can't be written",
 		async () => {
 			const { at, placing } = await leaving();
-			const state = dirname(
-				recordOf(at.landing, LEFT, SESSION, "carry-ahead-laid"),
-			);
-			chmodSync(state, 0o500);
+			const records = join(at.landing, ARRIVALS);
+			chmodSync(records, 0o500);
 
 			const laid = placeAhead(placing);
-			chmodSync(state, 0o700);
+			chmodSync(records, 0o700);
 
 			expect(laid).toMatchObject({ laid: false, stayedNeeded: 1 });
 			expect(laid.stayed[0]?.why).toMatch(/couldn't be placed \(/);

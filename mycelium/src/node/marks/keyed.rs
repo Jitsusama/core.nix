@@ -31,10 +31,14 @@
 //! The word bears no key and no word of the person's, and its answer
 //! says how many seconds its asker leaves before the next for that
 //! cell ([`AGAIN_S`]). One sooner is taken all the same: one time is
-//! kept an address, so it grows nothing.
+//! kept an address, so it grows nothing. A word that follows the
+//! line kept for its cell inside [`ONE_LINE`] is more of that line,
+//! not a line of its own, so keys that go on begin no count again
+//! of an act whose row counts its runs for a line (`most_a_line`).
 
 use std::fs;
 use std::sync::Arc;
+use std::time::Duration;
 
 use super::super::asker::surface::Tells;
 use super::super::{Processes, Shared, asker, worker};
@@ -50,6 +54,13 @@ use crate::wire::{By, Reply, Response};
 /// than the person's last key there, which only refuses an act
 /// sooner.
 const AGAIN_S: u32 = 5;
+
+/// How long after the line kept for a cell a word of it is more of
+/// that line, for an act whose row counts its runs for one line
+/// (`written.rs`): three of the seconds between two words
+/// ([`AGAIN_S`]), so a word that came late begins no line, and keys
+/// that rested longer do.
+const ONE_LINE: Duration = Duration::from_secs(15);
 
 /// What only the person's own login does here, as a refusal of an
 /// asker read as another's says it ([`asker::persons_own`]).
@@ -196,7 +207,7 @@ impl<S: Store> Shared<S> {
         let Some((address, machine)) = listed else {
             return Err(unlisted(&here, &said));
         };
-        self.marks.wrote_to(&address, &machine);
+        self.marks.keys_went_to(&address, &machine, ONE_LINE);
         Ok(Response::Keyed(KeysKept { again_s: AGAIN_S }))
     }
 }

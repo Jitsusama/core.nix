@@ -166,19 +166,22 @@ reaching a parked session where it lands. What can't be read counts
 as waiting: an inbox that is there and can't be listed, a hearing
 never wired, a context gone stale. A session pi has written no log
 for, having said nothing yet, says nothing either, since the
-presence it kept would reach no landing. Then, before its log is
-staged, it appends the presence a parking session keeps, naming
-this machine and the one it left for, takes its warming from its pi
-([`lib/internal/cache/taken-carry.ts`](../../../lib/internal/cache/taken-carry.ts))
-and lays that carry beside where its done file goes; and its done
-file says `landsParked: true` and, under `parked`, its addresses,
+presence it kept would reach no landing. Then, before anything of
+its carry is staged, it appends the presence a parking session
+keeps, naming this machine and the one it left for, and takes its
+warming from its pi
+([`lib/internal/cache/taken-carry.ts`](../../../lib/internal/cache/taken-carry.ts));
+that carry is staged first of what the carry stages, as a parked
+session's park is, and placed in the handover with the done file
+and never before it; and its done file says `landsParked: true` and, under `parked`, its addresses,
 the instant it packed, the model flags its pi was started with and
 the carry's name and bytes. The carry always says the budget the
 session draws on, under a host too, since no host holds it where it
-lands and only a neighbour on that budget may warm it. All of it is read again as
-the done file's words are gathered, after its trees are packed, the
-order's own view included: with a word come since, or a run started
-and ended for the carry, the done file says neither. Anything else
+lands and only a neighbour on that budget may warm it. All of it is
+read again as the done file's words are gathered, after its trees
+are packed, the order's own view included: with a word come since,
+or a run started and ended for the carry, the done file says
+neither and no carry of its warming is placed. Anything else
 says nothing and lands awake, as every carry did. A carry its order
 saw at rest says once what came of it, on screen and in a host's
 journal: that it lands parked, or why it lands awake, and that what

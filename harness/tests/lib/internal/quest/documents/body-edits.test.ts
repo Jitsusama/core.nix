@@ -459,6 +459,11 @@ describe("reading a document without all of it", () => {
 		expect(outline.sections[1]?.bytes).toBe(
 			Buffer.byteLength("## Notes\n\nSome notes.\n"),
 		);
+		const lines = NUMBERED.split("\n");
+		expect(outline.sections.map((one) => lines[one.line - 1])).toEqual([
+			"## Work",
+			"## Notes",
+		]);
 		const wrapped = outlineOf(
 			"- [ ] Battery: idle watts at\n  fixed brightness\n  - [ ] nested\n",
 		);
@@ -585,5 +590,41 @@ describe("the lines holding some words", () => {
 	it("finds nothing for words no line holds, or for none at all", () => {
 		expect(linesHolding(PLAN, whole("nowhere"))).toEqual([]);
 		expect(linesHolding(PLAN, whole("  "))).toEqual([]);
+	});
+
+	it("says the item a line is, or sits under as a note, by what names it", () => {
+		const numbered = [
+			"## Work",
+			"",
+			"- [x] **7. Write the tests**",
+			"  The rule is kept here.",
+			"  - [ ] 7a. a nested rule",
+			"    - its rule's note",
+			"  back under the rule of seven",
+			"- [ ] Unnumbered rule",
+			"",
+			"A rule under no item.",
+			"",
+			"## Notes",
+			"",
+			"The rule again.",
+		].join("\n");
+		expect(
+			linesHolding(numbered, whole("rule")).map((one) => [one.line, one.item]),
+		).toEqual([
+			[4, "7"],
+			[5, "7a"],
+			[6, "7a"],
+			[7, "7"],
+			[8, undefined],
+			[10, undefined],
+			[14, undefined],
+		]);
+		expect(
+			linesHolding(PLAN, whole("restore")).map((one) => [one.line, one.item]),
+		).toEqual([
+			[6, "2"],
+			[7, "3"],
+		]);
 	});
 });

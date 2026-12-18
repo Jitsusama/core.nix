@@ -1,25 +1,25 @@
 /**
- * What a carry is given of its session's rest is read as its done
- * file's words are gathered, not as the carry is asked: a word that
- * came while its trees packed is seen, and the session lands awake.
+ * What a carry stages of its session's rest is staged first of all,
+ * as a park is, and read as its done file's words are gathered, not
+ * before: a word that came while its trees packed is seen, and the
+ * session lands awake with no carry of its warming placed.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { warmingCarryIn } from "../../../../lib/internal/cache/warming-carry.ts";
+import { warmAlong } from "../../../../lib/internal/carry/parked-along.ts";
 import {
-	type ParkedCarried,
-	stagingOfPack,
-	warmAlong,
-} from "../../../../lib/internal/carry/parked-along.ts";
-import {
-	type RestLaid,
+	NOTHING_STAGED,
 	restSaid,
+	restStaged,
 	sawAtRest,
-	warmLaid,
 } from "../../../../lib/internal/carry/rest-said.ts";
 import { folder, removeAll } from "./support/machines.ts";
+
+const SESSION = "01a27d63-0000-7000-8000-0000000osprey";
+const REFRESHED = Date.parse("2026-12-18T15:20:00.000Z");
 
 const PARKED = {
 	addresses: ["ATREST"],
@@ -27,17 +27,40 @@ const PARKED = {
 	flags: [],
 };
 
-/** What was laid, counting each time it is asked whether it rests still. */
-function laid(still: () => boolean) {
+/** The warming its pi held, as its shutdown would have written it. */
+const CARRY = {
+	sessionId: SESSION,
+	payload: { model: "a-model", messages: [{ role: "user", content: "go" }] },
+	// As every carry reads: a request nobody waits on.
+	headers: { "x-pi-attended": null },
+	provider: "a",
+	modelId: "a-model",
+	at: REFRESHED - 60_000,
+	refreshedAt: REFRESHED,
+	warms: 2,
+	drawsOn: null,
+};
+
+const made: string[] = [];
+afterEach(() => removeAll(made));
+
+/** A carry's staging folder, empty. */
+const staging = () => folder(made, "rest-staged");
+
+/** A session's rest, counting each time it is asked whether it rests still. */
+function resting(still: () => boolean, warming: typeof CARRY | undefined) {
 	const asked = { times: 0 };
-	const rest: RestLaid = {
-		said: { landsParked: true, parked: PARKED },
-		still: () => {
-			asked.times += 1;
-			return still();
+	return {
+		asked,
+		rest: {
+			parked: PARKED,
+			warming,
+			still: () => {
+				asked.times += 1;
+				return still();
+			},
 		},
 	};
-	return { rest, asked };
 }
 
 describe("what a carry is given of its session's rest", () => {
@@ -49,78 +72,95 @@ describe("what a carry is given of its session's rest", () => {
 		);
 	});
 
-	it("asks whether it rests still only once its words are read, and once for both", () => {
-		const { rest, asked } = laid(() => true);
+	it("is what stages its rest, as a parked session's park is staged", () => {
+		const laid = () => NOTHING_STAGED;
 
-		const carrying: ParkedCarried & { quest: string } = restSaid(rest, {
-			quest: "QEST-20261218-ATREST",
-		});
+		const carrying = restSaid(laid, { quest: "QEST-20261218-ATREST" });
 
-		expect(asked.times, "asked as the carry is given it").toBe(0);
-		const { landsParked, parked } = carrying;
-		expect(landsParked, "the word a landing reads").toBe(true);
-		expect(parked, "what its park keeps").toEqual(PARKED);
-		expect(carrying.landsParked, "read again").toBe(true);
-		expect(asked.times, "asked over both words and a second read").toBe(1);
+		expect(carrying.park, "what its carry stages first of all").toBe(laid);
 		expect(carrying.quest, "the rest of the carry, as it came").toBe(
 			"QEST-20261218-ATREST",
 		);
 	});
 
-	it("says neither word where it rests no longer as they are read", () => {
-		let rests = true;
-		const { rest } = laid(() => rests);
-		const carrying: ParkedCarried = restSaid(rest, {});
-
-		rests = false;
-
-		expect(carrying.landsParked, "the word a landing reads").toBeUndefined();
-		expect(carrying.parked, "what its park keeps").toBeUndefined();
+	it("stages and says nothing for a session that doesn't rest", () => {
+		expect({ ...NOTHING_STAGED.said }, "its done file's words").toEqual({});
+		expect(NOTHING_STAGED.placed, "what is placed with it").toEqual([]);
 	});
 });
 
-describe("a resting session's warming, laid beside its done file", () => {
-	const made: string[] = [];
-	afterEach(() => removeAll(made));
+describe("a session's rest, staged with its carry", () => {
+	it("asks whether it rests still only once its words are read, and once for all of them", () => {
+		const { rest, asked } = resting(() => true, CARRY);
+		const into = staging();
 
-	const SESSION = "01a27d63-0000-7000-8000-0000000osprey";
-	const REFRESHED = Date.parse("2026-12-18T15:20:00.000Z");
-	const CARRY = {
-		sessionId: SESSION,
-		payload: { model: "a-model", messages: [{ role: "user", content: "go" }] },
-		// As every carry reads: a request nobody waits on.
-		headers: { "x-pi-attended": null },
-		provider: "a",
-		modelId: "a-model",
-		at: REFRESHED - 60_000,
-		refreshedAt: REFRESHED,
-		warms: 2,
-		drawsOn: null,
-	};
+		const staged = restStaged(rest, into);
 
-	/** A handover not yet made, two folders under a hypha's scratch. */
-	const handover = () => join(folder(made, "rest-laid"), "handover", "kestrel");
-
-	it("is the carry its pi held, under the name a parked landing reads, with its bytes", async () => {
-		const into = handover();
-
-		const said = await warmLaid(into, CARRY);
-
-		const file = join(into, warmAlong(SESSION));
-		expect(said.warm, "the name its done file says").toBe(warmAlong(SESSION));
-		expect(said.warmBytes, "the bytes its done file says").toBe(
-			statSync(file).size,
-		);
+		expect(asked.times, "asked as it is staged").toBe(0);
+		const said = { ...staged.said };
+		const bytes = statSync(join(into, warmAlong(SESSION))).size;
+		expect(said, "what the done file says, as a carry gathers it").toEqual({
+			landsParked: true,
+			parked: { ...PARKED, warm: warmAlong(SESSION), warmBytes: bytes },
+		});
+		expect(staged.placed, "what is placed with the done file").toEqual([
+			warmAlong(SESSION),
+		]);
+		expect(staged.said.landsParked, "read again").toBe(true);
 		expect(
-			warmingCarryIn(readFileSync(file), SESSION),
+			asked.times,
+			"asked over both words, the file and a second read",
+		).toBe(1);
+	});
+
+	it("says neither word and places no carry where it rests no longer as they are read", () => {
+		let rests = true;
+		const { rest } = resting(() => rests, CARRY);
+		const staged = restStaged(rest, staging());
+
+		rests = false;
+
+		expect(
+			JSON.parse(JSON.stringify({ ...staged.said })),
+			"what its done file is written with",
+		).toEqual({});
+		expect(
+			staged.placed,
+			"a carry of its warming beside a done file that names none",
+		).toEqual([]);
+	});
+
+	it("says it rests and places nothing where its pi held no warming", () => {
+		const { rest } = resting(() => true, undefined);
+		const into = staging();
+
+		const staged = restStaged(rest, into);
+
+		expect({ ...staged.said }, "what the done file says").toEqual({
+			landsParked: true,
+			parked: PARKED,
+		});
+		expect(staged.placed, "what is placed with it").toEqual([]);
+		expect(readdirSync(into), "what staging holds").toEqual([]);
+	});
+});
+
+describe("a resting session's warming, staged to go beside its done file", () => {
+	it("is the carry its pi held, under the name a parked landing reads", () => {
+		const into = staging();
+
+		restStaged(resting(() => true, CARRY).rest, into);
+
+		expect(
+			warmingCarryIn(readFileSync(join(into, warmAlong(SESSION))), SESSION),
 			"the carry as a landing reads it",
 		).toEqual(CARRY);
 	});
 
-	it("is its owner's alone and dated when its cache entry was last refreshed", async () => {
-		const into = handover();
+	it("is its owner's alone and dated when its cache entry was last refreshed", () => {
+		const into = staging();
 
-		await warmLaid(into, CARRY);
+		restStaged(resting(() => true, CARRY).rest, into);
 
 		const laid = statSync(join(into, warmAlong(SESSION)));
 		expect(laid.mode & 0o777, "who may read the conversation").toBe(0o600);
@@ -129,27 +169,24 @@ describe("a resting session's warming, laid beside its done file", () => {
 		);
 	});
 
-	it("is dated so whether or not it names a budget, which the cache's writer dates only one that does", async () => {
-		const into = handover();
-		const { drawsOn: _unnamed, ...unnamed } = CARRY;
+	it("leaves nothing else where it was staged", () => {
+		const into = staging();
 
-		await warmLaid(into, unnamed);
+		restStaged(resting(() => true, CARRY).rest, into);
 
-		expect(
-			statSync(join(into, warmAlong(SESSION))).mtimeMs,
-			"the time a neighbour reads as its refresh",
-		).toBe(REFRESHED);
-	});
-
-	it("leaves nothing else in the handover, and nothing where it was staged", async () => {
-		const into = handover();
-
-		await warmLaid(into, CARRY);
-
-		expect(readdirSync(into), "what lies in the handover").toEqual([
+		expect(readdirSync(into), "what staging holds").toEqual([
 			warmAlong(SESSION),
 		]);
-		expect(readdirSync(stagingOfPack(into)), "what staging holds").toEqual([]);
+	});
+
+	it("is refused where it is more than the share takes, and leaves nothing staged", () => {
+		const into = staging();
+
+		expect(
+			() => restStaged(resting(() => true, CARRY).rest, into, 8),
+			"a carry the share would drop on its way",
+		).toThrow(/more than the share takes \(8\)/);
+		expect(readdirSync(into), "what staging holds").toEqual([]);
 	});
 });
 

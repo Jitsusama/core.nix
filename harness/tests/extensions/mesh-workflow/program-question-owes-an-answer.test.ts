@@ -1,8 +1,9 @@
 /**
  * A question a machine's node said for a program that is no session
  * is owed an answer and starts its session's turn, as a peer's does,
- * on the machine whose node said it and on any other; and the answer,
- * which names the question and nobody, is sent.
+ * on the machine whose node said it and on any other; and its answer
+ * goes to the cell that keeps the program, named in `to`, never to
+ * nobody and never to its sender's own address.
  *
  * A program has no name a machine takes a line under, so its node
  * says the line under its own, `mycelium@MACHINE`, and writes the
@@ -11,6 +12,10 @@
  * by the name alone, the line was the node's own word where the node
  * vouched for it, owed nothing, and anywhere an answer that named
  * nobody was refused for the name, so a program's question got none.
+ * Then, told to leave `to` out, a session's answer went to its own
+ * address, which no session reads, and on 18 December the person's
+ * machine's node kept seven such answers an hour each and told their
+ * senders each reached nobody.
  *
  * The label beside a node's name is all that tells such a line: one
  * that says it is a program's in its words, or carries a label under
@@ -51,7 +56,15 @@ const NO_ANSWER =
 
 /** What a delivery says under the question `asked`, which kestrel's node said for cadence. */
 const programAsks = (asked: Message) =>
-	`A program's question: kestrel's node said [${shortId(asked)}] for its program cadence, which is no session, so no address reaches it and it reads an answer only by that id. Answer it now, before anything else, with mesh_send, briefly, re set to that id, leaving to out; then carry on with what you were doing, or stop there if you were doing nothing.`;
+	`A program's question: kestrel's node said [${shortId(asked)}] for its program cadence, which is no session, so no address reaches it, and its node carries to it any answer that names that id, whoever that answer is sent to. Act on it now, before anything else. Where it asks something of you, answer it with mesh_send, briefly, re set to that id and to naming the cell that keeps the program, as its line says; where its line names none, or names you, send no answer. Then carry on with what you were doing, or stop there if you were doing nothing.`;
+
+/** What a send says when it refuses an answer to `asked` that names nobody. */
+const namesNobody = (asked: Message) =>
+	`Not sent: kestrel's node said [${shortId(asked)}] for its program cadence, which no address reaches, so an answer that names nobody reaches no cell. Name in to the cell that keeps the program, as its line says, and its node carries the answer to the program by that id too; where its line names none, or names you, send nothing.`;
+
+/** What a send says when it refuses an answer to `asked` that names only its sender. */
+const toItsOwn = (asked: Message) =>
+	`Not sent: it answers [${shortId(asked)}] and goes to your own address alone, which no other cell reads, so it would reach nobody. Name in to the peer it is for, or send nothing.`;
 
 /**
  * A line laid in the mesh's folder whole, as a node's link lays one,
@@ -251,7 +264,7 @@ describe("an answer to a program's question that names the question and nobody",
 		["the machine whose node said it", "kestrel"],
 		["any other machine", "osprey"],
 	])(
-		"is sent, to its sender's own address alone, on %s",
+		"is refused, with the cell that keeps the program as the way, on %s",
 		async (_, machine) => {
 			withAGroupToPick();
 			const holds = new Map<string, Served>();
@@ -262,18 +275,12 @@ describe("an answer to a program's question that names the question and nobody",
 
 			const said = await answered(session, asked);
 
-			expect(said.sent, said.text).toBe(true);
-			expect(said.re, "the id the program's watch reads it by").toBe(asked.id);
-			expect(said.to, "no group the mesh picks, and no peer").toEqual([
-				"@7M6JKG",
-			]);
-			expect(said.text).toContain(
-				"It answers a line kestrel's node said for its program cadence, which no address reaches, so it went to your own address alone: it is carried to kestrel by the id it answers, where the program can read it.",
-			);
+			expect(said.text).toBe(namesNobody(asked));
+			expect(said.sent, "not to its own address, nor a group").toBe(false);
 		},
 	);
 
-	it("goes where its sender names too, and is still read by the id it answers", async () => {
+	it("goes to the cell that keeps the program, and is still read by the id it answers", async () => {
 		withAGroupToPick();
 		const session = await on("osprey", noNode());
 		const asked = laid({}, "cadence");
@@ -286,7 +293,7 @@ describe("an answer to a program's question that names the question and nobody",
 		expect(said.to).toEqual(["@5GV2AH"]);
 	});
 
-	it("leaves out the node's name, which no cell goes by, and is sent all the same", async () => {
+	it("is refused where it names only the node's name, which no cell goes by", async () => {
 		withAGroupToPick();
 		const session = await on("osprey", noNode());
 		const asked = laid({}, "cadence");
@@ -294,8 +301,47 @@ describe("an answer to a program's question that names the question and nobody",
 
 		const said = await answered(session, asked, "mycelium@kestrel");
 
+		expect(said.text).toBe(namesNobody(asked));
+		expect(said.sent, "sent to nobody").toBe(false);
+	});
+});
+
+describe("an answer that goes to its sender's own address alone", () => {
+	it("is refused for a program's question", async () => {
+		withAGroupToPick();
+		const session = await on("osprey", noNode());
+		const asked = laid({}, "cadence");
+		await woken(session);
+
+		const said = await answered(session, asked, "7M6JKG");
+
+		expect(said.text).toBe(toItsOwn(asked));
+		expect(said.sent, "sent to nobody").toBe(false);
+	});
+
+	it("is refused for a peer's question", async () => {
+		withAGroupToPick();
+		peer("session-w", ["WCJQSG"], []);
+		const session = await on("osprey", noNode());
+		const asked = laid({ from: "WCJQSG" });
+		await woken(session);
+
+		const said = await answered(session, asked, "7M6JKG");
+
+		expect(said.text).toBe(toItsOwn(asked));
+		expect(said.sent, "sent to nobody").toBe(false);
+	});
+
+	it("goes on where it names a peer beside its sender", async () => {
+		withAGroupToPick();
+		const session = await on("osprey", noNode());
+		const asked = laid({}, "cadence");
+		await woken(session);
+
+		const said = await answered(session, asked, "7M6JKG,5GV2AH");
+
 		expect(said.sent, said.text).toBe(true);
-		expect(said.to).toEqual(["@7M6JKG"]);
+		expect(said.to).toEqual(["@7M6JKG", "@5GV2AH"]);
 	});
 });
 

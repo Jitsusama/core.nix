@@ -159,6 +159,23 @@ pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D
     word_or_past(said).map(|(word, _)| word)
 }
 
+/// The string `said` hands, or else what it is, in the words a
+/// refusal names a value of another shape by. A key that takes one
+/// word or line refuses every other value by what it is, `null`
+/// among them, and each such key names the shapes alike.
+pub(crate) fn string_or_shape<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Result<String, &'static str>, D::Error> {
+    Ok(match word(said)? {
+        Value::String(said) => Ok(said),
+        Value::Null => Err("null"),
+        Value::Bool(_) => Err("a boolean"),
+        Value::Number(_) => Err("a number"),
+        Value::Array(_) => Err("a list"),
+        Value::Object(_) => Err("an object"),
+    })
+}
+
 /// [`word`], and whether the word was written and couldn't be read
 /// at all, which reads as null as a word that says nothing does.
 pub(crate) fn word_or_past<'de, D: serde::Deserializer<'de>>(

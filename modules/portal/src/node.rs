@@ -49,6 +49,7 @@ const ANSWER: usize = 64 * 1024 * 1024;
 pub mod keyed;
 pub mod line;
 pub mod machine;
+pub mod moved;
 pub(crate) mod waited;
 
 /// Where a realm's node listens, and how the realm was named.

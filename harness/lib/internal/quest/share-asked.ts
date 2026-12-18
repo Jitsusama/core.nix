@@ -23,6 +23,7 @@ import {
 	EXIT_TIMED_OUT,
 	spawnExec,
 } from "../../core/exec/index.ts";
+import { nodesMycelium } from "../../mesh/nodes-program.ts";
 import { shownLines } from "../../mesh/shown-line.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isHyphaId } from "./creation/id.ts";
@@ -145,7 +146,8 @@ function answer(
 
 /**
  * Ask this machine's node, through `asking`, to share `quest`, and
- * answer what came of it. Never throws. Nothing is asked for a word
+ * answer what came of it, by the program `runs` names: the node's own
+ * (`nodesMycelium`). Never throws. Nothing is asked for a word
  * that is no quest's id: it goes to the command as an argument, and
  * a refusal that says its asker's word back could read as a node
  * from before a session could ask.
@@ -153,13 +155,14 @@ function answer(
 export async function askShare(
 	asking: Exec,
 	quest: string,
+	runs: () => string = nodesMycelium,
 ): Promise<ShareAsked> {
 	let code: number;
 	let stdout: string;
 	let stderr: string;
 	if (!isHyphaId(quest)) return { kind: "refused", why: NO_ID };
 	try {
-		({ code, stdout, stderr } = await asking("mycelium", ["share", quest]));
+		({ code, stdout, stderr } = await asking(runs(), ["share", quest]));
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		return { kind: "refused", why };

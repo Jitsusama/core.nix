@@ -219,7 +219,7 @@ interface ResolveContext {
  * in a run whose config names both packages; the copy is a second
  * harness, and one node can't load, since node strips no types under
  * node_modules. On 4 December an install of the work pi package alone left
- * the copy, and each run after passed World's provider over and failed.
+ * the copy, and each run after passed one provider over and failed.
  * Every other import is left to node. Shown for an `import` on the
  * sweep's own thread, which is how a provider module is loaded; what a
  * module brings in by `require`, in a worker or in a node of its own
@@ -322,7 +322,7 @@ const OUTSIDE_LOCK_WAIT_MS = 30 * 60 * 1000;
 
 /**
  * How long a provider may take to judge one tree before the run goes on
- * without it: past World's ten minutes for one dev command, and
+ * without it: past a heavy checkout's ten minutes for one command, and
  * short of the unit's two hours, which one call that never settled
  * would otherwise spend with the lock held fresh, turning every host's
  * sweep away.

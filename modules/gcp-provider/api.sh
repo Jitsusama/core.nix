@@ -110,6 +110,12 @@ api_curl=
 # read none.
 api_vm=
 api_disk=
+# The boot's word the API said of that VM where api_reads was asked it
+# too, as a start asks it (provider.sh's boot_answers): the id of the
+# last boot that said it answers, or nothing where it said none; and
+# the VM's name where the API answered that read, or nothing.
+api_booted=
+api_booted_of=
 # What the API listed of the VMs here when api_reads last asked it to,
 # a line each of name, status and id with a tab between, as gcloud
 # says its list, and the second it was asked in; no second where no
@@ -318,18 +324,27 @@ api_takes_lists() {
 # curl. Keeps what the cloud said of both, for same_vm and the verb to
 # judge; fails, saying why in api_left, where no token is said or the
 # cloud's API answers anything but 200 and a JSON object to both, a VM
-# gone among them, which gcloud then says in its own words. Each zone
+# gone among them, which gcloud then says in its own words. Where $4
+# is --boot, the boot's word of the VM is read in the same curl too,
+# kept in api_booted, and nothing where the API says none. Each zone
 # named after those is listed in the same curl, the VMs in it whose
 # names open as a machine's here: kept, with the second it was asked
 # in, where the API answers 200 and a whole list of every zone, and
 # else why not is said in api_unlisted, the reads standing either way.
 api_reads() {
-  local name=$1 dir=$2 zone=$3 boot=$1 at asked within said=() urls=()
-  local zones=("${@:4}")
+  local name=$1 dir=$2 zone=$3 boot=$1 at asked within said=() urls=() lists=4 booted=
+  shift 3
+  [[ "${1:-}" != --boot ]] || {
+    booted=yes
+    shift
+  }
+  local zones=("$@")
   api_left=
   api_of=
   api_vm=
   api_disk=
+  api_booted=
+  api_booted_of=
   api_listed=
   api_listed_at=
   api_unlisted=
@@ -349,6 +364,10 @@ api_reads() {
     "${at}/instances/${name}?prettyPrint=false&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint"
     "${at}/disks/${boot}?prettyPrint=false&fields=id,lastAttachTimestamp,lastDetachTimestamp"
   )
+  if [[ -n "${booted}" ]]; then
+    urls+=("$(api_boot_url "${zone}" "${name}")")
+    lists=6
+  fi
   api_list_urls "${zones[@]}" || zones=()
   printf -v asked '%(%s)T' -1
   # A list that never came holds the reads, answered long since, for
@@ -371,7 +390,44 @@ api_reads() {
   api_of=${name}
   api_vm=${said[0]}
   api_disk=${said[2]}
-  ((${#zones[@]} == 0)) || api_takes_lists 4 "${asked}" "${zones[@]}" || true
+  if [[ -n "${booted}" ]] && api_booted=$(api_boot_in 4); then
+    api_booted_of=${name}
+  fi
+  ((${#zones[@]} == 0)) || api_takes_lists "${lists}" "${asked}" "${zones[@]}" || true
+}
+
+# The URL that reads the boot's word of the VM named $2 in zone $1.
+api_boot_url() {
+  printf '%s/projects/%s/zones/%s/instances/%s/getGuestAttributes?prettyPrint=false&variableKey=room%%2Fboot' \
+    "${api}" "${project}" "$1" "$2"
+}
+
+# The boot's word in the answer api_said holds at its entry $1, or
+# nothing where the VM said none, which the API answers as not found.
+# Fails where the API answered neither.
+api_boot_in() {
+  case ${api_said[$1 + 1]:-} in
+  200) jq -r 'if type == "object" then .variableValue // "" else "" end' <<<"${api_said[$1]}" 2>/dev/null || true ;;
+  404) ;;
+  *) return 1 ;;
+  esac
+}
+
+# Says the boot's word api_reads read of the VM named $1 beside its
+# reads, which may be nothing; fails where it read none of that VM.
+api_boot_kept() {
+  [[ -n "${api_booted_of}" && "${api_booted_of}" = "$1" ]] || return 1
+  printf '%s' "${api_booted}"
+}
+
+# Reads by the API the boot's word of the VM named $1 in zone $2, in a
+# curl of its own, and says it, or nothing where the VM said none.
+# Fails where the API answered neither.
+api_boot_said() {
+  local url
+  url=$(api_boot_url "$2" "$1")
+  api_asks 10 -- "${url}"
+  api_boot_in 0
 }
 
 # Whether the answer api_said holds at its entry $1 is 200 and a JSON

@@ -24,7 +24,7 @@ use crate::wire::{Reply, Response, Settle, SettleAsked, Settled};
 
 /// The longest machine an ask to settle names, in bytes: as long as
 /// a host's name may be.
-const MACHINE_MOST: usize = 253;
+pub(super) const MACHINE_MOST: usize = 253;
 
 /// The most characters of what the machine asked, or the link to
 /// it, said in refusing that a session is handed.
@@ -33,7 +33,7 @@ const MOST_SAID: usize = 480;
 /// `why` as a session is handed it: no control character as itself,
 /// and cut to [`MOST_SAID`] characters, with a mark where it was
 /// cut.
-fn handed(why: &str) -> String {
+pub(super) fn handed(why: &str) -> String {
     let why = shown(why);
     match why.char_indices().nth(MOST_SAID) {
         Some((at, _)) => format!("{}…", &why[..at]),

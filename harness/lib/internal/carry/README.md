@@ -27,10 +27,11 @@ what the done file says of it, `pack-parked-asked.ts` for the two
 words that ask the pack, `--parked` and `--hypha`,
 `rest-said.ts` for a live session at rest that its node moves, which
 says the same two words as it packs itself, so it lands parked too:
-what at rest is, the words read as its done file's are gathered so a
-word that came or a run that started while it packed is seen, and its
-warming's carry laid beside the done file, dated when its entry was
-last refreshed whatever budget it names,
+what at rest is, its rest staged first of what the carry stages as a
+park is, the words and the file to place read as its done file's are
+gathered so a word that came or a run that started while it packed
+is seen, and its warming's carry staged to go beside the done file,
+dated when its entry was last refreshed whatever budget it names,
 `park-retired.ts` for the park it left here retired once it stands
 where it went, by `settle --retire`, the last program of its hold,
 `parked-here.ts` for an arrival asked `--parked`, which once whole
@@ -109,7 +110,7 @@ last),
 `scratch-bulk.ts` for the folder `bulk` right in a scratch, kept
 for a carry's parts and named as staying where it holds anything
 else, a folder named as one passes are laid in among them unless
-this machine's state keeps which pass stands in it,
+the scratch keeps which pass stands in it,
 `scratch-ahead.ts` for a scratch sent ahead of any carry to the
 machine its session would land on, in passes that each hold what
 changed since the last one that landed, named by a file of their
@@ -140,7 +141,13 @@ machine left down reads that every file its carry named stands
 where it landed, by name and size,
 `scratch-ahead-held.ts` for the hold that lets one
 process at a time pack or lay a session's passes, kept fresh while
-its process lives, and
+its process lives,
+`scratch-ahead-record.ts` for where that hold and what this
+machine knows of a session's passes are kept (what they sent,
+which stands, what a carry placed): in the scratch beside its
+arrivals' records, as `<session>@<machine>.ahead-<kind>.json`,
+where the run in the agent fence a node packs and lays a pass by
+can write, and
 `scratch-ahead-asked.ts` for `pi-carry ahead`, as a node asks a
 pass packed, kept as landed, or laid, and what a landing named
 ahead and not taken holds taken away (`--dropped`), each refused
@@ -278,6 +285,9 @@ by `pi-carry lays` as the session's pi starts it and as a run of it
 begins, and
 `parent-owed.ts` for the word home naming one not yet laid among
 what stayed and is needed, so the machine left is kept until it is,
+`archive-stands.ts` for whether a file under the archive's name is
+the archive, by the size its done file gives it, and for the
+archive that holds nothing, which no arrival waits for,
 `scratch-taken.ts` for the archive taken away once each file it holds
 stands in the scratch, its record written first,
 `scratch-held.ts` for that archive held against the scratch, file by

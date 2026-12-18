@@ -199,10 +199,10 @@ fn a_start_is_whole_at_its_first_run_or_ten_minutes_after_it_was_ready() {
     );
 }
 
-// A start whose machine isn't ready twenty minutes after its asking
-// is kept failed at the step it never reached: heard where the node
-// held no record of it said now, ready where its room lacked a
-// thing still or said nothing of what it lacks.
+// A start whose machine isn't ready twenty minutes after its asking,
+// and took no run, is kept failed at the step it never reached: heard
+// where the node held no record of it said now, ready where its room
+// lacked a thing still or said nothing of what it lacks.
 #[test]
 fn a_start_never_ready_is_kept_failed_at_the_step_it_never_reached() {
     let began = Instant::now();
@@ -225,7 +225,7 @@ fn a_start_never_ready_is_kept_failed_at_the_step_it_never_reached() {
     for lacks in [Some(&["tool-gateway"][..]), None] {
         let mut lacking = Timed::asked(None, began);
         lacking.provider(began + secs(20));
-        let one = says(AFTER, lacks, (0, 3));
+        let one = says(AFTER, lacks, (0, 0));
         assert_eq!(
             lacking.hears(Some(&one), (began + secs(45), said)),
             Stands::Watched
@@ -239,7 +239,46 @@ fn a_start_never_ready_is_kept_failed_at_the_step_it_never_reached() {
         assert_eq!(
             line.steps,
             vec![took("provider", 20_000), took("heard", 25_000)],
-            "a run it took while it lacked a thing is no step of its line"
+            "the step it never reached is no step of its line"
+        );
+    }
+}
+
+// A run is kept off a machine by nothing a session there would lack,
+// so a run a machine takes while it lacks a thing, or says nothing of
+// what it lacks, is its first work: its start's line is whole at that
+// run, with no step for the readiness it never came to. A session it
+// holds while it lacks a thing ends no line.
+#[test]
+fn a_run_a_machine_takes_while_it_lacks_a_thing_ends_its_starts_line() {
+    let began = Instant::now();
+    let said = Timestamp::now();
+    for lacks in [Some(&["tool-gateway"][..]), None] {
+        let mut timed = Timed::asked(None, began);
+        timed.provider(began + secs(20));
+        let held = says(AFTER, lacks, (1, 0));
+        assert_eq!(
+            timed.hears(Some(&held), (began + secs(45), said)),
+            Stands::Watched,
+            "a session it holds, saying it lacks {lacks:?}, is no first work"
+        );
+        let running = says(AFTER, lacks, (1, 1));
+        assert_eq!(
+            timed.hears(Some(&running), (began + secs(52), said)),
+            Stands::Whole,
+            "its line is whole at its first run, saying it lacks {lacks:?}"
+        );
+        let line = timed.record(("osprey", "skiff"), None, said);
+        assert_eq!(line.failed, None, "it failed at no step");
+        assert_eq!(line.ms, 52_000, "whole to its first run");
+        assert_eq!(
+            line.steps,
+            vec![
+                took("provider", 20_000),
+                took("heard", 25_000),
+                took("run", 7_000),
+            ],
+            "no step for the readiness it never came to"
         );
     }
 }

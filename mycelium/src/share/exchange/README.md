@@ -54,7 +54,8 @@ in its own `tests`, under `tests/`, and:
   the session leaves lays beside it: what binds it to one worker,
   the one file said and sent by it, the word of its own that
   worker takes it by, what it keeps of it until that word stands,
-  and what takes the mark away.
+  and what takes the mark away. `bound_ahead/` holds how the machine
+  the session leaves reads that the file landed on that worker.
 - `carried_beside.rs`: a session on a quest given to a worker on the
   word of the worker beside it that carried one there, both made by
   this machine: given only of a quest the worker that tells was

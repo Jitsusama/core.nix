@@ -12,9 +12,10 @@
 import { JUDGE_MS } from "../../../lib/classifier/jev.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { singleFlight } from "../../../lib/internal/process/single-flight.ts";
-import { lastRun, restingLine } from "../../../lib/internal/session/ending.ts";
+import { lastRun } from "../../../lib/internal/session/ending.ts";
 import { firstPromptPending } from "../../../lib/internal/session/first-prompt.ts";
 import { askWake, isParked } from "../../../lib/internal/session/park.ts";
+import { restsOn } from "../../../lib/internal/session/rests-on.ts";
 import { settledWithin } from "../../../lib/internal/settled.ts";
 import {
 	attend,
@@ -394,17 +395,16 @@ export function createHearing(m: MeshState, f: Handing) {
 		// Never while starting: the first prompt is about to run, and pi
 		// refuses a second turn asked for beside it.
 		const idle = !starting && (m.ctx.isIdle?.() ?? false);
-		// An idle peer whose run ended blocked on or waiting for a peer
-		// waits on that peer's next word, sent to it however it is sent,
-		// once a run. Only a peer
-		// present here counts, by the addresses its presence gives, so a stray
-		// word a line holds, such as "main", names nobody. That guards against
-		// a name, not a forger: a `from` is only what the sender wrote, as
-		// everywhere on the mesh. One from another realm is another principal
-		// (unanswered.ts), never the peer named here.
+		// An idle peer whose run ended blocked on or waiting for a peer, or
+		// whose block stands through that run (rests-on.ts), waits on that
+		// peer's next word, however it is sent, once a run. Only a peer present
+		// here counts, by the addresses its presence gives, so a stray word a
+		// line holds, such as "main", names nobody. That guards against a name,
+		// not a forger: a `from` is only what the sender wrote, as everywhere on
+		// the mesh. One of another realm is another principal (unanswered.ts).
 		const ended = idle ? lastRun(m.ctx.sessionManager) : undefined;
-		const blocked =
-			ended && ended.id !== wokeFor ? restingLine(ended.text) : undefined;
+		const rests = ended && ended.id !== wokeFor ? ended.text : undefined;
+		const blocked = rests && restsOn(rests, m.peer.session);
 		const awaiting = messages.map((message) => {
 			if (blocked === undefined || message.fromRealm !== undefined) {
 				return false;

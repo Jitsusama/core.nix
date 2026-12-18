@@ -2,12 +2,12 @@
  * pi-carry's `--parked` and `--hypha`, through the script and real
  * git: a parked session packed where it lies by `pi-carry HYPHA --to
  * MACHINE --session ID --parked`, with no pi started, and each way
- * the two words are asked wrongly. A node reads the exit alone: 0 is
- * packed, 64 is a pi-carry that doesn't take the word or was asked
- * wrongly, 1 is refused with nothing written; on each but the first
- * it wakes the session to carry itself. And the park it leaves,
- * retired by `pi-carry settle HYPHA --retire ID` once the session
- * stands where it went.
+ * the two words are asked wrongly. A node reads the session's done
+ * file and the exit: 0 is packed, 64 is a pi-carry that doesn't take
+ * the word or was asked wrongly, 1 is refused with nothing written;
+ * on each but the first it wakes the session to carry itself. And
+ * the park it leaves, retired by `pi-carry settle HYPHA --retire ID`
+ * once the session stands where it went.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -218,14 +218,21 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 			`Only the pack of a parked session takes --hypha: ${PACKS} --hypha.`,
 		],
 		[
+			// Until an arrival lands a session parked, so that no machine
+			// answers 0 to a parked arrival it would start awake.
+			"--parked on an arrival",
+			["arrive", QUEST, "--from", ELSEWHERE, "--session", SESSION, "--parked"],
+			`Only a carry takes --parked: ${PACKS}.`,
+		],
+		[
 			"--parked on a settle",
 			["settle", QUEST, "--session", SESSION, "--parked"],
-			`Only a carry and an arrival take --parked: ${PACKS}, or pi-carry arrive <hypha> --from <machine> --session <id> --parked.`,
+			`Only a carry takes --parked: ${PACKS}.`,
 		],
 		[
 			"--parked on takes",
 			["takes", "--parked"],
-			`Only a carry and an arrival take --parked: ${PACKS}, or pi-carry arrive <hypha> --from <machine> --session <id> --parked.`,
+			`Only a carry takes --parked: ${PACKS}.`,
 		],
 		[
 			"--retire with --session beside it",
@@ -237,14 +244,20 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 			["arrive", QUEST, "--from", ELSEWHERE, "--retire", SESSION],
 			"Only a settle takes --retire: pi-carry settle <hypha> --retire <id>.",
 		],
-	])("ends 64 on %s, saying how to ask", async (_what, words, why) => {
-		const one = machineIn(made, "wrong", folder(made, "cache"));
+	])(
+		"ends 64 on %s, saying how to ask",
+		{
+			timeout: 60_000,
+		},
+		async (_what, words, why) => {
+			const one = machineIn(made, "wrong", folder(made, "cache"));
 
-		const ran = await piCarry(one.env, ...words);
+			const ran = await piCarry(one.env, ...words);
 
-		expect(ran.code, JSON.stringify(ran.lines)).toBe(64);
-		expect(ran.lines, "one line, saying how").toEqual([
-			{ kind: "failed", why },
-		]);
-	});
+			expect(ran.code, JSON.stringify(ran.lines)).toBe(64);
+			expect(ran.lines, "one line, saying how").toEqual([
+				{ kind: "failed", why },
+			]);
+		},
+	);
 });

@@ -58,7 +58,12 @@
  * (scratch-ahead-placed.ts): a pi-carry older than the key would
  * lay what changed since the last pass as if it were the scratch
  * whole, so a carry brings only that for a machine that says so
- * ({@link scratchAheadSaid}). And `landsParked`, that an arrival
+ * ({@link scratchAheadSaid}). And `packsParked`, which is of the
+ * machine a session leaves and no arrival's: that this pi-carry
+ * packs a parked session where it lies (pack-parked.ts) and retires
+ * the park it leaves (park-retired.ts). Nothing here reads it; a
+ * node does, to ask those words of no pi-carry that would refuse
+ * them as asked wrongly. And `landsParked`, that an arrival
  * here asked `--parked` lands a session that left at rest parked,
  * with no pi started (parked-lands.ts): a pi-carry older than the key
  * refuses that flag, so a node offers a parked landing only to a
@@ -119,6 +124,7 @@ export function takesSaid(
 		scratchHiddenNames: true,
 		scratchGzipped: true,
 		scratchAhead: true,
+		packsParked: true,
 		landsParked: true,
 	});
 }

@@ -14,6 +14,9 @@ use mycelium::wire::{Answer, KindOfWork, NO_SUCH_ASK, PersonsModel, Sprout};
 
 use super::{Output, model, need};
 
+#[path = "sprout_stays.rs"]
+mod sprout_stays;
+
 /// Whether a sprout says the person typed its words where it is
 /// asked.
 #[derive(clap::Args)]
@@ -167,6 +170,8 @@ pub(super) struct Sprouting {
     /// and nothing asked.
     #[arg(long, value_name = "WORD", hide_short_help = true)]
     pub(super) kind: Option<KindOfWork>,
+    #[command(flatten)]
+    pub(super) stays: sprout_stays::Stays,
     /// The hypha its session works, where one is made.
     ///
     /// The hypha its session works, by that hypha's id, where one is
@@ -278,6 +283,7 @@ impl Sprouting {
             quest_as: self.quest_as.clone(),
             persons_model: self.persons_model.clone().unwrap_or_default(),
             kind: self.kind.clone(),
+            stays: self.stays.why.clone(),
         }
     }
 }
@@ -319,13 +325,14 @@ fn refused_before_fence(answer: &Answer) -> bool {
 /// What refuses a sprout a worker socket was asked as `ask`, where
 /// `answer` says its node is from before a word it said, each as
 /// an ask it can't read, naming that key: that its quest be given
-/// ([`super::sprout_gives`]), that nobody attends it, or what it
-/// tolerates.
+/// ([`super::sprout_gives`]), why its session stays
+/// ([`sprout_stays`]), that nobody attends it, or what it tolerates.
 pub(super) fn below_before(
     ask: &serde_json::Value,
     answer: &serde_json::Value,
 ) -> Option<io::Error> {
-    if let Some(before) = super::sprout_gives::below_before(ask, answer) {
+    let before = super::sprout_gives::below_before(ask, answer);
+    if let Some(before) = before.or_else(|| sprout_stays::below_before(ask, answer)) {
         return Some(before);
     }
     if below_before_unattended(ask, answer) {
@@ -508,7 +515,9 @@ fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) ->
 /// What refuses a sprout asked at the node's own socket, where
 /// `answer` says its node is from before a word it said and so
 /// refused the whole ask: the quest it names, where the same ask
-/// without it would start a lane making a quest of its own; that
+/// without it would start a lane making a quest of its own; why its
+/// session stays, where the same ask without the word starts one
+/// that leaves as any other does; that
 /// nobody attends it, where the same ask without the word starts a
 /// lane somebody attends; that its session has no screen of pi's,
 /// where the same ask without the word starts one pi draws; the
@@ -518,7 +527,8 @@ fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json::Value) ->
 /// nothing. Each is asked only of a sprout that said the word, but
 /// the quest, whose refusal only such a sprout meets.
 pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Error> {
-    if let Some(before) = asked.given.before(answer) {
+    let before = asked.given.before(answer);
+    if let Some(before) = before.or_else(|| asked.stays.before(answer)) {
         return Some(before);
     }
     if super::refused_before_quest(answer) {
@@ -577,8 +587,8 @@ pub(super) fn waits_on(once: Option<&str>) -> String {
 /// begins, as the worker socket takes each: the name it goes under,
 /// `once`, its model, what its machine must be and what it tolerates
 /// of it, the cell it comes from, the quest its session works and
-/// the id it makes one under, the fence it asks for and the kind
-/// of work it hands over,
+/// the id it makes one under, the fence it asks for, the kind
+/// of work it hands over and why its session stays,
 /// each only where it is named, so a node from before it took
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
@@ -629,6 +639,7 @@ pub(super) fn named_too(
     if let Some(kind) = &asked.kind {
         more.insert(KindOfWork::KEY.to_owned(), kind.as_str().into());
     }
+    asked.stays.named(&mut more);
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {
             more.insert("typed".to_owned(), typed);

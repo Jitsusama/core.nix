@@ -17,9 +17,10 @@
  * answers to, the instant it packed, and the model flags it was
  * started with, which only a pi can say; and no wake, idle limit or
  * timed wake, since a pi's start drops its will. Its warming's carry
- * lies beside the done file as a parked session's does, written by
- * the cache's own writer so the file's time says when its entry was
- * last refreshed, which is what a neighbour reads to know it is due.
+ * is placed beside the done file as a parked session's is, written
+ * by the cache's own writer so the file's time says when its entry
+ * was last refreshed, which is what a neighbour reads to know it is
+ * due.
  *
  * At rest is all of ({@link sawAtRest}): its node chose the carry,
  * never the session and never its person; the machine it goes to
@@ -41,11 +42,12 @@
  * All of it is read twice: before anything is laid, and again as
  * the done file's words are gathered, which is after its trees, log
  * and scratch are staged and before anything is placed
- * ({@link restSaid}); a run that starts while a tree packs is ended
- * for the carry, which breaks its rest. The second read is why the two words are read
- * through the carry it is given rather than handed it as values:
- * carry-away.ts gathers a done file's words in one place, and a word
- * that came while a tree packed must not be slept through.
+ * ({@link restStaged}); a run that starts while a tree packs is
+ * ended for the carry, which breaks its rest. A carry stages a park
+ * first of all it stages and reads what the staging says last
+ * (carry-away.ts), so what is staged here answers both words, and
+ * the file to place, through that second read and not as values: a
+ * word that came while a tree packed must not be slept through.
  *
  * Known wrongs:
  *
@@ -63,24 +65,24 @@
  *   rests past the hour wakes to a cold cache.
  */
 
-import { statSync, utimesSync } from "node:fs";
-import { mkdir, mkdtemp, rename } from "node:fs/promises";
+import { mkdtempSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { nodeMachine, type OrderedCarry } from "../../mesh/steer-who.ts";
 import {
 	type WarmingCarry,
 	warmingCarryFile,
-	writeWarmingCarryOff,
+	writeWarmingCarry,
 } from "../cache/warming-carry.ts";
-import { removeTreeOff } from "../files/remove-tree.ts";
+import { tidyTree } from "../files/remove-tree.ts";
 import { landsParkedSaid } from "./arrival-takes.ts";
+import { SHARE_TAKES } from "./log-copy.ts";
 import {
 	type ParkedCarried,
+	type ParkedHandover,
 	type ParkedSaid,
-	stagingOfPack,
+	type ParkStaged,
 	warmAlong,
 } from "./parked-along.ts";
-import { handoverMade } from "./stage.ts";
 
 /** What an order's taking came to, as far as its session's rest goes. */
 interface TakenSoFar {
@@ -110,84 +112,123 @@ export function sawAtRest(
 	return byItsNode && landsParkedSaid(ordered.takes) && unbroken && !out;
 }
 
-/** What a session leaving at rest laid for its done file to say. */
-export interface RestLaid {
-	/** The two words, said only where it rests still. */
-	readonly said: Required<ParkedCarried>;
+/** A session's rest as it leaves, for its carry to stage and say. */
+export interface Resting {
+	/** What its park keeps, but for its warming. */
+	readonly parked: Omit<ParkedSaid, "warm" | "warmBytes">;
+	/** Its warming as taken from its pi, where it held one. */
+	readonly warming?: WarmingCarry | undefined;
 	/** Whether it rests still, asked once, as its done file's words are gathered. */
 	readonly still: () => boolean;
 }
+
+/** Stages a session's rest in its carry's staging folder, as a park is staged. */
+export type RestLaid = NonNullable<ParkedCarried["park"]>;
 
 /** What a carry is given of its session's rest. */
 export interface RestFrom {
 	/**
 	 * Lays what a park keeps for a session leaving `quest`'s handover at
-	 * rest, before its log is staged; nothing where it doesn't rest.
+	 * rest, before anything is staged; nothing where it doesn't rest.
 	 * Only an ordered carry gives one.
 	 */
-	readonly rests?: (quest: string) => Promise<RestLaid | undefined>;
+	readonly rests?: (quest: string) => RestLaid | undefined;
 }
 
 /**
- * `carrying` as its carry is given it, with what `laid` says of its
- * rest read as its done file's words are gathered and not before:
- * both words where it rests still, and neither where it doesn't.
- * With nothing laid it is `carrying` as it came.
+ * `carrying` as its carry is given it, staging what `laid` lays of
+ * its session's rest as a parked session's park is staged
+ * (parked-along.ts). With nothing laid it is `carrying` as it came.
  */
 export function restSaid<C extends object>(
 	laid: RestLaid | undefined,
 	carrying: C,
 ): C & ParkedCarried {
-	if (laid === undefined) return carrying;
+	return laid === undefined ? carrying : { ...carrying, park: laid };
+}
+
+/** What a carry stages and says of a session that doesn't rest: nothing. */
+export const NOTHING_STAGED: ParkStaged = {
+	said: {} as Required<ParkedHandover>,
+	placed: [],
+};
+
+/**
+ * Stages `resting` in the carry's staging folder `folder`: its
+ * warming's carry, to be placed with the done file, and what the
+ * done file says of its rest. A carry stages a park first of all and
+ * reads what it says last, as the done file's words are gathered, so
+ * both words and the file to place are read through to `still` then
+ * and not before: both words and the file where it rests still,
+ * nothing of either where it doesn't, the staged carry going with
+ * the staging folder. Throws where its warming can't be staged, or
+ * is more than `largest`, which the share wouldn't take.
+ */
+export function restStaged(
+	resting: Resting,
+	folder: string,
+	largest: number = SHARE_TAKES,
+): ParkStaged {
+	const warm =
+		resting.warming === undefined
+			? undefined
+			: warmStaged(folder, resting.warming, largest);
 	let rests: boolean | undefined;
 	const still = (): boolean => {
-		rests ??= laid.still();
+		rests ??= resting.still();
 		return rests;
 	};
-	return Object.defineProperties(
-		{ ...carrying },
+	const said = Object.defineProperties(
+		{},
 		{
 			landsParked: {
 				enumerable: true,
-				get: () => (still() ? laid.said.landsParked : undefined),
+				get: () => (still() ? true : undefined),
 			},
 			parked: {
 				enumerable: true,
-				get: () => (still() ? laid.said.parked : undefined),
+				get: () => (still() ? { ...resting.parked, ...warm } : undefined),
 			},
 		},
-	);
+	) as Required<ParkedHandover>;
+	return {
+		said,
+		get placed() {
+			return still() && warm !== undefined ? [warm.warm] : [];
+		},
+	};
 }
 
 /**
- * Lays `carry`, a session's warming as taken from its pi
- * (../cache/taken-carry.ts), beside the done file in the handover
- * `into`: written by the cache's own writer, so it is gzipped and its
- * owner's alone, dated here when its entry was last refreshed
- * whatever budget it names, and placed whole by one rename. Answers
- * what the done file says of it.
+ * Stages `carry`, a session's warming as taken from its pi
+ * (../cache/taken-carry.ts), in the staging folder `folder` under the
+ * name a parked landing reads: written by the cache's own writer, so
+ * it is gzipped and its owner's alone, and dated when its entry was
+ * last refreshed whatever budget it names. Answers what the done file
+ * says of it.
  */
-export async function warmLaid(
-	into: string,
+function warmStaged(
+	folder: string,
 	carry: WarmingCarry,
-): Promise<Pick<ParkedSaid, "warm" | "warmBytes">> {
-	handoverMade(into);
-	const staging = stagingOfPack(into);
-	await mkdir(staging, { recursive: true, mode: 0o700 });
-	const folder = await mkdtemp(join(staging, "warm-"));
-	const written = warmingCarryFile(folder, carry.sessionId);
+	largest: number,
+): Required<Pick<ParkedSaid, "warm" | "warmBytes">> {
+	const written = mkdtempSync(join(folder, "warm-"));
 	try {
-		await writeWarmingCarryOff(folder, carry);
+		writeWarmingCarry(written, carry);
+		const file = warmingCarryFile(written, carry.sessionId);
 		const refreshed = new Date(carry.refreshedAt);
-		utimesSync(written, refreshed, refreshed);
-		const warmBytes = statSync(written).size;
+		utimesSync(file, refreshed, refreshed);
+		const warmBytes = statSync(file).size;
+		if (warmBytes > largest) {
+			throw new Error(
+				`its cache carry is ${warmBytes} bytes, more than the share takes (${largest})`,
+			);
+		}
 		const warm = warmAlong(carry.sessionId);
-		await rename(written, join(into, warm));
+		renameSync(file, join(folder, warm));
 		return { warm, warmBytes };
 	} finally {
 		// The writer's own staging lies in it, and the carry where it failed.
-		await removeTreeOff(folder).catch(() => {
-			// Left in the scratch's tmp: whether it was laid is what is said.
-		});
+		tidyTree(written);
 	}
 }

@@ -31,6 +31,32 @@ const HEADINGS: [&str; 8] = [
     "The node:",
 ];
 
+/// The options of a sprout a person says, which its short help lists.
+const A_PERSONS: [&str; 9] = [
+    "--on",
+    "--need",
+    "--tolerate",
+    "--model",
+    "--in",
+    "--quest",
+    "--unattended",
+    "--join",
+    "--output",
+];
+
+/// The options of a sprout only a cell's session says, which its short
+/// help leaves to the help asked at length.
+const A_CELLS: [&str; 8] = [
+    "--from",
+    "--asker",
+    "--once",
+    "--typed",
+    "--behind",
+    "--persons-model",
+    "--kind",
+    "--stays",
+];
+
 /// `mycelium` asked `words`, with no realm set and nothing inked.
 fn mycelium(words: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
@@ -437,24 +463,7 @@ fn a_command_s_help_keeps_what_it_says_at_length() {
 #[test]
 fn a_command_s_help_at_length_lists_every_option_it_takes() {
     let help = piped(&["sprout", "--help"]);
-    for option in [
-        "--on",
-        "--need",
-        "--tolerate",
-        "--model",
-        "--in",
-        "--from",
-        "--asker",
-        "--once",
-        "--typed",
-        "--behind",
-        "--persons-model",
-        "--kind",
-        "--quest",
-        "--unattended",
-        "--join",
-        "--output",
-    ] {
+    for option in A_PERSONS.into_iter().chain(A_CELLS) {
         assert!(lists(&help, option), "{option} is listed: {help}");
     }
     assert!(
@@ -472,29 +481,10 @@ fn a_short_help_says_each_option_in_a_line_and_leaves_a_cell_s_own_to_the_long_o
     let brief = at_a_terminal(&["sprout", "-h"], 100);
     let lines = brief.lines().count();
     assert!(lines <= 32, "within a screen, in {lines} lines: {brief}");
-    for option in [
-        "--on",
-        "--need",
-        "--tolerate",
-        "--model",
-        "--in",
-        "--quest",
-        "--unattended",
-        "--join",
-        "--output",
-    ] {
+    for option in A_PERSONS {
         assert!(lists(&brief, option), "{option} is a person's: {brief}");
     }
-    let a_cells = [
-        "--from",
-        "--asker",
-        "--once",
-        "--typed",
-        "--behind",
-        "--persons-model",
-        "--kind",
-    ];
-    for option in a_cells {
+    for option in A_CELLS {
         assert!(!lists(&brief, option), "{option} is a cell's: {brief}");
     }
     for brief in [brief, piped(&["sprout", "-h"])] {

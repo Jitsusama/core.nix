@@ -231,7 +231,6 @@
   "harness/tests/lib/internal/pineapple"
   "harness/tests/lib/internal/process"
   "harness/tests/lib/internal/reload"
-  "harness/tests/lib/internal/sandbox"
   "harness/tests/lib/internal/secrets"
   "harness/tests/lib/internal/session-ending"
   "harness/tests/lib/internal/shell"

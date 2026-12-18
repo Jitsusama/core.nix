@@ -759,7 +759,7 @@ async function carryWatched(
 	const sessions = ctx.sessionManager;
 	const file = sessions.getSessionFile();
 	const title = sessions.getSessionName();
-	const carrying = restSaid(await places.rests?.(quest), {
+	const carrying = restSaid(places.rests?.(quest), {
 		exec: spawnExec(),
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),

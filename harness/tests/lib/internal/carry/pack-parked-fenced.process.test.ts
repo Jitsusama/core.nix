@@ -1,14 +1,14 @@
 /**
  * A parked session packed by a command in the agent fence, as its
- * node asks it: the node lays `pi-carry QUEST --to MACHINE --parked
- * SESSION` as a run in the fence its session runs in, where the
- * harness's own state can be read and not written. The pack reads the
- * session's log, its marker, its cache carry and its will there, and
- * writes only in its hypha's scratch.
+ * node asks it: the node lays `pi-carry QUEST --to MACHINE --session
+ * ID --parked` as a run in the fence its session runs in, where the
+ * harness's own state can be read and not written, and neither can
+ * the folder beside the scratches that carries stage in. The pack
+ * reads the session's log, its marker, its cache carry and its will
+ * there, and stages and writes only in its hypha's scratch.
  *
- * The cases run the pack itself, not the whole of `pi-carry`: what
- * else that command reads to find a hypha's sessions is its own
- * tests' to hold.
+ * Most cases run the pack itself; the last runs the whole word
+ * through pi-fence, as its node lays it.
  */
 
 import { spawnSync } from "node:child_process";
@@ -20,11 +20,21 @@ import {
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { writeWarmingCarry } from "../../../../lib/internal/cache/warming-carry.ts";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
+import {
+	markParked,
+	parkedPath,
+} from "../../../../lib/internal/session/park-marker.ts";
+import {
+	leavingWith,
+	linesOf,
+	PI_CARRY,
+} from "../../../scripts/support/carry-machines.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -190,8 +200,14 @@ function parkedHome(trees: readonly string[] = []) {
 			return { said: [ran.said] };
 		}
 	};
-	return { home, scratch, into, state, lay, runs, packs };
+	return { home, scratch, into, state, lay, runs, packs, workspaces };
 }
+
+/** What the scratch's temporary folder holds of a pack's staging. */
+const stagedIn = (scratch: string): string[] => {
+	const root = join(scratch, "tmp", ".carrying");
+	return existsSync(root) ? readdirSync(root) : [];
+};
 
 describe.skipIf(!fenceLaid())(
 	"a parked session packed in the agent fence",
@@ -229,14 +245,70 @@ describe.skipIf(!fenceLaid())(
 			expect(ran.whole, JSON.stringify(ran.said)).toBe(true);
 			const done = JSON.parse(
 				readFileSync(doneFileOf(into, SESSION), "utf8"),
-			) as { landsParked?: unknown; parked?: { warm?: string } };
+			) as {
+				landsParked?: unknown;
+				fence?: unknown;
+				parked?: { warm?: string };
+			};
 			expect(done.landsParked, "the landing parks it").toBe(true);
+			expect(done.fence, "in the fence its run lay in").toBe("fence");
 			expect(
 				readFileSync(join(into, done.parked?.warm ?? "")).equals(
 					readFileSync(lay),
 				),
 				"its cache carry went as it lay",
 			).toBe(true);
+		});
+
+		it("stages in its hypha's scratch, the folder beside the scratches being read-only there, and leaves nothing staged", {
+			timeout: 60_000,
+		}, () => {
+			const { scratch, workspaces, runs, packs } = parkedHome();
+			const beside = join(workspaces, ".carrying");
+			const makes = `require("node:fs").mkdirSync(${JSON.stringify(join(beside, QUEST))})`;
+
+			const made = runs(true, ["-e", makes]);
+			const ran = packs(true);
+
+			expect(made.status, made.said).not.toBe(0);
+			expect(made.said, "the fence keeps that folder").toMatch(/EROFS/);
+			expect(ran.whole, JSON.stringify(ran.said)).toBe(true);
+			expect(
+				existsSync(beside) ? readdirSync(beside) : [],
+				"nothing was staged beside the scratches",
+			).toEqual([]);
+			expect(
+				existsSync(join(scratch, "tmp", ".carrying")),
+				"and the folder it staged in is gone",
+			).toBe(false);
+		});
+
+		// Each fenced run counts its processes apart, so a pid says nothing
+		// of another's: two packs into one handover must not undo each other.
+		it("leaves what another pack into its handover staged lately, whose process it can't ask after", {
+			timeout: 60_000,
+		}, () => {
+			const { scratch, into, packs } = parkedHome();
+			const theirs = join(scratch, "tmp", ".carrying", "carrying-theirs");
+			mkdirSync(join(theirs, ".before"), { recursive: true });
+			writeFileSync(
+				join(theirs, ".carry.json"),
+				JSON.stringify({
+					into,
+					owner: "01a19111-another",
+					machine: hostname(),
+					pid: 8,
+					pidSpace: "pid:[1]",
+					placed: [],
+				}),
+			);
+
+			const ran = packs(true);
+
+			expect(ran.whole, JSON.stringify(ran.said)).toBe(true);
+			expect(stagedIn(scratch), "the other pack's folder stands").toEqual([
+				"carrying-theirs",
+			]);
 		});
 
 		it("packs a tree the session holds, a commit no remote has and a file never committed with it", {
@@ -289,6 +361,108 @@ describe.skipIf(!fenceLaid())(
 			expect(said(fenced.into), "the fence changes nothing it says").toEqual(
 				said(outside.into),
 			);
+		});
+
+		it("packs through the whole word, laid as its node lays it, and ends well", {
+			timeout: 60_000,
+		}, async () => {
+			const cache = folder(made, "cache");
+			const one = await leavingWith(made, cache, QUEST, SESSION);
+			const workspaces = join(
+				cache,
+				"pi",
+				"agentic-harness.pi",
+				"quest-workspace",
+			);
+			const scratch = join(workspaces, QUEST);
+			mkdirSync(join(scratch, "tmp"), { recursive: true });
+			const park = join(
+				one.home,
+				".local",
+				"state",
+				"pi",
+				"agentic-harness.pi",
+				"park-workflow",
+			);
+			markParked(
+				{
+					session: SESSION,
+					sessionFile: join(
+						one.home,
+						".pi",
+						"agent",
+						"sessions",
+						"--src-app--",
+						`2026-11-07T20-00-00-000Z_${SESSION}.jsonl`,
+					),
+					cwd: join(one.home, "src", "app"),
+					addresses: ["FENCD1"],
+					quest: QUEST,
+					parkedAt: "2026-12-18T14:40:00.000Z",
+					pid: 2,
+					wake: "",
+				},
+				park,
+			);
+
+			const ran = spawnSync(
+				"node",
+				[
+					QUIET,
+					PI_FENCE,
+					"--kind",
+					"fence",
+					"--folder",
+					scratch,
+					"--",
+					"node",
+					QUIET,
+					PI_CARRY,
+					QUEST,
+					"--to",
+					"elsewhere-machine",
+					"--session",
+					SESSION,
+					"--parked",
+				],
+				{
+					env: {
+						...one.env,
+						PI_QUEST: QUEST,
+						PI_SESSION_ID: SESSION,
+						PI_SANDBOX: "fence",
+						PI_QUEST_WORKSPACES: workspaces,
+						TMPDIR: join(scratch, "tmp"),
+					},
+					encoding: "utf8",
+					timeout: CHILD_WITHIN_MS,
+				},
+			);
+
+			const said = `${ran.stdout}\n${ran.stderr}`;
+			expect(ran.status, said).toBe(0);
+			const handovers = join(scratch, "handover");
+			const [machine] = readdirSync(handovers);
+			const done = JSON.parse(
+				readFileSync(
+					doneFileOf(join(handovers, machine ?? ""), SESSION),
+					"utf8",
+				),
+			) as { landsParked?: unknown; fence?: unknown; trees: unknown[] };
+			expect(done.landsParked, "the landing parks it").toBe(true);
+			expect(done.fence, "in the fence its run lay in").toBe("fence");
+			expect(done.trees.length, "with the tree it holds").toBe(1);
+			expect(
+				linesOf(ran.stdout).filter(
+					(line) => (line as { kind?: string }).kind === "failed",
+				),
+				"and it says nothing failed",
+			).toEqual([]);
+			expect(
+				existsSync(parkedPath(SESSION, park)),
+				"its park here stands, which the fence couldn't have taken",
+			).toBe(true);
+			expect(stagedIn(scratch), "and nothing is left staged").toEqual([]);
 		});
 	},
 );

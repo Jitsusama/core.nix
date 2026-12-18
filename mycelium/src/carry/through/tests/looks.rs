@@ -4,12 +4,14 @@
 //! is read from what the share step's own wait gives back to the
 //! carry's, which is exactly what it slept, so no case here is held
 //! to a clock. What ends a look sooner, a done file or a refusal
-//! landing in the handover, is read from what the looks keep of how
-//! each one's sleep ended. The kernel tells of a file's close only as
+//! landing in the handover or the handover being made, is read from
+//! what the looks keep of how each one's sleep ended. The kernel tells of a file's close only as
 //! the last to hold the file lets go, and a program started beside
 //! its writer holds it until it begins: so no case here counts on a
 //! close being told by any one look, nor on none being told once a
-//! done file or a refusal was written.
+//! done file or a refusal was written. What lands between two looks
+//! is landed by the looking thread itself as a look's wait begins,
+//! so no case counts on another thread's turn either.
 
 use std::fs;
 use std::path::Path;
@@ -18,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use super::super::looks::{Woke, woke};
+use super::super::looks::{Woke, as_the_next_look_waits, woke};
 use super::super::{Hands, LOOK_EVERY, PATIENCE, Through};
 use super::{hands_at, held_of, held_set, held_spans, hold_afresh, hold_wait};
 use crate::carry::{Done, arriving};
@@ -64,6 +66,17 @@ fn lands(at: &Path, named: &str, text: &str) {
 fn carries(at: &Path, session: &str) {
     let done = json!({"session": session, "trees": []});
     lands(at, &format!("{session}.done.json"), &done.to_string());
+}
+
+/// Has the handover `at` made and `session`'s done file landed in it
+/// as the next look's wait begins: both between the same two looks,
+/// as a session's first carry of a hypha from a machine makes them.
+fn carries_first(at: &Path, session: &'static str) {
+    let at = at.to_owned();
+    as_the_next_look_waits(move || {
+        fs::create_dir_all(&at).expect("the handover made");
+        carries(&at, session);
+    });
 }
 
 /// The sessions whose done files `hands` read in their handover.
@@ -283,6 +296,205 @@ mod woken {
             carried(&mut hands),
             ["s-held"],
             "and that look finds nothing new"
+        );
+    }
+
+    // Hands a node makes read their sessions' handover under the name
+    // the node goes by, whatever name its folder records: a watch on
+    // another name's handover tells nothing of the one they read.
+    #[test]
+    fn hands_filed_under_a_name_watch_the_handover_they_read_there() {
+        let (_dir, at, hands) = hands_at("QEST-20261218-WOKEN6");
+        let at = at.with_file_name("tern");
+        fs::create_dir(&at).expect("tern's handover");
+        let mut hands = hands.filed_under("tern");
+        carries(&at, "s-one");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Landed],
+            "a done file landing in the handover the hands read ends the look"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-one"],
+            "so the carry reads it at once"
+        );
+    }
+}
+
+/// Cases of the watch kept above a handover not yet made, which
+/// Linux alone gives.
+#[cfg(target_os = "linux")]
+mod above {
+    use std::fs;
+    use std::path::Path;
+    use std::time::Duration;
+
+    use super::{
+        FIRST, Through, Woke, as_the_next_look_waits, carried, carries, carries_first, hands_at,
+        look, woke,
+    };
+
+    /// Takes away the handover `at` of `hands` and the `above` folders
+    /// next above it, each empty, and looks once: the watch laid on
+    /// the handover as the hands were made ends with it, and the look
+    /// that finds it ended is slept out.
+    fn unmade(hands: &mut Through, at: &Path, above: usize) {
+        for folder in at.ancestors().take(above + 1) {
+            fs::remove_dir(folder).expect("a folder taken away");
+        }
+        look(hands);
+        assert_eq!(
+            woke(),
+            [Woke::Slept],
+            "a look whose handover went is ended by its own time"
+        );
+    }
+
+    /// Holds `hands` to have slept out the look `session`'s handover
+    /// was made in, by `why`, and to find its done file by the look
+    /// after, which lays the watch as it begins.
+    fn found_by_the_look_after(hands: &mut Through, session: &str, why: &str) {
+        look(hands);
+        assert_eq!(woke(), [Woke::Slept], "{why}");
+        let slept = look(hands);
+        assert_eq!(
+            (slept, woke()),
+            (Duration::ZERO, vec![Woke::Laid]),
+            "the look after lays its watch on the handover, as it finds it made"
+        );
+        assert_eq!(
+            carried(hands),
+            [session],
+            "and reads what landed there ahead of the watch"
+        );
+    }
+
+    // A hypha never carried from a machine has no handover there: its
+    // session makes the folder as it carries, moments ahead of its
+    // done file, so both land between the same two looks. A watch
+    // laid only at a look is laid after both, and the look they land
+    // in sleeps its whole time first: two seconds, once a wait has
+    // run three.
+    #[test]
+    fn a_handover_made_between_two_looks_ends_the_look_and_is_watched_from_then() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-ABOVE1");
+        unmade(&mut hands, &at, 1);
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Slept],
+            "no handover is made, so the look is ended by its own time"
+        );
+        carries_first(&at, "s-first");
+        let slept = look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Laid],
+            "the look the handover is made in is ended by the watch laid on it, not by \
+             its own time"
+        );
+        assert!(
+            slept <= 4 * FIRST,
+            "and gives back no more than it was to sleep: {slept:?}"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-first"],
+            "so the done file that landed with the handover is read at once"
+        );
+        carries(&at, "s-second");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Landed],
+            "and the watch stands on the handover from then: what lands there ends a look"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-first", "s-second"],
+            "which finds the done file that ended it"
+        );
+    }
+
+    // A hypha no session has yet written scratch for has no folder
+    // of its own in the scratch either, and a session makes each
+    // folder down to its handover in turn. One made on the way ends
+    // no look, since nothing a carry waits for has landed, and the
+    // watch goes down with them.
+    #[test]
+    fn a_handover_made_a_folder_at_a_time_is_followed_down_to() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-ABOVE2");
+        unmade(&mut hands, &at, 2);
+        for above in [2, 1] {
+            let folder = at
+                .ancestors()
+                .nth(above)
+                .expect("a folder above")
+                .to_owned();
+            as_the_next_look_waits(move || fs::create_dir(&folder).expect("a folder made"));
+            look(&mut hands);
+        }
+        assert_eq!(
+            woke(),
+            [Woke::Slept; 2],
+            "a folder made on the way to the handover ends no look"
+        );
+        carries_first(&at, "s-first");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Laid],
+            "and the look the handover itself is made in is ended by the watch laid on it"
+        );
+        assert_eq!(
+            carried(&mut hands),
+            ["s-first"],
+            "so the done file that landed with it is read at once"
+        );
+    }
+
+    // The scratch is the sessions' to write, so a folder on the way
+    // to a handover may be a link one of them left, and what stands
+    // above the scratch is none of a carry's to watch. So a watch
+    // above a handover is laid on a folder itself, from the scratch
+    // down, and a handover made anywhere else is found by the look
+    // after it is made, which lays the watch on it.
+    #[test]
+    fn a_watch_above_a_handover_is_laid_on_folders_from_the_scratch_down_alone() {
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-ABOVE3");
+        unmade(&mut hands, &at, 2);
+        carries_first(&at, "s-first");
+        look(&mut hands);
+        assert_eq!(
+            woke(),
+            [Woke::Laid],
+            "a handover made under a scratch that stands ends the look it is made in"
+        );
+
+        let (dir, at, mut hands) = hands_at("QEST-20261218-ABOVE4");
+        unmade(&mut hands, &at, 1);
+        let kept = dir.path().join("kept");
+        fs::create_dir(&kept).expect("a folder elsewhere");
+        let linked = at.parent().expect("the folder the handover is in");
+        std::os::unix::fs::symlink(&kept, linked).expect("a link in its place");
+        carries_first(&at, "s-linked");
+        found_by_the_look_after(
+            &mut hands,
+            "s-linked",
+            "a handover made through a link ends no look: no watch is laid on what a link \
+             names",
+        );
+
+        let (_dir, at, mut hands) = hands_at("QEST-20261218-ABOVE5");
+        unmade(&mut hands, &at, 3);
+        carries_first(&at, "s-late");
+        found_by_the_look_after(
+            &mut hands,
+            "s-late",
+            "a handover made with its scratch ends no look: no watch is laid above the \
+             scratch",
         );
     }
 }

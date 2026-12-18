@@ -10,7 +10,7 @@
  * its done file's words are gathered, since a run may start, and be
  * ended for the carry, while a tree packs. Resting at the first read
  * and with a log on disk to keep it in, it lays, in this order and
- * before its log is staged:
+ * before anything of its carry is staged:
  *
  * - the presence a parking session leaves in its log
  *   (lib/mesh/worker-presences.ts), naming this machine, since a
@@ -20,10 +20,12 @@
  *   shutdown's. A pi started on that log elsewhere takes nothing
  *   from it, since it counts only on the machine that kept it;
  * - its warming's carry, taken from its pi
- *   (lib/internal/cache/taken-carry.ts) and laid beside the done
- *   file. A session whose pi holds none says it rests all the same.
- *   One whose carry was taken and couldn't be laid says nothing: it
- *   would wake to a cache no warm kept, hours on.
+ *   (lib/internal/cache/taken-carry.ts) and staged with the carry
+ *   first of all, as a parked session's is, so it is placed beside
+ *   the done file with it and never by itself. A session whose pi
+ *   holds none says it rests all the same. One whose carry was taken
+ *   and couldn't be staged says nothing: it would wake to a cache no
+ *   warm kept, hours on.
  *
  * The entry goes into the living log, not the staged copy:
  * carry-away.ts stages the log, rolled or gzipped as the landing
@@ -33,10 +35,11 @@
  * file says nothing because a word came while it packed, or its node
  * says the carry failed before anything started
  * (carrying.ts's `neverLeft`). Taking back gives the warming back to
- * the pi, takes the carry out of the handover and marks the kept
- * presence taken, as a start does. Once a done file says it rests,
- * nothing is taken back on the carry's own failing, since a start may
- * have been asked: only its node's word that none was. A pi that
+ * the pi, takes its carry out of the handover where it was placed
+ * and marks the kept presence taken, as a start does. Once a done
+ * file says it rests, nothing is taken back on the carry's own
+ * failing, since a start may have been asked: only its node's word
+ * that none was. A pi that
  * shuts down while it packs writes its warming as it always did,
  * unless that done file stands (the taking is told how to ask).
  *
@@ -60,7 +63,8 @@
  *   presence of this leaving over what it said since.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	type TakenWarming,
@@ -71,11 +75,12 @@ import {
 	handoverOf,
 } from "../../../lib/internal/carry/handover.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
-import { parkTakenBack } from "../../../lib/internal/carry/parked-along.ts";
+import { warmAlong } from "../../../lib/internal/carry/parked-along.ts";
 import {
+	NOTHING_STAGED,
 	type RestFrom,
 	type RestLaid,
-	warmLaid,
+	restStaged,
 } from "../../../lib/internal/carry/rest-said.ts";
 import { isGone } from "../../../lib/internal/files/errno.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
@@ -264,7 +269,9 @@ export function leavingAtRest(
 		const failed: string[] = [];
 		for (const undo of [
 			() => was.warming?.giveBack(),
-			() => parkTakenBack(was.into, of.session),
+			// Where it was placed: a done file that named it is the node's to
+			// have found never left, and no landing may warm what warms here.
+			() => rmSync(join(was.into, warmAlong(of.session)), { force: true }),
 			() => of.append(PRESENCE_KEPT, { taken: new Date(now()).toISOString() }),
 		]) {
 			try {
@@ -282,7 +289,7 @@ export function leavingAtRest(
 	/** Whether the done file of what was laid as `mine` says it rests. */
 	const went = (mine: Laid): boolean =>
 		saysRest(doneFileOf(mine.into, of.session), mine.parkedAt);
-	const rests = async (quest: string): Promise<RestLaid | undefined> => {
+	const rests = (quest: string): RestLaid | undefined => {
 		// An order that never saw it at rest is the usual carry: unsaid.
 		if (!rested()) return undefined;
 		const waiting = waits();
@@ -304,26 +311,22 @@ export function leavingAtRest(
 		}
 		const mine: Laid = { into: into(quest), parkedAt: kept.at };
 		laid = mine;
-		let warm = {};
-		try {
-			mine.warming = of.warm(() => went(mine));
-			if (mine.warming !== undefined) {
-				warm = await warmLaid(mine.into, mine.warming.carry);
-			}
-		} catch (error) {
+		const unlaid = (error: unknown): undefined => {
 			takeBack();
 			return awake(`its warming couldn't be laid: ${messageOf(error)}`);
+		};
+		try {
+			mine.warming = of.warm(() => went(mine));
+		} catch (error) {
+			return unlaid(error);
 		}
-		return {
-			said: {
-				landsParked: true,
-				parked: {
-					addresses: said.addresses,
-					parkedAt: kept.at,
-					flags: of.flags,
-					...warm,
-				},
+		const resting = {
+			parked: {
+				addresses: said.addresses,
+				parkedAt: kept.at,
+				flags: of.flags,
 			},
+			warming: mine.warming?.carry,
 			still: () => {
 				const since = rested()
 					? waits()
@@ -332,6 +335,15 @@ export function leavingAtRest(
 				else awake(`since it laid its rest, ${since}`);
 				return since === undefined;
 			},
+		};
+		return (folder) => {
+			try {
+				return restStaged(resting, folder);
+			} catch (error) {
+				// It goes on as the usual carry, and lands awake.
+				unlaid(error);
+				return NOTHING_STAGED;
+			}
 		};
 	};
 	const places: RestPlaces = {

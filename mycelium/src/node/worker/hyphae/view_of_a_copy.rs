@@ -7,6 +7,8 @@
 //! the one hung from.
 //!
 //! The copy is this machine's own where its index holds the quest,
+//! or where its node kept the quest's documents as that machine
+//! last answered them whole (`kept_read`), either of
 //! which costs no ask of any machine; and else that of the first
 //! machine beside to answer a view of it, asked as a record is
 //! ([`unnamed`]): those this machine's record says were given the
@@ -28,10 +30,12 @@
 
 use std::time::Duration;
 
+use serde_json::Value;
+
 use super::super::super::Shared;
 use super::super::super::hyphae::{Holding, NoCopy};
 use super::machines::{Unanswered, rounded, unnamed, views};
-use super::{beside, looked};
+use super::{beside, kept_read, looked};
 use crate::link::starts::QUEST_ANSWERED_WITHIN;
 use crate::store::Store;
 use crate::wire::{Document, Hypha, OPEN};
@@ -43,6 +47,26 @@ use crate::wire::{Document, Hypha, OPEN};
 /// this out.
 pub(super) const COPY_AFTER: Duration = Duration::from_secs(2);
 
+/// What a read of a copy says where the copy's record says no time
+/// it last changed.
+const AS_OF_UNKNOWN: &str = "unknown";
+
+/// When the newest of a quest's documents changed on the machine
+/// whose `record` of it this is, by that record's own word (`heard`,
+/// in milliseconds), as a time; or that it is unknown, where it
+/// says none or nought. The copy is no older than that, and nothing
+/// says how much newer the quest is where it is whole. It is that
+/// machine's word, said as a time and never as its text. Of what
+/// this node kept, it is when the newest of what it keeps of the
+/// quest was kept.
+pub(super) fn as_of(record: &Value) -> String {
+    let heard = record.get("heard").and_then(Value::as_i64);
+    heard
+        .filter(|heard| *heard > 0)
+        .and_then(|heard| jiff::Timestamp::from_millisecond(heard).ok())
+        .map_or_else(|| AS_OF_UNKNOWN.to_owned(), |at| at.to_string())
+}
+
 /// What is answered for a quest's open view, named with its asker
 /// in `asked` as [`views`]' callers have them, with the machine that
 /// answered; or why none did.
@@ -53,8 +77,9 @@ pub(super) const COPY_AFTER: Duration = Duration::from_secs(2);
 /// read only where `lender` is known to have said nothing (it was
 /// asked nothing, its link went under the ask, or its wait ran out)
 /// or once it has said nothing for [`COPY_AFTER`]: this machine's
-/// own ([`own`]), and else that of the first machine beside to
-/// answer ([`unnamed`]), `lender`'s word the one taken where it
+/// own ([`own`]), else what its node kept of the quest
+/// ([`kept_read::kept`]), and else that of the first machine beside
+/// to answer ([`unnamed`]), `lender`'s word the one taken where it
 /// comes before theirs. None is waited on past the one wait a quest's ask
 /// has from when this began; and where none answers, the refusal
 /// says why `lender` said nothing and how many beside were asked.
@@ -77,6 +102,9 @@ pub(super) async fn view_or_a_copy<S: Store>(
         () = tokio::time::sleep(COPY_AFTER) => None,
     };
     if let Some(copy) = own(shared, by, quest).await {
+        return Ok(counted(shared, copy));
+    }
+    if let Some(copy) = kept_read::kept(shared, by, quest, Some(OPEN)).await {
         return Ok(counted(shared, copy));
     }
     // A record that can't be looked at names none, and nothing then
