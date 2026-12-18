@@ -8202,8 +8202,13 @@ leads to, read at each proof; and the process is still the one that
 connected. On a Mac, whose kernel keeps no control groups, the unit
 declared is a label of launchd's: the process runs the declared
 program, its own memory holds that label, launchd itself started it,
-and the kernel's own number for the process is the same before
-those three are read and after. That program answers for each
+launchd itself names it as the process it runs as that label in the
+account's login, and the kernel's own number for the process is the
+same before those four are read and after. Launchd is asked by
+`launchctl print` of the label in that login's domain. What the
+command writes holds the login's environment, so the node reads its
+one line that names the job's process and keeps, logs and sends
+nothing else of it. That program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
@@ -8238,7 +8243,13 @@ launchd's, not DECLARED, which this machine declares as proving its
 surfaces`; `this machine's kernel tells nothing of launchd, which
 would have started its asker`; `its asker holds launchd's label
 DECLARED, which this machine declares as proving its surfaces, but
-launchd didn't start it itself`. FOUND and LED are written with
+launchd didn't start it itself`; `launchd names no process that it
+runs as DECLARED, which this machine declares as proving its
+surfaces`, where that command can't be run, ends badly, as it does
+of a label launchd knows no job of, or names no one process; `its
+asker holds launchd's label DECLARED, which this machine declares
+as proving its surfaces, but launchd runs another process as that
+label`. FOUND and LED are written with
 each line break and each letter that draws nothing as its escape,
 such as
 `\n`: a process names the unit it runs in and the path of its

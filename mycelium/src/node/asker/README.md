@@ -37,7 +37,8 @@ What `../asker.rs` keeps apart from itself:
   prove a surface of any asker at all, by which it says whether
   a pick made on its machine can cross to another. On a Mac the
   unit declared is a label of launchd's, proved of the process
-  launchd itself started under it.
+  launchd itself started under it and itself names as the one it
+  runs as that label.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
   and whether a command had that manager start it; and the login a
@@ -49,5 +50,9 @@ What `../asker.rs` keeps apart from itself:
   label its own memory holds, by which a surface is proved there;
   and that number by itself, by which the process at a connection
   is told from one that took its number since.
+- `unit/launchd.rs`: the process launchd itself says it runs as a
+  label in the account's login, asked by its own tool and read for
+  the one line that names it, since a process's memory holds
+  whatever label was laid there as it began.
 - `tests/spoken.rs`: why a pi host's word for its spawner isn't
   taken, each reason held whole.
