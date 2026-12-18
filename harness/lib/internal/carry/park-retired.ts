@@ -20,25 +20,46 @@
  * starts the pi of one that has left.
  *
  * It retires the marker the pack read and no other: the one whose
- * `parkedAt` is the done file's. A node-held park names no wake of
- * its own (its marker's `wake` is empty), so the wake tells no later
- * park from this one, which is why park.ts's `clearParkedNaming`
- * isn't what clears it; the moment it parked does. The marker is
- * judged twice by that moment, as it stands and again once set
- * aside, so a park written between the two is put back, never over
- * one standing, and kept. The cache carry, the warms sent while it
- * slept and its timed wake's note go first and the marker last, so a
- * retiring cut short is taken up again by the next.
+ * `parkedAt` is the done file's, and only a done file of this
+ * session and this hypha is believed, since a fenced command writes
+ * the handover. A node-held park names no wake of its own (its
+ * marker's `wake` is empty), so the wake tells no later park from
+ * this one, which is why park.ts's `clearParkedNaming` isn't what
+ * clears it; the moment it parked does. The marker is judged twice
+ * by that moment, as it stands and again once set aside, so a park
+ * written between the two is put back, never over one standing, and
+ * kept whole: the cache carry, the warms sent while it slept and its
+ * timed wake's note go only once the marker set aside is known to be
+ * the park that was packed, and the marker's file last. A retiring
+ * cut short there leaves the marker aside for the next start's sweep
+ * (park.ts's `recoverSetAside`), which puts it back.
+ *
+ * A fenced command of the session's hypha could still write a done
+ * file that names the moment of a park standing here, and have that
+ * park retired: it reaches the hypha's own session and nothing
+ * else. A node that handed the moment it packed at as a word of its
+ * own would close that; this word reads the file.
  *
  * It says one line, `retired`, or `kept` and why, and is safe run
- * twice: the second finds no such marker and says so. It exits 0 for
- * either and 1 only where it found the park and could neither retire
- * nor rightly keep it, never the codes a holder parks or starts
- * again on.
+ * twice: the second finds no such marker and says so. It exits 0
+ * for retired, for a later park kept, and where no marker of this
+ * boot stands. It exits 1 where a marker stands and nothing says
+ * which park was packed, where this machine can't say which handover
+ * is its own, and where the park was found and could be neither
+ * retired nor rightly kept: each leaves a session reading as parked
+ * here that may have left, which its node must hear. Never the codes
+ * a holder parks or starts again on.
  */
 
 import { randomUUID } from "node:crypto";
-import { linkSync, renameSync, rmSync } from "node:fs";
+import {
+	constants,
+	copyFileSync,
+	linkSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+} from "node:fs";
 import { flowFolder } from "../../mesh/own-flow.ts";
 import { dropWill } from "../../mesh/own-wake.ts";
 import {
@@ -51,8 +72,12 @@ import { type NamesHere, namesHere } from "../machine/machine.ts";
 import { isId } from "../quest/creation/id.ts";
 import { questWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { isRecord } from "../record.ts";
-import { readParked } from "../session/park.ts";
-import { markerIn, parkedPath, parkFolder } from "../session/park-marker.ts";
+import {
+	type MarkerSaid,
+	markerStandingAt,
+	parkedPath,
+	parkFolder,
+} from "../session/park-marker.ts";
 import { SESSION_ID } from "./asked-to-read.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
@@ -78,6 +103,8 @@ export interface RetiresFrom {
 	readonly pending: string;
 	/** Where a session's timed wake is noted. */
 	readonly flow: string;
+	/** How the marker's file is looked at; park-marker.ts's own unless given. */
+	readonly said?: MarkerSaid;
 }
 
 /** This machine's own folders. */
@@ -90,9 +117,18 @@ function retiresHere(): RetiresFrom {
 	};
 }
 
-/** When the park `done` says its session lands with was made; nothing where it says none. */
-function parkedAtOf(done: unknown): string | undefined {
+/**
+ * When the park was made that `done` says `session` of `hypha`
+ * lands with; nothing where it says none, or is another's: a fenced
+ * command can write a file of a done file's name.
+ */
+function parkedAtOf(
+	done: unknown,
+	hypha: string,
+	session: string,
+): string | undefined {
 	if (!isRecord(done) || done.landsParked !== true) return undefined;
+	if (done.session !== session || done.quest !== hypha) return undefined;
 	const { parked } = done;
 	if (!isRecord(parked)) return undefined;
 	return typeof parked.parkedAt === "string" ? parked.parkedAt : undefined;
@@ -103,34 +139,60 @@ const coded = (error: unknown, code: string): boolean =>
 	error instanceof Error && "code" in error && error.code === code;
 
 /**
- * Takes away the marker at `path` where it is the park made at
- * `packed`, answering whether it went. It is set aside under a name
- * the next start's sweep knows (park.ts's `recoverSetAside`) and
- * read again there: another park's is linked back, unless a newer
- * one stands by then, which is that holder's word. One that can't be
- * linked back stays aside for that sweep, never removed, and the
- * link's error is thrown.
+ * Puts the marker set aside at `aside` back at `path`, unless a
+ * newer one stands there by now, which is that holder's word: by a
+ * link, or a copy where the folder takes no link, neither of which
+ * writes over a file. One that can't go back stays aside for the
+ * next start's sweep, never removed, and the error is thrown.
  */
-function markerTaken(path: string, packed: string, self: number): boolean {
+function putBack(aside: string, path: string): void {
+	try {
+		linkSync(aside, path);
+	} catch (error) {
+		// A newer one standing is left; else a folder that takes no link.
+		if (!coded(error, "EEXIST")) {
+			try {
+				copyFileSync(aside, path, constants.COPYFILE_EXCL);
+			} catch (copying) {
+				if (!coded(copying, "EEXIST")) throw copying;
+			}
+		}
+	}
+	rmSync(aside, { force: true });
+}
+
+/**
+ * Sets the marker at `path` aside where it is the park made at
+ * `packed`, answering where it now lies, or nothing where it is no
+ * such park's and stays. It is set aside under a name the next
+ * start's sweep knows (park.ts's `recoverSetAside`) and read again
+ * there: another park's is put back ({@link putBack}), and so is one
+ * a fault of the moment kept from being read, whose error is thrown,
+ * since nothing then says whose it is.
+ */
+function setAside(
+	path: string,
+	packed: string,
+	self: number,
+): string | undefined {
 	const aside = `${path}.${self}.${randomUUID()}.clearing`;
 	try {
 		renameSync(path, aside);
 	} catch (error) {
-		// Gone since it was read, which is the aim.
-		if (coded(error, "ENOENT")) return true;
+		// Gone since it was read: whoever took it holds what lay beside it.
+		if (coded(error, "ENOENT")) return undefined;
 		throw error;
 	}
-	if (markerIn(aside)?.parkedAt === packed) {
-		rmSync(aside, { force: true });
-		return true;
-	}
+	let said: unknown;
 	try {
-		linkSync(aside, path);
+		said = JSON.parse(readFileSync(aside, "utf8"));
 	} catch (error) {
-		if (!coded(error, "EEXIST")) throw error;
+		putBack(aside, path);
+		throw error;
 	}
-	rmSync(aside, { force: true });
-	return false;
+	if (isRecord(said) && said.parkedAt === packed) return aside;
+	putBack(aside, path);
+	return undefined;
 }
 
 /** What retiring a park came to: its line, and whether the word ends well. */
@@ -140,40 +202,54 @@ export interface ParkRetired {
 	readonly well: boolean;
 }
 
+/** The park a retiring is asked to retire, and where it reads. */
+export interface Retiring {
+	readonly hypha: string;
+	readonly session: string;
+	/** The session's done file in this machine's handover, as read; none where none reads. */
+	readonly done: unknown;
+	readonly from: RetiresFrom;
+	/** The asking process's id, which the marker it sets aside is named by. */
+	readonly self: number;
+}
+
 /**
- * Retires what `session`'s pack left parked on this machine, as its
- * done file `done` says it, and answers what it came to.
+ * Retires what the session's pack left parked on this machine, as its
+ * done file says it, and answers what it came to.
  */
-export function parkRetired(
-	session: string,
-	done: unknown,
-	from: RetiresFrom,
-	self: number,
-): ParkRetired {
+export function parkRetired(retiring: Retiring): ParkRetired {
+	const { hypha, session, from } = retiring;
 	const kept = (why: string, well = true): ParkRetired => ({
 		line: { kind: "park", session, did: "kept", why },
 		well,
 	});
-	const packed = parkedAtOf(done);
-	if (packed === undefined) {
-		return kept(
-			"no done file here says it was packed where it lay parked, so nothing of a park is this word's to retire",
-		);
-	}
+	const packed = parkedAtOf(retiring.done, hypha, session);
 	try {
-		const standing = readParked(session, from.park);
+		const path = parkedPath(session, from.park);
+		// It throws where a fault of the moment kept the marker unread.
+		const standing = markerStandingAt(path, undefined, from.said);
 		if (standing === undefined) {
 			return kept(
-				`no marker of this boot says it is parked here, so the park made at ${packed} is retired already or was never this boot's`,
+				packed === undefined
+					? "no marker of this boot says it is parked here, so there is nothing to retire"
+					: `no marker of this boot says it is parked here, so the park made at ${packed} is retired already or was never this boot's`,
+			);
+		}
+		if (packed === undefined) {
+			return kept(
+				`a marker of this boot says it is parked here, and no done file of ${session} in ${hypha}'s handover says which park was packed, so it is kept and nothing retires it`,
+				false,
 			);
 		}
 		const again = `it parked here again after the park its carry took, made at ${packed}, and keeps that park`;
 		if (standing.parkedAt !== packed) return kept(again);
+		const aside = setAside(path, packed, retiring.self);
+		if (aside === undefined) return kept(again);
+		// Only now, with the marker in hand known to be the park packed.
 		takeWarmingCarry(from.warming, session);
 		takePendingWarms(from.pending, session);
 		dropWill(from.flow, session);
-		if (!markerTaken(parkedPath(session, from.park), packed, self))
-			return kept(again);
+		rmSync(aside, { force: true });
 		return { line: { kind: "park", session, did: "retired" }, well: true };
 	} catch (error) {
 		return kept(
@@ -196,7 +272,7 @@ export interface RetiresAt {
 	readonly workspaces: string;
 	readonly names: NamesHere;
 	readonly from: RetiresFrom;
-	/** The asking process's id, which the marker it sets aside is named by. */
+	/** The asking process's id ({@link Retiring.self}). */
 	readonly self: number;
 }
 
@@ -237,11 +313,18 @@ export function retireAnswered(
 		return wrongly(`Say which session's park to retire: ${RETIRES}.`);
 	}
 	const found = handoverHere(at.workspaces, hypha, session, at.names);
-	const done =
-		"untold" in found
-			? undefined
-			: readHandover(doneFileOf(found.from, session));
-	const retired = parkRetired(session, done, at.from, at.self);
+	if ("untold" in found) {
+		// Which handover is this machine's own isn't known, so nothing is judged.
+		say({ kind: "failed", why: found.untold });
+		return 1;
+	}
+	const retired = parkRetired({
+		hypha,
+		session,
+		done: readHandover(doneFileOf(found.from, session)),
+		from: at.from,
+		self: at.self,
+	});
 	say(retired.line);
 	return retired.well ? 0 : 1;
 }
