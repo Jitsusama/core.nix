@@ -44,3 +44,60 @@ async fn a_weaving_stands_past_its_few_seconds_while_the_ties_are_the_very_ties(
         "and the cell the message tied says the network it joined"
     );
 }
+
+// A weaving past its few seconds parsed every tie record of the day,
+// though a message moves its sender's talk and the ties it makes and
+// no other record, and a fold of the day whole hands again the bytes
+// of every record that said the same.
+#[tokio::test]
+async fn a_weaving_reads_again_only_the_tie_records_that_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let present = [
+        ("s-kelp", "KELP01", json!({}), true),
+        ("s-tern", "TERN01", json!({}), true),
+        ("s-reef", "REEF01", json!({}), true),
+        ("s-gull", "GULL01", json!({}), true),
+    ];
+    let (shared, store) = skiff_woven(dir.path(), &present);
+    let now = jiff::Timestamp::now().as_millisecond();
+    let who = shared.who();
+    shared.woven_at(|| now + 6_000);
+    let before = Arc::clone(&shared.ties_named(&who, now + 6_000).ties);
+
+    talked(&store, "REEF01", "GULL01");
+    shared.read_messages();
+    let after = Arc::clone(&shared.ties_named(&who, now + 12_000).ties);
+    let moved = |then: &woven::Ties, next: &woven::Ties| {
+        let anew = next
+            .iter()
+            .filter(|(key, record)| then.get(*key) != Some(*record));
+        anew.count()
+    };
+    let heard = moved(&before, &after);
+    assert!(
+        0 < heard && heard < after.len(),
+        "the message moved some of the tie records and not every one: {heard} of {}",
+        after.len()
+    );
+    woven::read_once::READ.set(0);
+    shared.woven_at(|| now + 12_000);
+    assert_eq!(
+        usize::try_from(woven::read_once::READ.get()),
+        Ok(heard),
+        "the weaving after a message reads the records it moved and no other"
+    );
+
+    let folded = Arc::clone(&shared.ties_named(&who, now + 72_000).ties);
+    assert!(
+        !Arc::ptr_eq(&after, &folded),
+        "a minute on the day is folded whole, into ties of its own"
+    );
+    let faded = moved(&after, &folded);
+    woven::read_once::READ.set(0);
+    shared.woven_at(|| now + 72_000);
+    assert_eq!(
+        usize::try_from(woven::read_once::READ.get()),
+        Ok(faded),
+        "and the weaving of that fold reads only the records whose bytes are others"
+    );
+}
