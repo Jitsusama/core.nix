@@ -30,7 +30,7 @@
  * (lib/internal/quest/documents/far-attached.ts). An attachment is
  * said whole where it is short and outlined as a document is where it
  * is long. A hypha this machine's own files hold is read that way
- * from those files, asking no node (../beneath.ts).
+ * from those files, asking no node (../beneath/beneath.ts).
  *
  * The tool names a hypha by its tag, which says nothing of the day
  * the long id holds. On 17 December a session on a room showed ten
@@ -116,7 +116,7 @@ import {
 	heldBeneath,
 	READ_BENEATH,
 	showBeneath,
-} from "../beneath.ts";
+} from "../beneath/beneath.ts";
 import { readText, wordsSought } from "../document.ts";
 import { subdirForDocumentId } from "../queries.ts";
 import {

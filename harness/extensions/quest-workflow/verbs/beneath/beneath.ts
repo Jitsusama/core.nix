@@ -3,7 +3,7 @@
  * what is read there: a document's id, `attachments` for the list of
  * what the hypha attaches, or one of those by the name the list gives.
  *
- * The form was made for a hypha another machine keeps (far/far.ts),
+ * The form was made for a hypha another machine keeps (../far/far.ts),
  * and a hypha this machine keeps was refused it, with the folder its
  * files are in. A session can't tell beforehand which machine keeps a
  * hypha, so the form it was told to use for one failed for the other:
@@ -17,35 +17,35 @@
  */
 
 import { join } from "node:path";
-import { isTag, tagOf } from "../../../lib/core/quest/said.ts";
-import { isId } from "../../../lib/internal/quest/creation/id.ts";
+import { isTag, tagOf } from "../../../../lib/core/quest/said.ts";
+import { isId } from "../../../../lib/internal/quest/creation/id.ts";
 import {
 	discoverQuests,
 	type QuestEntry,
-} from "../../../lib/internal/quest/discovery/discovery.ts";
+} from "../../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	attachedHere,
 	attachmentHere,
 	LOOKED_MOST,
-} from "../../../lib/internal/quest/documents/attached-here.ts";
+} from "../../../../lib/internal/quest/documents/attached-here.ts";
 import {
 	ATTACHMENTS,
 	type AttachedFile,
 	attachedName,
-} from "../../../lib/internal/quest/documents/far-attached.ts";
-import { isQuestId } from "../../../lib/mesh/hyphae.ts";
-import { count } from "../../../lib/ui/count.ts";
-import { displayPath } from "../../../lib/ui/path.ts";
-import type { QuestState } from "../state.ts";
-import { addressOf } from "./address.ts";
-import { read, readText } from "./document.ts";
-import { subdirForDocumentId } from "./queries.ts";
+} from "../../../../lib/internal/quest/documents/far-attached.ts";
+import { isQuestId } from "../../../../lib/mesh/hyphae.ts";
+import { count } from "../../../../lib/ui/count.ts";
+import { displayPath } from "../../../../lib/ui/path.ts";
+import type { QuestState } from "../../state.ts";
+import { addressOf } from "../address.ts";
+import { read, readText } from "../document.ts";
+import { subdirForDocumentId } from "../queries.ts";
 import {
 	ok,
 	type QuestResult,
 	type QuestToolParams,
 	refuse,
-} from "./shared.ts";
+} from "../shared.ts";
 
 /** The longest attachment said whole, in bytes; a longer one is outlined. */
 const WHOLE_MOST = 24_000;

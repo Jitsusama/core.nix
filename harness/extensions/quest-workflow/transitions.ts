@@ -70,7 +70,7 @@ import type { QuestState } from "./state.ts";
 import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
-import { showBeneath } from "./verbs/beneath.ts";
+import { showBeneath } from "./verbs/beneath/beneath.ts";
 import { budget } from "./verbs/budget.ts";
 import { budgetSweep } from "./verbs/budget-sweep.ts";
 import { concludeOrRetire } from "./verbs/conclude.ts";

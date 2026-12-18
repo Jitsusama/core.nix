@@ -9,13 +9,13 @@
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
-import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { tagOf } from "../../../../lib/core/quest/said.ts";
-import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
-import { displayPath } from "../../../../lib/ui/path.ts";
-import { fakePi } from "../../../support/fake-pi.ts";
-import { caseFolder, refused, succeeded } from "../_helpers.ts";
+import { createQuestState } from "../../../../../extensions/quest-workflow/state.ts";
+import { handle } from "../../../../../extensions/quest-workflow/transitions.ts";
+import { tagOf } from "../../../../../lib/core/quest/said.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../../../lib/mesh/worker-socket.ts";
+import { displayPath } from "../../../../../lib/ui/path.ts";
+import { fakePi } from "../../../../support/fake-pi.ts";
+import { caseFolder, refused, succeeded } from "../../_helpers.ts";
 
 const folder = caseFolder("beneath-");
 
