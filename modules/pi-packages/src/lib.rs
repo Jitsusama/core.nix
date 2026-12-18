@@ -101,5 +101,6 @@ pub mod jiti;
 pub mod loaded;
 pub mod moves;
 pub mod run;
+mod swap;
 pub mod version;
 pub mod warm;

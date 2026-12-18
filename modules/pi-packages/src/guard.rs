@@ -297,6 +297,8 @@ fn ran(words: &[String], swap: &Swap, given: Given, within: Duration) -> Ran {
 
 /// The last line with words in it that a command wrote to stderr.
 fn last_line(errors: &Path) -> Option<String> {
+    // A file that can't be read gives no line and nothing more: the
+    // line only adds a detail to what the command's exit already said.
     let said = fs::read(errors).ok()?;
     String::from_utf8_lossy(&said)
         .lines()

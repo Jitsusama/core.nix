@@ -15,47 +15,48 @@ set -euo pipefail
 # too, rather than passing an empty value along.
 shopt -s inherit_errexit
 
-start=$1
 key=$2
 guard=$3
-plain=$4
 program=$5
 
-# The config file a service's command names.
-config_of() {
-  local found
-  found=$(grep -o '/nix/store/[^ ]*-pi-packages.json' <<<"$1" || true)
-  if [ -z "$found" ]; then
-    echo "the service names no pi-packages config in its command: $1" >&2
+# The config file each service's command names, the guarded account's
+# first.
+configs=()
+for start in "$1" "$4"; do
+  found=$(grep -o '/nix/store/[^ ]*-pi-packages.json' <<< "${start}" || true)
+  if [[ -z ${found} ]]; then
+    echo "the service names no pi-packages config in its command: ${start}" >&2
     exit 1
   fi
-  printf '%s\n' "$found"
-}
+  configs+=("${found}")
+done
+config=${configs[0]}
+unsaid=${configs[1]}
 
-config=$(config_of "$start")
-told=$(jq -cS --arg key "$key" '.packages[] | select(.key == $key) | .guard // "no guard"' "$config")
-wanted=$(jq -cS . <<<"$guard")
-if [ "$told" != "$wanted" ]; then
-  echo "pi-packages is told ${told:-of no package} for the package kept at $key, not $wanted"
+told=$(jq -cS --arg key "${key}" \
+  '.packages[] | select(.key == $key) | .guard // "no guard"' "${config}")
+wanted=$(jq -cS . <<< "${guard}")
+if [[ ${told} != "${wanted}" ]]; then
+  echo "pi-packages is told ${told:-of no package} for the package kept at ${key}, not ${wanted}"
   exit 1
 fi
 
-others=$(jq -c --arg key "$key" '[.packages[] | select(.key != $key) | select(has("guard"))]' "$config")
-if [ "$others" != "[]" ]; then
-  echo "pi-packages is told a guard for packages the account guarded none of: $others"
+others=$(jq -c --arg key "${key}" \
+  '[.packages[] | select(.key != $key) | select(has("guard"))]' "${config}")
+if [[ ${others} != "[]" ]]; then
+  echo "pi-packages is told a guard for packages the account guarded none of: ${others}"
   exit 1
 fi
 
-unsaid=$(config_of "$plain")
-unasked=$(jq -c '[.packages[] | select(has("guard"))]' "$unsaid")
-if [ "$unasked" != "[]" ]; then
-  echo "pi-packages is told a guard in an account that guards none: $unasked"
+unasked=$(jq -c '[.packages[] | select(has("guard"))]' "${unsaid}")
+if [[ ${unasked} != "[]" ]]; then
+  echo "pi-packages is told a guard in an account that guards none: ${unasked}"
   exit 1
 fi
 
 # The program refuses a guard it can't read whole as it reads its
 # settings, before it asks anything of a package.
-if ! said=$(HOME=$PWD "$program" --config "$config" status 2>&1); then
-  echo "pi-packages doesn't read the settings the account's guard is written in: $said"
+if ! said=$(HOME=${PWD} "${program}" --config "${config}" status 2>&1); then
+  echo "pi-packages doesn't read the settings the account's guard is written in: ${said}"
   exit 1
 fi
