@@ -42,9 +42,11 @@ pub mod looked;
 pub mod one;
 mod persons;
 pub(super) mod surface;
+mod told;
 pub(super) mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, signed_in, unnamed};
+use told::{Told, forebears, listing, says_as, told_as_listed};
 use unit::agents_unit;
 
 /// The name pi's own process goes by.
@@ -3184,34 +3186,6 @@ fn hosts_session(hosts: &Path, key: &str, pid: i32, ticks: u64, session: &str) -
             })
 }
 
-/// What a machine tells of the process that asks.
-#[derive(Debug, PartialEq, Eq)]
-enum Told {
-    /// It runs as an agent, in this unit or below this pi.
-    Agent(String),
-    /// It is the person's own.
-    Person,
-    /// Nothing could be read of it, or of a forebear.
-    Untold,
-    /// The machine's tool wasn't asked of it, or couldn't be heard
-    /// ([`Asked::Unasked`]): untold for now, by the node's own lack.
-    Unasked,
-}
-
-/// What a machine that tells of its processes by its tools tells of
-/// process `pid`, by what came of asking its `ps` for each process's
-/// id, parent and name.
-fn told_as_listed(pid: i32, listed: Asked) -> Told {
-    match listed {
-        Asked::Wrote(listed) => {
-            let listed = listing(&String::from_utf8_lossy(&listed));
-            forebears(pid, |process| listed.get(&process).cloned())
-        }
-        Asked::Nothing => Told::Untold,
-        Asked::Unasked => Told::Unasked,
-    }
-}
-
 /// Whether `said` may be put to a session when process `asker` asks, as
 /// `processes` tell it, answering whether its asker was seen to be the
 /// person's own: what claims to be from the person is refused from an
@@ -3252,24 +3226,6 @@ pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Resul
         );
     };
     says_as(processes.tell(pid)).and_then(|seen| persons::speaks(seen, pid, processes))
-}
-
-/// Whether what claims the person may be said by an asker `told` so,
-/// as [`may_say`] says of each.
-fn says_as(told: Told) -> Result<bool, String> {
-    match told {
-        Told::Agent(unit) => Err(format!(
-            "this asks from {unit}, an agent's, and an agent can't speak as the person: \
-             only the person's own login says what they say"
-        )),
-        Told::Person => Ok(true),
-        Told::Untold => Ok(false),
-        Told::Unasked => Err(
-            "this machine's processes couldn't be asked of just now, so what asks can't \
-             be told from an agent and can't speak as the person: ask again"
-                .to_owned(),
-        ),
-    }
 }
 
 /// Whether process `asker`, judged `by` as [`judge`] judges any asker,
@@ -3572,29 +3528,6 @@ fn owning<'a>(
         .ok_or_else(|| "this asks from no session this node knows".to_owned())
 }
 
-/// What `process`, a lookup of a process's name and parent, tells of `pid`
-/// by its forebears: an agent's below a process named pi, the person's
-/// once the chain ends without one.
-fn forebears(pid: i32, process: impl Fn(i32) -> Option<(String, i32)>) -> Told {
-    let mut at = pid;
-    for _ in 0..FOREBEARS {
-        let Some((name, parent)) = process(at) else {
-            return Told::Untold;
-        };
-        if name == PI {
-            return Told::Agent(format!("pi's process {at}"));
-        }
-        if name == PI_HOST {
-            return Told::Agent(format!("pi's host {at}"));
-        }
-        if parent <= 1 {
-            return Told::Person;
-        }
-        at = parent;
-    }
-    Told::Untold
-}
-
 /// A process's name and its parent's id, as its `status` file tells them.
 fn named(status: &str) -> Option<(&str, i32)> {
     let field = |key: &str| {
@@ -3604,30 +3537,6 @@ fn named(status: &str) -> Option<(&str, i32)> {
             .map(str::trim)
     };
     Some((field("Name:")?, field("PPid:")?.parse().ok()?))
-}
-
-/// Each process's name and parent, by its id, as `ps -axo
-/// pid=,ppid=,comm=` lists them: a Mac's `comm` is the program's whole
-/// path, spaces and all, so its name is what follows the last slash. A
-/// `node` in a folder named [`PI_HOST`] is the pi host's own, and goes by
-/// that name, so it is told from every other node program.
-fn listing(listed: &str) -> HashMap<i32, (String, i32)> {
-    listed
-        .lines()
-        .filter_map(|line| {
-            let (pid, rest) = line.trim_start().split_once(char::is_whitespace)?;
-            let (parent, command) = rest.trim_start().split_once(char::is_whitespace)?;
-            let command = command.trim();
-            let mut path = command.rsplit('/');
-            let name = path.next().unwrap_or(command);
-            let name = if name == "node" && path.next() == Some(PI_HOST) {
-                PI_HOST
-            } else {
-                name
-            };
-            Some((pid.parse().ok()?, (name.to_owned(), parent.parse().ok()?)))
-        })
-        .collect()
 }
 
 /// Whether `claim` names `process` as its session's own, so whatever

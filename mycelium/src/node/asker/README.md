@@ -39,6 +39,10 @@ What `../asker.rs` keeps apart from itself:
   unit declared is a label of launchd's, proved of the process
   launchd itself started under it and itself names as the one it
   runs as that label.
+- `told.rs`: what a machine tells of the process that asks, an
+  agent's, the person's or neither, as its forebears say and as a
+  listing of the machine's tools tells them; and whether one told
+  so may speak as the person.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
   and whether a command had that manager start it; and the login a
