@@ -36,6 +36,12 @@
  *   mark it was ({@link takeUpUnanswered}). On 18 December a session
  *   laid on a new install came back knowing none of it, and its row
  *   left the person's list with no act of theirs.
+ * - The mark says the session wants them, so it comes down as a run
+ *   ends that leaves no ask of theirs standing
+ *   ({@link restUnanswered}): that day one stood for an hour after
+ *   its session said it needed nothing of them. What the panel began
+ *   stays, so the next call that would ask is refused at once, and
+ *   that refusal says the mark again.
  *
  * `PI_TAKE_BACK=off` turns the ten minutes off, so a panel waits for as
  * long as it takes, as every panel did before; one standing when its
@@ -70,6 +76,7 @@ import { callAsks } from "../core/exec/call-signal.ts";
 import { callSignal, onCallEnded } from "../core/exec/index.ts";
 import { sessionEnv, sessionSlot } from "../core/session/index.ts";
 import {
+	heldCalls,
 	isAway,
 	linesHeard,
 	onAwayChange,
@@ -77,7 +84,11 @@ import {
 	saidHereAt,
 } from "../internal/away/state.ts";
 import { takeFirstStood } from "../internal/session/stood-before.ts";
-import { sessionWants, type Wants } from "../internal/session/wants.ts";
+import {
+	sessionWants,
+	type WantKind,
+	type Wants,
+} from "../internal/session/wants.ts";
 import { keysWatched, lastSeenAt } from "../ui/dock.ts";
 import { OUTCOME_GLYPH } from "../ui/outcome-glyphs.ts";
 import {
@@ -271,10 +282,16 @@ function forget(known: Quiet): void {
 function keep(known: Quiet): void {
 	const { session, since, began } = known;
 	if (session === undefined) return;
+	// A mark said and standing no longer came down at a run's end.
+	const down = began !== undefined && known.lower === undefined;
 	const holds =
 		since === undefined
 			? undefined
-			: { since, ...(began === undefined ? {} : { began }) };
+			: {
+					since,
+					...(began === undefined ? {} : { began }),
+					...(down ? { lowered: true as const } : {}),
+				};
 	writeKeptUnanswered(session, holds);
 }
 
@@ -341,7 +358,8 @@ function hearReturn(known: Quiet): () => void {
  * holds it, as after a reload, says nothing again. One that holds
  * none reads the session's file: what it finds refuses calls as the
  * process that wrote it did, until the person is seen, and where its
- * mark stood the mark is said again as it was. A start that could
+ * mark stood the mark is said again as it was; one a run's end had
+ * brought down is said at the first call refused. A start that could
  * never see them forgets it, as a call there does, so it is taken
  * up once the window is watched or their lines are heard, where
  * they are.
@@ -364,7 +382,49 @@ export function takeUpUnanswered(session: string): void {
 	if (!nobodySince(known)) return;
 	known.unhear = hearReturn(known);
 	// One whose start nothing kept can't be said as the mark it was.
-	if (kept.began !== undefined) known.lower = sayMark(known, sessionWants());
+	if (kept.began === undefined || kept.lowered === true) return;
+	known.lower = sayMark(known, sessionWants());
+}
+
+/** The kinds of want that are an ask of the person whatever they say. */
+const ASKS: readonly WantKind[] = ["question", "blocked", "secret-ask"];
+
+/**
+ * Brings the mark down as a run of the session ends that leaves no
+ * ask of the person standing: no reply's ask, no blocked end, no
+ * secret ask sent home, no call held for their return and no ask
+ * over the mark, as a row held for their word is. The mark says the
+ * session wants them, and a session that asks nothing wants nobody:
+ * its row would stand on their list with nothing to do for it. What
+ * the panel began stays, so nobody is taken to be here until they
+ * are seen, and the first call refused for that says the mark
+ * again. Called once whatever judges a run's end has said what the
+ * run asks (away-workflow), since a want said after would be missed.
+ */
+export function restUnanswered(): void {
+	const known = quiet();
+	const { lower } = known;
+	if (known.since === undefined || lower === undefined) return;
+	const wants = sessionWants();
+	if (ASKS.some((kind) => wants.stands?.(kind) !== false)) return;
+	if (heldCalls().length > 0) return;
+	// Said now, it has no ask over it; wants that can't say are left.
+	if (wants.saidNow?.(lower) !== true) return;
+	lower();
+	known.lower = undefined;
+	keep(known);
+}
+
+/**
+ * Says the mark again as a call is refused for nobody here, where a
+ * run's end brought it down or a start found it down: the session
+ * wants the person again.
+ */
+function markRefusing(known: Quiet, wants: Wants): void {
+	if (known.since === undefined || known.lower !== undefined) return;
+	known.lower = sayMark(known, wants);
+	known.unhear ??= hearReturn(known);
+	keep(known);
 }
 
 /**
@@ -431,8 +491,10 @@ export function askInTime(asking: Asking): AskInTime {
 		const told = keysWatched() || linesHeard();
 		const timed = !waitsForGood();
 		if (isAway()) return { takenBack: refusalFor(asking, "gone") };
-		if (timed && nobodySince(known))
+		if (timed && nobodySince(known)) {
+			markRefusing(known, wants);
 			return { takenBack: refusalFor(asking, "nobody") };
+		}
 		// The call this panel is asked for, where it has a signal of its
 		// own: one stopped already asks nobody.
 		const call = callSignal();
@@ -548,6 +610,7 @@ export function askInTime(asking: Asking): AskInTime {
 			unhearEnd?.();
 			leave();
 		}
+		if (taken.cause === "nobody") markRefusing(known, wants);
 		return { takenBack: refusalFor(asking, taken.cause, since) };
 	};
 }

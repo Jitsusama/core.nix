@@ -12,6 +12,13 @@
  * the process before it did and says the mark again as the mark it
  * was: under the same start, with nothing that was not said before,
  * so a reader of presences sees no leaving, no rising and no ring.
+ *
+ * The same day the mark stood for an hour after its session said it
+ * needed nothing of the person: a row with nothing behind it. So the
+ * mark comes down as a run ends that leaves no ask of theirs
+ * standing, while what the panel began stays: the next call that
+ * needs a yes is refused at once, and that refusal says the mark
+ * again, as the mark it was.
  */
 
 import { rmSync } from "node:fs";
@@ -29,12 +36,15 @@ import { declareGuard } from "../../../lib/guardian/policy.ts";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
 import {
 	resetUnanswered,
+	restUnanswered,
 	settleUnanswered,
 	TAKEN_BACK_AFTER_MS,
 	takeUpUnanswered,
 } from "../../../lib/guardian/unanswered.ts";
 import {
+	goAway,
 	hearLines,
+	hold,
 	resetAway,
 	sawTyping,
 } from "../../../lib/internal/away/state.ts";
@@ -288,5 +298,120 @@ describe("a start in another process of a session whose panel went unanswered", 
 
 		expect(heard).toHaveLength(said);
 		expect(sessionWants().stands?.("approval"), "still marked").toBe(true);
+	});
+});
+
+describe("the mark of a panel left unanswered, as a run ends", () => {
+	/** Whether the launcher is told this session waits on the person. */
+	const marked = () => sessionWants().stands?.("approval");
+
+	it("comes down where the run leaves no ask of the person standing, and is kept as down", async () => {
+		const said = await leftUnanswered();
+
+		restUnanswered();
+
+		expect(heard.slice(said.length)).toEqual([
+			{ kind: "approval", said: null },
+		]);
+		expect(readKeptUnanswered(SESSION)).toMatchObject({
+			began: standing(said)[0]?.since,
+			lowered: true,
+		});
+	});
+
+	it.each([
+		[
+			"a reply's ask stands",
+			() => sessionWants().raise("question", "Which colour?"),
+		],
+		[
+			"the run ended blocked",
+			() => sessionWants().raise("blocked", "Blocked on their login"),
+		],
+		[
+			"a secret ask waits on them at home",
+			() => sessionWants().raise("secret-ask", "A secret ask waits"),
+		],
+		[
+			"an act is held on a row for their word",
+			() =>
+				sessionWants().raise("approval", "Held for your word", undefined, {
+					choices: [{ value: "yes", label: "Yes" }],
+					take: () => {},
+				}),
+		],
+		[
+			"a call is held for their return",
+			() => {
+				goAway("finish the plan");
+				hold({ guard: GUARD, title: "Send" });
+			},
+		],
+	])("stays where %s", async (_, asks) => {
+		await leftUnanswered();
+		asks();
+		const said = heard.length;
+
+		restUnanswered();
+
+		expect(marked(), "still marked").toBe(true);
+		expect(heard.slice(said), "nothing said of it").toEqual([]);
+		expect(readKeptUnanswered(SESSION)).not.toHaveProperty("lowered");
+	});
+
+	it("leaves the next call that needs a yes refused at once, and that refusal says the mark again as it was", async () => {
+		const said = await leftUnanswered();
+		restUnanswered();
+
+		const { told, shown } = asked();
+
+		expect(await told).toEqual({
+			takenBack: expect.stringContaining(
+				"the person hasn't been seen here since",
+			),
+		});
+		expect(shown(), "a panel for nobody").toBe(false);
+		expect(heard.at(-1)).toEqual(markOf(said));
+		expect(readKeptUnanswered(SESSION)).not.toHaveProperty("lowered");
+	});
+
+	it("comes down again at the end of the run whose call was refused", async () => {
+		await leftUnanswered();
+		restUnanswered();
+		await asked().told;
+
+		restUnanswered();
+
+		expect(marked(), "after the second run's end").toBe(false);
+	});
+
+	it("says nothing at a start in another process, which refuses and then says the mark as it was", async () => {
+		const said = await leftUnanswered();
+		restUnanswered();
+
+		startedAgain();
+		const quiet = [...heard];
+		await asked().told;
+
+		expect(quiet, "at the start").toEqual([]);
+		expect(heard).toEqual([markOf(said)]);
+	});
+
+	it("forgets what the panel began once the person is seen, though no mark stands", async () => {
+		await leftUnanswered();
+		restUnanswered();
+		await vi.advanceTimersByTimeAsync(MINUTE);
+
+		sawTyping(new Date());
+
+		expect(readKeptUnanswered(SESSION)).toBeUndefined();
+		expect(await asks(), "the next call asks").toBe(true);
+	});
+
+	it("does nothing where no panel went unanswered", () => {
+		restUnanswered();
+
+		expect(heard).toEqual([]);
+		expect(readKeptUnanswered(SESSION)).toBeUndefined();
 	});
 });

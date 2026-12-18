@@ -892,6 +892,18 @@ The 10 minutes are counted for you, not for the panel:
   nobody is there: a later call that would ask is refused at once,
   without a panel, until one of those shows you are. A session
   nobody sits at waits 10 minutes once, not once for every call.
+- While it refuses, the session is marked on your list as wanting
+  you. The mark comes down as a run of the session ends that leaves
+  nothing asked of you: no reply closing on a `Needs you:` line, no
+  question or `Blocked:` standing, no secret ask waiting at home, no
+  call held for your return and no act held on a row for your word
+  (`mark-rests.ts`). On 18 December one stood for an hour after its
+  session said it needed nothing of you. The refusing goes on: the
+  next call that would ask is refused at once, and marks the session
+  again, as the mark it was, so nothing rings for it.
+- The session's file keeps what the panel began until you are seen,
+  so a session started again, as on a new install, refuses and is
+  marked as it was.
 
 `PI_TAKE_BACK=off` turns the 10 minutes off, and with them the
 refusals that follow an unanswered panel: a panel then stands until

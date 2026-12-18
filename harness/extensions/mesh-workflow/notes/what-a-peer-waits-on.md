@@ -52,7 +52,10 @@ and `since` the panel's ask was said under and says no count,
 and it ends once the person is seen. A session started again in
 another process says it again under that `id` and `since`, read
 from the session's file of kept rows, so a harness laid afresh
-takes no mark off their list. An older harness, and a
+takes no mark off their list. It ends too as a run of its session
+ends that leaves no ask of the person standing, and is said again
+under that `id` and `since` at the next call the session refuses
+for nobody being there. An older harness, and a
 session reloaded onto this code and not yet restarted, says such
 a mark with no `unanswered`, as any approval; a reader that names
 an ask by its want and its count together then takes it under

@@ -361,7 +361,7 @@ describe("what a panel left unanswered began, kept beside a session's rows", () 
 		takeKeptRows("s-1", "s-2", dir);
 
 		expect(lying("s-2")).toEqual({ rows: [CLOSE], unanswered: MARKED });
-		expect(fs.existsSync(join(dir, "s-1.json"))).toBe(false);
+		expect(fs.readdirSync(dir), "the files left").not.toContain("s-1.json");
 	});
 
 	it("goes alone to the session that carries on, where no row stood", () => {
@@ -370,7 +370,7 @@ describe("what a panel left unanswered began, kept beside a session's rows", () 
 		takeKeptRows("s-1", "s-2", dir);
 
 		expect(readKeptUnanswered("s-2", dir)).toEqual(MARKED);
-		expect(fs.existsSync(join(dir, "s-1.json"))).toBe(false);
+		expect(fs.readdirSync(dir), "the files left").not.toContain("s-1.json");
 	});
 
 	it("stands under the one the session that carries on keeps of its own", () => {
