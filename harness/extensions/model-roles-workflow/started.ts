@@ -573,9 +573,12 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 		if (why !== undefined && stays) tell(why);
 	};
 	// A pi with no bus hands no kind (wiring/session.ts), and hears none.
-	pi.events?.on(KIND_HANDED, (said) => {
+	const unlisten = pi.events?.on(KIND_HANDED, (said) => {
 		if (isKindHanded(said)) said.moves.push(onKind(said));
 	});
+	// pi's bus outlives a reload and a seed's kind is handed at every
+	// start: left on, this runtime would hear it beside the next one.
+	if (unlisten !== undefined) pi.on("session_shutdown", () => unlisten());
 	registerMoveUp(pi, { settled: deps.settled, argv: deps.argv, chosen });
 
 	// A pi from before virtual models has nothing to register a role

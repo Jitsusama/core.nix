@@ -154,7 +154,9 @@ the seed it hands the session, under `kind`, and the session's own
 harness reads it there (`lib/roles/handed.ts`): quest-workflow says
 it on the session's bus as it takes the seed, and waits, before the
 start's first words go, for this extension to move the session onto
-what the table names for the kind's role (`started.ts`). The session
+what the table names for the kind's role (`started.ts`). It listens
+until its runtime ends, since the bus outlives a reload and the seed's
+kind is said again at the start that follows. The session
 started on what its machine starts any session on, so a row that
 names nothing it can ask moves nothing and reads no settings, and
 neither does a move pi refuses or one that fails. A session that
