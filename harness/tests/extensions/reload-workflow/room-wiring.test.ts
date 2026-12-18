@@ -674,7 +674,8 @@ describe("a room's seat whose session reloads onto a tree of this harness", () =
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
 		vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
 		vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
-		if (takesTree) vi.stubEnv("PI_ROOM_TAKES_HARNESS_TREE", "1");
+		// Said either way: run on a room, the room's own word would stand.
+		vi.stubEnv("PI_ROOM_TAKES_HARNESS_TREE", takesTree ? "1" : "");
 		laid.runs = join(dir, "store", "now");
 		const room = seat();
 		await room.fire("session_start", { reason: "startup" });
