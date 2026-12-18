@@ -25,7 +25,8 @@
 # `by-tests `. It leaves no line where a test failed, and none where
 # the tests judged less than they were given: where they found no
 # test, where they ended 0 and named one that failed, where one they
-# found ran no case (a host's, which such a run has no runtime for),
+# found ran no case (a host's on a room with no runtime, since
+# `related-host.sh` runs each such file again on the hosts' runtime),
 # where such a path is itself a test they didn't find (one of the
 # browser's lane, or one named `.test.` under an ending neither lane
 # takes), and where both took every such path away. That head is
@@ -57,8 +58,10 @@
 # importing it, as one that starts pi, which loads an extension by
 # its path. A merged run runs neither, so a fault only such a test
 # would find is found by the next whole run on main. A host's test
-# that does import the file runs no case here, which ends the run 90
-# and gates the head again at a join, as before. And a file of the
+# that does import the file runs on the hosts' runtime after the
+# two lanes (`related-host.sh`), and ends the run 90, gating the head
+# again at a join, only where the room has no runtime for it or it
+# ran no case there either. And a file of the
 # source that no test imports passes beside one that a test does, on
 # the rules alone: a rule of the package names each such file that
 # holds code and fails where another comes
