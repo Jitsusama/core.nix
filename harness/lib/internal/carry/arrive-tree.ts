@@ -36,11 +36,9 @@
  */
 
 import { existsSync, renameSync } from "node:fs";
-import { join } from "node:path";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
-import { guardsGitFolder } from "../fence/fence.ts";
-import { real, treeGit, within } from "../sandbox/tree-git.ts";
+import { within } from "../sandbox/tree-git.ts";
 import { type Grants, grantsOf, type Holding } from "./arrival-holds.ts";
 import { placedFor, placeRefused } from "./arrival-place.ts";
 import {
@@ -49,8 +47,8 @@ import {
 	branchesStayed,
 } from "./arrive-branches.ts";
 import { andLeft, claimed, letGoOf, strayClonesGone } from "./clone-aside.ts";
-import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
-import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
+import { type Cut, cutFrom, uncut } from "./cut.ts";
+import { type FenceAt, fencedExec } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -70,7 +68,14 @@ import {
 } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
-import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
+import {
+	changedThere,
+	gitThere,
+	noCloneFor,
+	notTreeOf,
+	sharedAt,
+} from "./stands-there.ts";
+import { cloningAt, twinOf } from "./twin.ts";
 import { twinCloned } from "./twin-objects.ts";
 
 /**
@@ -435,27 +440,23 @@ function unreadHead(
 	return `its branch ${tree.branch} may be left at ${tree.head}, ${stood}, since git couldn't say which branch the tree was on: ${said}`;
 }
 
-/**
- * Whether the tree that stands at `path` is a checkout the fence
- * guards or a worktree of one, read from the disk alone: its settings
- * and its origin are then the person's, which no fenced command
- * writes, so the arrival's own git runs there as it does where it
- * cuts one.
- */
-function standsGuarded(path: string, home: string): boolean {
-	const top = real(path);
-	const own = real(home);
-	if (guardsGitFolder(join(top, ".git"), own)) return true;
-	const common = treeGit(top, own)?.common;
-	return common !== undefined && guardsGitFolder(real(common), own);
-}
+/** Why a fenced session is made no clone where nothing stands, as its arrival says each. */
+const NO_CLONE = {
+	among:
+		"Its place lies among the checkouts a fence guards, whose git an arrival runs as its own, so no checkout is made there from an address this session's done file names. Where that checkout is yours to have here, clone it there yourself and arrive again.",
+	// Said before a clone that may be all of World is made and thrown away.
+	strict:
+		"Its session runs in a strict fence, which runs no command in a folder that holds its own git folder, as a clone does, so a tree cloned for it could be given no git: it isn't cloned. A strict session's tree arrives where it is cut from a checkout the fence guards, or from a room's store.",
+};
 
 /**
  * The tree cloned where nothing is, or fetched where it already stands
  * with the same origin and nothing of its own changed; or why not.
  * `exec` is the arrival's own; where `here` names the session's fence,
  * a tree made from its origin, and one that stands unguarded, is
- * given a git inside it.
+ * given a git inside it. What it reads before it writes anything is
+ * judged in [`stands-there.ts`](stands-there.ts), which a machine
+ * asked what it would refuse reads by too ([`lands.ts`](lands.ts)).
  */
 async function readyTree(
 	exec: Exec,
@@ -477,16 +478,8 @@ async function readyTree(
 	if (!existsSync(path)) {
 		// The tree isn't there yet: within judges it where it would be made.
 		if (within(path, here.trees)) {
-			const checkout = await guardedCheckoutOf(
-				exec,
-				path,
-				tree.origin,
-				here.home,
-			);
-			const holder =
-				checkout === undefined
-					? undefined
-					: await holderOf(exec, checkout, tree.branch);
+			const shared = await sharedAt(exec, tree, path, here.home);
+			const { checkout, holder } = shared;
 			if (holder !== undefined && tree.own !== true) {
 				return no(
 					`Its branch ${tree.branch} is checked out at ${holder}, which shares its branches, so it isn't moved from under it.`,
@@ -501,17 +494,8 @@ async function readyTree(
 					: { kind: "cut", git: gitIn(exec, path), ...cut };
 			}
 		}
-		if (inside !== undefined && amongCheckouts) {
-			return no(
-				"Its place lies among the checkouts a fence guards, whose git an arrival runs as its own, so no checkout is made there from an address this session's done file names. Where that checkout is yours to have here, clone it there yourself and arrive again.",
-			);
-		}
-		// Said before a clone that may be all of World is made and thrown away.
-		if (inside !== undefined && here.strict === true) {
-			return no(
-				"Its session runs in a strict fence, which runs no command in a folder that holds its own git folder, as a clone does, so a tree cloned for it could be given no git: it isn't cloned. A strict session's tree arrives where it is cut from a checkout the fence guards, or from a room's store.",
-			);
-		}
+		const none = noCloneFor(inside !== undefined, here.strict, amongCheckouts);
+		if (none !== undefined) return no(NO_CLONE[none]);
 		const twin = await twinOf(exec, path, tree.origin);
 		if (twin === undefined && here.left() <= 0) {
 			return no(NOT_CLONED);
@@ -573,31 +557,11 @@ async function readyTree(
 			? { kind: "cloned", git }
 			: { kind: "cloned", git, unsure };
 	}
-	const git = gitIn(
-		inside === undefined || standsGuarded(path, here.home)
-			? exec
-			: inside(path),
-		path,
-	);
-	const asked = await git.run("rev-parse", "--show-toplevel");
-	// A fence that ran nothing says nothing of what stands there.
-	const unrun = unrunInFence(asked);
-	if (unrun !== undefined) return no(`It couldn't be read: ${unrun}`);
-	// A fenced git's answer is its session's word, and may name nothing.
-	const top = asked.code === 0 ? real(asked.stdout.trim()) : undefined;
-	if (top === undefined || top !== real(path)) {
-		return no("Something is already there that isn't a git tree of its own.");
-	}
-	const origin = await git.said("config", "--get", "remote.origin.url");
-	if (origin !== tree.origin) {
-		return no(
-			`The tree already there has another origin, ${origin ?? "none"}.`,
-		);
-	}
+	const git = gitThere(exec, path, here.home, inside);
+	const another = await notTreeOf(git, path, tree.origin);
+	if (another !== undefined) return no(another.why);
 	if (await standsAsCarried(git, tree, from)) return { kind: "already", git };
-	if (
-		(await git.said("status", "--porcelain", "--untracked-files=all")) !== ""
-	) {
+	if (await changedThere(git)) {
 		return no(
 			"The tree already there has changes of its own, which arriving would write over.",
 		);

@@ -10,6 +10,7 @@
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path>]
+ *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
  *   node scripts/pi-carry.ts left [--session <id>]
@@ -103,6 +104,11 @@
  * runs, whether a tree bound for the room's shared trees is made
  * there. It reads none of the person's state.
  *
+ * `lands`, asked before a session quits where it runs, reads its
+ * trees on standard input and says `{"kind": "lands", "refusals"}`:
+ * each this machine's arrival would refuse by what stands here now
+ * (lib/internal/carry/lands-here.ts). It exits 1 where it names any.
+ *
  * Each exits 64 when it was asked wrongly. `--help` says how to ask it,
  * on stdout, before any of the person's state is read.
  */
@@ -154,6 +160,7 @@ import {
 	CARRY_HELP,
 	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
+import { handedOn, landsHere } from "../lib/internal/carry/lands-here.ts";
 import {
 	keepingLooks,
 	logInUseAmong,
@@ -296,7 +303,9 @@ if (positionals[0] === "begins") {
 	process.exit(0);
 }
 
-const settling = positionals[0] === "settle";
+const landing = positionals[0] === "lands";
+// Asked of this machine about one session it names, as a settle is.
+const settling = positionals[0] === "settle" || landing;
 const arriving =
 	positionals[0] === "arrive" ||
 	positionals[0] === "where" ||
@@ -308,7 +317,7 @@ if (
 	positionals.length > (arriving || settling ? 2 : 1)
 ) {
 	refuse(
-		"Say which hypha: pi-carry <hypha> --to <machine>, pi-carry arrive (or where, or fence) <hypha> --from <machine> --session <id>, or pi-carry settle <hypha> --session <id> [--tree <path>].",
+		"Say which hypha: pi-carry <hypha> --to <machine>, pi-carry arrive (or where, or fence) <hypha> --from <machine> --session <id>, pi-carry settle <hypha> --session <id> [--tree <path>], or pi-carry lands <hypha> --session <id>.",
 	);
 }
 
@@ -329,11 +338,18 @@ const workspaces = questWorkspacesRoot();
 if (settling) {
 	const { session, tree } = values;
 	if (session === undefined || !SESSION_ID.test(session)) {
-		refuse("Say which session's old place to let go, with --session.");
+		refuse(
+			landing
+				? "Say which session would land, with --session."
+				: "Say which session's old place to let go, with --session.",
+		);
 	}
-	const asked = { exec, home, workspaces, hypha: quest, session, tree, say };
+	const asked = { exec, home, workspaces, hypha: quest, session, say };
+	if (landing) {
+		process.exit(await landsHere({ ...asked, handed: handedOn(), signal }));
+	}
 	const lane = laneAtSettle();
-	process.exit(await settledHere({ ...asked, lane, self: process.pid }));
+	process.exit(await settledHere({ ...asked, tree, lane, self: process.pid }));
 }
 
 if (arriving) {

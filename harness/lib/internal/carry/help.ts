@@ -68,6 +68,7 @@ Usage:
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID [--tree PATH]
+  pi-carry lands HYPHA --session ID
   pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
@@ -91,6 +92,12 @@ Forms:
            the one --tree names by its whole path, as its session
            asks from where it landed; a path the carry left no
            tree at is asked wrongly
+  lands    say what this machine's arrival would refuse of a
+           session's trees by what stands here now, before the
+           session quits where it runs: handed the trees as one
+           JSON object on standard input, it prints one line
+           naming each refusal, changes nothing and exits 1
+           where it names any
   shed     take an ended hypha's scratch away here, asked by a
            node that couldn't empty it; a machine's first ask
            lists it and takes nothing

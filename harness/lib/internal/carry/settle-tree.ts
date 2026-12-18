@@ -216,6 +216,29 @@ export async function manyHands(
 }
 
 /**
+ * The commit `tree`'s branch stands at here, where it holds commits
+ * the carried head lacks; nothing where there is no such branch here
+ * or the carried head has all of it. The carried head must be here,
+ * as it is once its commits were taken: asked of one that isn't, git
+ * can't say, which reads as lacking.
+ */
+export async function aheadHere(
+	git: ViewGit,
+	tree: Pick<HandedTree, "branch" | "head">,
+): Promise<string | undefined> {
+	const local = await git.said(
+		"rev-parse",
+		"--verify",
+		"-q",
+		`refs/heads/${tree.branch}`,
+	);
+	return local !== undefined &&
+		!(await git.ok("merge-base", "--is-ancestor", local, tree.head))
+		? local
+		: undefined;
+}
+
+/**
  * Checks the tree out on its branch at its head and gives it its
  * changes; answers why not, or nothing once it stands as carried. A
  * branch here holding commits the carried one lacks is never moved.
@@ -227,16 +250,7 @@ export async function standOnBranch(
 	from: string,
 	told: readonly string[] = [],
 ): Promise<string | undefined> {
-	const local = await git.said(
-		"rev-parse",
-		"--verify",
-		"-q",
-		`refs/heads/${tree.branch}`,
-	);
-	if (
-		local !== undefined &&
-		!(await git.ok("merge-base", "--is-ancestor", local, tree.head))
-	) {
+	if ((await aheadHere(git, tree)) !== undefined) {
 		return `Its branch ${tree.branch} here has commits the carried one lacks.`;
 	}
 	const checkedOut = await git.run(
@@ -340,6 +354,27 @@ async function shownRemoved(
 }
 
 /**
+ * How the tree `git` reads stands against the carried one: elsewhere
+ * than on its branch at its head, or there, clean or with changes no
+ * commit has.
+ */
+export async function stoodAgainst(
+	git: ViewGit,
+	tree: Pick<HandedTree, "branch" | "head">,
+): Promise<"elsewhere" | "clean" | "changed"> {
+	if (
+		(await git.said("symbolic-ref", "-q", "--short", "HEAD")) !== tree.branch
+	) {
+		return "elsewhere";
+	}
+	if ((await git.said("rev-parse", "HEAD")) !== tree.head) return "elsewhere";
+	return (await git.said("status", "--porcelain", "--untracked-files=all")) ===
+		""
+		? "clean"
+		: "changed";
+}
+
+/**
  * Whether the tree already stands as carried: on its branch at its head,
  * with its changes in place, as arriving left it before.
  */
@@ -348,17 +383,11 @@ export async function standsAsCarried(
 	tree: HandedTree,
 	from: string,
 ): Promise<boolean> {
-	if (
-		(await git.said("symbolic-ref", "-q", "--short", "HEAD")) !== tree.branch
-	) {
-		return false;
-	}
-	if ((await git.said("rev-parse", "HEAD")) !== tree.head) return false;
-	const changed =
-		(await git.said("status", "--porcelain", "--untracked-files=all")) !== "";
-	if (tree.patch === undefined) return !changed;
+	const stood = await stoodAgainst(git, tree);
+	if (stood === "elsewhere") return false;
+	if (tree.patch === undefined) return stood === "clean";
 	return (
-		changed &&
+		stood === "changed" &&
 		git.ok("apply", "--binary", "--reverse", "--check", join(from, tree.patch))
 	);
 }

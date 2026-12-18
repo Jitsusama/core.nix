@@ -202,29 +202,20 @@ export async function roomTree(
 	room: Room,
 	left: () => number,
 	astray: () => string | undefined,
-	notOwn?: (seen: string | undefined, builtOn: boolean) => string | undefined,
+	notOwn?: NotOwn,
 	inTurn: InTurn = (_name, work) => work(),
 ): Promise<Made> {
-	const standing = () => notAsCarried(exec, tree, from, path, room);
-	// Why what stands there stays; nothing where it is put aside.
-	const stays = (
-		other: Other,
-		builtOn: boolean,
-		seen?: string,
-	): string | undefined => {
-		if (other.behind !== true || notOwn === undefined) return other.why;
-		const why = notOwn(seen, builtOn);
-		return why === undefined ? undefined : `${other.why} ${NOT_ASIDE}: ${why}.`;
-	};
+	const asCarried = (git: ViewGit) => standsAsCarried(git, tree, from);
+	const standing = () => notAsCarried(exec, tree, path, room, asCarried);
+	const stays = (other: Other, builtOn: boolean, seen?: string) =>
+		staysOf(other, builtOn, notOwn, seen);
 	const returns = existsSync(path);
 	if (returns) {
-		const other = await standing();
-		if (other === undefined) return { did: "fetched" };
-		// Whether the carried tree builds on it is only known once that
-		// tree's commits are here, so this first look takes its word for
-		// it and the look after the clone is made asks git.
-		const why =
-			stays(other, other.at !== undefined) ?? asideUnready(room.aside);
+		// The look after the clone is made asks git what this one took
+		// the standing tree's word for.
+		const first = await standingAt(exec, tree, path, room, asCarried, notOwn);
+		if (first === undefined) return { did: "fetched" };
+		const why = first.stays ?? asideUnready(room.aside);
 		if (why !== undefined) return { did: "refused", why };
 	}
 	const store = await storeOf(exec, room.store, tree.origin);
@@ -402,6 +393,53 @@ export async function roomTree(
 	}
 }
 
+/** Why a tree standing behind the carried one isn't its session's own to put aside. */
+type NotOwn = (
+	seen: string | undefined,
+	builtOn: boolean,
+) => string | undefined;
+
+/** Why what stands there stays; nothing where it is put aside. */
+function staysOf(
+	other: Other,
+	builtOn: boolean,
+	notOwn: NotOwn | undefined,
+	seen?: string,
+): string | undefined {
+	if (other.behind !== true || notOwn === undefined) return other.why;
+	const why = notOwn(seen, builtOn);
+	return why === undefined ? undefined : `${other.why} ${NOT_ASIDE}: ${why}.`;
+}
+
+/**
+ * What a first look finds standing at `path` in a room's shared
+ * trees, before anything is made: nothing where it stands as carried,
+ * as `asCarried` reads it, and else whether it is a tree of the
+ * carried one's origin that only stands elsewhere, and why it stays
+ * there, which is nothing where it is its session's own to put aside.
+ * Whether the carried tree builds on it is only known once that
+ * tree's commits are here, so this look takes the standing tree's
+ * word for it. A machine asked what it would refuse looks so too
+ * ([`lands.ts`](lands.ts)).
+ */
+export async function standingAt(
+	exec: Exec,
+	tree: HandedTree,
+	path: string,
+	room: Room,
+	asCarried: (git: ViewGit) => Promise<boolean>,
+	notOwn?: NotOwn,
+): Promise<
+	{ readonly behind: boolean; readonly stays: string | undefined } | undefined
+> {
+	const other = await notAsCarried(exec, tree, path, room, asCarried);
+	if (other === undefined) return undefined;
+	return {
+		behind: other.behind === true,
+		stays: staysOf(other, other.at !== undefined, notOwn),
+	};
+}
+
 /**
  * Why no tree is made in the arrivals' folder at `making`: it, or the
  * folder it lies in, is no folder of its own, so a link there would
@@ -462,8 +500,10 @@ function makes(folder: string): boolean {
 
 /**
  * Why what stands at `path` isn't the tree as carried: a git tree of
- * its own with the same origin, on its branch at its head with its
- * changes, as an arrival before left it; nothing where it is. A fenced
+ * its own with the same origin that stands as carried, which
+ * `asCarried` says of the git it is read through: on its branch at
+ * its head with its changes, as an arrival before left it; nothing
+ * where it is. A fenced
  * command on the room can write what stands there, its settings and
  * hooks included, so git reads it with those put aside, and reads
  * nothing of one whose settings name a program that can't be. It is
@@ -473,9 +513,9 @@ function makes(folder: string): boolean {
 async function notAsCarried(
 	exec: Exec,
 	tree: HandedTree,
-	from: string,
 	path: string,
 	room: Room,
+	asCarried: (git: ViewGit) => Promise<boolean>,
 ): Promise<Other | undefined> {
 	const own = join(path, ".git");
 	if (!isFolder(own) || existsSync(join(own, "commondir"))) {
@@ -502,7 +542,7 @@ async function notAsCarried(
 		return {
 			why: `The tree that stands there has another origin, ${NEVER_WRITTEN}`,
 		};
-	if (await standsAsCarried(git, tree, from)) return undefined;
+	if (await asCarried(git)) return undefined;
 	const on = await git.said("symbolic-ref", "-q", "--short", "HEAD");
 	const head = on === tree.branch ? await git.said("rev-parse", "HEAD") : "";
 	const at =
