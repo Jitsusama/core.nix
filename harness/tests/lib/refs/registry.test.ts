@@ -254,11 +254,11 @@ describe("parseRef and parseAllRefs", () => {
 	it("parseAllRefs returns every match across types in registration order", () => {
 		const text = [
 			"Look at https://github.com/quay/wharf/pull/47281",
-			"and https://github.com/shop/runtime/issues/123",
+			"and https://github.com/reef/runtime/issues/123",
 			"plus https://harbour.slack.com/archives/C0AJY0FLK8Q/p1778683833000200",
 		].join("\n");
 		expect(parseAllRefs(text)).toEqual([
-			{ type: "github-issue", value: "shop/runtime#123" },
+			{ type: "github-issue", value: "reef/runtime#123" },
 			{ type: "github-pr", value: "quay/wharf#47281" },
 			{ type: "slack-message", value: "harbour/C0AJY0FLK8Q/p1778683833000200" },
 		]);

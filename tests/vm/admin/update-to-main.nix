@@ -14,11 +14,17 @@
 { self, pkgs }:
 let
   # The key the tests sign main with, made for them and trusted nowhere
-  # else (update-to-main-signer).
+  # else, kept as its base64 alone (update-to-main-signer.base64) and made
+  # whole here as ssh-keygen wrote it (tests/stand-ins/armoured.nix says why).
+  signerKey = pkgs.writeText "update-to-main-signer" (
+    import ../../stand-ins/armoured.nix "OPENSSH PRIVATE KEY" (
+      builtins.readFile ./update-to-main-signer.base64
+    )
+  );
   signer = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID4JfIRFzk0AAx0rVEpD5mF9Vt+mlZd6CtKZowiuoF4C";
   values = pkgs.writeText "update-to-main-values.json" (
     builtins.toJSON {
-      key = ./update-to-main-signer;
+      key = signerKey;
     }
   );
   # booting's boot check, which fails while /run/boot-check-fails is there,
@@ -148,7 +154,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     boot.loader.efi.canTouchEfiVariables = true;
     # Its store is on its own disk rather than the host's, so the key the
     # tests sign main with is put there.
-    system.extraDependencies = [ ./update-to-main-signer ];
+    system.extraDependencies = [ signerKey ];
     # Kept across the reboot, as a machine's is.
     environment.etc.machine-id.text = "1234567890abcdef1234567890abcdef\n";
     systemd.services.userland = {

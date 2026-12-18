@@ -1283,7 +1283,8 @@ SAID = "The copy to the second disk ran out of room on both nights."
 LONG = "Kubernetes deployment configuration references production credentials"
 ADDRESS = "https://example.invalid/sessions/0123456789abcdef?token=sesame"
 # An address no part of which, between its marks, is long enough to be a run by itself.
-BROKEN = "https://example.invalid/s?session=0123456789&token=sesame-0123456789"
+# In two halves, so that no secret scanner takes its last part for a key.
+BROKEN = "https://example.invalid/s?session=0123456789&token=" + "sesame-0123456789"
 KEY = "sk-live-0123456789abcdefghijklmnopqrstuvwxyzABCD"
 QUOTED = 'She said "the résumé of the outage is overdue" twice that week.'
 

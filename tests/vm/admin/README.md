@@ -50,7 +50,7 @@ a folder.
 | `switched-node-test.py`                          | that module's cases, run apart from any VM                       |
 | `work-slices.nix`, `-vm-test.py`                 | an administrator changing how the work slices share the machine  |
 | `update-to-main.nix`, `-vm-test.py`              | a machine updating itself to its repository's main when asked    |
-| `update-to-main-signer`                          | the stand-in key that test signs main with                       |
+| `update-to-main-signer.base64`                   | the stand-in key that test signs main with, as its base64 alone  |
 | `vm-first.nix`, `-vm-test.py`                    | a check's VM going ahead of the builds beside it                 |
 | `vm-first-guest.py`                              | that test's stand-in VM, its threads as vm-first sees them       |
 | `uid-range.nix`                                  | the build that test asks for a range of user ids with            |

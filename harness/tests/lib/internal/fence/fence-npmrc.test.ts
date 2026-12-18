@@ -29,8 +29,8 @@ const SETTINGS = [
 	"@harbour:registry=https://npm.example/node/",
 	"//npm.example/node/:_authToken=not-a-token",
 	"//proxy.example/:tokenHelper=/home/someone/bin/proxy-token",
-	"_auth=bm90LWEtdG9rZW4=",
-	"//other.example/:_password=bm90LWEtcGFzc3dvcmQ=",
+	"_auth=not-an-auth",
+	"//other.example/:_password=not-a-secret",
 	"  _authToken = not-a-token-either",
 	"cafile=/etc/ssl/certs/ca.pem",
 	"; a comment naming _authToken in passing",
@@ -102,8 +102,8 @@ describe("npm's settings without their tokens", () => {
 		const copy = withoutNpmTokens(SETTINGS) ?? "";
 		for (const value of [
 			"not-a-token",
-			"bm90LWEtdG9rZW4=",
-			"bm90LWEtcGFzc3dvcmQ=",
+			"not-an-auth",
+			"not-a-secret",
 			"not-a-password",
 		]) {
 			expect(copy).not.toContain(value);

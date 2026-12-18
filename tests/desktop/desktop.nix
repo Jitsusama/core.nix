@@ -212,11 +212,12 @@ let
 
   # A certificate authority the machine trusts, and the Office's server's
   # certificate from it, naming radius.office.test: files kept in the tree
-  # (tests/stand-ins/certificates), never made as the test builds, since the
-  # machine's trusted bundle holds the authority's text and the Office reads
-  # its path, and two builders each making their own gave a machine a bundle
-  # from one and an Office from the other, which no join got past.
-  certificates = ../stand-ins/certificates;
+  # (tests/stand-ins/certificates), never drawn anew as the test builds,
+  # since the machine's trusted bundle holds the authority's text and the
+  # Office reads its path, and two builders each making their own gave a
+  # machine a bundle from one and an Office from the other, which no join
+  # got past.
+  certificates = import ../stand-ins/certificates { inherit pkgs; };
 
   # Lantern's front desk, as a hotel's: every page is sent there until
   # someone signs in (tests/desktop/stand-ins/front-desk.py).

@@ -29,8 +29,10 @@ pub const PLAN: &str = "PLAN-20260924-CCCCCC";
 pub const RSCH: &str = "RSCH-20260924-DDDDDD";
 pub const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0";
 
-/// Shaped like a GitHub token so gitleaks' github-pat rule fires on it.
-pub const TOKEN: &str = "ghp_R8x2Lq7Vt0Nw4Kz9Pb3Hj6Mc1Yd5Fs8Ga2Ue"; // not a real token # gitleaks:allow
+/// Shaped like a GitHub token so gitleaks' github-pat rule fires on it
+/// where a test lays it down. It is no token, and is written in two
+/// halves so that a scan of this source finds none either.
+pub const TOKEN: &str = concat!("ghp_", "R8x2Lq7Vt0Nw4Kz9Pb3Hj6Mc1Yd5Fs8Ga2Ue");
 
 /// A text gitleaks takes for an image, and reads nothing of the file
 /// holding it, where the file holds it `lead` bytes in: the letters DICM

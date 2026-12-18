@@ -254,7 +254,7 @@ describe("the key a real-model slice sends", () => {
 	it.each([
 		["dashes and underscores", "tern-Kestrel_osprey-9"],
 		["the marks of a base64 value", "c2tpZmY+b3NwcmV5/dGVybg=="],
-		["dots, as a signed token has", "eyJ0ZXJu.eyJza2lmZg.c2hvYWw"],
+		["dots, as a JWT has", "eyJ0ZXJu.eyJza2lmZg.c2hvYWw"],
 		["marks from either end of the plain characters", "#skiff~"],
 	])("takes a key written with %s whole", (_how, key) => {
 		expect(keyOf({ SKIFF_KEY: key })).toBe(key);

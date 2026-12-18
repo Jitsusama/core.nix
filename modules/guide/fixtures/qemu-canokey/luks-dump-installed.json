@@ -73,7 +73,7 @@
       "keyslots":[
         "1"
       ],
-      "fido2-credential":"dsBd618z6jm6TDUMKBWUFVbPqIV/nDQflhKKvgBikmgAATuioSH/BFUUq+G4KpWZ39m+PENk2w1s0BAA1ykQGrqP+f///w==",
+      "fido2-credential":"CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCA==",
       "fido2-salt":"e7n+Zq6JkQA9HnLM8K1+ke8/Ppdd1H3rcO3eV8Ostyw=",
       "fido2-rp":"io.systemd.cryptsetup",
       "fido2-clientPin-required":true,
@@ -85,7 +85,7 @@
       "keyslots":[
         "2"
       ],
-      "fido2-credential":"1pNuZ/BZAcamGd25xnzuH+3d4biYvAgvT6G3lStYSGMAATuioSH/BFUUq+G4KpWZ39m+PENk2w1s0BAA1ykQGrqP+f///w==",
+      "fido2-credential":"DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDA==",
       "fido2-salt":"9X3ljVMlSbM2Z1NdCd1wrrdFt6JF6vhDkerP/UWirDw=",
       "fido2-rp":"io.systemd.cryptsetup",
       "fido2-clientPin-required":true,

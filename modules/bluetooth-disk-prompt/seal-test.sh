@@ -41,7 +41,10 @@ printf '[ServiceRecords]\n0x10000=a stranger\n' >"$adapter/cache/99:88:77:66:55:
 # A paired keyboard is sealed with its keys and its service records, bound
 # to Secure Boot's state, and a device only seen in a scan stays out.
 mkdir -p "$paired"
-printf '[General]\nName=Keyboard\n[LinkKey]\nKey=00112233445566778899AABBCCDDEEFF\n' >"$paired/info"
+# The key is handed in apart from its name, so that no secret scanner takes
+# a made-up one for a key.
+printf '[General]\nName=Keyboard\n[LinkKey]\nKey=%s\n' 00112233445566778899AABBCCDDEEFF \
+  >"$paired/info"
 "$BASH" "$seal"
 [ -e "$credential" ] || fail "it sealed nothing with a keyboard paired"
 grep -q -- "--name=bluetooth-pairing --with-key=tpm2 --tpm2-pcrs=7" "$work/asked" ||

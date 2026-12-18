@@ -59,9 +59,9 @@ const target: ReviewTarget = {
 	kind: "change",
 	change: {
 		provider: "github",
-		repo: { key: "github:shop/app" },
+		repo: { key: "github:reef/app" },
 		id: "7",
-		label: "shop/app#7",
+		label: "reef/app#7",
 	},
 };
 
@@ -79,7 +79,7 @@ describe("a checks watch through a move", () => {
 		const job = watchChecks({
 			bus: host.bus,
 			key,
-			label: "shop/app#7",
+			label: "reef/app#7",
 			...(withTarget ? { target } : {}),
 			read: async () => {
 				looks += 1;
@@ -98,7 +98,7 @@ describe("a checks watch through a move", () => {
 		expect(specs[0]?.carry?.what()).toEqual({
 			kind: "review-checks",
 			key: "gh:carry-1",
-			label: "shop/app#7",
+			label: "reef/app#7",
 			target,
 			startedAt: 1000,
 			watchMs: CHECKS_WATCH_MS,
@@ -144,7 +144,7 @@ describe("a checks watch through a move", () => {
 		await until("the settled result", () => outcomes.length > 0);
 		expect(bound, "the target bound again here").toEqual([target]);
 		expect(outcomes).toEqual([
-			{ summary: "Checks on shop/app#7 have settled: passing.\nstate passing" },
+			{ summary: "Checks on reef/app#7 have settled: passing.\nstate passing" },
 		]);
 	});
 
@@ -171,7 +171,7 @@ describe("a checks watch through a move", () => {
 					return rollup("passing");
 				},
 				render: (r) => `state ${r.state}`,
-				unit: "changes/github.com/shop/app/7",
+				unit: "changes/github.com/reef/app/7",
 			}),
 			// any time: longer than the case, so only word starts a look.
 			pollMs: 60_000,
@@ -184,7 +184,7 @@ describe("a checks watch through a move", () => {
 		gone();
 
 		expect(asked[0]?.said).toBe(
-			"changes/github.com/shop/app/7 on=checks,state,queue",
+			"changes/github.com/reef/app/7 on=checks,state,queue",
 		);
 		expect(looks).toBe(0);
 		asked[0]?.heard.word({
@@ -216,7 +216,7 @@ describe("a checks watch through a move", () => {
 					return rollup("passing");
 				},
 				render: (r) => `state ${r.state}`,
-				unit: "changes/github.com/shop/app/7",
+				unit: "changes/github.com/reef/app/7",
 			}),
 			// any time: longer than the case, so only the sensed clock looks.
 			pollMs: 60_000,
@@ -291,7 +291,7 @@ describe("a checks watch through a move", () => {
 		// Its key is made again from the change, never read from the record.
 		expect(taking?.carry?.what(), "carried as it was read").toEqual({
 			...work,
-			key: "github:shop/app#7",
+			key: "github:reef/app#7",
 		});
 		taking?.carry?.handed();
 		bind?.();
@@ -322,7 +322,7 @@ describe("a round's watch through a move", () => {
 		watchStartedRound({
 			bus: host.bus,
 			runId: "run-1",
-			label: "council run-1 on shop/app#7",
+			label: "council run-1 on reef/app#7",
 			participants: ["alpha", "beta"],
 			isRunning: async () => true,
 			stop: async () => {
@@ -351,7 +351,7 @@ describe("a round's watch through a move", () => {
 		expect(specs[0]?.carry?.what()).toEqual({
 			kind: "review-round",
 			runId: "run-1",
-			label: "council run-1 on shop/app#7",
+			label: "council run-1 on reef/app#7",
 			participants: ["alpha", "beta"],
 			startedAt: 1000,
 		});

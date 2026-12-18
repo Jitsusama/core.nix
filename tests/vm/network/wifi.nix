@@ -138,11 +138,11 @@ let
   # A certificate authority the machine trusts, standing in for the real
   # ones, and the certificates from it for Lantern's HTTPS pages and the
   # Office's server: files kept in the tree (tests/stand-ins/certificates),
-  # never made as the test builds, since the machine's trusted bundle holds
-  # the authority's text and the servers read its path, and two builders
-  # each making their own gave a machine a bundle from one and servers from
-  # the other.
-  certificates = ../../stand-ins/certificates;
+  # never drawn anew as the test builds, since the machine's trusted bundle
+  # holds the authority's text and the servers read its path, and two
+  # builders each making their own gave a machine a bundle from one and
+  # servers from the other.
+  certificates = import ../../stand-ins/certificates { inherit pkgs; };
 
   # The Office asks for an account, as a workplace's network does, and its
   # server proves itself with a certificate naming radius.office.test.

@@ -12,7 +12,7 @@ import {
 	checksStillRun,
 } from "../../../lib/mesh/sensed-change.ts";
 
-const UNIT = "changes/github.com/shop/app/7";
+const UNIT = "changes/github.com/reef/app/7";
 
 /** A record telling of `units` as a node's tray holds it. */
 function sensed(...units: Partial<Told>[]): Sensed {

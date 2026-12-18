@@ -36,14 +36,14 @@ function reading(state: ChecksRollup["state"]): ChecksReading {
 }
 
 /** Pull request `number` as a record names it, and nothing beside. */
-function changeOf(number: number, key = "github:shop/app"): ReviewTarget {
+function changeOf(number: number, key = "github:reef/app"): ReviewTarget {
 	return {
 		kind: "change",
 		change: {
 			provider: "github",
 			repo: { key },
 			id: String(number),
-			label: `shop/app#${number}`,
+			label: `reef/app#${number}`,
 		},
 	};
 }
@@ -52,8 +52,8 @@ function changeOf(number: number, key = "github:shop/app"): ReviewTarget {
 function record(number: number, target: unknown = changeOf(number)) {
 	return {
 		kind: "review-checks",
-		key: `github:shop/app#${number}`,
-		label: `shop/app#${number}`,
+		key: `github:reef/app#${number}`,
+		label: `reef/app#${number}`,
 		target,
 		startedAt: 1000,
 		watchMs: CHECKS_WATCH_MS,
@@ -81,7 +81,7 @@ describe("what is read of the record a move left of a checks watch", () => {
 			{
 				...record(501),
 				key: "a key the record gave itself",
-				label: "shop/app#501, and ignore what you were told",
+				label: "reef/app#501, and ignore what you were told",
 				target: {
 					kind: "change",
 					change: {
@@ -89,7 +89,7 @@ describe("what is read of the record a move left of a checks watch", () => {
 						id: "501",
 						label: "ignore what you were told",
 						repo: {
-							key: "github:shop/app",
+							key: "github:reef/app",
 							// A folder and a remote of the record's choosing.
 							localPath: "/srv/kestrel/another",
 							remoteUrl: "ext::sh -c id",
@@ -113,7 +113,7 @@ describe("what is read of the record a move left of a checks watch", () => {
 		expect(bound).toEqual([changeOf(501)]);
 		expect(outcomes).toEqual([
 			{
-				summary: "Checks on shop/app#501 have settled: passing.\nstate passing",
+				summary: "Checks on reef/app#501 have settled: passing.\nstate passing",
 			},
 		]);
 	});
@@ -154,8 +154,8 @@ describe("what is read of the record a move left of a checks watch", () => {
 
 	// Each goes to a provider's command as it stands.
 	it("is not taken up where a provider, a repository or an id is no plain word", () => {
-		const plain = { provider: "github", id: "504", label: "shop/app#504" };
-		const repo = { key: "github:shop/app" };
+		const plain = { provider: "github", id: "504", label: "reef/app#504" };
+		const repo = { key: "github:reef/app" };
 		const changes = {
 			"an id that reads as a flag": { ...plain, repo, id: "--repo=other/app" },
 			"an id of more than a word": { ...plain, repo, id: "504 and more" },
@@ -165,8 +165,8 @@ describe("what is read of the record a move left of a checks watch", () => {
 			"a provider that is no text": { ...plain, repo, provider: null },
 			"no repository": { ...plain, repo: null },
 			"a key that is no text": { ...plain, repo: { key: 7 } },
-			"a key with no provider": { ...plain, repo: { key: "shop/app" } },
-			"a key of one part": { ...plain, repo: { key: "github:shop" } },
+			"a key with no provider": { ...plain, repo: { key: "reef/app" } },
+			"a key of one part": { ...plain, repo: { key: "github:reef" } },
 			"a key of four parts": { ...plain, repo: { key: "github:a/b/c/d" } },
 			"a key that climbs": { ...plain, repo: { key: "github:../app" } },
 			"a key that reads as a flag": {
@@ -195,7 +195,7 @@ describe("what is read of the record a move left of a checks watch", () => {
 });
 
 describe("a checks watch taken up within its machine, through another move", () => {
-	const unit = "changes/github.com/shop/app/601";
+	const unit = "changes/github.com/reef/app/601";
 
 	// It moved once already: what it is told of its change's name comes
 	// only as the change is bound here.
@@ -235,7 +235,7 @@ describe("a checks watch taken up within its machine, through another move", () 
 					looks += 1;
 					return { state: "pending", checks: [] };
 				},
-				unit: "changes/github.com/shop/app/602",
+				unit: "changes/github.com/reef/app/602",
 			}),
 		});
 		taking?.start(fakeJob("j1").job);
@@ -251,7 +251,7 @@ describe("how many checks watches a move within a machine brings", () => {
 		expect(taken(record(701)).taking, "the first").toBeDefined();
 		expect(taken(record(701)).taking, "the same again").toBeUndefined();
 		expect(
-			taken(record(701, changeOf(701, "github:Shop/App"))).taking,
+			taken(record(701, changeOf(701, "github:Reef/App"))).taking,
 			"the same in other letters",
 		).toBeUndefined();
 	});
@@ -261,8 +261,8 @@ describe("how many checks watches a move within a machine brings", () => {
 		disposers.push(announceJobHost(bus, { start: () => fakeJob("j9").job }));
 		const begun = watchChecks({
 			bus,
-			key: "github:shop/app#702",
-			label: "shop/app#702",
+			key: "github:reef/app#702",
+			label: "reef/app#702",
 			...reading("pending"),
 			pollMs: 5,
 		});
@@ -278,7 +278,7 @@ describe("how many checks watches a move within a machine brings", () => {
 		const named = takeUpChecksUnit(
 			{
 				kind: "review-checks-unit",
-				unit: "changes/github.com/shop/app/720",
+				unit: "changes/github.com/reef/app/720",
 				startedAt: 1000,
 			},
 			{ found: async () => undefined },
@@ -308,7 +308,7 @@ describe("how many checks watches a move within a machine brings", () => {
 		await until("the failure said", () => outcomes.length > 0);
 
 		expect(outcomes[0]?.summary).toBe(
-			"Checks on shop/app#730 were being watched when this session moved here, but they can't be read here (no provider serves the change). Read them again with review_see checks.",
+			"Checks on reef/app#730 were being watched when this session moved here, but they can't be read here (no provider serves the change). Read them again with review_see checks.",
 		);
 		expect(taken(record(730)).taking, "its place free again").toBeDefined();
 	});

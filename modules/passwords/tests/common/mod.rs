@@ -128,8 +128,7 @@ pub const FENCE_LIST: &str = r#"{
 }"#;
 
 /// Docker's settings with a registry's made-up login.
-pub const DOCKER_CONFIG: &str =
-    r#"{"auths": {"registry.example": {"auth": "ZG9ja2VyLW1hZGUtdXA="}}}"#;
+pub const DOCKER_CONFIG: &str = r#"{"auths": {"registry.example": {"auth": "docker-made-up"}}}"#;
 
 /// Settings naming a registry with no login, which nothing empties.
 pub const KEPT_SETTINGS: &str = r#"{"auths": {"registry.example": {}}}"#;

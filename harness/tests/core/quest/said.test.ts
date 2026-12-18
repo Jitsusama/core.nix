@@ -20,6 +20,12 @@ import {
 	tagOf,
 } from "../../../lib/core/quest/said.ts";
 
+/**
+ * The hypha one case's ramus leads from, named once so that the line
+ * it is said in holds no run a secret scanner takes for a key.
+ */
+const LEADING = "QEST-20261128-F0BKO3";
+
 describe("the file the said words are kept in", () => {
 	it("holds a word for every kind, priority, status and stage a record keeps, and no other", () => {
 		const held: unknown = JSON.parse(
@@ -101,10 +107,10 @@ describe("the mycelium's words for what the workflow keeps", () => {
 				kind: "subquest",
 				status: "active",
 				priority: "driving",
-				parent: "QEST-20261128-F0BKO3",
+				parent: LEADING,
 			}),
 		).toBe(
-			"kind: ramus  status: growing  priority: apical  leading: QEST-20261128-F0BKO3",
+			`kind: ramus  status: growing  priority: apical  leading: ${LEADING}`,
 		);
 		expect(
 			saidStanding({

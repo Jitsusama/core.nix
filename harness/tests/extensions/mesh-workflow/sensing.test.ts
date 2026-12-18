@@ -16,7 +16,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 });
 
-const SAID = "changes/github.com/shop/app/7 on=checks,state,queue";
+const SAID = "changes/github.com/reef/app/7 on=checks,state,queue";
 
 /** A `mycelium` first on PATH that answers every ask by running `script`. */
 function standInMycelium(script: string): void {
@@ -113,7 +113,7 @@ it("ends its watcher as the session's load ends: each watch is lost and its sens
 it("lowers, as the session starts, a sense a watch said and a killed process left standing, and keeps the conversation's own", async () => {
 	standInMycelium("exit 0");
 	const first = await startSession();
-	const own = "changes/github.com/shop/app/9 on=review";
+	const own = "changes/github.com/reef/app/9 on=review";
 	await first.tools
 		.get("mesh_sense")
 		?.execute("call-1", { action: "want", said: own });

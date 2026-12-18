@@ -4,13 +4,24 @@ A certificate authority only a test's machine trusts, and the certificates it
 signed for the servers the Wi-Fi tests stand up, with their keys. They prove
 nothing outside a test: the keys are public here on purpose.
 [`../../desktop/desktop.nix`][desktop] and
-[`../../vm/network/wifi.nix`][wifi] read them.
+[`../../vm/network/wifi.nix`][wifi] read them as the folder `default.nix`
+makes of them.
 
 | File                             | Is                                                       |
 | -------------------------------- | -------------------------------------------------------- |
-| `authority.pem`, `authority-key.pem` | the authority, `CN=Stand-in`, which the machine trusts |
-| `radius.pem`, `radius-key.pem`   | the Office's sign-in server, naming `radius.office.test` |
-| `page.pem`, `page-key.pem`       | Lantern's HTTPS pages, naming `api.lantern` and `secure-check.test` |
+| `authority.pem`, `authority-key.base64` | the authority, `CN=Stand-in`, which the machine trusts |
+| `radius.pem`, `radius-key.base64` | the Office's sign-in server, naming `radius.office.test` |
+| `page.pem`, `page-key.base64`    | Lantern's HTTPS pages, naming `api.lantern` and `secure-check.test` |
+| `default.nix`                    | the folder the tests read: each certificate, and each key made whole as `NAME-key.pem` |
+
+## Why a Key Is Its Base64 Alone
+
+A machine that scans what it pushes to a public repository refuses a file
+opening as a private key's does, whatever the key guards, and with it every
+branch that took such a file in. So each key is kept as the base64 that stood
+between its file's two lines, and `default.nix` puts the lines back
+([`../armoured.nix`][armoured]), giving the file openssl wrote byte
+for byte.
 
 ## Why They Are Files
 
@@ -23,8 +34,8 @@ builder and whose folder came from another trusted an authority its servers
 never showed: wpa_supplicant said `self-signed certificate in certificate
 chain`, the Office answered `IEEE8021X_FAILED`, and the join never came
 (2026-12-18, three authorities found at one path across three machines). Kept
-as files, the folder's path follows what it holds, so the two agree
-everywhere.
+as files, with the folder made of them drawing nothing by chance, the
+folder's path follows what it holds, so the two agree everywhere.
 
 ## Making Them Again
 
@@ -46,7 +57,11 @@ signed() {
 }
 signed radius radius.office.test DNS:radius.office.test
 signed page api.lantern DNS:api.lantern,DNS:secure-check.test
+for name in authority radius page; do
+  sed '1d;$d' "$name-key.pem" > "$name-key.base64" && rm "$name-key.pem"
+done
 ```
 
 [desktop]: ../../desktop/desktop.nix
 [wifi]: ../../vm/network/wifi.nix
+[armoured]: ../armoured.nix

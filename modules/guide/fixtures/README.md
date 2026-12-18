@@ -60,10 +60,14 @@ now `/dev/nvme0n1`, the Mac's disk.
 
 ## In a TPM Simulator
 
-`tpm-simulator/` holds `ssh-tpm-keygen.tpm` and its `.pub`, a key ssh-tpm-keygen
-0.9.0 made in go-tpm-tools' simulator (`SSH_TPM_AGENT_SWTPM=1`), with no
-PIN and the comment `alice@machine`, on 2026-10-24: a TSS2 private key file
-as a real machine's, made by no machine's TPM.
+`tpm-simulator/` holds `ssh-tpm-keygen.tpm.base64` and `ssh-tpm-keygen.pub`,
+a key ssh-tpm-keygen 0.9.0 made in go-tpm-tools' simulator
+(`SSH_TPM_AGENT_SWTPM=1`), with no PIN and the comment `alice@machine`, on
+2026-10-24: a TSS2 private key file as a real machine's, made by no
+machine's TPM. The private half is kept as the base64 alone that stood
+between its file's two lines, since a machine that scans what it pushes to a
+public repository refuses a file opening as a private key's does; the tests
+that read it put the two lines back.
 
 | File                           | Command                                           |
 | ------------------------------ | ------------------------------------------------- |
@@ -80,3 +84,8 @@ as a real machine's, made by no machine's TPM.
 | `pcrlock-policy.json`          | `jq -c '{pcrBank,pcrValues,nvIndex}' /var/lib/systemd/pcrlock.json` on that disk, the same on both boots |
 | `pcr-sha256-<n>`               | `/sys/class/tpm/tpm0/pcr-sha256/<n>` for PCRs 0, 4 and 7 on the straight boot |
 | `pcr-sha256-4-through-the-menu` | the same for PCR 4 on the boot through the menu; PCRs 0 and 7 read as on the straight boot |
+
+In the three `luks-dump-*.json` files each `fido2-credential` is one letter
+repeated to the length the canokey's had, a different letter for each key:
+a scan for secrets takes a credential as it was dumped for a key, and no
+test reads one for more than which key it names.

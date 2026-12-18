@@ -570,9 +570,9 @@ mod tests {
     fn a_password_of_64_hex_digits_is_the_key_itself() {
         let mut network = inn();
         network.security = Security::Personal;
-        let key = "00112233445566778899aabbccddeeff00112233445566778899AABBCCDDEEFF";
+        let psk = "00112233445566778899aabbccddeeff00112233445566778899AABBCCDDEEFF";
 
-        let fields = properties(&network, Some(key), SHOWN).unwrap();
+        let fields = properties(&network, Some(psk), SHOWN).unwrap();
 
         let mut bytes: Vec<u8> = (0..16).map(|n| n * 0x11).collect();
         bytes.extend_from_within(..);

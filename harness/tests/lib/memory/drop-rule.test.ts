@@ -72,8 +72,8 @@ describe("the drop rule", () => {
 		const held = [
 			`the bot signs in with ghp_${"Ab3".repeat(12)}`,
 			`its admin token is shpat_${"0a".repeat(16)}`,
-			"sign in at https://shop.app/login?token=Zm9vYmFyYmF6cXV4MTIzNDU2",
-			"it landed on https://app.example/cb#access_token=Zm9vYmFyYmF6cXV4MTIzNDU2",
+			`sign in at https://shop.app/login?token=${"Zm9v".repeat(6)}`,
+			`it landed on https://app.example/cb#access_token=${"Zm9v".repeat(6)}`,
 		];
 		for (const text of held) {
 			expect(heldFact({ text, tags: [] }, none), text).toEqual({

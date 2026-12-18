@@ -7,6 +7,7 @@ it answers and how a test drives it.
 
 | File                         | Stands in for                                                  |
 | ---------------------------- | -------------------------------------------------------------- |
+| `armoured.nix`               | a stand-in key's file, made whole from the base64 kept of it   |
 | `battery-stand-ins/`         | what a service following the battery talks to, in its README  |
 | `btvirt.nix` and its patch   | a Bluetooth radio, BlueZ's btvirt, with a buffer per client    |
 | `busctl-stand-in.sh`         | busctl, closing the notify-send stand-in's notices             |

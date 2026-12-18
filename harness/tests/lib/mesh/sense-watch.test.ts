@@ -20,7 +20,7 @@ import {
 import type { Sensed, Tray, TrayAnswer } from "../../../lib/mesh/sensed.ts";
 import { until } from "../../support/until.ts";
 
-const UNIT = "changes/github.com/shop/app/7";
+const UNIT = "changes/github.com/reef/app/7";
 const SAID = `${UNIT} on=checks,state`;
 
 /** A cell that keeps the senses said through it. */
@@ -243,7 +243,7 @@ describe("a watcher of what a cell senses", () => {
 		taken(
 			watcher,
 			other.heard,
-			"changes/github.com/shop/app/8 on=checks,state",
+			"changes/github.com/reef/app/8 on=checks,state",
 		);
 		await until("it is waited on again", () => tray.asked.waits.length === 2);
 		tray.moves(record(mine.senses[1]?.id ?? "", 6));
@@ -425,7 +425,7 @@ describe("a watch no node will tell", () => {
 					id: `sense@${since}`,
 					kind: "sense",
 					since,
-					said: `changes/github.com/shop/app/${at + 100}`,
+					said: `changes/github.com/reef/app/${at + 100}`,
 				};
 			}),
 		);
@@ -692,13 +692,13 @@ describe("a watch no node will tell", () => {
 		await until("the tray is waited on", () => tray.held.length === 1);
 		mine.unsense(mine.senses[0]?.id ?? "");
 		// The next round, here one a second watch begins, finds it gone.
-		taken(watcher, other.heard, "changes/github.com/shop/app/8 on=state");
+		taken(watcher, other.heard, "changes/github.com/reef/app/8 on=state");
 		await until("the first is lost", () => one.lost.length === 1);
 
 		expect(one.lost).toEqual(["this session lowered the sense it went by"]);
 		expect(other.lost).toEqual([]);
 		expect(mine.senses.map((sense) => sense.said)).toEqual([
-			"changes/github.com/shop/app/8 on=state",
+			"changes/github.com/reef/app/8 on=state",
 		]);
 	});
 });
@@ -709,7 +709,7 @@ describe("a watcher ended with its session's load", () => {
 			id: "sense@2026-12-05T13:00:00.000Z",
 			kind: "sense",
 			since: "2026-12-05T13:00:00.000Z",
-			said: "changes/github.com/shop/app/8 on=review",
+			said: "changes/github.com/reef/app/8 on=review",
 		};
 		const { watcher, tray, cell: mine } = watching({ cell: cell([own]) });
 		const one = listener();
