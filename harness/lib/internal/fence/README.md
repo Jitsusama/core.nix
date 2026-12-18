@@ -457,11 +457,16 @@ would miss what another binds over it.
   { "through": ["daemons/tideline.sock", "tideline"] }
   ```
 
-  Each is a name within that folder, its parts joined by single
-  slashes and begun by a letter or a digit, of a socket or a folder:
+  Each is a name within that folder, of a socket or a folder, its
+  parts joined by single slashes, each begun by a letter or a digit
+  and of at most 64 letters, digits, dots, underscores and hyphens:
   never one that is, holds or lies in a door the fence lays or keeps
-  out, the GitHub door's sessions or anything of pi's own there, never
-  a link or past one, and never a plain file. One the fence can't take
+  out, the GitHub door's sessions or anything of pi's or its node's
+  own there (`PI_OWN`: the node's full socket, the verbs' and the
+  to-do desk's, the queue), never a link or past one, and never a
+  plain file. The emptying kept pi's own names out until this file, so
+  a name pi comes to keep in the runtime folder joins `PI_OWN` with
+  it. One the fence can't take
   refuses the file whole, naming it, as does a key that isn't
   `through`. One that isn't there as a fence is laid is passed over
   and said once a process, and the next command's fence reads the
@@ -469,10 +474,14 @@ would miss what another binds over it.
   Landlock of it, so a command connects to a socket and reads a
   folder, and writes neither. A socket named alone is the one that
   stood as the command began: where its daemon makes it anew, name
-  the folder it lies in, if that holds nothing else. Only a session's
-  own commands in the ordinary fence are laid one: never a language
-  server's fence, a strict session or a strict run, for which the
-  file isn't read. The fence lets a name through whole, and what its
+  the folder it lies in, if that holds nothing else. A name is given
+  here or as a machine's door, not both: the door wins while its
+  folder stands, and the name itself shows where it doesn't. pi's own
+  read, grep and find are refused the runtime folder whole as before,
+  so a command reads a folder let through and they don't. Only a
+  session's own commands in the ordinary fence are laid one: never a
+  language server's fence, a strict session or a strict run, for
+  which the file isn't read. The fence lets a name through whole, and what its
   daemon answers a fenced command is the daemon's to judge: text that
   steers a fenced session reaches all that daemon lets a caller do,
   which is what the machine's owner chooses by naming it. On Linux

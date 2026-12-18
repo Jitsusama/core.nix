@@ -25,11 +25,16 @@
  * so does a key that isn't `through`.
  *
  * A name is parts joined by single slashes, each begun by a letter or a
- * digit, so never absolute, never `..` and never hidden. It is never
+ * digit and of at most 64 letters, digits, dots, underscores and
+ * hyphens, so never absolute, never `..` and never hidden. It is never
  * one that is, holds or lies in a door the fence lays itself or keeps
  * out (`LET_THROUGH`, `NEVER_THROUGH`), the GitHub door's sessions or
- * anything of pi's own there (`pi-*`, its lock folder), nor one that
- * lands in the worker socket's folder. What stands at it, and at each
+ * anything of pi's own there (`PI_OWN`), nor one that lands in the
+ * worker socket's folder. Until this file the emptying alone kept pi's
+ * own names out, so no list had to hold them: here the lists are all
+ * that stands between a name and what it opens, and a name pi comes to
+ * keep in the runtime folder is added to `PI_OWN` with it, or begins
+ * `pi-`. What stands at it, and at each
  * folder on the way to it, is read without following: a link anywhere
  * refuses the file, since bubblewrap binds where a link leads, and so
  * does anything at the name that is neither a socket nor a folder.
@@ -87,14 +92,33 @@ const SHAPE = '{"through": [NAME, ...]}';
 /** One part of a name: begun by a letter or a digit, so never `..` or hidden. */
 const PART = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
-/** What the fence lays or keeps out in the runtime folder, and all of pi's own there. */
-const NAMES_TAKEN: readonly string[] = [
-	...LET_THROUGH,
-	...KEPT_OUT,
+/**
+ * What pi and its node keep in the runtime folder that no other list
+ * names, as paths from it: no daemon of the person's lies in one, and
+ * each is the harness's own to open or keep shut.
+ */
+const PI_OWN: readonly string[] = [
 	FENCE_RUNTIME_FOLDER,
 	dirname(QUEST_LOCKS),
 	"pi-*",
+	// What was typed and what runs behind (`../priority/typed.ts`).
+	"pi",
+	// The node's full socket (`../../mesh/node.ts`): a fenced command
+	// reaches its node by the worker socket alone
+	// (`fence-worker-socket.ts`).
+	"mycelium",
+	// Where pi's verbs and the to-do desk are asked (`../verbs/serve.ts`,
+	// `../../mesh/to-do-desk.ts`).
+	"daemons/pi-verbs.sock",
+	"daemons/to-do.sock",
+	// Every session's queue and each job's turn (`../priority/folder.ts`).
+	"jobs",
+	// Where a sweep is armed (`../../core/work/sweep-armed.ts`).
+	"integration",
 ];
+
+/** What the fence lays or keeps out in the runtime folder, and all of pi's own there. */
+const NAMES_TAKEN: readonly string[] = [...LET_THROUGH, ...KEPT_OUT, ...PI_OWN];
 
 /** The bits of a mode that say what kind of file it is, and a socket's. */
 const KIND_BITS = 0o170000;
@@ -176,7 +200,7 @@ function crosses(path: string, folder: string): boolean {
  */
 function nameRefusal(name: string, runtime: string): string | undefined {
 	if (!name.split("/").every((part) => PART.test(part))) {
-		return "isn't a name within the runtime folder, its parts joined by single slashes and each begun by a letter or a digit";
+		return "isn't a name within the runtime folder: parts joined by single slashes, each begun by a letter or a digit and of at most 64 letters, digits, dots, underscores and hyphens";
 	}
 	const met = NAMES_TAKEN.find((own) => meets(name, own));
 	if (met !== undefined) {

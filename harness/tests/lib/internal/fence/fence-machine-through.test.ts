@@ -149,11 +149,24 @@ describe("a name the fence can't let through", () => {
 		["a hidden name", ".tideline"],
 		["holding a comma, which landrun reads as two", "tide,line"],
 		["holding a blank", "tide line"],
+		["holding a sign no part may", "tide@line"],
+		["a part of 65 characters", `t${"i".repeat(64)}`],
 	])("is refused when it is %s", (_what, name) => {
 		const { through, said } = beside(name);
 		expect(through, "one wrong name refuses the file whole").toEqual([]);
 		expect(said).toHaveLength(1);
 		expect(said.join()).toContain(JSON.stringify(name));
+		// The words say what a part may hold, so the person can mend it.
+		expect(said.join()).toContain(
+			"at most 64 letters, digits, dots, underscores and hyphens",
+		);
+	});
+
+	it("takes a part of 64 characters", () => {
+		const name = `t${"i".repeat(63)}`;
+		const { through, said } = beside(name);
+		expect(through).toEqual([SOCKET, name]);
+		expect(said).toEqual([]);
 	});
 
 	it.each([
@@ -177,6 +190,14 @@ describe("a name the fence can't let through", () => {
 		["the hypha lock folder", "agentic-harness.pi/quest-locks"],
 		["a hypha's temporary link", "pi-quest-QEST-20261218-ABCDEF"],
 		["a name of pi's the fence may come to lay", "pi-later"],
+		["the folder the node serves its full socket in", "mycelium"],
+		["the node's full socket", "mycelium/realm.sock"],
+		["the socket pi's verbs are asked at", "daemons/pi-verbs.sock"],
+		["the to-do desk's socket", "daemons/to-do.sock"],
+		["the folder every session's queue lies in", "jobs"],
+		["pi's folder of what was typed and what runs behind", "pi"],
+		["pi's mark of a typed line", "pi/typed"],
+		["the folder a sweep is armed in", "integration"],
 	])("is refused when it is %s", (_what, name) => {
 		const { through, said } = beside(name);
 		expect(through, "one wrong name refuses the file whole").toEqual([]);
@@ -201,6 +222,24 @@ describe("a name the fence can't let through", () => {
 		expect(machineThrough(place, MACHINE_THROUGH, on)).toEqual([]);
 		expect(on.said.join()).toContain("worker socket");
 	});
+
+	it.each([
+		["is a socket", "summarizer-room.sock", "/run/summarizer-room.sock"],
+		["holds a socket", "dbus", "/run/dbus/system_bus_socket"],
+	])(
+		"is refused where it %s the fence keeps out by its whole path",
+		(_what, name, kept) => {
+			// Only a runtime folder that holds such a socket lands a name on
+			// one; it stands there, so a check that is gone lets it through.
+			const on = disk(
+				{ through: [name] },
+				{ "/run": A_FOLDER, [`/run/${name}`]: A_FOLDER },
+			);
+			const place = { home: "/home/worker", runtimeDir: "/run" };
+			expect(machineThrough(place, MACHINE_THROUGH, on)).toEqual([]);
+			expect(on.said.join()).toContain(`${kept}, which the fence keeps out`);
+		},
+	);
 
 	it.each([
 		["a link", A_LINK],
