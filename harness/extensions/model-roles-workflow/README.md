@@ -256,9 +256,10 @@ compaction's end says it on the session's bus. Where the kind is
 `build` or `study`, and the `build` row names a model this machine
 can ask that is not the one the session runs on, the session is put
 on it at the row's effort (the start's own, where its command line
-named one), once the summary is applied and before its next request. A compaction is when that costs least: the
-context is at its smallest and the new model writes it to its cache
-once, about $0.94 at the median of that week. A session with a
+named one), once the summary is applied and before its next request.
+A compaction is when that costs least: the context is at its
+smallest and the new model writes it to its cache once, about $0.94
+at the median of that week. A session with a
 window is told, in one line, where it was moved from and to.
 
 Its log keeps the move in an entry, `moved-on-drift`: the row it was

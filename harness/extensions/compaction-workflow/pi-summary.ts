@@ -31,6 +31,14 @@ import { kindReadOfPi, kindsToNameOfPi, sayKindOf } from "./kind.ts";
 /** Asked after every other provider unless the chain says otherwise. */
 const PI_PRECEDENCE = 1000;
 
+/**
+ * Why a summary asked for its kind is refused where the line was all
+ * a part of it held: the stretch that part stood for would be in no
+ * checkpoint.
+ */
+export const KIND_LINE_ALONE =
+	"the summary, or a part of it, was its kind line alone";
+
 /** pi prices models in dollars per million tokens. */
 const TOKENS_PER_PRICE_UNIT = 1_000_000;
 
@@ -109,7 +117,9 @@ export function piSummaryProvider(pi: ExtensionAPI): CompactionProvider {
 					return { ok: true, text: result.summary, usage };
 				}
 				const { summary, kind } = kindReadOfPi(result.summary, preparation);
-				if (!summary) return { ok: false, reason: "the summary was empty" };
+				// A reason of its own, so the compactions the ask itself cost
+				// a second writing can be counted apart from an empty reply.
+				if (!summary) return { ok: false, reason: KIND_LINE_ALONE };
 				return {
 					ok: true,
 					text: summary,

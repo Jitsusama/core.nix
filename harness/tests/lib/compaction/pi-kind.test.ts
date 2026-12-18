@@ -135,18 +135,26 @@ describe("the kind lines read off a summary pi merged from two parts", () => {
 		});
 	});
 
-	// The summary carried in place of a history part may itself be a
-	// merge of two, so the mark that parts this one is the last.
+	// pi folds the summary before into the history part it writes, and
+	// that one may itself be a merge of two, so the mark that parts this
+	// one is the last: parted at the first, the history's line would be
+	// read as the opening's and the stretch would name no kind.
 	it("parts the summary at its last mark", () => {
-		const carried = merged("## Goal\nMend the gate.", "An earlier opening.");
+		const history = merged(
+			"## Goal\nMend the gate.",
+			"An earlier opening.\n\nKind of work: build",
+		);
 
 		const read = takeKindLines(
-			merged(carried, "Say why.\n\nKind of work: build"),
-			{ split: true, history: 0, opening: 1 },
+			merged(history, "Say why.\n\nKind of work: report"),
+			{ split: true, history: 40, opening: 3 },
 		);
 
 		expect(read, "the reading").toEqual({
-			summary: merged(carried, "Say why."),
+			summary: merged(
+				merged("## Goal\nMend the gate.", "An earlier opening."),
+				"Say why.",
+			),
 			word: "build",
 		});
 	});
@@ -186,13 +194,20 @@ describe("a summary pi's own summariser merges", () => {
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 	};
 
-	/** A model that answers each of pi's two asks with a part and its line. */
+	/**
+	 * A model that answers each of pi's two asks with a part, ending on
+	 * its line only where the ask for one reached that request.
+	 */
 	const answers = async (_model: unknown, context: unknown) => {
+		const asked = JSON.stringify(context);
 		// pi wraps the history it serialises in this tag, and the opening
 		// of a split turn under a heading.
-		const text = JSON.stringify(context).includes("<conversation>")
-			? "## Goal\nMend the gate.\n\nKind of work: build"
-			: "## Original Request\nSay why.\n\nKind of work: report";
+		const [part, kind] = asked.includes("<conversation>")
+			? ["## Goal\nMend the gate.", "build"]
+			: ["## Original Request\nSay why.", "report"];
+		const text = asked.includes("Kind of work: <kind>")
+			? `${part}\n\nKind of work: ${kind}`
+			: part;
 		return {
 			result: async () => ({
 				role: "assistant",
@@ -210,15 +225,13 @@ describe("a summary pi's own summariser merges", () => {
 		timestamp: 1,
 	});
 
-	// The mark is pi's own and no part of what it exports: this fails
-	// where a pi words its merge another way, and the history's word
-	// would be read off the wrong part.
-	it("is parted where this reads it, and names the history's kind", async () => {
+	/** pi's own summary of a turn cut in its middle, asked for the kind. */
+	async function summaryOf(history: readonly unknown[]): Promise<string> {
 		type Compact = (...args: unknown[]) => Promise<{ summary: string }>;
 		const { summary } = await (compact as unknown as Compact)(
 			{
 				firstKeptEntryId: "k1",
-				messagesToSummarize: [says("user", "mend the gate")],
+				messagesToSummarize: history,
 				turnPrefixMessages: [says("user", "say why it failed")],
 				isSplitTurn: true,
 				tokensBefore: 1_000,
@@ -233,13 +246,42 @@ describe("a summary pi's own summariser merges", () => {
 			"high",
 			answers,
 		);
+		return summary;
+	}
+
+	// The mark is pi's own and no part of what it exports, and so is
+	// that pi hands each of its two asks the focus: this fails where a
+	// pi words its merge another way, or asks a part for no line, and
+	// the stretch's word would be read off the wrong part or not at all.
+	it.each([
+		["the history's kind where it summarised as many", 1, "build"],
+		["the opening's kind where it summarised more", 2, "report"],
+	])(
+		"is parted where this reads it, and names %s",
+		async (_which, opening, word) => {
+			const summary = await summaryOf([says("user", "mend the gate")]);
+
+			expect(
+				takeKindLines(summary, { split: true, history: 1, opening }),
+				"the reading",
+			).toEqual({
+				summary: `## Goal\nMend the gate.${SPLIT_TURN_MARK}## Original Request\nSay why.`,
+				word,
+			});
+		},
+	);
+
+	// What pi puts in place of a history it did not write is text of
+	// its own: were it nothing, every such summary would be refused.
+	it("holds a history part where pi summarised none", async () => {
+		const summary = await summaryOf([]);
 
 		expect(
-			takeKindLines(summary, { split: true, history: 1, opening: 1 }),
+			takeKindLines(summary, { split: true, history: 0, opening: 1 }),
 			"the reading",
 		).toEqual({
-			summary: `## Goal\nMend the gate.${SPLIT_TURN_MARK}## Original Request\nSay why.`,
-			word: "build",
+			summary: `No prior history.${SPLIT_TURN_MARK}## Original Request\nSay why.`,
+			word: "report",
 		});
 	});
 });

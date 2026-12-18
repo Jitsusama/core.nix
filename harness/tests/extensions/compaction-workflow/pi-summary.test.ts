@@ -28,7 +28,7 @@ vi.mock("@earendil-works/pi-coding-agent", async (original) => ({
 	compact,
 }));
 
-const { piSummaryProvider } = await import(
+const { KIND_LINE_ALONE, piSummaryProvider } = await import(
 	"../../../extensions/compaction-workflow/pi-summary.ts"
 );
 
@@ -284,6 +284,22 @@ describe("pi's summary of a session started on a role", () => {
 		});
 	});
 
+	// pi writes one part where a split turn has no opening to summarise,
+	// and the summary before, which it carries, may hold a mark of its
+	// own: read as two parts, the line would fall in the wrong one.
+	it("reads one part where a split turn has no opening", async () => {
+		const carried = `## Goal\nMend it.${SPLIT_TURN_MARK}An earlier opening.`;
+
+		expect(
+			await written(
+				[started("find")],
+				`${carried}\n\nKind of work: build`,
+				split([message], []),
+			),
+			"what it wrote",
+		).toMatchObject({ text: carried, details: { kind: "build" } });
+	});
+
 	it.each([
 		["ends on no such line", "## Goal\nMend the gate."],
 		["misspells its kind", "## Goal\nMend the gate.\n\nKind of work: biuld"],
@@ -305,11 +321,18 @@ describe("pi's summary of a session started on a role", () => {
 		},
 	);
 
-	it("has no summary in a reply that is its kind line alone", async () => {
+	it.each([
+		["is its kind line alone", "Kind of work: build", {}],
+		[
+			"has a part that is its kind line alone",
+			merged("## Goal\nMend it.\n\nKind of work: build", "Kind of work: build"),
+			split([message]),
+		],
+	])("refuses, saying why, a reply that %s", async (_how, reply, cut) => {
 		expect(
-			await written([started("find")], "Kind of work: build"),
+			await written([started("find")], reply, cut),
 			"what it wrote",
-		).toEqual({ ok: false, reason: "the summary was empty" });
+		).toEqual({ ok: false, reason: KIND_LINE_ALONE });
 	});
 });
 

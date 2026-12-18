@@ -10,10 +10,13 @@
  * own closes its instruction on the ask (lib/compaction/summary.ts),
  * and pi's is handed it as its focus (lib/compaction/pi-kind.ts),
  * where the session runs on a model the harness's own can't ask at
- * all. A summary pi's writes for a session the harness's own could
- * have asked, as when its cache has expired, is asked no line, as
- * before: that way of asking was measured on no such model, and its
- * next compaction asks again. The kind is kept in the compaction's
+ * all. That way of asking was measured on GPT-6.3 Astra at high
+ * alone. Any other model off that API is asked the same, unmeasured,
+ * since nothing else would ever ask it and a needless move costs
+ * money alone. A summary pi's writes for a session the harness's own
+ * could have asked, as when its cache has expired, is asked no line,
+ * as before: the harness's own asks at its next compaction, in the
+ * way that was measured for it. The kind is kept in the compaction's
  * details, under what the provider kept, and each provider says the
  * kind of a summary it wrote itself, so one a provider outside these
  * two wrote names no kind and moves nothing. Nor is any summary asked

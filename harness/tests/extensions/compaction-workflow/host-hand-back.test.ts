@@ -60,8 +60,9 @@ describe("the conversation summariser", () => {
 	});
 
 	// The roles table starts finding on a model of another API, so this
-	// is how such a session's every summary goes: pi's summariser writes
-	// it, and names its kind of work where it may be moved up.
+	// provider declines such a session's every summary. The `pi`
+	// provider, which this chain leaves out, then writes it and names
+	// its kind of work (`pi-summary.test.ts`).
 	it("hands back to pi, saying why, when the session's model is on another API", async () => {
 		const { fire, entries } = activate();
 		const ctx = {

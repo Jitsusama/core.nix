@@ -28,8 +28,8 @@
  * The summary of a session that may be moved up to what building runs
  * on is asked to end on a line naming the kind its work has been, and
  * that kind is said once the compaction lands (see `kind.ts`). Where
- * this provider declines, pi's summariser is asked the same
- * (`pi-summary.ts`).
+ * this provider declines a model for its API, pi's summariser is asked
+ * the same (`pi-summary.ts`).
  */
 
 import type {

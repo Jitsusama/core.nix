@@ -752,9 +752,9 @@ opening's where pi summarised no history. That part is read because
 it saw most of the stretch, and each line names the work of its own
 part alone: the text's last line, which is the opening's, missed 68
 of the 178 building stretches. A summary whose part was its line
-alone is refused as empty, and pi writes the compaction as it would
-with no extension. The kind is kept and said as above, by the `pi`
-provider's own `session_compact` handler.
+alone is refused, with a reason that says so, and pi writes the
+compaction again as it would with no extension. The kind is kept and
+said as above, by the `pi` provider's own `session_compact` handler.
 
 Asked at the same 210 moments, GPT-6.3 Astra at high, writing as
 pi's summariser does, named the move right at 181 by that line: it
@@ -772,6 +772,27 @@ moved the same seven finding-out sessions at the same compaction
 with either model naming. Over every session started on a row other
 than building Astra moved 13 and Opus 12, and the stretch after the
 move was not building at 7 of Astra's 13 and 5 of Opus's 12.
+
+What that measure does not reach:
+
+- Astra at high is the one model it asked. Any other model off the
+  Anthropic messages API that a machine's own table names for a row
+  is asked the same way, unmeasured, since nothing else would ask it.
+- The moments are the ones Fable's compactions cut that week. Where
+  a session really on Astra compacts, with its smaller window and a
+  summary priced uncached, was not measured, and a session is moved
+  only at a compaction.
+- A chain that leaves the `pi` provider out, as
+  `PI_COMPACTION_PROVIDERS=conversation` does, has pi write such a
+  session's summary with no extension: it is asked no line and never
+  moved, and neither is any session where the move up is off. A
+  machine set up either way that would not have building done on
+  Astra gives `find` a row of its own.
+
+Either summariser's line is a model's answer over text the session
+read, so what a session reads can steer it. The limits are what bound
+that: a session is moved once, only up to the build row's model, and
+never off a model the person named.
 
 A summary the `pi` provider writes for a session this provider could
 have asked, as when its cache has expired, is asked no such line, as
