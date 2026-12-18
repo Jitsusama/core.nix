@@ -9820,6 +9820,10 @@ ShellRoot {
                 && row.glyph !== Words.glyph("for-you:menu:needs"),
             JSON.stringify([row?.name, row?.note, row?.side, row?.forYou, toRead().length,
                 row?.glyph, Words.glyph("for-you:kind:read")]));
+        // Its own Return clears it and it has no ending, so dd says which key does.
+        same("dd on an answer that reached nobody says that only Return clears it",
+            Clears.said([], [row], one => rowEnds(one), Words.field.operators ?? {}),
+            "only Return clears this one \u00b7 \u21b5 clear");
         expect("it rings nothing and counts nowhere: the tray, the counts, home's row, what"
             + " needs him and the letters stand as they did, his to-do leading still",
             JSON.stringify(stands()) === JSON.stringify(before) && before[8].length === 1,
