@@ -12,14 +12,7 @@
  * first look, which the case then asks for with `look`.
  */
 
-import {
-	chmodSync,
-	mkdirSync,
-	readdirSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { NOTED } from "../../../extensions/mesh-workflow/delivery.ts";
@@ -27,9 +20,9 @@ import { SESSION_WOKEN } from "../../../lib/internal/session/park.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import { ENVELOPE, type Message } from "../../../lib/mesh/message.ts";
-import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { writeAtomically } from "../../../lib/mesh/transport.ts";
 import { quietFor, until } from "../../support/until.ts";
+import { itsInbox, left, pauseTakenBack } from "./support/left-steers.ts";
 import {
 	fixture,
 	fromElsewhere,
@@ -65,26 +58,6 @@ function asked(
 	return message;
 }
 
-/** The session's steer inbox, named in the fixture's paths. */
-function itsInbox(): string {
-	const steer = join(fixture.root, "steer");
-	fixture.paths = { ...fixture.paths, steer };
-	return inboxOf(steer, sessionAddress(session));
-}
-
-/** Steers left in the session's inbox before it starts, in this order. */
-function left(...steers: Record<string, string>[]): void {
-	const inbox = itsInbox();
-	mkdirSync(inbox, { recursive: true });
-	const from = Date.now() - 60 * 1000;
-	steers.forEach((body, at) => {
-		const name = join(inbox, `${from + at}-0a1${at}.json`);
-		const said = { at: new Date(from + at).toISOString(), ...body };
-		writeFileSync(`${name}.tmp`, JSON.stringify(said));
-		renameSync(`${name}.tmp`, name);
-	});
-}
-
 /**
  * The session started, idle, and what the mesh handed it since; `woken`
  * where parking says, before it starts, that a message woke it. Its
@@ -110,23 +83,6 @@ async function started(woken = false, over = false) {
 			.map(({ message, options }) => [String(message.content), options]);
 	const look = () => fire("resources_discover");
 	return Object.assign(handed, { said, fire, restart, look });
-}
-
-/**
- * Takes back the Pause left for the session before its first look,
- * has it `look`, and waits that look out: a stop a cell signed does
- * nothing, and its going says the look has taken the inbox.
- */
-async function pauseTakenBack(look: () => unknown): Promise<void> {
-	const inbox = itsInbox();
-	for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
-	left({ act: "stop", from: "WCJQSG" });
-	await look();
-	await until(
-		"the first look",
-		() => !readdirSync(inbox).some((name) => name.endsWith("-0a10.json")),
-		10_000,
-	);
 }
 
 /** What was handed over asking a turn, of all `handed` holds. */

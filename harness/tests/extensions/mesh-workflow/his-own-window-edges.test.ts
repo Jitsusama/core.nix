@@ -6,13 +6,7 @@
  * sender is told where the plain line would be wrong.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOTED } from "../../../extensions/mesh-workflow/delivery.ts";
@@ -27,11 +21,10 @@ import {
 	ROLLOVER_CARRY,
 	ROLLOVER_RECORD,
 } from "../../../lib/internal/session/rollover.ts";
-import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { MESH_CARRY } from "../../../lib/mesh/own-window.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
-import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { quietFor, until } from "../../support/until.ts";
+import { left, pauseTakenBack } from "./support/left-steers.ts";
 import {
 	fixture,
 	fromElsewhere,
@@ -301,26 +294,6 @@ describe("a context gone stale", () => {
 	});
 });
 
-/** The session's steer inbox, named in the fixture's paths. */
-function itsInbox(): string {
-	const steer = join(fixture.root, "steer");
-	fixture.paths = { ...fixture.paths, steer };
-	return inboxOf(steer, sessionAddress(session));
-}
-
-/** Steers left in the session's inbox before it starts, in this order. */
-function left(...steers: Record<string, string>[]): void {
-	const inbox = itsInbox();
-	mkdirSync(inbox, { recursive: true });
-	const from = Date.now() - 60 * 1000;
-	steers.forEach((body, at) => {
-		const name = join(inbox, `${from + at}-0a1${at}.json`);
-		const said = { at: new Date(from + at).toISOString(), ...body };
-		writeFileSync(`${name}.tmp`, JSON.stringify(said));
-		renameSync(`${name}.tmp`, name);
-	});
-}
-
 /**
  * His own window started over a Pause left for it, its extensions
  * starting still: the inbox is first looked at once they have, which
@@ -330,22 +303,6 @@ async function hisOwnStarting() {
 	fixture.starting = true;
 	const { sent, fire } = await hisOwn();
 	return { sent, look: () => fire("resources_discover") };
-}
-
-/**
- * Takes back the Pause left for the session before its first look,
- * has it `look`, and waits that look out.
- */
-async function pauseTakenBack(look: () => unknown): Promise<void> {
-	const inbox = itsInbox();
-	for (const name of readdirSync(inbox)) rmSync(join(inbox, name));
-	left({ act: "stop", from: "WCJQSG" });
-	await look();
-	await until(
-		"the first look",
-		() => !readdirSync(inbox).some((name) => name.endsWith("-0a10.json")),
-		10_000,
-	);
 }
 
 describe("a turn the mesh asks later, in his own window", () => {
