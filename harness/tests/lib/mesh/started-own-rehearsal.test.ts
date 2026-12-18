@@ -53,10 +53,37 @@ describe("asking a node whether this session's start is a rehearsal", () => {
 		]);
 	});
 
-	// A node says the word from the line it marked the hold with, before
-	// the start is done: no start waits a second time on a going one.
-	it("asks once of a start still going that has not said the word, which is none", async () => {
+	// A node says the word from the start's kept line, which it keeps a
+	// moment after the start's program runs: an answer with no line yet
+	// says nothing of the word, so it is asked of again.
+	it("asks again of a start still going, and is one where its kept line says so", async () => {
+		let asked = 0;
+		const heard = await node(() => {
+			asked += 1;
+			return [JSON.stringify(asked < 3 ? going() : kept({ rehearsal: true }))];
+		});
+
+		expect(
+			await startRehearsal(socket(), 2_000, 10, 2_000),
+			"said once its line was kept",
+		).toBe(true);
+		expect(heard.connections.length).toBe(3);
+	});
+
+	it("is none where a start still going says nothing of it when its time is up", async () => {
 		const heard = await node(() => [JSON.stringify(going())]);
+
+		expect(
+			await startRehearsal(socket(), 2_000, 20, 90),
+			"a start like any other",
+		).toBe(false);
+		expect(heard.connections.length, "asked of more than once").toBeGreaterThan(
+			1,
+		);
+	});
+
+	it("is none at once by a kept start that doesn't say so", async () => {
+		const heard = await node(() => [JSON.stringify(kept())]);
 
 		expect(await startRehearsal(socket()), "a start like any other").toBe(
 			false,

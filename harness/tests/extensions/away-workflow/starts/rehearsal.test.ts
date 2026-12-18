@@ -9,9 +9,12 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askJudge } from "../../../../extensions/away-workflow/earlier-ask.ts";
-import { learnsRehearsal } from "../../../../extensions/away-workflow/rehearsal.ts";
+import {
+	learnsRehearsal,
+	learnsStart,
+} from "../../../../extensions/away-workflow/rehearsal.ts";
 import {
 	carriedAsk,
 	EARLIER_ASK_ENTRY,
@@ -183,6 +186,83 @@ describe("a session learning whether it was started as a rehearsal", () => {
 
 		expect(log).toEqual([]);
 		expect(told).toBeUndefined();
+	});
+});
+
+describe("a start learning both of its node's words", () => {
+	/**
+	 * A pi that fires every handler of its start in the order each was
+	 * registered, as pi does, over a log that holds what is appended.
+	 */
+	const starting = (
+		noPerson: (socket: string) => Promise<boolean | undefined>,
+		rehearsal: (socket: string) => Promise<boolean | undefined>,
+	) => {
+		const handlers: Handler[] = [];
+		const log: Entry[] = [];
+		const pi = {
+			on: (event: string, handler: Handler) => {
+				if (event === "session_start") handlers.push(handler);
+			},
+			appendEntry: (customType: string, data: unknown) =>
+				log.push({ type: "custom", customType, data }),
+		};
+		const ctx = { sessionManager: { getEntries: () => log } };
+		// The fake implements only what the learners call.
+		learnsStart(pi as unknown as ExtensionAPI, ROOM, noPerson, rehearsal);
+		const start = async () => {
+			for (const handler of handlers) await handler({}, ctx);
+		};
+		return { start, log };
+	};
+
+	// A node keeps a start's line a moment after its program runs, and
+	// each asking gives a start with no line yet a few seconds: asked
+	// one after the other, a start with none for good waits them twice.
+	it("asks whether it is a rehearsal before it has waited out whether it has no person", async () => {
+		const went: string[] = [];
+		let answer: (said: boolean) => void = () => undefined;
+		const { start, log } = starting(
+			() => {
+				went.push("no person asked");
+				return new Promise<boolean>((resolve) => {
+					answer = resolve;
+				});
+			},
+			async () => {
+				went.push("rehearsal asked");
+				return true;
+			},
+		);
+
+		const started = start();
+		await vi.waitFor(() => expect(went).toContain("no person asked"));
+
+		expect(went, "both asked while the first is waited on").toEqual([
+			"rehearsal asked",
+			"no person asked",
+		]);
+		answer(false);
+		await started;
+		expect(log, "said once both were learnt").toEqual([SAID]);
+	});
+
+	// A node that says nothing is asked a few times and no more: one
+	// start spends one of them.
+	it("asks once a start whether it is a rehearsal, of a node that gives no answer", async () => {
+		let asked = 0;
+		const { start, log } = starting(
+			async () => false,
+			async () => {
+				asked += 1;
+				return undefined;
+			},
+		);
+
+		await start();
+
+		expect(asked).toBe(1);
+		expect(log).toEqual([]);
 	});
 });
 

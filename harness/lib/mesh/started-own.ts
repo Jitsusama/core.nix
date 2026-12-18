@@ -651,19 +651,22 @@ export function rehearsalIn(answer: unknown): boolean {
 
 /**
  * Ask the node at `socket` whether the start of the hold this process
- * runs in is a rehearsal. Asked once, of a start still going too: a
- * node says the word from the line it marked the hold with, before
- * the start is done, so a start still going that has not said it is
- * a start like any other, as is any answer that doesn't say so. A
- * session's start waits on {@link startUnattended} already and waits
- * no longer on this. A node that gives no answer says nothing, so
- * the asker may ask again.
+ * runs in is a rehearsal. A node says the word from the start's
+ * kept line, and a session that asks as it boots can ask before the
+ * line is kept: an answer of a start still going says nothing of the
+ * word either way, so it is asked of again as {@link startUnattended}
+ * asks, unless it says the word already. Only a kept start that
+ * doesn't say so, and a start still going when its time is up, is a
+ * start like any other. A node that gives no answer says nothing, so
+ * the asker may ask again. A session's start asks this beside
+ * {@link startUnattended}, never after it, and so waits a going
+ * start's time once.
  */
 export async function startRehearsal(
 	socket: string,
 	withinMs: number = STARTED_GOING_MS,
 	againMs: number = STARTED_AGAIN_MS,
-	goingMs = 0,
+	goingMs: number = STARTED_GOING_MS,
 ): Promise<boolean | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs, rehearsalIn);
 	if ("silent" in kept) return undefined;
