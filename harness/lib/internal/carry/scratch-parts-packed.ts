@@ -14,7 +14,7 @@
  * their SHA-256, and no archive; the one written first is taken away.
  *
  * A carry may pack parts only on two words, each its owner's alone
- * ({@link partsFor}): its node's, in the order to carry, that its
+ * ({@link laysFor}): its node's, in the order to carry, that its
  * road for large files reaches the machine the session lands on; and
  * that machine's harness's, in what its arrival takes, that it lays a
  * scratch that came in parts, and lays them once they land after its
@@ -54,11 +54,16 @@ import {
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
-import { scratchPartsAwaitedSaid, scratchPartsSaid } from "./arrival-takes.ts";
+import {
+	scratchHiddenNamesSaid,
+	scratchPartsAwaitedSaid,
+	scratchPartsSaid,
+} from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import type { Going as GoingTo } from "./room-takes.ts";
 import { unread } from "./scratch-folders.ts";
 import {
+	type AlsoGoes,
 	BOUNDS,
 	type Bounds,
 	BULK,
@@ -86,16 +91,17 @@ import {
 import { WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
 import { BLOCK, endOfArchive, headerOf, paddingAfter } from "./scratch-tar.ts";
 
-/**
- * The machine a carry leaves, by name, where it may pack its scratch
- * in parts; left out, or nothing, where it may not.
- */
-export interface PartsGo {
+/** What the machine a carry goes to lays of its scratch. */
+export interface Lays extends AlsoGoes {
+	/**
+	 * The machine the carry leaves, by name, where it may pack its
+	 * scratch in parts; left out, or nothing, where it may not.
+	 */
 	readonly parts?: string | undefined;
 }
 
 /** What of a carry the packing of its scratch reads. */
-interface Leaving extends PartsGo {
+interface Leaving extends Lays {
 	readonly scratch?: string | undefined;
 	readonly session: { readonly id: string };
 }
@@ -185,19 +191,23 @@ const LIMITS: Limits = {
 };
 
 /**
- * Whether the carry `going` names may pack its scratch in parts, as
- * a field to spread: the machine it leaves, `machine`, where its
+ * What the carry `going` names may pack of its scratch, as fields to
+ * spread. In parts: the machine it leaves, `machine`, where its
  * node's order says its bulk road reaches the machine it goes to
  * and that machine's own word says its arrival lays parts, and lays
  * them once they land after its session started: a node sends them
  * behind the session, so a landing that reads its parts only as it
- * comes on would call each one missing. No word stands in for
- * another.
+ * comes on would call each one missing. A hidden name below the
+ * top: where that machine's own word says its arrival lays one. No
+ * word stands in for another.
  */
-export function partsFor(going: GoingTo, machine: string): PartsGo {
+export function laysFor(going: GoingTo, machine: string): Lays {
 	const lays =
 		scratchPartsSaid(going.takes) && scratchPartsAwaitedSaid(going.takes);
-	return going.bulk === true && lays ? { parts: machine } : {};
+	return {
+		...(going.bulk === true && lays ? { parts: machine } : {}),
+		...(scratchHiddenNamesSaid(going.takes) ? { hiddenGoes: true } : {}),
+	};
 }
 
 /**
@@ -220,10 +230,13 @@ export async function packedWhole(
 	const held = { ...LIMITS, ...limits };
 	const { scratch, parts: machine } = carrying;
 	const session = carrying.session.id;
-	const one = await packedBeside(scratch, into, session, went, left, held.one);
+	const { hiddenGoes } = carrying;
+	const lays = { bounds: held.one, hiddenGoes };
+	const one = await packedBeside(scratch, into, session, went, left, lays);
 	if (scratch === undefined || machine === undefined) return one;
 	if (one === undefined || !stayedForSize(one.said, held.one)) return one;
-	const packing = { scratch, into: "", name: "", taken: went, left };
+	const walk = { scratch, into: "", name: "", taken: went, left };
+	const packing = { ...walk, hiddenGoes };
 	const weigh = { left: WEIGHED_MOST, until: Date.now() + WEIGHED_FOR_MS };
 	const plan = await planned(packing, held.wide, weigh);
 	if (plan === undefined || fitsOne(plan.within, held.one)) return one;

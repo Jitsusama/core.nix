@@ -1,9 +1,21 @@
 /**
- * The entries of a scratch that go with a carry, and which of them
- * stay where an archive's bytes run out.
+ * The entries of a scratch that go with a carry, the order they go
+ * in, and which of them stay where an archive's bytes run out.
  *
  * A walk gathers them (scratch-packed.ts) and an archive, or its
- * parts (scratch-parts-packed.ts), is written from them.
+ * parts (scratch-parts-packed.ts), is written from them in the order
+ * said here. That order is what a machine with an older harness
+ * relies on, which ends its laying at the first path it doesn't
+ * know to lay and keeps what it laid before it:
+ *
+ * - what a session's list took out of a folder left goes after all
+ *   that needed no list, so a harness from before the list lays all
+ *   the rest;
+ * - a path with a hidden name in it goes after all of those, so a
+ *   harness from before such a name was laid lays all the rest;
+ *   where the archive's bytes run out its files are the first to
+ *   stay, the largest first, but for those a list keeps, so a
+ *   tool's hidden cache keeps no file of a session's own behind.
  */
 
 import { type Bounds, type Stayed, WHY } from "./scratch-goes.ts";
@@ -42,9 +54,14 @@ export function blocksOf(going: Going): number {
 	return BLOCK + going.size + paddingAfter(going.size);
 }
 
+/** A path with a hidden name in it, at whatever depth. */
+const HIDDEN = /(^|\/)\./;
+
 /**
- * `going` less its largest files, the largest first, until what is
- * left fits the archive's bytes; each left out is named in `stayed`.
+ * `going` less its largest files, until what is left fits the
+ * archive's bytes: those under a hidden name first, but for those a
+ * list keeps, the largest first, and only then the largest of the
+ * rest. Each left out is named in `stayed`.
  */
 export function withinBytes(
 	going: readonly Going[],
@@ -52,9 +69,11 @@ export function withinBytes(
 	bounds: Bounds,
 ): Going[] {
 	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
+	const first = (one: Going) =>
+		Number(one.kept !== true && HIDDEN.test(one.path));
 	const largest = going
 		.filter((one) => !one.folder && one.list === undefined)
-		.sort((a, b) => b.size - a.size);
+		.sort((a, b) => first(b) - first(a) || b.size - a.size);
 	const out = new Set<Going>();
 	for (const one of largest) {
 		if (total <= bounds.archiveBytes) break;
@@ -63,4 +82,17 @@ export function withinBytes(
 		stayed.push({ path: saidAt(one), why: WHY.pastBytes(bounds) });
 	}
 	return going.filter((one) => !out.has(one));
+}
+
+/**
+ * `within` in the order it is written: what needed no list, then
+ * what a list took out of a folder left, then every path with a
+ * hidden name in it, each as the walk met it.
+ */
+export function inOrder(within: readonly Going[]): Going[] {
+	const rank = (one: Going) => {
+		if (HIDDEN.test(one.path)) return 2;
+		return one.kept ? 1 : 0;
+	};
+	return [0, 1, 2].flatMap((at) => within.filter((one) => rank(one) === at));
 }

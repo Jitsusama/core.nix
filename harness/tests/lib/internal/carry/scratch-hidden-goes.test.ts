@@ -198,7 +198,7 @@ describe("a hidden name below a scratch's top, for a machine that lays it", () =
 		wrote(at.scratch, "lab/.gitignore", "out/\n");
 		wrote(at.scratch, "lab/a.bin", "a".repeat(3000));
 		wrote(at.scratch, "zeta.md", "named after it\n");
-		const lays = `{"takes":1,"scratchParts":true,"scratchPartsAwaited":true,"scratchHidden":true}`;
+		const lays = `{"takes":1,"scratchParts":true,"scratchPartsAwaited":true,"scratchHiddenNames":true}`;
 
 		const went = await packedWhole(
 			{

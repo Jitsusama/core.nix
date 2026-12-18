@@ -274,7 +274,7 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		written(at, "lab/.config/nextest.toml");
 		written(at, "lab/notes.md");
 		written(at, ".env");
-		const lays = '{"takes":1,"scratchHidden":true}';
+		const lays = '{"takes":1,"scratchHiddenNames":true}';
 		const of = scratchOf(join(at, ".."), QUEST, undefined, lays);
 
 		expect(of).toEqual({ quest: QUEST, folder: at, hiddenGoes: true });

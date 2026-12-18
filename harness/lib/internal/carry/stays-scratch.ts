@@ -9,8 +9,10 @@
  * and a session reads no done file: so the paths that stay are
  * listed here too, as a walk of the scratch tells them before
  * anything is packed, for the session to be told of in its own
- * conversation (stays-unsaid.ts). What `tmp` holds is counted: named,
- * its entries would bury the rest. Where the quest's temporary folder
+ * conversation (stays-unsaid.ts), walked by the word the packing
+ * goes by of what the machine it goes to lays (arrival-takes.ts), so
+ * the note names nothing its archive takes. What `tmp` holds is
+ * counted: named, its entries would bury the rest. Where the quest's temporary folder
  * lies apart from its scratch, as on a machine that names a store for
  * the scratches (workspace-root.ts), a carry takes none of that
  * either, so what it holds is counted where it lies.
@@ -34,8 +36,9 @@ import {
 	questTempsRoot,
 	questWorkspacesRoot,
 } from "../quest/workspace/workspace-root.ts";
+import { scratchHiddenNamesSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
-import { BOUNDS, WHY } from "./scratch-goes.ts";
+import { type AlsoGoes, BOUNDS, WHY } from "./scratch-goes.ts";
 import { staysOf } from "./scratch-packed.ts";
 
 /** How many of a scratch's entries are named; the rest are counted. */
@@ -100,8 +103,11 @@ export interface ScratchUnlisted {
 	readonly unread: string;
 }
 
-/** A quest, its scratch folder, and its temporary folder where that lies apart. */
-export interface ScratchOf {
+/**
+ * A quest, its scratch folder, its temporary folder where that lies
+ * apart, and what the machine its carry goes to lays of a scratch.
+ */
+export interface ScratchOf extends AlsoGoes {
 	readonly quest: string;
 	readonly folder: string;
 	readonly temp?: string;
@@ -110,17 +116,20 @@ export interface ScratchOf {
 /**
  * The quest `quest`, where its scratch folder is under `workspaces`,
  * and where its temporary folder is under `temps`, on a machine whose
- * temporary folders lie apart from the scratches.
+ * temporary folders lie apart from the scratches. `takes` is the word
+ * of the machine its carry goes to, where its order held one.
  */
 export function scratchOf(
 	workspaces: string,
 	quest: string,
 	temps?: string,
+	takes?: string,
 ): ScratchOf {
 	return {
 		quest,
 		folder: join(workspaces, quest),
 		...(temps ? { temp: join(temps, quest) } : {}),
+		...(scratchHiddenNamesSaid(takes) ? { hiddenGoes: true } : {}),
 	};
 }
 
@@ -128,23 +137,26 @@ export function scratchOf(
  * The quest `quest` on this machine: its scratch folder where the
  * machine keeps scratches, and its temporary folder where the machine
  * keeps those apart ({@link scratchOf}), so a caller that leaves from
- * here names neither root.
+ * here names neither root; `takes` is the word of the machine it goes
+ * to.
  */
-export function scratchHere(quest: string): ScratchOf {
-	return scratchOf(questWorkspacesRoot(), quest, questTempsRoot());
+export function scratchHere(quest: string, takes?: string): ScratchOf {
+	return scratchOf(questWorkspacesRoot(), quest, questTempsRoot(), takes);
 }
 
 /**
  * What of the scratch folder at `folder`, of `quest`, stays when a
  * carry of the trees at `taken` packs the rest; nothing where nothing
  * stays, or no scratch is there. `temp` is the quest's temporary folder
- * where it lies apart from the scratch.
+ * where it lies apart from the scratch, and `lays` what the machine
+ * the carry goes to lays.
  */
 export async function scratchIn(
 	folder: string,
 	quest: string,
 	taken: readonly string[],
 	temp?: string,
+	lays: AlsoGoes = {},
 ): Promise<ScratchThere | ScratchUnlisted | undefined> {
 	try {
 		const at = lstatSync(folder, { throwIfNoEntry: false });
@@ -152,7 +164,8 @@ export async function scratchIn(
 		if (at?.isDirectory() === false) {
 			return { quest, folder, unread: NO_FOLDER };
 		}
-		const stays = (await staysOf(folder, taken)) ?? [];
+		const { hiddenGoes } = lays;
+		const stays = (await staysOf(folder, taken, { hiddenGoes })) ?? [];
 		const tmp = heldIn(join(folder, TMP));
 		const named = stays.filter(
 			(one) => one.path !== `${TMP}/` || tmp === undefined,

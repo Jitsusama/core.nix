@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 /** A machine's word that its arrival lays a hidden name below the top. */
-const LAYS = '{"takes":1,"scratchHidden":true}';
+const LAYS = '{"takes":1,"scratchHiddenNames":true}';
 
 /**
  * The session `id` carried to a machine whose word is `takes`, its
