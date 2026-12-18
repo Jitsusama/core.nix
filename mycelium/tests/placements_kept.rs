@@ -7,6 +7,11 @@
 //! Each placement is made among machines that say every key a
 //! realm's machines say, each about as long as there, under made-up
 //! names, and is decided over them by the crate itself.
+//!
+//! A day of such placements is weighed here too, by the bytes its
+//! file runs to: a line says something of every machine, so only a
+//! whole day kept at a realm's pace shows what the log costs the
+//! disk it is kept on.
 
 use std::fs;
 use std::io::Write as _;
@@ -596,5 +601,81 @@ fn placements_kept_by_a_node_begun_again_in_the_day_are_judged_with_those_before
         asked(begun_again.path(), &["--replay", weights]),
         asked(whole.path(), &["--replay", weights]),
         "a replay reads a day's file two runs of a node kept as it reads the lines whole"
+    );
+}
+
+/// How many placements a node keeps in a day: about one each half
+/// minute, as the asks kept once a minute and the starts and runs
+/// kept each time came to on a working day.
+const A_DAYS_PLACEMENTS: usize = 3_000;
+
+/// How many machines each is placed among.
+const A_DAYS_MACHINES: usize = 25;
+
+/// The most bytes such a day's file may run to: half again what it
+/// runs to with each machine's facts said once, and under half what
+/// it would with every line saying every machine whole.
+const AT_MOST: u64 = 150_000_000;
+
+/// How many seconds a day holds.
+const A_DAY: usize = 86_400;
+
+/// What a day's file past its bar says: the bytes it ran to after
+/// `kept` placements, and what makes a file so long.
+fn past_the_bar(bytes: u64, kept: usize) -> String {
+    format!(
+        "a day's file weighs {bytes} bytes after {kept} of {A_DAYS_PLACEMENTS} placements \
+         among {A_DAYS_MACHINES} machines, past the {AT_MOST} a whole day may weigh: a line \
+         says every machine whole again, or what a machine says of itself grew by over half"
+    )
+}
+
+// A line says something of every machine, and a node keeps one about
+// each half minute, on a drive whose wear is counted. Each placement
+// here is made among machines that say all a realm's machines say,
+// each measured anew once a minute, so about half of them moved
+// between two placements.
+#[test]
+fn a_days_file_at_a_realms_pace_is_under_150_megabytes() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let day = jiff::civil::date(2026, 11, 16);
+    let realm = Realm {
+        first: "2026-11-16T00:00:00Z".parse().expect("a time"),
+        machines: A_DAYS_MACHINES,
+    };
+    let log = Log::at(folder.path().to_owned());
+    let file = folder.path().join(format!("{day}.jsonl"));
+    // Each machine as it last measured itself, made again only once
+    // it has measured itself anew.
+    let mut held: Vec<Option<(i64, Machine)>> = vec![None; A_DAYS_MACHINES];
+    for nth in 0..A_DAYS_PLACEMENTS {
+        let seconds = i64::try_from(nth * A_DAY / A_DAYS_PLACEMENTS).expect("a day's seconds");
+        let machines: Vec<Machine> = (held.iter_mut().enumerate())
+            .map(|(which, held)| {
+                let measure = measure_of(which, seconds);
+                match held {
+                    Some((last, machine)) if *last == measure => machine.clone(),
+                    _ => {
+                        let machine = realm.machine(which, seconds);
+                        *held = Some((measure, machine.clone()));
+                        machine
+                    }
+                }
+            })
+            .collect();
+        let start = nth.is_multiple_of(60);
+        let made = placed(open(), realm.at(seconds), start, machines);
+        log.keep_each(&made, day).expect("the placement is kept");
+        // Read as it grows, so a log past the bar stops there.
+        if nth % 100 == 99 {
+            let bytes = fs::metadata(&file).expect("the day's file").len();
+            assert!(bytes <= AT_MOST, "{}", past_the_bar(bytes, nth + 1));
+        }
+    }
+    let bytes = fs::metadata(&file).expect("the day's file").len();
+    assert!(
+        bytes <= AT_MOST,
+        "{}",
+        past_the_bar(bytes, A_DAYS_PLACEMENTS)
     );
 }
