@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     AgentMachinesNamed, Bearing, BulkFared, Business, Chemosensed, DialTurn, Forked, Hypha,
     HyphaFrom, Keeps, KeptHold, LaidAhead, MadeKept, Offers, OwnSessions, ReadsAs, Regrew, Rests,
-    Returned, Settled, StandsSaid, Started, TakenUp, marked, relayed_ended,
+    Returned, SentAhead, Settled, StandsSaid, Started, TakenUp, marked, relayed_ended,
 };
 use crate::facts::Machine;
 use crate::placement::Placement;
@@ -83,6 +83,9 @@ pub enum Response {
     /// How each part a node sends of a session fares
     /// ([`super::Request::BulkSend`], [`super::Request::BulkFared`]).
     BulkFared(BulkFared),
+    /// The pass ahead that stands whole where a session will land,
+    /// or why none was due ([`super::Request::SendAhead`]).
+    SentAhead(SentAhead),
     /// Where the work asked about goes.
     Placement(Placement),
     /// The program asked for, started, boxed so what it says may grow.

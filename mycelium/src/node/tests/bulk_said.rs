@@ -9,6 +9,11 @@ use super::bulk_sent::line_to;
 use super::*;
 use crate::link::dial::bulk::Unborne;
 
+mod ahead_asked;
+mod ahead_own;
+mod ahead_said;
+mod ahead_sent;
+
 /// `machine` as it says, in the word that crosses the wire, that its
 /// node takes a bulk stream.
 fn taking_bulk(mut machine: facts::Machine) -> facts::Machine {
@@ -17,6 +22,83 @@ fn taking_bulk(mut machine: facts::Machine) -> facts::Machine {
     said["takes_bulk"] = json!(true);
     machine.declared = Some(serde_json::from_value(said).expect("and read again"));
     machine
+}
+
+/// What tern's node answers a lay where pass `pass` stands laid
+/// there with nothing new to lay.
+fn laid(pass: u64) -> Value {
+    json!({"Ok": {"LaidAhead": {"pass": pass, "files": 0, "bytes": 0}}})
+}
+
+/// Tern's end of its link with `node`, of a build that weighs an
+/// arrival and carries an ask to lay a pass ahead and one to hold
+/// a hypha for it ([`tern_lays_as`]).
+async fn tern_lays(node: &Shared<Memory>, lays: Vec<Value>) -> mpsc::UnboundedReceiver<Value> {
+    let carries = json!({"machine": "tern", "weighs": true, "lays_ahead": true,
+                         "binds_ahead": true});
+    tern_lays_as(
+        node,
+        &carries,
+        json!({"Ok": {"LaidAhead": {"bound": true}}}),
+        lays,
+    )
+    .await
+}
+
+/// Tern's end of its link with `node`, which says as it connects
+/// that it carries what `carries` says. It answers each ask to hold
+/// a hypha for a pass with `holds`, each lay asked of it the next
+/// of `lays`, the last of them from then on, and lets every arrival
+/// it is asked to weigh; what it was asked to hold or lay comes out
+/// of what this hands back, an ask each.
+async fn tern_lays_as(
+    node: &Shared<Memory>,
+    carries: &Value,
+    holds: Value,
+    mut lays: Vec<Value>,
+) -> mpsc::UnboundedReceiver<Value> {
+    let carries = json!({ "Carry": carries });
+    let (mut lines, mut writing) = carried::carried(node, &carries).await;
+    let (handed, asks) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok(Some(line)) = lines.next_line().await {
+            let asked: Value = serde_json::from_str(&line).expect("an ask is JSON");
+            let reply = if asked["asked"].get("LayAhead").is_none() {
+                serde_json::from_str(weighed::WEIGHED).expect("a reply is JSON")
+            } else if asked["asked"]["LayAhead"]["bind"] == true {
+                let _ = handed.send(asked["asked"].clone());
+                holds.clone()
+            } else {
+                let _ = handed.send(asked["asked"].clone());
+                if lays.len() > 1 {
+                    lays.remove(0)
+                } else {
+                    lays[0].clone()
+                }
+            };
+            let answer = json!({"ask": asked["ask"], "reply": reply});
+            carried::said(&mut writing, &answer).await;
+        }
+    });
+    asks
+}
+
+/// Waits until a stand-in for the harness says, through the pipe
+/// `began`, that it runs. One never run fails its case here, the
+/// read of the pipe let go and `node` stopped first so the case
+/// ends: a carry the node went on to make with no pass waits on its
+/// session for as long as its order stands, and a case that fails
+/// ends only once what its node began has.
+async fn harness_began(node: &Shared<Memory>, began: PathBuf) {
+    let pipe = began.clone();
+    let running = tokio::task::spawn_blocking(move || fs::read(pipe));
+    let Ok(read) = tokio::time::timeout(PATIENCE, running).await else {
+        // A pipe opened to write lets go whoever waits to read it.
+        fs::write(&began, "").expect("the pipe is let go");
+        weighed::stopped(node);
+        panic!("the harness was run for no pass");
+    };
+    (read.expect("the pipe is read")).expect("the harness says it began");
 }
 
 /// What the one steer HARBOR was told says of the bulk road, once a

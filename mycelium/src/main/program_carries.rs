@@ -31,6 +31,9 @@ pub(super) struct Order {
     /// carried, and one that already left goes on.
     #[arg(long, conflicts_with_all = ["why", "stands", "itself", "though_unshown"])]
     pub(super) withdrawn: bool,
+    // The session a pass ahead is taken of, which no word says yet.
+    #[arg(skip)]
+    pub(super) ahead: Option<String>,
 }
 
 impl Order {

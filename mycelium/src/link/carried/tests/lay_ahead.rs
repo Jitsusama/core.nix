@@ -107,3 +107,102 @@ fn an_ask_to_lay_ahead_is_handed_to_no_link_that_said_no_lays_ahead() {
         "a link of this build says the word as it connects"
     );
 }
+
+/// An ask that the machine asked hold a session's hypha for a pass
+/// ahead, as a node says it to a link: an ask to lay that says
+/// `bind`.
+fn said_to_hold() -> Value {
+    let mut asked = said_of(false);
+    asked["LayAhead"]["bind"] = json!(true);
+    asked
+}
+
+// A hold is asked as a lay is, saying `bind`. A link that dropped
+// the word would ask a lay, and the machine asked would run its
+// harness for a pass nobody sent: so it crosses as it was said.
+#[test]
+fn an_ask_to_hold_a_hypha_for_a_pass_crosses_the_nodes_socket_saying_so() {
+    let carried: Carried = serde_json::from_value(said_to_hold()).expect("the ask reads");
+    assert_eq!(
+        crossing(carried.asked().0),
+        Some(said_to_hold()),
+        "handed on as it was said, a hold"
+    );
+}
+
+// An end that lays a pass and is from before a hold could be asked
+// reads the frame with no `bind`, as a lay. So a hold is put to no
+// end whose hello lacks a word of its own, which a lay isn't held
+// to, and its asker is told that machine was asked nothing.
+#[test]
+fn an_ask_to_hold_is_put_to_no_end_whose_hello_says_no_binds_ahead() {
+    let tern = Realm {
+        name: "work".to_owned(),
+        machine: "tern".to_owned(),
+    };
+    let mut said = serde_json::to_value(tern.hello()).expect("a hello is said");
+    let this = serde_json::from_value(said.clone()).expect("the hello reads");
+    said["binds_ahead"] = json!(false);
+    let before = serde_json::from_value(said).expect("the hello reads");
+    let asked = |said: Value| {
+        let carried: Carried = serde_json::from_value(said).expect("the ask reads");
+        carried.asked().0
+    };
+    assert_eq!(
+        cannot_carry(&asked(said_to_hold()), &this),
+        None,
+        "an end of this build says the word in its hello, and is asked"
+    );
+    assert_eq!(
+        cannot_carry(&asked(said_of(false)), &before),
+        None,
+        "an end that says `lays_ahead` alone is still asked to lay"
+    );
+    let cannot = cannot_carry(&asked(said_to_hold()), &before)
+        .expect("an end that says no `binds_ahead` is asked no hold");
+    assert_eq!(
+        too_old_for("tern", "skiff", cannot),
+        "tern runs a node from before a hypha could be held for a pass ahead, so it was asked \
+         nothing and holds none; carry the session with no pass",
+        "and its asker is told so in words of this ask's own"
+    );
+}
+
+// The same of a link here that is from before the word: it would
+// read the node's line with no `bind` and ask a lay. It is handed
+// a hold only where it said it carries one as it connected, and a
+// lay as before.
+#[test]
+fn an_ask_to_hold_is_handed_to_no_link_that_said_no_binds_ahead() {
+    let asked = |said: Value| {
+        let carried: Carried = serde_json::from_value(said).expect("the ask reads");
+        (carried, ())
+    };
+    let said_by = |line: Value| {
+        let line: Request = serde_json::from_value(line).expect("the line reads");
+        Carries::asked(&line).expect("a link's line").1
+    };
+    let before = said_by(json!({"Carry": {"machine": "tern", "lays_ahead": true}}));
+    assert_eq!(
+        before.reads(asked(said_to_hold()), "tern").map(|_| ()),
+        Err(
+            "tern's link here is from before a hypha could be held for a pass ahead, so tern \
+             was asked nothing and holds none; carry the session with no pass"
+                .to_owned()
+        ),
+        "a link that said no `binds_ahead` is handed no hold"
+    );
+    assert_eq!(
+        before.reads(asked(said_of(false)), "tern").map(|_| ()),
+        Ok(()),
+        "and is handed a lay as before"
+    );
+    let this = Carries::asked(&carries("tern", false))
+        .expect("a link's line")
+        .1;
+    assert_eq!(
+        this.reads(asked(said_to_hold()), "tern").map(|_| ()),
+        Ok(()),
+        "a link of this build says the word as it connects"
+    );
+}

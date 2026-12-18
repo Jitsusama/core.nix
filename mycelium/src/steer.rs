@@ -36,7 +36,7 @@ pub use acts::acts;
 use acts::{ACTS, AGAIN, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
 pub use marked::{Named, Written, sum};
-pub use node_lays::{BULK, TAKES, TAKES_UNSAID};
+pub use node_lays::{AHEAD, BULK, TAKES, TAKES_UNSAID};
 pub use turns::ask_no_turn;
 pub use waking::wake;
 
@@ -45,13 +45,13 @@ pub use waking::wake;
 /// has them read with the next and take none, and is kept on no words that claim
 /// the person ([`turns`]), `cleared` clears an answer's ask and gives nothing, and `by`
 /// and `why` say who ordered an orchestrator's carry and for what, `by` alone the program
-/// that wrote a steer from the machine ([`MACHINE`]), and `takes` and `bulk` what the node
-/// that tells an ordered carry lays of the machine it goes to ([`node_lays`]).
+/// that wrote a steer from the machine ([`MACHINE`]), and `takes`, `bulk` and `ahead` what the
+/// node that tells an ordered carry lays of the machine it goes to ([`node_lays`]).
 /// An answer's `raised` is written beside them ([`answering::keep_showing`]),
 /// and who asked, which only the node lays, once it proved it ([`Steer::asked_by`]).
-const FIELDS: [&str; 17] = [
+const FIELDS: [&str; 18] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
-    TAKES, BULK, "no_turn", "cleared",
+    TAKES, BULK, AHEAD, "no_turn", "cleared",
 ];
 
 /// The stages that end a talk; after one, nothing more is followed.

@@ -12377,7 +12377,8 @@ mod tests {
     // The cases of the two words a share for a session is asked by.
     mod share_flags;
 
-    // The cases of the flag a send is said for a program by.
+    // The cases of the flags a pass ahead and a program's send are said by.
+    mod carry_flags;
     mod send_flags;
 
     // The case of a session's own hold asked of a silent node.
