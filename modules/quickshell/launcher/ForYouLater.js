@@ -46,7 +46,7 @@ function savesIn(rows, actionsOf) {
 
 // Whether a row holds entries and is none itself: a menu, which For You
 // files nothing under as a thing of a kind (Now.qml's forYou), or a row
-// whose rows are things of their own, as Desktop and To Look At are.
+// whose rows are things of their own, as Now's Desktop is.
 function holds(row) {
     return row.verb === "more" && (row.forYou === undefined || row.nested === true);
 }

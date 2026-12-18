@@ -116,49 +116,48 @@ function ordered(rows) {
     return Order.sorted(rows, (one, other) => other.weight - one.weight);
 }
 
-// The kinds For You gives a row of their own after what needs Joel now,
-// in the order the design lists them (VKCF3Z, 2026-11-09; Joel: "there is
-// no to look at section"): To Look At, then To Try.
-const OWN_ROWS = ["look", "try", "read"];
+// The kinds an item is listed as that stand in Might Interest You until
+// something lifts them: a look, a thing to try and a look only to see
+// (VKCF3Z, 2026-11-09).
+const OF_INTEREST = ["look", "try", "read"];
 // The kinds never lifted however long they've waited, as they ask nothing of Joel: a look
 // only to see (VKCF3Z, 2026-11-12).
 const NEVER_LIFTED = ["read"];
-// The kinds gathered in a row of their own in :filter's flat order, once two
-// or more ask, where the heaviest weighs: what agents ask, which stood loose
-// among the to-dos (Joel, 2026-11-18 10:18: "it is confusing"). For You
-// gathers every cell's rows into Agents however few (ForYouCells.js's
-// laidOut; Joel, 2026-11-25: "it also makes no sense for the agents to be
-// top level").
-const GATHERED = ["agent"];
-const GATHERED_FROM = 2;
 
-// The band a thing of a kind stands in: a to-do among what needs Joel now,
-// `now`, and with it a look or a thing to try that blocks a session or
-// takes an answer of his (`asks`), since somebody waits until he acts; one
-// of those that only has a deadline (`due`, read already) passed or within
-// the day in `due`, his to read today with nobody waiting, so the count of
-// what needs him means one thing (VV0WMB, 2026-12-15); either otherwise in
-// its kind's own row, `look` or `try`; what an agent asks in `agent`.
+// The menu's band a thing listed as a kind stands in: a to-do and what a
+// session asks among what needs Joel now, `all`, and with them a look or
+// a thing to try that blocks a session or takes an answer of his
+// (`asks`), since somebody waits until he acts; one of those that only
+// has a deadline (`due`, read already) passed or within the day in `due`,
+// his to read today with nobody waiting, so the count of what needs him
+// means one thing (VV0WMB, 2026-12-15); either otherwise, and a look only
+// to see always, in `interest`.
 function bandBy(kind, thing, now, due) {
-    if (NEVER_LIFTED.includes(kind) || GATHERED.includes(kind) || !OWN_ROWS.includes(kind)) {
-        return OWN_ROWS.includes(kind) || GATHERED.includes(kind) ? kind : "now";
+    if (!OF_INTEREST.includes(kind)) {
+        return "all";
     }
-    return thing.asks === true || thing.blocks > 0 ? "now" : dueing(due, now) > 0 ? "due" : kind;
+    if (NEVER_LIFTED.includes(kind)) {
+        return "interest";
+    }
+    if (thing.asks === true || thing.blocks > 0) {
+        return "all";
+    }
+    return dueing(due, now) > 0 ? "due" : "interest";
 }
 
 // For You's items, { kind, thing } with what else its caller keeps, given a
-// `weight`, in bands { now, agent, due, look, try, read }; `agentAt` is where
-// Agents stands in `now` in :filter's flat order, and `all` what needs
-// Joel now with what agents ask, which For You lays out by whose it is
-// (ForYouCells.js's laidOut); `interest` is what Might Interest You holds,
-// what was left to look at, to try and to read as one run, since no row
-// there holds rows (O3RDTN's design, ruled by VV0WMB, 2026-12-18).
+// `weight`, in the bands its menus hold and no other, since no row in For
+// You holds rows but a menu (O3RDTN's design, ruled by VV0WMB,
+// 2026-12-18): `all` is what Needs You holds, his own with what sessions
+// ask, which For You lays out by whose it is (ForYouCells.js's flat);
+// `due` what Important holds; and `interest` what Might Interest You
+// holds, what was left to look at, to try and to read as one run.
 // Each band is heaviest first, those alike the
 // oldest first, then in the order they came (VKCF3Z, 2026-11-09). Times
 // are read once and sorted as numbers: parsing each ISO time for every
 // pair held the shell's thread for seconds on the laptop (2026-11-10).
 function banded(items, now) {
-    const bands = { now: [], agent: [], due: [], look: [], try: [], read: [] };
+    const bands = { all: [], due: [], interest: [] };
     const list = items ?? [];
     for (let at = 0; at < list.length; at += 1) {
         const item = list[at];
@@ -167,25 +166,19 @@ function banded(items, now) {
         bands[band].push({ at, since: times.since, item: Object.assign({}, item,
             { weight: weighBy(item.thing, now, times).weight }) });
     }
-    const gathers = bands.agent.length >= GATHERED_FROM;
-    const asked = gathers ? inOrder(bands.agent) : [];
-    const lead = inOrder(gathers ? bands.now : bands.now.concat(bands.agent));
-    const lighter = lead.findIndex(item => item.weight < (asked[0]?.weight ?? 0));
-    return { now: lead, agent: asked, agentAt: lighter < 0 ? lead.length : lighter,
-        all: gathers ? inOrder(bands.now.concat(bands.agent)) : lead, due: inOrder(bands.due),
-        interest: inOrder(bands.look.concat(bands.try, bands.read)),
-        look: inOrder(bands.look), try: inOrder(bands.try), read: inOrder(bands.read) };
+    return { all: inOrder(bands.all), due: inOrder(bands.due),
+        interest: inOrder(bands.interest) };
 }
 
 // The moment after `now` when time alone next lifts one of `items` out of
-// its kind's row, as `banded` would band it then: a look or a thing to
+// Might Interest You, as `banded` would band it then: a look or a thing to
 // try due further off than a day is lifted as its due comes within one. A
 // to-do, a look to read, one already lifted and one with no due never are
 // by time, so it's null when none will be. For You bands again then, rather
 // than every minute or only as its items change.
 function liftsAt(items, now) {
     const lifts = (items ?? [])
-        .filter(item => OWN_ROWS.includes(item.kind) && !NEVER_LIFTED.includes(item.kind)
+        .filter(item => OF_INTEREST.includes(item.kind) && !NEVER_LIFTED.includes(item.kind)
             && Number(item.thing.blocks ?? 0) === 0)
         .map(item => when(item.thing.due))
         .filter(due => due !== null && due - DAY > now)
@@ -206,20 +199,6 @@ function older(one, other) {
         return Number(other !== null) - Number(one !== null);
     }
     return Math.sign(one - other);
-}
-
-// How many each band holds, as items for a row's side: "1 to do \u00b7 44
-// to look at \u00b7 2 to try", a band holding none left out, what needs Joel
-// now needed most, so short of room To Try gives way first, then To Look
-// At. For You's own row counts all three; home's Now row says the last
-// two only while nothing needs him now, since then it leads with what
-// he acts on (VKCF3Z, 3a92c450). `counts` holds `now`, `look` and
-// `try`, any left out counting none; `said` holds the words.
-function bandsRun(counts, said) {
-    return [["now", "toDo", 3], ["look", "toLookAt", 2], ["try", "toTry", 1]]
-        .filter(([band]) => (counts[band] ?? 0) > 0)
-        .map(([band, word, keep]) => ({ said: filled(said[word], { count: counts[band] }),
-            keep }));
 }
 
 // How many each menu holds, as items for a row's side, in the menus'
@@ -246,12 +225,12 @@ function menusRun(counts, said) {
 // What For You's drawer names as the heaviest it holds (VKCF3Z,
 // 16efb1dc): what needs Joel now as home's Now row leads with it, its
 // title and minutes but never how many more, which `lead` keeps third
-// ("Answer the ask \u00b7 2 min"), else the heaviest To Look At holds,
-// by `heaviestLook`, its name. Holding only things to try, it names
-// none, and For You's row has no drawer.
-function heaviest(lead, heaviestLook) {
+// ("Answer the ask \u00b7 2 min"), else the heaviest Might Interest You
+// holds, by `ofInterest`, its name. Holding neither, it names none, and
+// For You's row has no drawer.
+function heaviest(lead, ofInterest) {
     const first = (lead ?? []).filter(item => item.keep < 3).map(item => item.said);
-    return first.length > 0 ? first.join(" \u00b7 ") : heaviestLook ?? "";
+    return first.length > 0 ? first.join(" \u00b7 ") : ofInterest ?? "";
 }
 
 // What For You reads of a session wanting Joel, as text, so a move of a
@@ -468,7 +447,7 @@ function figures(item, told, say) {
     };
 }
 
-// How long a thing to try waits in To Try from when it came.
+// How long a thing to try waits in Might Interest You from when it came.
 const TRY_KEEPS = 24 * 60 * 60 * 1000;
 
 // What the launcher's sources give For You beside its own, each source's

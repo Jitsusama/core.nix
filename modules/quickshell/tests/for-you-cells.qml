@@ -164,7 +164,7 @@ QtObject {
 
         // A desktop notice a session raised names its cell as a link, which
         // finds the session among those held by any address it answers to,
-        // so the notice stands under that session's heading; one naming no
+        // so the notice stands among that session's entries; one naming no
         // cell, or one no session holds, finds none.
         const raising = { address: "KELP01", presence: { addresses: ["KELP01", "9F3A2B1C"] } };
         const held = [cellB, raising];

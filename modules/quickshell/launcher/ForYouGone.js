@@ -407,11 +407,84 @@ function hiddenBy(gone, held) {
     return hidden;
 }
 
-// What an older record keeps of rows For You holds no more. A stub, so
-// its cases in tests/for-you.qml fail by what they assert: the next
-// commit carries them.
+// A look he read that waits only on its session hearing so leaves his
+// list at that press (Now.qml's lookLeaves), kept out by its name under
+// one key until its session lowers it: the key To Look At's row was
+// taken out by while For You had such a row, where each was kept then,
+// so what an older record keeps of them stands.
+const LOOKS_READ = `${HELD}look`;
+
+// The key the looks he read are kept out by.
+function looksReadKey() {
+    return LOOKS_READ;
+}
+
+// Whether a kept name is a look's that a session's presence lists, its
+// ask shown as a look or one its presence says stands: the looks he
+// reads off his list, and no other name is kept so.
+function sessionsLook(name) {
+    return String(name).startsWith(WANT_LOOK) || String(name).startsWith(STOOD_LOOK);
+}
+
+// Those taken out with the look `name` read: kept last among the looks
+// he read, once, whichever stamp it was kept with before, the oldest
+// dropped past the most a record keeps.
+function lookRead(gone, name) {
+    const others = (heldThen(gone, LOOKS_READ) ?? [])
+        .filter(kept => Asks.unstamped(kept) !== Asks.unstamped(name));
+    return heldKept(gone, LOOKS_READ,
+        others.slice(Math.max(0, others.length + 1 - HELD_NAMES)).concat([name]));
+}
+
+// Which of `names` are out as looks he read (ForYouAsks.js's thereIn).
+function readOut(gone, names) {
+    const then = heldThen(gone, LOOKS_READ);
+    return then === null ? [] : names.filter(Asks.thereIn(then));
+}
+
+// What an older record keeps of rows For You holds no more, carried so
+// that nothing he took out comes back to him by an update (Y2YBTS,
+// 2026-12-18). Until no row in For You held rows but a menu (O3RDTN's
+// design, ruled by VV0WMB, 2026-12-18), dd on Agents, To Look At, To Try
+// or To Read took out what the row held, and on Desktop's or Slack's row
+// the critical notices it held. `later` is the names a kind's row kept,
+// each his to find in Later as saved, but for the looks he read, which
+// were kept under those rows and stay out under their own key
+// (sessionsLook); `cleared` the name each of those notices' own entry is
+// cleared by (ForYouAsks.js's noticeNamed), so it stands cleared from For
+// You, nothing read; and `gone` the record without those rows, the same
+// record where nothing is carried. Sessions to Reopen is one entry still
+// and keeps its record, as each row another source gives does. A record
+// out of shape under one of those keys carries nothing and is let go.
 function carried(gone) {
-    return { gone: null, later: null, cleared: null };
+    const was = gone ?? {};
+    const rows = Object.keys(was).filter(key => holdsRows(key) && key !== REOPEN);
+    const namesOf = starts => rows.filter(key => key.startsWith(starts))
+        .reduce((names, key) => names.concat(heldThen(was, key) ?? []), []);
+    const held = namesOf(HELD);
+    const read = held.filter(sessionsLook);
+    const settled = rows.length === 0 || rows.length === 1 && rows[0] === LOOKS_READ
+        && read.length > 0 && read.length === held.length;
+    if (settled) {
+        return { gone: was, later: [], cleared: [] };
+    }
+    let next = {};
+    for (const key of Object.keys(was).filter(each => !rows.includes(each))) {
+        next[key] = was[key];
+    }
+    for (const name of read) {
+        next = lookRead(next, name);
+    }
+    return { gone: next, later: held.filter(name => !sessionsLook(name)),
+        cleared: namesOf(LATELY).map(noticeEntry) };
+}
+
+// The name a critical notice's own entry is cleared by, from the name
+// one of Lately's rows kept it by (noticeNamed): its id, when it came
+// and when it was last raised, each as that name spelt it.
+function noticeEntry(kept) {
+    const [id, at, raisedAt] = String(kept).split(" ");
+    return Asks.noticeNamed({ id, at: at ?? "", raisedAt: raisedAt ?? "" });
 }
 
 // For You's bands (ForYou.js's banded) without the items `hidden` names,
@@ -420,20 +493,6 @@ function shown(bands, hidden) {
     if (Object.keys(hidden).length === 0) {
         return bands;
     }
-    // A band not given is read as empty, so the cases of the menus' bands
-    // fail by what they assert: the next commit keeps the menus' alone.
-    const left = band => (band ?? []).filter(item => hidden[item.is] !== true);
-    const now = left(bands.now);
-    const agent = left(bands.agent);
-    const lighter = now.findIndex(item => item.weight < (agent[0]?.weight ?? 0));
-    return {
-        now,
-        agent,
-        agentAt: lighter < 0 ? now.length : lighter,
-        all: left(bands.all),
-        due: left(bands.due),
-        look: left(bands.look),
-        try: left(bands.try),
-        read: left(bands.read)
-    };
+    const left = band => band.filter(item => hidden[item.is] !== true);
+    return { all: left(bands.all), due: left(bands.due), interest: left(bands.interest) };
 }

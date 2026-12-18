@@ -406,12 +406,16 @@
         "minutes": "{minutes} min",
         "later": "nothing now, {count} later",
         "more": "{count} more",
-        "cell": "{title} \u00b7 {doing}",
-        "yours": "yours alone",
         "none": "nothing now",
-        "toDo": "{count} to do",
-        "toLookAt": "{count} to look at",
-        "toTry": "{count} to try",
+        "needYou": "{count} need you",
+        "needsYou": "{count} needs you",
+        "important": "{count} important",
+        "ofInterest": "{count} of interest",
+        "lookPr": "pull request",
+        "lookPage": "page",
+        "lookFile": "file",
+        "lookDiff": "diff",
+        "lookTerminal": "terminal",
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "answerOwn": "needs your answer \u00b7 in your own words",
@@ -844,38 +848,32 @@
       "name": "Let Go"
     },
     {
-      "id": "for-you:kind:do",
+      "id": "for-you:kind:ask",
       "in": "on:waiting",
-      "name": "To-Dos",
-      "term": "Desktop/to-do"
+      "name": "Asks",
+      "term": "Desktop/ask",
+      "glyph": "reply"
     },
     {
-      "id": "for-you:kind:agent",
+      "id": "for-you:kind:to-do",
       "in": "on:waiting",
-      "name": "Agents",
-      "term": "Agents/agent",
-      "glyph": "agent"
+      "name": "To-Dos",
+      "term": "Desktop/to-do",
+      "glyph": "waitsOnJoel"
     },
     {
       "id": "for-you:kind:look",
       "in": "on:waiting",
-      "name": "To Look At",
-      "term": "Desktop/to look at",
+      "name": "Looks",
+      "term": "Desktop/look",
       "glyph": "look"
     },
     {
-      "id": "for-you:kind:try",
+      "id": "for-you:kind:notice",
       "in": "on:waiting",
-      "name": "To Try",
-      "term": "Desktop/to try",
-      "glyph": "toTry"
-    },
-    {
-      "id": "for-you:kind:read",
-      "in": "on:waiting",
-      "name": "To Read",
-      "term": "Desktop/to read",
-      "glyph": "look"
+      "name": "Notices",
+      "term": "Desktop/notice",
+      "glyph": "notifications"
     },
     {
       "id": "for-you:menu:needs",
@@ -901,7 +899,7 @@
       "id": "for-you:menu:interest",
       "in": "on:waiting",
       "name": "Might Interest You",
-      "glyph": "look",
+      "glyph": "toTry",
       "empty": "Nothing new.",
       "said": {
         "none": "nothing new"

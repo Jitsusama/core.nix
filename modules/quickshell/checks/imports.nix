@@ -449,6 +449,7 @@
     "launcher/ForYouDrawers.js"
     "launcher/ForYouFilter.js"
     "launcher/ForYouGone.js"
+    "launcher/ForYouKinds.js"
     "launcher/ForYouLater.js"
     "launcher/Here.js"
     "launcher/Keeping.js"

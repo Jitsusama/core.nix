@@ -608,6 +608,12 @@ QtObject {
         // keeps which things): it rang for each, and a bell with no row
         // that says why would read as a bell for nothing.
         const changed = names => Object.assign({ changed: names }, told);
+        // Whose it is follows what it leads with, which is the last to
+        // give way, and stands before the rest (O3RDTN, 2026-12-18).
+        expect("the session behind one stands after what its note leads with",
+            NeedsYou.note(folder({}), phrases,
+                Object.assign({ whose: "Session K" }, changed(["steps"]))),
+            "its steps changed since it first asked \u00b7 Session K \u00b7 waiting 15 h");
         expect("one never answered whose ask changed leads with what changed, by name, never"
             + " a lead word; one back says its return alone; one unchanged says nothing",
             [NeedsYou.note(folder({}), phrases, changed(["steps"])),

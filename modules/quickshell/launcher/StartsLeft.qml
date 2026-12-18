@@ -168,7 +168,7 @@ Scope {
     property var agents: null
 
     // The rows For You holds of them, each with the thing it counts, among
-    // what's To Look At: none asks anything of him, so none rings and Needs
+    // what might interest him: none asks anything of him, so none rings and Needs
     // You never counts one (Y2YBTS and A1OT7J, 2026-12-16). `kept` makes a
     // row once for its key while what it's made of reads the same.
     function rows(kept) {

@@ -3987,7 +3987,7 @@ Provider {
         return at;
     }
     // What For You holds of them, as the daemon serves it (landed.rs's
-    // `try`): each waiting in To Try, `read` null, and each read since,
+    // `try`): each waiting as a thing to try, `read` null, and each read since,
     // for its History, with when, its landing beside it (Landed.tries, held
     // by tests/landed.qml). For You had sifted all two thousand for the few
     // at each change.
@@ -4390,7 +4390,7 @@ Provider {
     // Where a landing lives, Agents \u203a Landed \u203a it, or through its day
     // where the daemon keeps it in its date's place, which For You's rows
     // step into rather than show a copy of (VKCF3Z, 2026-11-10). What
-    // waits in To Try is of the last day, Landed's own.
+    // waits as a thing to try is of the last day, Landed's own.
     function landingTrail(one) {
         const record = String(landingRecord(one.key)?.key ?? "");
         const place = record.split(":")[1] ?? "agents";
@@ -4659,13 +4659,13 @@ Provider {
     // condition). A refused or stuck one says so there in alert, and rings
     // nowhere else yet.
     // What Landed gives For You (ForYou.js's given): each landing that says
-    // what to try and Joel hasn't read, waiting in To Try with its mark,
+    // what to try and Joel hasn't read, waiting as a thing to try,
     // weighed as the rest are, and each read since, in its History with
     // when he read it. Return on either, as its drawer shown, steps into the
     // landing in Agents \u203a Landed, never a copy, and reads it, so one
     // landing is counted once, in For You, and goes from it once read
     // (VKCF3Z and Y2YBTS, 2026-11-10). After them, each cell he started and
-    // left before it stood, To Look At until he's been to it (leftRow).
+    // left before it stood, a look until he's been to it (leftRow).
     // Each row kept while its landing, how it's read and the day read the
     // same, so a landing coming makes its own row alone (Provider.qml's
     // keptOr). The day is Calendars' hourly clock's, which turns at

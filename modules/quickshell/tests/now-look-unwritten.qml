@@ -126,19 +126,18 @@ ShellRoot {
         return JSON.stringify(now.looks.waiting.map(one => one.file));
     }
 
-    // The looks To Look At lists, which stands in For You's Might
-    // Interest You, each by its row's key.
+    // The looks For You's Might Interest You lists, one step in, each by
+    // its row's key.
     function listed() {
         const menu = now.waiting.verbs().find(each => each.key
             === "on:waitingOnYou:menu:interest");
-        return menu?.verbs().find(each => each.key === "on:waitingOnYou:kind:look")?.verbs()
-            ?? [];
+        return menu?.verbs() ?? [];
     }
     function listedKeys() {
         return JSON.stringify(root.listed().map(each => each.key));
     }
 
-    // Clears the look of `id` through its row's own act, in To Look At,
+    // Clears the look of `id` through its row's own act, where it stands,
     // with the launcher open, and then shuts the launcher: the row has
     // left by then, and the daemon is asked only as it shuts.
     function clear(id) {
@@ -153,7 +152,7 @@ ShellRoot {
             clearing.lasts);
         const before = root.waitingFiles();
         clearing.run();
-        Expect.expect(`look ${id} leaves To Look At in the act's own frame, the daemon asked `
+        Expect.expect(`look ${id} leaves its menu in the act's own frame, the daemon asked `
             + "nothing and its file as it read while u can take the clear back",
             !root.listedKeys().includes(`on:look:${id}`) && !root.settles.includes(id)
                 && root.waitingFiles() === before,

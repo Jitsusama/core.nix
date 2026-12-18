@@ -1961,9 +1961,9 @@ works the same way everywhere.
   place in Machine, beside Processor, Memory and Heat, with Lag after it,
   since what slowed the desktop is one of them, and a disk filling
   fast shows in Now. Now's top never changes: For You first, always,
-  nothing after its name, as a place's row, its side what each of its
-  bands holds as a run ("1 to do · 44 to look at · 2 to try"), or
-  "nothing now";
+  nothing after its name, as a place's row, its side how many each of
+  its menus holds as a run ("3 need you · 2 important · 14 of
+  interest"), or "nothing now";
   then its own
   rows, always there in this order: the time, the date, the location,
   the weather and the next meeting, with no Today to step into, each the
@@ -1978,11 +1978,13 @@ works the same way everywhere.
   left on). For You is a place, so Return steps into it whatever it
   holds, and Return on what's first goes where it's done; Super+O,
   Return, Return reaches the pressing thing, each press foreseen, and
-  what sessions ask is one Return deeper, inside Agents, never at
-  For You's top (Joel, 2026-11-25 21:52: "it also makes no sense for
-  the agents to be top level"). A look a session left is not its ask:
-  it stands by its own title, loose among his own while it needs him
-  now and else in To Look At, never under its session's heading, where
+  what sessions ask stands in Needs You among his own, each an entry
+  named for what it asks with its session in its note, never a row of
+  the agents' at For You's top (Joel, 2026-11-25 21:52: "it also makes
+  no sense for the agents to be top level"). A look a session left is
+  not its ask: it stands by its own title, among his own while it
+  needs him now and else in Might Interest You, never among its
+  session's entries, where
   one with his choices stood unfound for half an hour (Joel, 2026-12-12
   01:55Z: "what is causing extreme lag or failures with sessions
   putting things on my look list?"). Every place
@@ -2019,10 +2021,12 @@ works the same way everywhere.
   first thing waiting on Joel, its minutes and how many more he can do
   now ("Answer the ask · 2 min · 2 more"); short of room its title gives
   way by whole words behind an ellipsis, its minutes and counts never
-  (VKCF3Z, bd5cb965). Calm, it says what waits by its band ("44 to look
-  at · 2 to try"), and nothing only when all are empty; For You's own
-  row inside Now counts every band, needed most first ("1 to do · 44 to
-  look at · 2 to try"), To Try giving way first, and as a place's row
+  (VKCF3Z, bd5cb965). Calm, it says how many the menus after Needs You
+  hold ("2 important · 14 of interest"), and nothing only when both are
+  empty; For You's own row inside Now counts by menu, needed most first
+  ("3 need you · 2 important · 14 of interest"), its first figure the
+  one the bar, the tray and the portal say, of interest giving way
+  first and then important, and as a place's row
   says nothing after its name, its drawer naming the heaviest it holds
   in a fact, Heaviest ("Answer the ask · 2 min"; VKCF3Z, a31a0e1b,
   3a92c450, 16efb1dc). Now's drawer is its moment plate, holding only
@@ -2056,21 +2060,20 @@ works the same way everywhere.
   so nothing floods it: a password check finding fifteen logins is one
   to-do, "Change the Passwords the Check Found", its side "3 breached ·
   12 reused", Return opening Passwords' list of them. What needs him now
-  leads, one by one, by weight, heaviest first, so "the most critical
-  stuff bubbles up": to-dos, what only he can do, each raised by the
-  session that needs him through the one tool every session uses, and
-  any look or landing that blocks a session or is due within the day.
-  Then each other kind is one row holding the rest, shown only while it
-  holds something, a place's row: nothing beside its name, its side a
-  bare count, its drawer naming the heaviest (VKCF3Z, 2026-11-09; Joel:
-  "there is no to look at section"). To Look At holds what a session
-  points him at, never opened for him; To Try, landings whose line asks
-  him to try something, each a day from when it landed, then put in
-  History as not tried, though Agents › Landed still lists it; and
-  last, To Read, a look that asks nothing of him, only to be seen,
-  never lifted, nor counted in For You's run or its tray, and put in
-  History as expired 24 hours after it came
-  (VKCF3Z, 2026-11-12). Inside each, by weight, ties oldest first.
+  stands in Needs You, one by one, by weight, heaviest first, so "the
+  most critical stuff bubbles up": what sessions ask him, to-dos, what
+  only he can do, each raised by the session that needs him through the
+  one tool every session uses, and any look or landing that blocks a
+  session. A menu is the only row in For You that holds rows, so each
+  thing is one entry one step into its menu, under no row of its kind
+  and no heading (Joel, 2026-12-18: "the sub-resource types were not
+  thought through"). Might Interest You holds the rest as one run: what
+  a session points him at, never opened for him; landings whose line
+  asks him to try something, each a day from when it landed, then put
+  in History as not tried, though Agents › Landed still lists it; and a
+  look that asks nothing of him, only to be seen, never lifted, and put
+  in History as expired 24 hours after it came (VKCF3Z, 2026-11-12).
+  Inside each menu, by weight, ties oldest first.
   Weight comes from what it holds up (a session parked on him counts
   most), a deadline near, its source's urgency and, slowly, how long
   it's waited; the order is
@@ -2080,22 +2083,14 @@ works the same way everywhere.
   ago", "blocks 2 sessions", "due 15:00", else "12 min ago", and before
   today its day, "yesterday"). For You
   wears an in-tray, full while it holds something and empty when it
-  doesn't; a look wears an eye, a landing to try a flask, a to-do and
-  History the person and clock, and a source with no mark of its own
-  the tray (VKCF3Z, 2026-11-08). A row of Lately's, what came, stands
-  in For You only while one of its own
-  notices is critical, unread and off the screen, so Mail's, which holds
-  no notices, never does; while Slack's daemon answers, a critical
-  notice of Slack's lifts Slack's row only if it lists one of the
-  daemon's messages, and then not that notice, and with none no row
-  lifts, though the tray counts it. Once
-  there it stays until the launcher next opens, unless it comes to hold
-  nothing, and one that turns critical while Joel is under Now's own
-  rows waits until he steps into For You or out of Now. There it leads
-  For You, ahead of everything else in it, and home's row names its
-  critical notice, or the row once that's read, so Super+O, Return,
-  Return reaches a low battery (42P0R4 and Y2YBTS, 2026-11-20).
-  Otherwise it's
+  doesn't; an entry wears its kind's mark, an ask a reply, a to-do and
+  History the person and clock, a look an eye and a notice the bell,
+  and a source with no mark of its own
+  the tray (VKCF3Z, 2026-11-08). A row of Lately's, what came, never
+  stands in For You: a notice that is critical, unread and off the
+  screen is an entry of its own in Needs You, ahead of everything else
+  in it, the newest first, and home's row names it, so a low battery
+  leads (42P0R4 and Y2YBTS, 2026-11-20). Lately's rows are
   among Now's own rows (Joel, 2026-11-19: "I almost never know what I
   am supposed to do with it"). Each is a place per source, reading
   "Mail", "Slack" and "Desktop" (Now's Desktop), nothing after its
@@ -2125,8 +2120,8 @@ works the same way everywhere.
   and `/` finds any. A kind or a source is a step-in, never a mode:
   `:filter look` or `:filter slack` goes in, Tab completing the kinds and
   sources present, each with its mark, its name and its count, the head
-  names the kind by its name ("For You › To Look At", "› To-Dos", "› To
-  Try"), and - comes back out. Every row has a drawer, "nerdy and
+  names the kind by its name ("For You › Looks", "› To-Dos", "›
+  Asks"), and - comes back out. Every row has a drawer, "nerdy and
   useful" (Joel, 2026-11-08): its why whole in the serif; Weight, as a
   figure and its parts ("82 · blocks 2 sessions · waiting 2 h · due
   15:00"), so he sees why it's where it is; Takes, Waiting Since, Last
@@ -3986,6 +3981,57 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **For You holds four kinds, and no row there holds rows but a
+  menu** (2026-12-18, Joel: "the sub-resource types were not
+  thought through and are often confusing to me"; O3RDTN's design,
+  ruled by VV0WMB). Every entry in For You is one of four kinds and
+  wears its kind's mark in place of its source's: an ask, a to-do,
+  a look or a notice. It leads with what it asks and names whose it
+  is in its note. An ask is named by what is asked, as the agents
+  daemon words it, and its note is its session's title; where the
+  daemon serves nothing of it, it is named by its session's title
+  and the note doesn't say the title again. A to-do keeps its note's
+  words and order, its session's title after its leading phrase. A
+  look's note is its session's title and what it points at,
+  "Session's Title · pull request". A notice's note is the session
+  that raised it, and else its program. A look with choices is an
+  ask, Sound's offer to choose by ear a to-do, and an answer that
+  reached nobody a notice. Agents, To Look At, To Try, To Read,
+  Desktop and Slack inside For You, and the cells' heading lines,
+  are gone. Needs You is one run: each critical notice unread
+  first, the newest first, each an entry of its own; then his own
+  by their weight and each session's entries as one block, which
+  stands before the first of his own that weighs less than its
+  heaviest, what the session asks leading it, and two blocks never
+  interleave. Might Interest You is one run, the heaviest first and
+  those alike the oldest first, its kinds mixed. No entry changed
+  menu. For You's row on Now counts by menu, "3 need you · 2
+  important · 14 of interest", a menu holding none left out and
+  Later and History never counted; its first figure is Needs You's
+  entries and nothing else, the one number the bar, the tray and
+  the portal say. With nothing needing him home's Now row says the
+  same run less that figure, and short of room of interest gives
+  way first, then important. `:filter` offers the four kinds and no
+  other, "Asks", "To-Dos", "Looks" and "Notices". A critical
+  notice read anywhere leaves Needs You at once, the launcher open
+  or not, since it needs him no more; dd clears one, read as
+  cleared by him, and ss saves it for later; Now's own Desktop and
+  Slack rows stay where they are whatever they hold, and Super+N
+  leads to Desktop there. What he took out before crosses the
+  change with him: what an older dd on Agents, To Look At, To Try
+  or To Read took out is in Later as saved, where he sees each and
+  can bring it back, a look he had read staying off his list; and
+  each critical notice an older dd on Desktop's or Slack's row hid
+  is cleared from For You, none marked read. Known, and wrong: the
+  source word `needs-you` names where to-dos come from and not the
+  menu Needs You; History's entries wear no kind's mark; a notice's
+  note names its program and no channel within it; a critical
+  notice stands as a plain row until the notices daemon serves its
+  row; a name an older record kept before names said what their
+  things say is carried as it is and matches nothing in Later; a
+  session's changed title is not read again while For You is held
+  open; and past two hundred looks read and still served, the
+  oldest is back on his list.
 - **dd clears a session's ask, and its session is told**
   (2026-12-18, Joel: "some just hovering over them marks them as
   read"). dd on what a session ends a reply asking him, a question

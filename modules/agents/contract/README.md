@@ -218,10 +218,10 @@ A `landed` record says `quiet: true` where its line asks, its kind keeps
 it to Landed: its line asks him to try something, and its session said
 the landing is of kind none, or said no kind after the daemon first
 read that as none. Such a landing has no `try` record, so it never
-waits in To Try; one that says no `quiet` and asks him to try waits
-there once what runs here carries it. The shell reads `quiet` nowhere:
-it says why a landing that asks is not in To Try, for whoever reads
-the record.
+waits in For You as a thing to try; one that says no `quiet` and asks
+him to try waits there once what runs here carries it. The shell reads
+`quiet` nowhere: it says why a landing that asks is no thing to try,
+for whoever reads the record.
 
 ## Rules Every Place Keeps
 

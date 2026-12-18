@@ -4,7 +4,7 @@
 // he answered and why it reached nobody, and the shell's own count of
 // those shown and cleared (VV0WMB's ruling of 2026-12-17, the names
 // 5Z70LF's, the sentences Y2YBTS's). It asks nothing of him: Now.qml lists
-// each under To Read, in no count and with no bell, and it leaves by his
+// each in Might Interest You as a notice, in no count and with no bell, and it leaves by his
 // clearing alone, which is kept at his side: the daemon is never asked to
 // drop one (O3RDTN's ruling of 2026-12-18). Apart from the launcher, so
 // tests/answers-ungiven.qml holds it in Qt's own engine.

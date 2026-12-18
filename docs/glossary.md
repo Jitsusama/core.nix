@@ -172,7 +172,7 @@ session's `seat`: prose and what is shown say machine and session.
 
 | Word | Means | Not | In code |
 | ---- | ----- | --- | ------- |
-| agent | a model working for Joel, as a session or a subagent; For You's Agents holds what they raise | AI, assistant, bot, agents asking | `for-you:kind:agent` |
+| agent | a model working for Joel, as a session or a subagent; what one asks of him is an ask in For You, named for what it asks with its session in its note | AI, assistant, bot, agents asking | `Agents.qml` |
 | sandbox | the fence around a command an agent runs: what it may read, write, reach and be told | | `PI_SANDBOX`, landrun |
 | broker | a program outside the sandbox holding a credential or a door the sandbox shuts, which hands what's inside only a short-lived or narrow part of it | | `github-broker`, `gcloud-broker`, `jobs-broker` |
 | hypha | one thread of the mycelium: a piece of Joel's work, with its purpose, its own folder, README and documents, its journey and every cell that has worked on it, and at most one live cell at a time; work with an aim of its own beside it is a ramus or an anastomosis, with a cell of its own | quest, task, project, todo | the `hypha` tool, `omni hypha`, `QEST-` ids, `kind: quest` |
@@ -489,13 +489,13 @@ screens themselves are the machine's, in Machine.
 | check | the command that settles a to-do, which succeeds once it's done, apart from the checks core.nix holds | | `doneWhen.check` |
 | look | something a session points Joel at to see, a pull request, a page, a file, a diff or a terminal, kept in For You until he opens or clears it | | `on:waiting:look`, the looks folder |
 | asker | who a look comes from, in plain words: what its session writes, else its hypha's name without its id, said in its row's note and its drawer's eyebrow | the quest's title, its id | a look's `asker` |
-| ask | what waits on Joel, any row For You holds, as omni's noun lists them; a look with choices is one, its choices at its row's side and first in its step, each answered by one Return once Joel has stepped in, while Return on the row opens it and never answers | | omni's `ask`, a look's `ask` |
+| ask | what a session asks Joel that he answers, one of the four kinds an entry of For You is, beside a to-do, a look and a notice, each wearing its kind's mark; omni's noun lists every entry For You holds by this word; a look with choices is one, its choices at its row's side and first in its step, each answered by one Return once Joel has stepped in, while Return on the row opens it and never answers | | omni's `ask`, a look's `ask`, `ForYouKinds.js` |
 | to propose | to offer an answer to an ask for Joel to confirm with his Return, which leaves the ask open where a plain reply, as omni's message new sends, would close it | answer for Joel | `omni ask answer`, mycelium's `send --proposes` |
 | if you do nothing | what happens if Joel leaves a look as it is: what its session writes, else that it expires into History at its time where it has one, or goes quiet into History three days after it came | | a look's `ifNothing` |
-| to look at | a look For You holds in its row of them, one that neither blocks a session nor is due | | `for-you:kind:look` |
+| to look at | a look that neither blocks a session nor is due, which For You holds in Might Interest You | | `ForYou.js`'s `look` |
 | to try | a landing whose line asks Joel to try something and whose session didn't say it only happened, kept in For You from when what its merge changed runs on the machine, the system for most and the harness his sessions run for a change to the harness, until he opens or clears it, its session withdraws it, or a day from when it landed | | |
-| to read | a look that asks nothing of Joel, only to be seen, kept in For You's last row 24 hours and then put in History as expired | | `for-you:kind:read` |
-| Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's; a row stands in For You while one of its own notices is critical, unread and off the screen, so Mail's never does, and stays there until the launcher next opens unless it comes to hold nothing | | |
+| to read | a look that asks nothing of Joel, only to be seen, kept in Might Interest You 24 hours and then put in History as expired | | `ForYou.js`'s `read` |
+| Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's, never in For You: a notice of theirs that is critical and unread is an entry of its own in Needs You | | |
 | What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date he set for it; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
 | clipboard | what was copied last, and what was copied before it | | |
 | selected text | what Joel has selected in any window, Wayland's primary selection, read only when asked and never kept | | `selection:primary` |

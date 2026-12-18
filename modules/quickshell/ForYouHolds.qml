@@ -28,7 +28,7 @@ Singleton {
     property var given: []
     // The ids of the want-looks Joel answered and the node took, as Now last took them.
     property var wantsTaken: []
-    // A session's own notices Now lists under its cell (Holding.js's joined).
+    // A session's own notices Now lists with its cell's (Holding.js's joined).
     property var joined: []
     // How many sessions stand not presenting with others waiting on them, each a
     // thing to do of its own in For You (launcher/Now.qml's standing), as Now last
