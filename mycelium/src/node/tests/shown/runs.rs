@@ -174,3 +174,55 @@ async fn a_run_placed_on_another_machine_is_put_to_the_judge_before_its_link() {
         "an unshown session's run for tern is refused by the judge, its answer kept"
     );
 }
+
+// An act that is fed carries its asker's input off the machine the
+// session runs on, as a fed run does, so the same judge is asked
+// before anything of it is said to a link. Its refusal ends on the
+// ask that still works: the act is declared on the other machine
+// alone, so nothing runs it here instead.
+#[tokio::test]
+async fn an_acts_input_for_another_machine_is_put_to_the_judge_before_its_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut shared = skiff_beside_tern(&socket, Some(UNSHOWN[0].0)).await;
+    let _stops = Stops(shared.stopped.clone());
+    // tern as none of the person's own, as the run above has it.
+    let mut tern = fenced("tern", &["remote"]);
+    tern.worker = true;
+    shared.store.put_machine(&tern).expect("kept");
+    let now = jiff::Timestamp::now().as_millisecond();
+    let linked = shared.store.mark_linked("tern", now);
+    linked.expect("standing");
+    shared.vouched = Some(an_agent_of(Some("s-harbour")));
+    let asked = json!({"Act": {"name": "posts-a-review", "on": "tern"}});
+    let Ok(Request::Act(act)) = serde_json::from_value(asked) else {
+        panic!("an act reads");
+    };
+    let fed = run::fed::Fed {
+        command: Vec::new(),
+        bytes: 8,
+    };
+    let asked = Run {
+        fed: Some(Box::new(fed)),
+        ..act.run()
+    };
+    let ran = shared.run(asked).await.map(drop);
+    let not_fed = "skiff sends tern no input of this session: its node finds it on no hypha \
+                   its realm shares, so its words stay and nothing is asked: ask the act \
+                   without `--input`";
+    assert_eq!(
+        (ran, judged_in(&socket.with_file_name("leaves"))),
+        (
+            Err(not_fed.to_owned()),
+            vec![json!(["run", "s-harbour", "not-shown"])]
+        ),
+        "an unshown session's input for tern's act is refused by the judge, its answer kept"
+    );
+    let (here, to) = ("s".repeat(34), "t".repeat(34));
+    let longest = not_fed.replace("skiff", &here).replace("tern", &to);
+    assert!(
+        longest.len() < 240,
+        "{} characters at the longest names: {longest}",
+        longest.len()
+    );
+}

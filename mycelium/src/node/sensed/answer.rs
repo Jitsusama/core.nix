@@ -12,6 +12,15 @@
 //! that day: a count of those that moved past the count it asks after
 //! would tell it, asked again and again, the minute each moved, so
 //! the count is of wants, whatever it asks after.
+//!
+//! A lane of a machine whose sessions run as an account of their own
+//! is proved by the hold the kernel names its process in
+//! ([`Proof::Held`]), and is shown the records of units the table
+//! opens to the fence this node says it started that hold in: a row
+//! open to the fenced alone was taken of a fenced lane's cell and
+//! read by nobody while every lane read as one only named. What that
+//! fence keeps from it is counted and said the same way, naming the
+//! fence.
 
 use std::sync::PoisonError;
 
@@ -19,7 +28,6 @@ use serde_json::{Value, json};
 
 use super::record::{Record, Stands};
 use super::{Reader, Tray, lanes};
-use crate::declared::Kind;
 use crate::node::asker::Proof;
 
 /// Why a reader proved only by name is kept from records of its own
@@ -29,6 +37,21 @@ const HELD_BACK: &str = "the node proves which session asks only by the name its
                          opens to every cell; these are of units open to some fences only, \
                          or the node hasn't read the table yet. A process the node proves \
                          alone, or the person's own login, reads them";
+
+/// Why a reader proved as `proof` is kept from records of its own cell
+/// ([`Tray::answered`]): [`HELD_BACK`], or of one proved by its hold
+/// the fence it reads at, which is why.
+fn held_why(proof: Proof) -> String {
+    let Proof::Held(fence) = proof else {
+        return HELD_BACK.to_owned();
+    };
+    format!(
+        "the node judges a session of a hold it started by the fence it says it started that \
+         hold in, the strictest where it says none, so it shows it only records of units the \
+         person's table opens to a cell that runs {fence}; these are of units shut to such a \
+         cell, or the node hasn't read the table yet. The person's own login reads them"
+    )
+}
 
 /// How long, in milliseconds, the log goes without saying again of
 /// one cell that a read of it was kept from records of its own.
@@ -58,13 +81,14 @@ impl Tray {
     /// `records`, read by `reader` of the cell at `cell`, and after
     /// them, where its proof keeps any records of its own from it,
     /// one line of how many of its wants hold them and why
-    /// ([`HELD_BACK`]), which names no unit, want or count of theirs.
+    /// ([`held_why`]), which names no unit, want or count of theirs.
     /// It is the same line wherever the reader asks after, so it
     /// moves only as a want first holds a record or goes. It carries
     /// no `want` and no `seq`, so no reader takes it for a record or
     /// asks on past it. The log says, once a
-    /// minute a cell at most, that a read was proved only by name and
-    /// how many it was kept from, so such a read is found there.
+    /// minute a cell at most, that a read was proved only by name, or
+    /// judged at its hold's fence, and how many it was kept from, so
+    /// such a read is found there.
     pub(super) fn answered(
         &self,
         reader: &Reader,
@@ -79,21 +103,36 @@ impl Tray {
             return records;
         }
         if self.held_said_now(cell, jiff::Timestamp::now().as_millisecond()) {
+            let by = match proof {
+                Proof::Held(fence) => format!(
+                    "judged as one from a cell that runs {fence}, the fence this node says \
+                     it started the asker's hold in"
+                ),
+                Proof::Alone | Proof::Named => {
+                    "proved only by the session its process names".to_owned()
+                }
+            };
             said!(
-                "mycelium: a read of the cell at {cell} was proved only by the session its \
-                 process names, so {held} of its records were held back from it"
+                "mycelium: a read of the cell at {cell} was {by}, so {held} of its records \
+                 were held back from it"
             );
         }
-        records.push(json!({"held_back": held, "why": HELD_BACK}));
+        records.push(json!({"held_back": held, "why": held_why(*proof)}));
         records
     }
 
-    /// Whether any cell may be shown `record`: a refusal, or a record
-    /// of a unit the person's table opens to every cell, once the node
-    /// has read it.
-    pub(super) fn every_cell_may(&self, record: &Record) -> bool {
+    /// Whether a reader proved as `proof` may be shown `record`: any
+    /// record where it reads at no fence ([`Proof::reads_at`]); else a
+    /// refusal, or a record of a unit the person's table opens to a
+    /// cell fenced as it reads, once the node has read it. So one only
+    /// named is shown what every cell may, and one proved by its hold
+    /// what that hold's fence may and nothing looser.
+    pub(super) fn shows(&self, record: &Record, proof: Proof) -> bool {
+        let Some(fence) = proof.reads_at() else {
+            return true;
+        };
         match (&record.stands, self.open().as_deref()) {
-            (Stands::Taken(sense), Some(open)) => open.opens(sense.unit(), Kind::Strict),
+            (Stands::Taken(sense), Some(open)) => open.opens(sense.unit(), fence),
             (Stands::Taken(_), None) => false,
             (Stands::Refused(_), _) => true,
         }
@@ -111,7 +150,7 @@ impl Tray {
         held.records
             .range(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
-            .filter(|(_, record)| record.cell == cell && !self.every_cell_may(record))
+            .filter(|(_, record)| record.cell == cell && !self.shows(record, proof))
             .count()
     }
 

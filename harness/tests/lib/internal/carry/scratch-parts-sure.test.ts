@@ -65,9 +65,14 @@ function landing() {
 	const scratch = join(folder(made, "sure"), "QEST-20261218-SURE01");
 	const from = join(scratch, "bulk", "tern");
 	mkdirSync(from, { recursive: true });
-	const file = join(folder(made, "sure-state"), "laid.json");
-	return { scratch, from, record: { file, carry: "2026-12-18T09:00:00.000Z" } };
+	const carry = "2026-12-18T09:00:00.000Z";
+	const record = { scratch, name: `${SESSION}@tern.parts.json`, carry };
+	return { scratch, from, record };
 }
+
+/** Where a landing's record lies: beside its scratch's arrivals' records. */
+const recordIn = (at: ReturnType<typeof landing>) =>
+	join(at.scratch, "arrivals", at.record.name);
 
 /** Writes each of `parts` under `from`; what a done file says of them. */
 const partsIn = (from: string, parts: readonly (readonly RawEntry[])[]) =>
@@ -99,8 +104,8 @@ const flushes = () =>
 
 /** The part the laying stands at, and the parts still in their folder. */
 const stoodAt = (at: ReturnType<typeof landing>) => ({
-	next: existsSync(at.record.file)
-		? JSON.parse(readFileSync(at.record.file, "utf8")).next
+	next: existsSync(recordIn(at))
+		? JSON.parse(readFileSync(recordIn(at), "utf8")).next
 		: 0,
 	parts: readdirSync(at.from).sort(),
 });

@@ -433,3 +433,27 @@ async fn what_is_wanted_and_refused_is_said_by_source_to_every_asker() {
         "nothing is kept of what was counted before"
     );
 }
+
+// A machine's lay may be sensed, so what may be sensed says its
+// three fields, what each holds and what each means.
+#[tokio::test]
+async fn a_machines_lay_is_said_as_fields_that_may_be_sensed_and_what_each_means() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = sensing_node(dir.path());
+    let open = senseable(&shared, None).await;
+    let machines = &open["sources"]["machines"];
+    assert_eq!(
+        machines["fields"]["lay"],
+        json!(["laid", "waiting", "followed", "stopped"]),
+        "a lay stands in one of four words"
+    );
+    for field in ["layhold", "laywhy"] {
+        assert_eq!(machines["fields"][field], "name", "{field} is a name");
+    }
+    for field in ["lay", "layhold", "laywhy"] {
+        assert!(
+            machines["means"][field].is_string(),
+            "{field} is said what it means"
+        );
+    }
+}

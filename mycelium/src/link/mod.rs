@@ -6196,7 +6196,7 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        self.hear_message(&id, &body, path).await;
+        self.hear_as_taken(&id, body, path).await;
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await

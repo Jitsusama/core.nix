@@ -573,6 +573,80 @@ fn a_word_held_for_a_pass_alone_is_let_go_with_what_the_pass_left() {
     );
 }
 
+// The harm, read from the programs that lay a pass and none run:
+// this machine's node makes the hypha's `tmp` for each run of the
+// harness that lays or drops a pass, and the harness takes a
+// dropped pass's parts out of `bulk/skiff` and leaves the folders.
+// So where a pass was really laid the scratch never held the
+// handover alone, and the hypha was never let go. Folders that hold
+// nothing are what the pass left, and go with its ahead file.
+#[test]
+fn a_pass_let_go_takes_the_empty_folders_its_laying_left() {
+    let ((_osprey, _skiff, tern), _ends) = passed_ahead_to_tern();
+    let scratch = tern.places.scratch.join(QUEST);
+    for left in ["tmp", "bulk/skiff", "bulk/heron"] {
+        fs::create_dir_all(scratch.join(left)).expect("a folder a pass's laying left");
+    }
+
+    let let_go = tern.places.let_go_of_a_pass("skiff", QUEST);
+    assert_eq!(
+        let_go,
+        Ok(true),
+        "a `tmp` and a `bulk` that hold no file are what a pass left, and the hypha is let go"
+    );
+    let marked = tern.places.held_on_its_word("skiff", QUEST);
+    assert!(
+        !marked.expect("the mark is looked for") && !tern.places.ledgers().shares(QUEST),
+        "tern holds the hypha on skiff's word no more, and shares it no more"
+    );
+    assert!(
+        !scratch.exists(),
+        "and the folders go with the ahead file: none of the hypha's scratch stands on tern"
+    );
+}
+
+// What is let go with no person's word is only what holds
+// nothing. A part of another session's pass, or a file a run left
+// in the hypha's `tmp`, is more than this pass left, and all of it
+// stays: the word, the file found and the ahead file.
+#[test]
+fn a_file_in_a_folder_a_pass_left_keeps_the_hypha_from_being_let_go() {
+    let files = [
+        "tmp/a-run-left",
+        "bulk/skiff/s2.ahead.1.1.tar",
+        "bulk/skiff/s2.ahead/talk.jsonl",
+        "bulk/heron/s3.scratch.1.tar",
+        "bulk/kept.json",
+    ];
+    for file in files {
+        let ((_osprey, _skiff, tern), _ends) = passed_ahead_to_tern();
+        let at = tern.places.scratch.join(QUEST).join(file);
+        fs::create_dir_all(at.parent().expect("it lies in a folder")).expect("its folder");
+        fs::write(&at, b"kept\n").expect("a file left there");
+
+        let let_go = tern.places.let_go_of_a_pass("skiff", QUEST);
+        let why = format!(
+            "{QUEST} is held on skiff's own word still: this machine holds more in that \
+             hypha's scratch than a pass's ahead files"
+        );
+        assert_eq!(
+            let_go,
+            Err(why),
+            "with {file} in the hypha's scratch on tern, nothing is let go"
+        );
+        let marked = tern.places.held_on_its_word("skiff", QUEST);
+        assert!(
+            marked.expect("the mark is looked for") && at.is_file(),
+            "with {file} on tern, the word and that file stand"
+        );
+        assert_eq!(
+            in_scratch(&tern, QUEST, FILE).as_deref(),
+            Some(FIRST),
+            "with {file} on tern, the ahead file stands"
+        );
+    }
+}
+
 // A session whose pass was dropped may pass again, to the same
 // machine: tern holds the hypha on skiff's word anew, inside the
 // same counts, and the file crosses as it did the first time.

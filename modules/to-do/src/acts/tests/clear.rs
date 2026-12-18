@@ -343,39 +343,64 @@ fn each_refusal_of_a_clear_taken_back_says_why_and_what_mends_it() {
 }
 
 #[test]
-fn his_clears_on_far_to_dos_are_kept_to_the_most_and_the_longest_kept_is_let_go() {
+fn his_clear_on_a_far_to_do_is_let_go_for_room_only_once_its_to_do_is_told_no_longer() {
     let folder = tempfile::tempdir().unwrap();
     let (acts, _) = clearing(folder.path());
-    let keys: Vec<String> = (0..=256).map(|count| format!("Q:k{count}")).collect();
+    let keys: Vec<String> = (0..=257).map(|count| format!("Q:k{count}")).collect();
     let says = saying(SKIFF, 1);
-    let afar: Afar = keys.iter().map(|key| (key.clone(), says.clone())).collect();
     let item = &both()[0].item;
-    let record = |key: &String| json!({"key": format!("to-do:{key}"), "item": item});
-    let mut told: Vec<Value> = keys.iter().map(record).collect();
-    acts.tell(&mut told, &afar);
+    let tell = |keys: &[&String]| {
+        let record = |key: &&String| json!({"key": format!("to-do:{key}"), "item": item});
+        let mut told: Vec<Value> = keys.iter().map(record).collect();
+        let afar: Afar = keys
+            .iter()
+            .map(|key| ((*key).clone(), says.clone()))
+            .collect();
+        acts.tell(&mut told, &afar);
+        afar
+    };
+    let cleared = || -> Vec<Value> {
+        let file = kept(&folder.path().join("cleared.json"));
+        let kept = file["cleared"].as_array().expect("his clears are listed");
+        kept.iter().map(|one| one["key"].clone()).collect()
+    };
     let shown = says.shown();
     let skiffs = Some((SKIFF, shown.as_str()));
-    let refused = keys
+    let first: Vec<&String> = keys[..257].iter().collect();
+    let all = tell(&first);
+    let refused = first
         .iter()
         .filter(|key| asked(&acts, CLEAR, key, skiffs) != done())
         .count();
-    assert_eq!(refused, 0, "each is kept as he gives it");
-    let file = kept(&folder.path().join("cleared.json"));
-    let cleared = file["cleared"].as_array().expect("his clears are listed");
     assert_eq!(
-        (cleared.len(), &cleared[0]["key"], &cleared[255]["key"]),
-        (256, &json!("Q:k1"), &json!("Q:k256")),
-        "and past 256 the one kept longest is let go"
+        (refused, cleared().len(), cleared().first()),
+        (0, 257, Some(&json!("Q:k0"))),
+        "each is kept as he gives it, and past 256 none is let go while every \
+         to-do he cleared is still told: no row comes back to make room"
+    );
+    let untold = ["Q:k0", "Q:k2", "Q:k4"];
+    let told_still = |key: &&String| !untold.contains(&key.as_str());
+    let fewer: Vec<&String> = keys.iter().filter(told_still).collect();
+    tell(&fewer);
+    assert_eq!(asked(&acts, CLEAR, &keys[257], skiffs), done(), "one more");
+    let now = cleared();
+    let stands = |key: &str| now.contains(&json!(key));
+    assert_eq!(
+        (now.len(), untold.map(stands), stands("Q:k1")),
+        (256, [false, false, true], true),
+        "only clears whose to-do is told no longer are let go, the longest kept \
+         first, and no more of them than brings his clears to 256"
     );
     let ends = in_file(
         r#"{"quest":"Q","items":[
         {"id":"k0","title":"Said elsewhere","ready":true,"said":1},
-        {"id":"k1","title":"Said elsewhere","ready":true,"said":1}]}"#,
+        {"id":"k4","title":"Said elsewhere","ready":true,"said":1}]}"#,
     );
-    let word = acts.word(&Settled::default(), &afar);
+    let word = acts.word(&Settled::default(), &all);
     assert_eq!(
-        ["to-do:Q:k0", "to-do:Q:k1"].map(|key| joels(&ends, &word, key)["said"].clone()),
+        ["to-do:Q:k0", "to-do:Q:k4"].map(|key| joels(&ends, &word, key)["said"].clone()),
         [Value::Null, json!("cleared")],
-        "so that one waits on him again, and the next kept is cleared still"
+        "one let go waits on him again if it is said again, and one kept is \
+         cleared still"
     );
 }

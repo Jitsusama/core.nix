@@ -2200,12 +2200,15 @@ Scope {
         const how = one.becomes ? undefined : { done: () => once.answered };
         maker?.becomes(shown, becomes, toldName(key), one.ask.act ?? verbOf(one), how);
         const words = Words.field.becoming ?? {};
+        // An act that reads its own answer too, as a Talk whose words may have to be
+        // kept does (Agents' topTalk), is handed it once the row has said it.
         const send = ask => link.ask(ask, answer => {
             const why = Ready.refusal(answer, words);
             if (why === "")
                 once.answered = true;
             else
                 notDone(why);
+            one.heard?.(answer);
         });
         if (one.token !== true) {
             send(ask);

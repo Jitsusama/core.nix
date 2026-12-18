@@ -52,6 +52,10 @@ its own, named and bundled beside the branch it is on,
 several at a time, and held back together once one of a hypha's own
 is refused, `tree-hand.ts` for the process each of them is packed
 by, so the carry's own thread starts none of their gits,
+`tree-away.ts` for one tree's packing, apart from the carry so
+that process loads no more than it, `fence-kind.ts` for the fence
+kinds a done file may name, apart from `fence.ts` for the same
+reason,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays, `leaving-here.ts` for a session's carry off
 this machine as what it leaves unsaid is read for it,
@@ -283,9 +287,11 @@ is laid and taken away once it is,
 `disk-synced.ts` for the one sync of the scratch's disk that makes
 sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
-that laying before a part goes, so an arrival asked again takes it
-up where it stood (`scratch-laid-stands.ts` is where a laying
-stands between two archives),
+that laying before a part goes, in the scratch beside its arrivals'
+records, where a laying run in the agent fence can write, so an
+arrival asked again takes it up where it stood
+(`scratch-laid-stands.ts` is where a laying stands between two
+archives),
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written

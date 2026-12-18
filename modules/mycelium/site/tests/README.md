@@ -18,7 +18,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `strains.test.ts`          | a cell overloaded: read from its ties, chevroned and said  | `mycelium-site-holds`      |
 | `talked.test.ts`           | the day's talk read, and ties and waits at a moment of it  | `mycelium-site-holds`      |
 | `past.test.ts`             | a reading as it stood then: who was there, nothing of now  | `mycelium-site-holds`      |
-| `day.test.ts`              | the scale of the day: a moment's place, a step, its words  | `mycelium-site-holds`      |
+| `day.test.ts`              | the day's scale: a moment's place, a step, a phone's pitch | `mycelium-site-holds`      |
 | `once.test.ts`             | one read of the node: what it asks, and each way it ends   | `mycelium-site-holds`      |
 | `lent.test.ts`             | places lent to a moment's marks: clear, the web's own kept | `mycelium-site-holds`      |
 | `cells.test.ts`            | each cell's record read into what the page holds of it     | `mycelium-site-holds`      |

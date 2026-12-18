@@ -21,7 +21,7 @@ use crate::store::Store;
 mod arriving;
 pub(super) mod first;
 mod launched;
-mod lay;
+pub(super) mod lay;
 pub(super) mod marks;
 pub(super) mod settle;
 mod started;

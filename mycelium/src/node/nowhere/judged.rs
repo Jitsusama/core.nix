@@ -2,6 +2,7 @@
 //! far ends that have it say, or that this node can't know.
 
 mod ahead;
+mod asked;
 
 use std::collections::{BTreeSet, HashSet};
 

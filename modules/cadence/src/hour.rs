@@ -15,7 +15,9 @@
 //! says and keeps, `good` holds each measure to the definition of good,
 //! `owing` files its drag with each owner, `put` asks each owner of it,
 //! `net` reads the merge net's two files, `records` reads the queues'
-//! records, and `reviews` the harness's review records.
+//! records, `reviews` the harness's review records, `mains` each
+//! checkout's main, on from where the hour before read to, and `reads`
+//! says what the hour read from disk as it ends.
 //!
 //! Long because the run reads each record the measures need and keeps the
 //! hour, its ledger and its sends in order, it gathers every measure the
@@ -26,6 +28,7 @@ mod card;
 mod falling;
 mod good;
 mod lines;
+mod mains;
 // Asked For reads his open pains by the hour's own rule (misses/asked.rs).
 pub(crate) mod measures;
 mod met;
@@ -34,6 +37,7 @@ mod net;
 mod owing;
 pub(crate) mod put;
 mod quarantine;
+mod reads;
 mod records;
 mod reviews;
 mod stuck;
@@ -163,14 +167,16 @@ pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> 
 /// stopped sweep left open isn't closed as a file no longer named.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args)?;
-    hour(
+    let ended = hour(
         asked.to.as_deref(),
         &asked.checkouts,
         &asked.realms,
         &asked.owning,
         &asked.open_work,
-    )
-    .map_err(failed)
+    );
+    // Said however the hour ended, so one that failed is judged too.
+    eprintln!("cadence: {}", reads::said());
+    ended.map_err(failed)
 }
 
 /// What the hour kept, in its folder; the axes read it there too.

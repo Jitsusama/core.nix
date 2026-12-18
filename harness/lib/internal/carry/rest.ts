@@ -47,12 +47,7 @@ import type { Exec } from "../../core/exec/index.ts";
 import { readKept } from "../session/kept-wants.ts";
 import { cutTreeDir, snapshotsAmong } from "../work-records.ts";
 import { alongPlace, placeIn } from "./along-placed.ts";
-import {
-	type Carrying,
-	carryAway,
-	carryQuestTrees,
-	type TreeCarried,
-} from "./carry-away.ts";
+import { type Carrying, carryAway, carryQuestTrees } from "./carry-away.ts";
 import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
 import { SHARE_TAKES, ZIPPED } from "./log-copy.ts";
@@ -67,6 +62,7 @@ import {
 	type Timed,
 	timedAct,
 } from "./timings.ts";
+import type { TreeCarried } from "./tree-away.ts";
 import { waitingAlong } from "./waiting-along.ts";
 
 /** One line carrying the rest says, as `pi-carry` prints it. */

@@ -35,9 +35,13 @@
 //! a terminal opened from one, inherits the slice, as his own work. Taking
 //! the flags away leaves the slices asked until each program restarts.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ffi::{c_int, c_long, c_uint};
 use std::fs;
 use std::io;
+
+use crate::kept;
 
 /// Looked for on every fifth pass, as real time is: a new thread asks at
 /// once from the one that started it, so only a thread the program moved
@@ -197,6 +201,7 @@ fn his(own: &str, starter: &str, windows: &[String]) -> bool {
 
 /// A process as the starter's walk reads it: its parent, its name and its
 /// cgroup below the user manager's.
+#[derive(Clone)]
 struct Seen {
     parent: u32,
     comm: String,
@@ -205,12 +210,25 @@ struct Seen {
 
 /// A process as /proc has it.
 fn seen(pid: u32, manager: &str) -> Option<Seen> {
-    let stat = crate::parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?;
+    let stat = crate::parse_stat(&kept::text(format!("/proc/{pid}/stat"))?)?;
     Some(Seen {
         parent: stat.ppid,
-        comm: fs::read_to_string(format!("/proc/{pid}/comm")).ok()?,
+        comm: kept::text(format!("/proc/{pid}/comm"))?,
         cgroup: crate::cgroup_of(pid, manager),
     })
+}
+
+/// `read`, asked of each process once however often it is asked after.
+/// The processes of one of his programs share what started them, and
+/// each one's walk read every process above it again: on the laptop on
+/// 18 December the asks were a twentieth of what the sorter cost, half
+/// of it those reads.
+fn once<T: Clone>(read: impl Fn(u32) -> Option<T>) -> impl Fn(u32) -> Option<T> {
+    let known = RefCell::new(HashMap::new());
+    move |pid| {
+        let mut known = known.borrow_mut();
+        known.entry(pid).or_insert_with(|| read(pid)).clone()
+    }
 }
 
 /// The cgroup of what started a program's first process: up through its
@@ -265,17 +283,17 @@ pub struct Asking<'a> {
 /// thread that left meanwhile is no loss; anything else is said once.
 pub fn ask(asking: &Asking, warned: &mut bool) -> bool {
     let mut heard = true;
+    let seen = once(|pid| seen(pid, asking.manager));
     for &pid in asking.pids {
-        let comm = fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
+        // One that ended since it was listed has no name, and asks nothing.
+        let comm = kept::text(format!("/proc/{pid}/comm")).unwrap_or_default();
         if !named(&comm, asking.names) {
             continue;
         }
         // One whose parents can't be read is left as it is this pass.
         let (Some(own), Some(from)) = (
-            crate::cgroup_of(pid, asking.manager),
-            starter(pid, asking.quick, asking.names, asking.windows, |pid| {
-                seen(pid, asking.manager)
-            }),
+            seen(pid).and_then(|own| own.cgroup),
+            starter(pid, asking.quick, asking.names, asking.windows, &seen),
         ) else {
             continue;
         };
@@ -496,6 +514,30 @@ mod tests {
             9 => Some(process(1, &comm, &at)),
             _ => None,
         }
+    }
+
+    #[test]
+    fn the_walks_of_one_ask_read_each_process_once() {
+        let reads = RefCell::new(Vec::new());
+        let counted = |pid: u32| {
+            reads.borrow_mut().push(pid);
+            browser(9, "systemd", "/init.scope")(pid)
+        };
+        let read = once(counted);
+        let names = ["chrome".to_owned()];
+        // A renderer's walk and then its zygote's, which goes the same
+        // way up from the zygote.
+        for pid in [30, 20] {
+            assert_eq!(
+                starter(pid, "app.slice", &names, &windows(), &read).as_deref(),
+                Some("/init.scope")
+            );
+        }
+        assert_eq!(*reads.borrow(), [30, 20, 10, 9]);
+        // One that can't be read is asked after once too.
+        assert!(read(7).is_none(), "a process nobody has was read");
+        assert!(read(7).is_none(), "a process nobody has was read");
+        assert_eq!(*reads.borrow(), [30, 20, 10, 9, 7]);
     }
 
     #[test]

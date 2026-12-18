@@ -33,6 +33,17 @@
  * nothing it reads is changed by a tree's packing. A carry a tree
  * keeps here is so told nothing of what stays.
  *
+ * The reading begins when the carry says its trees have begun to
+ * pack, and no sooner. Each git of it is started from the session's
+ * one thread, behind a read of the tree's settings that thread waits
+ * for (room-git.ts), two gits a tree: begun ahead of the carry it
+ * held that thread while the carry gathered its work and started a
+ * process for each tree, and the first tree of twenty was packed 2.0
+ * to 2.3 s after the carry began where it had been 1.6 (18 December
+ * 2026, three moves each way). Begun once those processes are
+ * started, it runs while they load and pack, and takes nothing from
+ * them.
+ *
  * The note is still written before the carry is known to go, since it
  * must be in the log the carry takes. So where the carry then doesn't
  * go, a second note says so (toldWhatStays): the first is in a
@@ -219,21 +230,30 @@ export interface TellsFirst {
 	 * takes its log first.
 	 */
 	readonly tellsFirst?: (() => Promise<void>) | undefined;
+	/**
+	 * Asked once the carry has begun to pack its trees, each one's
+	 * packing started as far as the carry starts them together: what
+	 * is told may be read from then on, beside the packing. It answers
+	 * at once and never throws.
+	 */
+	readonly readsBeside?: (() => void) | undefined;
 }
 
 /**
  * Runs `carry` beside the reading of what the carry `leaving` leaves
  * here unsaid, answering what it answers. `carry` is handed, second,
- * what tells its session of it (a carry's `tellsFirst`): asked, it
- * waits for the reading and writes the note, once however often it
+ * the two things a carry asks of it (a carry's `tellsFirst` and
+ * `readsBeside`). `readsBeside` begins the reading, once however
+ * often it is asked. `tellsFirst` waits for the reading, beginning
+ * it where nothing has, and writes the note, once however often it
  * is asked. A carry that answers without asking has it told then.
  *
  * Where `carry` throws after that note was written, or after another
  * its caller wrote of the move and says so with `told`, a second says
  * the carry didn't go, and what `carry` threw is thrown on, whether or
  * not the second was written. One that throws before it asked is
- * told nothing of what stays, and its reading is waited out, so no
- * git of it outlasts the carry.
+ * told nothing of what stays, and a reading it began is waited out,
+ * so no git of it outlasts the carry.
  *
  * `carry` is handed first how to say the same later, for a carry
  * found never to have left only once it answered: asked, it writes
@@ -245,15 +265,19 @@ export async function toldWhatStays<T>(
 	note: Note | undefined,
 	carry: (
 		didntGo: () => Promise<void>,
-		tells: () => Promise<void>,
+		telling: Required<TellsFirst>,
 	) => Promise<T>,
 	told = false,
 ): Promise<T> {
-	const read = readWhatStays(leaving, note);
+	let read: Promise<string | undefined> | undefined;
+	const reads = (): Promise<string | undefined> => {
+		read ??= readWhatStays(leaving, note);
+		return read;
+	};
 	let stays = false;
 	let asked: Promise<void> | undefined;
 	const tells = (): Promise<void> => {
-		asked ??= read.then(async (said) => {
+		asked ??= reads().then(async (said) => {
 			stays = await noted(said, note);
 		});
 		return asked;
@@ -265,7 +289,11 @@ export async function toldWhatStays<T>(
 		await takeBack(leaving, note, stays);
 	};
 	try {
-		const carried = await carry(didntGo, tells);
+		const carried = await carry(didntGo, {
+			tellsFirst: tells,
+			// It never rejects: a reading that throws reads nothing.
+			readsBeside: () => void reads(),
+		});
 		await tells();
 		return carried;
 	} catch (error) {

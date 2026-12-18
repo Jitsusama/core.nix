@@ -54,5 +54,12 @@ How the repository is built and checked, read by `flake.nix`:
   incremental sessions of the build folder it wrote in, passing a
   stop it is sent on to that cargo, and `cargo-for-agents-test.sh`,
   its cases
+- `older.nix`: the command built from the one commit it pins, the
+  oldest build whose holder a node is held to, as
+  `protocol/the-socket.md` says; `older-holder-test.sh`, the cases of
+  a holder of that build under this tree's node, which the
+  repository's `vm-an-older-holder-runs-under-this-node` runs on a
+  machine of two accounts, and `older-holder-pi.sh`, what stands in
+  for pi in them
 
 Nothing else goes here: the node's code is in `src/`.

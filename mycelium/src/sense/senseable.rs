@@ -108,6 +108,12 @@ const KEPT_SAID: [Kept; 2] = [
                 "harness",
                 "the commit the harness its sessions start under was built from",
             ),
+            (
+                "lay",
+                "how its holds follow the harness laid for its sessions",
+            ),
+            ("layhold", "the hold that went first on that harness"),
+            ("laywhy", "why its lay stopped"),
             ("reach", "how the node's links reach it"),
             (
                 "revision",
