@@ -2,6 +2,11 @@
 
 What `../moved.rs` keeps in files of their own:
 
+- `given_whole.rs`: who was given what, whole: every machine's
+  marks in one table, by hypha and by machine, kept with what the
+  marks last said and forgotten as any gift is heard to move. It
+  is never changed once made, so a look that took one reads it
+  whole whatever is made meanwhile.
 - `remembered.rs`: what a state's marks said as a look last asked
   the disk of them, kept with the table that hears them move and
   answered from while it can say what moved since: who was given

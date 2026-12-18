@@ -107,7 +107,8 @@ in its own `tests`, under `tests/`, and:
   state folder, so a look opens a mark or lists a folder only where
   it moved. A link's look is answered from what the table of what
   moved remembers, and asks the disk of a mark only once that table
-  heard its machine's marks move.
+  heard its machine's marks move. `given_kept/` holds the one table
+  of who was given what that every link of the node reads.
 - `held_already.rs`: a copy the machine that made this one sends
   or names that this end holds already, as one a worker beside it
   brought first: said held as its body comes, and at the next look

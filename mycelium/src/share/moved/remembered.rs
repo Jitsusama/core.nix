@@ -158,6 +158,10 @@ pub(in crate::share) struct Marks {
     /// Who was given what, every machine's marks in one table,
     /// where a look made it ([`Whole`]).
     whole: Option<Arc<Whole>>,
+    /// How many gifts were told to have moved since all was last
+    /// forgotten: what a table of them all is kept by
+    /// ([`Asking::keep_gifts`]).
+    gifts: u64,
     /// The marks of hyphae workers began that were found standing.
     begun: HashSet<PathBuf>,
     /// Whether a person's stop of each hypha asked of is marked.
@@ -193,6 +197,8 @@ impl Marks {
                     let heard = |name: &String| name.eq_ignore_ascii_case(&machine);
                     self.given.retain(|name, _| !heard(name));
                     self.machines = None;
+                    self.whole = None;
+                    self.gifts += 1;
                 }
                 What::Ledger(hypha) => {
                     self.stopped.remove(&hypha);
@@ -262,7 +268,8 @@ impl Marks {
         self.machines = Some(named);
     }
 
-    /// Who was given what, whole, where remembered.
+    /// Who was given what, whole, where remembered: forgotten as
+    /// any machine's gift is heard to move.
     pub(in crate::share) fn whole(&self) -> Option<Arc<Whole>> {
         self.whole.clone()
     }
@@ -365,6 +372,8 @@ pub(in crate::share) struct Asking {
     at: u64,
     /// How many times all it remembered was forgotten by then.
     forgotten: u64,
+    /// How many gifts it was told had moved by then, since that.
+    gifts: u64,
 }
 
 /// What a look on this thread is answered of the state `state` as
@@ -387,12 +396,13 @@ pub(in crate::share) fn recalled_apart<T>(
     if let Some(found) = kept(&marks) {
         return Recalled::Kept(found);
     }
-    let (at, forgotten) = (marks.at, marks.forgotten);
+    let (at, forgotten, gifts) = (marks.at, marks.forgotten, marks.gifts);
     drop(marks);
     Recalled::Asked(Asking {
         table,
         at,
         forgotten,
+        gifts,
     })
 }
 
@@ -412,8 +422,16 @@ impl Asking {
     }
 
     /// Has `keep` remember what the disk answered this ask of
-    /// who was given what, as [`Self::keep`] does.
+    /// who was given what, unless the memory was told of a gift
+    /// that moved, or forgot all it held, since the ask began.
+    /// Anything else that moved meanwhile, as a ledger does many
+    /// times a second, is nothing such an ask read, and an ask of
+    /// every mark is long enough to be told of one each time.
     pub(in crate::share) fn keep_gifts(self, keep: impl FnOnce(&mut Marks)) {
-        self.keep(keep);
+        let marks = self.table.marks.lock();
+        let mut marks = marks.unwrap_or_else(PoisonError::into_inner);
+        if (marks.gifts, marks.forgotten) == (self.gifts, self.forgotten) {
+            keep(&mut marks);
+        }
     }
 }
