@@ -209,10 +209,7 @@ const MODEL_FLAGS: [&str; 4] = ["--model", "--models", "--provider", "--thinking
 /// pattern, so it alone holds `,`, between them, and `*`.
 const LISTS_MODELS: &str = "--models";
 
-/// The flag a session named again may be given last, once, with a harness folder's whole
-/// path, which a cloud machine's launcher takes from pi's words to load that harness, so a
-/// session reloaded onto a tree of its harness starts again on it (60I7EB 6856e251; KP0L6A
-/// 5797b36e). The node reads nothing there; a launcher that doesn't take it hands it to pi.
+/// Given last, with a harness folder's whole path, to a launcher that loads that harness.
 const HARNESS_TREE: &str = "--harness-tree";
 
 /// Whether `command` is pi, named bare, reopening one session and doing
@@ -226,8 +223,7 @@ const HARNESS_TREE: &str = "--harness-tree";
 /// and `._-/:`, opening with none of `-`, `/` and `.`, and holding
 /// neither `..` nor `//`. Where it lists models ([`LISTS_MODELS`])
 /// it is such names parted by `,`, each judged so by itself, and
-/// each may hold `*`; and last, once, [`HARNESS_TREE`] and a whole path, judged as a
-/// record's is but for how it ends. An
+/// each may hold `*`; last, once, [`HARNESS_TREE`] and a whole path. An
 /// extension (`-e`), approving its own asks (`-a`), a prompt, a
 /// shell or `env` before it, or pi by a path each loads or runs what
 /// its asker chose within what the hold's launcher was chosen to
