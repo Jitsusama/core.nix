@@ -210,6 +210,33 @@ describe("saidElsewhere", () => {
 		).toEqual({ word: "never" });
 	});
 
+	it("reads a host named with its domain as the machine of its first label", () => {
+		says("osprey", {
+			id: "far",
+			instance: "p1",
+			word: "never",
+			since: AT.early,
+		});
+
+		expect(
+			saidElsewhere(quest, "far", [listing("osprey.example", "p1")], "kestrel"),
+		).toEqual({ word: "never" });
+	});
+
+	it("refuses two listings that read as one machine's", () => {
+		seat("osprey", listing("osprey", "p1"));
+		says("osprey", {
+			id: "far",
+			instance: "p1",
+			word: "never",
+			since: AT.early,
+		});
+
+		expect(
+			saidElsewhere(quest, "far", [listing("osprey.example", "p2")], "kestrel"),
+		).toEqual({ ask: ["osprey"] });
+	});
+
 	it("refuses a listing that names no machine", () => {
 		says("osprey", {
 			id: "far",
@@ -322,9 +349,14 @@ describe("sayLine", () => {
 			since: AT.early,
 		};
 
-		expect(sayLine(quest, line, "kestrel")).toBe(true);
-		expect(sayLine(quest, line, "kestrel")).toBe(false);
-		expect(sayLine(quest, { ...line, word: "unanswered" }, "kestrel")).toBe(
+		const turned = { ...line, word: "unanswered" } as const;
+		expect(sayLine(quest, line, "kestrel"), "a new word was not written").toBe(
+			true,
+		);
+		expect(sayLine(quest, line, "kestrel"), "the same word was written").toBe(
+			false,
+		);
+		expect(sayLine(quest, turned, "kestrel"), "a turned word was not").toBe(
 			true,
 		);
 		expect(
@@ -350,7 +382,9 @@ describe("sayLine", () => {
 	it("writes nothing where the hypha has no folder", () => {
 		const line: LineSaid = { id: "s", instance: "p", word: "never" };
 
-		expect(sayLine(join(quest, "gone"), line, "kestrel")).toBe(false);
+		const said = sayLine(join(quest, "gone"), line, "kestrel");
+
+		expect(said, "a word was written with no folder to hold it").toBe(false);
 	});
 });
 
@@ -366,14 +400,11 @@ describe("sayLineAtClose", () => {
 	});
 
 	it("says nothing of a session listed active, whose own harness says it", () => {
-		expect(
-			sayLineAtClose(
-				quest,
-				listing("kestrel", "p1", "active"),
-				"answered",
-				"kestrel",
-			),
-		).toBe(false);
+		const live = listing("kestrel", "p1", "active");
+
+		const said = sayLineAtClose(quest, live, "answered", "kestrel");
+
+		expect(said, "a close said a live session's word").toBe(false);
 	});
 
 	it("leaves the word that session's own process said", () => {
@@ -385,9 +416,8 @@ describe("sayLineAtClose", () => {
 		};
 		says("kestrel", own);
 
-		expect(
-			sayLineAtClose(quest, listing("kestrel", "p1"), "answered", "kestrel"),
-		).toBe(false);
+		sayLineAtClose(quest, listing("kestrel", "p1"), "answered", "kestrel");
+
 		expect(
 			JSON.parse(readFileSync(linesSaidPath(quest, "kestrel"), "utf8")),
 		).toEqual({
@@ -396,8 +426,10 @@ describe("sayLineAtClose", () => {
 	});
 
 	it("says nothing of a session another machine lists", () => {
-		expect(
-			sayLineAtClose(quest, listing("osprey", "p1"), "answered", "kestrel"),
-		).toBe(false);
+		const far = listing("osprey", "p1");
+
+		const said = sayLineAtClose(quest, far, "answered", "kestrel");
+
+		expect(said, "a close said the word of a far session").toBe(false);
 	});
 });

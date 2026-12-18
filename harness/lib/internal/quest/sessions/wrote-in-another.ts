@@ -19,7 +19,10 @@
  * session's own log is read (../../session/line-unanswered.ts), since
  * a line that had its reply is delivered (VV0WMB's ruling b20f55a8). On a
  * worker machine's 85 open hyphae that cells asked for, on 16
- * December, one listed a session it had no log of.
+ * December, one listed a session it had no log of. For such a hypha
+ * a session whose log another machine keeps is read by the one word
+ * that machine says of it beside the README, where that word is
+ * believed, and says nothing only where none is (./lines-said.ts).
  *
  * No mark is kept of a session they wrote in. One could not be told
  * from a session not yet read, so every session with no line of
@@ -49,13 +52,14 @@ import {
 import type { QuestSession } from "../../../quest/types.ts";
 import { sessionsDir } from "../../paths.ts";
 import { isRecord } from "../../record.ts";
-import { newestLineUnanswered } from "../../session/line-unanswered.ts";
+import { type LineWord, lineWordOf } from "../../session/line-unanswered.ts";
 import {
 	personWroteIn,
 	START_ASKED,
 	START_HANDED,
 } from "../../session/person-behind.ts";
 import { ROLLOVER_RECORD } from "../../session/rollover.ts";
+import { saidElsewhere, sayLineAtClose } from "./lines-said.ts";
 import {
 	type AfterAsk,
 	type LeftOut,
@@ -381,19 +385,37 @@ function othersOn(
  * to be opened; else nothing, each line of theirs there having had
  * its reply. `listed` is its record's sessions as this machine reads
  * them. No words a start handed this process are another session's.
+ *
+ * A session whose log is on another machine is read by the word that
+ * machine says of it beside the README, where one is believed
+ * (./lines-said.ts), and is unread where none is: `ask` is then told
+ * the machines that list it, to ask the close of. What a log here
+ * says of a session this machine lists detached is said beside the
+ * README too, for a close on a machine that lacks that log.
  */
 export function unansweredInAnother(
 	questDir: string,
 	listed: readonly QuestSession[],
 	closing: string | undefined,
+	ask?: (machines: readonly string[]) => void,
 ): { readonly session: string } | "unread" | undefined {
 	const { others, logs, ...on } = othersOn(questDir, listed, closing);
 	let { unread } = on;
 	for (const session of others) {
 		const log = logs.get(session);
 		const turns = log === undefined ? undefined : entriesIn(log, turnIn);
-		if (turns === undefined) unread = true;
-		else if (newestLineUnanswered(turns, [])) return { session };
+		let word: LineWord | undefined;
+		if (turns !== undefined) {
+			word = lineWordOf(turns, []);
+			const mine = listed.find((one) => one.id === session);
+			sayLineAtClose(questDir, mine, word);
+		} else if (log === undefined) {
+			const far = saidElsewhere(questDir, session, listed);
+			if ("word" in far) word = far.word;
+			else ask?.(far.ask);
+		}
+		if (word === "unanswered") return { session };
+		if (word === undefined) unread = true;
 	}
 	return unread ? "unread" : undefined;
 }

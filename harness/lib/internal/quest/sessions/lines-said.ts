@@ -181,9 +181,18 @@ export function sayLineAtClose(
 	if (listing?.status !== "detached" || listing.instanceId === undefined) {
 		return false;
 	}
-	if (listing.process?.hostId !== machine) return false;
+	if (listing.process === undefined) return false;
+	if (hostOf(listing.process.hostId) !== machine) return false;
 	const line = { id: listing.id, instance: listing.instanceId, word };
 	return sayLine(questDir, line, machine, true);
+}
+
+/**
+ * The machine a listing's process names, as a machine's file names
+ * it: a host's first label, as a machine with no node is named.
+ */
+function hostOf(hostId: string): string {
+	return hostId.split(".")[0] || hostId;
 }
 
 /** What the machines say and list of one session, each by its machine. */
@@ -208,9 +217,15 @@ function toldOf(
 	const listings = new Map<string, QuestSession>();
 	const rows = new Map<string, LineSaid>();
 	let doubted = false;
+	// Two listings read as one machine's are two machines of one name.
+	const lists = (machine: string, one: QuestSession) => {
+		const before = listings.get(machine);
+		if (before && before.instanceId !== one.instanceId) doubted = true;
+		listings.set(machine, one);
+	};
 	for (const one of readme.filter((listed) => listed.id === session)) {
 		if (one.process === undefined) doubted = true;
-		else listings.set(one.process.hostId, one);
+		else lists(hostOf(one.process.hostId), one);
 	}
 	let names: string[];
 	try {
@@ -227,7 +242,7 @@ function toldOf(
 				const kept = readSeatSessions(questDir, seat);
 				const one = kept?.sessions.find((listed) => listed.id === session);
 				if (kept === undefined) doubted = true;
-				else if (one !== undefined) listings.set(seat, one);
+				else if (one !== undefined) lists(seat, one);
 			} else if (lines !== undefined) {
 				const text = textNow(join(questDir, ATTACHMENTS_FOLDER, name), "left");
 				const said = text === undefined ? undefined : rowsIn(text);
