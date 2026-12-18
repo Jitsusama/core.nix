@@ -4,9 +4,9 @@
 //! a feeding leaving its hour and its day as a message does; a
 //! receptor that holds all the cells it may tying a new one only in
 //! the place of one an hour unfed; a clock set back; and what a
-//! receptor found, by the person's reader or a room's lanes, showing
-//! among the node's ties under the name each cell's ties go by and in
-//! no network woven of them.
+//! receptor found, by the person's reader or an agents' machine's lanes,
+//! showing among the node's ties under the name each cell's ties go by and
+//! in no network woven of them.
 
 use super::*;
 use crate::node::sensed::tied::Tied;
