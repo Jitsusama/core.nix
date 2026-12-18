@@ -126,17 +126,23 @@ want="{\"unit\":\"spend/$word\",\"fields\":{\"today\":400,\"month\":3039}}"
 # A hypha the watch names, from the collection it writes beside its
 # socket, is unsaid for good by the program, whose folder of hyphae
 # holds none here: the account is said and it ends as having read all
-# it could.
+# it could. First in a month the person's own key paid in, where no
+# hypha is said whatever a folder shows, then in one it paid nothing in.
 jq -cn '{v: 1, questsOverNames: "month", questsOver: {"QEST-20261218-HKFY60":
 	{today: {dollars: 12.7}, month: {dollars: 40.2}}}}' >"$folder/collection.json"
 asked "spend/$word/hyphae/HKFY60" "spend/$word"
-[[ $ended == 0 && $said == "$want" && $why == *"not shown to be the realm's here"* ]] ||
+[[ $ended == 0 && $said == "$want" && $why == *"no hypha is said this month"* ]] ||
+	fail "of the account and a hypha in a month its own key paid in it ended $ended and" \
+		"said: $said: $why"
+rm "$work/mine"
+asked "spend/$word/hyphae/HKFY60" "spend/$word"
+unshown="not shown to be the realm's in $hyphae: HKFY60"
+[[ $ended == 0 && $said == "$want" && $why == *"$unshown" ]] ||
 	fail "of the account and a hypha no folder shows it ended $ended and said: $said: $why"
 
 # The script the program runs, given a folder that shows the hypha to
 # be the realm's, says it, with the find, head, tr and awk the machine
-# packages for it, in a month the person's own key paid nothing in.
-rm "$work/mine"
+# packages for it.
 mkdir -p "$work/hyphae/QEST-20261218-HKFY60"
 printf '%s\n' --- "realm: $realm" --- >"$work/hyphae/QEST-20261218-HKFY60/README.md"
 ended=0
