@@ -211,6 +211,14 @@ describe.skipIf(missing.length > 0)(
 
 				expect(await host.restart(), "the host stops cleanly").toBe(0);
 				await window.shows(REJOIN_MARK);
+				// Longer than the window is wide, and pi draws with line wrap off:
+				// a window of 160 columns showed its first 160 characters alone.
+				expect(
+					window.screen().join(""),
+					"the window reads the host's way back whole, to what stands if it doesn't start",
+				).toMatch(
+					/this host restarts\. It holds \d+ conversations?, .*If the host doesn't start, each stays held in "/,
+				);
 				if (!packageDir) throw new Error(hostPiMissing());
 				host = await startScreenHost(sealed, packageDir);
 				await host.idle(sessionId, CASE_MS / 2);

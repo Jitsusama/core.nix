@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+	drawnWhole,
 	type Holding,
 	restartSaid,
 	restartStep,
@@ -190,6 +191,16 @@ describe("wayBack", () => {
 			expect(said).not.toContain("\n");
 			expect(said).not.toContain("\u001b");
 		}
+	});
+});
+
+describe("drawnWhole", () => {
+	it("turns the window's line wrap on before the sentence, since pi draws its screen with it off", () => {
+		// A window of 160 columns showed the sentence's first 160 characters
+		// and no word of what stands if the host doesn't start.
+		expect(drawnWhole("pi-host: this host restarts.")).toBe(
+			"\u001b[?7hpi-host: this host restarts.",
+		);
 	});
 });
 

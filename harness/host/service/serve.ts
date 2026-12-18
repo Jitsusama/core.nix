@@ -64,7 +64,7 @@ import {
 	WAKE_TO_HOLD_SWITCH,
 	wakeHandOff,
 } from "./wake-hand-off.ts";
-import { restartStep, wayBack } from "./way-back.ts";
+import { drawnWhole, restartStep, wayBack } from "./way-back.ts";
 import { windowsComeBack } from "./window-back.ts";
 
 /**
@@ -473,7 +473,7 @@ export async function serveHost(options: {
 					gone: sessionFileGone,
 					roster: rosterFile,
 				});
-				back = said.notice;
+				back = drawnWhole(said.notice);
 				return said.journal;
 			},
 			viewersRejoin: (notice) => {

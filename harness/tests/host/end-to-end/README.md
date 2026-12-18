@@ -73,7 +73,9 @@ script(1)'s pseudo-terminal, which joins a conversation as the
 launcher's Go To does, its screen read through xterm's headless
 terminal. Ctrl+G runs a scripted editor in that terminal, and Ctrl+Z
 stops the client by bash's own job control until fg. Closing the window
-only leaves the conversation. Its folders are trusted in pi's store as
+only leaves the conversation. Through a host's restart the window
+shows the host's way back whole, to what stands if it doesn't start,
+though the sentence is longer than the window is wide. Its folders are trusted in pi's store as
 the screen cases' are. It runs on the host's pi as E1 to E8 do (The
 Host's Pi, below), with script(1) and a mycelium whose client edits and
 suspends (mycelium#112), named by MYCELIUM_BIN or else on the PATH:

@@ -171,6 +171,18 @@ export function wayBack(holding: Holding): WayBack {
 }
 
 /**
+ * `notice` as a viewer's window is sent it, so that the window draws
+ * it whole. Pi draws its screen with the terminal's line wrap off, so a
+ * sentence longer than the window is wide was cut at its last column,
+ * and a window of 160 columns showed no word of what stands if the
+ * host doesn't start. This turns the wrap on first; the screen the next
+ * host draws as the window joins again turns it off as it always did.
+ */
+export function drawnWhole(notice: string): string {
+	return `\u001b[?7h${notice}`;
+}
+
+/**
  * What says a step of a restart in the journal as the step begins,
  * through `say`; nothing where the host has no journal to say it in.
  */
