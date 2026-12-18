@@ -207,8 +207,11 @@ QtObject {
                 Waiting.wordNow([], done)), { memory: rung, lines: [] });
         const twice = drawn([folder({ raisedAt: "2026-12-17T08:00:00.000Z" })], done).map(row);
         const second = tended(rung, twice, [], whole, at + 5 * hour);
-        expect("raised anew again, a bell is owed that raising",
-            Word.owes(second.memory, twice[0].id, twice[0].item), true);
+        expect("raised anew again, the raising before is told as it leaves, and a bell is owed"
+            + " this one", [second.lines, Word.owes(second.memory, twice[0].id, twice[0].item)],
+            [[`${cable}, back (a), stood 10800.0 s until it was raised anew`,
+                `${cable} waits again, raised anew since the person's done was given on it (a), a`
+                    + " new ask, so it rings once"], true]);
         const found = tended(null, anew, [], whole, at + 2 * hour);
         expect("one found the first time ever, at the update, is told and not rung",
             [found.lines, Word.owes(found.memory, anew[0].id, anew[0].item)],
@@ -216,6 +219,32 @@ QtObject {
                 + " found at the update, so not rung"], false]);
         expect("one that isn't back is owed no bell by what is remembered",
             Word.owes(rings.memory, anew[0].id, folder({})), false);
+
+        // (d): its ask changed under the raising his done was given on
+        // (VV0WMB, 2026-12-17). A new ask of him: it rings once where
+        // its time has come, and is silent while that is still to come
+        // or it names none.
+        const timedDone = Waiting.settle({}, folder({ at: "2026-12-17T04:30:00Z" }), "done", at);
+        const due = drawn([folder({ at: "2026-12-17T04:30:00Z", steps: ["Call first"] })],
+            timedDone).map(row);
+        expect("one whose ask changed since his done is back, saying what of it changed",
+            due.map(one => one.item.back),
+            [{ how: "done", at, anew: false, changed: ["steps"] }]);
+        const dueRings = tended(begun.memory, due, [], whole, at + hour);
+        expect("with its time come it rings once",
+            [dueRings.lines, Word.owes(dueRings.memory, due[0].id, due[0].item)],
+            [[`${cable} waits again, asking otherwise than the person's done was given on: its`
+                + " steps (d), its time has come, so it rings once"], true]);
+        const untimed = drawn([folder({ steps: ["Call first"] })], done).map(row);
+        expect("with its time still to come, or none named, it is silent",
+            [tended(begun.memory, due, [], whole, at + 60 * 1000),
+                tended(begun.memory, untimed, [], whole, at + hour)].map(one => one.lines),
+            [0, 1].map(() => [`${cable} waits again, asking otherwise than the person's done was`
+                + " given on: its steps (b), silent"]));
+        expect("his done holds on one said in other words, and is named as held",
+            [Waiting.reworded([folder({ why: "Said another way." })], done),
+                Waiting.reworded([folder({})], done)].map(held => held.map(one => one.how)),
+            [["done"], []]);
 
         // One a session on another machine says is told by its session.
         const record = more => FarRecord.record("QEST-20261215-KTT752", "sign", more);
