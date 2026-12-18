@@ -5820,7 +5820,8 @@ not its asker still waits; one stuck before it answers holds it at
 most eleven minutes, a minute past the longest an asker waits on one.
 A carry's arrival from the machine relaying it, word for word as a
 carry writes it, which starts pi only once `pi-carry arrive` has taken
-the carry, is judged by the carry, but its session is still held
+the carry, or starts none where it lands parked, is judged by the
+carry, but its session is still held
 while its start runs, and refused as being reopened where another
 start holds it, or holds a word as written that begins it. Any other
 start relayed here is held, in the same words, to each session it

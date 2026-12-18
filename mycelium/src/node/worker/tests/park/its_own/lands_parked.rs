@@ -34,7 +34,7 @@ fn landing(session: &str) -> Value {
     json!(start.command)
 }
 
-// VTE40Q's term of 18 December 2026: from a hold whose command is an
+// From a hold whose command is an
 // arrival that lands parked, a naming of pi reopening the session it
 // brings, by its record's path or by its id, is the hold's own and
 // marks nothing, and the same program marks the hold parked.
