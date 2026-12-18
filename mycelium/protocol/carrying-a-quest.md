@@ -3081,6 +3081,84 @@ refused, with no control character as itself and cut to 480
 characters. A node from before this word answers `Settle` and
 `SettleAsked` as it answers any line it can't read.
 
+### A Node Takes a Pass Ahead to the Landing Machine
+
+`mycelium carry QEST-... --to <machine> --ahead <session>` carries
+nothing. It asks this machine's node to take one pass of that
+session's scratch ahead to the machine named, waits for the pass's
+end and prints one line: `{"kind": "ahead", "session", "to",
+"stands"}`, the number of the pass that stands whole there, or the
+same with `not` in place of `stands`, why none was due, each ending
+the command well; or `{"kind": "failed", "why"}`, ending it with
+code 1, where a pass was due and none came to stand. A carry of the
+session ordered after it brings only what changed since the pass
+that stands, and one ordered after a line that names none brings
+the scratch whole, so no line holds a carry up.
+
+The ask is `{"SendAhead": {"quest", "session", "to"}}` at the
+node's own socket, answered `{"SentAhead": {"pass"}}` or
+`{"SentAhead": {"why"}}`, exactly one of the two, or an `Err`. The
+node takes the whole pass on that one ask, in five steps, each its
+own act and none its asker's:
+
+1. It runs the session's harness as the session's account, in the
+   fence the node reads that session running in: `pi-carry ahead
+   <quest> --session <session> --to <machine>`, which packs what
+   changed since the last pass that landed and says its number and
+   its parts, or that the pass which stands is still whole, or why
+   none is due.
+2. It binds the pass to the machine, so that machine's node holds
+   the session's ahead file and takes its parts from this machine
+   alone.
+3. It sends the parts by the bulk road (The Bulk Road, A Pass
+   Ahead) and looks at how they fare until each lies there whole.
+   It holds each to the name, the bytes and the sum the ahead file
+   says of it as the file stands then, never to a count, so the
+   parts of an earlier send are not taken for these.
+4. It asks the machine's node to lay the pass (A Node Asks the
+   Landing Machine to Lay a Pass Ahead), and reads the number the
+   landing says stands.
+5. It runs the harness once more, `--landed` with that number, so
+   the next pass packs only what changed since.
+
+A pass the harness says holds nothing of the scratch, the session's
+trees alone, is bound and laid and never sent or kept, and its line
+says `not`. Where the landing says only a whole pass can stand
+next, the node packs and takes one whole pass, once.
+
+The looks of step 3 read this node's own record of the send and ask
+nothing of the landing: one 50 ms after a look that found the parts
+further on, then twice as late each time, a second apart at the
+most. The pass is given up once the parts have stood still for 120
+seconds, `HERE's parts of pass N of SESSION stood still on their
+way to MACHINE; ask for it again, or carry the session with no
+pass`; bytes that still cross never give it up. An asker that hangs
+up ends only its own wait: the pass goes on to its end. A node that
+stops gives the pass up at its next look and answers nothing.
+
+The node takes one pass of a session at a time, and a second asked
+meanwhile is refused with nothing run for it: `HERE has a pass of
+SESSION in hand already and takes one at a time; ask for it again,
+or carry the session with no pass`. Every refusal of a pass names a
+machine first and ends on that way, and says another program's
+words by their two ends where they are long.
+
+Who may ask is who may ask a pass laid: the person's or the node's
+own process for any session the node's record holds as standing on
+this machine, and a session for itself alone. The three names are
+each a plain name of 64 bytes at the most, as the bulk road reads
+one, and `to` is never this machine; an ask that names one
+otherwise is refused whole and never read as naming none.
+
+A pass that stands whole at its end is what the node lays as
+`ahead` on the session's next order to that machine (A Node Tells a
+Session to Carry Itself). A pass that ended while a carry of its
+session ended is not kept.
+
+A node from before this word answers `SendAhead` as it answers any
+line it can't read, and the command prints that as a pass that
+failed.
+
 ### A Machine Easing Itself
 
 A node run with `--eases` looks each minute at what its machine would

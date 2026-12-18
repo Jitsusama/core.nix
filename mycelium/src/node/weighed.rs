@@ -80,6 +80,29 @@ pub(super) const ASKED_WITHIN: Duration = Duration::from_secs(10);
 /// judges it again ([`Shared::asks_first`]).
 const OWED: &str = "the room it goes to is asked first, with no carry's lock held";
 
+/// What refuses a carry at a judging where a pass ahead of each
+/// session it carries is taken first: never shown, since whoever
+/// judged it takes them and judges it again
+/// ([`Shared::takes_each_ahead`]).
+const AHEAD_OWED: &str = "a pass ahead of each is taken first, with no carry's lock held";
+
+/// Where a carry stands with the passes ahead of the sessions it
+/// carries.
+#[derive(Debug, Default)]
+enum Ahead {
+    /// It takes none, as every carry does but one that says it
+    /// takes them first.
+    #[default]
+    Unasked,
+    /// It takes them before any session is told, and hasn't yet.
+    First,
+    /// A judging found every one of these sessions may go: a pass
+    /// of each is owed.
+    Owed(Vec<String>),
+    /// They were taken, whatever came of each.
+    Taken,
+}
+
 /// One carry as the machine it goes to is asked of it: the session, the
 /// address it stands by here, its quest, the machine, who ordered it and
 /// why. A yes is to these and no others.
@@ -123,9 +146,53 @@ pub(super) struct Owing {
     /// The machine its carry goes to on this machine's own word,
     /// where it does: asked first as a machine beside is.
     on_its_word: Option<String>,
+    /// The passes ahead it takes before any session is told.
+    ahead: Ahead,
 }
 
 impl Owing {
+    /// What a carry carries that takes a pass ahead of each session
+    /// first: a program's, which waits for its answer and whose
+    /// sessions' scratch then goes with what changed since alone.
+    pub(super) fn ahead_first() -> Self {
+        Self {
+            ahead: Ahead::First,
+            ..Self::default()
+        }
+    }
+
+    /// Leaves a pass ahead of each of `sessions` owing, where the
+    /// carry takes them first and hasn't: said once every session
+    /// is judged and the machine they go to lets them, and before
+    /// any is told.
+    ///
+    /// # Errors
+    ///
+    /// That they are owed, which whoever judged the carry reads to
+    /// take them and judge it again.
+    pub(super) fn owes_ahead<'a>(
+        &mut self,
+        sessions: impl IntoIterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        if !matches!(self.ahead, Ahead::First) {
+            return Ok(());
+        }
+        self.ahead = Ahead::Owed(sessions.into_iter().map(str::to_owned).collect());
+        Err(AHEAD_OWED.to_owned())
+    }
+
+    /// The sessions a pass ahead is owed of, which are owed none
+    /// after this: none where no judging left any owing.
+    pub(super) fn ahead_owed(&mut self) -> Option<Vec<String>> {
+        match std::mem::replace(&mut self.ahead, Ahead::Taken) {
+            Ahead::Owed(sessions) => Some(sessions),
+            other => {
+                self.ahead = other;
+                None
+            }
+        }
+    }
+
     /// Says the carry this is of goes to `to` on this machine's own
     /// word ([`Shared::carries_on_its_word`]), so `to` is asked first
     /// though the machine that made this one named it no machine

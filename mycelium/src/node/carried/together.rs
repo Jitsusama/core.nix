@@ -25,6 +25,7 @@ use std::sync::Arc;
 
 use super::super::weighed::{Ask, Owing};
 use super::super::{ForWhom, Shared, holding, stands};
+use crate::carry::easing;
 use crate::declared::Kind;
 use crate::placement;
 use crate::record::Session;
@@ -175,7 +176,9 @@ impl<S: Store> Shared<S> {
     /// asks, under the name `by`, as [`Self::carry_from_here`]
     /// carries one: every one judged first, with nothing written,
     /// then the machine they go to let them all
-    /// ([`Self::let_each_first`]), and only then each kept with
+    /// ([`Self::let_each_first`]) and a pass ahead of each left
+    /// owing where the carry takes them first
+    /// ([`Owing::owes_ahead`]), and only then each kept with
     /// `extra` and told, in order. `asks` is the fence whoever asks
     /// is held to, as [`ForWhom`] takes it, and `began` a time before
     /// any of this, which a line kept here is no older than. One kept
@@ -188,8 +191,9 @@ impl<S: Store> Shared<S> {
     ///
     /// How many were told before one was not, and why it was not:
     /// none told where any was refused as judged, where the machine
-    /// is asked first (`first` says what is owed), or where the
-    /// first could not be kept or told.
+    /// is asked first or a pass ahead of each is taken first
+    /// (`first` says what is owed), or where the first could not be
+    /// kept or told.
     pub(in crate::node) async fn carry_each_from_here(
         &self,
         going: &[Going<'_>],
@@ -224,6 +228,8 @@ impl<S: Store> Shared<S> {
             owed.push(Ask::of(one.target, &one.address, (&quest, &to), (by, &why)));
         }
         self.let_each_first(owed, first).map_err(none)?;
+        let ids = going.iter().map(|one| easing::id(one.target));
+        first.owes_ahead(ids).map_err(none)?;
         for (told, (steer, session, kept)) in judged.into_iter().enumerate() {
             self.keep_as_this_runs(kept).map_err(|error| Partly {
                 told,

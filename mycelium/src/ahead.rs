@@ -40,6 +40,7 @@
 //! node, no harness and no clock: a node's own road runs the harness
 //! in its session's fence and asks itself the rest.
 
+pub mod printed;
 pub mod quiet;
 pub mod refusals;
 mod said;

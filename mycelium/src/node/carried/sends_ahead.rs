@@ -31,6 +31,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use super::super::weighed::Owing;
 use super::super::Shared;
 use super::fixed_word::{Unrun, Word};
 use super::stands_ahead::StandsAhead;
@@ -38,7 +39,7 @@ use crate::ahead::quiet::Quiet;
 use crate::ahead::{self, Asked, Laid, Named, Outcome, Packed, Road, Unpacked, refusals};
 use crate::bulk::ground::Folder;
 use crate::carry::through::short_host;
-use crate::declared::Kind;
+use crate::declared::{Kind, takes_bulk};
 use crate::store::Store;
 use crate::wire::{BulkAsked, BulkPart, LayAhead, Reply, Request, Response, SendAhead, SentAhead};
 
@@ -220,6 +221,53 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(|_| Outcome::Failed(refusals::broke_off(&self.machine, &of)))
     }
 
+    /// Whether a pass ahead can cross to the machine `to` at all:
+    /// that machine declares that it takes a bulk stream, and a way
+    /// this node keeps to it carries one now, as an order's `bulk`
+    /// is judged. Where it can't, no pass is packed for it.
+    fn takes_a_pass(&self, to: &str) -> bool {
+        let others = self.as_carried(self.others());
+        let there = others.into_iter().find(|machine| machine.name == to);
+        let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
+        takes_bulk(declared) && self.carries_bulk_to(to)
+    }
+
+    /// Takes the pass ahead a carry's judging left owing in `first`
+    /// ([`Owing::owes_ahead`]) of each session of `quest` it would
+    /// carry to the machine `to`, one after another and with no lock
+    /// held; answers whether any was owed, so whether the carry is
+    /// judged again. No pass refuses the carry: where one fails, or
+    /// none is due, the log says the session goes with its scratch
+    /// packed whole, and the order that follows numbers no pass.
+    /// Where no pass can cross to that machine none is packed and
+    /// nothing is said.
+    pub(in crate::node) async fn takes_each_ahead(
+        &self,
+        (quest, to): (&str, &str),
+        first: &mut Owing,
+    ) -> bool {
+        let Some(sessions) = first.ahead_owed() else {
+            return false;
+        };
+        if !self.takes_a_pass(to) {
+            return true;
+        }
+        for session in sessions {
+            let of = Asked {
+                quest: quest.to_owned(),
+                session,
+                to: to.to_owned(),
+            };
+            let (Outcome::Not(why) | Outcome::Failed(why)) = self.takes_ahead(of.clone()).await
+            else {
+                continue;
+            };
+            let session = of.session.escape_debug();
+            said!("{session} goes to {to} with no pass ahead, its scratch packed whole: {why}");
+        }
+        true
+    }
+
     /// Answers a pass ahead asked sent at this node's socket
     /// ([`SendAhead`]): takes it and says what stands at the machine
     /// asked of ([`SentAhead`]). Who may ask is who may ask a pass
@@ -259,7 +307,7 @@ impl<S: Store> Shared<S> {
             if asking.as_deref() != Ok(of.session.as_str()) {
                 return Err(format!(
                     "{here} takes a pass ahead for the person, its node's own programs, or \
-                     a session of its own scratch, and this asker is none of them; ask it \
+                     the session whose scratch it is, and this asker is none of them; ask \
                      as the session whose scratch goes ahead"
                 ));
             }
@@ -267,7 +315,7 @@ impl<S: Store> Shared<S> {
         if self.runs_on().get(&of.session) != Some(here) {
             return Err(format!(
                 "{here} doesn't hold that session as standing here, so it takes no pass \
-                 ahead of it; ask it of the node where that session runs"
+                 ahead of it; ask the node of the machine where that session runs"
             ));
         }
         match self.takes_ahead(of).await {

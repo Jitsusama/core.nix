@@ -18,6 +18,10 @@ const MACHINE: usize = 36;
 /// The most of a session's id a refusal says.
 const SESSION: usize = 40;
 
+/// The most of a session's id a refusal says where it names two
+/// machines and a pass or two, which leave it less room.
+const SESSION_OF_TWO: usize = 22;
+
 /// The way every refusal here ends on: a pass asked again packs what
 /// changed since the last that stood, and a carry ordered with no
 /// pass brings the scratch whole.
@@ -47,7 +51,7 @@ pub fn unpacked(here: &str, of: &Asked, why: &str) -> String {
 #[must_use]
 pub fn unlaid(of: &Asked, pass: u64, why: &str) -> String {
     let (to, session) = (short(&of.to, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 85);
+    let why = quoted(why, 70);
     format!("{to} laid no pass {pass} of {session}: {why}; {WAY}")
 }
 
@@ -56,7 +60,7 @@ pub fn unlaid(of: &Asked, pass: u64, why: &str) -> String {
 #[must_use]
 pub fn another_laid(here: &str, of: &Asked, (sent, stands): (u64, u64)) -> String {
     let (here, to) = (short(here, MACHINE), short(&of.to, MACHINE));
-    let session = short(&of.session, SESSION);
+    let session = short(&of.session, SESSION_OF_TWO);
     format!(
         "{to} says pass {stands} of {session} stands there, not pass {sent}, which {here} \
          sent; {WAY}"
@@ -69,7 +73,7 @@ pub fn another_laid(here: &str, of: &Asked, (sent, stands): (u64, u64)) -> Strin
 #[must_use]
 pub fn another_pass(here: &str, of: &Asked, pass: u64) -> String {
     let (here, to) = (short(here, MACHINE), short(&of.to, MACHINE));
-    let session = short(&of.session, SESSION);
+    let session = short(&of.session, SESSION_OF_TWO);
     format!(
         "{to} holds parts of pass {pass} of {session} other than those {here}'s ahead file \
          names; {WAY}"
@@ -118,6 +122,6 @@ pub fn stood_still(here: &str, of: &Asked, pass: u64) -> String {
 #[must_use]
 pub fn unkept(here: &str, of: &Asked, pass: u64, why: &str) -> String {
     let (here, session) = (short(here, MACHINE), short(&of.session, SESSION));
-    let why = quoted(why, 65);
+    let why = quoted(why, 50);
     format!("{here}'s harness kept no pass {pass} of {session} as landed: {why}; {WAY}")
 }
