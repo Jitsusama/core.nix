@@ -25,6 +25,7 @@
  */
 
 import { count } from "../ui/count.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 import { cutWhole, oneLine } from "./one-line.ts";
 import { SENSED_RUNS, type SensedRuns } from "./sensed-below.ts";
 import { shownLines } from "./shown-line.ts";
@@ -417,7 +418,7 @@ export async function askSenseable(
 	const { PI_SESSION_ID: _inherited, ...env } = process.env;
 	const runs = typeof run === "function" ? run : run.runFor(session);
 	const named = cell === undefined ? [] : ["--session", cell];
-	const ran = await runs("mycelium", ["senseable", ...named], {
+	const ran = await runs(nodesMycelium(), ["senseable", ...named], {
 		cwd: RUN_IN,
 		timeoutMs: PATIENCE_MS,
 		...(signal ? { signal } : {}),

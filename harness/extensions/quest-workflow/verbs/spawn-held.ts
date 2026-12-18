@@ -80,6 +80,7 @@ import {
 	type StartAnswer,
 	startAt,
 } from "../../../lib/mesh/node.ts";
+import { nodesMycelium } from "../../../lib/mesh/nodes-program.ts";
 import {
 	type Need,
 	namesOtherMachine,
@@ -510,7 +511,7 @@ export function shareThrough(exec: Exec): ShareQuest {
 			? [...SEAT_WORDS, undefined]
 			: [undefined];
 		const asks = (word?: SeatWord) =>
-			exec("mycelium", word === undefined ? words : [...words, word]);
+			exec(nodesMycelium(), word === undefined ? words : [...words, word]);
 		let tried = 0;
 		let answer = await asks(by[tried]);
 		// A refused share's line is read before it is asked again: one that
@@ -638,7 +639,7 @@ function saidOf(machine: string, said: string): string {
  */
 export function makeFolderThrough(exec: Exec): MakeRoomFolder {
 	return async (machine, folder) => {
-		const { code, stdout, stderr } = await exec("mycelium", [
+		const { code, stdout, stderr } = await exec(nodesMycelium(), [
 			"run",
 			"--need",
 			`machine=${machine}`,
@@ -947,10 +948,7 @@ function opensWithPi(command: string): boolean {
 	return agentIsPi(program);
 }
 
-/**
- * Programs that start the command after their `--` in place of
- * themselves, so a pi there is the session the spawn starts.
- */
+/** Programs that start what follows their `--`, so a pi there is the session. */
 const HOLDERS = new Set(["mycelium"]);
 
 /**

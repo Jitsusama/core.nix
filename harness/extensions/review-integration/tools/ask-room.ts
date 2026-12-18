@@ -18,10 +18,8 @@ import { loadPackageConfig } from "../../../lib/internal/config/loader.ts";
 import { packageRoot } from "../../../lib/internal/fence/installed-only.ts";
 import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
-import {
-	systemFolders,
-	systemProgram,
-} from "../../../lib/internal/sandbox/system-program.ts";
+import { systemFolders } from "../../../lib/internal/sandbox/system-program.ts";
+import { systemsMycelium } from "../../../lib/mesh/nodes-program.ts";
 import { getSubagentDefaults } from "../../../lib/subagent/defaults.ts";
 import type { RoomAsk } from "../../../lib/subagent/run-contract.ts";
 import {
@@ -37,9 +35,6 @@ const ROOM_OWNER = "github:Jitsusama/";
 /** The realm a room is in, when the config names none. */
 const DEFAULT_REALM = "work";
 
-/** The node's own command, by name, as every other caller asks it. */
-const MYCELIUM = "mycelium";
-
 /**
  * The node's command, found only in the system's profile folders with
  * nothing on the way to it anyone's but root's, or nothing. The
@@ -50,7 +45,7 @@ const MYCELIUM = "mycelium";
 export function myceliumAt(
 	folders: readonly string[] = systemFolders(),
 ): string | undefined {
-	return systemProgram(MYCELIUM, folders);
+	return systemsMycelium(folders);
 }
 
 /**

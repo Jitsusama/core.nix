@@ -106,7 +106,7 @@ export function setCheckbox(
 }
 
 /** An item's text without the number it is listed by, as `7. `. */
-const ITEM_NUMBER = /^\d+[a-z]?[.)]\s+/;
+const ITEM_NUMBER = /^(\d+[a-z]?)[.)]\s+/;
 
 /**
  * Whether a document numbers its own items, as `7. Write the tests`.
@@ -228,6 +228,8 @@ export interface OutlineSection {
 	readonly heading: string;
 	/** Its size in bytes, heading included. */
 	readonly bytes: number;
+	/** The line its heading is on, counted from 1 in the text outlined. */
+	readonly line: number;
 }
 
 /** What a document holds, without its prose. */
@@ -245,6 +247,7 @@ export function outlineOf(body: string): Outline {
 		bytes: Buffer.byteLength(
 			lines.slice(h.index, headings[at + 1]?.index ?? lines.length).join("\n"),
 		),
+		line: h.index + 1,
 	}));
 	const located = checkboxLines(lines);
 	const positioned = !numbersItsItems(located);
@@ -274,6 +277,11 @@ export interface ReadFound {
 	found: string;
 	/** What sits under it. */
 	text: string;
+	/**
+	 * For an item, its own line and the last of its notes, counted from
+	 * 1 in the text read.
+	 */
+	lines?: { readonly first: number; readonly last: number };
 }
 
 /**
@@ -367,7 +375,12 @@ export function itemOf(body: string, item: string): ReadFound | EditRefused {
 		end++;
 	}
 	const notes = trimBlankEdges(lines.slice(at + 1, end));
-	return { ok: true, found: (lines[at] ?? "").trim(), text: notes.join("\n") };
+	return {
+		ok: true,
+		found: (lines[at] ?? "").trim(),
+		text: notes.join("\n"),
+		lines: { first: at + 1, last: end },
+	};
 }
 
 /** A line a search of a document found, with where it sits. */
@@ -376,6 +389,13 @@ export interface FoundLine {
 	readonly line: number;
 	/** The `##` section it sits under; none above the first. */
 	readonly section?: string;
+	/**
+	 * The checkbox item it is, or sits under as one of its notes, by what
+	 * a read of one item names it: its number as written, as `14a`, or
+	 * its place where the document numbers none. None for a line under
+	 * no item, or under one a numbered document gave no number.
+	 */
+	readonly item?: string;
 	readonly text: string;
 }
 
@@ -385,7 +405,9 @@ export interface FoundLine {
  * line. A session hunting where a code or a phrase appears can't name
  * an item or a section for it, so it searched the file from the shell:
  * of 135 such searches the guard refused in 96 hours to 2026-11-09, 50
- * were simply run again.
+ * were simply run again. Each says the item it sits under too, since
+ * a plan's rules are notes under its items and a line's number alone
+ * says nothing of which.
  */
 export function linesHolding(
 	body: string,
@@ -393,6 +415,7 @@ export function linesHolding(
 ): FoundLine[] {
 	const lines = body.split("\n");
 	const headings = secondLevelHeadings(lines);
+	const items = itemsAround(lines);
 	const found: FoundLine[] = [];
 	let under = -1;
 	lines.forEach((text, index) => {
@@ -401,9 +424,43 @@ export function linesHolding(
 		}
 		if (!holds(text)) return;
 		const section = headings[under]?.text;
-		found.push({ line: index + 1, ...(section ? { section } : {}), text });
+		const item = items[index];
+		found.push({
+			line: index + 1,
+			...(section ? { section } : {}),
+			...(item ? { item } : {}),
+			text,
+		});
 	});
 	return found;
+}
+
+/**
+ * What names the checkbox item each line is or sits under, line by
+ * line: an item holds the lines under it nested deeper, up to the next
+ * line at its depth or a heading, as `itemOf` reads them.
+ */
+function itemsAround(lines: readonly string[]): (string | undefined)[] {
+	const located = checkboxLines(lines);
+	const numbered = numbersItsItems(located);
+	const named = new Map(
+		located.map((one) => [
+			one.index,
+			numbered
+				? ITEM_NUMBER.exec(normalise(one.text))?.[1]
+				: String(one.position),
+		]),
+	);
+	const open: { depth: number; name: string | undefined }[] = [];
+	return lines.map((line, index) => {
+		if (/^#{1,6}\s/.test(line)) open.length = 0;
+		const depth = indentOf(line);
+		while (line.trim() !== "" && depth <= (open.at(-1)?.depth ?? -1)) {
+			open.pop();
+		}
+		if (named.has(index)) open.push({ depth, name: named.get(index) });
+		return open.at(-1)?.name;
+	});
 }
 
 function indentOf(line: string): number {

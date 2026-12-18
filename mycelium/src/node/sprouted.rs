@@ -25,6 +25,7 @@ use crate::wire::{Answer, By, Response, Sprout, Start};
 pub(in crate::node) mod extended;
 mod its_cell;
 mod off_home;
+mod stays;
 
 /// `start`, sprouted by `by`, declaring the fence it runs in where it
 /// goes: a worker machine takes a start relayed to it as an agent's,
@@ -323,7 +324,9 @@ impl<S: Store> Shared<S> {
     /// fed: its session is told the feeding first, not that the
     /// person sprouted it, and its start's line of the book keeps
     /// what was fed. One whose first words can't be told so is
-    /// refused, and starts nothing.
+    /// refused, and starts nothing, as is one that says why its
+    /// session stays whose start lands on no machine a person works
+    /// at ([`Self::start_refused`]).
     pub(in crate::node) async fn sprouted_fed(
         &self,
         mut asked: Sprout,
@@ -351,7 +354,7 @@ impl<S: Store> Shared<S> {
         // Its name is laid on the start it makes once that is judged,
         // and read as that start is counted, so an ask again is judged
         // as any sprout is before it is answered the first's start.
-        let once = asked.once.take();
+        let (once, to_stay) = (asked.once.take(), asked.stays.is_some());
         let among = self.asked_among();
         // What's declared is read, and its folders resolved, beside the
         // judging, off the node's serving thread, so a folder that hangs
@@ -401,7 +404,7 @@ impl<S: Store> Shared<S> {
                 return self.refused_said(Answer::Err(why));
             }
         };
-        if let Some(why) = DeskStart::untold(fed.as_ref(), &mut start.command, &self.machine) {
+        if let Some(why) = self.start_refused(fed.as_ref(), &mut start, to_stay, once.as_deref()) {
             return self.refused_said(Answer::Err(why));
         }
         // Its start's mark is laid before the start is asked, of the

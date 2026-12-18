@@ -28,6 +28,7 @@
 
 import { execFileSync } from "node:child_process";
 import { isRecord } from "../lib/internal/record.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 
 /**
  * Each name a node counts a refused run under
@@ -218,7 +219,7 @@ export function refusedThere(
 /** What this machine's node lists of its machines, or undefined where it lists none. */
 export function machinesListed(): string | undefined {
 	try {
-		return execFileSync("mycelium", ["machines", "-o", "json"], {
+		return execFileSync(nodesMycelium(), ["machines", "-o", "json"], {
 			encoding: "utf8",
 			maxBuffer: 64 * 1024 * 1024,
 			stdio: ["ignore", "pipe", "ignore"],

@@ -71,6 +71,12 @@ folder for each thing asked.
   that dialled hands the other end's ask to its own node, naming
   that end as the window's machine, for no worker and only by words
   shaped as a machine's name, a hold's id and a window's token.
+- `lay_ahead.rs`: a pass ahead asked laid over a link, both
+  halves. The frame, the asking of the machine a session will land
+  on with no bound on the wait, the handing of the other end's ask
+  to this machine's node only over a link something proved and of
+  names within their bounds, and what an asker is told of an end or
+  a link from before the ask.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked

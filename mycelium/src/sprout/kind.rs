@@ -6,7 +6,7 @@
 
 use super::quest::its_seed;
 use super::{SEED_VARIABLE, Sprouted};
-use crate::wire::{KindOfWork, Model};
+use crate::wire::{KindOfWork, Model, Sprout, WhyItStays};
 
 /// The kind of work a sprout says it hands over and the model it
 /// names for its session, each where it says one: what decides
@@ -26,15 +26,30 @@ const MODEL_STANDS: &str = "the kind of work it hands over is left out of its se
                             names the model its session runs on, and that model stands";
 
 impl Sprouted {
+    /// [`Self::seeded_too`] of what the sprout `asked` says of the
+    /// kind of work, of the model and of why its session stays.
+    pub(super) fn seeded_as(&mut self, under: Option<&str>, asked: &Sprout) {
+        let handed = (asked.kind.as_ref(), asked.model.as_ref());
+        self.seeded_too(under, handed, asked.stays.as_ref());
+    }
+
     /// Lays in its seed what its sprout says that a seed alone
     /// carries: the id its session's quest is made `under`
-    /// ([`Self::made_under`]) and the kind of work it hands over
-    /// ([`Self::hands_over`]), each where it says one.
-    pub(super) fn seeded_too(&mut self, under: Option<&str>, handed: Handed<'_>) {
+    /// ([`Self::made_under`]), the kind of work it hands over
+    /// ([`Self::hands_over`]) and why its session `stays` on the
+    /// machine it starts on ([`Self::stays_by`]), each where it
+    /// says one.
+    pub(super) fn seeded_too(
+        &mut self,
+        under: Option<&str>,
+        handed: Handed<'_>,
+        stays: Option<&WhyItStays>,
+    ) {
         if let Some(under) = under {
             self.made_under(under);
         }
         self.hands_over(handed);
+        self.stays_by(stays);
     }
 
     /// Says the kind of work its sprout hands over, where it says

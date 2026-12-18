@@ -6,7 +6,8 @@
 //! waited for as it takes that program's end, so the one count holds the
 //! hour's gits and journalctls with its own. What was read while each
 //! main was read (`mains.rs`) is said beside it, since those walks were
-//! the most of that hour.
+//! the most of that hour, and what was read while the session logs were,
+//! the most of what the program read itself.
 
 use std::fs;
 use std::sync::Mutex;
@@ -118,13 +119,42 @@ fn note(mains: &mut Vec<Main>, name: &str, read: &Read, from_disk: u64) {
     }
 }
 
+/// The other reads of this run the line names, each with what was read
+/// from disk while it ran, in the order first read.
+static OTHERS: Mutex<Vec<(String, u64)>> = Mutex::new(Vec::new());
+
+/// Notes that the read the line calls `name` has ended, the process
+/// having read `before` from disk as it began.
+pub fn of(name: &str, before: Option<u64>) {
+    let from_disk = from_disk()
+        .zip(before)
+        .map_or(0, |(after, before)| after.saturating_sub(before));
+    // A lock another thread broke still holds the reads noted so far.
+    let mut others = OTHERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    add(&mut others, name, from_disk);
+}
+
+/// Adds `from_disk` to what `others` holds for the read called `name`.
+fn add(others: &mut Vec<(String, u64)>, name: &str, from_disk: u64) {
+    if let Some((_, so_far)) = others.iter_mut().find(|(known, _)| known == name) {
+        *so_far += from_disk;
+    } else {
+        others.push((name.to_owned(), from_disk));
+    }
+}
+
 /// The hour's line of what it read, for its journal as it ends.
 #[must_use]
 pub fn said() -> String {
     let mains = MAINS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    line(counted(), &mains)
+    let others = OTHERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    line(counted(), &mains, &others)
 }
 
 /// `bytes` in MiB, to the tenth under it.
@@ -133,9 +163,9 @@ fn mib(bytes: u64) -> String {
     format!("{}.{}", tenths / 10, tenths % 10)
 }
 
-/// The line for `counts` and the `mains` read, opening with the words a
-/// reader of the journal finds it by.
-fn line(counts: Option<Counts>, mains: &[Main]) -> String {
+/// The line for `counts`, the `mains` read and the `others` it names,
+/// opening with the words a reader of the journal finds it by.
+fn line(counts: Option<Counts>, mains: &[Main], others: &[(String, u64)]) -> String {
     let mut line = match counts {
         Some(Counts { from_disk, asked }) => format!(
             "the hour read from disk {} MiB of the {} MiB it asked for (read_bytes {from_disk}, \
@@ -162,6 +192,14 @@ fn line(counts: Option<Counts>, mains: &[Main]) -> String {
         .collect();
     if !each.is_empty() {
         line.push_str("; while each main was read: ");
+        line.push_str(&each.join(", "));
+    }
+    let each: Vec<String> = others
+        .iter()
+        .map(|(name, from_disk)| format!("{name} {} MiB", mib(*from_disk)))
+        .collect();
+    if !each.is_empty() {
+        line.push_str("; while these were read: ");
         line.push_str(&each.join(", "));
     }
     line
@@ -207,17 +245,33 @@ mod tests {
             from_disk: 327_574_323,
             asked: 997_123_456,
         };
+        let mut others = Vec::new();
+        add(&mut others, "the writer's logs", 12 << 20);
+        add(&mut others, "the sessions' calls", 1 << 20);
+        add(&mut others, "the writer's logs", 1 << 19);
         assert_eq!(
-            line(Some(counts), &mains),
+            line(Some(counts), &mains, &others),
             "the hour read from disk 312.3 MiB of the 950.9 MiB it asked for (read_bytes \
              327574323, rchar 997123456), the programs it ran among them; while each main was \
              read: world 3.5 MiB (on by 213 commits of 3 reads), core 150.0 MiB (whole again), \
-             harness 0.0 MiB (on by 1 commit)"
+             harness 0.0 MiB (on by 1 commit); while these were read: the writer's logs 12.5 \
+             MiB, the sessions' calls 1.0 MiB"
         );
         assert_eq!(
-            line(None, &[]),
+            line(None, &[], &[]),
             "the hour read from disk an amount /proc/self/io didn't say",
             "an hour whose counts didn't read said a figure, or named a main it read none of"
+        );
+    }
+
+    #[test]
+    fn a_read_the_line_names_is_noted_as_it_ends() {
+        let before = from_disk().expect("Linux counts this process's reads");
+        of("a case's own read", Some(before));
+        let others = OTHERS.lock().expect("the reads noted");
+        assert!(
+            others.iter().any(|(name, _)| name == "a case's own read"),
+            "a read that ended wasn't noted for the hour's line: {others:?}"
         );
     }
 

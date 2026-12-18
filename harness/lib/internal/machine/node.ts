@@ -9,6 +9,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { nodesMycelium } from "../../mesh/nodes-program.ts";
 import { isRecord } from "../record.ts";
 import { isMachineName } from "./machine.ts";
 
@@ -35,7 +36,7 @@ export function mycelium(
 ): Promise<NodeRan> {
 	return new Promise((answer) => {
 		const child = execFile(
-			"mycelium",
+			nodesMycelium(),
 			[...words],
 			{
 				// From the root, as lib/mesh runs it, since a session's

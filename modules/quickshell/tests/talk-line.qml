@@ -275,6 +275,31 @@ QtObject {
             Expect.same("five answered lines he hasn't seen all show, newest first",
                 shown(Said.gathered([], lines, events, {})),
                 ["line 17:49", "line 17:48", "line 17:46", "line 17:45", "line 16:32"]);
+            // The void's file is told whole each time the void writes a line, and the
+            // lines were gathered asking every event of each line in turn: 50 ms of one turn
+            // over 565 events, a chord heard 51 ms late behind it (Joel's journal,
+            // 2026-12-18), and four times that over twice the events. Counted by how often
+            // an event's line is read, never by a clock.
+            {
+                let reads = 0;
+                const counted = event => new Proxy(event, { get: (written, field) => {
+                    reads += field === "line" ? 1 : 0;
+                    return written[field];
+                } });
+                const minutes = Array.from({ length: 40 }, (_, minute) => minute + 10);
+                const many = minutes.map(minute => Said.fromServed("VOID",
+                    served(15, minute, `line 15:${minute}`)));
+                const wrote = minutes.map(minute => routedAt(15, minute))
+                    .concat(minutes.map(minute => answer(15, minute))).map(counted);
+                const gathered = Said.gathered([], many, wrote, {});
+                const shows = gathered.map(one => Said.exchange(one, wrote, told).answers);
+                Expect.same("forty answered lines all show, each with its answer",
+                    [gathered.length, shows.every(answers => answers.join() === "Done.")],
+                    [40, true]);
+                Expect.expect("forty lines gathered and shown read each of the void's eighty "
+                    + "events a few times in all, not once a line", reads <= 4 * wrote.length,
+                    `${reads} reads of a line over ${wrote.length} events`);
+            }
             const seen = Said.seenAfter({}, lines, events, at(18, 0));
             Expect.same("once seen, the newest three show",
                 shown(Said.gathered([], lines, events, { seen })),

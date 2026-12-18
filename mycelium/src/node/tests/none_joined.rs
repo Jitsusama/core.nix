@@ -99,10 +99,8 @@ fn lives_in(
     };
     let record = serde_json::to_vec(&record).expect("a record");
     fs::write(skiff.held.join(format!("{hold}.json")), record).expect("the record is written");
-    let answers = std::os::unix::net::UnixListener::bind(skiff.held.join(format!("{hold}.sock")))
-        .expect("its socket answers");
     // It answers for as long as the test runs, as a live holder's does.
-    std::mem::forget(answers);
+    std::mem::forget(crate::stand_in::bound(&hold::socket(&skiff.held, hold)));
     seen_in(skiff, session, hold, (true, false));
 }
 

@@ -186,9 +186,15 @@ export function keptOn(from: string | undefined): string {
 	return `kept on ${from ?? "another machine"}`;
 }
 
-/** Where an outline says a document read this way is kept. */
-function keptElsewhere(from: string | undefined): string {
-	return `${keptOn(from)} and read through this ${placeSaid()}'s node`;
+/**
+ * Where an outline says a document read this way is kept, or whose
+ * copy it was read from where the machine asked first gave no answer:
+ * a copy is as old as its keeping, so it is never said as the hypha.
+ */
+function keptElsewhere({ from, asked, asOf }: Read): string {
+	return from !== undefined && asked !== undefined
+		? `read from ${from}'s copy of it (newest change there: ${asOf ?? "unknown"}), since ${asked} gave no answer`
+		: `${keptOn(from)} and read through this ${placeSaid()}'s node`;
 }
 
 function seen(state: QuestState): Map<string, Named> {
@@ -309,7 +315,7 @@ function failed(id: string, heard: Hypha): QuestResult | undefined {
 	return undefined;
 }
 
-function recordLines(record: HyphaRecord, from: string | undefined): string[] {
+function recordLines(record: HyphaRecord, heard: Read): string[] {
 	const standing = [
 		record.status ? `status ${record.status}` : undefined,
 		record.priority ? `priority ${record.priority}` : undefined,
@@ -320,7 +326,7 @@ function recordLines(record: HyphaRecord, from: string | undefined): string[] {
 		record.documents.length - listed.length + Math.max(0, record.more);
 	return [
 		`${record.id}: ${record.title ?? "(untitled)"}`,
-		`  ${[...standing, keptElsewhere(from)].join(", ")}. It is read here, never written or loaded.`,
+		`  ${[...standing, keptElsewhere(heard)].join(", ")}. It is read here, never written or loaded.`,
 		"",
 		`${count(record.documents.length + Math.max(0, record.more), "document")}, with their sizes in bytes:`,
 		...listed.map((one) => {
@@ -469,9 +475,9 @@ async function attached(far: Far, below: string): Promise<QuestResult> {
 	}
 	const heard = await ask(id, name, signal);
 	if (!("record" in heard)) return failed(`${id}/${name}`, heard) ?? here;
-	const { record, document, from } = heard;
+	const { record, document } = heard;
 	remember(state, record);
-	const kept = keptElsewhere(from);
+	const kept = keptElsewhere(heard);
 	if (document === undefined || "kept" in document) {
 		return refuse(
 			document
@@ -587,7 +593,7 @@ async function shown(far: Far, id: string, named: Named): Promise<QuestResult> {
 					(file) => ask(named.quest, file, signal),
 					record,
 					holding(sought),
-					{ kept: keptElsewhere(from), place: placeSaid() },
+					{ kept: keptElsewhere(heard), place: placeSaid() },
 				);
 	const text =
 		said === undefined
@@ -595,7 +601,7 @@ async function shown(far: Far, id: string, named: Named): Promise<QuestResult> {
 			: readText(
 					{
 						name: id,
-						where: keptElsewhere(from),
+						where: keptElsewhere(heard),
 						text: said,
 						readOnly: true,
 						...(journey ? { journey } : {}),
@@ -615,7 +621,7 @@ async function shown(far: Far, id: string, named: Named): Promise<QuestResult> {
 				: `This ${placeSaid()}'s node answered for ${named.quest} with no text of ${named.name}.`,
 		);
 	}
-	const lines = recordLines(record, from);
+	const lines = recordLines(record, heard);
 	if (text?.ok) lines.push("", "Its README:", "", text.message);
 	else if (document && "kept" in document) {
 		lines.push(

@@ -15,6 +15,8 @@
 use super::stands::stands_asked_of_skiff as settling_asked_of_skiff;
 use super::*;
 
+mod lay_ahead;
+
 /// The line that asks, as the ask numbered `ask`, that the trees a
 /// carry left of `session` be let go, or the one `tree` alone.
 fn asks_of(ask: u64, session: &str, tree: Option<&str>) -> String {
