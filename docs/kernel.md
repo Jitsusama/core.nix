@@ -202,9 +202,13 @@ copy-on-write file written through a mapping still pays for its large
 folios, 234 KiB a store against 10 on 6.12, wherever something has read it
 in order first. 7.3.6 doesn't change it. What the journal's mapped writes
 cost on any filesystem, large folios aside, is systemd's
-[issue 40262][5]. The journal's files are capped beside it
-(`modules/journald/nixos.nix`), which halves what it writes on a kernel
-without the patch.
+[issue 40262][5]. Capping the journal's files at 8 MiB
+(`SystemMaxFileSize`) took a third more off, 4.6 GiB a day to 3.2, and was
+left out for what it costs a reader: `journalctl` pays for each line it
+prints once for every journal file, so a program's last 20 lines took 90 ms
+over 47 files and 602 over the 512 the cap makes, and its last 3000 lines
+3.7 seconds and 35. A cap also needs `SystemMaxFiles` raised with it, or
+journald keeps 100 files and the journal holds days fewer.
 
 7.3.2 to 7.3.3 gave a false W^X warning at boot, with a stack trace, on a
 processor that needs the mitigation for Indirect Target Selection, while the
