@@ -12,11 +12,15 @@
 let
   command = pkgs.callPackage ./package.nix { };
   # What each file of cases is handed: the program, in the folder the
-  # command keeps it in with its parts, the stand-in mycelium and the kit.
+  # command keeps it in with its parts, the stand-in mycelium, the kit
+  # and the node's source that says the refusal of one hypha more than a
+  # machine takes on one machine's word, which one file reads its words
+  # from.
   held = builtins.concatStringsSep " " [
     "${command.kept}/a-machine.sh"
     "${../tests/a-node-an-emptying-asks.sh}"
     "${../tests/empties-a-machine-kit.sh}"
+    "${../../../mycelium/src/node/weighed.rs}"
   ];
 in
 onLinux {
@@ -39,7 +43,8 @@ onLinux {
   # it has out at once), ../tests/empties-a-machine-together.sh (how it
   # moves the sessions of one quest together),
   # ../tests/empties-a-machine-refused.sh (what it says of a carry
-  # that failed at a step), ../tests/empties-a-machine-laid-late.sh
+  # that failed at a step, and keeps of a session the landing machine
+  # took no more of), ../tests/empties-a-machine-laid-late.sh
   # (what it makes of a scratch laid late),
   # ../tests/empties-a-machine-cordons.sh (how it cordons the machine
   # left, under the lock it takes with flock),
