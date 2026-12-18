@@ -33,5 +33,11 @@ writeShellApplication {
   # An act hands its command no environment, so nothing is inherited to
   # add to.
   inheritPath = false;
-  text = builtins.readFile ./copy-text.sh;
+  # No clipboard tool is named, so the program asks niri whatever the
+  # environment of whoever starts it says. A Mac's build of it is
+  # copy-text-mac.nix.
+  text = ''
+    clipboard=
+  ''
+  + builtins.readFile ./copy-text.sh;
 }

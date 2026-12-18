@@ -61,9 +61,12 @@ onLinux {
   # half hour unless the machine says other seconds, behind no fence,
   # which would hide the session's niri, run by this folder's program
   # with the machine's own niri, said to the node with both, and refused
-  # by none of the acts' own rules. A desktop with no node takes what
-  # is named and declares nothing.
-  a-desktop-declares-the-acts-it-names-pages-for =
+  # by none of the acts' own rules. It declares copy-text the same way
+  # once it names the most bytes of text its clipboard may be handed,
+  # fed its asker's input to that count, and neither act for what the
+  # other names. A desktop with no node takes what is named and
+  # declares nothing.
+  a-desktop-declares-the-acts-it-sets-limits-for =
     let
       hosts = [ "pages.example" ];
       shapes = [
@@ -75,6 +78,7 @@ onLinux {
           https = hosts;
           paths = shapes;
         };
+        copy-text.bytes = 65536;
       };
       desk =
         limits:
@@ -89,6 +93,7 @@ onLinux {
       naming = desk every;
       inherit (naming.jitsusama.mycelium) acts actsDeclared;
       declared = limits: (desk limits).jitsusama.mycelium.acts;
+      pages = declared { open-page.https = hosts; };
       own = naming.programs.niri.package;
       runs = file: [ (lib.getExe (pkgs.callPackage file { niri = own; })) ];
       unfenced =
@@ -97,11 +102,13 @@ onLinux {
         && act.typedWithin == 1800
         && !act.reads
         && act.reaches == [ ]
-        && act.sees == [ ];
+        && act.sees == [ ]
+        && act.writes == [ ]
+        && act.told == { };
       alone = graphical.extendModules { modules = [ { jitsusama.desktop-acts = every; } ]; };
     in
-    holds "a-desktop-declares-the-acts-it-names-pages-for"
-      "A desktop naming hosts and paths didn't declare open-page as its account's act on them alone."
+    holds "a-desktop-declares-the-acts-it-sets-limits-for"
+      "A desktop naming hosts, paths and bytes didn't declare open-page as its account's act on those pages alone and copy-text as one fed that many bytes, or declared one for what the other names."
       (
         unfenced acts.open-page
         && acts.open-page.takes.https == hosts
@@ -113,7 +120,13 @@ onLinux {
             "--path"
             "/(pull|issues)/[^/]+"
           ]
-        && (declared { open-page.https = hosts; }).open-page.command == runs ./open-page.nix
+        && pages.open-page.command == runs ./open-page.nix
+        && !(pages ? copy-text)
+        && unfenced acts.copy-text
+        && acts.copy-text.command == runs ./copy-text.nix
+        && acts.copy-text.takes.input == 65536
+        && actsDeclared.copy-text.takes == { input = 65536; }
+        && actsDeclared.copy-text.typed_within_s == 1800
         # What the node is told holds the word's hosts and the line's
         # seconds together, the two keys it judges an ask by.
         && actsDeclared.open-page.takes == { https = hosts; }
@@ -123,6 +136,7 @@ onLinux {
         ) naming.assertions
         && (declared (every // { typedWithin = 600; })).open-page.typedWithin == 600
         && !(declared { } ? open-page)
+        && !(declared { } ? copy-text)
         && !(alone.options.jitsusama ? mycelium)
         && alone.config.jitsusama.desktop-acts.open-page.https == hosts
       );
@@ -132,9 +146,10 @@ onLinux {
   # asked for: its account's own act, on those hosts and in the shapes
   # of path it names, for a session the person wrote to within the half
   # hour, said to the node with both, and refused by none of the acts'
-  # own rules. What differs is the program, the Mac's build, which asks
-  # no niri.
-  a-mac-declares-the-act-it-names-pages-for =
+  # own rules, and copy-text once it names the most bytes of text its
+  # clipboard may be handed. What differs is each program, the Mac's
+  # build, which asks no niri.
+  a-mac-declares-the-acts-it-sets-limits-for =
     let
       hosts = [ "pages.example" ];
       mac = bareDarwin [
@@ -142,16 +157,19 @@ onLinux {
         self.darwinModules.graphical
         {
           jitsusama.mycelium.account = "someone";
-          jitsusama.desktop-acts.open-page = {
-            https = hosts;
-            paths = [ "/notes/[0-9]+" ];
+          jitsusama.desktop-acts = {
+            open-page = {
+              https = hosts;
+              paths = [ "/notes/[0-9]+" ];
+            };
+            copy-text.bytes = 65536;
           };
         }
       ];
       inherit (mac.config.jitsusama.mycelium) acts actsDeclared;
     in
-    holds "a-mac-declares-the-act-it-names-pages-for"
-      "A Mac naming hosts and paths didn't declare open-page as its account's act on them alone, run by its own build of the program."
+    holds "a-mac-declares-the-acts-it-sets-limits-for"
+      "A Mac naming hosts, paths and bytes didn't declare open-page as its account's act on those pages alone and copy-text as one fed that many bytes, each run by its own build of the program."
       (
         acts.open-page.as == "account"
         && acts.open-page.typedWithin == 1800
@@ -164,6 +182,10 @@ onLinux {
           ]
         && actsDeclared.open-page.takes == { https = hosts; }
         && actsDeclared.open-page.typed_within_s == 1800
+        && acts.copy-text.as == "account"
+        && acts.copy-text.command == [ (lib.getExe (mac.pkgs.callPackage ./copy-text-mac.nix { })) ]
+        && actsDeclared.copy-text.takes == { input = 65536; }
+        && actsDeclared.copy-text.typed_within_s == 1800
         && lib.all (
           refusal: refusal.assertion || !lib.hasInfix "jitsusama.mycelium.acts" refusal.message
         ) mac.config.assertions
@@ -182,6 +204,29 @@ onLinux {
     onNiri "an-act-copies-text-to-the-desktop" [
       pkgs.wl-clipboard
     ] "${./tests/copies-text-on-niri.sh} ${lib.getExe copy}";
+
+  # A Mac's build of copy-text feeds the clipboard tool it names the text
+  # on its standard input byte for byte, as UTF-8, with no niri to find
+  # and no environment, keeping it in no file; it refuses a word, no
+  # text and text holding a NUL byte before the tool starts; and it says
+  # so where the tool fails (tests/copies-text-on-a-mac.sh). The tool is
+  # a stand-in, since only a Mac has macOS' own, so the build checked is
+  # this machine's, of the same text.
+  an-act-copies-text-on-a-mac =
+    let
+      clipboard = lib.getExe (
+        pkgs.writeShellApplication {
+          name = "pbcopy";
+          runtimeInputs = [ pkgs.coreutils ];
+          text = builtins.readFile ./tests/held.sh;
+        }
+      );
+      copy = pkgs.callPackage ./copy-text-mac.nix { inherit clipboard; };
+    in
+    pkgs.runCommandLocal "an-act-copies-text-on-a-mac" { } ''
+      ${lib.getExe pkgs.bash} ${./tests/copies-text-on-a-mac.sh} ${lib.getExe copy} "$PWD/held"
+      touch $out
+    '';
 
   # open-file has niri start a kitty window holding Neovim on the file its
   # one path leads to, only where that is a file under a folder its act

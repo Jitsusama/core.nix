@@ -17,6 +17,7 @@ itself.
 | `copy-text.sh`        | puts the text it is fed on the session's clipboard  |
 | `copy-held.sh`        | what niri starts to hold that text, from its file   |
 | `copy-text.nix`       | those two programs, with the niri they ask          |
+| `copy-text-mac.nix`   | copy-text for a Mac, with macOS' clipboard tool     |
 | `raise-window.sh`     | brings a session's own window to the front          |
 | `raise-window.nix`    | that program, with the niri and mycelium it asks    |
 | `open-file.sh`        | opens one file of this machine, to be read          |
@@ -45,7 +46,12 @@ or names beside them the shapes of path that only show
 (`jitsusama.desktop-acts.open-page.paths`). The program then opens only
 an address whose whole path is of one, with no query, no escape and no
 part that is dots, each of which a browser or the host would make
-another page of.
+another page of. `copy-text` takes the most bytes of text the clipboard
+may be handed (`jitsusama.desktop-acts.copy-text.bytes`), and is fed the
+asking session's input to that count: the next paste is then text that
+session chose, and a paste into a terminal runs as whoever pastes, so a
+machine names a count only where its node holds each ask to a session
+its person is at.
 No machine declares the other programs yet.
 
 A NixOS desktop and a Mac declare from the one file, so each names the
@@ -54,7 +60,11 @@ none asked: its node is its account's own agent, started in the account's
 desktop session, so what the node starts is of that session already.
 There `open-page` is the same text built to start macOS' own `open` on
 the address, as a click on a link does, after holding it to the same
-shapes. The other programs ask niri, so a Mac declares none of them.
+shapes, and `copy-text` the same text built to feed macOS' own `pbcopy`,
+told the letters are UTF-8 since an act has no locale. A Mac's text
+waits in the program's memory and in no file, so text holding a NUL
+byte, which no variable holds, is refused there. The other programs ask
+niri, so a Mac declares none of them.
 
 An act's command is handed no environment, no folder and nothing to read,
 so a program here takes nothing of whoever asked but the one word its act

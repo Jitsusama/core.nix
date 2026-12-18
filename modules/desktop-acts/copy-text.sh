@@ -7,6 +7,10 @@
 # clipboard then has the session's environment and a scope of its own, and
 # outlives the act. It is held as plain text whatever its bytes look like,
 # so nothing pasted is a picture or a list of files of the asker's making.
+# A Mac has no niri, and its node is its account's own agent in the account's
+# desktop session: its build names macOS' clipboard tool (`clipboard`, set
+# ahead of this text by copy-text-mac.nix and left empty by copy-text.nix),
+# which is fed the text from this program's memory, so no file holds it.
 # Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
 
@@ -17,16 +21,19 @@ copy-text  put text on the clipboard of the desktop here
 
   What a node's act runs: the session's niri starts
   what holds the text on its standard input as the
-  clipboard's, as plain text. It says the desktop was
-  asked, not that the clipboard holds it.
+  clipboard's, as plain text, and a Mac feeds it to
+  its own pbcopy. It says the desktop was asked, not
+  that the clipboard holds it.
 
 EXAMPLES
   copy-text < notes.txt
 
 EXIT
   0   the desktop was asked to hold it
-  64  a word was given, or no text
-  69  no one is signed in at this machine's desktop
+  64  a word was given, or no text, or on a Mac text
+      that holds a NUL byte
+  69  no one is signed in at this machine's desktop,
+      or the desktop didn't answer
 EOF
   exit 0
   ;;
@@ -41,6 +48,28 @@ wrong() {
 }
 
 [ "$#" -eq 0 ] || wrong
+
+if [ -n "${clipboard:-}" ]; then
+  # read ends at a NUL byte and says so by succeeding: a variable holds
+  # none, and no text does, so text with one is refused whole rather
+  # than copied in part.
+  if IFS= read -r -d '' text; then
+    printf '%s\n' "copy-text on a Mac takes text with no NUL byte, so nothing was copied" \
+      "  try  copy-text --help" >&2
+    exit 64
+  fi
+  [ -n "$text" ] || wrong
+  # The tool reads its input as the locale's letters, and an act has no
+  # locale: told this one, it keeps every letter as it came.
+  if ! said=$(printf '%s' "$text" | LC_CTYPE=UTF-8 "$clipboard" 2>&1); then
+    printf '%s\n' "this machine's desktop didn't answer, so nothing was copied" "  $said" >&2
+    exit 69
+  fi
+  bytes=$(printf '%s' "$text" | wc -c)
+  printf 'asked the desktop here to hold %s bytes of text on its clipboard\n' "$bytes"
+  exit 0
+fi
+
 if ! socket=$(desktop-session 2> /dev/null); then
   echo "no one is signed in at this machine's desktop, so nothing was copied" >&2
   exit 69
