@@ -85,6 +85,19 @@ reached are a place's, told in its machines' config.
   that a pass cut short; the folder kept aside where any part can't
   be kept; and the files outside any repository that go unkept,
   counted.
+- **`lane-aside-keep-goes.ts`**: such a keep taken once it is past
+  the thirty days nothing takes it for: counted from the day its
+  folder went, from the day it was kept where the folder was given
+  back, and never before the freshest keep beside it could go; none
+  while a folder of its name lies aside; named in the pass's line,
+  its hypha's Journey and by a mark in the keep, and taken only by
+  a pass a day or more after, which says its path, its bytes and
+  its repositories' heads; a keep whose note doesn't read stays,
+  and nothing is removed but a keep's own folder.
+- **`lane-asked-back.ts`**: the file of who asked for which folder
+  back: read, a row added for a session that asks, and a row
+  dropped once its folder lies neither in the trees nor where a
+  pass moves one.
 - **`lane-aside.ts`**: an ended session's folder that holds more
   than a capture keeps, set aside whole on its own disk with a note
   of where it stood and whose it was: its git work kept at the first
@@ -102,6 +115,7 @@ reached are a place's, told in its machines' config.
   lane's folder under a room's trees: the list, the take of an ended
   session's that nobody stands in, the folders set aside, the keep
   of their git work and the take of those whose quiet days have
-  passed, the one line to a
+  passed, the keeps past their days and the rows of who asked a
+  folder back, the one line to a
   living session of its own, and the settling of what a pass cut
   short left.

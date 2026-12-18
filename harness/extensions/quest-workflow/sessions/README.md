@@ -43,10 +43,16 @@ of every session is here.
   living session
   gets it back, under the same lock, by the sweeper's
   `--session-folders-back=NAME`, and is read from then on as a
-  session of that folder. `scripts/pi-sweep.ts` runs it. Known
-  wrong: the file of who asked for which folder back keeps a row
-  for a folder that has since gone, and no pass drops one, so it
-  only grows, by a line a folder asked back.
+  session of that folder. `scripts/pi-sweep.ts` runs it.
+- `lanes-kept-go.ts`: what outlasts such a folder, at the same
+  pass and under its lock: a keep of git work past its thirty days
+  is named in the pass's line and its hypha's Journey, and taken
+  by a pass a day or more later, never while a folder of its name
+  lies aside (`lib/internal/room/lane-aside-keep-goes.ts`); and a
+  row of who asked a folder back is dropped once that folder lies
+  nowhere (`lib/internal/room/lane-asked-back.ts`). A keep whose
+  notes name no hypha is said in the Journey of the one its folder
+  was named for. Neither by a pass that only lists or stands down.
 - `lanes-node.ts`: how the nodes are asked for that sweep, and the
   bar their word is held to before it lets a folder go: the system's
   own reader, sockets the tree sweep's check passes, and an end
