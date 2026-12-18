@@ -16,7 +16,7 @@ import {
 import { standsAhead } from "../../../../lib/internal/carry/trees-ahead-mark.ts";
 import { cutAheadRead } from "../../../../lib/internal/carry/trees-ahead-record.ts";
 import { QUEST, SESSION } from "./support/arriving.ts";
-import { namedAhead } from "./support/cut-ahead.ts";
+import { namedAhead, roomy } from "./support/cut-ahead.ts";
 import { bareOrigin, exec, folder, removeAll } from "./support/machines.ts";
 import { TREES } from "./support/room.ts";
 import { worktreesCarried } from "./support/worktrees-carried.ts";
@@ -40,6 +40,7 @@ async function askedOf(count: number) {
 		records: folder(made, "state"),
 		machine: "osprey",
 		now: Date.now(),
+		disk: roomy,
 	};
 	const file = join(from, `${SESSION}.ahead.json`);
 	/** Writes the session's ahead file, naming `trees` under its `trees` key. */
