@@ -5,7 +5,7 @@ What a session must hold to is in `AGENTS.md`, beside this.
 
 «How It Decides» is one long list of points, each opening with its name in
 bold and found by searching for it, in this order: Bands, Order, Spacing,
-Sizing, A tree's stamp is its subvolume's, Dating quests' scratch, Windows,
+Sizing, A tree's stamp is its subvolume's, Dating hyphae's scratch, Windows,
 Use, Measuring, Pacing, Length, Stopping, Removal, Replaced builds, Freezing,
 Nix, Footprint, Account, The page, The count, What keeps the store, Swap's
 most, Status, A measure sizes only what changed, A place costly to walk
@@ -55,7 +55,7 @@ name.
   before the next band arrives. Btrfs pools are one filesystem however many
   subvolumes they hold. A writable subvolume reached through the same mount, as
   the work broker clones each tree, is walked into and reclaimed from as any
-  folder is, and one that is what goes or lies in it, as each quest's
+  folder is, and one that is what goes or lies in it, as each hypha's
   scratch is made and as a work snapshot moved into one does, goes whole;
   a mount and a read-only snapshot aren't, and a removal that meets one
   ends there, saying "another filesystem" or "a read-only snapshot". A
@@ -108,7 +108,7 @@ name.
   before it's nearly full. Nearly full, it can't wait for room. It comes
   at once, too, on a new boot, a guard with new rules or a path a
   producer watches saying something new since it last ran. A tree newly
-  spent, its last holder or quest ended, is noted in memory instead, and
+  spent, its last holder or hypha ended, is noted in memory instead, and
   at the next spare moment, which a battery over half is to this pass
   alone, a pass surveys only the sources that reach
   into it, walking each root only there, so what an owner leaves never
@@ -240,7 +240,7 @@ name.
   within a day and ten hours, and a size within six. The first walk
   after a guard with this starts goes into every tree once, since a
   stamp kept from a listing is no record's.
-- **Dating quests' scratch.** An entry of a working quest's scratch is
+- **Dating hyphae's scratch.** An entry of a working hypha's scratch is
   dated by its newest write four levels down, and a survey that finds it
   too young to offer keeps that date, in `sizes.json` too: only a write
   moves it, and only later, so the entry is read again only once its
@@ -256,10 +256,10 @@ name.
   still count it. On 9 December, its disk filling, a laptop's guard
   read 1.7 to 3.6 GB a survey dating 60,496 entries between six hours
   and a week unwritten, none of which its pass could take. One so
-  offered is read whole again before it goes, as a live quest's is.
-  What a quest no live session works on left beside its `tmp/` is
+  offered is read whole again before it goes, as a live hypha's is.
+  What a hypha no live session works on left beside its `tmp/` is
   offered the same way: that day a survey dated 4,723 such folders
-  four levels down, most of the 2.3 GB it read of quests' scratch, and
+  four levels down, most of the 2.3 GB it read of hyphae's scratch, and
   such a disk takes none under a week. A
   link is dated by itself, so a build's root still goes at a day. A
   worse band, a forecast of one, or a clear asked for dates all again
@@ -272,8 +272,8 @@ name.
   development shell's link there, waits a day unused on a filling
   disk and a nearly full one (`session_keeps` on the workspaces
   source), where a tree nobody works in keeps one six hours and two:
-  the tree is one a quest still going lists while a session lives on
-  it, as a session lives for a quest's scratch, or one a broker's
+  the tree is one a hypha still going lists while a session lives on
+  it, as a session lives for a hypha's scratch, or one a broker's
   record names a running holder or a parked session of. A session's
   process lives by its start ticks or, where its record keeps none,
   by the second it noted, as a Mac's does. By the table alone a disk
@@ -289,12 +289,12 @@ name.
   incremental directory, as it does in a tree someone sits in, where
   a session that iterates on a crate dates the directory by writing
   it. A tree must lie in a folder walked for builds or
-  searched for links, as one a README spends must, whether a quest
-  lists it or a broker's record names it. A quest whose README won't
+  searched for links, as one a README spends must, whether a hypha
+  lists it or a broker's record names it. A hypha whose README won't
   read lists what nobody can say, so its trees keep the shorter
   clocks; sessions' records that won't list, or hold one a fault of
-  the moment keeps from being read, rule no quest out, so
-  every quest going keeps its trees so, and the log says why they
+  the moment keeps from being read, rule no hypha out, so
+  every hypha going keeps its trees so, and the log says why they
   won't read, asking for a hand, until they do (`survey_says::Unlisted`).
   A pass over a whole survey that ran out short of its room says in
   the log how many builds, with their bytes, and how many links it
@@ -308,19 +308,19 @@ name.
   builds left only for sessions from one line to the next, with the
   band as full, want it shorter, towards six hours. What belongs to
   something that has ended goes once it
-  rests: a concluded or retired quest's scratch ten minutes after its last
+  rests: a concluded or retired hypha's scratch ten minutes after its last
   write, and the builds in every tree its README lists, at once, whatever
   the band. So do the builds in a tree the tree broker's records say no
   running process holds and no session a pi host's roster holds, or a
   marker says is parked, was cut
   for (a restarted host resumes its sessions under a new process, while
-  the record goes on naming the old one), unless a quest at work lists
-  it (a quest parked on the bench or for someday isn't: its builds are a
-  cache). A quest's README is read whole, between its two fences, or
+  the record goes on naming the old one), unless a hypha at work lists
+  it (a hypha parked on the bench or for someday isn't: its builds are a
+  cache). A hypha's README is read whole, between its two fences, or
   not at all, and one that won't read may be going and may list any
-  tree: while one in any source's folder of quests won't read, or a
+  tree: while one in any source's folder of hyphae won't read, or a
   folder won't list, no tree's builds are cleared as nobody's or as
-  an idle quest's, and the daemon's log says which won't, once, in a
+  an idle hypha's, and the daemon's log says which won't, once, in a
   line that wants a hand, and again once all read, at the look each
   minute that finds it and after the surveys of a step that passes;
   a plan's guard says nothing of it. The look dates each in the
@@ -328,15 +328,15 @@ name.
   later than the look, so the account can say how long, and it keeps
   the trees found spent before as found, so only a tree that ended
   meanwhile is walked once all read, and a tree held again since, or
-  one a live session came to work in, isn't. A finished quest's tree
+  one a live session came to work in, isn't. A finished hypha's tree
   is spent whoever is unread, so its own pass doesn't wait on them,
-  unless a session lives on a quest that says nothing: that session
+  unless a session lives on a hypha that says nothing: that session
   works in trees nobody can name, so no tree is spent until its
-  quest reads. A
+  hypha reads. A
   tree a README lists is cleared by only where it leads strictly
   inside a folder walked for builds and holds none of them: an entry
   left empty, the root, a home folder or a link to one would make
-  every build beneath it its quest's, for a finished quest and an
+  every build beneath it its hypha's, for a finished hypha and an
   idle one alike. It is judged by where it leads, and handed on so,
   since a build's checkout is named as it resolves: a home reached
   through a link has READMEs that spell the link. The disk is asked
@@ -347,12 +347,12 @@ name.
   left of its way does. An entry that names
   no such tree is said in the daemon's log once in its life, in a
   line that names the first three and counts the rest and wants no
-  hand, since a quest may list a folder it never built in, or a tree
+  hand, since a hypha may list a folder it never built in, or a tree
   of another machine. A README can name any one folder inside
   a walked folder,
   a git top or not, and a build is spent by the nearest listed tree
   that holds its checkout: one a live session works in, as near or
-  nearer, keeps it from a finished quest that lists the same tree or
+  nearer, keeps it from a finished hypha that lists the same tree or
   a folder above it, and such a tree isn't counted spent until that
   session ends, which is then its end, with a pass of its own. A
   tree a session works in is held to the same folders, and one that
@@ -421,33 +421,33 @@ name.
   is the point of them, and the budget takes them once it moves on. A temp entry
   nothing has changed since the last boot goes whatever the band and
   whatever its name, since whatever made it ended with that boot. A browser profile in the `tmp/`
-  of a quest still at work goes once nothing has changed in it for an
+  of a hypha still at work goes once nothing has changed in it for an
   hour: a browser run for one job makes a fresh one and leaves it, and a
   browser still running it keeps it in use. Anything else in that `tmp/`
   goes once nothing in it has been written for a week, a day once the disk
   is nearly full and six hours once it's critically full, unless a process
-  works in it: a quest at work may come back for what it left, but on one
+  works in it: a hypha at work may come back for what it left, but on one
   laptop those folders held 124 GiB, a quarter of it a week unwritten.
   The week is its source's `temp_keeps`: a machine held to more free room
   says a shorter term, and no band but the last then waits longer than
   it says. Neither it nor `live_temp_keeps` may be under the six hours a
-  critically full disk waits. An entry of a quest no live session works
+  critically full disk waits. An entry of a hypha no live session works
   on is dated where it is surveyed alone: one written between its survey
   and the pass that reaches it, hours on, still goes.
-  What such a quest keeps beside its `tmp/`, its labs, clones and runs,
+  What such a hypha keeps beside its `tmp/`, its labs, clones and runs,
   dated by the later of its writes and what was last heard opened in it,
   goes the same way after a week, two days once the disk is nearly full
   and twelve hours once it's critically full, but for its handover and a
   folder of GC roots, whose links keep what running programs read. A
-  folder mycelium's ledger says the quest shares between machines stays
-  too, and so does a whole workspace sharing any once its quest is over:
-  a quest at work on one machine is idle on the others, and on 6 December
+  folder mycelium's ledger says the hypha shares between machines stays
+  too, and so does a whole workspace sharing any once its hypha is over:
+  a hypha at work on one machine is idle on the others, and on 6 December
   a laptop's guard took three shared folders 12 hours unwritten, which
   the share then took from the machine at work on them. The share takes
-  them away itself once the quest has ended everywhere. Each realm's node
+  them away itself once the hypha has ended everywhere. Each realm's node
   keeps its own ledgers, so the guard reads every realm's the machine
   joins, and asks them again just before a pass takes what they spared,
-  since a quest can start sharing hours after the survey. A ledger there
+  since a hypha can start sharing hours after the survey. A ledger there
   but unreadable, not an object, without mycelium's `files`, or naming a
   folder other than by its bare name keeps every folder. The guard's log
   (the system journal, or a Mac's log file, not `disk-guard journal`)
@@ -467,13 +467,13 @@ name.
   cargo source also takes a build folder of another name, by its
   `.rustc_info.json` or cargo's `CACHEDIR.TAG`, which a shared folder
   could hold, and that is left so, since the next build makes again what
-  it takes. A quest a live session works on keeps all it left beside
+  it takes. A hypha a live session works on keeps all it left beside
   `tmp/`, and in
   `tmp/` what it wrote within two days awake, or its source's
   `live_temp_keeps` where that says another term: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote
   that evening among them. Past two days with nothing changed anywhere in
-  it, however deep, a live quest's `tmp/` entry goes by the same windows,
+  it, however deep, a live hypha's `tmp/` entry goes by the same windows,
   unless a process works in it or it is or holds a `handover`, a
   repository (git, bare or not, jj, Mercurial, Sapling, Pijul, Subversion
   or Fossil), a link into the store, a folder or entry that can't be read
@@ -482,20 +482,20 @@ name.
   later of its modification and change times, as an archive unpacked or
   a tree copied keeping its times carries old modification times but new
   inodes. One past 100,000 entries is kept, as it can't be read whole, and
-  a survey reads a million entries of all live quests at most, keeping
+  a survey reads a million entries of all live hyphae at most, keeping
   the rest for a later one. Each is read whole again just before it goes,
   as a pass can reach it hours after its survey. Two days unchanged isn't
   two days unread: the disk keeps no access times, so a lab only read is
   dated by its last change. When the sessions folder can't be read, every
-  quest is held to this rule. On 18 November
-  quests' `tmp/` entries two days unwritten held 38 GB on one laptop, kept
+  hypha is held to this rule. On 18 November
+  hyphae's `tmp/` entries two days unwritten held 38 GB on one laptop, kept
   while their sessions lived. Its browser profiles at rest
-  go as any quest's do. A session lives while its process runs as the
+  go as any hypha's do. A session lives while its process runs as the
   one that started then, told by its start ticks on Linux and by the
   second it noted on a Mac, or while a pi host's roster holds it, or
   while it is parked: an idle session ends its process, leaving a
-  marker named for it that names its quest, until a message or a key
-  wakes it. On 10 December a guard took 2,511 entries a quest
+  marker named for it that names its hypha, until a message or a key
+  wakes it. On 10 December a guard took 2,511 entries a hypha
   had left beside its `tmp/` while its session was parked and no roster
   held it. A marker holds from the boot it was made in, as the
   harness reads one, since what would wake its session goes with the
@@ -505,7 +505,7 @@ name.
   since the boot began. The boot's time is the wall clock less the
   time since boot, so a clock stepped forward by more than a park's
   age dates the boot after the marker, and a guard that judged every
-  marker by its time then read as nobody's the quest of a session the
+  marker by its time then read as nobody's the hypha of a session the
   harness still held parked. While this boot's token can't be read, a
   marker that names one holds, and is counted among those that told
   less. One written since this boot that names another boot is let go
@@ -521,7 +521,7 @@ name.
   the guard out of open files say, says nothing of itself: it holds
   whatever its time, until its week, and is counted with those that
   told less, as the harness's reading of a marker's boot leaves one
-  untold. It holds the trees cut for its session; its quest is held
+  untold. It holds the trees cut for its session; its hypha is held
   only where the session's own record reads. That record, kept from
   being read by the same fault, says nothing either, as an entry
   the folder won't list says nothing: no hypha is ruled out by the
@@ -604,7 +604,7 @@ name.
   among the sessions' and the brokers' records, which are read
   by every name; a folder left there holds nothing, as before. What
   a marker holds
-  is its quest's scratch, the trees its quest
+  is its hypha's scratch, the trees its hypha
   lists and the trees cut for its session, and it stays held five
   minutes past the first reading that finds the marker gone or its
   week ended, however long after the last that held it, since a survey
@@ -616,40 +616,40 @@ name.
   the processes, so the scratch and the trees are judged by one
   reading. A marker that can't be read as a JSON object or is past the
   64 KiB that are read, the folder of them where that can't be, one
-  naming a quest by no id or one there's no README of and one dated
+  naming a hypha by no id or one there's no README of and one dated
   over an hour ahead keep no less than a guard that read none kept,
   nor does one listed that can't be looked at, or a listing that fails
   part way:
-  each still holds the session it is named for, and with it the quest
+  each still holds the session it is named for, and with it the hypha
   that session's record names, the record being the one named for the
-  session or saying it, and a quest named by an id is held with a
+  session or saying it, and a hypha named by an id is held with a
   README or not, since one may be there by the time its scratch is
   walked; a survey's line in the journal counts such markers and names
   the first three. `src/parks.rs`
   holds the reading. Known and left: a session
-  ended outright leaves no marker, so its quest's scratch goes by the
-  windows of a quest nobody works on, whichever machine's sessions
-  might yet take the quest up; `disk-guard keeps` spares a folder
+  ended outright leaves no marker, so its hypha's scratch goes by the
+  windows of a hypha nobody works on, whichever machine's sessions
+  might yet take the hypha up; `disk-guard keeps` spares a folder
   until then.
-  A quest a carry took a session of to another machine keeps all it
+  A hypha a carry took a session of to another machine keeps all it
   left beside `tmp/`, for as long as a mark of the carry stands in
   its scratch: a file whose name ends .going or .done.json, after
-  the session's name or the quest's, in this machine's folder of
+  the session's name or the hypha's, in this machine's folder of
   its `handover/`. The handover is shared between the machines
-  holding a quest, so a carry's marks stand on each, and only the
-  machine a carry left has its quest worked elsewhere: the folder
+  holding a hypha, so a carry's marks stand on each, and only the
+  machine a carry left has its hypha worked elsewhere: the folder
   read is the one named for this machine, by the name its mycelium
   node recorded, as a session names it, or by its hostname, as the
   node does, each by its first label in either case. The source's
   `machine` names that record; with none named, one that can't be
   read as a small file or names no machine, or a hostname that
   names none, a mark in any machine's folder holds, which keeps
-  more and never less. Its `tmp/` goes as a quest's nobody works on does:
-  held as a live quest's, the build roots in it would never go and
+  more and never less. Its `tmp/` goes as a hypha's nobody works on does:
+  held as a live hypha's, the build roots in it would never go and
   each survey would read its old entries whole, for as long as a
   mark stands. A carried session writes its mark before it ends,
   and a survey reads the marks after the sessions, never before,
-  so no survey finds a quest between the two with neither; a pass
+  so no survey finds a hypha between the two with neither; a pass
   asks the marks again of what a survey offered beside `tmp/`,
   just before it goes, by the names its survey read and by those
   the machine goes by then, since a node records a name at each
@@ -673,11 +673,11 @@ name.
   the old may stand, which the check allows.
   Known and left: nothing takes a mark away when its session comes
   home or ends elsewhere,
-  so a quest once carried is held until its mark goes, and one is
+  so a hypha once carried is held until its mark goes, and one is
   never removed by hand, since the share carries a removal to the
   machine that may yet read it. What the marks hold is counted, so
-  scratch held for quests worked elsewhere is a class read from rows:
-  a whole survey journals a `carried` line with how many quests the
+  scratch held for hyphae worked elsewhere is a class read from rows:
+  a whole survey journals a `carried` line with how many hyphae the
   marks hold (`quests`), what those hold beside their `tmp/`
   (`bytes`), how many entries there no survey has sized as they
   stand (`unsized`, left out at none), how long before the survey
@@ -688,13 +688,13 @@ name.
   the guard last said, and once more,
   saying none, when the marks are gone: a mark stands for weeks and
   a survey comes many times a day. An entry is sized by when it
-  itself last changed, which one look at it reads, so a held quest
+  itself last changed, which one look at it reads, so a held hypha
   costs a survey a listing of its workspace and a look at each entry
   beside `tmp/`; one of no known size is walked only by a whole
   survey for a disk no pass presses, since any other has a pass or
   a clear waiting on it, and is else counted as unsized; a write
   deeper than the entry shows once its size is walked again for its
-  age. What an offer shares with a held quest is sized as it was,
+  age. What an offer shares with a held hypha is sized as it was,
   the held being counted apart. A mark over fourteen days old is one
   nobody took away or one forgotten: the survey's own line counts
   them (`carried_old`) and names the first three by their paths
@@ -705,17 +705,17 @@ name.
   line, and `disk-guard journal --json` shows the paths. A mark's
   age is its file's, as whoever wrote or copied it left it: one
   dated ahead is never old. The guard removes none and tells nobody
-  beyond its journal. A quest
+  beyond its journal. A hypha
   that is over gives up
   its whole workspace, marks and all, unless its ledgers share it;
   a machine given a new name reads the marks of its earlier carries
   as another machine's once its node has started under it, so what
-  those quests left goes by age, and a survey that couldn't tell the
+  those hyphae left goes by age, and a survey that couldn't tell the
   machine's name says it read every folder as its own only where a
   mark then held; what a
   carry lays on the machine it arrives at is held by nothing until
   its session lives there;
-  and the trees of a carried quest are held by nothing.
+  and the trees of a carried hypha are held by nothing.
   A `store-roots` source names links a tool keeps to hold its builds from
   collection, as a development shell keeps its environment: those under
   its roots that Nix's indirect roots list and its pattern matches go once
@@ -997,11 +997,11 @@ name.
   home bound into a root that a command run as root left in scratch would
   have been. A trash holding what the account may not remove, root's
   files in a folder of root's, as such a command leaves in a build or a
-  quest's scratch, is handed to the system daemon, which empties as root
+  hypha's scratch, is handed to the system daemon, which empties as root
   every trash left in a folder its asker owns, reached by a path with no
   link on it, one folder at a time: what lies in a folder is its owner's
   to move or rename already, so root removes nothing its asker couldn't
-  have put out of reach. On 9 December two finished quests' scratch had
+  have put out of reach. On 9 December two finished hyphae's scratch had
   been kept so for 304 passes. It hears a hand-over only from a process
   in the account's guard's own unit, by the control group /proc gives
   for the peer the kernel named (`guards` in `src/serve.rs`): the socket
@@ -1061,7 +1061,7 @@ name.
   The sizes and the marks' targets leave such a path out, which
   costs a walk. Serde refuses such a
   path: the journal's line panicked on it, stopping the guard at
-  every pass that came to it, and one holder, one entry of a quest's
+  every pass that came to it, and one holder, one entry of a hypha's
   `tmp/` or one checkout so named refused its whole file at every
   save, so a status stood unwritten while its disk filled and a
   guard started again forgot the opens heard since the last file
@@ -1180,7 +1180,7 @@ name.
   (`walked`), how many
   folders under them it spared (`spared`), what those walks read
   (`walk_read`) and what each source read beside them, by name
-  (`reads`), a source that read nothing left out, and how many quests
+  (`reads`), a source that read nothing left out, and how many hyphae
   the markers of parked sessions held as worked on (`parked`) and how
   many markers told less than one should (`parked_untold`), with the
   first three of them (`parked_untold_first`), each left out at none.
@@ -1357,8 +1357,8 @@ name.
   whole until it can, and that it could again is said once. Both are
   said in one guard's life: one started while it can't be begun says
   so again, and one started after says nothing of it. It marks each
-  quest's `tmp/` and the
-  folders right in it too, then each quest's own folder and the folders
+  hypha's `tmp/` and the
+  folders right in it too, then each hypha's own folder and the folders
   right in it, filing what opens there under the entry a survey offers, so
   a script a timer runs, or a lab's run from a session elsewhere, is dated
   by its runs, not only its writes. An open deeper than those folders came
@@ -1366,7 +1366,7 @@ name.
   Btrfs subvolume is needed, up to half of what the account may hold (the
   machine module raises that to 2,048), and
   scratch claims groups only within half of the watch's, so builds keep the
-  rest. Quests claim them newest first across every workspaces root, each
+  rest. Hyphae claim them newest first across every workspaces root, each
   dated by the newest entry right in its `tmp/`, since the folder's own
   time moves when the guard removes an idle entry there; a folder left
   unmarked is dated by its writes. A replaced build is an older build
@@ -1468,7 +1468,7 @@ name.
   disk, one no pass reaches past filling for, a folder whose stamp
   moved waits until its walk is six hours old, for a survey and for
   the marks alike: a folder at work moves at every look, and on 9
-  December the scratch of 40 quests at work, two checkouts and a work
+  December the scratch of 40 hyphae at work, two checkouts and a work
   tree were walked whole by every survey and every hour's marks, 1 to
   1.7 GB a walk. Six hours is the soonest a band up to filling takes
   what a walk finds that isn't spent, a build nobody uses; what is
@@ -1766,7 +1766,37 @@ name.
   times as long as the last Nix run took, refused or timed out included,
   so deleting takes at most a fifth of the store's time, a rest a
   restart forgets at the cost of one delete; a batch temporary roots
-  hold whole runs no Nix and earns none. Nor does a delete begin short
+  hold whole runs no Nix and earns none. A healthy store gathers
+  besides: once a pass on its disk has had Nix delete something, which
+  is when Nix reads its links folder, and has left nothing it was
+  offered, what the routine is offered waits an hour from the pass's end
+  and goes in one delete, kept meanwhile as for the rest and journalled
+  in the rest's words, since a healthy disk wants no room and the rest
+  alone let a delete of seconds bring the next within the minute, five
+  such passes in one hour on 18 December, each reading the links
+  folder. A pass whose deletes took nothing begins no such hour, most
+  being a delete Nix refused, which read no links; nor does a pass that
+  left some it was offered, a batch kept for the rest or for a writer
+  of Nix's database, what it gave way with unjudged, or what it never
+  came to as its length cut it, and such a pass that deleted ends an
+  hour under way, as an ask's within one may, so garbage of more than
+  a batch, 8 GiB, goes a batch a rest as it did, an hour between them
+  saving no read and keeping the disk fuller. A pass that reached its
+  target was offered no more than it took, and begins the hour. Of the
+  passes offered Nix's garbage,
+  upkeep and the garbage's own are the routine; a reach and an
+  account's ask wait on the rest alone. Only a store's disk healthy now
+  gathers: measured in any other band it ends the gathering at once,
+  between passes too, and a restart forgets it. Nor does a store
+  within 10 GiB of Nix's own `min-free` gather, healthy or not, since
+  under that floor Nix collects by itself and every build waits behind
+  it. Known and left: the
+  hour and the rest are both kept by the wall clock, so a clock set
+  back holds Nix's deletes short of nearly full as far as it moved, or
+  until a restart; and the journal gives a batch the hour keeps the
+  rest's reason, so it says neither which of the two held it nor when
+  the hour ends. Nor
+  does a delete begin short
   of nearly full while another process holds Nix's database for
   writing, as the kernel answers for a write lock on byte 120 of
   `db/db.sqlite-shm` beside the temp roots, since that writer, a build
@@ -2168,11 +2198,11 @@ name.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
   counts every folder straight in a root apart, as a work tree or a
-  quest's scratch, and the account lists the largest five of each. The
+  hypha's scratch, and the account lists the largest five of each. The
   module declares the store, the logs, the machine's containers and the
   rest of the system and of the homes, and in each ordinary account's
   home what an account working with agents fills it with: its work
-  trees, its quests' scratch and its checkouts, each where the account's
+  trees, its hyphae's scratch and its checkouts, each where the account's
   guard reclaims, its caches by program, the agents' packages by the
   host each was fetched from and the stores beside them, pi's
   session logs whole, the package stores of go, npm and pnpm, its
@@ -2193,7 +2223,7 @@ name.
   A root that comes to be after a count, as a folder a program first
   makes, has the next count read its subvolume whole, once. Every class counted
   `each` is so only on a machine of one ordinary account, so
-  the names of its checkouts, trees, quests and caches are its own to
+  the names of its checkouts, trees, hyphae and caches are its own to
   read; with more accounts each class is whole, over every home. The
   account's guard empties pi's compiled code as the first of its
   caches, once the disk is nearly full, at a slower start for each pi
@@ -2830,46 +2860,46 @@ name.
   forty of those that keep most alone said by their own links in a
   table of their own, each with what no other root at all keeps; roots
   of one path are walked once. Those roots are said by their owners
-  too, every one, each told by its link's path alone: the quest whose
-  id the path names, said by the end of its id so a quest is one owner
+  too, every one, each told by its link's path alone: the hypha whose
+  id the path names, said by the end of its id so a hypha is one owner
   however a path spells it (the end of an id alone counts straight
   under a `quest-workspace` folder), else the tree it lies under, a folder
   straight under one named `trees`, else the link's own folder, at five
   parts of its path at the most. An owner's roots are one holder, so
   links that share their paths among themselves are said by what they
   keep together: alone is what no kind and no other owner keeps. The
-  account says whether each has ended as its own guard's quests say,
-  the machine's guard knowing none: a quest once concluded or retired,
-  a tree once every quest listing it is and `no` while one still going
-  lists it, and `not said` of any other, of a quest whose README won't
+  account says whether each has ended as its own guard's hyphae say,
+  the machine's guard knowing none: a hypha once concluded or retired,
+  a tree once every hypha listing it is and `no` while one still going
+  lists it, and `not said` of any other, of a hypha whose README won't
   read and of a tree while one won't. A README reads only whole,
   between its two fences, so one cut short as it was written is
   unread, as is one whose frontmatter holds no line or isn't text,
   for the guard and the account alike; its body is read as the
-  bytes it is, and says nothing of its quest. Only a folder, or a
-  link to one, is a quest,
+  bytes it is, and says nothing of its hypha. Only a folder, or a
+  link to one, is a hypha,
   asked of the
   entry itself: one whose folder or README won't read is unread,
-  whatever reading it said. A folder of quests that is there and won't
-  list, a link to one that is gone among them, leaves every quest and
+  whatever reading it said. A folder of hyphae that is there and won't
+  list, a link to one that is gone among them, leaves every hypha and
   tree short of `yes`; one that isn't there holds none, unless a
-  quest was made in it: its guard noted having listed a quest in it
+  hypha was made in it: its guard noted having listed a hypha in it
   (`quests_listed` in its memory), or a session's record or a host's
-  roster, of any source that names the folder, names a quest. That
+  roster, of any source that names the folder, names a hypha. That
   is a folder lost and not one never made, said with what to do:
   mount what holds it, or make it again, empty. An account that
-  never had a quest has no such folder, and waits on no hand. What
+  never had a hypha has no such folder, and waits on no hand. What
   went
   unread is said under the owners, a sentence each, each with the path
   that wouldn't read and why: the account's config, each folder once
-  however many sources name it, and the quests by their count with
+  however many sources name it, and the hyphae by their count with
   the README of the least of their ids. Those sentences are a list as
   `store.quests_unread` in the JSON, null where nothing went unread
   and where the account has no config; `budgets_unread` beside it
-  is one sentence, left out where the budgets were read. The quests
+  is one sentence, left out where the budgets were read. The hyphae
   are read whoever owns the store's roots, since the guard clears by
-  the same READMEs. A quest unread for more than a day, and a folder
-  of quests that hasn't listed for as long, is said above the owners
+  the same READMEs. A hypha unread for more than a day, and a folder
+  of hyphae that hasn't listed for as long, is said above the owners
   in a line of its own that wears a failure's mark, alone where
   nothing of the store was kept: since when, that no tree's builds
   are cleared as nobody's or as idle until it reads, and its path
@@ -2880,8 +2910,8 @@ name.
   as `quests_unread_long` at the answer's top, null where there are
   none; under a day a README may be one a session is part way through
   mending, and stays the sentence under the owners.
-  A tree someone holds reads `no` whatever its quests say, since a
-  session goes on in the tree of a quest it concluded: one the
+  A tree someone holds reads `no` whatever its hyphae say, since a
+  session goes on in the tree of a hypha it concluded: one the
   broker's records name a holder of, as the guard reads them before
   it clears a tree's builds (a process that still runs as it started,
   or a session a host's roster holds or a marker parks), and one that
@@ -2903,7 +2933,7 @@ name.
   than 4 MiB, so a pipe or a link left there is said unread and holds
   no account. What a marker held until a moment ago isn't
   held, as the guard holds it five minutes more, since an account
-  remembers no reading before. Of a quest, `ended` says the quests are
+  remembers no reading before. Of a hypha, `ended` says the hyphae are
   over, not that nobody works there. An owner is told
   by a path any account may write, so `ended` is
   a word to read and never leave to clear. Nix's own links to links
@@ -3468,7 +3498,7 @@ name.
   is weighed as last measured), `holders` says what holds the
   space: the ten biggest folders the sources name, each straight under a
   root or a cache whole, and each folder in the config's `holders.roots`,
-  with whose it is (a quest, a worktree, a cache, containers or other),
+  with whose it is (a hypha, a worktree, a cache, containers or other),
   whether the guard may clear any of it and, when not, why. Sizing them
   reads millions of entries, so a thread at idle priority does it, and
   by night: once within `holders.hours` (01:37 to 07:00 unless the
@@ -3846,11 +3876,11 @@ name.
   is said in its sentence from a gibibyte, and one that grew
   5 GiB or more is listed beside the ten biggest, so a leak shows by name
   before it's big. A folder that measurement didn't size isn't said to
-  grow. `src/ledger.rs` holds it. A quest's scratch holding more than
+  grow. `src/ledger.rs` holds it. A hypha's scratch holding more than
   5 GiB is listed beside them too, says in its sentence that it's past
-  what a quest's scratch is meant to stay under, and carries that budget
-  as `over`, for whoever judges the quest to read; nothing is taken for
-  it, since a budget says and never acts. On 9 December five quests'
+  what a hypha's scratch is meant to stay under, and carries that budget
+  as `over`, for whoever judges the hypha to read; nothing is taken for
+  it, since a budget says and never acts. On 9 December five hyphae's
   scratch on one laptop held 10 to 19 GB each and read as any holder did.
 - **Keeps.** `disk-guard keeps FOLDER add REASON...` tells the account's
   guard never to clear anything in a folder, or holding one, for Joel's

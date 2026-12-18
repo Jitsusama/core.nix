@@ -100,7 +100,7 @@ function mesh(state: "OPEN" | "MERGED") {
 		peer,
 		transport: { send: () => undefined },
 		seen: new Set<string>(),
-		presences: { listed: () => [] },
+		presences: { listed: () => [], all: () => [] },
 	} as unknown as MeshState;
 	return { m, asked };
 }
@@ -193,6 +193,7 @@ describe("a change of a quest no session is left on, found merged", () => {
 		keepProposed(ownChangesBeside(looks), left, [theirs]);
 		const { m } = mesh("MERGED");
 		const heard = {
+			all: () => [],
 			listed: async () => [
 				{ session: "two", quest: QUEST, addresses: ["TWO222"] },
 			],

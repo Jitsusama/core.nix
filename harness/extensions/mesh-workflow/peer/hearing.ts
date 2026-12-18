@@ -1120,7 +1120,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		await m.steering?.look().catch(takenAtNextLook);
 		// A parked peer told to close or carry is started again to do it.
 		if (m.paths.steer !== undefined) {
-			await wakeSteered(everyone, m.paths.steer, isParked, askWake);
+			await wakeSteered(everyone, m.paths.steer, isParked, askWake, m.inboxes);
 		}
 	};
 

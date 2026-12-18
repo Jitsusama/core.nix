@@ -420,11 +420,14 @@ fn now() -> Instant {
     Instant::now()
 }
 
-/// Now, as far ahead as a test has its thread read the clock
-/// ([`later`]).
+/// Now, in the crate's own tests: one instant, read once, and as
+/// far past it as a test has its thread read the clock ([`later`]).
+/// No time that passes on the machine ages a reading there, so a
+/// busy one says what a quiet one does.
 #[cfg(test)]
 fn now() -> Instant {
-    Instant::now() + AHEAD.get()
+    static FIRST: LazyLock<Instant> = LazyLock::new(Instant::now);
+    *FIRST + AHEAD.get()
 }
 
 #[cfg(test)]
@@ -457,8 +460,8 @@ impl Drop for Looking {
     }
 }
 
-/// Has this thread read the clock `by` further ahead from now on,
-/// so a test ages a reading without waiting.
+/// Has this thread read the clock `by` further ahead from now on:
+/// the only way a reading ages in the crate's own tests ([`now`]).
 #[cfg(test)]
 pub(crate) fn later(by: Duration) {
     AHEAD.set(AHEAD.get() + by);

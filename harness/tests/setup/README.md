@@ -1,7 +1,7 @@
 # Test Setup
 
 What vitest runs around every unit test, named in `vitest.config.ts`: every
-XDG directory pointed at a throwaway tree, none of the developer's
+XDG directory and the home folder pointed at a throwaway tree, none of the developer's
 session left in its environment (its sandbox, desktop and `MYCELIUM_`
 variables), one temp root per run with a
 short folder for sockets in /tmp (`PI_TEST_SOCKET_ROOT`), the hypha
@@ -11,6 +11,12 @@ to share the machine's own pid namespace (`pid-namespace.ts`), so a run
 on a room or in a fence signs and knows its mesh messages as one on a
 desktop does, and a note of which
 pi install the suite runs under. `xdg-sandbox.test.ts` proves the sandbox holds.
+The home folder is there for what follows no XDG variable: the fence
+reads the repository homes the person's settings name, and pi's record
+of each, from the home folder alone, so a test that named no home of
+its own read the account's and could write its record. A case that
+means the account's own home asks the system for it, as
+`tests/lib/internal/carry/listed-here.test.ts` does.
 `held-session.ts` picks which `MYCELIUM_` names go: all but those a caller
 chose for the run, such as `MYCELIUM_BIN`, which `held-session.test.ts`
 proves on an environment it plants.

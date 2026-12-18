@@ -7,6 +7,7 @@ use super::*;
 
 mod names;
 mod ranged;
+mod sentences;
 mod stays;
 
 /// A source of threads kept in channels, as a table might say one.

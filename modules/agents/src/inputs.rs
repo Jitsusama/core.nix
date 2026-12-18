@@ -1230,12 +1230,19 @@ impl Inputs {
         before.is_none_or(|before| self.folds(ms).iter().any(|fold| !before.contains(fold)))
     }
 
+    /// Whether what `one` asks waits on Joel no longer at `now_ms`: he
+    /// put it off, or he answered it and his answer is kept until its
+    /// session takes it (`wants/kept/answer_held.rs`): it stands alike.
+    fn off(&self, one: Session, now_ms: u128) -> bool {
+        self.put_off.holds_for(one, now_ms) || self.kept_wants.holds_answer_for(one)
+    }
+
     /// Hands `read` what the tree is laid by at `now_ms` (row.rs's
     /// `laid`), with no row made.
     fn laying<R>(&self, now_ms: u128, read: impl FnOnce(&Laying) -> R) -> R {
         let joel_can = self.joel_can(now_ms);
         let jobs: Vec<Value> = self.jobs.records().map(|(_, job)| job.clone()).collect();
-        let put_off = |one: Session| self.put_off.holds_for(one, now_ms);
+        let put_off = |one: Session| self.off(one, now_ms);
         let listed = |address: &str| self.listed(address).is_some();
         read(&Laying {
             joel_can: &joel_can,
@@ -1315,7 +1322,7 @@ impl Inputs {
         let wants = wants::records(&asking, joel_can, (&self.put_off, now_ms));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
-            .with_wants(self.kept_wants.served(wants))
+            .with_wants(self.kept_wants.served_with_held(wants))
             .with_starts(self.starts.records())
     }
 
@@ -1372,7 +1379,7 @@ impl Inputs {
         let to_dos = |quest: &str| self.needs(quest).len();
         let by_lead = shape::by_lead(self.teams.records().map(|(_, team)| team));
         let shaped = |id: &str| by_lead.get(id).copied();
-        let put_off = |one: Session| self.put_off.holds_for(one, now_ms);
+        let put_off = |one: Session| self.off(one, now_ms);
         let known = Known {
             joel_can: &joel_can,
             jobs: &jobs,

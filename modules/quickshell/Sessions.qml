@@ -176,11 +176,63 @@ Singleton {
     // tray and the margin's pi read this list, and the bell (`stopped`)
     // asks the same. One whose machine's link is being made again keeps
     // its place here for a minute (notReached), though it rings nothing.
+    // One whose ask he answered waits on him no more from his answer, though
+    // its presence asks until its session reads that (answerHeld).
     readonly property var wanting: Hearing.reader("sessions' wanting after",
         () => running.concat(parked)
             .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
-                && !putOff[String(session.address).toUpperCase()])
+                && !putOff[String(session.address).toUpperCase()] && !answerHeld(session))
             .sort(Waiting.askedBefore))
+    // The asks he answered whole that the agents daemon keeps his answer to, owed their
+    // session or taken for it (modules/agents's wants/kept/answer_held.rs): each ask's
+    // start by its session's address in capitals, as the daemon says them under a kind
+    // of their own, `answer-held`. It serves no want of such an ask, so nothing draws or rings
+    // for one; a presence says its ask on all the same until its session reads the
+    // answer, seconds for most and minutes for one compacting.
+    readonly property var answersHeld: {
+        void heldWatch.revision;
+        const by = {};
+        for (const one of Object.values(heldWatch.held)) {
+            if (one.kind !== "answer-held")
+                continue;
+            const address = String(one.address).toUpperCase();
+            by[address] = (by[address] ?? []).concat([String(one.since ?? "")]);
+        }
+        return by;
+    }
+    // Whether a session's ask is one of those: the daemon names its address and the very
+    // start its presence asks by. Such a session is left out of those wanting him, so of
+    // every count, row and mark made of them, from his answer until its session takes
+    // it: read from its presence alone, one he answered while its machine was out of
+    // reach stood among them again for 4.4 s as its node came back (his laptop,
+    // 2026-12-18). Held to the daemon's word and the start, it is never left out for
+    // good: an ask raised since shows at once, as does one whose answer the daemon let
+    // go, and one the daemon never kept an answer to is never left out.
+    function answerHeld(session) {
+        const since = session?.presence?.wants?.since;
+        return typeof since === "string" && since !== ""
+            && (answersHeld[String(session.address ?? "").toUpperCase()] ?? []).includes(since);
+    }
+    // Read by its case, which tells an ask held as the daemon does.
+    readonly property alias heldKind: heldWatch
+    // Watched alone: a daemon refuses whole a watch naming a kind it doesn't know, so
+    // named among the wants' kinds this one would take the bell and what is to reopen
+    // with it before a daemon from before the record, as after a revert of the
+    // daemon's half. Apart, such a daemon refuses this watch and nothing else, no ask
+    // is left out, and the journal says so once a watch.
+    Daemon {
+        id: heldWatch
+
+        socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+        kind: ["answer-held"]
+        watching: ({ place: "agents" })
+        answersWhole: true
+        onTold: answer => {
+            const line = WantTurns.answersHeldUnwatched(answer, root.wordsShown);
+            if (line !== "")
+                console.info(line);
+        }
+    }
     // For how many seconds, in tens, the want of a session that asks him has kept its place
     // with its machine out of reach (Rides.js's ridesOut says from when), or 0: a redial marks
     // every session on its machine out of reach for some seconds, in which TCX6YP's row left
@@ -276,10 +328,11 @@ Singleton {
     // five minutes, and both his looks to read left For You and came back
     // with them (WCJQSG [76aa7c05], 2026-12-09). Nothing else reads these:
     // they wait on nobody, ring nothing and mark no window.
+    // One he has seen, the daemon keeping that for its session, is listed no more.
     readonly property var shownBeyondReach: running.concat(parked)
         .filter(session => session.reachable === false && asks(session)
             && Shows.only(session.presence?.wants)
-            && !putOff[String(session.address).toUpperCase()])
+            && !putOff[String(session.address).toUpperCase()] && !answerHeld(session))
     // The windows of those that need Joel, as one string, so a session's
     // other changes (working or not, its step) leave it the same and don't
     // remake the windows that read it.

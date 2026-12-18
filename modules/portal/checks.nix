@@ -71,6 +71,39 @@ onLinux {
         && lib.hasPrefix "${builtins.storeDir}/" runs
         && lib.hasSuffix "/bin/portal --hold --wait" runs
       );
+  # The machine's node takes the portal's word that Joel's keys went to a
+  # cell by the link only root writes to the portal among the account's
+  # packages (home.nix), which leads to the portal only where those
+  # packages hold it. A home that no system holds knows no such link and
+  # names none. What a machine then declares of it is mycelium's to prove
+  # (mycelium-declares-what-says-where-keys-go).
+  portal-is-named-as-saying-where-his-keys-go =
+    let
+      working = modules: account (bareNixos ([ self.nixosModules.workstation ] ++ modules));
+      told = working [ ];
+      named = told.jitsusama.mycelium.provesKeys;
+      held = lib.any (one: (one.meta.mainProgram or null) == "portal") told.home.packages;
+      # An account told nothing of how its system links packages.
+      untold = working [
+        (
+          { config, ... }:
+          {
+            home-manager.extraSpecialArgs.osConfig = removeAttrs config [ "home-manager" ];
+          }
+        )
+      ];
+    in
+    holds "portal-is-named-as-saying-where-his-keys-go"
+      (
+        "A workstation's account should name the portal to mycelium as the program that says "
+        + "where his keys go, by the per-user profile's link, hold the portal among its "
+        + "packages, and name none where no system holds the home."
+      )
+      (
+        named.program or null == "/etc/profiles/per-user/someone/bin/portal"
+        && held
+        && untold.jitsusama.mycelium.provesKeys == null
+      );
   # The completion an account installs for the portal is the terminal
   # kit's script under the portal's name, and the portal built beside it
   # answers it: asked as the script asks, it offers its own options

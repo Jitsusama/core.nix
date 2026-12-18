@@ -16613,7 +16613,7 @@ mod tests {
         // the catch-up its Have asks. Half an hour old, it is from before
         // how far the next link reaches back by a stamp, so only what
         // the last link kept brings it.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -16693,7 +16693,7 @@ mod tests {
         // Proves a message held back for good, its peer living on another
         // machine, doesn't pull the link's mark back to when it was sent,
         // so the link never reads as down since then.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -16719,7 +16719,7 @@ mod tests {
         // go as the link keeps what it holds, so a worker's link, which
         // holds back nearly every message, keeps an hour's, not a week's,
         // while one held within the hour stays kept for the next link.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let old = recent(2 * 3_600_000, "16V6F4", 0);
         said(&skiff, &old, "@20KSI7");
         let held = recent(1_800_000, "16V6F4", 1);
@@ -16793,7 +16793,7 @@ mod tests {
     #[tokio::test]
     async fn what_a_keep_sets_aside_past_the_hour_is_said() {
         let before = crate::lines::said().len();
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let older = recent(3 * 3_600_000, "16V6F4", 0);
         said(&skiff, &older, "@20KSI7");
         let old = recent(2 * 3_600_000, "16V6F4", 1);
@@ -17349,7 +17349,7 @@ mod tests {
         // its peer's machine has been out of reach ten minutes it goes
         // where it may be carried on, though nothing of kestrel's moved.
         // Half an hour old, it is from before the reach.
-        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let (skiff, skiff_end, far_writing, mut lines) = makers::skiff_caught_up().await;
         let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -17384,8 +17384,7 @@ mod tests {
         // the link that sent it dropped and the far end's Have doesn't list it, even beside a
         // later hold the record keeps, and though it was sent over an hour ago; and that a
         // Have listing it takes it off what is kept. It is said once a first line is heard.
-        let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
-        makers::first_line_heard(&skiff, &mut lines).await;
+        let (skiff, skiff_end, mut far_writing, mut lines) = makers::skiff_caught_up().await;
         skiff
             .put_presence(
                 "tern-1",

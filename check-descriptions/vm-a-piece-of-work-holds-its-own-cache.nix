@@ -1,10 +1,10 @@
 ''
   on nixpkgs's kernel of the series modules/kernel builds, with the machines' memory
   settings and swap, on a machine that allows each piece of agents' work 64 MiB of page
-  cache and ranks its work into a tier, jobs-sorter gives a memory ceiling to a quest's
-  slice, to a scope of work for no quest and to a service a session started straight in
+  cache and ranks its work into a tier, jobs-sorter gives a memory ceiling to a hypha's
+  slice, to a scope of work for no hypha and to a service a session started straight in
   jobs-work.slice, each that cache over what its programs hold themselves, and to none of
-  the slices over them nor the scope inside the quest's, and each stands again once the
+  the slices over them nor the scope inside the hypha's, and each stands again once the
   account's manager has reloaded; a piece that reads a file four
   times its cache keeps no more than that cache, reads it all, and is said in the journal
   once as having met its ceiling; a piece whose shell takes three times its cache of its

@@ -27,6 +27,12 @@
  * can't be told count for nothing, as a record nothing can probe
  * does: none of them locks a hypha. Sessions already sharing a tip
  * are left as they are: nothing here moves, ends or renames one.
+ *
+ * A session that retracts holds the tip no longer (at-the-tip.ts says
+ * how), so a handover is a retract and then the start. A cell on
+ * another machine is read by the presence last brought from there,
+ * which may be behind its retract or its end: the refusal then names
+ * that machine and says to ask again, since nothing here can tell.
  */
 
 import { hostname } from "node:os";
@@ -39,7 +45,7 @@ import {
 	deriveLiveness,
 	type SessionView,
 } from "../../../lib/internal/quest/sessions/session-liveness.ts";
-import { startFromARoom } from "../../../lib/mesh/rooms-road.ts";
+import { MACHINE, startFromARoom } from "../../../lib/mesh/rooms-road.ts";
 import { buildSessionSnapshot } from "../liveness.ts";
 import { getQuestEntry } from "../lookup.ts";
 import { isThisTab } from "../peers.ts";
@@ -57,11 +63,11 @@ import { liveAtTip, type PresentCell, presentCells } from "./at-the-tip.ts";
 /** What each verb did not do, and how its ramus is then taken up. */
 const VERBS = {
 	extend: {
-		held: "this session was not put there too, and it is extended only once that one has ended",
+		held: "this session was not put there too, and it is extended only once that one has ended or retracted from it",
 		next: "and extend that",
 	},
 	inoculate: {
-		held: "no session was started on it",
+		held: "no session was started on it, and one is started only once that one has ended or retracted from it",
 		next: "and inoculate that",
 	},
 } as const;
@@ -89,8 +95,10 @@ export interface TipRead {
  * where there is one, since a ramus can't be inoculated from a room,
  * and otherwise on the ramus to germinate. Who is live is
  * at-the-tip.ts's to say (liveAtTip). The machine that read them is
- * named first, since another may read them otherwise. A session's id is its record's word or its
- * presence's, so it is quoted.
+ * named first, since another may read them otherwise. A session's id
+ * is its record's word or its presence's, so it is quoted. Where one
+ * of them is a cell on another machine, the refusal says which and
+ * that asking again reads what has arrived from there since.
  */
 export function secondAtTip(
 	verb: keyof typeof VERBS,
@@ -115,7 +123,29 @@ export function secondAtTip(
 		verb === "inoculate" && road !== undefined
 			? road
 			: `For a piece of ${tag}'s work, germinate a ramus, \`hypha germinate\` with kind ramus, leading ${tag} and a title naming the piece, ${next}.`;
-	return `${here} reads ${who} live at ${tag}'s tip, and a hypha has one live session, the one the person takes for its cell: so ${held}. ${way}`;
+	return `${here} reads ${who} live at ${tag}'s tip, and a hypha has one live session, the one the person takes for its cell: so ${held}. ${readFromAway(here, hypha, live, present)}${way}`;
+}
+
+/**
+ * What a refusal says of the `live` sessions that are cells on another
+ * machine, or nothing where none is: `here` reads each by the presence
+ * its node last brought, so one that has ended or retracted since still
+ * reads live, and asking again is what tells. A name no sentence may
+ * carry is said as another machine.
+ */
+function readFromAway(
+	here: string,
+	hypha: string,
+	live: readonly string[],
+	present: readonly PresentCell[],
+): string {
+	const away = present
+		.filter((one) => one.quest === hypha && live.includes(one.session))
+		.flatMap((one) => (one.machine === undefined ? [] : [one.machine]))
+		.map((name) => (MACHINE.test(name) ? name : "another machine"));
+	if (away.length === 0) return "";
+	const where = [...new Set(away)].join(" and ");
+	return `${here} reads what is on ${where} by the presence last brought from there: where a session there has ended or retracted since, ask again. `;
 }
 
 /** Whether a spawn's `command` starts pi, and so a session. */

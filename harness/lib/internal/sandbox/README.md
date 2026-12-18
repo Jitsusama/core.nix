@@ -23,7 +23,9 @@ sandbox its hour-long tokens.
   inside pi-fence's strict run is, which fences each command it runs
   once more without the machine's hidden rows, closed to it there.
   Of pi's state it reads the day's counts alone
-  (`../counts-folder.ts`).
+  (`../counts-folder.ts`). A folder it writes that holds a path the
+  machine's file keeps (`../fence/fence-machine-keeps.ts`) is written
+  only beside the way to it, since Landlock only grants.
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;

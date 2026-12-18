@@ -29,7 +29,10 @@ choosing, and begins a run that names no folder in the node's home there, which 
 account can't enter: so each run is asked to begin in `/tmp`, which any account may, and
 the script names each place it reads or writes whole. A fence that lets a run read none of
 that account's logs is said by the machine as one, and it is a machine out of reach, never
-one with no logs. A machine that takes only work tolerating what it minds is asked again
+one with no logs. So is one that lists no log of the account its run was run as while a
+home beside that account's holds one, which the machine says too: its node ran the ask as
+another account than its sessions', and no log there was read. A machine that takes only
+work tolerating what it minds is asked again
 saying it tolerates that, by the keys the node's refusal names. One being emptied of its
 sessions refuses work and its refusal names no key, so every ask says it tolerates that
 unasked: the gatherer starts nothing there and only reads, and such a machine's lines are
@@ -573,6 +576,9 @@ OVERLISTED = f"it listed more than {LISTED_AT_MOST} logs"
 # What a machine is out of reach for where it answers whole and shows another folder than its
 # sessions', as one whose node ran the ask under an account of its own does.
 UNSHOWN = "it lists no log, though one is known of there"
+# What one is out of reach for where it says so itself: the home its run was shown holds no
+# log, and one beside it does.
+ELSEWHERE = "it lists no log of the run's own account, and another's home there holds one"
 HUNG_UP = "the node hung up"
 FAILING = "its pass failed"
 # Why a log this machine holds as long gets no line where it lies.
@@ -1171,12 +1177,16 @@ def placed(listing: Listing, line: str) -> None:
 def listed(ask: Ask, machine: str) -> Listing:
     """Ask a machine which logs it holds, and which necromass.
 
-    One with no necromass is out of reach for that, and listed nothing.
+    One with no necromass is out of reach for that, and listed nothing. So is one whose
+    run was shown a home with no log while a home beside it holds one: its node ran the ask
+    as another account than its sessions'.
     """
     listing = Listing("", 0)
     for line in far(ask, machine, ASKED_WITHIN, "lists"):
         if line == "bare":
             raise UnreachedError(BARE)
+        if line == "elsewhere":
+            raise UnreachedError(ELSEWHERE)
         if line.startswith("log "):
             found = LISTED.fullmatch(line)
             named = LOG.fullmatch(found.group(3)) if found else None

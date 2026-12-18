@@ -10,9 +10,10 @@ itself.
 
 | File                  | What it holds                                       |
 | --------------------- | --------------------------------------------------- |
-| `nixos.nix`           | declares the acts, for what a machine names         |
+| `system.nix`          | declares the acts, for what a machine names         |
 | `open-page.sh`        | opens one https address in the account's browser    |
 | `open-page.nix`       | that program, with the niri it asks                 |
+| `open-page-mac.nix`   | that program for a Mac, with macOS' opener          |
 | `copy-text.sh`        | puts the text it is fed on the session's clipboard  |
 | `copy-held.sh`        | what niri starts to hold that text, from its file   |
 | `copy-text.nix`       | those two programs, with the niri they ask          |
@@ -28,7 +29,8 @@ itself.
 | `show-file.nix`       | that program, with the kitty and Neovim it starts   |
 | `desktop-session.sh`  | names the niri of the desktop signed in here        |
 | `desktop-session.nix` | that program                                        |
-| `checks.nix`          | what the programs do on a real niri, nested         |
+| `checks.nix`          | what the programs do on a real niri, nested, and    |
+|                       | what a machine declares                             |
 | `tests/`              | the cases, and the stand-ins they open things in    |
 
 A machine declares each act once it names what that act may take, and no
@@ -45,6 +47,14 @@ an address whose whole path is of one, with no query, no escape and no
 part that is dots, each of which a browser or the host would make
 another page of.
 No machine declares the other programs yet.
+
+A NixOS desktop and a Mac declare from the one file, so each names the
+same things and its node is told the same. A Mac has no niri, and needs
+none asked: its node is its account's own agent, started in the account's
+desktop session, so what the node starts is of that session already.
+There `open-page` is the same text built to start macOS' own `open` on
+the address, as a click on a link does, after holding it to the same
+shapes. The other programs ask niri, so a Mac declares none of them.
 
 An act's command is handed no environment, no folder and nothing to read,
 so a program here takes nothing of whoever asked but the one word its act
