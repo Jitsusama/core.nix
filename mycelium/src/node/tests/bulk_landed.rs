@@ -143,6 +143,75 @@ fn laying(dir: &Path, code: i32, last: &str, takes: &[PathBuf]) -> Shared<Memory
     skiff
 }
 
+/// The hold the arrival of the cases' session runs in on skiff.
+const HOLD: &str = "5e551011";
+
+/// Has `skiff` hold under `dir`, as [`HOLD`], the arrival of the
+/// cases' session carried from kestrel, and its book keep that
+/// hold's start as an agent's that kestrel relayed, vouched in
+/// `vouched`: the fence kestrel's node said the session ran in.
+/// The hold itself is started through the agent fence's launcher,
+/// as every arrival's is, whatever it was vouched in.
+fn arrival_started(skiff: &mut Shared<Memory>, dir: &Path, vouched: Kind) {
+    let one = crate::carry::Done {
+        session: SESSION.to_owned(),
+        started_before: None,
+    };
+    let command = crate::carry::arriving(QUEST, "kestrel", "skiff", &one, None).command;
+    skiff.held = dir.join("held");
+    fs::create_dir_all(&skiff.held).expect("the folder of holds is made");
+    let record = json!({
+        "id": HOLD, "command": command, "folder": dir, "holder": std::process::id(),
+        "pid": std::process::id(), "parked": false, "since": "2026-12-16T06:00:00Z",
+    });
+    let file = skiff.held.join(format!("{HOLD}.json"));
+    fs::write(file, record.to_string()).expect("the hold's record is written");
+    // A file, not a socket: the cases end no hold.
+    fs::write(skiff.held.join(format!("{HOLD}.sock")), "").expect("its socket stands");
+    crate::hold::say_fenced(&skiff.held, HOLD, Kind::Fence).expect("its launcher is said");
+    let at = jiff::Timestamp::now().as_millisecond();
+    let line = json!({
+        "at": at, "by": {"Agent": vouched}, "arrives": true,
+        "relayed_from": "kestrel", "relay_proven": true,
+    });
+    let asked: crate::node::starts::Kept = serde_json::from_value(line).expect("a start's line");
+    let admitted = skiff.starts.admit(asked).expect("the book lets it go ahead");
+    let landed = ("skiff".to_owned(), HOLD.to_owned());
+    skiff.starts.keep(admitted, Ok(landed), 0);
+}
+
+/// Has `skiff` list the cases' session as one that runs on it,
+/// claiming `fence` where one is given and no fence at all where
+/// none is, as a session does that has yet to say one.
+fn session_listed(skiff: &Shared<Memory>, fence: Option<&str>) {
+    let at = jiff::Timestamp::now().to_string();
+    let mut says = json!({"session": SESSION, "addresses": ["LARK01"], "groups": [],
+                          "busy": false, "state": "idle", "at": at});
+    if let Some(fence) = fence {
+        says["fence"] = json!(fence);
+    }
+    skiff.store.start_here(SESSION, says, true);
+    skiff.read_sessions();
+    let sessions = skiff.lock().state.sessions();
+    let here = (sessions.iter())
+        .find(|one| one.machine == "skiff" && crate::carry::easing::id(one) == SESSION);
+    let claims = here.map(|one| one.presence.get("fence").and_then(Value::as_str));
+    assert_eq!(
+        claims,
+        Some(fence),
+        "skiff lists the session otherwise than as the case has it"
+    );
+}
+
+/// What the log of `skiff` says of a lay it asked none of, once it
+/// has said so `many` times, and whether any holder was started
+/// under `dir`.
+async fn unasked(dir: &Path, many: usize) -> (String, bool) {
+    let said = logged(&unlaid::unasked(SESSION, ""), many).await;
+    let started = dir.join("starts").exists();
+    (said.last().cloned().unwrap_or_default(), started)
+}
+
 /// What `skiff` answers the word that the cases' session landed
 /// from kestrel, read from its JSON as a client's line is, so a
 /// node from before the word fails the case as it would the client.
@@ -183,16 +252,22 @@ async fn laid_as(many: usize) -> String {
 }
 
 // The lay is the harness's own, so it runs as the session whose
-// scratch it lays: for that session's hypha, in the fence the
-// session runs in here, which is the strict one for a session this
-// node lists none of, and told where the hyphae's scratch lies and
-// the worker socket, neither of which a run's shell has of itself.
+// scratch it lays: for that session's hypha, told where the hyphae's
+// scratch lies and the worker socket, neither of which a run's shell
+// has of itself, and in the fence the session's arrival was vouched
+// in here. A scratch of one part lands before its session is listed:
+// on 18 December 2026 one landed 82 ms after its arrival's hold
+// began, the node listed no such session and so laid the run
+// strictly, where the scratch can't be written, and it ended 1. The
+// node's own book keeps the start of the hold that arrival runs in,
+// and that start says the fence the session came in.
 #[tokio::test]
-async fn a_node_told_every_part_landed_lays_the_scratch_as_a_run_of_the_sessions_own() {
+async fn a_scratch_landed_before_its_session_is_listed_is_laid_in_the_fence_its_arrival_came_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (first, second) = (vec![7_u8; 300], vec![9_u8; 500]);
     carried_from_kestrel(dir.path(), &[&first, &second], |_| true);
-    let skiff = laying(dir.path(), 0, "laid", &[]);
+    let mut skiff = laying(dir.path(), 0, "laid", &[]);
+    arrival_started(&mut skiff, dir.path(), Kind::Fence);
 
     let answer = told(&skiff).await;
     let asks = logged("so this node asks its lay", 1).await;
@@ -218,8 +293,8 @@ async fn a_node_told_every_part_landed_lays_the_scratch_as_a_run_of_the_sessions
     let word = record.word.clone().unwrap_or_default();
     assert_eq!(
         (machine, record.by, record.quest.as_deref(), record.life),
-        ("skiff", By::Agent(Kind::Strict), Some(QUEST), 720),
-        "the lay is laid otherwise than here, strictly fenced, for its hypha, for 720 s"
+        ("skiff", By::Agent(Kind::Fence), Some(QUEST), 720),
+        "the lay is laid otherwise than here, in the agent fence, for its hypha, for 720 s"
     );
     assert_eq!(
         (record.sessions, word.len(), word.starts_with("lays-")),
@@ -241,16 +316,129 @@ async fn a_node_told_every_part_landed_lays_the_scratch_as_a_run_of_the_sessions
         "--session",
         SESSION,
     ];
-    let fenced = lines.iter().position(|one| one.contains("FENCED=strict"));
+    let fenced = lines.iter().position(|one| one.contains("FENCED=fence"));
     let run = lines.windows(lays.len()).position(|run| run == lays);
     assert!(
         fenced.zip(run).is_some_and(|(fenced, run)| fenced < run),
-        "the holder isn't given the harness's lay through the strict fence's launcher: {words}"
+        "the holder isn't given the harness's lay through the agent fence's launcher: {words}"
     );
     assert_eq!(
         fs::read_to_string(dir.path().join("told")).ok().as_deref(),
         Some(SESSION),
         "the lay isn't told the session whose scratch it lays"
+    );
+}
+
+// A strictly fenced run can't write a hypha's scratch, so a lay
+// asked in that fence could only fail. An arrival's hold is started
+// through the agent fence's launcher and raises itself where its
+// session came strict, so the launcher says nothing of it: the fence
+// the start was vouched in does. And where the book keeps no start
+// of the arrival and the node lists no such session, nothing says a
+// looser fence than strict. Either way no run is asked, and the log
+// says once why the session's own turn lays the scratch.
+#[tokio::test]
+async fn a_lay_that_would_run_strictly_fenced_is_asked_of_no_run_and_the_log_says_why() {
+    let vouched = "skiff holds its session strictly fenced, by its arrival's start, its claim or \
+                   what it was seen in, and a run so fenced can't write a scratch";
+    let unread = "skiff's book keeps no agent's start of its arrival and its node lists the \
+                  session in no looser fence, and a strictly fenced run can't write a scratch";
+    for (case, (started, why)) in [(true, vouched), (false, unread)].into_iter().enumerate() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let part = vec![7_u8; 300];
+        carried_from_kestrel(dir.path(), &[&part], |_| true);
+        let mut skiff = laying(dir.path(), 0, "laid", &[]);
+        if started {
+            arrival_started(&mut skiff, dir.path(), Kind::Strict);
+        }
+
+        let answer = told(&skiff).await;
+        let (said, holder) = unasked(dir.path(), case + 1).await;
+
+        assert_eq!(
+            answer,
+            Ok(Response::Noted),
+            "a landing read whole isn't noted"
+        );
+        assert_eq!(
+            (said, holder),
+            (unlaid::unasked(SESSION, why), false),
+            "a lay that would run strictly fenced, its arrival's start kept ({started}), is \
+             asked of a run, or the log says otherwise why none was"
+        );
+    }
+}
+
+// What a session claims once it is listed, and what it was seen in,
+// only ever raise the fence its arrival was vouched in: a session
+// that came in the agent fence and says, or shows, that it runs
+// strictly is laid no looser than that, so not by a run at all.
+#[tokio::test]
+async fn a_session_that_claims_or_was_seen_in_the_strict_fence_is_laid_no_looser_than_that() {
+    let why = "skiff holds its session strictly fenced, by its arrival's start, its claim or \
+               what it was seen in, and a run so fenced can't write a scratch";
+    for (case, claims) in [true, false].into_iter().enumerate() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let part = vec![7_u8; 300];
+        carried_from_kestrel(dir.path(), &[&part], |_| true);
+        let mut skiff = laying(dir.path(), 0, "laid", &[]);
+        arrival_started(&mut skiff, dir.path(), Kind::Fence);
+        if claims {
+            session_listed(&skiff, Some("strict"));
+        } else {
+            let seen = (SESSION.to_owned(), Kind::Strict);
+            assert!(
+                skiff.fences.raise(&BTreeMap::from([seen])),
+                "skiff keeps what the session was seen in"
+            );
+        }
+
+        let answer = told(&skiff).await;
+        let (said, holder) = unasked(dir.path(), case + 1).await;
+
+        assert_eq!(
+            answer,
+            Ok(Response::Noted),
+            "a landing read whole isn't noted"
+        );
+        assert_eq!(
+            (said, holder),
+            (unlaid::unasked(SESSION, why), false),
+            "a session that came in the agent fence and claims strict ({claims}), or was seen \
+             in it, is laid by a run, or the log says otherwise why by none"
+        );
+    }
+}
+
+// A session listed has yet to claim a fence for a moment, and the
+// node looks at what each shows only now and then. Neither says
+// anything until it can be read, so a session listed that claims no
+// fence and was seen in none is laid in the fence its arrival was
+// vouched in, and not strictly for want of a reading.
+#[tokio::test]
+async fn a_session_listed_that_claims_no_fence_yet_is_laid_in_the_fence_its_arrival_came_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let part = vec![7_u8; 300];
+    carried_from_kestrel(dir.path(), &[&part], |_| true);
+    let mut skiff = laying(dir.path(), 0, "laid", &[]);
+    arrival_started(&mut skiff, dir.path(), Kind::Fence);
+    session_listed(&skiff, None);
+
+    let answer = told(&skiff).await;
+    let name = laid_as(1).await;
+
+    assert_eq!(
+        answer,
+        Ok(Response::Noted),
+        "a landing read whole isn't noted"
+    );
+    let (_, letters) = laid::named(&name).expect("the log names a laid run");
+    let kept = laid::kept_in(&skiff.runs.journal);
+    let record = laid::record(&kept, letters).expect("the lay's record is kept");
+    assert_eq!(
+        record.by,
+        By::Agent(Kind::Fence),
+        "a session that claims no fence yet is laid otherwise than in the agent fence"
     );
 }
 
@@ -263,7 +451,8 @@ async fn a_lay_is_said_in_the_log_to_its_end_and_a_second_word_of_it_lays_no_sec
     let part = vec![7_u8; 300];
     carried_from_kestrel(dir.path(), &[&part], |_| true);
     let last = format!("pi-carry: lays {SESSION}: its part read \"short\"");
-    let skiff = laying(dir.path(), 75, &last, &[]);
+    let mut skiff = laying(dir.path(), 75, &last, &[]);
+    arrival_started(&mut skiff, dir.path(), Kind::Fence);
 
     let first = told(&skiff).await;
     let name = laid_as(1).await;
@@ -312,7 +501,8 @@ async fn a_lay_that_ended_0_is_said_as_laid_only_where_it_left_no_part_lying() {
         } else {
             Vec::new()
         };
-        let skiff = laying(dir.path(), 0, "laid", &takes);
+        let mut skiff = laying(dir.path(), 0, "laid", &takes);
+        arrival_started(&mut skiff, dir.path(), Kind::Fence);
 
         let answer = told(&skiff).await;
         let name = laid_as(case + 1).await;
