@@ -52,7 +52,7 @@ const ENDED: ReadonlySet<QuestStatus> = new Set(["concluded", "retired"]);
 function namedBy(entry: QuestEntry): string[] {
 	const fm = entry.doc.frontMatter;
 	const tied = tiesFrom(fm._extra?.[TIES]).map((tie) => tie.to);
-	return [fm.parent, fm.orchestratedBy, worksTo(fm), ...tied].filter(
+	return [fm.parent, worksTo(fm), ...tied].filter(
 		(id): id is string => typeof id === "string",
 	);
 }

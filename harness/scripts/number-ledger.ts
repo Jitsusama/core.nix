@@ -42,6 +42,9 @@
  * It ends 3 where the ledger was not changed: refused, left to a pass
  * that holds it, or ended before the ledger changed, in which case it
  * wrote up to its cap for nothing and the next run begins anew. It
+ * ends 5 where the ledger was changed and a reader held its log
+ * through every ask of the fold: the record says `unfolded`, the fold
+ * is owed, and the next run makes it first, under its own cap. It
  * ends 4 where the run threw, saying what threw and nothing else: the
  * ledger's `user_version` then says which shape it stands in, nought
  * as first made and one numbered, and a run killed leaves
@@ -85,6 +88,11 @@ export interface NumberedAgreeing {
 const changedWhole = (settled: NumberedSettled): boolean =>
 	settled.kind === "ran" && settled.record.whole;
 
+/** Whether a run put its new file in the ledger's place, its log folded in or not. */
+const changed = (settled: NumberedSettled): boolean =>
+	settled.kind === "ran" &&
+	(settled.record.whole || settled.record.unfolded !== undefined);
+
 /**
  * Change the shape of the ledger in `dir` as {@link numberHere} does,
  * with `agree` reading its sums on either side, and say how a ledger
@@ -112,7 +120,7 @@ export async function numberAgreeing(
 		},
 		dir,
 	);
-	const numbered = changedWhole(settled) && how.back !== true;
+	const numbered = changed(settled) && how.back !== true;
 	return {
 		settled,
 		...(sides.before === undefined || sides.after === undefined
@@ -126,10 +134,14 @@ export async function numberAgreeing(
 	};
 }
 
-/** What the command ends with: 0 changed whole, 1 changed with a sum apart, 3 not changed. */
-export function endsWith(agreeing: NumberedAgreeing): 0 | 1 | 3 {
-	if (!changedWhole(agreeing.settled)) return 3;
-	return (agreeing.apart?.length ?? 0) > 0 ? 1 : 0;
+/**
+ * What the command ends with: 0 changed whole, 1 changed with a sum
+ * apart, 3 not changed, 5 changed with its log not folded in.
+ */
+export function endsWith(agreeing: NumberedAgreeing): 0 | 1 | 3 | 5 {
+	if (!changed(agreeing.settled)) return 3;
+	if ((agreeing.apart?.length ?? 0) > 0) return 1;
+	return changedWhole(agreeing.settled) ? 0 : 5;
 }
 
 async function main(): Promise<void> {

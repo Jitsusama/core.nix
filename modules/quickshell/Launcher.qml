@@ -14576,19 +14576,26 @@ Scope {
         chordHeardAfter = Date.now() - chordAt;
     }
 
-    // A chord heard over a second after it ran found the shell's thread
-    // held, whatever held it, and is said with when it ran, so the journal
-    // beside it can be read for why. Joel's first Super+E after a restart
-    // was heard about 17 s late, with two more pressed behind it, and
-    // nothing the shell said showed it: its opening, timed from the ask,
-    // took 168 ms (2026-11-12, 16:33). Every chord is told, not only one
-    // that opens, since those pressed behind it are the ones he waited on.
-    readonly property int chordHeldPast: 1000
+    // A chord heard a frame or more after it ran is said with when it ran
+    // and what the shell's loop did meanwhile, as a drawer followed late
+    // says it (DrawerSaid.beforeIt): the work it ran by name, the turns that
+    // held it, or that none did, the chord then late reaching the shell.
+    // Joel's first Super+E after a restart was heard about 17 s late, with
+    // two more pressed behind it, and nothing the shell said showed it: its
+    // opening, timed from the ask, took 168 ms (2026-11-12, 16:33). His
+    // opening into capture of 17 Dec 2026 was heard 390 ms late, the shell
+    // silent seven minutes before it, and its line couldn't say whether the
+    // loop was held or the chord was slow to come. Every chord is told, not
+    // only one that opens, since those pressed behind it are the ones he
+    // waited on.
     function chordLate(at) {
         const late = Math.round(Date.now() - at);
-        if (late > chordHeldPast)
+        const heard = KeyTimes.now();
+        const meanwhile = DrawerSaid.beforeIt("was heard", { from: heard - late, to: heard },
+            () => loopHeld(heard - late, heard), Hearing.latelyRan);
+        if (meanwhile !== "")
             console.info(`launcher: heard a chord ${late} ms after it ran at`
-                + ` ${Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")}, the shell held`);
+                + ` ${Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")}${meanwhile}`);
     }
 
     // The chord's toggle: shut while shown, and opened while shut, from

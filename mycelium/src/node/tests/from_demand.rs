@@ -1,8 +1,8 @@
-//! The tests of machines made from demand ([`crate::node::demand`]): a
-//! room kept while it is used, the budget makes are held to, starts
-//! packed onto a room, and marks taken from a machine's maker.
+//! The tests of machines made from demand ([`crate::node::demand`]): an
+//! agents' machine kept while it is used, the budget makes are held to,
+//! starts packed onto a machine, and marks taken from a machine's maker.
 //!
-//! Long because its cases share the room, book and budget its helpers
+//! Long because its cases share the machine, book and budget its helpers
 //! make, and a case split from them would make those again elsewhere.
 
 use std::collections::BTreeSet;
@@ -19,7 +19,7 @@ fn pinned_now() -> jiff::Timestamp {
 }
 
 /// A node of the realm `work` on skiff, keeping its book in `dir`, that
-/// made `machine` for the agent QK4T7Z and named it a room.
+/// made `machine` for the agent QK4T7Z and named it an agents' machine.
 fn machine_made(dir: &Path, machine: &str) -> (Shared<Memory>, Made) {
     let shared = made_for(dir, &[]);
     let mut made = made_by("/nowhere/lend", machine, a_day_out());
@@ -290,7 +290,7 @@ async fn a_machine_made_for_the_person_is_let_go_as_its_work_hands_over() {
     let mut made = made_by("/nowhere/lend", "osprey", a_day_out());
     made.asker = Some(made::PERSON.to_owned());
     shared.book.made(&made).expect("the make is booked");
-    // Another machine is a room, so the rooms file is there and read.
+    // Tern is an agents' machine, so the machines file is there and read.
     fs::write(dir.path().join(made::AGENTS), "tern\n").expect("named a room");
     let dial = shared.book_for(&made);
 

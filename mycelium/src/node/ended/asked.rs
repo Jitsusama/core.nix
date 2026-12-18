@@ -88,8 +88,8 @@ impl<S: Store> Shared<S> {
                 }
             }
             match self.ends.kept_of(id, now, ENDS_SETTLE, &still) {
-                // A room's node keeps no presence of a seat whose
-                // hold is over, so nothing above asked whether the
+                // An agents' machine's node keeps no presence of a session
+                // whose hold is over, so nothing above asked whether the
                 // parks could be read. A mark that reads holds no
                 // answer back: a park is woken through a presence
                 // here that says so, which was asked above, and a

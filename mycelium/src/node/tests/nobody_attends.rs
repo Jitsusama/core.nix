@@ -84,8 +84,8 @@ async fn asked_from_a_hold(dir: &Path) -> (Shared<Memory>, Arc<Mutex<Vec<Value>>
     (skiff, relayed)
 }
 
-// A gate or a lend that a room's session asks of the machine that
-// made its room begins no session and asks nobody, and that
+// A gate or a lend that an agents' machine's session asks of the machine
+// that made its machine begins no session and asks nobody, and that
 // machine's node may be from before the word, which would be asked
 // no start that says it. So a start whose command is exactly a
 // gate's or a lend's is relayed saying nothing of who attends it,
@@ -129,8 +129,8 @@ async fn a_gate_or_a_lend_asked_from_a_hold_nobody_attends_is_relayed_saying_not
 }
 
 // A start crosses as many nodes as lie between its asker and the
-// machine it runs on, and the word only makes it stricter. So a room
-// keeps it of any relay, proved or not, its maker's or a room
+// machine it runs on, and the word only makes it stricter. So an agents'
+// machine keeps it of any relay, proved or not, its maker's or a machine
 // beside's: nobody gains by saying it falsely.
 #[tokio::test]
 async fn a_start_saying_nobody_attends_it_is_booked_so_whichever_relay_says_it() {

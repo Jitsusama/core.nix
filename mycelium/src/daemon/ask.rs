@@ -80,8 +80,8 @@ pub enum What {
     },
     /// The person's own carry of `quest`'s sessions to the machine `to`,
     /// from whichever machine runs them; or, said with `why`, a
-    /// program's ask that the room the quest's seat runs on carry it to
-    /// the room `to`; or, asked as `carry-withdrawn`, a program's
+    /// program's ask that the machine the quest's session runs on carry it
+    /// to the machine `to`; or, asked as `carry-withdrawn`, a program's
     /// taking back of the order such an ask left standing.
     Carry(CarryAsk),
     /// A search of what sessions wrote, as the ask's line says it: the

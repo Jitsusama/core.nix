@@ -19,7 +19,13 @@
  * waited while the session was down, and a block for each tool the
  * new harness changed. So the request the session kept on disk
  * (`kept-request.ts`) says where it ended, once, as the session
- * starts again (`lastEndOfKept`). On 16 December 23 of 128 first
+ * starts again (`lastEndOfKept`). That request is kept an hour from
+ * when it was sent, and a session parks for longer while its
+ * neighbours keep its entry warm, so a start with no kept request
+ * takes the end from the carry they warmed on (`warm.ts`), which
+ * holds the same request for as long as its entry lives. On 17
+ * December four of eleven wakes of sessions parked past the hour on
+ * one machine read the head alone. On 16 December 23 of 128 first
  * calls after a restart that changed nothing at the head read only
  * the head and wrote the rest again, 18 of them with more than
  * twenty blocks added.
@@ -106,8 +112,9 @@ function keepNewest<T>(map: Map<string, T>, key: string, value: T): void {
 /**
  * Take where the request a session kept on disk ended as its last end,
  * unless the process keeps one for it already. The request is the last
- * the session sent, answered or not: a marker where nothing was cached
- * finds nothing and costs nothing, and pi's own stands as before.
+ * the session sent, answered or not, kept for a summary or for
+ * warming: a marker where nothing was cached finds nothing and costs
+ * nothing, and pi's own stands as before.
  */
 export function lastEndOfKept(
 	session: string,

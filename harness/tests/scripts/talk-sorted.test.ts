@@ -163,6 +163,41 @@ describe("lineOf", () => {
 				),
 			),
 		).toBe("lane-idle");
+		const told: [string, string, string][] = [
+			[
+				"OSPREY",
+				'From TERN00 (its message 0123abcd), word for word; whole within a minute: "the lamp"',
+				"passed-on",
+			],
+			[
+				"OSPREY",
+				"OSPREY's pass-on script passes on, whole and word for word, from TERN00",
+				"passed-on",
+			],
+			[
+				"SKIFF1",
+				"OSPREY's stall teller (a program, 04:00Z): YOUR ROOM is slow",
+				"stall",
+			],
+			[
+				"SKIFF1",
+				"OSPREY's disk watch (a program; read 04:00:00Z): room tern is at 71%",
+				"disk-watch",
+			],
+			[
+				"OSPREY",
+				"OSPREY's program to KESTRL and TERN00 on 0123abcd: the copy ended rc=0",
+				"program-to-cell",
+			],
+			[
+				"mycelium@kestrel",
+				"slack: 3 asked of you, up from 2; ",
+				"asked-of-you",
+			],
+		];
+		for (const [from, words, line] of told) {
+			expect(lineOf(said(from, ["@KESTRL"], words))).toBe(line);
+		}
 		expect(
 			lineOf(
 				said("mycelium@kestrel", ["@OSPREY"], "something else", "finding"),
@@ -195,6 +230,7 @@ describe("sorted", () => {
 				heard: 5,
 				alone: 4,
 				said: 2,
+				saidByProgram: 0,
 				askers: 3,
 				byProgram: 2,
 				mostInAnHour: 4,
@@ -211,7 +247,32 @@ describe("sorted", () => {
 
 	it("says the share of the day that was to or from its busiest addresses", () => {
 		const talk = sorted(day, 2);
-		expect(talk.busiest[0]).toEqual({ cell: "OSPREY", touched: 7 });
+		expect(talk.busiest.slice(0, 3)).toEqual([
+			{
+				cell: "OSPREY",
+				touched: 7,
+				said: 2,
+				saidByProgram: 0,
+				heard: 5,
+				heardByProgram: 2,
+			},
+			{
+				cell: "KESTRL",
+				touched: 3,
+				said: 1,
+				saidByProgram: 0,
+				heard: 2,
+				heardByProgram: 0,
+			},
+			{
+				cell: "SKIFF1",
+				touched: 2,
+				said: 2,
+				saidByProgram: 2,
+				heard: 0,
+				heardByProgram: 0,
+			},
+		]);
 		// Every message names OSPREY at one end or the other.
 		expect(talk.throughBusiest).toBe(7);
 		expect(sorted([], 8)).toEqual({
@@ -231,10 +292,13 @@ describe("sorted", () => {
 			"2 of 7 messages (28.6%) were written by a program",
 		);
 		expect(section).toContain(
-			"to or from the busiest five addresses (OSPREY 7, ",
+			"7 (100.0%) were to or from the busiest five addresses (aim under 15%)",
 		);
+		// The busiest, by what each said and heard, and how much of it a program wrote.
+		expect(section).toContain("\n| OSPREY | 7 | 2 | 0 | 5 | 2 |\n");
+		expect(section).toContain("\n| SKIFF1 | 2 | 2 | 2 | 0 | 0 |\n");
 		expect(section).toContain(
-			"\n| OSPREY | 5 | 4 | 2 | 3 | 2 | 4 | 0 | 2 | 1 | 0 | 2 |\n",
+			"\n| OSPREY | 5 | 4 | 2 | 0 | 3 | 2 | 4 | 0 | 2 | 1 | 0 | 2 |\n",
 		);
 		expect(section).toContain("run-ended 1, run-taken 1.");
 		expect(section).not.toContain("berth");
@@ -263,15 +327,40 @@ describe("talkCounted", () => {
 				"by-program": 2,
 				"through-five": 3,
 			},
-			{ kind: "busiest", cell: "OSPREY", count: 3 },
-			{ kind: "busiest", cell: "a program", count: 2 },
-			{ kind: "busiest", cell: "KESTRL", count: 1 },
+			{
+				kind: "busiest",
+				cell: "OSPREY",
+				count: 3,
+				said: 0,
+				"said-by-program": 0,
+				heard: 3,
+				"by-program": 2,
+			},
+			{
+				kind: "busiest",
+				cell: "a program",
+				count: 2,
+				said: 2,
+				"said-by-program": 2,
+				heard: 0,
+				"by-program": 0,
+			},
+			{
+				kind: "busiest",
+				cell: "KESTRL",
+				count: 1,
+				said: 1,
+				"said-by-program": 0,
+				heard: 0,
+				"by-program": 0,
+			},
 			{
 				kind: "cell",
 				cell: "OSPREY",
 				heard: 3,
 				alone: 3,
 				said: 0,
+				"said-by-program": 0,
 				askers: 2,
 				"by-program": 2,
 				"most-in-an-hour": 3,

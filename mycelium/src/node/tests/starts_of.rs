@@ -1,5 +1,5 @@
-//! The tests of a room's starts stopped, resumed or listed from where
-//! the person works: the node there hands the ask to the link that
+//! The tests of an agents' machine's starts stopped, resumed or listed from
+//! where the person works: the node there hands the ask to the link that
 //! reaches that machine now, for the person and for no agent in a
 //! fence, and that machine's node does it at the word of the machine
 //! that made it and of nobody else. What an agent shown unfenced has
@@ -7,8 +7,8 @@
 //!
 //! The person stops agents starting sessions by a word said at the
 //! node of the machine they work at, taken only from their own login.
-//! A room has no such login, so agents on a room went on starting
-//! sessions there whatever the person had said where they work.
+//! An agents' machine has no such login, so agents on a machine went on
+//! starting sessions there whatever the person had said where they work.
 
 use super::carried::{asks_to_carry, carried, handed, heard, said};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine};
@@ -16,7 +16,8 @@ use super::stops_asked::{NOT_SHOWN, home, home_asked_by};
 use super::*;
 use crate::declared::Kind;
 
-/// A link to wren that says it carries an ask of a room's starts.
+/// A link to wren that says it carries an ask of an agents' machine's
+/// starts.
 fn carries() -> Value {
     json!({"Carry": {"machine": "wren", "reopens": true, "starts_of": true}})
 }
@@ -32,8 +33,8 @@ fn ended(how: &Value) -> Value {
     json!({"Ok": {"StartsOf": {"machine": "wren", "ended": how}}})
 }
 
-/// Skiff, a room [`MAKER`] made that no person works on, asked by the
-/// end of a link, with its book of starts.
+/// Skiff, an agents' machine [`MAKER`] made that no person works on, asked
+/// by the end of a link, with its book of starts.
 fn skiff_a_machine(dir: &Path) -> Shared<Memory> {
     let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     machine.starts = Arc::new(starts::Starts::at(dir.join("starts.jsonl")));
@@ -56,8 +57,8 @@ async fn asked_of_starts(machine: &Shared<Memory>, said: Value) -> Result<Value,
     }
 }
 
-/// The lines this test's thread said of a room's starts since line
-/// `before`.
+/// The lines this test's thread said of an agents' machine's starts since
+/// line `before`.
 fn said_of_starts(before: usize) -> Vec<String> {
     let said = crate::lines::said().into_iter().skip(before);
     said.filter(|line| line.starts_with("starts ")).collect()
@@ -88,7 +89,7 @@ async fn a_machines_starts_asked_where_the_person_works_cross_the_link_for_no_ag
             "and its asker hears how the room's starts stand"
         );
     }
-    // What the room refused is said as refused, in its words.
+    // What the machine refused is said as refused, in its words.
     let asked = of_wren("stop");
     let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
     let _ = handed(&mut lines, &mut asking).await;
@@ -173,7 +174,7 @@ async fn a_machines_starts_asked_through_a_build_from_before_the_ask_are_too_old
         }}}}}),
         "the node answers the ask itself, and writes the link nothing"
     );
-    // The room's end of the link, or the room's node, is.
+    // The machine's end of the link, or the machine's node, is.
     let (mut lines, mut writing) = carried(&shared, &carries()).await;
     for (ask, said_there, why) in [
         (
@@ -210,7 +211,7 @@ async fn a_machines_starts_asked_over_a_link_that_drops_or_answers_amiss_are_unk
     let shared = home(dir.path(), By::Person);
     let (mut lines, mut writing) = carried(&shared, &carries()).await;
     // Answered by what is no ending of the ask: it says nothing of
-    // the room's starts, which may be stopped by then.
+    // the machine's starts, which may be stopped by then.
     let asked = of_wren("stop");
     let mut asking = std::pin::pin!(asks_to_carry(&shared, &asked));
     let _ = handed(&mut lines, &mut asking).await;
@@ -300,8 +301,8 @@ async fn a_machines_starts_are_stopped_and_resumed_at_the_word_its_makers_link_h
 async fn a_machines_starts_are_changed_and_listed_for_no_asker_but_its_makers_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = skiff_a_machine(dir.path());
-    // An asker at the room's own socket that hands on no machine's
-    // word: told where to ask.
+    // An asker at the machine's own socket that hands on no machine's word:
+    // told where to ask.
     for act in ["stop", "resume", "list"] {
         assert_eq!(
             asked_of_starts(&machine, json!({"machine": "skiff", "act": act})).await,
@@ -312,7 +313,7 @@ async fn a_machines_starts_are_changed_and_listed_for_no_asker_but_its_makers_li
             )}})),
         );
     }
-    // A room beside it, by the end of its link.
+    // A machine beside it, by the end of its link.
     for act in ["stop", "list"] {
         assert_eq!(
             asked_of_starts(

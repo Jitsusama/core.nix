@@ -100,6 +100,10 @@ pub(in crate::link) struct HeldBack {
     waits_said: Option<Instant>,
     /// What is held for a machine a reach holds ([`HeldBy::Hold`]).
     for_a_hold: for_a_hold::Counts,
+    /// The writing of the record a keep began away from the link's
+    /// thread, until that keep has seen it end
+    /// ([`End::keep_held_back`]).
+    keeping: Option<tokio::task::JoinHandle<io::Result<()>>>,
     /// Whether an answer goes to the other end for its own sender's
     /// sake ([`usable::Lives::following`]), so one is held for as
     /// long as its question waits ([`HELD_FOR`]).
@@ -614,7 +618,7 @@ impl<S: Store> End<S> {
         };
         self.send_messages(held, writing, true).await?;
         if began {
-            self.keep_held_back(false);
+            self.keep_held_back(false).await;
         }
         Ok(())
     }
@@ -650,7 +654,14 @@ impl<S: Store> End<S> {
     /// to a worker never linked before that ends before a catch-up
     /// of its own keeps what that catch-up would have taken
     /// ([`Self::hand_on_what_is_owed`]).
-    pub(in crate::link) fn keep_held_back(&mut self, ending: bool) {
+    ///
+    /// The store lists its folders from the disk to say what is
+    /// still held, so a link that stands has its record written
+    /// away from the node's one thread, which the node's loop and
+    /// every link share ([`Self::written_away`]); one that is
+    /// `ending` writes it on that thread, once any writing a keep
+    /// left going has ended.
+    pub(in crate::link) async fn keep_held_back(&mut self, ending: bool) {
         if ending {
             self.hand_on_what_is_owed();
         }
@@ -672,16 +683,49 @@ impl<S: Store> End<S> {
         } else {
             self.say_what_waits();
         }
+        // A keep let go of amid its writing, as that of a link
+        // taken over is, left it going: it is waited out, so no
+        // older record lands on the one this writes. Waited where
+        // it is kept and let go of only once it has ended, so one
+        // let go of amid this wait leaves it for the next.
+        if let Some(older) = self.held_back.keeping.as_mut() {
+            let _ = older.await;
+            self.held_back.keeping = None;
+        }
         let Some(ids) = self.held_back.to_keep() else {
             return;
         };
-        match self.store.keep_held_back(&self.other, &ids, since) {
+        let kept = if ending {
+            self.store.keep_held_back(&self.other, &ids, since)
+        } else {
+            self.written_away(ids, since).await
+        };
+        match kept {
             Ok(()) => self.held_back.changed = false,
             Err(error) => said!(
                 "couldn't keep what was held back from {}: {error}",
                 self.other
             ),
         }
+    }
+
+    /// Has the store keep `ids`, less any sent before `since`, as
+    /// what is held back from the other end, on a thread that may
+    /// block, and waits for it to end. The task is kept by the end
+    /// while it runs and never let go of unwatched: a keep dropped
+    /// here leaves it for the link's end to wait out. One that is
+    /// lost wrote nothing that is known, so it is an error, and
+    /// what is held back still counts as moved.
+    async fn written_away(&mut self, ids: BTreeSet<String>, since: i64) -> io::Result<()> {
+        let (store, other) = (self.store.clone(), self.other.clone());
+        let writing =
+            tokio::task::spawn_blocking(move || store.keep_held_back(&other, &ids, since));
+        let writing = self.held_back.keeping.insert(writing);
+        let written = writing
+            .await
+            .unwrap_or_else(|lost| Err(io::Error::other(lost)));
+        self.held_back.keeping = None;
+        written
     }
 }
 

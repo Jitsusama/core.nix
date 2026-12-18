@@ -76,10 +76,10 @@ async fn a_lane_sprouted_with_no_repository_begins_in_a_folder_of_its_own() {
     );
 }
 
-// A room's launcher runs its sessions as an account of their own,
-// whose home this node's account can't write. There nothing is made,
-// and the lane begins in that home, as a room's sessions with no tree
-// do and as the person's own sprout with no repository does there.
+// A worker's launcher runs its sessions as an account of their own, whose
+// home this node's account can't write. There nothing is made, and the lane
+// begins in that home, as a worker's sessions with no tree do and as the
+// person's own sprout with no repository does there.
 #[tokio::test]
 async fn where_sessions_run_as_another_account_it_begins_in_that_accounts_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -225,9 +225,9 @@ async fn a_path_ending_in_the_word_names_a_folder_still() {
     assert!(!given.exists(), "and nothing was started");
 }
 
-// On a room beside, the asker's tree isn't there and a lane begins in
-// a tree cut for a zone, so the word is a folder still: refused as
-// any folder named with a room, before that room is asked anything.
+// On a worker beside, the asker's tree isn't there and a lane begins in a
+// tree cut for a zone, so the word is a folder still: refused as any folder
+// named with a worker, before that machine is asked anything.
 #[tokio::test]
 async fn on_a_machine_beside_the_word_is_a_folder_and_refused_as_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");

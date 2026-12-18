@@ -1,12 +1,12 @@
-//! A seat's own carry under the person's stop of agents' starts.
+//! A session's own carry under the person's stop of agents' starts.
 //!
-//! The start that carries a seat on is its node's, asked as an agent,
-//! and the person's stop refuses every agent's start. A look's carry
-//! and a program's are refused while that stop stands. A seat's own
-//! was judged with no read of it: the seat was told to leave, ended,
-//! and its start was refused, so it ran nowhere. These tests hold
-//! the seat's own carry to the stop at each of its judgings, with
-//! the room beside a stand-in that answers when the test says.
+//! The start that carries a session on is its node's, asked as an agent,
+//! and the person's stop refuses every agent's start. A look's carry and a
+//! program's are refused while that stop stands. A session's own was judged
+//! with no read of it: the session was told to leave, ended, and its start
+//! was refused, so it ran nowhere. These tests hold the session's own carry
+//! to the stop at each of its judgings, with the machine beside a stand-in
+//! that answers when the test says.
 
 use super::carries_itself::{
     asks as session_asks, carry_to, skiff_given_a_session_alone, told_its_session,
@@ -14,17 +14,17 @@ use super::carries_itself::{
 use super::weighed::{WEIGHED, handed, untold, weighs_when_told};
 use super::*;
 
-/// Whether `said`, what a seat was answered, refuses in the words of
-/// the person's stop.
+/// Whether `said`, what a session was answered, refuses in the words of the
+/// person's stop.
 fn stop_refused(said: &Value) -> bool {
     (said["Err"].as_str())
         .is_some_and(|why| why.contains("the person stopped agents starting sessions"))
 }
 
-// A seat that asks its own carry while the person holds agents'
-// starts is refused before its room beside is asked anything, and is
-// told nothing, so it runs on where it is. Once the person resumes
-// them the same asking is carried.
+// A session that asks its own carry while the person holds agents' starts
+// is refused before its machine beside is asked anything, and is told
+// nothing, so it runs on where it is. Once the person resumes them the same
+// asking is carried.
 #[tokio::test]
 async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -58,8 +58,8 @@ async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() 
 }
 
 // The stop is read at each judging: one the person makes while the
-// room beside is being asked is seen once that room has said yes,
-// before the seat is told.
+// machine beside is being asked is seen once that machine has said yes,
+// before the session is told.
 #[tokio::test]
 async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_worker_machine_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");

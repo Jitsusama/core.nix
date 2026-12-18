@@ -1,8 +1,8 @@
-//! What a room's node keeps toward waking its parked seats
-//! ([`super::rouse`]), and how far: what it settled, kept beside its
-//! holds for the node started after it with a floor no line holds
-//! back for good; what a seat is owed while a reading of the
-//! presences comes up short; and the most it keeps of each.
+//! What a worker's node keeps toward waking its parked sessions
+//! ([`super::rouse`]), and how far: what it settled, kept beside its holds
+//! for the node started after it with a floor no line holds back for good;
+//! what a session is owed while a reading of the presences comes up short;
+//! and the most it keeps of each.
 //!
 //! A node started again reads its clock, not a test's, so the lines
 //! here are sent near now.
@@ -40,10 +40,9 @@ fn sent_at(line: &str) -> i64 {
     at.expect("a line's id opens with when it was sent")
 }
 
-/// A node made on the room of `before` after it ended: the same
-/// store and folder of holds, and nothing the node before kept in
-/// memory. It has neither judged its sessions nor read the lines its
-/// store holds.
+/// A node made on the machine of `before` after it ended: the same store
+/// and folder of holds, and nothing the node before kept in memory. It has
+/// neither judged its sessions nor read the lines its store holds.
 pub(super) fn made_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> {
     node_again(dir, before).0
 }
@@ -84,7 +83,7 @@ pub(super) async fn started_again(dir: &Path, before: &Shared<Memory>) -> Shared
 }
 
 /// What the node of `shared` keeps beside its holds as settled, a
-/// seat's line each, with no floor.
+/// session's line each, with no floor.
 fn settled(shared: &Shared<Memory>) -> Vec<String> {
     let said = fs::read_to_string(shared.held.join("roused")).expect("what it settled is kept");
     said.lines().skip(1).map(str::to_owned).collect()
@@ -102,10 +101,10 @@ pub(super) fn floor_kept(shared: &Shared<Memory>) -> i64 {
 }
 
 // A node that starts reads every line its store holds as new to it.
-// A seat it keeps parked is woken for none the node before settled,
-// by waking it or by reading it run on half a minute after, which
-// that node kept beside the holds; and it is woken for one that
-// landed while no node ran, once it has judged its sessions.
+// A session it keeps parked is woken for none the node before settled, by
+// waking it or by reading it run on half a minute after, which that node
+// kept beside the holds; and it is woken for one that landed while no node
+// ran, once it has judged its sessions.
 #[tokio::test(start_paused = true)]
 async fn a_node_started_again_wakes_for_what_landed_while_none_ran_and_for_nothing_settled() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -150,7 +149,7 @@ async fn a_node_started_again_wakes_for_what_landed_while_none_ran_and_for_nothi
 // the one the node before left, until the store is read, or a line
 // that landed while no node ran and was sent more than ten minutes
 // before this start would be passed over. And the read asks a look
-// of its own, since no judgement need follow it: a room whose seats
+// of its own, since no judgement need follow it: a worker whose sessions
 // are all parked says nothing more.
 #[tokio::test]
 async fn a_node_started_again_keeps_the_floor_before_it_until_it_has_read_its_store() {
@@ -173,10 +172,10 @@ async fn a_node_started_again_keeps_the_floor_before_it_until_it_has_read_its_st
 
 // A line whose id says it was sent after every floor to come would
 // be judged at every start for good, and once what was settled for
-// it is let go it would start its seat again each time. So a node
-// that starts judges none stamped more than a minute after its own
-// clock, which is as far ahead as a line said here may be stamped,
-// and says how many it passed over.
+// it is let go it would start its session again each time. So a node that
+// starts judges none stamped more than a minute after its own clock, which
+// is as far ahead as a line said here may be stamped, and says how many it
+// passed over.
 #[tokio::test]
 async fn a_node_started_again_judges_no_line_stamped_far_ahead_of_its_clock() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -199,8 +198,8 @@ async fn a_node_started_again_judges_no_line_stamped_far_ahead_of_its_clock() {
 
 // A node that has run all along reads its store again where its
 // watch lost some lines. Each it reads then landed while it ran, and
-// no node judged it: it wakes its seat whenever it was sent, as one
-// the watch told of does. The ten minutes are for a start alone.
+// no node judged it: it wakes its session whenever it was sent, as one the
+// watch told of does. The ten minutes are for a start alone.
 #[tokio::test]
 async fn a_line_a_running_nodes_watch_lost_wakes_its_session_whenever_it_was_sent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -218,7 +217,7 @@ async fn a_line_a_running_nodes_watch_lost_wakes_its_session_whenever_it_was_sen
     );
 }
 
-// A store holds every line its room ever took, and the node before
+// A store holds every line its machine ever took, and the node before
 // judged each that had landed by its last look. So a node that
 // starts judges only those sent no more than ten minutes before the
 // floor that node kept, its own clock at that look: one sent eleven
@@ -297,8 +296,8 @@ async fn a_line_kept_for_a_session_yet_to_present_holds_no_floor_back() {
     let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     // Both landed long since and were judged by the node that ran
-    // then: one sent nine minutes back to a seat that isn't here,
-    // and one eighteen minutes back to the seat parked here.
+    // then: one sent nine minutes back to a session that isn't here, and
+    // one eighteen minutes back to the session parked here.
     kept(&shared, &sent(540_000, &["@9WRKR9"]));
     kept(&shared, &sent(1_080_000, &["@3WRKR5"]));
     let apart = tempfile::tempdir().expect("a temporary folder");
@@ -351,13 +350,13 @@ async fn a_line_from_a_long_stop_is_read_again_by_a_node_started_twice_before_it
 /// woken for a line that landed `landed` milliseconds back while
 /// none ran, where the node before left its floor `floor`
 /// milliseconds back, two nodes are started one after the other,
-/// and the seat presents to the second and parks at once.
+/// and the session presents to the second and parks at once.
 async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (before, holdings) = parked_worker_machine(dir.path()).await;
     let (hold, wake, _) = hold_of(&before);
-    // The seat is woken and runs on as its node ends, which settled
-    // a line for it and left its floor that far back.
+    // The session is woken and runs on as its node ends, which settled a
+    // line for it and left its floor that far back.
     let first = lands(&before, &sent(3_000, &["@3WRKR5"])).await;
     assert_eq!(woken_for(&wake), Some(first));
     fs::remove_file(&wake).expect("the wake is taken");
@@ -383,8 +382,8 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     third.read_messages();
     looked(&third).await;
 
-    // The seat presents to the third node, and parks before it can
-    // have taken the line.
+    // The session presents to the third node, and parks before it can have
+    // taken the line.
     let session = connects(&third, &holdings, Some(500));
     said_as(&session, "listening").expect("it is present again, idle");
     third.read_sessions();
@@ -451,10 +450,10 @@ async fn a_line_yet_to_be_judged_holds_the_floor_back_once_a_nodes_first_minutes
     }
 }
 
-// What is settled is a seat's line, not a line: one that gave two
-// seats a turn and woke the first is still owed the second, here
-// and in the node started after, which wakes the second for it and
-// the first for nothing.
+// What is settled is a session's line, not a line: one that gave two
+// sessions a turn and woke the first is still owed the second, here and in
+// the node started after, which wakes the second for it and the first for
+// nothing.
 #[tokio::test]
 async fn a_line_settled_for_one_session_is_still_owed_another_in_the_node_started_after() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -478,11 +477,11 @@ async fn a_line_settled_for_one_session_is_still_owed_another_in_the_node_starte
 }
 
 // A reading of the presences that came up short says nothing of a
-// session it holds no presence of. A seat it left out keeps what it
-// is owed, and a line that landed meanwhile is judged against it
-// once a reading holds it again, so each wakes it. Only a reading
-// that read every presence, and holds none of a session, says it
-// has gone, and it is owed nothing after.
+// session it holds no presence of. A session it left out keeps what it is
+// owed, and a line that landed meanwhile is judged against it once a
+// reading holds it again, so each wakes it. Only a reading that read every
+// presence, and holds none of a session, says it has gone, and it is owed
+// nothing after.
 #[tokio::test]
 async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -527,7 +526,7 @@ async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
         "a line it wasn't judged for is dropped"
     );
 
-    // A seat whose presence is gone from a whole reading is owed
+    // A session whose presence is gone from a whole reading is owed
     // nothing, though one stands for it again after.
     let beside = more_parked(&shared, 1);
     let kept_as = beside[0].with_extension("kept");
@@ -548,12 +547,12 @@ async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
     );
 }
 
-// A seat is owed the newest sixty-four of its lines: the last it
-// can have parked without taking is never the one let go. Past
-// that the oldest goes, so it is woken for the oldest still kept.
-// The one let go is settled, or a node started after would owe it
-// again; and it moves the seat no further back among those to wake,
-// or whoever keeps sending to a seat would keep it waiting.
+// A session is owed the newest sixty-four of its lines: the last it can
+// have parked without taking is never the one let go. Past that the oldest
+// goes, so it is woken for the oldest still kept. The one let go is
+// settled, or a node started after would owe it again; and it moves the
+// session no further back among those to wake, or whoever keeps sending to
+// a session would keep it waiting.
 #[tokio::test(start_paused = true)]
 async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_its_place() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -592,8 +591,8 @@ async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_it
 
 // What a node keeps is bounded, and of each it keeps the newest.
 // Under readings that come up short the last 256 lines wait to be
-// judged against a seat left out: the 257th lets go the first, which
-// that seat is then never owed. And 1,024 seats' lines are kept as
+// judged against a session left out: the 257th lets go the first, which
+// that session is then never owed. And 1,024 sessions' lines are kept as
 // settled: one more lets go the oldest, in the file and in what a
 // node started after reads of it.
 #[tokio::test]
@@ -644,9 +643,9 @@ async fn a_node_keeps_the_newest_lines_to_judge_again_and_the_newest_it_settled(
 
 // A judgement of the sessions reads the presences as it begins, and
 // a slow disk may hold that read for long. What it read says the
-// seat ran as it began, not as it ended: a line that landed
-// twenty-nine seconds before it began is still owed the seat, which
-// is woken as it parks, however long the judgement took.
+// session ran as it began, not as it ended: a line that landed twenty-nine
+// seconds before it began is still owed the session, which is woken as it
+// parks, however long the judgement took.
 #[tokio::test(start_paused = true)]
 async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_session_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -676,13 +675,13 @@ async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_session_bega
     assert_eq!(woken_for(&wake), Some(asked));
 }
 
-// A store holds every line its room ever took, and a node that finds
-// nothing kept beside its holds, as the first of this build to start
-// on a room does, can't tell which of them a node before it settled.
-// It wakes no seat for any its store held as it started, which it
-// says, and keeps a floor from then on, so the node started after it
-// wakes for what landed while none ran, and for no line sent more
-// than ten minutes before that floor, as any node started does.
+// A store holds every line its machine ever took, and a node that finds
+// nothing kept beside its holds, as the first of this build to start on a
+// worker does, can't tell which of them a node before it settled. It wakes
+// no session for any its store held as it started, which it says, and keeps
+// a floor from then on, so the node started after it wakes for what landed
+// while none ran, and for no line sent more than ten minutes before that
+// floor, as any node started does.
 #[tokio::test]
 async fn a_node_with_nothing_kept_beside_its_holds_judges_no_line_its_store_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -716,10 +715,10 @@ async fn a_node_with_nothing_kept_beside_its_holds_judges_no_line_its_store_held
     assert_eq!(woken_for(&wake), Some(recent));
 }
 
-// What a node settled chooses which seats the node after it wakes,
-// so it is trusted only where a wake file is: in a folder of holds
-// that is the node's account's alone. One another account may write
-// is read as none, which is said.
+// What a node settled chooses which sessions the node after it wakes, so it
+// is trusted only where a wake file is: in a folder of holds that is the
+// node's account's alone. One another account may write is read as none,
+// which is said.
 #[tokio::test]
 async fn what_was_settled_is_read_only_in_a_folder_of_holds_that_is_the_nodes_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -773,8 +772,8 @@ async fn what_was_settled_that_opens_with_no_floor_is_said_and_one_far_back_is_r
 // What a node settled can be neither read nor written where
 // something else stands in its file's place. The node started there
 // says each once, however often it looks, starts as a first one
-// does, waking no seat for a line its store held, and wakes its
-// seats for each that lands after all the same.
+// does, waking no session for a line its store held, and wakes its sessions
+// for each that lands after all the same.
 #[tokio::test]
 async fn a_node_that_can_keep_nothing_beside_its_holds_says_so_once_and_wakes_all_the_same() {
     let dir = tempfile::tempdir().expect("a temporary folder");

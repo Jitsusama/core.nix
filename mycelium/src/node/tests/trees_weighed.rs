@@ -1,5 +1,5 @@
-//! The tests of what a room's log says of a quest's own trees its
-//! bound weighed as any start: how often, of how many quests, and how
+//! The tests of what an agents' machine's log says of a quest's own trees
+//! its bound weighed as any start: how often, of how many quests, and how
 //! the hold in a quest's way is said.
 
 use super::trees_laid::{

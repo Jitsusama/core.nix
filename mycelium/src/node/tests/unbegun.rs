@@ -32,8 +32,8 @@ async fn asked_after(machine: &Shared<Memory>, asked: Value) -> Result<Value, St
     }
 }
 
-/// Skiff, a room, asked by the end of its link with [`MAKER`], whose
-/// carry asked an arrival of it.
+/// Skiff, an agents' machine, asked by the end of its link with [`MAKER`],
+/// whose carry asked an arrival of it.
 fn skiff_asked_by_tern(dir: &Path) -> Shared<Memory> {
     let (mut machine, _) = a_machine(dir, Keeps::AsAWorker, false);
     ends_link_with(&mut machine, dir, MAKER);
@@ -106,7 +106,7 @@ async fn a_machine_answers_the_end_of_its_link_that_an_arrival_nothing_here_name
     );
 }
 
-/// How a room opens its answer that it can't say none began.
+/// How an agents' machine opens its answer that it can't say none began.
 const CANT_SAY: &str = "skiff can't say that arrival began no session: ";
 
 // A yes has the machine the session left run it again, so each thing
@@ -159,12 +159,12 @@ async fn a_machine_says_no_of_an_arrival_a_hold_here_names_or_whose_session_was_
     }
 }
 
-/// Why a room refuses an asker that says no machine asks.
+/// Why an agents' machine refuses an asker that says no machine asks.
 const NO_MACHINE: &str = "skiff says whether an arrival began no session only to the end of \
                           its link with the machine whose carry asked it";
 
-/// Why a room refuses an asker not proved the end of its link with
-/// the machine it says asks.
+/// Why an agents' machine refuses an asker not proved the end of its link
+/// with the machine it says asks.
 const NO_END: &str = "skiff says whether an arrival began no session only to the end of its \
                       link with the machine that asks, and this asker isn't proved that end";
 
@@ -183,7 +183,7 @@ async fn a_machine_says_whether_an_arrival_began_to_no_asker_but_the_end_of_its_
         asked_after(&machine, json!({"session": "s-harbour"})).await,
         Err(NO_MACHINE.to_owned())
     );
-    // A room beside it, whose claim this end doesn't hold.
+    // A machine beside it, whose claim this end doesn't hold.
     let besides = json!({"session": "s-harbour", "from": BESIDE});
     assert_eq!(asked_after(&machine, besides).await, Err(NO_END.to_owned()));
     // Where sessions run as the node's account any of them opens this
@@ -347,7 +347,7 @@ async fn comes_back_unbegun(skiff: &Shared<Memory>, dir: &Path, began: jiff::Tim
     );
 }
 
-// The same seat, on the room it left: that node asks the node of the
+// The same session, on the machine it left: that node asks the node of the
 // machine the carry went to, at its own look at the carries it
 // ordered, and on that node's yes alone runs the session again where
 // it left, by the road every carry that started nothing is brought
@@ -588,13 +588,13 @@ async fn a_look_asks_after_no_carry_failed_at_its_start_or_held_here_nor_of_an_o
     );
 }
 
-/// Why a room says nothing of a hold its book keeps no arrival's
-/// start of from the machine that asks.
+/// Why an agents' machine says nothing of a hold its book keeps no
+/// arrival's start of from the machine that asks.
 const NOT_ITS_START: &str = "skiff says nothing of a hold its book keeps no arrival's start \
                              of from the machine that asks";
 
-/// Why a room takes no ask that names a session or a hold past its
-/// bound.
+/// Why an agents' machine takes no ask that names a session or a hold past
+/// its bound.
 const NAMED_LONG: &str = "skiff takes no ask after an arrival that names a session past 128 \
                           bytes or a hold past 64";
 
@@ -609,7 +609,7 @@ const NAMED_LONG: &str = "skiff takes no ask after an arrival that names a sessi
 async fn a_worker_says_nothing_of_a_hold_its_book_keeps_no_arrival_of_from_the_machine_asking() {
     let other = ["pi", "--session", "s-wren"].map(str::to_owned).to_vec();
     let held = json!({"session": "s-harbour", "held": "5e55aa01", "from": MAKER});
-    // None in its book; one a room beside relayed; one this machine
+    // None in its book; one a machine beside relayed; one this machine
     // relayed that was no arrival.
     for booked_as in [
         None,

@@ -1,0 +1,305 @@
+#!/usr/bin/env bash
+# One harness head, from pushed to ready's yes, as ONE run of the run
+# road, on a run machine: lay.sh beside this lays it as a run folder's
+# run.sh, its settings said before its text, and it runs there in that
+# folder with no words. Its writer reads ./out/result.txt, whose first
+# line opens GREEN, RED or NOT RUN, and merges its own head on GREEN.
+#
+#   HEAD_SHA=SHA BRANCH=NAME [HGATE_RUNTIME=PATH] bash laid-run.sh
+#
+# In turn, each step with a line in out/steps.txt and a log in out/:
+#
+#   clone   the repository, whole, as ./core, at origin's main; that
+#           main's changed-checks and merge-net built and put first on
+#           the path; that main's copy of scripts/hgate-run.sh taken,
+#           which is the gate
+#   head    the branch checked out, held to the head and a clean tree
+#   gate    the harness's whole gate at what git makes of main and the
+#           head (hgate-run.sh told MAIN_SHA), in ./g1, and beside it
+#   two     `nix-offload there --changed --here`, the checks the
+#           change moved; both are waited for, so a writer hears of
+#           both in one run, but for a gate that refuses the head
+#           while the checks still build: those are stopped, since
+#           the head that mends it is judged whole again, and its
+#           writer hears in a minute what the checks took thirteen
+#           to say
+#   needs   `merge-net needs`; each VM test it names to run whole is
+#           run whole, one after another
+#   merged  only where origin's main has moved harness/ since the
+#           gate's main: main's rules over what git makes of main and
+#           the join (hgate-run.sh told MERGED=1 and that main), in a
+#           folder of its own
+#   ready   `merge-net ready HEAD`, told the gate's out and, where one
+#           ran, the merged run's: the repository's own gate, which
+#           writes its yes on the head where the host shows it
+#
+# Main lands a change a minute, so a gate's main is behind by its end.
+# What that costs is paid here and not by the writer: where no merged
+# run can weigh what main moved (both moved a path, or main moved a
+# judge), or a gate's main moved a judge as it began, the gate runs
+# again at what git makes of the head and main as it is by then, in
+# ./g2 and then ./g3, twice at most, the checks built at the head
+# standing; and where ready refuses and main has moved the folder
+# again meanwhile, it is weighed and asked again, four asks at most.
+# A join git can't make ends the run: only its writer mends that.
+#
+# It gates nothing the repository's gate doesn't: a yes another holder
+# owes a head before the gate is its writer's to have, and nothing
+# here asks after one.
+#
+# It ends 0 with GREEN where ready said yes, and 1 otherwise: RED
+# where the head was judged and found wanting, NOT RUN where the
+# machine or main's moves kept it from being judged, which is no
+# word on the head. out/ holds each step's log, each gate's whole out
+# as gateN/ and a merged run's as mergedN/, and rc.txt.
+#
+# Settings beside those, each a machine's or a test's to say:
+# HEAD_LANDS_ORIGIN, the repository; HEAD_LANDS_PACKAGE, its folder
+# the harness's gate judges, `harness` where unsaid. What a run
+# machine keeps (its tools' folders, its store's door, its account's
+# git settings) is said by the machine that lays the run, in lines
+# lay.sh writes ahead of this text, and nothing here names any.
+set -uo pipefail
+unset GIT_DIR GIT_WORK_TREE
+export TZ=UTC
+H=${HEAD_SHA:-}
+BR=${BRANCH:-}
+ORIGIN=${HEAD_LANDS_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
+PACKAGE=${HEAD_LANDS_PACKAGE:-harness}
+# The most gates one run runs, and the most times it asks ready.
+GATES=3
+ASKS=4
+here=$PWD
+out=$here/out
+mkdir -p "$out" || exit 1
+: > "$out/steps.txt"
+host=$(hostname 2> /dev/null) || host=unread
+
+# A line of the steps, with the time it was said.
+said() {
+  local at
+  printf -v at '%(%FT%TZ)T' -1
+  echo "$*, said $at" >> "$out/steps.txt"
+}
+# What a log holds is the head's to print, so no return or escape of
+# its own reaches whoever reads the result, and each line is bounded.
+plain() { tr -d '\000-\010\013-\037\177' | cut -c1-400; }
+# Runs `$2…` as the step `$1`: its log, and a line of how it ended.
+step() {
+  local name=$1 began=$EPOCHSECONDS rc
+  shift
+  "$@" > "$out/$name.log" 2>&1 < /dev/null
+  rc=$?
+  said "$name rc=$rc in $((EPOCHSECONDS - began)) s"
+  return "$rc"
+}
+# Ends the run: `$1` the first word of the result, `$2` why, and
+# after them the steps and what each named log ends with.
+ended() {
+  local word=$1 why=$2 rc=1 log
+  shift 2
+  [[ $word != GREEN ]] || rc=0
+  said "ended rc=$rc"
+  {
+    echo "$word: $why"
+    echo "head-lands run for $H on $host"
+    plain < "$out/steps.txt"
+    for log in "$@"; do
+      [[ -s $out/$log ]] || continue
+      echo "-- the end of out/$log"
+      tail -n 25 "$out/$log" | plain
+    done
+  } > "$out/result.txt"
+  echo "rc=$rc" > "$out/rc.txt"
+  cd "$here" && rm -rf core g[0-9] m[0-9]
+  exit "$rc"
+}
+
+[[ ${#H} == 40 && $H != *[!0123456789abcdef]* ]] ||
+  ended "NOT RUN" "HEAD_SHA is '$H', no commit's whole id, so nothing was judged"
+[[ $BR =~ ^[A-Za-z0-9_][A-Za-z0-9._/-]*$ ]] ||
+  ended "NOT RUN" "BRANCH is '$BR', no branch's name, so nothing judged $H"
+
+# The folder `$PACKAGE` as the commit `$1` holds it, in the clone,
+# into `folder`: nothing where the commit holds none.
+folder_at() { folder=$(git -C "$here/core" rev-parse --verify --quiet "$1:$PACKAGE") || folder=; }
+# Origin's main as it is now, read into the clone and into `now`.
+main_now() {
+  git -C "$here/core" fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' \
+    >> "$out/clone.log" 2>&1
+  now=$(git -C "$here/core" rev-parse --verify --quiet refs/remotes/origin/main)
+}
+
+step clone git clone --quiet "$ORIGIN" "$here/core" ||
+  ended "NOT RUN" "the repository couldn't be cloned, which is the machine's or the host's and no word on the head" clone.log
+cd "$here/core" || ended "NOT RUN" "the clone left no folder" clone.log
+git checkout --quiet --detach refs/remotes/origin/main >> "$out/clone.log" 2>&1 ||
+  ended "NOT RUN" "origin's main couldn't be checked out" clone.log
+main=$(git rev-parse HEAD) || ended "NOT RUN" "origin's main couldn't be read in the clone" clone.log
+# Main's own tools, ahead of the machine's, which may be older.
+if built=$(nix build --no-link --print-out-paths .#changed-checks .#merge-net 2> "$out/tools.log"); then
+  for one in $built; do PATH=$one/bin:$PATH; done
+  export PATH
+  said "tools main's changed-checks and merge-net, built at $main"
+else
+  said "tools the machine's own: main's couldn't be built, out/tools.log says why"
+fi
+git cat-file blob "$main:$PACKAGE/scripts/hgate-run.sh" > "$here/hgate-run.sh" 2>> "$out/clone.log" ||
+  ended "NOT RUN" "origin's main $main holds no $PACKAGE/scripts/hgate-run.sh, so there is no gate to run" clone.log
+# The branch at the head, with nothing changed in its tree.
+at_head() {
+  local at dirty
+  git checkout --quiet -b "$BR" --track "refs/remotes/origin/$BR" || return 1
+  at=$(git rev-parse HEAD) || return 1
+  dirty=$(git status --porcelain) || return 1
+  [[ $at == "$H" && -z $dirty ]]
+}
+step head at_head ||
+  ended RED "origin's $BR isn't at $H, or its tree isn't clean: push the head and lay a run at the one origin holds" head.log
+
+# hgate-run.sh in the folder `$1`, its log `$2`, told `$3…` beside
+# the head: its end is the run's own, and its out is copied to `$2`
+# without `.log` once it ends.
+kept_run() {
+  local into=$1 log=$2 rc
+  shift 2
+  mkdir -p "$into"
+  env HEAD_SHA="$H" BRANCH="$BR" NET='' MERGED='' HGATE_FOLDER="$into" HGATE_PACKAGE="$PACKAGE" \
+    HGATE_ORIGIN="$ORIGIN" "$@" bash "$here/hgate-run.sh" > "$out/$log.log" 2>&1 < /dev/null
+  rc=$?
+  cp -r "$into/out" "$out/$log" 2> /dev/null
+  return "$rc"
+}
+# The gate, as its run `$1`, at what git makes of the main `$2` and
+# the head. Its end is the gate's own.
+gate() {
+  local rc
+  kept_run "$here/g$1" "gate$1" MAIN_SHA="$2"
+  rc=$?
+  said "gate$1 rc=$rc at what git makes of main $2 and the head"
+  return "$rc"
+}
+# What the gate's run `$1` says stopped it, on one line, into `why`.
+stopped() {
+  why=$(grep -a '^stopped: ' "$out/gate$1/result.txt" 2> /dev/null | tail -n 1 | plain) || why=
+}
+# Ends the process `$1` and all it started, the last started first.
+fell() {
+  local kids kid
+  kids=$(pgrep -P "$1" 2> /dev/null) || kids=
+  for kid in $kids; do fell "$kid"; done
+  kill "$1" 2> /dev/null
+}
+# Ends the run for the gate's run `$gates`, which ended `$gated`
+# other than 0 at the main `$gate_main`; `$1` opens why and `$2`,
+# where there is one, closes it.
+gate_failed() {
+  local of="gate$gates"
+  stopped "$gates"
+  case $gated in
+    94) ended RED "$1git makes no one tree of origin's main $gate_main and the head: take main in by one merge, mend what out/$of/conflict.txt names, push and lay a run at that head${2-}" "$of/result.txt" ;;
+    96) ended "NOT RUN" "$1the gate judged nothing of the head in $gates run(s): $why" "$of/result.txt" ;;
+    *) ended RED "$1the harness's gate ended $gated at what git makes of main $gate_main and the head${2-}" "$of/result.txt" "$of/check-failed.txt" "$of/test-host-failed.txt" ;;
+  esac
+}
+
+gates=1
+gate_main=$main
+gate 1 "$gate_main" &
+gating=$!
+step two nix-offload there --changed --here &
+checking=$!
+wait "$gating"
+gated=$?
+# A gate that refuses the head while the checks still build ends the
+# run there: the head that mends it is judged whole again.
+if [[ $gated != 0 && $gated != 96 ]] && kill -0 "$checking" 2> /dev/null; then
+  fell "$checking"
+  wait "$checking"
+  said "two stopped unwaited, the gate having refused the head"
+  gate_failed "" "; the checks the change moved were stopped unwaited"
+fi
+wait "$checking"
+two=$?
+# A gate that judged nothing of the head, since main moved a judge as
+# it began or the machine failed it, runs again on main as it now is.
+while [[ $gated == 96 && $gates -lt $GATES ]]; do
+  main_now || break
+  gate_main=$now
+  gates=$((gates + 1))
+  gate "$gates" "$gate_main"
+  gated=$?
+done
+# The checks the log of the change's checks says couldn't be built,
+# by their names on one line, into `failed`.
+failed=$(grep -ao "Cannot build '[^']*'" "$out/two.log" 2> /dev/null |
+  sed -e "s/'$//" -e 's/\.drv$//' -e 's/^.*\/[0-9a-z]*-//' | sort -u | tr '\n' ' ' | plain) || failed=
+if [[ $two != 0 && $gated != 0 ]]; then
+  stopped "$gates"
+  ended RED "the checks the change moved failed (two rc=$two: ${failed:-out/two.log names them}) and so did the gate (rc=$gated) $why" two.log "gate$gates/result.txt"
+fi
+[[ $two == 0 ]] ||
+  ended RED "the checks the change moved failed (two rc=$two: ${failed:-out/two.log names them}); the harness's gate passed" two.log
+[[ $gated == 0 ]] || gate_failed ""
+
+step needs merge-net needs || ended RED "merge-net needs refused the head" needs.log
+# The names on the lines under needs' own heading, until a line that
+# opens with none. A line gives its leading names; where a note
+# follows them the last is one main quarantines, built whole it keeps
+# no pass, and ready says what that one owes.
+awk '
+  /run these VM tests whole before merging/ { on = 1; sub(/.*:/, ""); if (NF == 0) next }
+  on && NF == 0 { on = 0 }
+  on {
+    if ($1 !~ /^[a-z0-9]+(-[a-z0-9]+)+$/) { on = 0; next }
+    last = 0
+    for (i = 1; i <= NF; i++) { if ($i !~ /^[a-z0-9]+(-[a-z0-9]+)+$/) break; last = i }
+    for (i = 1; i <= last; i++) if (last == NF || i < last) print $i
+  }' "$out/needs.log" > "$out/needs.names"
+mapfile -t wholes < "$out/needs.names"
+for name in "${wholes[@]}"; do
+  step "vm-$name" nix-offload there --here . "checks.x86_64-linux.$name" ||
+    ended RED "the VM test $name, which merge-net needs names to run whole, failed" "vm-$name.log"
+done
+
+asks=0
+weighed=0
+while :; do
+  main_now || ended "NOT RUN" "origin's main couldn't be read again before ready was asked" clone.log
+  asked_at=$now
+  folder_at "$asked_at"
+  theirs=$folder
+  folder_at "$gate_main"
+  merged_out=
+  if [[ $theirs != "$folder" ]]; then
+    # Main moved the folder since the gate's main: its rules over what
+    # git makes of the two, or, where those can't weigh it, the gate
+    # again at that main.
+    weighed=$((weighed + 1))
+    kept_run "$here/m$weighed" "merged$weighed" MAIN_SHA="$gate_main" MERGED=1
+    rc=$?
+    said "merged$weighed rc=$rc, main $asked_at having moved $PACKAGE/ since the gate's main $gate_main"
+    if [[ $rc == 0 ]]; then
+      merged_out=$here/m$weighed/out
+    elif [[ $gates -lt $GATES ]]; then
+      gates=$((gates + 1))
+      gate_main=$asked_at
+      gate "$gates" "$gate_main"
+      gated=$?
+      [[ $gated == 0 ]] || gate_failed "main moved past the head as the run went, and "
+      continue
+    else
+      ended "NOT RUN" "main moved $PACKAGE/ past each of $gates gates as the run went, and no merged run could weigh the last move: lay a run again, which begins on main as it then is" "merged$weighed/result.txt"
+    fi
+  fi
+  asks=$((asks + 1))
+  if HARNESS_GATE_OUT=$here/g$gates/out HARNESS_MERGED_OUT=$merged_out \
+    step "ready$asks" merge-net ready "$H"; then
+    ended GREEN "ready's yes is written on $H, gated at what git makes of main $gate_main and the head; merge it within the hour the yes stands" "ready$asks.log"
+  fi
+  main_now || now=$asked_at
+  folder_at "$now"
+  [[ $asks -lt $ASKS && $folder != "$theirs" ]] ||
+    ended RED "merge-net ready refused the head, and out/ready$asks.log says why" "ready$asks.log"
+  said "ready$asks refused while main moved $PACKAGE/ again, from $asked_at to $now, so it is weighed and asked again"
+done

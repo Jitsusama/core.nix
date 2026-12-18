@@ -41,7 +41,7 @@ impl<S: Store> End<S> {
     /// [`Response::Weighed`] where it would, or why not, in the words
     /// the arrival itself would be refused in.
     ///
-    /// Only a sibling room's arrival is weighed
+    /// Only a sibling machine's arrival is weighed
     /// ([`Self::asks_an_arrival`]): the other end is no worker of
     /// this machine's, both said they declare themselves workers,
     /// and the command opens as a carried session's arrival. Every

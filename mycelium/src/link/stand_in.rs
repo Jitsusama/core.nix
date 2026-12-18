@@ -144,8 +144,8 @@ impl Asks {
     }
 
     /// As [`Self::lending_as`], its far end saying nothing of a lend
-    /// it took until `late` has passed since it took it, as a room
-    /// does that waits on a model's first word.
+    /// it took until `late` has passed since it took it, as an agents'
+    /// machine does that waits on a model's first word.
     pub(crate) fn lending_late_as(
         &self,
         machine: &str,

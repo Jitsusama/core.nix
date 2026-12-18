@@ -5808,8 +5808,10 @@ def test_an_opening_is_timed_from_the_chord_that_asked_for_it(shell: Shell) -> N
     Joel feels the time from his press, and a shell busy with other work hears the ask late,
     which timing from the ask can't show (WCJQSG, 2026-11-10: "to its frame" isn't what he
     feels; he feels how long until it's usable). So a chord said to have run a while ago
-    makes an opening at least that long from it, and the shell says it heard that chord late,
-    since one heard late shows its thread was held (Joel, 2026-11-12: Super+E heard 17 s late).
+    makes an opening at least that long from it, and the shell says it heard that chord late
+    (Joel, 2026-11-12: Super+E heard 17 s late) with what its loop did meanwhile: a turn that
+    held it, or that none did, as here, where the chord was only said to be old (his opening
+    into capture of 2026-12-17 was heard 390 ms late and no line said which it was).
     """
     since = shell.mark()
     pressed = time.time() - CHORD_AGO.total_seconds()
@@ -5828,7 +5830,10 @@ def test_an_opening_is_timed_from_the_chord_that_asked_for_it(shell: Shell) -> N
     with shell.log.open("rb") as log:
         log.seek(since)
         logged = log.read().decode(errors="replace")
-    assert "launcher: heard a chord " in logged, shell.tail()
+    late = [line for line in logged.splitlines() if "launcher: heard a chord " in line]
+    assert late, shell.tail()
+    told = "before it was heard" in late[-1] or "its loop" in late[-1]
+    assert told, f"the late chord's line says nothing of the shell's loop: {late[-1]}"
 
 
 def test_an_opening_is_usable_only_once_the_shell_is_free_after_its_chord(shell: Shell) -> None:

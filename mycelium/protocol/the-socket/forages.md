@@ -16,7 +16,7 @@ does.
 | `status` | the quest's status, such as `active` |
 | `documents` | each of its documents: `id`, `kind`, `title`, `stage`, and how many steps are `ticked` and `open` |
 | `waits` | only when there are any, what the quest waits on its person for: `id`, `title`, `why`, `minutes`, `when`, whether it's `ready`, and when it was `raised` |
-| `lineage` | `started_by`, the cell this node's book of starts names as its hold's starter, else the orchestrator its presence names; beside one, `started_by_from`, `book` when this node's book of starts holds that start, else `presence`; `split_from`, the cell its presence says it split from, kept only as an address; only when there are any, `split_into`, the cells its presence says it split into; and `parent`, the quest its own sits under |
+| `lineage` | `started_by`, the cell this node's book of starts names as its hold's starter or keeps as asking a start relayed here that began it, else the orchestrator its presence names; beside one, `started_by_from`, `book` when this node's book of starts holds that start, else `presence`; `split_from`, the cell its presence says it split from, kept only as an address; only when there are any, `split_into`, the cells its presence says it split into; and `parent`, the quest its own sits under |
 | `doubles` | only when there are any, the other living sessions working on its quest now, of any machine, by id, the least first, as [Doubles](#doubles) says |
 | `borrows` | only where another of its quest's living sessions holds it, that one's cell, by address, whose forage says the quest's `purpose` in its place |
 | `serves`, `relies` | only when there are any, the needs its presence says it took from other cells, and handed them: each `cell`, by address, `need`, what it was about, and `since`, an ISO time. A `need` is drawn on one line and cleaned as `for` is, its joiners capped at three in a run alike, though it keeps any noncharacter and is trimmed only of whitespace, then cut to its first 280 characters and cleaned and trimmed again, so it ends in no space, no joiner or non-joiner left joining nothing and no Khmer coeng with no letter to subscript, cut or not; a need left with nothing then passes its join over |
@@ -28,12 +28,17 @@ pid or wake file the session's own presence names, or, for a hosted
 session, by a holder whose command names its session or conversation
 after `--session`, so `book` says the node started a session holding
 that holder, not that the session is the one it started. `book` is
-only the book of the node serving the forage: a start relayed from
-another machine is kept in the asking node's book alone, so here it
-reads `presence` or has no starter. Of `split_into`, `serves` and
-`relies`, an entry that names no cell by address, says no need or
-dates it at no ISO time is passed over alone, and at most 64 of each
-are kept.
+only the book of the node serving the forage. A start relayed from
+another machine is counted toward its starter in the asking node's
+book alone, and here `book` names the cell this node's book's line
+keeps as asking it, as a held session's `started_by` does (The
+Socket); of a relayed start whose line keeps none, it reads
+`presence` or has no starter. Which of a quest's sessions holds its
+purpose is judged by the starter the book counted a start toward,
+never by a cell a line only keeps as asking. Of `split_into`,
+`serves` and `relies`, an entry that names no cell by address, says
+no need or dates it at no ISO time is passed over alone, and at most
+64 of each are kept.
 
 #### Doubles
 

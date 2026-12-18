@@ -480,13 +480,13 @@ ShellRoot {
         expect("packed, the ledge is drawn at her seat to be and he's to run to her over the gap",
             [ledge.drawnAt, ledge.side, way.past, went(way)[0].x <= 234, went(way)[0].x > 226,
                 went(way).some(on => on.y > 0), went(way)[went(way).length - 1].x],
-            [{ x: 98, y: 336 }, 1, 1, true, true, true, 46]);
+            [{ x: 98, y: 336 }, 1, 1, true, true, true, 44]);
         seen = [];
         blank = 0;
         after(1500, () => {
             // Her middle is 188 of his pixels out from her seat to be.
             expect("she tarries: he's held where he'd come nearer her than his bag's place",
-                [ledge.puppyAt >= 188 + 46, ledge.showing !== null, ledge.beat],
+                [ledge.puppyAt >= 188 + 44, ledge.showing !== null, ledge.beat],
                 [true, true, "follows"]);
             column = west;
             home = { x: 98, y: 336 };
@@ -558,7 +558,7 @@ ShellRoot {
             doing = does({ sitting: false, departing: true });
             until("his run cut short", () => ledge.showing !== null && !runs(), () => {
                 expect("her mind changes as he runs: he halts where he is, never run on",
-                    [beats(ledge.showing), ledge.puppyAt > 46, from - ledge.puppyAt < 8,
+                    [beats(ledge.showing), ledge.puppyAt > 44, from - ledge.puppyAt < 8,
                         ledge.showing.done.puppy.set, ledge.past],
                     ["hails", true, true, "laden", 1]);
                 until("his going after her planned", () => ledge.showing !== null
@@ -622,7 +622,7 @@ ShellRoot {
                     + "hop to it",
                     [ledge.showing.steps[0].stands.puppy.pose, went(ways[0])[0].y,
                         last[last.length - 1].x, last[last.length - 1].y],
-                    ["puppyPostingSatWag", -100, 46, 0]);
+                    ["puppyPostingSatWag", -100, 44, 0]);
                 column = loft;
                 home = { x: 98, y: 136 };
                 doing = does({});

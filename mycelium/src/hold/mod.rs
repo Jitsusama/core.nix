@@ -39,6 +39,7 @@
 //! - [`title`]: the window title the program set last, for one joining
 //! - [`environment`]: the person's environment now, given to each start
 //! - [`journal`]: where a holder says how each run of its program ended
+//! - [`launcher`]: the launcher a start runs within, as declared by then
 //! - [`kept`]: what is held in a folder, listed once and kept while
 //!   nothing it was read of has moved
 //! - [`outcome`]: how a hold ended, and the last its program showed, kept
@@ -71,6 +72,7 @@ pub mod journal;
 pub mod kept;
 pub mod kept_path;
 pub mod kit;
+pub mod launcher;
 pub mod listed;
 pub mod modes;
 pub mod named;

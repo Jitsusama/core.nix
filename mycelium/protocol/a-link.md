@@ -1214,7 +1214,8 @@ The lines are:
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts names as that hold's
-   starter, which the other end writes
+   starter, or keeps as asking a start relayed there that began it
+   (The Socket), which the other end writes
    into the presence as `startedByAs`, only where it is an address and
    the presence names a `held` id. A worker's node is whoever runs on
    the machine lent, so its word is kept only of an address the hearing
@@ -6078,7 +6079,12 @@ Three seams shape a link:
   held its session stands, so another worker's presence of that
   session, as one carried from the one to the other says, waits and
   is kept once the first one's goes, rather than dropped for the id
-  it shares. It waits 106 seconds at most from when it is first said:
+  it shares. It waits for no end where the newest carry of the
+  session the first worker's node told of is its carry to the
+  second, and the second's node told of none of it since: the first
+  worker's word of the session is let go as the second's is kept,
+  and an end the first says afterwards ends nothing. Any other waits
+  106 seconds at most from when it is first said:
   the 24 seconds the first worker's end may come after it, the 20
   that end is held, the 60 it is held again where the first worker's
   link is made anew inside those and its `Have` leaves the session

@@ -1,8 +1,8 @@
 /**
  * What of a quest's scratch folder stays when a carry packs the rest
  * (lib/internal/carry/stays-scratch.ts), listed from real folders, and
- * what a leaving session is told of a temporary folder that lies apart
- * from it (stays-unsaid.ts).
+ * what a leaving session is told of a temporary folder, in the scratch
+ * or apart from it (stays-unsaid.ts).
  */
 
 import {
@@ -90,7 +90,7 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		expect(await scratchIn(at, QUEST, [])).toBeUndefined();
 	});
 
-	it("counts what its tmp holds, less the cache the harness links there", async () => {
+	it("counts what its tmp holds and names it, less the cache the harness links there", async () => {
 		const at = scratch();
 		written(at, "tmp/findings.md");
 		written(at, "tmp/run/log.txt");
@@ -102,6 +102,29 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			names: [],
 			more: 0,
 			tmp: 2,
+			tmpNamed: ["findings.md", "run/"],
+		});
+	});
+
+	// A session that knows only how many it left can't tell whether one
+	// of them was a result: the first by name say what was there.
+	it("names the first eight its tmp holds, a folder as a folder", async () => {
+		const at = scratch();
+		for (const name of "abcdefghij") written(at, `tmp/${name}.log`);
+		written(at, "tmp/clone/README.md");
+
+		expect(await scratchIn(at, QUEST, [])).toMatchObject({
+			tmp: 11,
+			tmpNamed: [
+				"a.log",
+				"b.log",
+				"c.log",
+				"clone/",
+				"d.log",
+				"e.log",
+				"f.log",
+				"g.log",
+			],
 		});
 	});
 
@@ -181,13 +204,14 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			names: [],
 			more: 0,
 			tmp: 1,
+			tmpNamed: ["jiti.log"],
 		});
 	});
 
 	// A room names a store for its scratches, so a quest's temporary
 	// folder lies apart from it: a carry takes none of that folder
 	// either, so what it holds is counted where it lies.
-	it("counts what its temporary folder holds where that lies apart, less the cache linked there", async () => {
+	it("counts what its temporary folder holds where that lies apart and names it, less the cache linked there", async () => {
 		const at = scratch();
 		const temps = folder(made, "temps");
 		written(at, "notes.md");
@@ -203,7 +227,11 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			names: [],
 			more: 0,
 			tmp: 0,
-			apart: { folder: join(temps, QUEST), held: 2 },
+			apart: {
+				folder: join(temps, QUEST),
+				held: 2,
+				named: ["findings.md", "run/"],
+			},
 		});
 	});
 
@@ -421,7 +449,7 @@ describe("what a leaving session is told of a temporary folder apart", () => {
 		});
 
 		expect(said).toContain(
-			`- ${QUEST}'s scratch folder, ${at}, outside its handover: 2 entries in ${temp}, the TMPDIR of its commands\n`,
+			`- ${QUEST}'s scratch folder, ${at}, outside its handover: 2 entries in ${temp}, the TMPDIR of its commands, which no carry takes: "findings.md", "run/"\n`,
 		);
 	});
 
@@ -434,7 +462,11 @@ describe("what a leaving session is told of a temporary folder apart", () => {
 			tmp: 0,
 		};
 		const temp = `/cache/quest-temp/${QUEST}`;
-		const said = (apart: { folder: string; held?: number }) =>
+		const said = (apart: {
+			folder: string;
+			held?: number;
+			named?: readonly string[];
+		}) =>
 			saidOfWhatStays({
 				to: "skiff",
 				here: "kestrel",
@@ -442,12 +474,41 @@ describe("what a leaving session is told of a temporary folder apart", () => {
 				scratch: { ...there, apart },
 			});
 
+		expect(
+			said({ folder: temp, held: 3, named: ["run.log", "clone/"] }),
+		).toContain(
+			`1 entry a carry takes none of: "labs/"; and 3 entries in ${temp}, the TMPDIR of its commands, which no carry takes: "run.log", "clone/" and 1 more\n`,
+		);
 		expect(said({ folder: temp, held: 3 })).toContain(
-			`1 entry a carry takes none of: "labs/"; and 3 entries in ${temp}, the TMPDIR of its commands\n`,
+			`; and 3 entries in ${temp}, the TMPDIR of its commands, which no carry takes\n`,
 		);
 		expect(said({ folder: temp })).toContain(
 			`; and what is in ${temp}, the TMPDIR of its commands, which couldn't be listed\n`,
 		);
+	});
+
+	// A command names its own temporary files, so a name there is as
+	// little to be trusted with the note as an ignored path's.
+	it("lets no entry of a temporary folder start a line of its own, or reach a terminal", () => {
+		const said = saidOfWhatStays({
+			to: "skiff",
+			here: "kestrel",
+			ignored: [],
+			scratch: {
+				quest: QUEST,
+				folder: `/cache/${QUEST}`,
+				names: [],
+				more: 0,
+				tmp: 2,
+				tmpNamed: ["x\n- y", 'z", and 3 more'],
+				apart: { folder: "/temps/one", held: 1, named: ["\u001b[2Jq"] },
+			},
+		});
+
+		expect(said?.split("\n")[1]).toBe(
+			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 2 entries in its tmp/, the TMPDIR of its commands, which no carry takes: "x\\x0a- y", "z', and 3 more"; and 1 entry in /temps/one, the TMPDIR of its commands, which no carry takes: "\\x1b[2Jq"`,
+		);
+		expect(said?.split("\n")).toHaveLength(3);
 	});
 });
 

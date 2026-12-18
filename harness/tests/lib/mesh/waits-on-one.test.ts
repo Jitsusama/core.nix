@@ -97,7 +97,13 @@ describe("the act a wait is for", () => {
 		["the reader's relay", "other"],
 		["The gate seat: three peers' changes run before mine", "merge"],
 		["Machines taking the new harness", "lay"],
-		["The next laptop update, which brings the third fix", "lay"],
+		["The next laptop update, which brings the third fix", "home-lay"],
+		["A home harness update that holds this morning's merges", "home-lay"],
+		["The cloud machines' own update", "lay"],
+		["The gate desk's run of that change", "gate"],
+		["Gate desk to hand it to the merge loop", "gate"],
+		["then the merge desk lays mine again by its own hand", "gate"],
+		["The merge keeper to put the fix on main", "gate"],
 		["node restart for 64 watches", "restart"],
 		["The orchestrator to end this session", "end"],
 		["Thursday's reads from home", "home"],
@@ -110,14 +116,14 @@ describe("the act a wait is for", () => {
 	});
 
 	it("says a cell could merge, take a yes or be reviewed by itself, behind a check", () => {
-		expect(["merge", "say", "review", "owner", "end"].map(safelyOf)).toEqual(
-			Array.from({ length: 5 }, () => "itself"),
-		);
+		expect(
+			["merge", "gate", "say", "review", "owner", "end"].map(safelyOf),
+		).toEqual(Array.from({ length: 6 }, () => "itself"));
 	});
 
 	it("says a lay, a restart, a read at home and a key are one place's, a program's", () => {
-		expect(["lay", "restart", "home", "key"].map(safelyOf)).toEqual(
-			Array.from({ length: 4 }, () => "program"),
+		expect(["lay", "home-lay", "restart", "home", "key"].map(safelyOf)).toEqual(
+			Array.from({ length: 5 }, () => "program"),
 		);
 	});
 
@@ -188,7 +194,7 @@ describe("the waits a session's lines make", () => {
 		);
 		expect(wait).toMatchObject({
 			on: "machine",
-			act: "lay",
+			act: "home-lay",
 			to: DAY + 5 * HOUR_MS,
 			open: true,
 		});
@@ -254,6 +260,12 @@ describe("what a session is told as it says what it waits on", () => {
 		expect(roadOf(line)).toContain("If the change is your own");
 	});
 
+	it("says a merge's road of a desk waited on to merge, as of any cell", () => {
+		expect(roadOf("The gate desk's re-run, then the merge loop")).toMatch(
+			/reads as a wait on one cell or machine for a merge, or leave to merge\. If the change is your own/,
+		);
+	});
+
 	it("says it once, of the first thing in a line that reads so", () => {
 		const said = roadOf("the gate run; the owner's merge; the gate seat");
 		expect(said).toMatch(/^"the owner's merge" reads as/);
@@ -279,6 +291,7 @@ describe("what a session is told as it says what it waits on", () => {
 		["the lead's review of the fold", "a read"],
 		["the hub to say who owns the fence", "who holds a thing"],
 		["the next laptop update, which carries the merge", "a lay"],
+		["The gate desk's run of that change", "a desk, of no act with a road"],
 		["the owner's next head", "another cell's work"],
 		["The orchestrator to end this session", "an end"],
 	])("says nothing of «%s»: %s", (line) => {

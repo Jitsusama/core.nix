@@ -248,7 +248,7 @@ pub struct Hello {
     /// and none is asked of it.
     #[serde(default)]
     pub hyphae: bool,
-    /// Whether it answers what a room asks to be told of an outside
+    /// Whether it answers what a machine asks to be told of an outside
     /// source its machine reads ([`Frame::Senses`](super::Frame::Senses)),
     /// or refuses it saying why; an end older than this skips the
     /// frame, as one it can't read, so the asker would wait on an
@@ -274,13 +274,13 @@ pub struct Hello {
     /// older than this keeps the fewer, so no more are told it.
     #[serde(default)]
     pub many: bool,
-    /// Whether it admits the arrival of a seat that carries itself
-    /// from a room beside its machine, by its maker's word that the
-    /// room was given the quest, and opens its refusal of an arrival
-    /// with [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an
-    /// end that says this too; an end older than this admits only an
-    /// arrival its maker told of and refuses in words of its own, so
-    /// no seat is parked toward it.
+    /// Whether it admits the arrival of a session that carries itself from
+    /// a machine beside its machine, by its maker's word that the machine
+    /// was given the quest, and opens its refusal of an arrival with
+    /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED) to an end that
+    /// says this too; an end older than this admits only an arrival its
+    /// maker told of and refuses in words of its own, so no session is
+    /// parked toward it.
     #[serde(default)]
     pub seats: bool,
     /// Whether it tells its node of every take that names its
@@ -293,19 +293,19 @@ pub struct Hello {
     #[serde(default)]
     pub brakes: bool,
     /// Whether its end hands its node the start of a session that a
-    /// room its machine made carries back to it, while a carry it
-    /// asked that room itself for the person stands unanswered, and
-    /// asks no carry back of a worker it would start nothing for; an
-    /// end older than this refuses that start as each a worker asks,
-    /// so a room asked to carry back to it carries none.
+    /// machine its machine made carries back to it, while a carry it asked
+    /// that machine itself for the person stands unanswered, and asks no
+    /// carry back of a worker it would start nothing for; an end older than
+    /// this refuses that start as each a worker asks, so a machine asked to
+    /// carry back to it carries none.
     #[serde(default)]
     pub homes: bool,
     /// Whether it takes a worker's word of a session living on a
     /// machine that worker links itself ([`super::shown`]): kept for
     /// its node's list alone where that node tells stubs, and let go,
     /// said once a session, where not. An end older than this says in
-    /// its log each such word it lets go, and a room says one again
-    /// as its session's state moves, so none is told it.
+    /// its log each such word it lets go, and a machine says one again as
+    /// its session's state moves, so none is told it.
     #[serde(default)]
     pub lists: bool,
     /// Whether its node keeps a start that says nobody attends its

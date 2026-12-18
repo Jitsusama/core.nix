@@ -56,9 +56,9 @@ impl<S: Store> Shared<S> {
     /// placement lets them once it links ([`Admits::takes`]): its
     /// provider is asked to start it again ([`made::start_again`]), the
     /// node's loop is told to dial it, and the start waits for it as one
-    /// waits for a machine just made, in the fence `fence`. So a room
-    /// that kept its lanes is started before another is made beside it.
-    /// One that costs is started only for a start that may cost. Where
+    /// waits for a machine just made, in the fence `fence`. So an agents'
+    /// machine that kept its lanes is started before another is made beside
+    /// it. One that costs is started only for a start that may cost. Where
     /// none is started, answers why not, if one would have done, for the
     /// refusal of what is tried next to say: that it costs, that its
     /// provider is no longer asked, or its provider's refusal. Starts it
