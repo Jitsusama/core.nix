@@ -63,14 +63,17 @@ fn a_machine_that_holds_sessions_evaluates_no_changed_run_and_says_where_it_goes
             said.contains(TURNED_AWAY),
             "{arguments:?} wasn't told the machine, why and where the run goes: {ran:?}"
         );
-        assert!(
-            !said.contains("so changed-checks runs here"),
-            "a run turned away said that it runs here: {ran:?}"
-        );
-        assert!(
-            !said.contains("no builder or evaluator answered"),
-            "a run turned away blamed builders nobody asked: {ran:?}"
-        );
+        // Neither what a run evaluated here is told, nor what one that
+        // found no builder is.
+        for untrue in [
+            "so changed-checks runs here",
+            "no builder or evaluator answered",
+        ] {
+            assert!(
+                !said.contains(untrue),
+                "{arguments:?} was told «{untrue}», which isn't so: {ran:?}"
+            );
+        }
     }
     assert!(
         changed.kept_at(&changed.head).is_empty(),
