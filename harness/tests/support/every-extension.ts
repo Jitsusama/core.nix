@@ -13,7 +13,10 @@
  * factory runs and its `session_start` handlers fire inside that
  * conversation. pi is faked: what an extension registers is kept, and
  * anything else it calls answers nothing. The report also names the
- * tools so registered that a session declares as it starts.
+ * tools so registered that a session declares as it starts, and the
+ * places in the package that asked which folder the process stands in
+ * while an extension's modules were evaluated, before its factory was
+ * called.
  */
 
 import { readdirSync, realpathSync, statSync } from "node:fs";
@@ -21,6 +24,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { ToolLoadout } from "@earendil-works/pi-coding-agent";
 import { installHost, withSession } from "../../lib/core/session/index.ts";
+import { stoodIn as stoodInAtFirst } from "../package/asks-the-folder.ts";
 import { type FakePi, fakePi } from "./fake-pi.ts";
 import { sessionHost } from "./session-host.ts";
 
@@ -37,6 +41,17 @@ export interface Loaded {
 	 * registering activates, less any a tool's loadout hides.
 	 */
 	readonly declared: readonly string[];
+	/**
+	 * The places in the package that asked the process which folder it
+	 * stands in while an extension's modules were evaluated, before its
+	 * factory ran: a file and line, and the file that reached it.
+	 */
+	readonly stoodIn: readonly string[];
+	/**
+	 * Whether a module that asks so as it loads, behind an import and
+	 * loaded once already by this file, was seen asking.
+	 */
+	readonly stoodInSeen: boolean;
 }
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -65,6 +80,103 @@ function extensionEntries(): string[] {
 			}
 		})
 		.sort();
+}
+
+/** A module that asks which folder the process stands in as it loads. */
+const ASKS_AS_IT_LOADS = join(ROOT, "tests", "package", "asks-the-folder.ts");
+
+/** The module the fixture's ask is made in, behind the one imported. */
+const ASKS_BEHIND = "tests/package/asks-the-folder-behind.ts";
+
+/** This file, from the package's folder: its frames are no module's. */
+const THIS = "tests/support/every-extension.ts";
+
+/** The frame of {@link importing} on a stack, by the function's name. */
+const IMPORTING = /^\s*at (?:async )?importing \(/u;
+
+/** A frame of node's own code or of none: path.resolve asks too. */
+const NO_MODULES = /\bnode:[\w/.-]+:\d+:\d+\)?$|\(<anonymous>\)$|\(native\)$/u;
+
+/** How a frame ends: the line and column of its place in a file. */
+const LINE_AND_COLUMN = /:(\d+):\d+\)?$/u;
+
+/**
+ * The file and line of a stack's frame, from the package's folder,
+ * where the frame is the package's own code and no dependency's.
+ */
+function ownPlace(frame: string): string | undefined {
+	const at = frame.indexOf(`${ROOT}/`);
+	if (at < 0) return undefined;
+	const place = frame.slice(at + ROOT.length + 1);
+	if (place.includes("node_modules")) return undefined;
+	return place.replace(LINE_AND_COLUMN, ":$1");
+}
+
+/**
+ * Where in the package the call with this stack was made while a module
+ * was being evaluated, or nothing where it wasn't or a dependency made
+ * it. The stack of such a call passes through {@link importing}, where
+ * a timer an earlier extension left running, whose stack begins at the
+ * timer, asks of a folder long known. The place is of the code that
+ * called, past node's own functions, with the next file of the package
+ * on the stack: a helper asks when a module calls it as it loads, and
+ * the module is the one to mend. A dependency's own ask is left out,
+ * since the loader's and the compiler's are among them and are no
+ * module's of the package. The place is answered first and what there
+ * is to say of it second, since many modules reach one that asks.
+ */
+function askedAsItLoaded(stack: string): [string, string] | undefined {
+	const frames = stack.split("\n").slice(1);
+	const load = frames.findIndex((frame) => IMPORTING.test(frame));
+	if (load < 0) return undefined;
+	const places = frames
+		.slice(0, load)
+		.filter((frame) => !NO_MODULES.test(frame))
+		.map(ownPlace)
+		.filter((place) => !place?.startsWith(`${THIS}:`));
+	const [asker] = places;
+	if (asker === undefined) return undefined;
+	const file = asker.slice(0, asker.lastIndexOf(":"));
+	const reached = places.find(
+		(place) => place !== undefined && !place.startsWith(`${file}:`),
+	);
+	return [
+		asker,
+		reached === undefined ? asker : `${asker}, reached from ${reached}`,
+	];
+}
+
+/**
+ * Runs `load`, which imports modules and calls nothing they export, and
+ * adds to `asked` each place in the package that asked the process
+ * which folder it stands in meanwhile ({@link askedAsItLoaded}), by
+ * the place, with the first module seen to reach it. pi may
+ * import a keyed package's modules before it knows the folder a session
+ * works in (a start held at its launcher's go, which core.nix's
+ * modules/pi/windowed-pi builds into pi), so a module that reads the
+ * folder as it loads would read its launcher's. Only an ask made while
+ * a module is evaluated is counted: one a module starts as it loads and
+ * makes a tick later, off a timer or a promise, is not.
+ */
+async function importing<T>(
+	asked: Map<string, string>,
+	load: () => Promise<T>,
+): Promise<T> {
+	const cwd = process.cwd;
+	const frames = Error.stackTraceLimit;
+	// A module many imports deep asks from far below this file's frame.
+	Error.stackTraceLimit = Number.POSITIVE_INFINITY;
+	process.cwd = () => {
+		const place = askedAsItLoaded(new Error("asked").stack ?? "");
+		if (place !== undefined && !asked.has(place[0])) asked.set(...place);
+		return cwd.call(process);
+	};
+	try {
+		return await load();
+	} finally {
+		process.cwd = cwd;
+		Error.stackTraceLimit = frames;
+	}
 }
 
 /** The listener count of every event the process has listeners for. */
@@ -186,7 +298,14 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 	// pi's, so it is counted before the extensions are.
 	await import("@earendil-works/pi-coding-agent");
 	const before = listeners();
+	const stoodIn = new Map<string, string>();
+	const seen = new Map<string, string>();
 	const failed: string[] = [];
+	try {
+		await importing(seen, () => jiti.import(ASKS_AS_IT_LOADS));
+	} catch (error) {
+		failed.push(`asks-the-folder (load): ${String(error)}`);
+	}
 	const tools: FakePi["recorded"]["tools"] = [];
 	for (const id of conversations) {
 		const pi = lenientPi();
@@ -196,7 +315,10 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 			try {
 				// The host loads a conversation's extensions inside it.
 				await withSession(id, async () => {
-					const factory = await jiti.import(entry, { default: true });
+					const factory = await importing<(pi: FakePi) => unknown>(
+						stoodIn,
+						() => jiti.import(entry, { default: true }),
+					);
 					await factory(pi);
 				});
 			} catch (error) {
@@ -226,6 +348,13 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 		added,
 		failed,
 		declared: declaredAtStart(tools),
+		stoodIn: [...stoodIn.values()].sort(),
+		// This file's own import loaded the fixture first, as it loaded
+		// the modules every extension shares: a load that took those from
+		// a cache would see neither ask.
+		stoodInSeen:
+			stoodInAtFirst === process.cwd() &&
+			[...seen.keys()].some((place) => place.startsWith(`${ASKS_BEHIND}:`)),
 	};
 }
 
