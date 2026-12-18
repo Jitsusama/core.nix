@@ -20,7 +20,12 @@ import {
 	parkedPath,
 } from "../../lib/internal/session/park-marker.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
-import { leavingWith, machineIn, piCarry } from "./support/carry-machines.ts";
+import {
+	leavingLog,
+	leavingWith,
+	machineIn,
+	piCarry,
+} from "./support/carry-machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -46,14 +51,7 @@ async function leaving(parked: boolean) {
 		markParked(
 			{
 				session: SESSION,
-				sessionFile: join(
-					one.home,
-					".pi",
-					"agent",
-					"sessions",
-					"--src-app--",
-					`2026-11-07T20-00-00-000Z_${SESSION}.jsonl`,
-				),
+				sessionFile: leavingLog(one.home, SESSION),
 				cwd: tree,
 				addresses: ["PARKD1"],
 				quest: QUEST,

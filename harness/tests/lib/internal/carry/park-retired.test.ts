@@ -59,6 +59,18 @@ type Said = ParkLine | { kind: "failed"; why: string };
  * undefined), and its cache carry, pending warms and timed wake's
  * note beside it.
  */
+/** The session's done file as its pack wrote it, saying `over` too. */
+const doneSaying = (over: Record<string, unknown> = {}): string =>
+	JSON.stringify({
+		session: SESSION,
+		quest: HYPHA,
+		cwd: "~",
+		trees: [],
+		landsParked: true,
+		parked: { parkedAt: PACKED },
+		...over,
+	});
+
 function left(parkedAt: string | null = PACKED) {
 	const root = folder(made, "left");
 	const workspaces = join(root, "scratch");
@@ -72,14 +84,7 @@ function left(parkedAt: string | null = PACKED) {
 	mkdirSync(dirname(done), { recursive: true });
 	writeFileSync(
 		done,
-		JSON.stringify({
-			session: SESSION,
-			quest: HYPHA,
-			cwd: "~",
-			trees: [],
-			landsParked: true,
-			parked: { addresses: ["RETIRE"], parkedAt: PACKED },
-		}),
+		doneSaying({ parked: { addresses: ["RETIRE"], parkedAt: PACKED } }),
 	);
 	if (parkedAt !== null) {
 		markParked(
@@ -186,37 +191,17 @@ describe("the park a packed session left, retired", () => {
 	});
 
 	it.each([
-		[
-			"says no park was packed",
-			{ session: SESSION, quest: HYPHA, cwd: "~", trees: [] },
-		],
+		["says no park was packed", { landsParked: undefined, parked: undefined }],
 		[
 			"is another session's, written under this one's name",
-			{
-				session: "01a19111-another",
-				quest: HYPHA,
-				cwd: "~",
-				trees: [],
-				landsParked: true,
-				parked: { parkedAt: PACKED },
-			},
+			{ session: "01a19111-another" },
 		],
-		[
-			"is another hypha's",
-			{
-				session: SESSION,
-				quest: "QEST-20261218-OTHERS",
-				cwd: "~",
-				trees: [],
-				landsParked: true,
-				parked: { parkedAt: PACKED },
-			},
-		],
+		["is another hypha's", { quest: "QEST-20261218-OTHERS" }],
 	])(
 		"ends 1, keeping a marker that stands, where the done file %s",
 		(_what, said) => {
 			const { retires, said: lines, marker, done, beside } = left();
-			writeFileSync(done, JSON.stringify(said));
+			writeFileSync(done, doneSaying(said));
 
 			const code = retires();
 
@@ -235,17 +220,7 @@ describe("the park a packed session left, retired", () => {
 
 	it("believes each of those done files as a handover, so only whose it is refuses it", () => {
 		const { retires, marker, done } = left();
-		writeFileSync(
-			done,
-			JSON.stringify({
-				session: SESSION,
-				quest: HYPHA,
-				cwd: "~",
-				trees: [],
-				landsParked: true,
-				parked: { parkedAt: PACKED },
-			}),
-		);
+		writeFileSync(done, doneSaying());
 
 		const code = retires();
 
@@ -275,17 +250,7 @@ describe("the park a packed session left, retired", () => {
 
 		it("goes by the node's word over a done file that names another moment", () => {
 			const { retires, marker, done } = left();
-			writeFileSync(
-				done,
-				JSON.stringify({
-					session: SESSION,
-					quest: HYPHA,
-					cwd: "~",
-					trees: [],
-					landsParked: true,
-					parked: { parkedAt: SINCE },
-				}),
-			);
+			writeFileSync(done, doneSaying({ parked: { parkedAt: SINCE } }));
 
 			const code = retires({ "parked-at": PACKED });
 

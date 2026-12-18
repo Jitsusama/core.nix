@@ -31,6 +31,7 @@ import {
 	parkedPath,
 } from "../../../../lib/internal/session/park-marker.ts";
 import {
+	leavingLog,
 	leavingWith,
 	linesOf,
 	PI_CARRY,
@@ -395,14 +396,7 @@ describe.skipIf(!fenceLaid())(
 			markParked(
 				{
 					session: SESSION,
-					sessionFile: join(
-						one.home,
-						".pi",
-						"agent",
-						"sessions",
-						"--src-app--",
-						`2026-11-07T20-00-00-000Z_${SESSION}.jsonl`,
-					),
+					sessionFile: leavingLog(one.home, SESSION),
 					cwd: join(one.home, "src", "app"),
 					addresses: ["FENCD1"],
 					quest: QUEST,
