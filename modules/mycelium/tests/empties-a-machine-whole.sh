@@ -60,8 +60,10 @@ owing=$(session gull kestrel Q-FOUR "$to_say")
 # Count the records handed to the judge, not the seconds that takes.
 fresh
 cut_short
-listing "$holding" "$joined" "$(session swift kestrel Q-ONE)" \
-	"$(session kite merlin Q-ONE)" "$(session stork merlin Q-TWO)"
+swift=$(session swift kestrel Q-ONE)
+kite=$(session kite merlin Q-ONE)
+stork=$(session stork merlin Q-TWO)
+listing "$holding" "$joined" "$swift" "$kite" "$stork"
 (
 	from=kestrel to=osprey asks=(mycelium) state=$WORK/state
 	all=1 named='[]' typed=null tab=$'\t' to_wants=0
