@@ -210,6 +210,35 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
+    // What its holder took from an answer stands until it hears
+    // the daemon away, so each going after an answer is said, in
+    // whatever words the last one was.
+    #[test]
+    fn a_daemon_that_answers_and_goes_the_same_way_twice_is_said_away_each_time() {
+        let folder = folder("again");
+        let socket = folder.join(SOCKET);
+        let daemon = UnixListener::bind(&socket).expect("a socket to listen at");
+        let none = || json!({"id": 2, "records": []});
+        let serving = thread::spawn(move || {
+            for _ in 0..2 {
+                serves(&daemon, &[none()]);
+            }
+        });
+        let heard = RefCell::new(Vec::new());
+        // Its holder goes once it has heard the daemon away twice.
+        let hear = |kept: Kept| {
+            heard.borrow_mut().push(kept);
+            let away = |kept: &&Kept| matches!(kept, Kept::Away(_));
+            heard.borrow().iter().filter(away).count() < 2
+        };
+        followed(&socket, &hear, &|| {});
+        serving.join().expect("the daemon's thread");
+        let hung = || Kept::Away("the daemon hung up".to_owned());
+        let told = [Kept::Says(none()), hung(), Kept::Says(none()), hung()];
+        assert_eq!(heard.into_inner(), told, "what its holder was handed");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn with_no_runtime_folder_nothing_is_followed() {
         follow(None, |_| {
