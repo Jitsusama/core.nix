@@ -13,26 +13,31 @@ let
   # A check that runs a case of tests/ on the account's real niri, nested
   # in the sandbox (tests/lib/nested-niri.sh), with these programs beside
   # niri on its PATH and these words after the case's own name.
-  onNiri =
-    name: beside: words:
+  onNiri = onNiriWith { };
+  # The same, with these set beside niri's own, for what niri starts there.
+  onNiriWith =
+    set: name: beside: words:
     let
       files = lib.filterAttrs (file: _: lib.hasPrefix "niri/" file) (account graphical).xdg.configFile;
       inherit (pkgs) mesa;
     in
     pkgs.runCommandLocal name
-      {
-        nativeBuildInputs = [
-          niri
-          pkgs.dbus
-          pkgs.sway-unwrapped
-        ]
-        ++ beside;
-        # niri draws in software, as the desktop's machine does.
-        __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
-        LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
-        GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
-        LIBGL_ALWAYS_SOFTWARE = 1;
-      }
+      (
+        set
+        // {
+          nativeBuildInputs = [
+            niri
+            pkgs.dbus
+            pkgs.sway-unwrapped
+          ]
+          ++ beside;
+          # niri draws in software, as the desktop's machine does.
+          __EGL_VENDOR_LIBRARY_FILENAMES = "${mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+          LIBGL_DRIVERS_PATH = "${mesa}/lib/dri";
+          GBM_BACKENDS_PATH = "${mesa}/lib/gbm";
+          LIBGL_ALWAYS_SOFTWARE = 1;
+        }
+      )
       ''
         export HOME=$PWD XDG_CONFIG_HOME=$PWD OPENED=$PWD/opened
         ${lib.concatLines (
@@ -56,6 +61,34 @@ onLinux {
     onNiri "an-act-copies-text-to-the-desktop" [
       pkgs.wl-clipboard
     ] "${./tests/copies-text-on-niri.sh} ${lib.getExe copy}";
+
+  # open-file has niri start a kitty window holding Neovim on the file its
+  # one path leads to, only where that is a file under a folder its act
+  # names, and open-sent one on the bytes it is fed, as the kind its act
+  # names; the real Neovim obeys nothing the file or its folder brings,
+  # runs no command a key asks for, changes nothing and keeps no file of
+  # what was sent; and asked with no
+  # environment, as an act asks, neither opens anything through a niri no
+  # session started (tests/opens-a-file-on-niri.sh). kitty draws in a
+  # font of the sandbox's own, which has none.
+  an-act-opens-a-file-on-the-desktop =
+    let
+      open = pkgs.callPackage ./open-file.nix { inherit niri; };
+      sent = pkgs.callPackage ./open-sent.nix { inherit niri; };
+    in
+    onNiriWith
+      {
+        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+        # The shell a session's niri hands what it starts, which a key
+        # typed into Neovim would run a command in.
+        SHELL = lib.getExe pkgs.bash;
+      }
+      "an-act-opens-a-file-on-the-desktop"
+      [
+        pkgs.jq
+        pkgs.kitty
+      ]
+      "${./tests/opens-a-file-on-niri.sh} ${lib.getExe open} ${lib.getExe sent}";
 
   # open-page has niri start xdg-open on its one address, whole and unread
   # by any shell; asked with no environment, as an act asks, it finds only
