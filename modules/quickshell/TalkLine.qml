@@ -41,7 +41,9 @@ Scope {
     // Whether it's up, and on which screen: the one focused as the chord came.
     property bool up: false
     // The sessions are told as the line takes the keys and as it gives
-    // them back, for a guard on where his keys are (Sessions.keysWent).
+    // them back, for a guard on where his keys are (Sessions.keysWent)
+    // and since no window shows him a session while it has them
+    // (Sessions.focusShows).
     onUpChanged: {
         if (up)
             Sessions.layerTook("the talk line");
