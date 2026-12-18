@@ -168,6 +168,10 @@ async function packedParked() {
 	return { home: to.home, env, piStartedWith, landedRecord };
 }
 
+/** Who a node says carried the session, and why, as it starts the arrival. */
+const CARRIED_BY = `node@${thisMachine()}`;
+const CARRIED_FOR = "its machine is let go";
+
 /** Runs the parked arrival under `env`, answering its code and lines. */
 async function arrivesParked(env: NodeJS.ProcessEnv) {
 	const ran = await piCarrySaid(
@@ -178,12 +182,14 @@ async function arrivesParked(env: NodeJS.ProcessEnv) {
 		thisMachine(),
 		"--session",
 		SESSION,
+		`--by=${CARRIED_BY}`,
+		`--why=${CARRIED_FOR}`,
 		"--parked",
 	);
 	return { code: ran.code, lines: linesOf(ran.stdout), stderr: ran.stderr };
 }
 
-/** The words a node starts a parked arrival's hold with. */
+/** The nine words a node starts a parked arrival's hold with. */
 const HELD = {
 	Ok: {
 		HeldOwn: {
@@ -191,11 +197,13 @@ const HELD = {
 			command: [
 				"sh",
 				"-c",
-				'exec pi-carry arrive "$1" --from "$2" --session "$3" --parked',
+				'exec pi-carry arrive "$1" --from "$2" --session "$3" --by="$4" --why="$5" --parked',
 				"pi-carry",
 				QUEST,
 				thisMachine(),
 				SESSION,
+				CARRIED_BY,
+				CARRIED_FOR,
 			],
 		},
 	},

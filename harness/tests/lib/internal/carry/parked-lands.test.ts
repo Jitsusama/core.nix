@@ -32,16 +32,25 @@ const kept = (more: Record<string, unknown> = {}) => ({
 	...more,
 });
 
-/** The words a node starts a parked arrival's hold with. */
+/**
+ * The nine words a node starts a parked arrival's hold with: who
+ * carried it and why follow the session.
+ */
 const ARRIVAL = [
 	"sh",
 	"-c",
-	'exec pi-carry arrive "$1" --from "$2" --session "$3" --parked',
+	'exec pi-carry arrive "$1" --from "$2" --session "$3" --by="$4" --why="$5" --parked',
 	"pi-carry",
 	QUEST,
 	"osprey",
 	SESSION,
+	"node@osprey",
+	"its machine is let go",
 ];
+
+/** {@link ARRIVAL} with the word at `place` (from 0) said as `word`. */
+const arrivalWith = (place: number, word: string): string[] =>
+	ARRIVAL.map((said, at) => (at === place ? word : said));
 
 /** What a landing may be told to answer in place of going well. */
 interface Goes {
@@ -373,15 +382,33 @@ describe("a parked landing refused by its node, or as it writes", () => {
 		expect(await landParked(one.given)).toMatchObject({ parked: true });
 	});
 
+	it("parks a hold started with no word of who carried it", async () => {
+		const one = landing({ held: { ok: true, command: ARRIVAL.slice(0, 7) } });
+
+		expect(await landParked(one.given)).toMatchObject({ parked: true });
+	});
+
 	it("parks no hold that wasn't started as this session's arrival", async () => {
 		const others: Goes[] = [
 			// A session's own hold, the landing asked from inside it.
 			{ held: { ok: true, command: ["pi", "--session", "01a19111-pi-asker"] } },
-			// Another session's arrival.
+			// Another session's arrival, another hypha's, one from another machine.
+			{ held: { ok: true, command: arrivalWith(6, "01a19111-pi-other") } },
+			{ held: { ok: true, command: arrivalWith(4, "QEST-20261218-OTHER1") } },
+			{ held: { ok: true, command: arrivalWith(5, "kestrel") } },
+			// Another's arrival whose last words, who carried it and why,
+			// are said as this one's hypha, machine and session.
 			{
 				held: {
 					ok: true,
-					command: [...ARRIVAL.slice(0, -1), "01a19111-pi-other"],
+					command: [
+						...ARRIVAL.slice(0, 4),
+						"QEST-20261218-OTHER1",
+						"kestrel",
+						QUEST,
+						"osprey",
+						SESSION,
+					],
 				},
 			},
 			// The same words, but no arrival.
