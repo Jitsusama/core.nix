@@ -9,10 +9,17 @@
 //! lists and `cells/NODE/MACHINE/ADDRESS` one, `machines/NODE` every
 //! machine it lists and `machines/NODE/NAME` one. So a sense of
 //! `machines/tern` is told of a machine that arrives after it was said.
+//!
+//! A machine's line says more than how it is reached: the commits its
+//! system and its harness were built from, when it last updated, its
+//! node's build and start, and how full its disks are, each as the
+//! node's record of the machine holds it. So a cell that waits on an
+//! update, a lay or a disk senses the machine and is told.
 
 use serde_json::Value;
 
 use super::changes::{self, Fields, Said, named};
+use super::sources::Kind;
 use super::{Refused, Sense, Unit, Wanted};
 
 /// The source of what a node keeps of each cell it lists.
@@ -38,8 +45,28 @@ const WORDS: [(&str, &str, &[&str]); 2] = [
 /// title as its writer wrote it.
 const NAMES: [(&str, &str); 3] = [(CELLS, "machine"), (CELLS, "quest"), (CELLS, "title")];
 
-/// The fields of each source that hold a count.
-const COUNTS: [(&str, &str); 1] = [(MACHINES, "sessions")];
+/// The fields of each source that hold a commit, in lowercase hex:
+/// the one a machine's system was built from, and the one the
+/// harness its sessions start under was.
+const COMMITS: [(&str, &str); 2] = [(MACHINES, "system"), (MACHINES, "harness")];
+
+/// The fields of each source that hold a time: when a machine's last
+/// update ended, the time of the commit its node's build was made
+/// from, and when its node started.
+const TIMES: [(&str, &str); 3] = [
+    (MACHINES, "updated"),
+    (MACHINES, "revision"),
+    (MACHINES, "started"),
+];
+
+/// The fields of each source that hold a count: the sessions a
+/// machine runs, and the hundredths in use of the disk its account's
+/// home is on and of the one its node's data home is on.
+const COUNTS: [(&str, &str); 3] = [
+    (MACHINES, "sessions"),
+    (MACHINES, "disk"),
+    (MACHINES, "workdisk"),
+];
 
 /// How many parts a unit of each source holds after it at the most:
 /// the node, then the machine and the cell's address, or the machine.
@@ -86,6 +113,12 @@ fn shape(source: &str, field: &str) -> Option<String> {
     if NAMES.contains(&(source, field)) {
         return Some("a name".to_owned());
     }
+    if COMMITS.contains(&(source, field)) {
+        return Some(Kind::Hex.to_string());
+    }
+    if TIMES.contains(&(source, field)) {
+        return Some(Kind::Time.to_string());
+    }
     COUNTS
         .contains(&(source, field))
         .then(|| "a count".to_owned())
@@ -104,6 +137,12 @@ fn held(source: &str, field: &str, value: &Value) -> Option<Vec<String>> {
     if NAMES.contains(&(source, field)) {
         return Some(vec![named(value.as_str()?)]);
     }
+    if COMMITS.contains(&(source, field)) {
+        return Some(vec![Kind::Hex.held(value)?]);
+    }
+    if TIMES.contains(&(source, field)) {
+        return Some(vec![Kind::Time.held(value)?]);
+    }
     if COUNTS.contains(&(source, field)) {
         let count = value.as_u64().filter(|count| *count < 1_000_000_000)?;
         return Some(vec![count.to_string()]);
@@ -111,11 +150,20 @@ fn held(source: &str, field: &str, value: &Value) -> Option<Vec<String>> {
     None
 }
 
-/// Each field of `source`, in the order its words, names and counts
-/// are listed.
+/// Whether the field `field` of `source` may hold `value`: none of a
+/// field that source has none of.
+#[must_use]
+pub fn holds(source: &str, field: &str, value: &Value) -> bool {
+    held(source, field, value).is_some()
+}
+
+/// Each field of `source`, in the order its words, names, commits,
+/// times and counts are listed.
 fn fields(source: &str) -> Vec<&'static str> {
     let words = WORDS.iter().map(|(of, field, _)| (*of, *field));
-    let of = words.chain(NAMES).chain(COUNTS);
+    let of = (words.chain(NAMES).chain(COMMITS))
+        .chain(TIMES)
+        .chain(COUNTS);
     of.filter(|(of, _)| *of == source)
         .map(|(_, field)| field)
         .collect()
@@ -130,14 +178,17 @@ fn one(unit: &Unit) -> bool {
 }
 
 /// What `line`, one the node says of itself, holds: `unit` and
-/// `fields`, each field one of its source's.
+/// `fields`, each field one of its source's. A field that source has
+/// none of is left out and the line taken: a worker's node takes its
+/// maker's lines, and one of them may run a build that names a field
+/// the other doesn't yet.
 ///
 /// # Errors
 ///
 /// When it is no object of `unit` and `fields` alone, its unit is no
 /// cell or machine whole of a source a node reads of itself, or a
-/// field is none of that source's or holds what that field may not.
-/// Why names the field and never says a value back.
+/// field of that source's holds what it may not. Why names the field
+/// and never says a value back.
 pub fn said(line: &Value) -> Result<Said, String> {
     let line = line.as_object().ok_or("a line is an object")?;
     if line
@@ -164,10 +215,11 @@ pub fn said(line: &Value) -> Result<Said, String> {
     let source = unit.source().to_owned();
     let mut fields = Fields::new();
     for (field, value) in said {
-        let held = held(&source, field, value).ok_or_else(|| match shape(&source, field) {
-            Some(shape) => format!("the field {field} holds {shape}"),
-            None => format!("{source} has no field {field}"),
-        })?;
+        let Some(shape) = shape(&source, field) else {
+            continue;
+        };
+        let held = held(&source, field, value)
+            .ok_or_else(|| format!("the field {field} holds {shape}"))?;
         fields.insert(field.clone(), held);
     }
     Ok(Said {
@@ -352,10 +404,6 @@ mod tests {
     fn a_line_holding_anything_but_its_sources_fields_is_refused_whole() {
         for (line, why) in [
             (
-                json!({"unit": CELL, "fields": {"reach": "ready"}}),
-                "cells has no field reach",
-            ),
-            (
                 json!({"unit": CELL, "fields": {"state": "parked"}}),
                 "the field state holds one of",
             ),
@@ -404,7 +452,8 @@ mod tests {
             ),
             (
                 "machines/tern on=price",
-                "machines has no field price: its fields are reach, sessions",
+                "machines has no field price: its fields are reach, system, harness, updated, \
+                 revision, started, sessions, disk, workdisk",
             ),
             ("cells/tern state=parked", "names none it could"),
         ] {

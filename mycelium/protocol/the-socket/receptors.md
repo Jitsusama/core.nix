@@ -1956,11 +1956,28 @@ told of a machine that arrives after it was said.
 | `cells` | `title` | its window's title, as a name, where it has one |
 | `machines` | `reach` | `ready`, `unreachable` or `stopped`, as its links reach it |
 | `machines` | `sessions` | how many sessions on it are busy or idle, a count |
+| `machines` | `system` | the commit of core its system was built from, in lowercase hex, where it says one |
+| `machines` | `harness` | the commit of the harness its sessions start under, in lowercase hex, where its profile names one |
+| `machines` | `updated` | when its last update to its configuration's main ended, as a time, where an updater keeps one |
+| `machines` | `revision` | the time of the commit its node's build was made from, where its node says one |
+| `machines` | `started` | when its node started, as a time |
+| `machines` | `disk` | how much of the disk holding its account's home is in use, a count of hundredths from 0 to 100 |
+| `machines` | `workdisk` | the same of the disk its node's data home is on, where that is another disk |
 
 A name is kept as a check's name is: its first 100 letters, each letter
 outside a term's value kept as `_`, so a term compares with it and no
 cell is told a title as its writer wrote it. The node's own machine is
-`ready`, being the one that says so. A cell or a machine never ends as
+`ready`, being the one that says so. Each field of a machine past
+`sessions` is read from the record the node keeps of the machine,
+its own from its minute's measure, so a cell that waits on a
+machine's update, on a harness laid there, on its node's start or on
+its disk senses the machine and asks nothing again. A field its
+record lacks is left unsaid, and so is a word of the record in no
+shape its field holds. `disk` and `workdisk` are said in steps of 5,
+at or under what is in use, and a step moves only once the disk
+stands a whole step from the one last said, so a disk resting at a
+step's edge is said once: `disk=70` is a disk more than 65 and less
+than 75 hundredths in use. A cell or a machine never ends as
 a change does; one the node no longer lists is said no more, and is
 let go a day after it was last said, as any unit no reader said is.
 
@@ -1971,7 +1988,10 @@ says `cells` or `machines` under `sources` is refused as one that says
 `changes` is. A saying of either from a receptor is refused, `cells is
 what the node says of its own records, and no receptor's to say`, and
 a line the node says of itself out of shape is its own fault, said in
-its log. A sense of either is refused as it is gathered where no line
+its log. A field of a line that this node's build names none for is
+left out and the line taken, since a worker machine's node takes its
+maker's lines and either may run the newer build. A sense of either
+is refused as it is gathered where no line
 could answer it: a unit beneath a cell or a machine, a field the
 source has none of, or a term none of whose values its field could
 hold.

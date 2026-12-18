@@ -102,7 +102,7 @@ const LONGEST_TIME: usize = 30;
 /// What one field may hold: a kind of this build's, or one word of a
 /// list the table gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Kind {
+pub(super) enum Kind {
     /// A number or its digits, below a thousand million.
     Count,
     /// A time, held to the second.
@@ -136,7 +136,7 @@ impl Kind {
     /// a term ([`is_value`](super::is_value)), so a sense can name it
     /// and it rests as it was told: a time before the year 0 opens
     /// with `-`, and is none.
-    fn held(&self, value: &Value) -> Option<String> {
+    pub(super) fn held(&self, value: &Value) -> Option<String> {
         let held = match self {
             Self::Count => {
                 let count = match value {
