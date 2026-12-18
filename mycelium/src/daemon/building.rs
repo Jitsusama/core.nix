@@ -312,45 +312,48 @@ mod tests {
         let building = Building::default();
         building.made("network", Duration::from_millis(7));
         building.rests("network", Duration::from_secs(3));
-        building.rests("network", Duration::from_secs(5));
+        building.rests("network", Duration::from_secs(4));
         let now = building.taken();
         assert_eq!(
             now,
-            by_kind([("network", resting(took(1, 1, 7), 5_000))]),
+            by_kind([("network", resting(took(1, 1, 7), 4_000))]),
             "the newest rest stands beside what the kind took"
         );
         let before = by_kind([("cell", resting(took(4, 2, 9), 2_000))]);
         let later = by_kind([
             ("cell", resting(took(4, 2, 9), 2_000)),
-            ("network", resting(took(3, 2, 15), 5_000)),
+            ("network", resting(took(3, 2, 15), 4_000)),
         ]);
         assert_eq!(
             rose(&before, &later),
-            by_kind([("network", resting(took(3, 2, 15), 5_000))]),
+            by_kind([("network", resting(took(3, 2, 15), 4_000))]),
             "a kind that rose is said with its rest, and one nothing asked for is left out"
         );
     }
 
     // A kind built once a window is as every kind was, and its rest is
-    // not said; one that rests longer is what the line is read for.
+    // not said; one that rests longer is what the line is read for. A
+    // rest is said to a tenth of a second, and one that is a window to
+    // the tenth is said nowhere, in the line or the file.
     #[test]
     fn a_line_says_the_rest_of_each_kind_that_rests_longer_than_a_window() {
         let rose = by_kind([
-            ("network", resting(took(96, 12, 172), 5_000)),
+            ("network", resting(took(96, 12, 172), 4_000)),
             ("said", resting(took(45, 45, 43), 1_000)),
+            ("team", resting(took(45, 45, 31), 1_090)),
             ("session", resting(took(222, 37, 52), 1_640)),
         ]);
         assert_eq!(
             said(&rose).as_deref(),
             Some(
                 "watches' records built in the last minute: network 12 of 96 asks in 172 ms \
-                 with rests of 5 s, session 37 of 222 in 52 ms with rests of 1.6 s, \
-                 said 45 of 45 in 43 ms"
+                 with rests of 4 s, session 37 of 222 in 52 ms with rests of 1.6 s, \
+                 said 45 of 45 in 43 ms, team 45 of 45 in 31 ms"
             ),
         );
         assert_eq!(
-            (rose["network"].rests_ms(), rose["said"].rests_ms()),
-            (Some(5_000), None),
+            ["network", "session", "said", "team"].map(|kind| rose[kind].rests_ms()),
+            [Some(4_000), Some(1_640), None, None],
             "and its file is told the same, in milliseconds"
         );
     }

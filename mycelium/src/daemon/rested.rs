@@ -124,12 +124,13 @@ mod tests {
             BETWEEN_SENDS,
             "and a kind built twice rests a window, three builds not yet known"
         );
-        let fourth = [40, 40, 40, 2].map(Duration::from_millis);
+        let fourth = [40, 40, 1, 1].map(Duration::from_millis);
         let fourth = fourth.into_iter().fold(Took::default(), Took::with);
         assert_eq!(
             fourth.rests(),
-            RESTS_AT_MOST,
-            "a fourth build lets the first go, and the middle of the last three stands"
+            Duration::from_millis(1_500),
+            "a fourth build lets the first go: of 40 ms, 1 ms and 1 ms the middle is 1 ms, \
+             where the first three would rest it the longest"
         );
     }
 }

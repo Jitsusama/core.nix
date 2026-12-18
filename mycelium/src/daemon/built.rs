@@ -254,7 +254,7 @@ mod tests {
             Arc::ptr_eq(&first.build, &again.build),
             "the very same records"
         );
-        assert!(!again.behind, "which hold the change asked at");
+        assert!(again.until.is_none(), "which hold the change asked at");
         holds.step("next");
         tokio::time::advance(BETWEEN_SENDS).await;
         let next = built.records(&holds, "session", 2).expect("held");
@@ -304,23 +304,28 @@ mod tests {
             json!(""),
             "which lacks the change"
         );
-        assert!(shared.behind, "and says it may be behind");
+        assert_eq!(
+            shared.until,
+            Some(Instant::now() + BETWEEN_SENDS / 2),
+            "and says it may be behind, until the window is over"
+        );
         tokio::time::advance(BETWEEN_SENDS / 2).await;
         let newer = built.records(&holds, "session", 2).expect("held");
         assert_eq!(holds.builds(), 2, "once it passes, the change is built");
         assert_eq!(
             (
                 newer.build.records()["session:a"].value()["step"].clone(),
-                newer.behind
+                newer.until
             ),
-            (json!("wrote"), false),
+            (json!("wrote"), None),
             "and holds the change, owing nothing more"
         );
     }
 
     /// A daemon holding one record of the kind it is named for, which
-    /// it takes the processor time given to make.
-    struct One(&'static str, Duration);
+    /// it takes the processor time given to make, and is then kept
+    /// waiting the time given after it, taking none.
+    struct One(&'static str, Duration, Duration);
 
     impl Holds for One {
         fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
@@ -331,6 +336,9 @@ mod tests {
             (kind == self.0).then(|| {
                 // What its making takes, which a build is to count.
                 takes(self.1);
+                // And the wait a busy machine puts in a build's way,
+                // which costs its node nothing.
+                std::thread::sleep(self.2);
                 let one = Record::from(record(kind, "a", 1, json!({})));
                 BTreeMap::from([(format!("{kind}:a"), one)])
             })
@@ -358,7 +366,7 @@ mod tests {
     #[tokio::test]
     async fn the_time_a_build_took_is_counted_with_it() {
         let slow = Duration::from_millis(2);
-        let holds = One("counted-with-its-time", slow);
+        let holds = One("counted-with-its-time", slow, Duration::ZERO);
         let built = Built::default();
         built
             .records(&holds, "counted-with-its-time", 1)
@@ -371,8 +379,9 @@ mod tests {
     }
 
     // A node of 334 sessions built each of nine kinds about once a
-    // second, carries at 17 ms a build and networks at 13 ms, and its
-    // watches' builds took 3.7% of a core. A kind built is shared for
+    // second, carries at 17 ms a build and networks at 15 ms, and its
+    // watches' builds were a fifth of the processor time it took. A
+    // kind built is shared for
     // as many times what its builds take as keeps them to one part in
     // RESTS of a core, so what a kind costs is bounded whatever the
     // realm's size, and a kind cheap to build is as fresh as it was.
@@ -381,15 +390,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_kind_whose_builds_are_costly_is_shared_until_it_has_rested() {
         let kind = "rests-by-its-cost";
-        let (cost, holds) = (
-            Duration::from_millis(2),
-            One(kind, Duration::from_millis(2)),
-        );
+        let cost = Duration::from_millis(2);
+        let holds = One(kind, cost, Duration::ZERO);
         let built = Built::default();
         for told in 1..=3 {
             let given = built.records(&holds, kind, told).expect("held");
             assert!(
-                !given.behind,
+                given.until.is_none(),
                 "until three builds say what it costs, it is built anew each window"
             );
             tokio::time::advance(BETWEEN_SENDS).await;
@@ -397,8 +404,8 @@ mod tests {
         let third = Instant::now() - BETWEEN_SENDS;
         let resting = built.records(&holds, kind, 4).expect("held");
         assert_eq!(
-            (asks_and_builds(kind), resting.behind),
-            (Some((4, 3)), true),
+            asks_and_builds(kind),
+            Some((4, 3)),
             "a window after its third build of 2 ms it is shared, not built anew"
         );
         let until = resting.until.expect("the moment it may be built anew");
@@ -411,8 +418,8 @@ mod tests {
         tokio::time::advance(RESTS_AT_MOST).await;
         let rested = built.records(&holds, kind, 4).expect("held");
         assert_eq!(
-            (asks_and_builds(kind), rested.behind),
-            (Some((5, 4)), false),
+            (asks_and_builds(kind), rested.until),
+            (Some((5, 4)), None),
             "and once it has rested, the change it was asked at is built"
         );
         let rests = Building::of_process().taken()[kind].rests;
@@ -422,10 +429,38 @@ mod tests {
         );
     }
 
+    // A build a busy machine kept waiting cost its node no more for
+    // the wait, so it rests its kind no longer: a rest is counted
+    // from the processor time the build's thread took, not from the
+    // time that passed. Three milliseconds of waiting would rest the
+    // kind four seconds, were the wait counted.
+    #[tokio::test(start_paused = true)]
+    async fn a_build_kept_waiting_rests_its_kind_no_longer() {
+        let kind = "kept-waiting";
+        let holds = One(kind, Duration::ZERO, Duration::from_millis(3));
+        let built = Built::default();
+        for told in 1..=4 {
+            let given = built.records(&holds, kind, told).expect("held");
+            assert!(
+                given.until.is_none(),
+                "it is built anew each window, as a kind cheap to build is: build {told}"
+            );
+            tokio::time::advance(BETWEEN_SENDS).await;
+        }
+        assert_eq!(
+            (
+                asks_and_builds(kind),
+                Building::of_process().taken()[kind].rests
+            ),
+            (Some((4, 4)), BETWEEN_SENDS),
+            "four builds for four asks, and the count says it rests a window"
+        );
+    }
+
     // The process keeps one count, so these kinds are no other test's.
     #[tokio::test(start_paused = true)]
     async fn each_ask_for_a_kind_is_counted_and_a_build_only_where_one_is_made() {
-        let holds = One("counted-where-built", Duration::ZERO);
+        let holds = One("counted-where-built", Duration::ZERO, Duration::ZERO);
         let built = Built::default();
         for _ in 0..3 {
             built
