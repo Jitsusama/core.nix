@@ -37,7 +37,7 @@ use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
 
 mod asked;
-mod asks;
+pub(crate) mod asks;
 mod seen;
 
 /// How long the node waits on one settling before it says in its log that
@@ -906,7 +906,7 @@ mod tests {
     }
 
     /// HARBOR's carry from skiff to tern, ordered `hours` ago.
-    fn carried(hours: i64) -> Kept {
+    pub(super) fn carried(hours: i64) -> Kept {
         let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(hours);
         Kept {
             id: format!("s-harbour:{at}"),

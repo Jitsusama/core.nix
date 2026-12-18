@@ -125,5 +125,12 @@
   one, the view fitted to them with every one in sight at two desks and a phone's, no nearer
   than three steps by key and the whole web for none, the foot's words for it in place of the
   pairs, its address escaped whole and landed once the node has said its networks, and the
-  outline led by its cells with the rest standing back
+  outline led by its cells with the rest standing back; and the places lent to the marks of
+  an earlier moment the web holds none for: no mark the web holds moved, its own places as they
+  were once nothing is lent, no mark of a moment laid over another on a day that ended four
+  hundred cells, the ground by a busy cell lent again to one that stood at another time, and
+  none lent the ground of a husk the web holds now; and the outline of an earlier moment: the
+  cells that were there folded as they stood then, one ended since a row by its address, and
+  no row for who needs him, a machine in trouble, the balance or what was spent, which the
+  node keeps of now alone
 ''

@@ -72,20 +72,26 @@ mod began;
 #[path = "main/sprout_drawn.rs"]
 mod sprout_drawn;
 use began::{began_elsewhere, started_said};
+#[path = "main/renaming.rs"]
+mod renaming;
 #[path = "main/sending.rs"]
 mod sending;
 use sending::Sending;
 #[path = "main/sharing.rs"]
 mod sharing;
-use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing};
+use sharing::{Gift, SHARE_SAYS_PAST, Sharing, Unsharing, unshare};
 #[path = "main/sprout_gives.rs"]
 mod sprout_gives;
+#[path = "main/sprout_refused.rs"]
+mod sprout_refused;
 #[path = "main/sprouting.rs"]
 mod sprouting;
 use sprouting::Sprouting;
 #[path = "main/starting.rs"]
 mod starting;
 use starting::{Starting, start};
+#[path = "main/of_started.rs"]
+mod of_started;
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
@@ -343,6 +349,14 @@ enum Action {
     /// Prints a JSON line, `{"quest", "stopped", "from"}`.
     #[command(after_help = "Example:\n  mycelium unshare QEST-20261112-HARBOR --from skiff")]
     Unshare(Unsharing),
+    /// Gives a hypha its HYPH id on each machine that shares it.
+    ///
+    /// Asked on a machine no machine made, of a hypha no session lives
+    /// on: what this machine keeps of it goes by the new id at once,
+    /// and each sharer's at its link's next look. Prints a JSON line,
+    /// `{"quest", "was", "mentions", "files", "said"}`.
+    #[command(after_help = "Example:\n  mycelium rename QEST-20261112-HARBOR")]
+    Rename(renaming::Renaming),
     /// Carries a hypha and its sessions to another machine.
     ///
     /// Each of its sessions here carries its work into the hypha's
@@ -2481,6 +2495,8 @@ struct Holds {
     /// cut a start's tree ask where a cut failed.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
+    #[command(flatten)]
+    carrying: of_started::Carrying,
     /// For `self again`: starts it at once when the program running
     /// now next exits as parked.
     #[arg(long)]
@@ -2514,6 +2530,9 @@ enum HoldAct {
     /// the session that runs in it and the cell its node's book names as
     /// its starter may.
     End,
+    /// Carries a lane this session sprouted to the machine `--to` names,
+    /// for the reason `--why` says: its starter alone may.
+    Carry,
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
     Park,
@@ -2579,6 +2598,8 @@ enum Tree {
     /// The session held by this id, here or elsewhere, ended for good,
     /// with what its ender says of its tree.
     End(String, Option<hold::end::Tree>),
+    /// A lane this session's cell sprouted, carried to another machine.
+    Carry(of_started::Carry),
     /// The hold this command runs in, ended for good by the node whose
     /// worker socket it reaches, which finds it by the kernel's word.
     EndOwn,
@@ -2642,11 +2663,13 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         tree,
         command,
         at_once,
+        carrying,
         lines: Lines,
     } = holds;
     if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
         return Err("--tree is for holds ID end".to_owned());
     }
+    carrying.fits(matches!(act, Some(HoldAct::Carry)))?;
     let own = id.as_deref() == Some("self");
     if *at_once && !(own && matches!(act, Some(HoldAct::Again))) {
         return Err("--at-once is for holds self again".to_owned());
@@ -2688,6 +2711,7 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
         (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
         (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
+        (Some(id), Some(HoldAct::Carry)) => carrying.of(id).map(Tree::Carry),
         (Some(_), Some(HoldAct::Park)) if own => Ok(Tree::ParkOwn),
         (Some(id), Some(HoldAct::Park)) => Err(format!(
             "a hold is marked parked from within it, by holds self park: {id}'s program \
@@ -3739,11 +3763,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         });
     if let Some(asked) = tree(&action) {
         let asked = asked.map_err(asked_wrongly_by)?;
-        // A session on a worker machine has no node socket, so the end it asks
-        // of a hold goes to the worker socket its node named to it,
-        // which ends only a lane its cell sprouted beside.
-        if let (Tree::End(id, tree), Some(_)) = (&asked, via_worker) {
-            return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
+        // What a session on a worker machine asks of a lane its cell sprouted.
+        if let (Some(done), Some(_)) = (of_started::asked(&asked), via_worker) {
+            return done.map(|()| ExitCode::SUCCESS);
         }
         // Nor, under another account's node, a socket that says what it keeps.
         if let (Tree::HoldsKept, Some(_)) = (&asked, via_worker.filter(|at| taken::anothers(at))) {
@@ -3807,6 +3829,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             None => share(sharing, realm, &socket),
         },
         Action::Unshare(unsharing) => unshare(unsharing, realm),
+        Action::Rename(renaming) => renaming::renames(renaming, realm, &socket),
         Action::Carry {
             here,
             quest,
@@ -4207,6 +4230,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             return attach_next(socket, realm, &held, this);
         }
         Tree::End(id, tree) => print_reply(socket, &Request::End(EndAsked { held: id, tree })),
+        Tree::Carry(_) => Err(of_started::no_worker()),
         Tree::EndOwn => end_own(socket),
         Tree::ParkOwn => park_own(),
         Tree::StoodOwn => stood_own(),
@@ -5110,6 +5134,7 @@ fn run_link(
     // A folder the link is told itself stands; the rest are its node's,
     // or its own environment's where its node is from before the ask.
     let kept = kept_by_node(&socket, awaited, account)?;
+    let relays = kept.as_ref().is_some_and(|keeps| keeps.relays);
     let (held, parked, said, copies) = match kept {
         Some(keeps) => {
             here.steer.get_or_insert(keeps.steers);
@@ -5170,9 +5195,8 @@ fn run_link(
         lender: None,
         // Nor answers any gate, which only the node's own links answer.
         gates: None,
-        // Nor tells of other machines' sessions, which only the node's
-        // own links know whether to.
-        relays: false,
+        // And tells of other machines' sessions where its node relays.
+        relays,
         shown: None,
     };
     let proven = |far: &String| Proven {
@@ -7422,7 +7446,7 @@ fn shared_within(
             });
         let left = wait.left_after(began.elapsed());
         let reached = given.and_then(|()| {
-            let mut node = reached::Node::new(socket);
+            let mut node = reached::Node::woken_by(socket, &shares, &quest, &to);
             reached::reach(&shares, &quest, (&machine, &to), left, &mut node)
         });
         // Nobody hears it once the wait for it ended.
@@ -7547,18 +7571,6 @@ fn writing_left(
     })
 }
 
-/// Stops sending a quest: to the one machine `--from` names, or to every
-/// machine, printing a JSON line saying so.
-fn unshare(unsharing: Unsharing, realm: String) -> io::Result<()> {
-    let Unsharing { here, quest, from } = unsharing;
-    let (_, _, shares) = open(here, realm)?;
-    match from.as_deref() {
-        Some(from) => shares.take_back(from, &quest)?,
-        None => shares.ledgers().stop(&quest)?,
-    }
-    print_line(&serde_json::json!({"quest": quest, "stopped": true, "from": from}))
-}
-
 /// Where this machine's timings are kept: in the node's state, or the
 /// one `here` names.
 fn timings_kept(here: &Here) -> mycelium::timings::Log {
@@ -7673,7 +7685,7 @@ fn sprout(
     // A quest named is held to a quest's id here, and the taints it
     // tolerates to what a sprout may name, before either socket is asked.
     if let Some(refused) = sprouting::asked_wrongly(&asked, by.0, below.is_some()) {
-        return quest_refused(&asked.output, refused);
+        return sprout_refused::failing(&asked.output, refused);
     }
     // A worker's session can't open the node's own socket, so it asks the
     // worker socket its node told it, `below`: where one is told, no
@@ -7690,7 +7702,7 @@ fn sprout(
         .map(|named| folder_named(tilde_as_home(named), &cwd))
         .transpose()?
     {
-        Some(Err(twice)) => return refusing(&asked.output, twice),
+        Some(Err(twice)) => return sprout_refused::judged_here(&asked.output, twice),
         named => named.and_then(Result::ok),
     };
     let mut sprouting = asked.asks(folder, &cwd);
@@ -7699,7 +7711,7 @@ fn sprout(
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.
-    // With `-o json`, a refusal is printed as the node answers one.
+    // With `-o json`, a refusal is printed as the node answers one first.
     let home = std::env::home_dir().ok_or_else(|| io::Error::other("no home folder"))?;
     // This machine's name is needed only where no machine is named; one
     // named that can't be told from this one is judged as elsewhere, by
@@ -7711,7 +7723,7 @@ fn sprout(
     };
     let judged = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
         Ok(sprouted) => sprouted,
-        Err(refused) => return refusing(&asked.output, refused),
+        Err(refused) => return sprout_refused::judged_here(&asked.output, refused),
     };
     taken_as(&mut sprouting, judged.took.as_deref());
     let unhoused = with_none(&mut sprouting, &judged, (&cwd, &home, &here));
@@ -7731,7 +7743,7 @@ fn sprout(
     // ask, so nothing began, and it is asked nothing more: the same
     // ask without the word is another (`sprouting::before_a_word`).
     if let Some(before) = sprouting::before_a_word(&asked, &answer) {
-        return quest_refused(&asked.output, before);
+        return sprout_refused::failing(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the
@@ -7751,10 +7763,13 @@ fn sprout(
         }
         answer = reply.into();
     }
+    // Printed as the node answered, where that is asked for: one that
+    // refused fails below all the same, in the words it fails by.
     if asked.output.json() {
-        return print_line(&answer);
+        print_line(&answer)?;
     }
     let started = match answer {
+        Answer::Ok(_) if asked.output.json() => return Ok(()),
         Answer::Ok(Response::Started(started)) => started,
         Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Answer::Err(why) => return Err(io::Error::other(why)),
@@ -7870,16 +7885,6 @@ fn typed(socket: &Path) -> Option<String> {
         .then(|| whole.to_owned())
 }
 
-/// Refuses a sprout judged on this machine's own disk, before its
-/// node is asked: printed as the node answers a refusal with `-o
-/// json`, the command's own error otherwise.
-fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()> {
-    if output.json() {
-        return print_line(&Answer::Refused(refused));
-    }
-    Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why))
-}
-
 /// What `mycelium sprout --quest` says where the node it asked is from
 /// before a sprout named the quest its session works, at either
 /// socket: that node refused the whole ask, so nothing began, and the
@@ -7897,17 +7902,6 @@ const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was 
 fn refused_before_quest(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `quest`";
     matches!(answer, Answer::Err(why) if why.starts_with(unread))
-}
-
-/// Refuses a sprout naming a quest, or saying nobody attends it, for
-/// what `refused` says, before its node is asked or once a node from
-/// before the option has refused it: with `-o json` printed as either
-/// socket answers a failure, the command's own error otherwise.
-fn quest_refused(output: &Output, refused: io::Error) -> io::Result<()> {
-    if output.json() {
-        return print_line(&Answer::Err(refused.to_string()));
-    }
-    Err(refused)
 }
 
 /// Says that the zone's path `asked` names, which names no place, was
@@ -10239,10 +10233,10 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         answer = answered_below(worker, &ask, &again)?;
     }
     if before_quest(&ask, &answer) {
-        return quest_refused(&asked.output, io::Error::other(BEFORE_QUEST));
+        return sprout_refused::failing(&asked.output, io::Error::other(BEFORE_QUEST));
     }
     if let Some(before) = sprouting::below_before(&ask, &answer) {
-        return quest_refused(&asked.output, before);
+        return sprout_refused::failing(&asked.output, before);
     }
     if asked.join && answer.get("Err").is_none() {
         tell!(
@@ -10250,17 +10244,15 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
              worker's session yet, whose socket answers no words to join a lane by"
         );
     }
-    match answer.get("Err").and_then(serde_json::Value::as_str) {
-        Some(why) if !asked.output.json() => Err(again(&why)),
-        Some(_) => {
-            // As JSON the refusal goes as the node said it, and the
-            // name beside it, where a person or a harness reads it.
-            if let Some(name) = &once {
-                tell!("mycelium sprout: asked under the name {name}; --once {name} asks again");
-            }
-            print_line(&answer)
-        }
-        None => print_line(&answer),
+    // A refusal fails however it is printed, in the node's words and
+    // with the name to ask again under; as JSON it is printed first.
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str);
+    if refused.is_none() || asked.output.json() {
+        print_line(&answer)?;
+    }
+    match refused {
+        Some(why) => Err(again(&why)),
+        None => Ok(()),
     }
 }
 
@@ -10351,23 +10343,6 @@ fn end_own(socket: &Path) -> io::Result<()> {
             )
         })?;
     print_reply(socket, &Request::End(EndAsked { held, tree: None }))
-}
-
-/// Ends the lane held as `id` that this session's cell sprouted on a
-/// machine beside its own, by asking the worker socket its node named to
-/// it, which ends it only where its own book names that cell the
-/// start's starter. What `tree` says of the tree is a word of a node's
-/// own socket alone, which the worker socket's ask has no place for,
-/// so it is refused here and nothing is asked.
-fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
-    if tree.is_some() {
-        return Err(asked_wrongly_by(
-            "--tree is a word of a node's own socket alone, and a session on a worker machine \
-             ends only the lane its own cell sprouted beside: holds ID end, with no --tree",
-        ));
-    }
-    let ask = serde_json::json!({"EndStarted": {"held": id}});
-    asked_of_own(&ask, "no lane sprouted beside is ended")
 }
 
 /// What `mycelium holds` says, ahead of why, where the hold a process

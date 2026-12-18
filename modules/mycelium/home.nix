@@ -780,7 +780,14 @@ in
   imports = [
     ../mycelium-repositories/home.nix
     ../signing/home.nix
-    ./state-subvolume.nix
+    # The hour's runs that keep what they told in the nodes' state
+    # folder are named to its move, as its other writers are.
+    (import ./state-subvolume {
+      hourly = [
+        tells.unneeded.unit
+        tells.unlisted.unit
+      ];
+    })
     (lib.mkRemovedOptionModule
       [
         "jitsusama"

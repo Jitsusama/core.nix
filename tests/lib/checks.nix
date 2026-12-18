@@ -57,6 +57,9 @@ in
       lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
       agents = self.lib.cargoForAgents pkgs;
       agentsBuilt = pkgs.callPackage ../../modules/nix-offload/cargo.nix { };
+      # A cargo as a toolchain gives it: a tree named for the toolchain,
+      # which says no main program.
+      toolchain = pkgs.runCommandLocal "toolchain-1.0" { } "mkdir -p $out/bin";
       # Each file the flake gives for its text, by where it lies in core
       # and a line its reader looks for, so a file that moves or loses
       # the line fails here and not in a machine's check.
@@ -159,6 +162,8 @@ in
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
         "lib.cargoForAgents of a package set is modules/nix-offload's cargo, its command cargo" =
           agents.drvPath == agentsBuilt.drvPath && hasSuffix "/bin/cargo" (getExe agents);
+        "lib.cargoForAgents given a toolchain as its cargo runs the cargo in it, by name" =
+          (agents.override { cargo = toolchain; }).runs == "${toolchain}/bin/cargo";
         "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
           heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
         "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =

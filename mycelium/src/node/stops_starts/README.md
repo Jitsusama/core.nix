@@ -15,9 +15,10 @@ What `../stops_starts.rs` keeps in files of their own:
   say nothing is there.
 - `carried_unwhole.rs`: how many sessions this machine carried off
   that no settling says whole elsewhere, as its node says it in its
-  machine's record: which session left, that the count is made from
-  the kept lines and how seldom, and that a node that can't count
-  says none.
+  machine's record: which session left, that a carry counted is
+  written down and stays counted however old, that the count holds
+  no clock and is made anew as the files it reads move, and that a
+  node that can't count says none.
 - `cordons.rs`: how an armed node cordons a machine its watch
   would empty before it empties it: which look cordons one and
   that it moves nothing then, that one machine is cordoned to be
@@ -117,13 +118,15 @@ What `../stops_starts.rs` keeps in files of their own:
   line says of those its reading passed.
 - `released.rs`: how a node asks for its own machine to be
   stopped once its keeper releases it, with no look: the line of
-  root's file that names where its keeper's word lies, what is
-  taken as that word, the 300 s nothing must be on the machine
-  together, what the log is told, and the asking, a line of a
-  day's file beside the request and then the request.
+  root's file that names where its keeper's word lies, the lines
+  that name the taints which keep it up no more once released,
+  what is taken as that word, the 300 s nothing must be on the
+  machine together, what the log is told, and the asking, a line
+  of a day's file beside the request and then the request.
 - `stops_itself.rs`: how a node asks for its own machine to be
   stopped: the file of root's that arms it by naming its machine
-  and may name where its keeper's word lies,
+  and may name where its keeper's word lies and the taints it
+  tolerates of a machine released,
   which look has it judge, what keeps the machine up, that one
   machine goes at a time, and the asking itself, a line of the
   day's file and then one request for root to read.

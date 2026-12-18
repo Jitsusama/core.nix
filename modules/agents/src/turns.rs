@@ -84,7 +84,7 @@ pub struct Weighing {
     /// makings (floor.rs), where any did.
     pub lifted: Option<&'static str>,
     /// Whether the sessions moved the rows by more than their fields:
-    /// a landing seen, a shut session placed or their list read.
+    /// a landing withdrawn, a shut session placed or their list read.
     pub beside: bool,
     /// Whether the sessions moved only by what no record told at once
     /// reads, so that no making was let run for it (floor.rs).
@@ -161,7 +161,7 @@ pub fn spelt(name: &str) -> String {
 ///
 /// So a field named is one that called for a making. The sessions move
 /// the rows by more than their fields, which names nothing here: a
-/// landing seen, a shut session placed, and the list first read
+/// landing withdrawn kept, a shut session placed, and the list first read
 /// (sources.rs's `hear_sessions`).
 #[must_use]
 pub fn differing(held: &Held, answer: &Value) -> Vec<String> {
@@ -545,7 +545,7 @@ mod tests {
             beside: true,
             ..Weighing::default()
         };
-        // A turn the floor held: the sessions moved, a landing seen
+        // A turn the floor held: the sessions moved, a shut one placed
         // beside them, and no rows were made, though a place's own were.
         turns.turned(start);
         turns.weighed(&sessions, start + ms(10));

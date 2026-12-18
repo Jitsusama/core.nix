@@ -1827,6 +1827,23 @@ what the last round read of either. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 
+On a worker machine whose node asks the machine that made it, what
+that machine told of a change is kept with the fence it was asked
+for: the strictest of the cells that sensed the change, or a unit
+above it, as the ask was made. A sense of a cell held stricter is
+told nothing of the change, as the sense is taken or as the change
+moves, whatever the worker machine's own table opens to it: that
+machine may keep the change to looser cells. Such a sense is told how
+the change stands, with nothing marked as changed, once that machine
+answers an ask of it at the cell's fence or a stricter one, or a
+reader on the worker machine says the whole of it. The node asks
+again, from the count 0, as the strictest fence a unit is sensed at
+moves. The fence a change was asked for is kept in memory alone: a
+node that starts again tells no sense a change that rested until a
+line says it, and holds it to the fence that line was asked for.
+What a reader on the worker machine said is told as its table judged
+the sense.
+
 Each sense has a record of what it was told: the latest of each unit,
 of at most 50 units, the one told longest ago going first. Records are
 numbered by one count a node, each by the count it last moved at. A

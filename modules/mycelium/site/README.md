@@ -35,6 +35,7 @@ that day, in the look he took for Code (the web-design skill's
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
 | `kept.ts`      | every place kept after: one that comes, one resized         |
 | `placing.ts`   | the laying run in slices, and the places the page keeps     |
+| `lent.ts`      | clear ground lent to a moment's cells that ended since      |
 | `view.ts`      | the whole map, or in on one cell, and where its outline is  |
 | `zoom.ts`      | how near the web is seen: a view moved and held in bounds   |
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
@@ -837,21 +838,55 @@ from no log of the page's (`past.ts`, `talked.ts`):
   message in the ten minutes drawn is filled, as at work, every other
   hollow, and none is ringed as needing him. The foot still counts who
   needs him and which looks wait as of now, since those are his to act
-  on now, and `n` comes back to now to open the next.
+  on now, and `n` comes back to now to open the next, in the map and in
+  the outline.
 - **Not a receptor's feedings,** nor his looks and talks, which are of
   now alone.
 
 Nothing moves as the day is played. A moment's web is drawn on the
 places the web keeps now (`placing.ts`): a cell that has ended since
-is lent a place beside them, settled once among the cells of the whole
-day, and the web's own places stand as they were when it is now again.
-A day's ended cells are several hundred and settling them all costs
-about a second, so past a handful they are settled in slices between
-frames, as the first laying is, and drawn once the last has its place;
-a place once lent is lent again as it was while the window stands, so
-only the first step back pays. A step then costs what a reading does.
-An earlier moment is drawn of the reading as it stood when he left now,
-so no reading that arrives meanwhile moves anything under it either.
+is lent a place beside them, once, and the web's own places stand as
+they were when it is now again. An earlier moment is drawn of the
+reading as it stood when he left now, so no reading that arrives
+meanwhile moves anything under it either.
+
+An earlier moment reads as calmly as now, though a busy day ends more
+cells than live (`lent.ts`). On 18 December 2026 his realm held 484
+living cells and 824 that had ended since and talked that day, 116 to
+146 of them at any moment, most of which had talked with the few cells
+most talk passes through. The web as it stands now has left no room
+there. Settled by the middle of who each talked with, as a cell that
+comes now is, they lay over the marks in the web's middle and over each
+other: six hours back 162 of 530 marks overlapped another, where now
+none does. So each is lent the clear ground nearest that middle, on
+rings walked outward from it:
+
+- **Clear of every mark the web holds now,** by twice the gap the
+  marks laid out part by (8 px at a desk), so what is lent reads as the
+  web's open edge and not as more of its packed middle. On that day the
+  marks of a moment three, six and eight hours back stood as far from
+  their nearest as now's do, 9.7 to 10.6 px at the median for now's 9.3,
+  with none overlapping, and the web's middle held as many marks as now.
+- **Clear of every other lent a place that stood while it did.** A cell
+  ended since stood from its first talk of the day to its last
+  (`past.ts`'s `endedOf`), and two that never stood at one moment are
+  never drawn together, so the ground about a busy cell is lent again
+  and again through the day rather than once, and a cell of the morning
+  stands as near who it talked with as one of the evening.
+- **A maker that has ended** is a husk the web holds now, drawn at
+  every moment: it stands throughout, whenever it last talked.
+- **One that talked with no mark placed** rests in open ground, as a
+  mark that talks with no one does; those that talked with a mark placed
+  are lent their places first, so most have one to stand by.
+
+Lending the day's 796 marks costs about a tenth of a second, where
+settling them had cost five, so past a handful they are lent in slices
+between frames, as the first laying is, and drawn once the last has its
+place; a place once lent is lent again as it was while the window
+stands, so only the first step back pays. A step then costs what a
+reading does. What is still wrong: a cell ended since that talks again,
+in spans read after its place was lent, keeps that place though it may
+now have stood while another lent the same ground did.
 
 The day is read from the node once, as the scale is first moved, by one
 ask over the sites' server that nothing holds after (`once.ts`), and
@@ -867,8 +902,29 @@ drawn (`opened.ts` reads the moment's web). It offers no act, since
 what a cell is asked to do it does now: a reading of then says it is
 one (`past.ts`), and Talk, a pick and every steer wait for now. Playing
 the day with a cell open keeps it open, saying each moment in turn,
-until a moment it wasn't there shuts it. The outline is of now: turning
-to it comes back first.
+until a moment it wasn't there shuts it.
+
+The outline lists the moment shown, as the map draws it (`outline.ts`).
+A screen reader reads the map through the outline alone, so an outline
+kept to now would leave the day unread to whoever reads that way. Turning
+to it keeps the moment, and the brackets and braces play the day in it:
+
+- **The cells that were there, folded as they stood then:** at work
+  those that said something in the ten minutes shown, waiting the rest,
+  and the receptors. A cell that has ended since is a row by its address.
+- **Nothing the node keeps of now alone:** no row of a cell that needs
+  him, since none stands so in a reading of then, no machine in trouble,
+  no Balance and no Spent today. An outline of now with a troubled
+  machine and one of this morning without it differ by what the node
+  keeps, not by what was so.
+- **The moment is said where the map says it,** in the title's turn and
+  at the foot. The scale stays hidden over the outline: the edge it
+  stands in is where the rows' marks and the cursor's sprig are.
+- **Escape and minus come back to now** as on the map, as the last
+  layer each steps out of: after a row open, a name being found and the
+  network held. The left arrow steps out as Escape does.
+- **A row opens as a cell does on the map at that moment:** how it
+  stood then, and no act.
 
 ## The Outline
 

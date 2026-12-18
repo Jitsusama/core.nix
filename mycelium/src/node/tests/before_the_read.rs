@@ -313,6 +313,7 @@ async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_s
             json!(socket.with_file_name("state")),
             "the folders the node was started with: {kept}"
         );
+        assert_eq!(kept["Ok"]["Keeps"]["relays"], json!(true), "it relays");
         let mut guards = Asking::of(&socket);
         guards.say(&json!({"Guarded": {}}));
         assert_eq!(
@@ -325,6 +326,13 @@ async fn a_links_end_is_told_what_its_node_keeps_and_guards_while_it_reads_its_s
     .await
     .expect("the end's run");
     stopped(running).await;
+}
+
+// A worker's node says no such word, so its links relay nothing.
+#[test]
+fn a_node_that_is_anothers_worker_says_its_links_relay_nothing() {
+    let said = folders_said(&a_machine("/a".as_ref(), "/b".as_ref()), (None, None));
+    assert_eq!(json!(said.expect("said")).get("relays"), None, "says none");
 }
 
 // The words left off the list: each reads the node's messages, or

@@ -490,7 +490,7 @@ export function laysAsked(
 						files: did.late.laid.files,
 						bytes: did.late.laid.bytes,
 					},
-		took === undefined
+		took?.taken === undefined
 			? undefined
 			: took.taken
 				? { kind: "archive", session, taken: true, bytes: took.archive.bytes }

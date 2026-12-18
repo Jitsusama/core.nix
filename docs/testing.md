@@ -151,7 +151,13 @@ adds a line to `~/.local/state/changed-checks/runs.jsonl` saying what each
 side's evaluation took, chunk by chunk, what it named, what its build
 took, and what the two sides held and how long the tree waited for its
 base where they went side by side, so these
-times are read from the runs rather than measured once. A build that
+times are read from the runs rather than measured once. The line holds
+how the base was got too, as `rung`: `kept` here already, `came` from
+another machine after a wait, `carried` from the record of a head of
+main it came after, or evaluated `whole`, with the seconds that took,
+any wait before it apart, and of a carry the head, how many files back
+it stood and how many of the base's checks were left to evaluate. The
+run says the same on a line of its own as the base is got. A build that
 never began, because what answers to `nix` on the machine ended 75
 having run nothing, is no build's end: the run ends 69 saying so, fails
 no check and keeps no pass, and its line holds `unbegun`, the checks

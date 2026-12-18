@@ -21,6 +21,10 @@
 //! for the person: a session can't make them write, so it tells
 //! their steward what the act would have done, or asks again once
 //! they have written to it.
+//!
+//! A row may say the most runs one such line lets its session too
+//! (`most_a_line`, `most_a_line.rs`), and the ask past them is
+//! refused here as the others are ([`spent`]).
 
 use std::num::NonZeroU32;
 use std::time::Duration;
@@ -191,4 +195,23 @@ pub fn held(
             ends(address)
         )),
     }
+}
+
+/// What refuses the act `name` on `machine` to the session at
+/// `address` once its node began it `most` times for the newest
+/// line it saw the person write to that session, the most its row
+/// lets a line (`most_a_line`): how often it ran for that line, and
+/// what its asker does now ([`ends`]), since only the person's next
+/// line to it begins the count again.
+#[must_use]
+pub fn spent((machine, name): (&str, &str), most: NonZeroU32, address: &str) -> String {
+    let times = match most.get() {
+        1 => "once".to_owned(),
+        most => format!("{most} times"),
+    };
+    format!(
+        "{machine} ran {name} {times} for the person's newest line to {address}, its most \
+         a line. {}",
+        ends(address)
+    )
 }

@@ -2,7 +2,9 @@
 //! receptor here said, the node's own account's or the lanes', or one
 //! the node says of itself, marks its unit as read here as it is
 //! taken ([`Tray::found_by`]). A line the machine that made this one
-//! told, asked of it over the link, marks nothing: it was read there.
+//! told, asked of it over the link, marks nothing: it was read there,
+//! and is told only as far as the fence it was asked for
+//! ([`super::fenced`]).
 //!
 //! So a node that asks its maker of what its own receptor doesn't
 //! read can tell the two apart a unit, where a receptor's record says
@@ -11,10 +13,13 @@
 //! again knows no unit as read here until a line said here tells it,
 //! and asks its maker of each meanwhile.
 
+use std::collections::BTreeMap;
+
 use serde_json::Value;
 
-use super::Tray;
 use super::found::{Found, Sayer};
+use super::{Tray, fenced};
+use crate::declared::Kind;
 use crate::sense::Unit;
 
 impl Tray {
@@ -22,6 +27,9 @@ impl Tray {
     /// made this one read of `source` and told of it over the link:
     /// the node's own word, which may wake a parked cell, and no
     /// reading made here, so no unit is marked as read here by it.
+    /// Each line is told no cell held stricter than the fence `asked`
+    /// says its unit, or one above it, was asked for, those that
+    /// machine said are shut left out of it ([`fenced`]).
     ///
     /// # Errors
     ///
@@ -31,8 +39,10 @@ impl Tray {
         source: &str,
         lines: &[Value],
         now: i64,
+        asked: &BTreeMap<String, Kind>,
     ) -> Result<Found, String> {
-        self.found_by(source, lines, now, Sayer::Maker)
+        let answered = fenced::answered(asked);
+        self.found_by(source, lines, now, Sayer::Maker(&answered))
     }
 
     /// Each unit of `source` held that a reading made on this machine

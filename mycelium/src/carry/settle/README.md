@@ -11,6 +11,10 @@ and takes no line more:
 - `asks.rs`: `pi-carry` asked to settle a carry, run to its end
   with what it says beside sent to the node's log, and how it ended;
   and what the day's settling makes of each way it can end.
+- `asks/left_unwhole.rs`: the carries a node counted as left
+  unwhole, written down a line a carry in `left-unwhole.jsonl`, so
+  each stays counted however old until a settling says it whole or
+  a newer carry of its session is kept.
 - `asks/recorded.rs`: what `pi-carry` said of the carry, as it
   ended, whole or not, kept a line a carry in `carried-whole.jsonl`,
   and which carries are unwhole, no settling saying their session
