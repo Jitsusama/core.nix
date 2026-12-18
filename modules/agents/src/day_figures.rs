@@ -417,6 +417,51 @@ mod tests {
         );
     }
 
+    // The watch's own example of one pass, which a case of its own
+    // holds to what a pass writes: read here, so this reader and that
+    // writer can't come apart unseen.
+    #[test]
+    fn each_session_of_the_watchs_own_example_says_its_three_figures() {
+        let example = include_str!("../../spend-watch/contract/collection/sessions-today.json");
+        let mut pass: Value = serde_json::from_str(example).expect("the example is JSON");
+        // The example is three keys of a pass; a collection that read
+        // a day holds its book of spans too.
+        pass["sessionsOver"] = json!({});
+        let brief = |figure: Figure| match figure {
+            Figure::Said(amount) if amount.parts.is_empty() => amount.said,
+            Figure::Said(amount) => format!("{} of {}", amount.said, amount.parts.join(", ")),
+            Figure::Waits(cause) => format!("\u{2026} {cause}"),
+            Figure::Unnamed => "unnamed".to_owned(),
+        };
+        let said = |session: &str| {
+            let (spend, id) = (Some(&pass), format!("01a1271f-{session}"));
+            let turn = turn(spend, &id).map_or_else(Figure::Waits, Figure::Said);
+            [own(spend, &id, false), runs(spend, &id, false, false), turn].map(brief)
+        };
+        assert_eq!(
+            ["aaaa", "owed", "runs", "swrm", "teal"].map(said),
+            [
+                ["$10", "$9.50 of councils $7.00, fleets $2.50", "$0.25"],
+                ["$4.00+", "", "$4.00"],
+                ["", "$4.00 of councils $4.00", "\u{2026} turnUnheld"],
+                ["$5.00", "", "$5.00"],
+                ["$6.00", "\u{2026} runsElsewhere", "$6.00"],
+            ]
+            .map(|three| three.map(str::to_owned)),
+            "one with two councils and a fleet; one owed its turns, a floor; one whose \
+             day is a council alone, with no answer of its own; a swarm's agent, whose \
+             turns are its own and no run; and one of another machine"
+        );
+        let kinds =
+            |session: &str| super::kinds(Some(&pass), &format!("01a1271f-{session}"), false);
+        assert_eq!(
+            [kinds("swrm"), kinds("teal")],
+            [Some(Vec::new()), Some(Vec::new())],
+            "and a drawer names no kind of run of the agent, whose turns the book of \
+             runs in words calls a swarm, nor of the far one"
+        );
+    }
+
     // The watch says a figure under a cent in empty words, so one it
     // serves with no words at all is unknown, and a floor it marked
     // itself stays one whatever else it says of it.
