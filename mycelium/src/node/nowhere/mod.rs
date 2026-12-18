@@ -373,7 +373,7 @@ pub(super) struct Watched {
     refused: Option<Instant>,
     /// Lines kept while [`WATCHED_MOST`] were watched.
     unwatched: usize,
-    /// Lines that reached nobody whose sender had no seat among
+    /// Lines that reached nobody whose sender had no place among
     /// [`SENDERS_MOST`].
     unpaced: usize,
     /// Lines passed over as gone past the worker they were said on
@@ -957,7 +957,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Tells `from` that its `lines` reached nobody, the first
     /// [`TOLD_MOST`] by name, unless it was told within
     /// [`ONCE_EVERY`], when they are held for its next telling
-    /// instead. A sender with no seat among [`SENDERS_MOST`] is told
+    /// instead. A sender with no place among [`SENDERS_MOST`] is told
     /// nothing, and its lines are counted for the log.
     fn tell_sender(&self, from: &str, mut lines: Vec<Reached>) {
         let now = Instant::now();

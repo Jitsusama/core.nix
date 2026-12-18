@@ -140,7 +140,7 @@ fn lifted(held: Tainted, said: Tainted, lacked: &mut BTreeSet<(String, String)>)
 /// Gives `machine` each taint `tainted` names it with, beside its own,
 /// but for one it already refuses outright by the same key. One that
 /// said nothing of itself is held out of reach instead, kept from all
-/// work while the file names it: a carry reads a room that says
+/// work while the file names it: a carry reads an agents' machine that says
 /// something as the person's own, so a word given it would widen where
 /// sessions go.
 pub fn taint(machine: &mut facts::Machine, tainted: &Tainted) {
@@ -179,12 +179,12 @@ impl Taints {
     }
 
     /// What the file says now ([`taints_said`]), read at each ask, as the
-    /// agent rooms are; nothing where none is given, and a file not there
-    /// says nothing, since taking it away is how its taints are lifted,
-    /// but only from a folder others can't take it from (`kept_folder`).
-    /// What a read adds holds at once, but a taint lifts only once two
-    /// reads running don't give it, whatever else changed, as the links
-    /// file's lines go, since a read may catch a write part-way
+    /// agents' machines are; nothing where none is given, and a file not
+    /// there says nothing, since taking it away is how its taints are
+    /// lifted, but only from a folder others can't take it from
+    /// (`kept_folder`). What a read adds holds at once, but a taint lifts
+    /// only once two reads running don't give it, whatever else changed, as
+    /// the links file's lines go, since a read may catch a write part-way
     /// (`lifted`). One that can't be read, or is refused as the links file
     /// is, keeps what was held, so a slip of its mode sends no work where
     /// it said not to; before any read could be taken, it keeps work off
@@ -412,9 +412,9 @@ mod tests {
         assert_eq!(effects, [Effect::PreferNot, Effect::Never]);
     }
 
-    // A taint rides on what a machine says of itself, and a carry reads a
-    // room that says something as the person's own, so giving one that
-    // said nothing a word to carry it widened where sessions went.
+    // A taint rides on what a machine says of itself, and a carry reads an
+    // agents' machine that says something as the person's own, so giving
+    // one that said nothing a word to carry it widened where sessions went.
     #[test]
     fn a_machine_that_said_nothing_and_is_tainted_is_kept_from_all_work() {
         let tainted = taints_said("wren unshown\n");

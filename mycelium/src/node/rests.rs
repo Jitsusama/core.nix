@@ -76,15 +76,15 @@ use crate::facts::{Machine, Readiness};
 use crate::share::exchange::Places;
 use crate::wire::{Rest, Rests};
 
-/// How many rooms that would otherwise rest are kept linked, those
-/// with the most room first: the ground a start or a carry from this
-/// node lands on. Three covers one carry and two rooms that refuse it
+/// How many agents' machines that would otherwise rest are kept linked,
+/// those with the most room first: the ground a start or a carry from this
+/// node lands on. Three covers one carry and two machines that refuse it
 /// inside the half hour before one is asked again.
 pub(super) const GROUND: usize = 3;
 
 /// For how many seconds a machine's word of itself counts as fresh,
-/// where it is the machine weighed and where it names a room beside
-/// it: three of the minutes it says its machine by.
+/// where it is the machine weighed and where it names a machine beside it:
+/// three of the minutes it says its machine by.
 const HEARD_WITHIN: i64 = 180;
 
 /// What the node itself has of one machine it links.
@@ -94,8 +94,8 @@ pub(super) struct Seen {
     pub(super) worker: bool,
     /// The sessions the node holds under it.
     pub(super) held: Held,
-    /// How many sessions it tells the node of on rooms beside it
-    /// that the node links no machine of.
+    /// How many sessions it tells the node of on machines beside it that
+    /// the node links no machine of.
     pub(super) tells: usize,
     /// Whether a start the node placed there is still on its way
     /// ([`crate::placement::Starts::placed_on`]).
@@ -109,18 +109,18 @@ pub(super) struct Seen {
 }
 
 /// The marks a carry this node asked lays under the folders it
-/// shares quests by, where its ask gave a seat: those of the carries
-/// asked and not answered, listed once for an answer, so each machine
-/// is judged by the same. They outlast the node, so a carry asked
-/// before it started again is still weighed; an ask that gave no seat
-/// lays none, and is weighed by what the node holds of it instead
+/// shares quests by, where its ask gave a session: those of the carries
+/// asked and not answered, listed once for an answer, so each machine is
+/// judged by the same. They outlast the node, so a carry asked before it
+/// started again is still weighed; an ask that gave no session lays none,
+/// and is weighed by what the node holds of it instead
 /// ([`super::Shared::carries_out`]).
 pub(super) struct Marks<'a> {
     /// The folders, where the node shares quests: one that shares
     /// none lays no mark.
     places: Option<&'a Places>,
-    /// The room carried to and the room asked of each carry asked
-    /// and not answered; none where they can't be listed.
+    /// The machine carried to and the machine asked of each carry asked and
+    /// not answered; none where they can't be listed.
     asking: Option<Vec<(String, String)>>,
 }
 
@@ -139,8 +139,8 @@ impl<'a> Marks<'a> {
     }
 
     /// Whether a mark says a carry has `machine` in hand: one asked
-    /// and not answered names it, as the room carried to or the one
-    /// asked, or it holds a seat on a quest given for a carry. Marks
+    /// and not answered names it, as the machine carried to or the one
+    /// asked, or it holds a session on a quest given for a carry. Marks
     /// that can't be listed say that one may, so its link is kept.
     pub(super) fn name(&self, machine: &str) -> bool {
         let Some(places) = self.places else {
@@ -163,8 +163,8 @@ impl<'a> Marks<'a> {
 
 /// By how many seconds a machine's word of itself may be ahead of
 /// this node's clock and still count: the two clocks' drift, and no
-/// more, so a room whose clock runs far ahead reads as unheard, never
-/// as fresh for longer than it is.
+/// more, so an agents' machine whose clock runs far ahead reads as unheard,
+/// never as fresh for longer than it is.
 const AHEAD_MOST: i64 = 60;
 
 /// Whether the node hears `one` as of `now`: it is in reach and
@@ -189,11 +189,10 @@ pub(super) fn lacks_nothing(one: &Machine) -> bool {
 /// How many of `stay`, the machines whose link the node keeps for
 /// what is on them or as ground, name `machine` as one their own link
 /// stands with: each a worker of the node's other than `machine`, by
-/// its own record among `machines` where the node hears it. A room
-/// whose own link would rest is none of them, since its word goes
-/// with its link; nor is one kept only for want of a name, so that
-/// what is said of one room never hangs on the order rooms are
-/// judged in.
+/// its own record among `machines` where the node hears it. An agents'
+/// machine whose own link would rest is none of them, since its word goes
+/// with its link; nor is one kept only for want of a name, so that what is
+/// said of one machine never hangs on the order machines are judged in.
 fn named_by(
     machine: &str,
     stay: &BTreeMap<&str, Seen>,
@@ -210,8 +209,8 @@ fn named_by(
 }
 
 /// Whether `machine`, whose link the node let rest, is named still by
-/// a room among `linked` whose own link `said`, the node's judgement
-/// of those it links now, keeps for what is on it or as ground
+/// an agents' machine among `linked` whose own link `said`, the node's
+/// judgement of those it links now, keeps for what is on it or as ground
 /// ([`named_by`]). One that none names is dialled again: nothing
 /// tells the node it is there.
 pub(super) fn named_at_rest(
@@ -237,16 +236,15 @@ pub(super) fn ground(said: &Rests) -> usize {
 
 /// What keeps the link with the machine `seen` is of, by the names of
 /// [`Rest::WEIGHS`] in their order, but a name and its place as
-/// ground: `own` is its record. A room that says no room of its own,
-/// or none of the runs its harness has in hand, is kept as `untold`:
-/// the loop that writes its queue's record may have ended while runs
-/// go on, or never run there, so no word of them is not told, never
-/// none, and a name apart from `runs` tells a reader which rooms
-/// want a word of their runs and which less work. A
-/// leaving is read from its record however old, since a machine
-/// declares it once, and one from the
-/// year 3000 on is a provider's word that it keeps the machine for
-/// good, which nothing reads as a leaving.
+/// ground: `own` is its record. An agents' machine that says no room of its
+/// own, or none of the runs its harness has in hand, is kept as `untold`:
+/// the loop that writes its queue's record may have ended while runs go on,
+/// or never run there, so no word of them is not told, never none, and a
+/// name apart from `runs` tells a reader which agents' machines want a word
+/// of their runs and which less work. A leaving is read from its record
+/// however old, since a machine declares it once, and one from the year
+/// 3000 on is a provider's word that it keeps the machine for good, which
+/// nothing reads as a leaving.
 pub(super) fn kept(seen: Seen, own: Option<&Machine>, now: jiff::Timestamp) -> Vec<String> {
     if !seen.worker {
         return vec!["lasting".to_owned()];
@@ -281,9 +279,9 @@ pub(super) fn kept(seen: Seen, own: Option<&Machine>, now: jiff::Timestamp) -> V
     keeps.map(|(name, _)| (*name).to_owned()).collect()
 }
 
-/// How `one` ranks as ground, the least first: a room that says it
-/// has room, under its limits and its processors not saturated,
-/// before one that doesn't; then the more memory free; then by name.
+/// How `one` ranks as ground, the least first: an agents' machine that says
+/// it has room, under its limits and its processors not saturated, before
+/// one that doesn't; then the more memory free; then by name.
 fn as_ground(one: Option<&Machine>) -> (bool, std::cmp::Reverse<u64>) {
     let room = one.and_then(|one| one.room.as_ref());
     let clear = room.is_some_and(|room| {
@@ -297,8 +295,8 @@ fn as_ground(one: Option<&Machine>) -> (bool, std::cmp::Reverse<u64>) {
 /// holds with what it has of each, it would let its link with rest as
 /// of `now`, by each machine's record among `machines`: each in the
 /// order of their names with what keeps it, and the whole in a line.
-/// Ground is laid first, of the rooms nothing on them keeps, so that
-/// a room is named only by rooms whose links are kept
+/// Ground is laid first, of the machines nothing on them keeps, so that an
+/// agents' machine is named only by machines whose links are kept
 /// ([`named_by`]).
 pub(super) fn of(
     linked: &BTreeMap<String, Seen>,
@@ -349,7 +347,7 @@ const UNWEIGHED: &str = "a carry asked back of it, a lend, a program parked ther
 
 /// `rows` in a line a person reads: how many machines, how many
 /// links would rest, and how many are kept as ground, for what is on
-/// them or unknown of them, for no room naming them alone, and as no
+/// them or unknown of them, for no machine naming them alone, and as no
 /// worker of the node's; what is weighed of none yet; and how many
 /// nothing keeps but that they say none of their runs.
 fn said(rows: &[Rest]) -> String {

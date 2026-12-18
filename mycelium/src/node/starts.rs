@@ -1430,8 +1430,8 @@ mod tests {
     /// The person's pi by a path in [`new_pi::PIS_FOLDERS`].
     const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
 
-    // The login finds a bare pi on its path, and on a room the first
-    // folder there is one its sessions' account may write, so a pi a
+    // The login finds a bare pi on its path, and on an agents' machine the
+    // first folder there is one its sessions' account may write, so a pi a
     // session wrote could open what it likes: what it opens is untold.
     #[test]
     fn a_bare_pi_tells_nothing_of_what_it_opens() {
@@ -1514,7 +1514,7 @@ mod tests {
         }
     }
 
-    // A room keeps the fence a sprout declares only where its command
+    // A worker keeps the fence a sprout declares only where its command
     // opens a new pi, so one naming its model must still read as one.
     #[test]
     fn a_sprout_naming_its_model_opens_a_new_pi() {
@@ -3330,7 +3330,7 @@ mod tests {
 
     // A cell's number is the cell's, whatever machines relayed its
     // starts: were each machine's counted apart, a cell would have
-    // its number over again for every room it asked through.
+    // its number over again for every machine it asked through.
     #[test]
     fn a_cells_number_is_one_whatever_machines_relayed_its_starts() {
         let (_dir, starts) = book();
@@ -3426,7 +3426,7 @@ mod tests {
         }
 
         // And the other way: what the agents of no known cell spent
-        // is no longer there for a room's relays.
+        // is no longer there for an agents' machine's relays.
         let (_dir, starts) = book();
         kept_each(&starts, CELL_AN_HOUR, |_, at| relayed(None, false, at));
         let machines = ["wren", "tern"];

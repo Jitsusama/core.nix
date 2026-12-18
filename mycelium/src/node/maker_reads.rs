@@ -1,9 +1,10 @@
-//! What a room's cells sense, read for it by the machine that made it.
+//! What an agents' machine's cells sense, read for it by the machine that
+//! made it.
 //!
-//! A room reads no outside source itself: the person's sign-ins are
-//! at the machine they work at, and that machine's node reads for
-//! its rooms what each asks of ([`super::sensed`]'s rooms). So where
-//! this node reads for itself which machine made it
+//! An agents' machine reads no outside source itself: the person's sign-ins
+//! are at the machine they work at, and that machine's node reads for its
+//! machines what each asks of ([`super::sensed`]'s machines). So where this
+//! node reads for itself which machine made it
 //! ([`Shared::reads_its_maker`]), it asks that machine, over the link
 //! reaching it, of each unit its cells sense that no receptor here
 //! reads ([`crate::link::starts::Asks::senses`]), and takes what it
@@ -41,15 +42,14 @@
 //! may have started again and read its table anew. Every one is
 //! asked of again too as a new link reaches that end: where every
 //! unit of a source is shut no ask of it stands to fail, so an end
-//! that started again, and may judge this room's fences anew, is
-//! known by its link alone. And each one a cell here is refused is
-//! asked of again ten to fifteen minutes after that end last said it
-//! is shut, drawn once a word so rooms it refused together ask apart,
-//! since its table, or its judgement of this room's fences, may move
-//! without its starting again: said shut once more, it is asked of
-//! again as long on, drawn anew; answered without that word, at the fence
-//! it was shut at or stricter, it is let go, and each cell refused
-//! it senses it once more
+//! that started again, and may judge this machine's fences anew, is known
+//! by its link alone. And each one a cell here is refused is asked of again
+//! ten to fifteen minutes after that end last said it is shut, drawn once a
+//! word so agents' machines it refused together ask apart, since its table,
+//! or its judgement of this machine's fences, may move without its starting
+//! again: said shut once more, it is asked of again as long on, drawn anew;
+//! answered without that word, at the fence it was shut at or stricter, it
+//! is let go, and each cell refused it senses it once more
 //! ([`super::sensing::Sensing::opened_by_maker`]).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -219,7 +219,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         Some((maker, asked))
     }
 
-    /// Asks `maker` to read `to` of `source` for this room, again and
+    /// Asks `maker` to read `to` of `source` for this machine, again and
     /// again from the count 0, taking each line it says, until none
     /// of its units is left open or the task is let go. Where the
     /// asks of `source` before it were failing, as `failing` keeps,
@@ -419,8 +419,8 @@ fn keep_failed(failing: &Failing, source: &str, failed: u32, due: Option<Instant
 /// How long to wait before asking again after `failed` asks in a row
 /// failed: drawn evenly from half the whole to the whole, the whole
 /// [`FAILED_FIRST`] doubling with each to [`FAILED_MOST`], as every
-/// retry toward a room draws its waits, so rooms that failed in one
-/// instant, as when their maker started again, ask apart.
+/// retry toward an agents' machine draws its waits, so machines that failed
+/// in one instant, as when their maker started again, ask apart.
 fn waited(failed: u32) -> Duration {
     let doubled = failed.saturating_sub(1).min(5);
     let whole = (FAILED_FIRST * (1 << doubled)).min(FAILED_MOST);

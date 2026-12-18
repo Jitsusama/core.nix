@@ -1,15 +1,15 @@
-//! A run a room beside this machine asked. Its link's end let it and
-//! marked it `proven` ([`Run::proven`]); a node that keeps which
-//! machine made it believes that mark only of a link's end, and holds
-//! the run to what is here. It names nothing of where it runs,
-//! so this machine alone chooses, from its quest's id. It is counted
-//! apart from what is asked on this machine, so no room beside fills a
-//! room its own seats work on. And it is stopped once it says too much
-//! or goes too long, so a room is owed no more of a sibling's run than
-//! these bounds. The count and the bounds are of the run whole: what
-//! it started and left going in its process group as it ended goes
-//! with it ([`crate::run::here_without`]), and only what left that
-//! group is its fence's to end.
+//! A run that a machine beside this one asked. Its link's end let it and
+//! marked it `proven` ([`Run::proven`]); a node that keeps which machine
+//! made it believes that mark only of a link's end, and holds the run to
+//! what is here. It names nothing of where it runs, so this machine alone
+//! chooses, from its quest's id. It is counted apart from what is asked on
+//! this machine, so no machine beside fills a machine its own sessions work
+//! on. And it is stopped once it says too much or goes too long, so a
+//! machine is owed no more of a sibling's run than these bounds. The count
+//! and the bounds are of the run whole: what it started and left going in
+//! its process group as it ended goes with it
+//! ([`crate::run::here_without`]), and only what left that group is its
+//! fence's to end.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -23,10 +23,10 @@ use crate::facts::RunsBeside;
 use crate::placement::Need;
 use crate::wire::{Ran, Run};
 
-/// How many runs one room beside is run at once.
+/// How many runs one machine beside is run at once.
 const AT_ONCE: usize = 4;
 
-/// How many runs all the rooms beside are run at once.
+/// How many runs all the machines beside are run at once.
 const AT_ONCE_FOR_ALL: usize = 8;
 
 /// The most bytes such a run says, on its two outputs together.
@@ -35,11 +35,11 @@ const SAYS_AT_MOST: usize = 16 * 1024 * 1024;
 /// How long such a run goes at most.
 const GOES_AT_MOST: Duration = Duration::from_secs(2 * 60 * 60);
 
-/// How many runs go here for each room beside, and how many were
-/// taken since this node started.
+/// How many runs go here for each machine beside, and how many were taken
+/// since this node started.
 #[derive(Debug, Default)]
 pub(super) struct Going {
-    /// Those going now, by the room that asked.
+    /// Those going now, by the machine that asked.
     machines: BTreeMap<String, usize>,
     /// How many were taken, each counted once as it began.
     taken: u64,
@@ -61,7 +61,7 @@ impl Going {
     /// # Errors
     ///
     /// When [`AT_ONCE`] go for it already, or [`AT_ONCE_FOR_ALL`] for
-    /// all the rooms beside, saying which.
+    /// all the machines beside, saying which.
     pub(super) fn takes(&mut self, machine: &str) -> Result<(), String> {
         self.counts(machine).map_err(|full| match full {
             Full::Its(its) => format!(
@@ -75,7 +75,7 @@ impl Going {
 
     /// Counts one more run going for `machine`, as [`Self::takes`]
     /// does, for an asker that says the refusal in its own words: a
-    /// worker this machine dialled is counted here with the rooms
+    /// worker this machine dialled is counted here with the machines
     /// beside, in the same four and eight.
     ///
     /// # Errors
@@ -102,7 +102,7 @@ impl Going {
     }
 
     /// What this machine says of them in its own facts: how many go
-    /// now for each room and how many were taken; nothing where none
+    /// now for each machine and how many were taken; nothing where none
     /// was, as a node from before this said nothing.
     pub(super) fn said(&self) -> Option<RunsBeside> {
         let count = |going: &usize| u32::try_from(*going).unwrap_or(u32::MAX);
@@ -131,7 +131,7 @@ pub(super) fn life(asked: u64) -> u64 {
     asked.min(GOES_AT_MOST.as_secs())
 }
 
-/// What `run`, marked as one a room beside asked of the machine `here`,
+/// What `run`, marked as one a machine beside asked of the machine `here`,
 /// says that a link's end hands on of none ([`crate::link`] lets a run
 /// that names no folder and a quest, that the person didn't ask, that
 /// needs nothing of a machine but that it is this one, which its end
@@ -162,12 +162,11 @@ pub(super) fn misses(run: &Run, here: &str) -> Option<String> {
     Some(missed.to_owned())
 }
 
-/// Hands on what a room beside's run says, from `said`, until it
-/// says how it ended, its reader lets go, it has said more than
-/// [`SAYS_AT_MOST`] bytes or [`GOES_AT_MOST`] has passed. Either
-/// bound stops it, as its reader letting go does, by letting `said`
-/// go, and its reader is told which as its end; no piece past the
-/// bound is handed on.
+/// Hands on what a machine beside's run says, from `said`, until it says
+/// how it ended, its reader lets go, it has said more than [`SAYS_AT_MOST`]
+/// bytes or [`GOES_AT_MOST`] has passed. Either bound stops it, as its
+/// reader letting go does, by letting `said` go, and its reader is told
+/// which as its end; no piece past the bound is handed on.
 pub(super) fn bounded(mut said: mpsc::Receiver<Ran>) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(crate::run::BACKLOG);
     tokio::spawn(async move {
@@ -221,8 +220,8 @@ pub(super) fn strays(
         let other = "the folder it would enter isn't the one its commit was laid in";
         (asked.folder.as_deref(), other)
     } else if asked.made_alike {
-        // One let on which machine made both rooms has no quest's
-        // scratch, so it is told of its room's.
+        // One let on which machine made both machines has no quest's
+        // scratch, so it is told of its machine's.
         let other = "the folder it would enter isn't the scratch kept for that room itself";
         (temporary, other)
     } else {
@@ -234,7 +233,7 @@ pub(super) fn strays(
     (!stands_in(ground, temporary, chosen)).then_some(other)
 }
 
-/// Whether `ground`, where the folder a room beside's run enters was
+/// Whether `ground`, where the folder a machine beside's run enters was
 /// judged to stand, is `chosen` itself, a folder in or at `temporary`,
 /// the scratch it is told: in no work tree, and the folder of that
 /// very name by the kernel's own path for what was opened, below no

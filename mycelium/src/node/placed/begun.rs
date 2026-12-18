@@ -349,11 +349,11 @@ impl<S: Store> Shared<S> {
         // Where sessions run as an account of their own, only the
         // launcher a machine declares drops a start to it: a pi fencing
         // itself runs as this node's account, which can open its socket.
-        // So an agent fence there, the one a room loosens a relayed start
-        // to, starts within that launcher, never by pi alone (D53A5A27).
-        // A machine declaring none for it, where sessions run apart,
-        // refuses it below rather than start it as its own account. A
-        // start held strict, as a lane sprouted there is, goes within its
+        // So an agent fence there, the one an agents' machine loosens a
+        // relayed start to, starts within that launcher, never by pi alone
+        // (D53A5A27). A machine declaring none for it, where sessions run
+        // apart, refuses it below rather than start it as its own account.
+        // A start held strict, as a lane sprouted there is, goes within its
         // launcher just so.
         let pi_fences_itself = declared
             .as_ref()

@@ -144,13 +144,12 @@ impl Arrivals {
     }
 
     /// As [`Self::carried`], only where no cell is kept for `session`
-    /// here, so one read for it is read no second time: a room
-    /// beside's word of a carry, which a seat there can have its node
-    /// say again, takes no cell from a session that has one, whether
-    /// it stands as it or another goes by its name for now. A carry
-    /// only waited on has had nothing read, so the newer word takes
-    /// its place and its hour, as a carry taken again needs. Answers
-    /// whether it was noted.
+    /// here, so one read for it is read no second time: a machine beside's
+    /// word of a carry, which a session there can have its node say again,
+    /// takes no cell from a session that has one, whether it stands as it
+    /// or another goes by its name for now. A carry only waited on has had
+    /// nothing read, so the newer word takes its place and its hour, as a
+    /// carry taken again needs. Answers whether it was noted.
     pub(super) fn carried_anew(&self, session: &str, carry: Carried) -> bool {
         self.noted(session, carry, true)
     }

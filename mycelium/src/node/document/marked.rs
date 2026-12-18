@@ -1,6 +1,6 @@
 //! Whether a quest this machine holds is marked to keep its documents
-//! home, as a link asks of each session it tells a room of: read from
-//! the quest's README as every answer reads the mark, and no more
+//! home, as a link asks of each session it tells an agents' machine of:
+//! read from the quest's README as every answer reads the mark, and no more
 //! than once in a while a quest, since a link asks it of every
 //! session each time it tells of them.
 
@@ -37,17 +37,17 @@ pub(crate) enum Mark {
     /// it: a README torn, a folder with none, a link, a store that
     /// won't open. Words that are no quest's id as the share reads
     /// one ([`is_quest`]) read so too, and name no file: a session
-    /// says its quest in its own words, a room's session in the
-    /// room's, and nothing is looked for by words that may be a
-    /// path, or the name of a folder that is no quest's.
+    /// says its quest in its own words, an agents' machine's session in the
+    /// machine's, and nothing is looked for by words that may be a path, or
+    /// the name of a folder that is no quest's.
     Home,
     /// It keeps nothing home: its README reads so.
     Open,
     /// This machine holds nothing by that id, which is a quest's
     /// by its shape, so no mark is here to read. Whoever asks says what
     /// that means: of a session living here it says nothing the quest
-    /// may be told by, and a quest a room began that nobody took up
-    /// here is the room's to name.
+    /// may be told by, and a quest an agents' machine began that nobody
+    /// took up here is the machine's to name.
     Absent,
 }
 

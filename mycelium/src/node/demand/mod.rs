@@ -1,15 +1,16 @@
-//! Machines made from demand: how long a room made for agents is kept,
+//! Machines made from demand: how long a machine made for agents is kept,
 //! what budget a make is held to, and the marks its maker gave it.
 //!
-//! A room is a shared node: cells are packed onto it up to its ceiling, so
-//! it isn't let go as its first work hands over, but once nothing has run
-//! there for [`EMPTY_FOR`]. A make is held to the budget the person writes
-//! in the file named by `--makes-within`, read again at each make. And
-//! what a machine reaches and refuses is taken from its maker's word, kept
-//! in its make's line or written with `--via-marks`, so no machine draws
-//! the cells that need a network such as [`WORLD`] by saying it reaches
-//! it. Beside them it keeps the demand no machine carried: the runs
-//! the node turned away for want of cores or memory ([`waited`]).
+//! An agents' machine is a shared node: cells are packed onto it up to its
+//! ceiling, so it isn't let go as its first work hands over, but once
+//! nothing has run there for [`EMPTY_FOR`]. A make is held to the budget
+//! the person writes in the file named by `--makes-within`, read again at
+//! each make. And what a machine reaches and refuses is taken from its
+//! maker's word, kept in its make's line or written with `--via-marks`, so
+//! no machine draws the cells that need a network such as [`WORLD`] by
+//! saying it reaches it. Beside them it keeps the demand no machine
+//! carried: the runs the node turned away for want of cores or memory
+//! ([`waited`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -37,16 +38,16 @@ pub use name::{MOST_NAME_BYTES, names_a_machine};
 use taints::Taints;
 pub use taints::{Tainted, UNREAD, taint, taints_said};
 
-/// How long a room made for agents stands with no work in it or on its
+/// How long a machine made for agents stands with no work in it or on its
 /// way ([`Seen::how_used`]) before it is let go: long enough that a cell
 /// between two pieces of work, or one whose start is a while coming, finds
 /// it still there, and short enough that an hour of an idle machine is
 /// never paid for.
 pub const EMPTY_FOR: Duration = Duration::from_secs(20 * 60);
 
-/// How often a room's sessions are looked at, to tell when it has stood
-/// empty for [`EMPTY_FOR`]: a fraction of it, so it is let go within a
-/// minute of that.
+/// How often an agents' machine's sessions are looked at, to tell when it
+/// has stood empty for [`EMPTY_FOR`]: a fraction of it, so it is let go
+/// within a minute of that.
 const EMPTY_LOOKED_EVERY: Duration = Duration::from_secs(30);
 
 /// How often a make past its budget looks again for room, as a machine
@@ -98,8 +99,9 @@ struct Kept {
     /// make keeps them, held and let go with its marks.
     shown: BTreeMap<String, Shown>,
     world_tainted: BTreeSet<String>,
-    /// How many runs this node handed on to each machine still run, so a
-    /// room running one isn't let go: the room's node holds no run.
+    /// How many runs this node handed on to each machine still run, so an
+    /// agents' machine running one isn't let go: the machine's node holds
+    /// no run.
     runs: BTreeMap<String, usize>,
 }
 
@@ -177,8 +179,8 @@ impl Demand {
         }
     }
 
-    /// What the taints file says now, read at each ask, as the agent
-    /// rooms are, and held between its reads as `taints.rs` says, and
+    /// What the taints file says now, read at each ask, as the agents'
+    /// machines are, and held between its reads as `taints.rs` says, and
     /// beside it each machine this node turns new work from itself
     /// ([`Demand::cordon`]).
     #[must_use]
@@ -317,7 +319,7 @@ impl Demand {
 }
 
 /// Whether a machine made, whose make ends at `until`, is kept at `now`
-/// though its work has handed over: a room made for agents (`room`) is,
+/// though its work has handed over: a machine made for agents (`room`) is,
 /// while cells may still come to it, so till it is near its end, when it
 /// is let go as any machine made is.
 pub fn kept_past_handover(for_agents: bool, now: jiff::Timestamp, until: jiff::Timestamp) -> bool {
@@ -327,17 +329,17 @@ pub fn kept_past_handover(for_agents: bool, now: jiff::Timestamp, until: jiff::T
 /// How a machine made is used, as [`emptied`] looks at it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Use {
-    /// It is no room made for agents, so it is let go as its work hands
+    /// It is no machine made for agents, so it is let go as its work hands
     /// over, never for standing empty.
     NoRoom,
     /// Work runs there, or a start or run is on its way there.
     Used,
-    /// It is a room, and nothing runs there or is on its way.
+    /// It is an agents' machine, and nothing runs there or is on its way.
     Empty,
 }
 
-/// What this node sees of the work in a room it made, from which
-/// [`Seen::how_used`] judges it as the room's own handover would
+/// What this node sees of the work in an agents' machine it made, from
+/// which [`Seen::how_used`] judges it as the machine's own handover would
 /// ([`handover::running`]), since this node can't run that check itself.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Seen {
@@ -356,12 +358,13 @@ pub struct Seen {
 }
 
 impl Seen {
-    /// How a room is used: used while a session there runs a turn, a run
-    /// or start this node sent there is under way, or its node holds a
-    /// program, such as a build, that is no idle session; and used where
-    /// its node hasn't said what it holds, since a room is never let go
-    /// while it may hold work. A session ended, parked, idle and unheld,
-    /// or out of reach is no work, so a room holding only those is empty.
+    /// How an agents' machine is used: used while a session there runs a
+    /// turn, a run or start this node sent there is under way, or its node
+    /// holds a program, such as a build, that is no idle session; and used
+    /// where its node hasn't said what it holds, since a machine is never
+    /// let go while it may hold work. A session ended, parked, idle and
+    /// unheld, or out of reach is no work, so a machine holding only those
+    /// is empty.
     #[must_use]
     pub fn how_used(&self) -> Use {
         let holds_work = self
@@ -375,9 +378,10 @@ impl Seen {
     }
 }
 
-/// Ends once `look` has said a room stood empty for [`EMPTY_FOR`], looked
-/// at each [`EMPTY_LOOKED_EVERY`]: any look finding it used, or no room,
-/// starts the wait over. It never ends for a machine that is no room.
+/// Ends once `look` has said an agents' machine stood empty for
+/// [`EMPTY_FOR`], looked at each [`EMPTY_LOOKED_EVERY`]: any look finding
+/// it used, or no machine, starts the wait over. It never ends for a
+/// machine that is no agents' machine.
 pub async fn emptied(look: impl Fn() -> Use) {
     let mut since = tokio::time::Instant::now();
     loop {

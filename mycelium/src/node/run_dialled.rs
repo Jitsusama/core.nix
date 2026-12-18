@@ -49,9 +49,9 @@ pub(super) fn where_asked(asked: &mut Run, dialled: bool, started: &mut serde_js
 }
 
 /// Keeps in `started`, this node's record of the run `asked`, who
-/// asked it and where: the person, where their node sent it to a
-/// room as an agent's, so the record tells the person's run sent to a
-/// room from an agent's own, here and on the room alike; and where
+/// asked it and where: the person, where their node sent it to an agents'
+/// machine as an agent's, so the record tells the person's run sent to a
+/// machine from an agent's own, here and on the machine alike; and where
 /// the machine it came from says it was asked ([`where_asked`]).
 pub(super) fn who_asked(asked: &mut Run, dialled: bool, started: &mut serde_json::Value) {
     if let Some(person) = asked.asked_by {
