@@ -13,8 +13,7 @@
 //! waits on the person signed in, by their id, with `waiting`, how many
 //! messages wait on them now, `latest`, the stamp of the newest that has
 //! waited in a channel since the daemon started, or that a search found
-//! mentioning them in one, a thread's reply too (`mentioned.rs`), which
-//! only ever rises, and
+//! mentioning them in one, a thread's reply too, which only ever rises, and
 //! `where`, the id of the channel that one is in (`waits.rs`). WORKSPACE is
 //! the one word the machine gives the workspace signed in to
 //! (`SLACK_SENSE_WORKSPACE`, home.nix); a unit of any other, of any other
@@ -82,8 +81,8 @@
 //! for the newest message waiting where that isn't known yet. Where
 //! a cell senses what waits, Slack is also searched for the person's
 //! mentions, every other round and beyond the units a round reads, so
-//! one in a thread's reply is told, which no history gives; a search
-//! it refuses rests as a unit it won't read does (`mentioned.rs`).
+//! one in a thread's reply is told, which no history gives; both asks
+//! are made in `mentioned.rs`.
 //! With nothing wanted, Slack is asked nothing. It only ever reads:
 //! `conversations.history`, `conversations.replies`,
 //! `conversations.info` and `search.messages`.
@@ -470,35 +469,6 @@ impl Sense {
             || wanted
                 .conversation()
                 .is_some_and(|id| self.sorts.counted_at_rest(id))
-    }
-
-    /// The conversation Slack is to be asked the sort of so the newest
-    /// message waiting on the person can be told ([`Waits::unsorted`]).
-    fn unsorted(&self, said: &Said, listed: &Listed) -> Option<String> {
-        let sorts = &self.sorts;
-        let unsorted = self
-            .waits
-            .unsorted(said, |id| sorts.of(id, listed), |id| sorts.rests(id));
-        unsorted.map(str::to_owned)
-    }
-
-    /// Asks Slack what sort the conversation `id` is, for what waits on
-    /// the person, and answers whether the round goes on: a stop rests
-    /// the asking and is held against `id`, as a unit's is.
-    fn sorted(
-        &mut self,
-        slack: &Slack,
-        account: &Account,
-        id: &str,
-        notes: &mut dyn Write,
-    ) -> bool {
-        if self.sorts.asked(slack, account, id) == Err(Short::Stop) {
-            self.sorts.stopped(id, None, false);
-            self.stops(notes);
-            return false;
-        }
-        self.answers(notes);
-        true
     }
 
     /// Whether the sign-in is of the workspace read for cells, said once

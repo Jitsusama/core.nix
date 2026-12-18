@@ -18,14 +18,19 @@
 //! does, and is counted with those, so thread mentions going untold
 //! shows in the journal; one it stops at rests as long and ends the
 //! round, as a stop at any unit does.
+//!
+//! Both asks made of Slack for what waits on the person, beyond the
+//! units a round reads, are made here: the search, and what the
+//! conversation of the newest that could be told is.
 
 use std::io::Write;
 
 use sense_reader::unit::Unit;
 use serde_json::Value;
 
-use super::unit::{is_id, is_stamp};
+use super::unit::{Listed, is_id, is_stamp};
 use super::{RESTS_UNREAD, Sense, Short, short};
+use crate::unreads::Said;
 use crate::{Account, Slack};
 
 /// The rounds from one search for the person's mentions to the next:
@@ -75,6 +80,36 @@ pub fn mentions(said: &Value, me: &str) -> Vec<Mention> {
 }
 
 impl Sense {
+    /// The conversation Slack is to be asked the sort of so the newest
+    /// message waiting on the person, or the newest mention of them a
+    /// search found, can be told ([`super::Waits::unsorted`]).
+    pub(super) fn unsorted(&self, said: &Said, listed: &Listed) -> Option<String> {
+        let sorts = &self.sorts;
+        let unsorted = self
+            .waits
+            .unsorted(said, |id| sorts.of(id, listed), |id| sorts.rests(id));
+        unsorted.map(str::to_owned)
+    }
+
+    /// Asks Slack what sort the conversation `id` is, for what waits on
+    /// the person, and answers whether the round goes on: a stop rests
+    /// the asking and is held against `id`, as a unit's is.
+    pub(super) fn sorted(
+        &mut self,
+        slack: &Slack,
+        account: &Account,
+        id: &str,
+        notes: &mut dyn Write,
+    ) -> bool {
+        if self.sorts.asked(slack, account, id) == Err(Short::Stop) {
+            self.sorts.stopped(id, None, false);
+            self.stops(notes);
+            return false;
+        }
+        self.answers(notes);
+        true
+    }
+
     /// Whether the person's mentions are searched for in a round that
     /// asks Slack now: every [`SEARCHED_EVERY`]th, and none while the
     /// search for `unit`, what waits on them, rests, Slack having
