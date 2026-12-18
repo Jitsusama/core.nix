@@ -54,27 +54,6 @@ fn landing_on_tern() -> Start {
 /// node asks of tern, over a link tern dialled and a pinned key
 /// proved, tern having said `hello` as it connected.
 async fn carry_said_of_tern_saying(hello: Hello) -> Value {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("worker");
-    std::fs::create_dir_all(&kept).expect("its folder");
-    let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-    std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
-    let starting = Starting {
-        asking: Some(Asking::Dialled),
-        ..steering(&kept)
-    };
-    let mut asks = standing_node(&starting.node);
-    let shares = places_in(&kept);
-    std::fs::create_dir_all(&shares.state).expect("its state");
-    let (near, far_end) = tokio::io::duplex(1 << 16);
-    let (reading, writing) = tokio::io::split(near);
-    let _end = tokio::spawn(async move {
-        let end = connection(reading, writing);
-        let (store, shares, starting) = (Memory::default(), Some(shares), Some(starting));
-        let proven = keyed(member("skiff"), "tern");
-        run(store, &proven, end, shares, starting).await
-    });
-    let (_far_reading, mut far_writing) = tokio::io::split(far_end);
     let have = Frame::Have {
         messages: Vec::new(),
         living: Some(Vec::new()),
@@ -84,15 +63,7 @@ async fn carry_said_of_tern_saying(hello: Hello) -> Value {
         have,
         tern_declaring(Some(declares(true))),
     ];
-    says(&mut far_writing, &opening).await;
-    loop {
-        let asked = tokio::time::timeout(PATIENCE, asks.recv()).await;
-        let asked = asked.expect("its node is asked in time");
-        let asked = asked.expect("the node hears on");
-        if asked.get("Carry").is_some() {
-            return asked;
-        }
-    }
+    makers::carry_said(false, &opening).await
 }
 
 // The wire's owner gave the word: an end says in its hello that
