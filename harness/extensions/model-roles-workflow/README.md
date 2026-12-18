@@ -152,13 +152,19 @@ settle, is moved all the same.
 The start waits fifteen seconds for the move and then goes on. A
 move not begun by then is not made, and one pi is still making,
 settling a provider's credentials, is undone when it lands: the
-first request is out on what the session was started on, so it is
-put back there and never answers on two models. Its log keeps the
-role and the kind whatever became of the move, in the
-`started-on-role` entry, with what was passed over or why nothing
-moved: written once, and as the start goes on where the move is
-still under way, so it stands ahead of the first answer. A session
-with a screen is told where its kind was to move it and did not.
+first request is out on what the session ran on as its start went
+on, so it is put back there. Where it can't be, since it ran on no
+model then or pi now refuses that one, it stays on the kind's model
+and a second entry says so. A start that goes on between pi putting
+the session on the model and pi saying so finds it there, and the
+move counts as made. The first request leaves a moment after the
+start goes on, so a move that lands in that moment is undone as
+that request is made, and may answer it. Its log keeps the role and the kind whatever
+became of the move, in the `started-on-role` entry, with what was
+passed over or why nothing moved: written as the start goes on
+where the move is still under way, so it stands ahead of the first
+answer. A session with a screen is told where its kind was to move
+it and did not.
 That entry is what spend by role reads such a session's role from
 (`lib/ledger/role.ts`), since its log opens on no role.
 
@@ -171,9 +177,11 @@ start is lost to its kind.
 A start that names a model keeps it. A pi of its own reads that from
 its command line. A conversation in a shared host has none to read,
 so the start that opens it there hands its seed on saying no kind
-where it names a model (quest-workflow's `starts/no-screen-start.ts`);
-an open made any other way that says both a model and a kind is
-moved by its kind. An effort a start names is read from its command
+where its open says a model (quest-workflow's
+`starts/no-screen-start.ts`). A model named by its id alone is told
+no host, as before kinds, so there the kind still chooses; and an
+open made any other way that says both a model and a kind is moved
+by its kind. An effort a start names is read from its command
 line too, so in a shared host the table's effort stands over one the
 open carried, for a kind as for a role.
 

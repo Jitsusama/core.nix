@@ -3,5 +3,5 @@
 	"where": "lib/roles/handed.ts",
 	"number": 15,
 	"unit": "s",
-	"why": "How long a session's start waits for it to be moved onto what its kind of work runs on, before its first words go. The move reads the machine's table and asks pi for the model, and pi checks the provider's credentials first, which may ask that provider over the network; both are done within a second or two on a machine that answers, and fifteen allows for a loaded one. It bounds a move that hangs or is slow: past it the start goes on, its log is told its role at once, the session runs on what its machine started it on and a move that lands later is undone, so no start is lost to its kind."
+	"why": "How long a session's start waits for it to be moved onto what its kind of work runs on, before its first words go. The move reads the machine's table and asks pi for the model, and pi checks the provider's credentials first, which may ask that provider over the network; both are done within a second or two on a machine that answers, and fifteen allows for a loaded one. It bounds a move that hangs or is slow: past it the start goes on, its log is told its role at once, the session runs on what its machine started it on and a move that lands later is undone where pi will put the session back, so no start is lost to its kind."
 }

@@ -96,16 +96,12 @@ export interface KindHanded {
 	 */
 	readonly moves: Promise<unknown>[];
 	/**
-	 * Whether the start has stopped waiting and gone on to its first
-	 * words: a listener that hears so moves nothing, since a move then
-	 * would land under an answer.
-	 */
-	readonly late: () => boolean;
-	/**
 	 * What each listener does as the start goes on without its move,
 	 * added as it hears and run before the start's next step: what a
 	 * listener would say of the start is said ahead of its first words,
-	 * however long its move then takes.
+	 * however long its move then takes, and a listener told so moves
+	 * nothing after, since a move then would land under an answer. Each
+	 * is run and not waited on, so it does its work before it returns.
 	 */
 	readonly lapses: Array<() => void>;
 }
@@ -116,8 +112,7 @@ export function isKindHanded(said: unknown): said is KindHanded {
 		isRecord(said) &&
 		isWorkKind(said.kind) &&
 		Array.isArray(said.moves) &&
-		Array.isArray(said.lapses) &&
-		typeof said.late === "function"
+		Array.isArray(said.lapses)
 	);
 }
 
@@ -136,13 +131,11 @@ export async function handKind(
 ): Promise<void> {
 	const kind = seedKind(raw);
 	if (kind === undefined) return;
-	let late = false;
 	const handed: KindHanded = {
 		kind,
 		role: roleOfKind(kind),
 		ctx,
 		moves: [],
-		late: () => late,
 		lapses: [],
 	};
 	events.emit(KIND_HANDED, handed);
@@ -150,7 +143,6 @@ export async function handKind(
 	let bound: ReturnType<typeof setTimeout> | undefined;
 	const waited = new Promise<void>((done) => {
 		bound = setTimeout(() => {
-			late = true;
 			for (const lapse of handed.lapses) {
 				try {
 					lapse();

@@ -10,7 +10,6 @@ import {
 	handKind,
 	isKindHanded,
 	KIND_HANDED,
-	type KindHanded,
 	seedKind,
 	seedSayingNoKind,
 } from "../../../lib/roles/index.ts";
@@ -88,6 +87,8 @@ describe("the seed of a start that names its own model", () => {
 		["says no kind", seed({ told: "the pot is warm" })],
 		["is no JSON", "kind=find"],
 		["is no seed", '["kind"]'],
+		["is nothing", "null"],
+		["is a bare word", '"find"'],
 	])("goes on as it came where it %s", (_which, raw) => {
 		expect(seedSayingNoKind(raw)).toBe(raw);
 	});
@@ -144,24 +145,10 @@ describe("a start's kind of work, said on its session's bus", () => {
 	});
 
 	// A move that hangs, as on a login that can't be reached, must not
-	// hold a session that would have started with no kind said.
-	it("goes on once a listener has taken too long, and tells it so", async () => {
-		const heard: KindHanded[] = [];
-		const events = bus((said) => {
-			if (!isKindHanded(said)) return;
-			heard.push(said);
-			said.moves.push(new Promise(() => {}));
-		});
-		const brief = 20;
-
-		await handKind(events, ctx, seed({ kind: "find" }), brief);
-
-		expect(heard[0]?.late(), "whether the start went on without it").toBe(true);
-	});
-
-	// What a listener says of a start it could not move in time must be
-	// said ahead of the start's first words, however its move then ends.
-	it("has each listener say so before it goes on, one that fails no bar to the next", async () => {
+	// hold a session that would have started with no kind said. What a
+	// listener says of a start it could not move in time must be said
+	// ahead of the start's first words, however its move then ends.
+	it("goes on once a listener has taken too long, each told so first, one that fails no bar to the next", async () => {
 		const order: string[] = [];
 		const events = bus((said) => {
 			if (!isKindHanded(said)) return;
@@ -170,7 +157,7 @@ describe("a start's kind of work, said on its session's bus", () => {
 				() => {
 					throw new Error("no log to write");
 				},
-				() => order.push(`lapsed, late ${said.late()}`),
+				() => order.push("told"),
 			);
 		});
 		const brief = 20;
@@ -178,7 +165,7 @@ describe("a start's kind of work, said on its session's bus", () => {
 		await handKind(events, ctx, seed({ kind: "find" }), brief);
 		order.push("went on");
 
-		expect(order).toEqual(["lapsed, late true", "went on"]);
+		expect(order).toEqual(["told", "went on"]);
 	});
 
 	it("has no listener say so where each was done in time", async () => {
@@ -197,27 +184,16 @@ describe("a start's kind of work, said on its session's bus", () => {
 		expect(lapsed).toEqual([]);
 	});
 
-	it("tells a listener done in time that the start still waits", async () => {
-		const heard: KindHanded[] = [];
-		const events = bus((said) => {
-			if (!isKindHanded(said)) return;
-			heard.push(said);
-			said.moves.push(Promise.resolve());
-		});
-
-		await handKind(events, ctx, seed({ kind: "find" }));
-
-		expect(heard[0]?.late(), "whether the start went on without it").toBe(
-			false,
-		);
-	});
-
 	it("reads nothing else said on the channel as a kind", () => {
-		const whole = { kind: "find", moves: [], lapses: [], late: () => false };
+		const whole = { kind: "find", moves: [], lapses: [] };
+		expect(isKindHanded(whole), "a kind, whole").toBe(true);
 		expect(isKindHanded({ ...whole, kind: "ponder" }), "no kind").toBe(false);
-		expect(isKindHanded({ kind: "find" }), "nowhere to add a move").toBe(false);
 		expect(
-			isKindHanded({ kind: "find", moves: [] }),
+			isKindHanded({ ...whole, moves: undefined }),
+			"nowhere to add a move",
+		).toBe(false);
+		expect(
+			isKindHanded({ ...whole, lapses: undefined }),
 			"nowhere to hear the start went on",
 		).toBe(false);
 		expect(isKindHanded("find"), "a word").toBe(false);

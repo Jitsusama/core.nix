@@ -72,10 +72,15 @@ export interface Given {
 	readonly refuses?: readonly Model[];
 	/** What pi's move throws, where it finds no key for a model it listed. */
 	readonly fails?: string;
-	/** What the machine's table, or pi's move, waits on before it answers. */
+	/**
+	 * What the machine's table, or pi's move, waits on before it answers,
+	 * and what pi's move waits on once the session is on the model, as
+	 * pi's own tells its extensions of the change before it answers.
+	 */
 	readonly waits?: {
 		readonly table?: Promise<void>;
 		readonly move?: Promise<void>;
+		readonly told?: Promise<void>;
 	};
 	/** The level pi started the session at; xhigh where a test names none. */
 	readonly startedAt?: string;
@@ -104,6 +109,8 @@ export function session(has: readonly Model[], given: Given = {}) {
 	const trusts: boolean[] = [];
 	let asks = [...has];
 	let level = given.startedAt ?? "xhigh";
+	// The model the session is on, which its context reads as it stands.
+	let on: Model | undefined;
 	const pi = fakePi({
 		registerVirtualModel: (given.noVirtual
 			? undefined
@@ -117,7 +124,9 @@ export function session(has: readonly Model[], given: Given = {}) {
 			if (given.fails !== undefined) throw new Error(given.fails);
 			if (given.refuses?.includes(model) || !asks.includes(model)) return false;
 			moved.push(model);
+			on = model;
 			level = SETTINGS_LEVEL;
+			await given.waits?.told;
 			return true;
 		}) as never,
 		getThinkingLevel: (() => level) as never,
@@ -145,8 +154,10 @@ export function session(has: readonly Model[], given: Given = {}) {
 	};
 	registerWorkRoles(pi, deps);
 	const all = [...has, ...(given.settles ?? [])];
-	const ctx = (on: Model | undefined) => ({
-		model: on,
+	const context = {
+		get model() {
+			return on;
+		},
 		cwd: "/work",
 		hasUI: given.headless !== true,
 		ui: { notify: (text: string) => notices.push(text) },
@@ -169,7 +180,12 @@ export function session(has: readonly Model[], given: Given = {}) {
 			},
 		},
 		sessionManager: { getBranch: () => given.branch ?? [] },
-	});
+	};
+	/** The session's context, with the session on `model`. */
+	const ctx = (model: Model | undefined) => {
+		on = model;
+		return context;
+	};
 	return {
 		pi,
 		deps,
@@ -199,7 +215,6 @@ export function session(has: readonly Model[], given: Given = {}) {
 				role: roleOfKind(said),
 				ctx: ctx(on) as never,
 				moves: [],
-				late: () => false,
 				lapses: [],
 			};
 			pi.events.emit(KIND_HANDED, handed);
@@ -210,13 +225,16 @@ export function session(has: readonly Model[], given: Given = {}) {
 		 * for the move and goes on. It answers once the start has gone
 		 * on, with a wait for what its listeners were still doing.
 		 */
-		handAsItsStart: async (kind: string, on: Model, waitMs: number) => {
-			const moves: Promise<unknown>[] = [];
-			pi.events.on(KIND_HANDED, (said) => {
-				moves.push(...(said as KindHanded).moves);
-			});
+		handAsItsStart: async (
+			kind: string,
+			model: Model | undefined,
+			waitMs: number,
+		) => {
 			const seed = JSON.stringify({ v: 1, words: "tea", kind });
-			await handKind(pi.events, ctx(on) as never, seed, waitMs);
+			await handKind(pi.events, ctx(model) as never, seed, waitMs);
+			const [, said] = pi.recorded.emitted.at(-1) ?? [];
+			const { moves } = said as KindHanded;
+			if (moves.length === 0) throw new Error("no listener heard the kind");
 			return { ended: () => Promise.all(moves) };
 		},
 		/** What the role `id` routes a request to, made as `request` says. */

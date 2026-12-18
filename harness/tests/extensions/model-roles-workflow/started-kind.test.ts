@@ -108,6 +108,22 @@ describe("a session whose start handed it a kind of work", () => {
 		]);
 	});
 
+	// A sprout's session mostly has no screen, and nothing to tell there.
+	it("is told nothing where it has no screen, and its log keeps the role and why all the same", async () => {
+		const { pi, notices, hand } = session([ASTRA, FABLE], {
+			refuses: [ASTRA],
+			headless: true,
+		});
+
+		await hand("find", FABLE);
+
+		expect(notices).toEqual([]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({
+			rank: -1,
+			warning: "pi would not move it onto openai/astra:high",
+		});
+	});
+
 	it("stays where it started where the move fails, and its log says why beside the role", async () => {
 		const { pi, hand } = session([ASTRA, FABLE], {
 			fails: "No API key for openai/astra",
@@ -146,17 +162,42 @@ describe("a session whose start handed it a kind of work", () => {
 		const table = new Promise<void>((done) => {
 			read = done;
 		});
-		const { pi, moved, handAsItsStart } = session([ASTRA, FABLE], {
+		const { pi, moved, notices, handAsItsStart } = session([ASTRA, FABLE], {
 			waits: { table },
 		});
 
 		const start = await handAsItsStart("find", FABLE, 5);
 		expect(pi.recorded.entries, "as the start goes on").toEqual([wentOn]);
+		expect(notices, "before its row is read").toEqual([]);
 		read();
 		await start.ended();
 
 		expect(moved).toEqual([]);
 		expect(pi.recorded.entries, "once the table was read").toEqual([wentOn]);
+		expect(notices, "once the row named a model to move it onto").toEqual([
+			"This session's kind of work, find, moved it onto no model of role/find, so it stays on what it was started on: its start went on before it was moved",
+		]);
+	});
+
+	// What the row names is not known as the start goes on, so nothing
+	// is told then: a row that names nothing was to move nothing.
+	it("is told only why its machine's rows aren't read where its start went on and its row names nothing", async () => {
+		let read = () => {};
+		const table = new Promise<void>((done) => {
+			read = done;
+		});
+		const { notices, handAsItsStart } = session([ASTRA, FABLE], {
+			waits: { table },
+			warning: "config.json: bad JSON",
+		});
+
+		const start = await handAsItsStart("study", FABLE, 5);
+		read();
+		await start.ended();
+
+		expect(notices).toEqual([
+			"role/build runs as the package ships it, since this machine's own rows are not read: config.json: bad JSON",
+		]);
 	});
 
 	// pi settles a provider's credentials as it moves, which can outlast
@@ -184,6 +225,90 @@ describe("a session whose start handed it a kind of work", () => {
 		expect(notices).toEqual([
 			"This session's kind of work, find, moved it onto no model of role/find, so it stays on what it was started on: its start went on before it was moved",
 		]);
+	});
+
+	/** What the log of a move that could not be undone keeps beside the first. */
+	const stranded = {
+		customType: ROLE_ENTRY,
+		data: {
+			role: "find",
+			model: "openai/astra:high",
+			rank: 0,
+			passed: [],
+			kind: "find",
+			warning:
+				"it was moved after its start went on, and pi would not put it back",
+		},
+	};
+
+	// Nothing is left to put it back on, or pi holds no credentials for
+	// it any more: the session runs on the kind's model from then, and
+	// its log must not go on saying it was never moved.
+	it.each([
+		["it ran on no model as its start went on", undefined, {}],
+		["pi refuses what it ran on then", FABLE, { refuses: [FABLE] }],
+	])(
+		"stays on the kind's model where pi moved it late and %s, and its log says so",
+		async (_which, on, given) => {
+			let answer = () => {};
+			const move = new Promise<void>((done) => {
+				answer = done;
+			});
+			const { pi, moved, levels, notices, handAsItsStart } = session(
+				[ASTRA, FABLE],
+				{ waits: { move }, ...given },
+			);
+
+			const start = await handAsItsStart("find", on, 5);
+			answer();
+			await start.ended();
+
+			expect(moved).toEqual([ASTRA]);
+			expect(levels, "at the table's effort").toEqual(["high"]);
+			expect(pi.recorded.entries).toHaveLength(2);
+			expect(pi.recorded.entries[0]?.data).toMatchObject({
+				rank: -1,
+				warning: "its start went on before it was moved",
+			});
+			expect(pi.recorded.entries[1]).toEqual(stranded);
+			expect(notices.at(-1)).toBe(
+				"This session's kind of work, find, moved it onto openai/astra after its first words went, and pi would not put it back on what it ran on then.",
+			);
+		},
+	);
+
+	// pi puts the session on the model and then tells its extensions,
+	// before it answers: a start that goes on between the two sends its
+	// first request to the kind's model, so the move is in and stays.
+	it("counts as moved where pi had it on the kind's model as its start went on", async () => {
+		let answer = () => {};
+		const told = new Promise<void>((done) => {
+			answer = done;
+		});
+		const { pi, moved, levels, notices, handAsItsStart } = session(
+			[ASTRA, FABLE],
+			{ waits: { told } },
+		);
+		const landed = {
+			customType: ROLE_ENTRY,
+			data: {
+				role: "find",
+				model: "openai/astra:high",
+				rank: 0,
+				passed: [],
+				kind: "find",
+			},
+		};
+
+		const start = await handAsItsStart("find", FABLE, 5);
+		expect(pi.recorded.entries, "as the start goes on").toEqual([landed]);
+		expect(levels, "as the start goes on").toEqual(["high"]);
+		answer();
+		await start.ended();
+
+		expect(moved, "never put back").toEqual([ASTRA]);
+		expect(pi.recorded.entries, "once pi answered").toEqual([landed]);
+		expect(notices).toEqual([]);
 	});
 
 	it("keeps the model its start named, which is its caller's", async () => {

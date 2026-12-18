@@ -66,6 +66,32 @@ import {
 } from "../../lib/thinking/index.ts";
 import { machineDefault, type NamedModel } from "./machine-default.ts";
 
+/** Why a session's log says it runs on a model its first words did not go to. */
+const STRANDED =
+	"it was moved after its start went on, and pi would not put it back";
+
+/** The reasons given, as one warning, or none where there is none. */
+const joined = (...reasons: ReadonlyArray<string | undefined>) =>
+	reasons.filter((one) => one !== undefined).join("; ") || undefined;
+
+/** A kind's move, as the start that handed the kind and the move itself each see it. */
+interface KindMove {
+	/** The kind that chose the role. */
+	readonly kind: WorkKind;
+	/** Whether the session's log keeps the role yet. */
+	kept: boolean;
+	/** The model pi is asked to move the session onto, and what finishes that move once pi has made it. */
+	moving?: {
+		readonly model: NonNullable<ExtensionContext["model"]>;
+		readonly land: () => void;
+	};
+	/** What the session ran on, and at what level, as its start went on without the move. */
+	went?: {
+		readonly model: ExtensionContext["model"];
+		readonly level: ThinkingLevel;
+	};
+}
+
 /** What the wiring reads of its surroundings, so a test gives its own. */
 export interface RolesDeps {
 	/** This machine's table. */
@@ -299,46 +325,78 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 	 * `runs` names, keeping `warning` beside it, and the `kind` of work
 	 * that chose the role where its start handed one. It answers whether
 	 * the session was moved: pi refuses a model it holds no credentials
-	 * for. A start handed a kind may go on while pi is still moving it,
-	 * which `handed` says: its first request is then out on what it
-	 * was started on, so it is put back there and counts as not moved.
+	 * for.
+	 *
+	 * A start handed a kind may go on while pi is still moving it,
+	 * which `handed` says. Its first request is then out on what it ran
+	 * on as the start went on, so it is put back there and counts as
+	 * not moved; where it can't be, as with no model then or one pi now
+	 * refuses, it stays where the move left it and its log says so.
 	 */
 	const move = async (
 		runs: RunsOn,
 		startedAt: ThinkingLevel,
 		warning: string | undefined,
 		ctx: ExtensionContext,
-		handed?: {
-			readonly kind: WorkKind;
-			readonly late: () => boolean;
-			readonly started: ExtensionContext["model"];
-		},
+		handed?: KindMove,
 	) => {
 		const kind = handed?.kind;
 		const model = modelOf(runs, ctx);
-		if (model === undefined || !(await pi.setModel(model))) return false;
-		if (handed?.late()) {
-			const { started } = handed;
-			if (started !== undefined && (await pi.setModel(started))) {
-				pi.setThinkingLevel(startedAt);
-			}
+		if (model === undefined) return false;
+		let landed = false;
+		/** Finish a move pi has made: its effort, and the log's entry, with `also` beside its warning. */
+		const land = (also?: string) => {
+			if (landed) return;
+			landed = true;
+			// The start's own effort is the caller's, and the table's stands
+			// where it named none. Where the table names none either, as for
+			// the machine's default model, the level the session was started
+			// at is put back: pi's move sets its settings' default over it.
+			pi.setThinkingLevel(levelAsked(deps.argv()) ?? runs.level ?? startedAt);
+			// The level the session is at, which pi holds to what the model has.
+			const level = pi.getThinkingLevel();
+			const said = joined(warning, also);
+			pi.appendEntry(ROLE_ENTRY, {
+				role: runs.role,
+				model: candidateWord({ provider: model.provider, id: model.id, level }),
+				rank: runs.rank,
+				passed: runs.passed,
+				...(kind === undefined ? {} : { kind }),
+				...(said === undefined ? {} : { warning: said }),
+			});
+			if (handed !== undefined) handed.kept = true;
+		};
+		if (handed !== undefined) handed.moving = { model, land };
+		if (!(await pi.setModel(model))) return false;
+		// Read once the move is in: a start that found the session on
+		// the model already has landed it, and went on with it.
+		const went = landed ? undefined : handed?.went;
+		if (handed === undefined || went === undefined) {
+			land();
+			return true;
+		}
+		if (await putBack(went)) return false;
+		land(STRANDED);
+		if (ctx.hasUI) {
+			ctx.ui.notify(
+				`This session's kind of work, ${handed.kind}, moved it onto ${model.provider}/${model.id} after its first words went, and pi would not put it back on what it ran on then.`,
+				"warning",
+			);
+		}
+		return true;
+	};
+
+	/** Put the session back on what it ran on as its start went on. Answers whether it is there. */
+	const putBack = async (went: NonNullable<KindMove["went"]>) => {
+		if (went.model === undefined) return false;
+		try {
+			if (!(await pi.setModel(went.model))) return false;
+		} catch {
+			// pi holds no credentials for it any more, so the session stays
+			// where the move left it, which the caller says.
 			return false;
 		}
-		// The start's own effort is the caller's, and the table's stands
-		// where it named none. Where the table names none either, as for
-		// the machine's default model, the level the session was started
-		// at is put back: pi's move sets its settings' default over it.
-		pi.setThinkingLevel(levelAsked(deps.argv()) ?? runs.level ?? startedAt);
-		// The level the session is at, which pi holds to what the model has.
-		const level = pi.getThinkingLevel();
-		pi.appendEntry(ROLE_ENTRY, {
-			role: runs.role,
-			model: candidateWord({ provider: model.provider, id: model.id, level }),
-			rank: runs.rank,
-			passed: runs.passed,
-			...(kind === undefined ? {} : { kind }),
-			...(warning === undefined ? {} : { warning }),
-		});
+		pi.setThinkingLevel(went.level);
 		return true;
 	};
 
@@ -366,40 +424,41 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 	 *
 	 * Where the table names nothing the session can ask, where pi
 	 * refuses the move or it fails, and where the start goes on
-	 * without it, the session stays on what it was started on and its
-	 * log keeps the role all the same, with why: once, and as the start
+	 * without it, the session stays on what it runs on and its log
+	 * keeps the role all the same, with why: once, and as the start
 	 * goes on where the move is still under way, so that the entry is
-	 * ahead of the first answer however the move ends. A session with
-	 * a screen is told where its kind was to move it and did not. One
-	 * that runs on no model yet, as a fresh process may while its
-	 * credentials settle, is moved all the same.
+	 * ahead of the first answer however the move ends. A start that
+	 * goes on finding the session on the kind's model already, pi
+	 * having moved it and not yet said so, lands the move there. A
+	 * session with a screen is told where its kind was to move it and
+	 * did not. One that runs on no model yet, as a fresh process may
+	 * while its credentials settle, is moved all the same.
 	 */
-	const onKind = async ({ kind, role, ctx, late, lapses }: KindHanded) => {
-		const started = ctx.model;
-		if (started?.provider === ROLE_PROVIDER) return;
+	const onKind = async ({ kind, role, ctx, lapses }: KindHanded) => {
+		if (ctx.model?.provider === ROLE_PROVIDER) return;
 		if (modelAsked(deps.argv())) return;
 		if (answeredLast(ctx) !== undefined || startedOnRole(ctx)) return;
 		const startedAt = pi.getThinkingLevel();
 		let passed: readonly string[] = [];
 		// Why this machine's own rows are not read.
 		let unread: string | undefined;
-		let kept = false;
-		/** Keep the role in the log of a session nothing moved, saying `why` where its kind was to move it. */
+		const handed: KindMove = { kind, kept: false };
+		// Whether the log's entry says the session was not moved.
+		let stays = false;
+		/** Keep the role in the log of a session nothing moved, with `why` where its kind was to move it. */
 		const keep = (why?: string) => {
-			if (kept) return;
-			kept = true;
-			const warning =
-				[unread, why].filter((one) => one !== undefined).join("; ") ||
-				undefined;
+			if (handed.kept) return;
+			const on = ctx.model;
+			const warning = joined(unread, why);
 			pi.appendEntry(ROLE_ENTRY, {
 				role,
-				...(started === undefined
+				...(on === undefined
 					? {}
 					: {
 							model: candidateWord({
-								provider: started.provider,
-								id: started.id,
-								level: startedAt,
+								provider: on.provider,
+								id: on.id,
+								level: pi.getThinkingLevel(),
 							}),
 						}),
 				rank: -1,
@@ -407,15 +466,39 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 				kind,
 				...(warning === undefined ? {} : { warning }),
 			});
-			shipped(role, unread, ctx);
-			if (why === undefined || !ctx.hasUI) return;
+			// Only once it is written: a write that fails is tried again.
+			handed.kept = true;
+			stays = true;
+		};
+		let told = false;
+		/** Tell a session with a screen, once, `why` its kind did not move it. */
+		const tell = (why: string) => {
+			if (told || !ctx.hasUI) return;
+			told = true;
 			ctx.ui.notify(
 				`This session's kind of work, ${kind}, moved it onto no model of ${ROLE_PROVIDER}/${role}, so it stays on what it was started on: ${why}`,
 				"warning",
 			);
 		};
 		const wentOn = "its start went on before it was moved";
-		lapses.push(() => keep(wentOn));
+		lapses.push(() => {
+			const { moving } = handed;
+			const on = ctx.model;
+			if (
+				moving !== undefined &&
+				on?.provider === moving.model.provider &&
+				on.id === moving.model.id
+			) {
+				// pi has it on the kind's model and has yet to say so: its
+				// first request goes there, so the move is in.
+				moving.land();
+				return;
+			}
+			handed.went = { model: on, level: pi.getThinkingLevel() };
+			keep(wentOn);
+			// Only where a move is under way: a row not yet read may name nothing.
+			if (moving !== undefined) tell(wentOn);
+		});
 		let why: string | undefined;
 		try {
 			const settled = await deps.settled();
@@ -425,13 +508,14 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			const runs = await chosen(role, settled.table, ctx, false);
 			passed = runs.passed;
 			if (runs.rank >= 0 && runs.model !== undefined) {
-				const handed = { kind, late, started };
-				if (!late() && (await move(runs, startedAt, unread, ctx, handed))) {
-					kept = true;
+				if (
+					handed.went === undefined &&
+					(await move(runs, startedAt, unread, ctx, handed))
+				) {
 					shipped(role, unread, ctx);
 					return;
 				}
-				if (late()) {
+				if (handed.went !== undefined) {
 					why = wentOn;
 				} else {
 					const { level } = runs;
@@ -449,6 +533,9 @@ export function registerWorkRoles(pi: ExtensionAPI, deps: RolesDeps = DEPS) {
 			why = error instanceof Error ? error.message : String(error);
 		}
 		keep(why);
+		shipped(role, unread, ctx);
+		// Not of a move that landed as the start went on and failed after.
+		if (why !== undefined && stays) tell(why);
 	};
 	// A pi with no bus hands no kind (wiring/session.ts), and hears none.
 	pi.events?.on(KIND_HANDED, (said) => {

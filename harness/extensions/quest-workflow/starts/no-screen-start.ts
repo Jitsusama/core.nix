@@ -76,7 +76,7 @@ import {
 import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { startUnattended } from "../../../lib/mesh/started-own.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
-import { modelAsked, seedSayingNoKind } from "../../../lib/roles/index.ts";
+import { seedSayingNoKind } from "../../../lib/roles/index.ts";
 import { isThinkingLevel } from "../../../lib/thinking/index.ts";
 import { type ControlCall, OPEN_PATIENCE_MS } from "../verbs/spawn-host.ts";
 import { flagValue, modelOf } from "./launched-spawn.ts";
@@ -283,11 +283,12 @@ function opening(
 	const first = startsOwn(env.QUEST_WORKFLOW_FIRST_TEXT || undefined);
 	// A start that names its own model keeps it, and the conversation a
 	// host opens can't read this command line to learn that it did: its
-	// seed goes on saying no kind of work (lib/roles/handed.ts). The
-	// flag says so, as it does to a pi of its own, whether or not its
-	// word reads here as a provider's model.
+	// seed goes on saying no kind of work (lib/roles/handed.ts). Only
+	// where the open says the model: a word that names no provider is
+	// told no host, and a seed stripped for it would leave the session
+	// on neither what its start named nor what its kind chose.
 	const seed = env.QUEST_WORKFLOW_SPROUT;
-	const sprout = seed && modelAsked(facts.argv) ? seedSayingNoKind(seed) : seed;
+	const sprout = seed && model ? seedSayingNoKind(seed) : seed;
 	return {
 		v: 1,
 		id: uuidv7(),
