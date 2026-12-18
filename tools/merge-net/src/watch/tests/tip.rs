@@ -120,6 +120,11 @@ fn a_search_under_way_asks_main_again_before_each_step() {
         "the span mended while its search went wasn't kept with both ends: {kept}"
     );
     assert_eq!(blamed(&state), Vec::<String>::new(), "a merge was told");
+    let said = said(&state);
+    assert!(
+        said.contains("vm-a passed each of the 2 runs at once at n") && !said.contains("failed 0"),
+        "two runs that both passed weren't said as a pass, or were said as no failures: {said}"
+    );
 }
 
 #[test]
@@ -142,6 +147,11 @@ fn a_test_that_fails_then_passes_at_main_mid_search_is_a_flake_and_ends_it() {
         (blamed(&state), state.hold()),
         (Vec::new(), None),
         "a merge was told or a hold made for a flake"
+    );
+    let said = said(&state);
+    assert!(
+        said.contains("vm-a failed 1 of the 2 runs at once at n"),
+        "a run that failed beside one that passed wasn't counted as it was: {said}"
     );
 }
 

@@ -94,6 +94,7 @@ mod kept_told;
 mod lend_told;
 mod line_kept;
 mod link_fared;
+mod linked_since;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_once;
@@ -10090,11 +10091,10 @@ impl<S: Store> Shared<S> {
         });
         // Another machine's node tells of the carries it ordered, which
         // are shown for the person as told, and never taken as orders.
-        let heard = self
-            .store
-            .told_carries()
-            .into_iter()
-            .filter(|(machine, _)| *machine != self.machine && self.linked_since(machine, since))
+        let told = self.store.told_carries();
+        let linked = self.linked_since(told.keys(), since);
+        let heard = (told.into_iter())
+            .filter(|(machine, _)| linked.contains(machine))
             .flat_map(|(machine, told)| {
                 told.iter()
                     .filter_map(kept::heard)
@@ -11600,21 +11600,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Whether a link carried `machine` here since `since`, or carries it
-    /// now: a link just made keeps its mark where it began, maybe days
-    /// back, until it has stood a minute past its catch-up, and what the
-    /// machine told in that minute is still its own.
-    fn linked_since(&self, machine: &str, since: jiff::Timestamp) -> bool {
-        let linked = self
-            .others()
-            .iter()
-            .any(|one| one.name == machine && one.state == Readiness::Ready);
-        linked
-            || store::last_linked(&self.store, machine)
-                .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
-                .is_some_and(|at| at >= since)
-    }
-
     /// Keeps the carries this node ordered within the last day as its
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
@@ -11660,15 +11645,16 @@ impl<S: Store> Shared<S> {
         if moved && let Err(error) = self.store.put_told_carries(&self.machine, &told) {
             said!("this machine's carries can't be told: {error}");
         }
+        let linked = self.linked_since(heard.keys(), since);
         for machine in heard.keys() {
-            if *machine == self.machine || self.linked_since(machine, since) {
+            if *machine == self.machine || linked.contains(machine) {
                 continue;
             }
             // Under the machine's claim, which each link with it holds
             // for its life, and judged again there: a link that opened
             // since the look above keeps what it told.
             let let_go = match self.store.claim(machine) {
-                Ok(Some(_claim)) if !self.linked_since(machine, since) => {
+                Ok(Some(_claim)) if self.linked_since([machine], since).is_empty() => {
                     self.store.put_told_carries(machine, &[])
                 }
                 Ok(_) => Ok(()),
@@ -52172,6 +52158,8 @@ esac
                 // placed nowhere is kept each time it is asked.
                 ask(&started_needing(nowhere.clone())),
                 ask(&started_needing(nowhere)),
+                // Its line says skiff's load after them.
+                ask(&Request::PlaceToStart(work(Vec::new()))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -52194,14 +52182,15 @@ esac
                 None,
                 skiff.clone(),
                 None,
-                skiff,
+                skiff.clone(),
                 None,
-                None
+                None,
+                skiff
             ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         assert!(
-            answers[6..]
+            answers[6..8]
                 .iter()
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
@@ -52219,24 +52208,20 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, true, true, true],
+            [false, true, false, true, true, true, true],
             "only an ask its asker starts here is kept as a start, each time; one \
              placed nowhere is kept once a minute, beside the plain asks and not \
              in their place, so the first is and the one within a minute of it \
              isn't: a start held for a machine that is gone is asked again each \
-             minute, and each line holds every machine's facts; a start itself \
+             minute, and a line each time would fill the log; a start itself \
              placed nowhere is a start all the same, kept each time"
         );
-        let placed = |record: &placements::Record, machine: &str| {
-            record.loads.get(machine).map_or(0, |load| load.placed)
-        };
+        let placed = |one: &placements::Record| one.loads.get("skiff").map(|load| load.placed);
         assert_eq!(
-            records
-                .iter()
-                .map(|one| placed(one, "skiff"))
-                .collect::<Vec<_>>(),
-            [0, 0, 1, 1, 2, 2],
-            "the placement after the start weighs it, and one placed nowhere adds nothing"
+            records.iter().map(placed).collect::<Vec<_>>(),
+            [Some(0), Some(0), None, Some(1), None, None, Some(2)],
+            "the placement after the start weighs it, one placed nowhere adds nothing, \
+             and a line of work that names kestrel says no load but kestrel's"
         );
         stop.send(()).expect("the node is still running");
         node.await
