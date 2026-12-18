@@ -35,9 +35,10 @@ pub const AHEAD: &str = "ahead";
 /// word the node lays that has a shape the node never gives it: on
 /// an ordered carry, as its act says it is one, a [`TAKES`] that
 /// is no string, and on any steer a [`BULK`] that isn't `true`, or
-/// that no ordered carry says. Such a word is passed over, as one
-/// of no field is, and refuses nothing, since the node lays its own
-/// over it.
+/// that no ordered carry says, and an [`AHEAD`] that is no whole
+/// number from one, or that no ordered carry says. Such a word is
+/// passed over, as one of no field is, and refuses nothing, since
+/// the node lays its own over it.
 pub(super) fn passed_over(body: &mut Map<String, Value>) {
     let an_order = body.get("act").and_then(Value::as_str) == Some(ordered::ACT);
     if an_order && body.get(TAKES).is_some_and(|takes| !takes.is_string()) {
@@ -45,6 +46,10 @@ pub(super) fn passed_over(body: &mut Map<String, Value>) {
     }
     if !an_order || body.get(BULK) != Some(&Value::Bool(true)) {
         body.remove(BULK);
+    }
+    let numbered = |pass: &Value| pass.as_u64().is_some_and(|pass| pass >= 1);
+    if !an_order || !body.get(AHEAD).is_some_and(numbered) {
+        body.remove(AHEAD);
     }
 }
 

@@ -136,13 +136,17 @@ pub enum Newer {
     /// ([`super::LayAhead`]), which one from before the ask can't
     /// read; a link that doesn't say is handed none.
     LaysAhead,
+    /// Whether the link carries such an ask that says `bind` as it
+    /// was said; one from before the word would hand on an ask to
+    /// lay, so a link that doesn't say is handed no hold.
+    BindsAhead,
 }
 
 /// Each kind beside the word a link says it under, in the order it
 /// writes them after its machine. An end from before a kind reads
 /// the line by these words, so a kind keeps its word, and a kind
 /// with no row here is one no link says and no node reads.
-const WORDS: [(Newer, &str); 27] = [
+const WORDS: [(Newer, &str); 28] = [
     (Newer::Reopening, "reopens"),
     (Newer::Hypha, "hyphae"),
     (Newer::Senses, "senses"),
@@ -170,6 +174,7 @@ const WORDS: [(Newer, &str); 27] = [
     (Newer::Sessions, "sessions"),
     (Newer::Settles, "settles"),
     (Newer::LaysAhead, "lays_ahead"),
+    (Newer::BindsAhead, "binds_ahead"),
 ];
 
 /// What a link says to its node as it connects

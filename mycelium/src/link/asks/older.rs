@@ -74,6 +74,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
     if cannot == lay_ahead::CANNOT {
         return lay_ahead::from_before(other);
     }
+    if cannot == lay_ahead::CANNOT_BIND {
+        return lay_ahead::held_from_before(other);
+    }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
         return why;
@@ -124,6 +127,10 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
         Asked::Sessions => (said.sessions, sessions_here::CANNOT),
         Asked::Settle { .. } => (said.settles, settle::CANNOT),
+        // Read as an ask to lay by an end that reads no hold.
+        Asked::LayAhead(asked) if asked.bind && said.lays_ahead => {
+            (said.binds_ahead, lay_ahead::CANNOT_BIND)
+        }
         Asked::LayAhead(_) => (said.lays_ahead, lay_ahead::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")

@@ -10,7 +10,12 @@
 //! over their link ([`Frame::LayAhead`]), and this end hands the ask
 //! to its own node, which judges for itself who hands it and whether
 //! the session has arrived. The same frame, saying `drop`, asks that
-//! a landing no carry will follow be taken away.
+//! a landing no carry will follow be taken away; and saying `bind`,
+//! that the machine asked come to hold the session's hypha on the
+//! asking machine's word, so the ahead file that names a pass's
+//! parts crosses to it before the parts do. A hold came after the
+//! frame, so an end says in its hello that it reads one
+//! ([`CANNOT_BIND`]): one that doesn't would lay.
 //!
 //! Laying takes seconds to minutes, so the ask is waited on with no
 //! bound of its own: it is answered when the run there ends, and a
@@ -31,6 +36,11 @@ use crate::wire::{LayAheadAsked, Reply, Request};
 /// said it hands the ask on: its asker is told in words of this
 /// ask's own ([`from_before`]).
 pub(in crate::link) const CANNOT: &str = "lay a pass ahead as asked";
+
+/// What marks there an end that says it lays a pass and never said
+/// it reads a hold, which it would take for an ask to lay
+/// ([`held_from_before`]).
+pub(in crate::link) const CANNOT_BIND: &str = "hold a hypha for a pass ahead as asked";
 
 /// Why an end refuses the other end's ask to lay a pass ahead, each
 /// a bit of those it has said in its log while its link stands
@@ -61,6 +71,9 @@ pub struct LayAhead {
     /// Whether the landing is dropped, and no pass laid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub drop: bool,
+    /// Whether the hypha is only held for a pass, and none laid.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bind: bool,
 }
 
 /// The frame that asks the other end, as its ask numbered `ask`,
@@ -71,6 +84,7 @@ pub(in crate::link) fn asks(ask: u64, asked: LayAheadAsked) -> Frame {
         session,
         fence,
         drop,
+        bind,
         from: _,
     } = asked;
     Frame::LayAhead(LayAhead {
@@ -79,6 +93,7 @@ pub(in crate::link) fn asks(ask: u64, asked: LayAheadAsked) -> Frame {
         session,
         fence,
         drop,
+        bind,
     })
 }
 
@@ -89,6 +104,26 @@ pub(in crate::link) fn from_before(other: &str) -> String {
     format!(
         "{other} runs a node from before this ask, so it was asked nothing and laid no pass; \
          send nothing ahead and carry without a pass"
+    )
+}
+
+/// What the asker of a hold for a pass ahead is told where the end
+/// of the link reaching `other` lays a pass and never said it reads
+/// a hold: it was asked nothing, since it would have laid.
+pub(in crate::link) fn held_from_before(other: &str) -> String {
+    format!(
+        "{other} runs a node from before a hypha could be held for a pass ahead, so it was \
+         asked nothing and holds none; carry the session with no pass"
+    )
+}
+
+/// What that asker is told where the link here that reaches
+/// `machine` never said it carries a hold: it would have read the
+/// node's line as an ask to lay, and it was handed nothing.
+pub(in crate::link) fn link_held_from_before(machine: &str) -> String {
+    format!(
+        "{machine}'s link here is from before a hypha could be held for a pass ahead, so \
+         {machine} was asked nothing and holds none; carry the session with no pass"
     )
 }
 
@@ -217,12 +252,14 @@ impl<S: Store> End<S> {
             session,
             fence,
             drop,
+            bind,
         } = asked;
         let asked = LayAheadAsked {
             quest,
             session,
             fence,
             drop,
+            bind,
             from: Some(self.other.clone()),
         };
         let here = self.here.clone();

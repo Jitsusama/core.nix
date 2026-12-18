@@ -19235,7 +19235,28 @@ onLinux {
         # above the agent fence the fence is that machine's word
         # until this node's book names the session. What the
         # program lays, cuts or takes away is the harness's to
-        # hold, and is not held here. It crosses no link with the
+        # hold, and is not held here. With `bind`, which an end
+        # says it reads as `binds_ahead` in its hello and which is
+        # sent to no end that never said it, the node runs nothing
+        # and lays nothing (`held_for_a_pass` of
+        # src/node/carried/binds_ahead.rs): for an asker, a hypha
+        # and a session judged as above, the sharing apart, it
+        # answers yes where it takes that machine's writing of the
+        # hypha already, and where it holds nothing of the hypha
+        # and keeps a machine as the one that made it, it comes to
+        # hold the hypha on that machine's own word
+        # (`hold_for_a_pass` of src/share/exchange/bound_ahead.rs),
+        # by the judging and the mark a lane that machine sprouts
+        # here is let on, inside the same counts, 32 hyphae on one
+        # machine's word and 64 on all; one with `bind` and `drop`
+        # is refused. So by this frame a proved machine can also
+        # have this one hold, on its word alone, a hypha this
+        # machine holds nothing of and so doesn't share with it,
+        # before any session of it arrives and with no start asked:
+        # what that lets cross is what such a lane's mark lets, and
+        # the ahead file of a session that machine binds here. Why
+        # it refuses is said in this node's log alone. It crosses
+        # no link with the
         # machine that keeps copies (`crosses` of
         # src/link/frames/copies.rs).
         # Read: src/link/frames/kinds.rs where it is laid out, and the

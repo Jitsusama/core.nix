@@ -13,8 +13,10 @@
 //! landing that lays a pass holds its folder at neither; where a
 //! pass ends with none standing; and once a carry of the session
 //! this node carried on has ended. It is kept in memory alone, so a
-//! node started again holds none, and an order laid with none has
-//! the scratch carried whole, which is slower and right.
+//! node started again holds none, and for [`KEPT_FOR`] at the most,
+//! since nothing tells this node of a pass the landing came to hold
+//! no more; and an order laid with none has the scratch carried
+//! whole, which is slower and right.
 //!
 //! One pass of a session is in hand at a time ([`StandsAhead::begins`]):
 //! two that ran together would each bind the landing's folder and
@@ -23,7 +25,8 @@
 //! ([`InHand::keep`]), since what it took went to where the session
 //! no longer leaves from.
 
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// The most sessions a pass is kept for at once: past it the one
@@ -39,50 +42,140 @@ const KEPT_MOST: usize = 1024;
 /// word alone.
 const KEPT_FOR: Duration = Duration::from_secs(12 * 60 * 60);
 
+/// One session's pass that stands whole at a landing.
+struct Stood {
+    session: String,
+    to: String,
+    pass: u64,
+    /// When it was kept.
+    kept: Instant,
+}
+
+/// A session whose pass is in hand.
+struct Taken {
+    session: String,
+    /// Whether what was kept of the session was forgotten since the
+    /// pass began, so its end keeps nothing.
+    forgotten: bool,
+}
+
+/// What is kept of every session's passes.
+#[derive(Default)]
+struct Kept {
+    /// The pass that stands whole where each session will land, the
+    /// one kept longest first.
+    stood: VecDeque<Stood>,
+    /// The sessions a pass is in hand for: as many as passes run at
+    /// once, each gone at its pass's end.
+    taken: Vec<Taken>,
+}
+
 /// The pass that stands whole where each session will land, by its
 /// session, and the sessions a pass is in hand for.
 #[derive(Default)]
-pub(in crate::node) struct StandsAhead;
+pub(in crate::node) struct StandsAhead(Mutex<Kept>);
 
 /// A pass in hand for a session, until this is dropped: no other of
 /// that session begins meanwhile.
-pub(in crate::node) struct InHand;
+pub(in crate::node) struct InHand {
+    stands: Arc<StandsAhead>,
+    session: String,
+}
 
 impl InHand {
     /// Keeps that the pass in hand ended with pass `pass` standing
     /// whole on the machine `to`; nothing where what was kept of its
     /// session was forgotten since it began.
-    pub(in crate::node) fn keep(&self, _to: &str, _pass: u64) {}
+    pub(in crate::node) fn keep(&self, to: &str, pass: u64) {
+        let kept = self.stands.kept();
+        let its = |one: &&Taken| one.session == self.session;
+        let forgotten = kept.taken.iter().find(its).is_none_or(|one| one.forgotten);
+        drop(kept);
+        if !forgotten {
+            self.stands.keep(&self.session, to, pass);
+        }
+    }
+}
+
+impl Drop for InHand {
+    fn drop(&mut self) {
+        let mut kept = self.stands.kept();
+        kept.taken.retain(|one| one.session != self.session);
+    }
 }
 
 impl StandsAhead {
+    /// What is kept, held: by what a holder that panicked left too,
+    /// each change to it being whole.
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Begins a pass of `session`, forgetting what was kept of it;
     /// none where one is in hand, with nothing forgotten.
-    pub(in crate::node) fn begins(_stands: &Arc<Self>, _session: &str) -> Option<InHand> {
-        None
+    pub(in crate::node) fn begins(stands: &Arc<Self>, session: &str) -> Option<InHand> {
+        let mut kept = stands.kept();
+        if kept.taken.iter().any(|one| one.session == session) {
+            return None;
+        }
+        kept.stood.retain(|one| one.session != session);
+        kept.taken.push(Taken {
+            session: session.to_owned(),
+            forgotten: false,
+        });
+        Some(InHand {
+            stands: Arc::clone(stands),
+            session: session.to_owned(),
+        })
     }
 
     /// Keeps that pass `pass` of `session`'s scratch stands whole on
     /// the machine `to`, in the place of whatever was kept of that
     /// session.
-    pub(in crate::node) fn keep(&self, _session: &str, _to: &str, _pass: u64) {}
+    pub(in crate::node) fn keep(&self, session: &str, to: &str, pass: u64) {
+        let mut kept = self.kept();
+        let kept = &mut kept.stood;
+        kept.retain(|one| one.session != session);
+        if kept.len() >= KEPT_MOST {
+            kept.pop_front();
+        }
+        kept.push_back(Stood {
+            session: session.to_owned(),
+            to: to.to_owned(),
+            pass,
+            kept: Instant::now(),
+        });
+    }
 
     /// Forgets what was kept of `session`: no pass of it stands
     /// anywhere that an order may number, and one in hand keeps
     /// none at its end.
-    pub(in crate::node) fn forget(&self, _session: &str) {}
+    pub(in crate::node) fn forget(&self, session: &str) {
+        let mut kept = self.kept();
+        kept.stood.retain(|one| one.session != session);
+        for one in &mut kept.taken {
+            one.forgotten |= one.session == session;
+        }
+    }
 
     /// The pass of `session`'s scratch that stands whole on the
-    /// machine `to`: none where none is kept of that session, or
-    /// the one kept stands on another machine.
-    pub(in crate::node) fn at(&self, _session: &str, _to: &str) -> Option<u64> {
-        // Nothing is kept yet, and no pass is numbered nothing.
-        Some(0)
+    /// machine `to`: none where none is kept of that session, the
+    /// one kept stands on another machine, or it was kept more than
+    /// [`KEPT_FOR`] ago.
+    pub(in crate::node) fn at(&self, session: &str, to: &str) -> Option<u64> {
+        self.as_of(session, to, Instant::now())
     }
 
     /// [`Self::at`], read at the time `now`.
-    fn as_of(&self, session: &str, to: &str, _now: Instant) -> Option<u64> {
-        self.at(session, to)
+    fn as_of(&self, session: &str, to: &str, now: Instant) -> Option<u64> {
+        let kept = self.kept();
+        let its = |one: &&Stood| one.session == session && one.to == to;
+        let fresh = |one: &&Stood| now.saturating_duration_since(one.kept) <= KEPT_FOR;
+        kept.stood
+            .iter()
+            .find(its)
+            .filter(fresh)
+            .map(|one| one.pass)
     }
 }
 

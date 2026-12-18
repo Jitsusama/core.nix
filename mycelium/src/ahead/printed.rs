@@ -3,7 +3,7 @@
 //! session will land, in the keys the session's harness says a pass
 //! in.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{Asked, Outcome};
 
@@ -12,13 +12,21 @@ use super::{Asked, Outcome};
 /// whole there, or `not`, why none was due; and a pass that failed
 /// as `failed` with its why.
 #[must_use]
-pub fn line(_of: &Asked, _outcome: &Outcome) -> Value {
-    Value::Null
+pub fn line(of: &Asked, outcome: &Outcome) -> Value {
+    match outcome {
+        Outcome::Stands(pass) => {
+            json!({"kind": "ahead", "session": of.session, "to": of.to, "stands": pass})
+        }
+        Outcome::Not(why) => {
+            json!({"kind": "ahead", "session": of.session, "to": of.to, "not": why})
+        }
+        Outcome::Failed(why) => json!({"kind": "failed", "why": why}),
+    }
 }
 
 /// Whether `outcome` is one a command ends well on: every one but a
 /// pass that failed.
 #[must_use]
-pub const fn ended_well(_outcome: &Outcome) -> bool {
-    false
+pub const fn ended_well(outcome: &Outcome) -> bool {
+    !matches!(outcome, Outcome::Failed(_))
 }

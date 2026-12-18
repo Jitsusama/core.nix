@@ -51,7 +51,9 @@ impl SendAhead {
     /// name, as the bulk road reads one.
     #[must_use]
     pub fn bounded(&self) -> bool {
-        false
+        [&self.quest, &self.session, &self.to]
+            .into_iter()
+            .all(|name| crate::bulk::lines::is_name(name))
     }
 }
 
@@ -80,22 +82,33 @@ impl SentAhead {
 
     /// That pass `pass` stands whole there.
     #[must_use]
-    pub fn stands(_pass: u64) -> Self {
-        Self::default()
+    pub const fn stands(pass: u64) -> Self {
+        Self {
+            pass: Some(pass),
+            why: None,
+        }
     }
 
     /// That none stands there and none was due, for `why`: cut to
     /// [`Self::WHY_MOST`] characters, with no control character as
     /// itself.
     #[must_use]
-    pub fn none(_why: &str) -> Self {
-        Self::default()
+    pub fn none(why: &str) -> Self {
+        let plain = crate::declared::controls_escaped(why.trim());
+        Self {
+            pass: None,
+            why: Some(crate::bulk::refusals::short(&plain, Self::WHY_MOST)),
+        }
     }
 
     /// Whether this says exactly one of its two, the pass a number
     /// from one and the why within its bound.
     #[must_use]
     pub fn says_one(&self) -> bool {
-        true
+        match (self.pass, self.why.as_deref()) {
+            (Some(pass), None) => pass >= 1,
+            (None, Some(why)) => why.chars().count() <= Self::WHY_MOST,
+            _ => false,
+        }
     }
 }

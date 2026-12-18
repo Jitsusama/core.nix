@@ -2014,6 +2014,22 @@ such way, and goes with one archive. Only an ordered carry carries
 `bulk`: on a steer of another act, and in any shape but `true`, it
 is passed over and refuses nothing.
 
+The steer says too, as `ahead`, which pass ahead of the session's
+scratch stands whole on the machine it goes to (The Bulk Road, A
+Pass Ahead): its number, a whole number from one, only where this
+run of this node took that pass of that session to that machine and
+to its end, and nothing otherwise: an `ahead` the client gave is
+dropped. The node keeps the number in its memory alone, forgets it
+as a later pass of the session begins and once any carry of that
+session has ended that this node carried on, and holds none once it
+is started again. It is for the session's harness, which packs only
+what changed since that pass where it reads it. An ordered carry
+with no `ahead` has the scratch packed whole: no pass stands whole
+there, the one that does names its trees alone, or the node is from
+before the field. Only an ordered carry's steer says `ahead`: on a
+steer of another act, and in any shape but a whole number from one,
+it is dropped, and nothing is refused for it.
+
 `mycelium carry QEST-... --to <machine> --why <reason>`, typed where
 every session of the quest that runs or is parked is on one other
 machine, or on this one where no session runs the command (no pi
@@ -3239,7 +3255,9 @@ The node hands the ask to the link that reaches `to`, which
 carries it as `LayAhead` (A Link, frame 48) with the `fence` this
 node reads the session running in, never one the asker says, to an
 end that hands its own node `{"LayAheadAsked": {"quest", "session",
-"fence", "drop", "from"}}`, `from` the machine its link proved. A
+"fence", "drop", "bind", "from"}}`, `from` the machine its link
+proved, and `bind` only where the node binds a pass (A Node Takes a
+Pass Ahead to the Landing Machine), which no ask at a socket does. A
 laying takes seconds to minutes, so the answer is waited on with no
 bound of its own: what ends the wait is the run's end on the
 landing machine, or the link's. An ask no link took is answered at
@@ -3370,6 +3388,163 @@ hand starts beside it, so a drop asked as the carry was ordered can
 take the pass ahead away under the session that lands on it. What
 keeps the two apart is whoever asks: it asks no drop of a pass ahead
 it has ordered a carry to follow.
+
+### A Node Takes a Pass Ahead to the Landing Machine
+
+`mycelium carry QEST-... --to <machine> --ahead <session>` carries
+nothing. It asks this machine's node to take one pass of that
+session's scratch ahead to the machine named, waits for the pass's
+end and prints one line: `{"kind": "ahead", "session", "to",
+"stands"}`, the number of the pass that stands whole there, or the
+same with `not` in place of `stands`, why none was due, each ending
+the command well; or `{"kind": "failed", "why"}`, ending it with
+code 1, where a pass was due and none came to stand. A carry of the
+session ordered after it brings only what changed since the pass
+that stands, and one ordered after a line that names none brings
+the scratch whole, so no line holds a carry up.
+
+The ask is `{"SendAhead": {"quest", "session", "to"}}` at the
+node's own socket, answered `{"SentAhead": {"pass"}}` or
+`{"SentAhead": {"why"}}`, exactly one of the two, or an `Err`. The
+node takes the whole pass on that one ask, in five steps, each its
+own act and none its asker's:
+
+1. It runs the session's harness as the session's account, in the
+   fence the node reads that session running in: `pi-carry ahead
+   <quest> --session <session> --to <machine>`, which packs what
+   changed since the last pass that landed and says its number and
+   its parts, or that the pass which stands is whole as it is, or
+   why none is due.
+2. It binds the pass to the machine, so that machine's node holds
+   the session's ahead file and takes its parts from this machine
+   alone: it asks that machine to hold the hypha for the pass,
+   and on its yes writes the mark that binds the file there.
+3. It sends the parts by the bulk road (The Bulk Road, A Pass
+   Ahead) and looks at how they fare until each lies there whole.
+   It holds each to the name, the bytes and the sum the ahead file
+   says of it as the file stands at that send, never to a count, so
+   the parts of an earlier send are not taken for these.
+4. It asks the machine's node to lay the pass (A Node Asks the
+   Landing Machine to Lay a Pass Ahead), and reads the number the
+   landing says stands.
+5. It runs the harness once more, `--landed` with that number, so
+   the next pass packs only what changed since.
+
+A pass the harness says stands whole crosses no part, being kept
+so, and the node asks the landing machine to lay it all the same
+(step 4), binding it again first only where its file names the
+session's trees anew. The pass stands only where the landing
+machine answers its number: that machine takes away a pass no lay
+named for long, and an order numbered on the harness's word alone
+would start its session where none stands. A pass the harness says holds
+nothing of the scratch, the session's trees alone, is bound and
+laid and never sent or kept, and its line says `not`. Where the
+landing says only a whole pass can stand next, the node packs and
+takes one whole pass, once.
+
+The bind of step 2 is asked as a lay is, over the same link and
+of the same end, the ask saying `bind` (A Link, frame 48). The
+landing machine's node judges its asker as it judges one that asks
+a lay and runs nothing. It answers `{"LaidAhead": {"bound":
+true}}` where it takes this machine's writing of the hypha, by a
+carry's mark, by holding the hypha on this machine's
+word, or by sharing it and keeping its maker's word that this
+machine writes it; and where it holds nothing of the hypha it
+comes to hold it on this machine's word, as it does for a lane
+this machine sprouts there and inside the same counts. Asked
+again it answers the same and marks nothing twice. Else it refuses
+in one sentence, `LANDING doesn't come to hold that hypha on the
+word of the machine that asks, so no pass ahead crosses to it;
+carry the session with no pass`, and says why in its log alone,
+`MACHINE's node asks that a hypha be held here for a pass ahead of
+its session, refused: WHY`, since why says what it holds. An ask
+that says both `bind` and `drop` is read as neither: `LANDING
+takes no ask that says both to hold a hypha for a pass ahead and
+to drop a pass ahead, and reads it as neither: ask for one of
+them`. On the yes this node writes `<session>.ahead.bound` beside
+the session's ahead file (A Shared Quest), and where that is
+refused the pass fails, `HERE bound no pass ahead of SESSION to
+MACHINE: WHY; ask for it again, or carry the session with no
+pass`. A bind gives nothing: neither machine marks the hypha as
+given to the other, and the landing takes only this machine's
+writing of it.
+
+What goes amiss with the ask itself is said of the hold, never of
+a lay. One that reaches no link fails the pass, `HERE asked
+nothing, so no hypha is held for a pass ahead; ask again once a
+link reaches the landing machine: WHY`. One a link took and dropped is
+asked again as a lay is (A Node Asks the Landing Machine to Lay a
+Pass Ahead), the log saying `an ask to hold a hypha for a pass
+ahead lost its link to MACHINE unanswered and a link reaches it
+again, so it is asked again, which holds nothing twice`, and where
+no link holds for it the pass fails, `HERE's ask to hold a hypha
+for a pass ahead went unanswered, so MACHINE may hold it; ask
+again once a link reaches MACHINE, which holds nothing twice:
+WHY`. An answer that is none to a hold, another reply than a
+lay's or one past a lay's bounds, fails it too: `MACHINE answered
+an ask to hold a hypha for a pass ahead with what is no answer to
+one, so HERE binds no pass to it; carry the session with no pass`.
+
+The ahead file crosses the two machines' link after its bind is
+answered, so a part may reach the landing first, which refuses it
+as one no ahead file it holds names (The Bulk Road, A Pass Ahead).
+On that refusal alone the node waits as it waits on parts that
+move no further and sends the pass again, until a part is taken or the
+120 seconds below give the pass up in the landing's words. Any
+other refusal of a part fails the pass at once.
+
+KNOWN WRONG: a pass that fails after its bind leaves the mark that
+binds its ahead file to the landing, until the session's next
+bind, its carry or the end of its ahead file takes it away. Until
+one of them does, the landing goes on taking that file.
+
+The looks of step 3 read this node's own record of the send and ask
+nothing of the landing: one 50 ms after a look that found the parts
+further on, and twice as late each time after, a second apart at
+the most. The pass is given up once the parts have moved no further
+for 120 seconds, `HERE's parts of pass N of SESSION stood still on their
+way to MACHINE; ask for it again, or carry the session with no
+pass`; bytes that cross never give it up. An asker that hangs
+up ends only its own wait: the pass goes on to its end. A node that
+stops gives the pass up at its next look and answers nothing.
+
+The node takes one pass of a session at a time, and a second asked
+meanwhile is refused with nothing run for it: `HERE has a pass of
+SESSION in hand already and takes one at a time; ask for it again,
+or carry the session with no pass`. Every refusal of a pass names a
+machine first and ends on that way, and says another program's
+words by their two ends where they are long.
+
+Who may ask is who may ask a pass laid: the person's or the node's
+own process for any session the node's record holds as standing on
+this machine, and a session for itself alone. A session's ask is
+held to what its own carry is held to (A Session Carrying Itself).
+The hypha is the one the node reads it as extending, else `HERE
+reads ADDRESS as extending another hypha than the one named, so it
+takes no pass ahead of that scratch; name the hypha that session
+extends`, and a machine its carry would be refused is refused its
+pass in that carry's words. So a session sends no scratch but its
+own ahead, and to no machine it couldn't carry itself to. The
+three names are
+each a plain name of 64 bytes at the most, as the bulk road reads
+one, and `to` is never this machine; an ask that names one
+otherwise is refused whole and never read as naming none.
+
+A pass that stands whole at its end is what the node lays as
+`ahead` on the session's next order to that machine (A Node Tells a
+Session to Carry Itself), for twelve hours after that end: a
+session's own carry asks the landing nothing before its order, so
+an order past them numbers no pass and its scratch goes whole. A
+pass that ended while a carry of its session ended is not kept.
+
+No carry takes a pass by itself, whoever asks it, so a carry's
+answer waits on no pass. Whoever wants a session's move short asks
+its pass apart, with `--ahead`, under a bound of its own, and
+orders the carry after the pass's line.
+
+A node from before this word answers `SendAhead` as it answers any
+line it can't read, and the command prints that as a pass that
+failed.
 
 ### A Machine Easing Itself
 

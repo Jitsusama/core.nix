@@ -37,8 +37,8 @@ mod business;
 pub use business::{Business, Linked};
 mod carried;
 pub use carried::{
-    LaidAhead, LayAhead, LayAheadAsked, ScratchDid, SendAhead, SentAhead, Settle, SettleAsked,
-    Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
+    BoundAhead, LaidAhead, LayAhead, LayAheadAsked, ScratchDid, SendAhead, SentAhead, Settle,
+    SettleAsked, Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
 };
 mod carry;
 pub use carry::{Carry, Newer};
@@ -312,6 +312,9 @@ pub enum Request {
     BulkFared(BulkAsked),
     /// Every part of a session's scratch landed here ([`BulkLanded`]).
     BulkLanded(BulkLanded),
+    /// Take one pass of a session's scratch ahead to the machine it
+    /// will land on ([`SendAhead`]), answered [`Response::SentAhead`].
+    SendAhead(SendAhead),
     /// Run a command where placement chooses, as the node's own: answered
     /// with [`Response::Running`], then a [`Ran`] a line for as long as it
     /// runs, ending with its exit or why it couldn't run. A client that
@@ -471,13 +474,7 @@ pub enum Request {
     LayAhead(LayAhead),
     /// The same, as the end of a link hands it to that machine's node ([`LayAheadAsked`]).
     LayAheadAsked(LayAheadAsked),
-    /// How the holds that one machine's relayed starts began on this
-    /// one ended ([`relayed_ended::Asked`]), answered
-    /// [`Response::RelayedEnded`] by this node's own book of starts.
-    /// A node answers it only to the end of its link with that
-    /// machine, which says the machine as `from`; a client that says
-    /// no `from` is refused: how another session's hold ended is no
-    /// session's to read.
+    /// How one machine's relayed holds ended ([`relayed_ended::Asked`]).
     RelayedEnded(relayed_ended::Asked),
     /// How holds ended on the machine `from`, as that machine's node
     /// answered them ([`relayed_ended::Told`]), for this node's book

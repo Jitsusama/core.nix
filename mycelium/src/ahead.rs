@@ -19,10 +19,12 @@
 //!    is due;
 //! 2. the node binds the pass to the landing ([`Road::bind`]), which
 //!    answers once the landing holds the hypha and the file that
-//!    names the pass, since it takes a part and lays a pass only
-//!    under one;
-//! 3. the node sends the pass's parts and is asked how each fares
-//!    until every one lies there or one is refused ([`Road::send`],
+//!    names the pass is bound to it, since it takes a part only
+//!    under that file, which crosses to it after the bind;
+//! 3. the node sends the pass's parts, again for as long as the
+//!    landing says it holds no such file yet, and is asked how each
+//!    fares until every one lies there or one is refused
+//!    ([`Road::send`],
 //!    [`Road::fared`]), a pass of no part aside, and each is held to
 //!    what the file names of it as it then stands ([`Road::named`]);
 //! 4. the landing lays the pass ([`Road::lay`]);
