@@ -10,6 +10,8 @@
 import {
 	appendFileSync,
 	existsSync,
+	lstatSync,
+	mkdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
@@ -20,8 +22,14 @@ import {
 import { dirname, join } from "node:path";
 import { setTimeout as later } from "node:timers/promises";
 import { afterEach, describe, expect, it } from "vitest";
-import { arrivalHomeOf } from "../../lib/internal/carry/arrival-home.ts";
-import { recordRead } from "../../lib/internal/carry/arrival-record.ts";
+import {
+	arrivalHomeOf,
+	sayArrivalHome,
+} from "../../lib/internal/carry/arrival-home.ts";
+import {
+	type ArrivalRecord,
+	recordRead,
+} from "../../lib/internal/carry/arrival-record.ts";
 import { laysLate } from "../../lib/internal/carry/scratch-late.ts";
 import { cameWithout } from "../lib/internal/carry/support/came-without.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
@@ -52,6 +60,10 @@ async function cameOn() {
 		piCarrySaid({ ...env, ...(room ? ROOM : {}) }, "lays", ...args);
 	return { ...one, workspaces, lays };
 }
+
+/** The session's arrival as its record under `scratch` says it now. */
+const recorded = (scratch: string) =>
+	recordRead(scratch, SESSION) as Record<string, unknown>;
 
 /** What `pi-carry lays` says last, aside, where it ends in 75 or 1. */
 const lastOf = (stderr: string) => stderr.trimEnd().split("\n").at(-1) ?? "";
@@ -84,6 +96,99 @@ describe("pi-carry lays", () => {
 			existsSync(arrivalHomeOf(one.scratch, SESSION)),
 			"a word home from a machine that is no room",
 		).toBe(false);
+	});
+
+	// A room's node asks as the last part of a scratch lands, and its
+	// run names no worker socket where the room's sessions run as an
+	// account of their own: the machine left was never told, and kept
+	// its copy of a scratch that stood whole elsewhere.
+	it("says home what it laid where the arrival's own word stands in the outbox, asked with no worker socket named", async () => {
+		const one = await cameOn();
+		const home = arrivalHomeOf(one.scratch, SESSION);
+		const came = recorded(one.scratch) as unknown as ArrivalRecord;
+		sayArrivalHome(one.scratch, SESSION, came, []);
+		one.lands();
+		const bytes = statSync(one.archive).size;
+
+		const laid = await one.lays();
+
+		expect(laid.code, laid.stderr).toBe(0);
+		expect(linesOf(laid.stdout)).toEqual([
+			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
+		]);
+		const record = recorded(one.scratch);
+		expect(record.scratchLate, "when it was laid").toEqual(expect.any(String));
+		expect(
+			record.scratchOwed,
+			"a word said home is owed no more",
+		).toBeUndefined();
+		expect(JSON.parse(readFileSync(home, "utf8"))).toMatchObject({
+			session: SESSION,
+			at: came.at,
+			whole: true,
+			scratch: { laid: true, files: 1, bytes: 4 },
+			scratchLate: record.scratchLate,
+			scratchTaken: { file: `${SESSION}.scratch.tar`, bytes },
+		});
+	});
+
+	it("says nothing home where a link stands in that word's place, asked with no worker socket named", async () => {
+		const one = await cameOn();
+		const home = arrivalHomeOf(one.scratch, SESSION);
+		const elsewhere = join(folder(made, "elsewhere"), "word.json");
+		writeFileSync(elsewhere, "{}\n");
+		mkdirSync(dirname(home), { recursive: true });
+		symlinkSync(elsewhere, home);
+		one.lands();
+
+		// Asked as the node asks it.
+		const laid = await one.lays();
+
+		expect(laid.code, laid.stderr).toBe(0);
+		expect(linesOf(laid.stdout)).toMatchObject([
+			{ kind: "scratch", session: SESSION, laid: true },
+			{ kind: "archive", session: SESSION, taken: true },
+		]);
+		// A word is written by a rename over its name, never through a
+		// link, so the link itself is what a word said would have replaced.
+		expect(
+			lstatSync(home).isSymbolicLink(),
+			"the link stands, no word written in its place",
+		).toBe(true);
+	});
+
+	// What the fault left: a record that says when the scratch was laid,
+	// no mark of a word owed, and a word home that still says it wasn't.
+	it("says home a laying an asking before it left unsaid, by the arrival's own word, and then takes the archive", async () => {
+		const one = await cameOn();
+		const home = arrivalHomeOf(one.scratch, SESSION);
+		const came = recorded(one.scratch) as unknown as ArrivalRecord;
+		sayArrivalHome(one.scratch, SESSION, came, []);
+		one.lands();
+		const bytes = statSync(one.archive).size;
+		const { workspaces } = one;
+		laysLate({ workspaces, session: SESSION, now: Date.now(), room: false });
+		const unsaid = JSON.parse(readFileSync(home, "utf8"));
+
+		const asked = await one.lays();
+		const again = await one.lays();
+
+		expect(unsaid.scratch, "the word home, as the fault left it").toMatchObject(
+			{ laid: false },
+		);
+		expect(asked.code, asked.stderr).toBe(0);
+		expect(linesOf(asked.stdout)).toEqual([
+			{ kind: "said-home", session: SESSION },
+			{ kind: "archive", session: SESSION, taken: true, bytes },
+		]);
+		expect(JSON.parse(readFileSync(home, "utf8"))).toMatchObject({
+			at: came.at,
+			scratch: { laid: true, files: 1, bytes: 4 },
+			scratchLate: recorded(one.scratch).scratchLate,
+			scratchTaken: { file: `${SESSION}.scratch.tar`, bytes },
+		});
+		expect(again, "asked again").toEqual({ code: 0, stdout: "", stderr: "" });
 	});
 
 	it("exits 1 where it read the archive and couldn't lay it, its last line aside saying so in under 240 bytes", async () => {

@@ -29,14 +29,16 @@
  * laying said, and `scratchLate`, a time, where the archive was laid
  * to its end, or `scratchTried` where it wasn't. The two are told
  * apart because whoever empties a machine ends its hold on `laid`
- * and `scratchLate` together. On a room the same goes home by the
- * node's outbox, as the arrival's own word did (arrival-home.ts);
- * until it has, the record says `scratchOwed`, and the next asking
- * says it home again, so a word home that failed, or a program
- * killed before it, is not lost for good. The same asking then takes
- * away an archive the scratch was laid whole from, once each file it
- * holds is found standing there (scratch-taken.ts); a run is held
- * for a laying or a word home, never for a taking.
+ * and `scratchLate` together. On a room, known to a laying by its
+ * node's socket or by the arrival's word home (late-says-home.ts),
+ * the same goes home by the node's outbox, as that word did
+ * (arrival-home.ts); until it has, the record says `scratchOwed`,
+ * and the next asking says it home again, so a word home that
+ * failed, or a program killed before it, is not lost for good. The
+ * same asking then takes away an archive the scratch was laid whole
+ * from, once each file it holds is found standing there
+ * (scratch-taken.ts); a run is held for a laying or a word home,
+ * never for a taking.
  *
  * The session is told from the record, once for each time it names,
  * by the run that begins once the laying has ended: a pi that died
@@ -108,6 +110,7 @@ import {
 } from "./arrival-record.ts";
 import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY, LAYS_AWAITS } from "./help.ts";
+import { owesHome } from "./late-says-home.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
 import { layCarried } from "./scratch-ahead-placed.ts";
@@ -414,10 +417,10 @@ export type Lays =
 /**
  * What `pi-carry lays` does for `session`, by its newest arrival
  * under `workspaces` as its record reads now: says home a late
- * reading whose word is still owed, on a room; or lays the archive
- * that record says wasn't laid, whatever its why, once it has landed
- * ({@link layLanded}), and says it awaits it until then. Nothing
- * where there is neither.
+ * reading whose word is still owed ({@link owesHome}), on a room; or
+ * lays the archive that record says wasn't laid, whatever its why,
+ * once it has landed ({@link layLanded}), and says it awaits it until
+ * then. Nothing where there is neither.
  */
 export function laysLate(at: {
 	readonly workspaces: string;
@@ -430,7 +433,7 @@ export function laysLate(at: {
 	const { workspaces, session, now, room } = at;
 	const newest = newestArrival(session, workspaces, now);
 	if (newest === undefined) return undefined;
-	if (newest.record.scratchOwed === true) {
+	if (owesHome(newest, workspaces, session)) {
 		if (!room) return undefined;
 		const anew = without(newest.record, [OWED]);
 		const scratch = join(workspaces, newest.under);
@@ -657,7 +660,7 @@ function watchedOf(
 		scratch: join(workspaces, newest.under),
 		from: newest.from,
 		awaited: awaitedBy(newest, workspaces, session, false),
-		owed: newest.record.scratchOwed === true,
+		owed: owesHome(newest, workspaces, session),
 		stands: standsLaid(newest, workspaces, session, false) !== undefined,
 		laying: undefined,
 		untold: undefined,
