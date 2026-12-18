@@ -74,6 +74,19 @@ impl Kept {
     fn stands(&self, now: i64) -> bool {
         now.saturating_sub(self.at) < KEPT
     }
+
+    /// Whether it is of `asked`: a question as he read it, whole,
+    /// and a to-do as its session said it then, whatever its row
+    /// has come to say of his Dones since (turned.rs, untaken.rs),
+    /// which would else tell a to-do he said done twice from the
+    /// one he read. What names a to-do holds its key, and names no
+    /// question.
+    fn of(&self, asked: &Look) -> bool {
+        if asked.kind == Kind::ToDo {
+            return self.read.offers.names == asked.offers.names;
+        }
+        self.read == answer::read(asked)
+    }
 }
 
 /// What he picked an answer of from here whose session was told,
@@ -107,8 +120,7 @@ impl Answers {
     /// Whether `asked` is a question he answered, as he read it,
     /// and is kept so still at `now`.
     pub(super) fn holds(&self, asked: &Look, now: i64) -> bool {
-        let read = answer::read(asked);
-        let same = |kept: &&Kept| kept.read == read;
+        let same = |kept: &&Kept| kept.of(asked);
         self.0.iter().filter(same).any(|kept| kept.stands(now))
     }
 

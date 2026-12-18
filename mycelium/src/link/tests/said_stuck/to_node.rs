@@ -32,6 +32,7 @@ fn said_stuck(session: &str, stuck: Option<&Value>) -> Frame {
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     }
 }
 

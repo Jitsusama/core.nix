@@ -412,6 +412,12 @@ let
     inherit (readers) roundsIn host;
     inherit (refs) readsNames;
   };
+  # What the account's AI use has cost, in whole dollars, and the reader
+  # that reads it from what spend-watch keeps (readers/spend.nix).
+  spend = import ./readers/spend.nix {
+    inherit config lib pkgs;
+    inherit (readers) roundsIn;
+  };
   sources = import ./sources.nix;
   name = lib.types.strMatching "[a-z0-9-]+";
   reaches = import ./links/reaches.nix { inherit lib; };
@@ -1263,6 +1269,7 @@ in
     typed.options
     runs.options
     saidReaders.options
+    spend.options
   ]
   // eases.options
   // agentsSocket.options
@@ -1303,6 +1310,8 @@ in
     { jitsusama.mycelium.stays = typed.stays; }
     { inherit (runs) assertions warnings; }
     { jitsusama.mycelium.senses.sources = runs.source; }
+    { inherit (spend) warnings; }
+    { jitsusama.mycelium.senses.sources = spend.source; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {
@@ -1323,6 +1332,9 @@ in
     { inherit (saidReaders) assertions warnings; }
     (lib.mkIf (isLinux && serving) {
       systemd.user = saidReaders.units;
+    })
+    (lib.mkIf (isLinux && serving && spend.sensed) {
+      systemd.user = spend.units;
     })
     # Warned of rather than refused, so a machine lending models before
     # its lend caps their spend still evaluates; mycelium refuses each such

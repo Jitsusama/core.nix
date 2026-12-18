@@ -47,7 +47,7 @@ fn runs_on(machine: &str, address: &str) -> Session {
 
 /// How each machine of `stood` stands, by its name.
 fn stand(stood: &[(&str, Readiness)]) -> Reach {
-    let kept = |(name, reach): &(&str, Readiness)| ((*name).to_owned(), *reach);
+    let kept = |(name, reach): &(&str, Readiness)| ((*name).to_owned(), (*reach).into());
     stood.iter().map(kept).collect()
 }
 

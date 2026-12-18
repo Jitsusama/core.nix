@@ -5216,7 +5216,7 @@ Scope {
         openSplit("rows' figures", noting);
     }
     onAskingChanged: {
-        talkPicked = -1;
+        talkLetGo();
         noteKeys();
     }
     // How many times the line's mode has turned, for the check that a fill
@@ -7205,7 +7205,23 @@ Scope {
         && typeof asking.talkRead === "function" ? asking.talkRead(talkPicked) ?? null : null
     // The pick moved `by` talks, newest first, k from the newest letting it go.
     function talkStep(by) {
+        talkActs = "";
         talkPicked = Math.max(-1, Math.min(talks.length - 1, talkPicked + by));
+        talkActs = typeof talkRead?.run === "function" ? String(talkRead.key ?? "") : "";
+    }
+    // The key of the talk picked while it offers an act of its own at Return, as his words
+    // never sent that a Return sends on as a line (Agents.qml's answerRead), "" for any
+    // other: the pick is an index, and such a Return acts on whatever stands there, so it
+    // is let go once another talk does, as one come above it, and as he types, since a
+    // Return after words is for the words. Only he, stepping there, picks one again.
+    property string talkActs: ""
+    onTalkReadChanged: {
+        if (talkActs !== "" && String(talkRead?.key ?? "") !== talkActs)
+            talkLetGo();
+    }
+    function talkLetGo() {
+        talkActs = "";
+        talkPicked = -1;
     }
     // An answer shown under the field two seconds is one Joel has read, as a session's drawer
     // kept that long is (Agents.qml's staying), which its place tells whoever keeps it, so it's
@@ -7265,7 +7281,7 @@ Scope {
         // Given, a page's words are his now, and what he types next is his own.
         offerHeld = null;
         prompt.endWaits = false;
-        talkPicked = -1;
+        talkLetGo();
         asking.given(words);
         // Words that start work stay where he wrote them, muted while it starts
         // (Prompt's taken), so the screen shows his Return took and what it took,
@@ -18440,6 +18456,10 @@ Scope {
                             trials.retyped(Awaited.before({ due: root.keysDue,
                                 held: root.answersAwaited }, root.typed), text,
                                 !!root.asking);
+                            // A picked talk whose Return acts is let go as he
+                            // types (talkActs).
+                            if (root.talkActs !== "")
+                                root.talkLetGo();
                             root.drafted();
                             root.lettersTyped();
                             root.searchSoon(text, Date.now(), KeyTimes.now(),
@@ -18505,6 +18525,11 @@ Scope {
                             }
                             const chosen = Arming.returnAct({
                                 asking: !!root.asking,
+                                // Only a talk he stepped to himself, still the
+                                // one standing there (talkActs).
+                                picked: root.talkActs !== ""
+                                    && typeof root.talkRead?.run === "function"
+                                    && String(root.talkRead.key ?? "") === root.talkActs,
                                 landed: root.landedJustNow(at),
                                 gone: !!one?.gone,
                                 held: root.heldWhyOf([one], one?.returns) !== null,
@@ -18521,6 +18546,14 @@ Scope {
                                 root.landedKey = "";
                             else if (act === "gave")
                                 root.give(pressed > 0 ? pressed : heard);
+                            // The picked talk's own act, done once: the pick is
+                            // let go first, so a Return doubling this one finds
+                            // none and gives nothing.
+                            else if (act === "picked") {
+                                const does = root.talkRead.run;
+                                root.talkLetGo();
+                                does();
+                            }
                             else if (act === "entered")
                                 root.enter(root.selected);
                             else if (act === "lined")

@@ -135,6 +135,9 @@
   "launcher/TalkAnswers.js"
   # Agents lays what a session said came of his answers by it.
   "launcher/TalkReceipts.js"
+  # Agents sends on, at his Return, his words refused for a want replaced, and Now lays
+  # back those refused so on the road with no such Return, each reading the mark by it.
+  "launcher/TalkSentOn.js"
   # An answer to an ask and one to a look each read a raising's count by it.
   "launcher/Raised.js"
   # Polkit's prompt, For You and Carry Back each check a quest's id by it.
