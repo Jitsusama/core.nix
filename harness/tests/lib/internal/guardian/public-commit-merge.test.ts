@@ -205,27 +205,52 @@ describe("a commit that concludes a merge the reading can't judge", () => {
 		expect(await refused()).toContain(MAINS_LINE);
 	});
 
+	const PUBLIC = "git@quay.example:tideline/tern";
+	const INNER = "git@quay.example:shoal/skiff";
+
 	it.each([
-		["keeps its branches beneath a public remote's", "origin/inner"],
-		["is one a public remote's name reads as a pattern over", "outer"],
-	])(
-		"is read against HEAD alone where the remote that holds what it takes in isn't public and %s",
-		async (_what, inner) => {
-			const url = (remote: string) => `remote.${remote}.url`;
-			await git(repo, "config", url(inner), "git@quay.example:shoal/skiff");
-			await git(repo, "config", url("o*"), "git@quay.example:tideline/tern");
-			await joined(inner);
+		[
+			"a remote that isn't public keeps its branches beneath a public one's",
+			{ "remote.origin/inner.url": INNER },
+			"origin/inner",
+		],
+		[
+			"a public remote's name reads as a pattern over one that isn't public",
+			{ "remote.o*.url": PUBLIC, "remote.outer.url": INNER },
+			"outer",
+		],
+		[
+			"a public remote keeps its branches beneath one that isn't public",
+			{ "remote.shoal/open.url": PUBLIC, "remote.shoal.url": INNER },
+			"shoal/open",
+		],
+		[
+			"its holder is public only where it is pushed to",
+			{ "remote.origin.url": INNER, "remote.origin.pushurl": PUBLIC },
+			"origin",
+		],
+		[
+			"its holder is public only where it is fetched from",
+			{ "remote.origin.pushurl": INNER, "remote.out.url": PUBLIC },
+			"origin",
+		],
+	])("is read against HEAD alone where %s", async (_what, settings, holder) => {
+		for (const [key, value] of Object.entries(settings)) {
+			await git(repo, "config", key, value);
+		}
+		await joined(holder);
 
-			expect(await refused()).toContain(MAINS_LINE);
-		},
-	);
+		expect(await refused()).toContain(MAINS_LINE);
+	});
 
-	it("is read against HEAD alone where it takes in more commits than one, or names what it takes in no way git does", async () => {
+	it("is read against HEAD alone where it takes in more commits than one, or its mark names no commit", async () => {
 		await joined("origin");
 		const main = await git(repo, "rev-parse", "main");
 		const head = await git(repo, "rev-parse", "HEAD");
+		// The tree the index holds, which no line is added against.
+		const tree = await git(repo, "write-tree");
 
-		for (const named of [`${main}\n${head}\n`, "main\n", ""]) {
+		for (const named of [`${main}\n${head}\n`, "main\n", "", `${tree}\n`]) {
 			writeFileSync(join(repo, ".git", "MERGE_HEAD"), named);
 
 			expect(await refused(), JSON.stringify(named)).toContain(MAINS_LINE);
@@ -257,23 +282,61 @@ describe("a commit that concludes a merge the reading can't judge", () => {
 	);
 });
 
-describe("a commit of a file left clashing outside a merge", () => {
-	it("is refused for a line written where it clashed", async () => {
-		await parted(
-			{ "notes/quay.md": "first\nsecond\nthird\n" },
-			{ "notes/quay.md": "first\nthe branch's second\nthird\n" },
-			{ "notes/quay.md": "first\nmain's second\nthird\n" },
+describe("a commit of a clashing file whose path the list names", () => {
+	const PATH = "- the path deploy/wharf.yml, by the rule build-file";
+
+	beforeEach(() =>
+		parted(
+			{ "deploy/wharf.yml": "steps: []\n" },
+			{ "deploy/wharf.yml": "steps: [the branch's]\n" },
+			{ "deploy/wharf.yml": "steps: [main's]\n" },
 			"origin",
-		);
+		),
+	);
+
+	it("goes through where a join settles it as either side's whole, and is refused where it blends them", async () => {
+		await takeMainIn();
+
+		lay("deploy/wharf.yml", "steps: [main's]\n");
+		expect(await refused([])).toBeUndefined();
+		lay("deploy/wharf.yml", "steps: [the branch's]\n");
+		expect(await refused([])).toBeUndefined();
+		lay("deploy/wharf.yml", "steps: [the branch's, main's]\n");
+		expect(await refused([])).toContain(PATH);
+	});
+
+	it("is refused outside a merge where it is settled as anything but the branch's whole", async () => {
 		await git(repo, "cherry-pick", "--no-commit", "main").catch(
 			() => undefined,
 		);
-		lay("notes/quay.md", `first\nthe branch's second\n${REFUSED}\nthird\n`);
 
-		expect(await refused([])).toContain(
-			"- notes/quay.md line 3, by the rule inner-host",
-		);
+		lay("deploy/wharf.yml", "steps: [main's]\n");
+		expect(await refused([])).toContain(PATH);
+		lay("deploy/wharf.yml", "steps: [the branch's]\n");
+		expect(await refused([])).toBeUndefined();
 	});
+});
+
+describe("a commit of a file left clashing outside a merge", () => {
+	it.each(["notes/quay.md", ":quay.md"])(
+		"is refused for a line written where %s clashed",
+		async (path) => {
+			await parted(
+				{ [path]: "first\nsecond\nthird\n" },
+				{ [path]: "first\nthe branch's second\nthird\n" },
+				{ [path]: "first\nmain's second\nthird\n" },
+				"origin",
+			);
+			await git(repo, "cherry-pick", "--no-commit", "main").catch(
+				() => undefined,
+			);
+			lay(path, `first\nthe branch's second\n${REFUSED}\nthird\n`);
+
+			expect(await refused([])).toContain(
+				`- ${path} line 3, by the rule inner-host`,
+			);
+		},
+	);
 });
 
 describe("the lines a diff adds, where git says a clashing file's changes after another's", () => {

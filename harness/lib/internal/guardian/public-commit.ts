@@ -30,13 +30,20 @@
  * path is its own only where it is added against both. So where a
  * merge is under way, `MERGE_HEAD` in the tree's git folder naming
  * one commit, and a remote the machine says is public holds that
- * commit among the branches git keeps of its last fetch there, what
- * stands unchanged in the tree taken in is not read: the remote holds
- * each such line, and the list may have gained a rule since it was
+ * commit among the branches the tree keeps of it, what stands
+ * unchanged in the tree taken in is not read: the remote holds each
+ * such line, and the list may have gained a rule since it was
  * written. What the join writes or changes is read as in any commit.
  * A merge of more commits than one, of a commit no public remote is
  * seen to hold, or one a read of these fails on, is read against HEAD
- * alone, as a commit outside a merge is.
+ * alone, as a commit outside a merge is. So is one whose only holder
+ * has a URL that isn't public, to fetch from or to push to, or a name
+ * its branches can't be asked for by alone.
+ *
+ * That a remote holds a commit is the tree's own record, which
+ * nothing here asks the remote to bear out: a fetch and a push write
+ * those branches, and so can any command run in the tree. A machine
+ * that guards its pushes reads there what such a record let by.
  *
  * A file left clashing, in a merge or outside one, is read as the
  * tree holds it where the commit stages it: git says what such a file
@@ -62,6 +69,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { NO_FSMONITOR } from "../../core/work/history.ts";
+import { readPlain } from "../../core/work/plain-file.ts";
 import {
 	type PublicCommitRule,
 	type PublicCommits,
@@ -147,16 +155,16 @@ function remoteUrls(said: string): RemoteUrl[] {
 	});
 }
 
-/** A sign git reads in a remote's name as a pattern over many names. */
-const PATTERN_SIGN = /[*?[\\]/u;
+/** A remote's name git reads in `--remotes=` as that name: no pattern of its own, and no folder beneath another's. */
+const PLAIN_REMOTE = /^[A-Za-z0-9._-]+$/u;
 
 /**
- * Whether the branches git keeps of `remote` are asked for by its
- * name and are its alone: the name holds no sign git reads as a
- * pattern, and none of `all` keeps its own beneath them.
+ * Whether the branches the tree keeps of `remote` are asked for by
+ * its name and are its alone: the name is plain, and none of `all`
+ * keeps its own beneath it.
  */
 const keepsItsOwn = (remote: string, all: readonly RemoteUrl[]): boolean =>
-	!PATTERN_SIGN.test(remote) &&
+	PLAIN_REMOTE.test(remote) &&
 	!all.some((other) => other.remote.startsWith(`${remote}/`));
 
 /** Whether `name` is a remote `remotes` say is public. A name's case tells no two apart. */
@@ -243,10 +251,11 @@ function inBoth(one: Taken, other: Taken): Taken {
 /**
  * The commit a merge under way in `dir` takes in, where the commit
  * about to be made concludes it and one of `holders`, the public
- * remotes the tree fetches from, holds that commit among the branches
- * git keeps of it. Nothing where no merge is under way, and nothing
- * where that can't be told: a mark that isn't read, more commits than
- * one, or a commit no holder is seen to hold.
+ * remotes of the tree, holds that commit among the branches the tree
+ * keeps of it. Nothing where no merge is under way, and nothing where
+ * that can't be told: a mark that isn't a plain file, more commits
+ * than one, what names no commit, or a commit no holder is seen to
+ * hold.
  */
 async function takenIn(
 	git: (...args: string[]) => Promise<string>,
@@ -256,21 +265,23 @@ async function takenIn(
 	if (holders.length === 0) return undefined;
 	const mark = await ifRead(git("rev-parse", "--git-path", "MERGE_HEAD"));
 	if (mark === undefined) return undefined;
-	// No file is no merge, and any other failure is a merge unread:
-	// both leave the commit read against HEAD alone.
-	const marked = await readFile(resolve(dir, mark.trim()), "utf8").catch(
-		() => undefined,
-	);
-	const [commit, ...others] = (marked ?? "").split("\n").filter(Boolean);
+	// No file is no merge, and a link, a pipe or a file that won't read
+	// is a merge unread: each leaves the commit read against HEAD alone.
+	// Read without waiting, since a command in the tree chooses what
+	// stands at the mark.
+	const marked = readPlain(resolve(dir, mark.trim())) ?? "";
+	const [commit, ...others] = marked.split("\n").filter(Boolean);
 	if (commit === undefined || others.length > 0 || !COMMIT_ID.test(commit)) {
 		return undefined;
 	}
 	// The first commit it reaches that no branch kept of a holder does.
+	// Asked as a commit: git says nothing of a tree or a file named so,
+	// as it says nothing of a commit a holder has.
 	const beyond = await ifRead(
 		git(
 			"rev-list",
 			"--max-count=1",
-			commit,
+			`${commit}^{commit}`,
 			"--not",
 			...holders.map((remote) => `--remotes=${remote}`),
 		),
@@ -333,8 +344,7 @@ async function asked(
  * What the commit takes of the tree whose top is `dir`. A read git
  * refuses, of what is staged or of what the commit stages as it is
  * made, is thrown as the read that failed: a commit half read is not
- * read. `holders` are the public remotes the tree fetches from, by
- * name: where the commit concludes a merge of what one holds, what
+ * read. `holders` are the public remotes of the tree, by name: where the commit concludes a merge of what one holds, what
  * the tree taken in holds unchanged is no part of what it takes.
  */
 async function taken(
@@ -388,13 +398,23 @@ async function taken(
 	// A clashing file has no one entry in the index to be read against,
 	// so what the tree holds of it is read against the commits
 	// themselves, and its path counts only where that reading names it.
+	// Each is asked for by its name as it is written, which git would
+	// read as a pattern where it opens with a colon.
 	const clashing = new Set(
 		named(await git("diff", "--name-only", "-z", "--diff-filter=U", ...spec)),
 	);
 	const settled =
 		clashing.size === 0
 			? { paths: [], added: [] }
-			: await own((...against) => diff(...against, "--", ...clashing), "HEAD");
+			: await own(
+					(...against) =>
+						diff(
+							...against,
+							"--",
+							...[...clashing].map((path) => `:(literal)${path}`),
+						),
+					"HEAD",
+				);
 	const untracked = named(
 		await git("ls-files", "--others", "--exclude-standard", "-z", ...spec),
 	);
@@ -527,9 +547,13 @@ export async function publicCommitObjection(
 	);
 	const bound = open.find(({ pushes }) => pushes)?.name;
 	if (bound === undefined) return undefined;
-	const holders = open
-		.filter(({ pushes, remote }) => !pushes && keepsItsOwn(remote, urls))
-		.map(({ remote }) => remote);
+	// A remote holds what the tree keeps of it only where each of its
+	// URLs is public: a push moves those branches as a fetch does.
+	const holders = [...new Set(open.map(({ remote }) => remote))].filter(
+		(remote) =>
+			keepsItsOwn(remote, urls) &&
+			urls.every((url) => url.remote !== remote || open.includes(url)),
+	);
 	// Git names a diff's paths from the tree's top, and untracked files
 	// from the folder it runs in, so all of it is asked at the top.
 	let takes: Taken;
