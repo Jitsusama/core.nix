@@ -43,7 +43,7 @@ describe("a machine held to listing the trees of hyphae nobody will come back to
 
 		expect(told).toEqual([
 			heldLine(holdFile(), "the disk's owner reads the first list"),
-			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: stays while the hold stands, first listed a day or more before; the first pass once it is lifted releases it, its provider told that its work has ended, where it reads the same then.`,
+			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: left standing while the hold stands, first listed a day or more before; the first pass once it is lifted releases it, its provider told that its work has ended, where it reads the same then.`,
 			countedLine(1, 0),
 		]);
 		expect(logged).toEqual([]);
@@ -60,7 +60,7 @@ describe("a machine held to listing the trees of hyphae nobody will come back to
 
 		expect(told).toEqual([
 			heldLine(holdFile()),
-			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: stays while the hold stands; once it is lifted a pass a day after its first listing releases it, its provider told that its work has ended, where it reads the same then.`,
+			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: left standing while the hold stands; once it is lifted a pass a day after its first listing releases it, its provider told that its work has ended, where it reads the same then.`,
 			countedLine(1, 0),
 		]);
 		expect(standing(join(fixture.root, "hypha-trees-listed.json"))).toBe(
@@ -95,21 +95,33 @@ describe("a machine held to listing the trees of hyphae nobody will come back to
 		]);
 	});
 
-	it("stops the takes still to come where the hold is laid while a pass releases", async () => {
-		const { asked } = await questWithTreesSealed(["one", "two"]);
-		await pass(MADE);
-
-		const { told } = await pass(MADE + LISTED_FIRST_MS, {
-			log: (line) => {
-				if ("hyphaTreeAsked" in line) writeFileSync(holdFile(), "");
+	it.each([
+		{
+			when: "releases a tree",
+			laying: {
+				log: (line: Record<string, unknown>) => {
+					if ("hyphaTreeAsked" in line) writeFileSync(holdFile(), "");
+				},
 			},
-		});
+		},
+		{
+			when: "waits between two takes",
+			laying: { between: async () => writeFileSync(holdFile(), "") },
+		},
+	])(
+		"stops the takes still to come where the hold is laid while a pass $when",
+		async ({ laying }) => {
+			const { asked } = await questWithTreesSealed(["one", "two"]);
+			await pass(MADE);
 
-		expect(asked).toHaveLength(1);
-		expect(told.at(-1)).toBe(
-			`hypha trees: this machine stood down for the hold laid at ${holdFile()} since this pass began with 1 tree still to release; a pass after it releases the rest.`,
-		);
-	});
+			const { told } = await pass(MADE + LISTED_FIRST_MS, laying);
+
+			expect(asked).toHaveLength(1);
+			expect(told.at(-1)).toBe(
+				`hypha trees: this machine stood down for the hold laid at ${holdFile()} since this pass began with 1 tree still to release; a pass after it releases the rest.`,
+			);
+		},
+	);
 
 	it("reads the hold from the work state folder, beside the sweep's log, where it is told no other place", async () => {
 		const { asked } = await sealedWithATreeLeft();

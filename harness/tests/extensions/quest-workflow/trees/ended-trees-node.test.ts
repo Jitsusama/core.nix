@@ -63,7 +63,7 @@ describe("the node and the cells present, as the sweep's pass over ended hyphae'
 		});
 
 		expect(told).toEqual([
-			`hypha trees: this machine took none, since its node gave no word of how sessions stand, and it alone says which cells live on other machines: the node at ${workerSocket()} didn't say how sessions stand (exit 1): this process runs in no hold here; a pass once the node answers judges them.`,
+			`hypha trees: this machine took none, since its node gave no word of how sessions stand, and it alone says which cells live on other machines: the node at ${workerSocket()} didn't say how sessions stand (exit 1): this process runs in no hold here; a pass once its node gives that word judges them.`,
 		]);
 		expect(asked).toEqual([]);
 		expect(standing(path)).toBe("stands");
@@ -78,7 +78,7 @@ describe("the node and the cells present, as the sweep's pass over ended hyphae'
 		});
 
 		expect(heard.told).toEqual([
-			"hypha trees: this machine took none, since its node gave no word of how sessions stand, and it alone says which cells live on other machines: the node's word lets nothing go here: /run/other-worker.sock isn't a socket; a pass once the node answers judges them.",
+			"hypha trees: this machine took none, since its node gave no word of how sessions stand, and it alone says which cells live on other machines: the node's word lets nothing go here: /run/other-worker.sock isn't a socket; a pass once its node gives that word judges them.",
 		]);
 		expect(heard.asked).toEqual([]);
 		expect(asked).toEqual([]);
@@ -264,6 +264,30 @@ describe("the node and the cells present, as the sweep's pass over ended hyphae'
 		expect(told[0]).toContain(
 			`the presence file ${join(folder, `${TORN}.json`)} holds no presence`,
 		);
+		expect(asked).toEqual([]);
+		expect(standing(path)).toBe("stands");
+	});
+
+	it("reads a presence file that holds another session's presence as holding none of the session it is named for", async () => {
+		const { asked, path } = await sealedWithATreeLeft();
+		vi.stubEnv("XDG_STATE_HOME", join(fixture.root, "state"));
+		const folder = join(stateDir("mesh-workflow"), "presence");
+		mkdirSync(folder, { recursive: true });
+		const named = "01a25d87-c885-7bb6-b577-9c3e92a86aed";
+		writeFileSync(
+			join(folder, `${named}.json`),
+			JSON.stringify({ session: TORN, addresses: [], groups: [] }),
+		);
+		const mesh = { sight: { presences: undefined, unread: undefined } };
+		await pass(MADE, mesh);
+
+		const heard = await pass(MADE + LISTED_FIRST_MS, mesh);
+
+		expect(heard.told).toHaveLength(1);
+		expect(heard.told[0]).toContain(
+			`the presence file ${join(folder, `${named}.json`)} holds no presence`,
+		);
+		expect(heard.asked[0]?.slice(8)).toContain(named);
 		expect(asked).toEqual([]);
 		expect(standing(path)).toBe("stands");
 	});

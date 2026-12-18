@@ -2462,14 +2462,17 @@ another state folder than the one the sweep's unit reads, holds
 nothing and no line says so. A pass asked only to list says the
 hold too, so `--hypha-trees=list` run as the unit runs tells at
 once whether a file just laid holds. The file is looked at again
-before each take, so one laid while a pass releases stops the rest
-of that pass, said as a pass that stood down. Removing the file
+before each take, after the wait between two, so one laid while a
+pass releases stops the rest of that pass, said as a pass that stood
+down. Removing the file
 lifts the hold. A day that began before the hold runs on under it,
 since a held pass writes nothing: a tree first listed a day or more
 before is released by the first pass once the file is removed, and
 any other a day after its first listing, and each held pass says of
-each tree which it is. Removing `hypha-trees-listed.json` beside it
-starts every tree's day anew. Where it can't be told whether the
+each tree which it is. A held pass drops nothing from the list
+either, so a tree listed before the hold that stopped being one to
+release and is one again goes at the first pass after it. Removing
+`hypha-trees-listed.json` beside it starts every tree's day anew. Where it can't be told whether the
 file stands, the machine is held. The file is any session's to lay
 or remove, as the list beside it is any session's to write: it is a
 brake for a machine's owner to read its first list by, and keeps

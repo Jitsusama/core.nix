@@ -69,7 +69,8 @@
  * work has ended may keep what the tree held uncommitted aside and
  * says where; the Journey's line of the take, and the log's, carry
  * what it said, so a tree that went holding work has one line saying
- * that it went and where the work is.
+ * that it went and where the work is. Those lines are written once a
+ * hypha's whole release has answered.
  *
  * A machine is held to listing by a file in the work state folder
  * ({@link HELD_FILE}): while it stands, a pass that would take lists
@@ -95,7 +96,13 @@
  * can remove the file that holds a machine to listing, as it can
  * write the list of what was first listed when; a machine that was
  * off past a tree's day
- * releases it at its first pass back; a provider's release that never
+ * releases it at its first pass back; a tree listed before a hold keeps
+ * its place in the list under it though it stop being one to release
+ * meanwhile, so it goes at the first pass after the hold where it is
+ * one again; a run stopped while a hypha's release is under way leaves
+ * a tree of it that went with no line of the take, what its provider
+ * said it kept standing in the Journey from when it was said; a
+ * provider's release that never
  * answers holds the run to its unit's own bound; and a tree whose
  * provider this sweeper loads no module for stays for good, said at
  * every pass.
@@ -248,14 +255,23 @@ function meshShown(): Shown {
 		// read, and one listed that then reads as none is asked after.
 		const listed = readdirSync(folder).filter((name) => name.endsWith(".json"));
 		const presences = createPresences(folder);
-		present.push(...presences.all());
+		const read = presences.all();
+		present.push(...read);
+		const cells = new Set(read.map((one) => one.session));
 		for (const name of listed) {
 			// Read by its own file, and whole only where what it holds is
-			// the presence of the session it is named for.
+			// the presence of the session it is named for, one of the
+			// cells read present above: a file that reads whole only at
+			// this second look is a cell the pass didn't count, asked
+			// after as one unread.
 			const session = sessionNamed(name);
 			const held =
 				presenceFileName(session) === name ? presences.of(session) : undefined;
-			if (held !== undefined && presenceFileName(held.session) === name) {
+			if (
+				held !== undefined &&
+				presenceFileName(held.session) === name &&
+				cells.has(held.session)
+			) {
 				continue;
 			}
 			const file = join(folder, name);
@@ -493,7 +509,7 @@ async function endedHyphae({
 	if (typeof stands === "string") {
 		return {
 			none: `its node gave no word of how sessions stand, and it alone says which cells live on other machines: ${stands}`,
-			once: "the node answers",
+			once: "its node gives that word",
 		};
 	}
 	const mayStand = unread.filter(
@@ -595,8 +611,8 @@ export async function endedTreesPass(asking: EndedTreesAsking): Promise<void> {
 			const day = now - (before.get(row.path) ?? now) >= LISTED_FIRST_MS;
 			tell(
 				day
-					? `${named(row)}: stays while the hold stands, first listed a day or more before; the first pass once it is lifted releases it, ${TOLD}, where it reads the same then.`
-					: `${named(row)}: stays while the hold stands; once it is lifted a pass a day after its first listing releases it, ${TOLD}, where it reads the same then.`,
+					? `${named(row)}: left standing while the hold stands, first listed a day or more before; the first pass once it is lifted releases it, ${TOLD}, where it reads the same then.`
+					: `${named(row)}: left standing while the hold stands; once it is lifted a pass a day after its first listing releases it, ${TOLD}, where it reads the same then.`,
 			);
 		}
 		tell(counted(rows, 0, present));
@@ -702,13 +718,15 @@ async function take(
 			leaves: async (tree) => {
 				const row = mine.get(tree.path);
 				if (row === undefined) return NOT_DUE;
+				// Paced first and asked after, so what stands the pass
+				// down while it waits stops the take it waited for.
+				if (reached > 0) await between?.();
 				const why = await standsDownFor?.();
 				if (why !== undefined) {
 					stoodDown = { why, reached };
 					stop.abort();
 					return why;
 				}
-				if (reached > 0) await between?.();
 				reached += 1;
 				// Written down before it goes.
 				log({
