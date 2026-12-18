@@ -1573,6 +1573,16 @@ mod tests {
 
     use super::*;
 
+    // Our Mac round on #600 (F46): a log reader may break a line at a line
+    // or paragraph separator, so a name holding one could start a line.
+    #[test]
+    fn a_line_or_paragraph_separator_is_escaped() {
+        assert_eq!(
+            controls_escaped("a\u{2028}b\u{2029}c"),
+            "a\\u{2028}b\\u{2029}c"
+        );
+    }
+
     /// The accounts a test trusts to declare: root, its own, and the one a
     /// build's sandbox shows root as.
     fn declarers() -> Vec<u32> {
