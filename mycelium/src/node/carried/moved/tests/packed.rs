@@ -81,3 +81,46 @@ fn a_session_its_node_packed_says_who_packed_it_and_each_what_it_was_first_seen_
         "and a word that is neither parked nor running is no sighting: {three}"
     );
 }
+
+// The shape asked is the node's to say, whatever the session landed
+// as: a machine that lands a session parked may still start a pi for
+// it, where its harness or its launcher falls back, and the line
+// then says both.
+#[test]
+fn a_packed_session_says_its_node_asked_the_parked_landing_whatever_it_landed_as() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let left = "2026-11-28T20:00:05.25Z";
+    let mut packed = done("s-one", left);
+    packed["landsParked"] = json!(true);
+    let kept_as = |lands: bool| {
+        let folder = dir.path().join(if lands { "lands" } else { "wakes" });
+        let mut moves = moves(&folder, &["s-one", "s-two"], false).landing_parked(lands);
+        put(&moves.handover, "s-one.done.json", &packed);
+        put(&moves.handover, "s-two.done.json", &done("s-two", left));
+        let at = json!("2026-11-28T20:00:07.5Z");
+        moves.heard(&sighted("s-one", "running", &at), || {
+            panic!("a machine nobody made lays nothing as its answer begins")
+        });
+        moves.ended(&Log::at(folder.join("timings")), record(&BEFORE_ANSWER));
+        lines(&folder.join("timings")).remove(0)
+    };
+
+    let line = kept_as(true);
+    let (one, two) = (&line["sessions"][0], &line["sessions"][1]);
+    assert_eq!(
+        (&one["lands_parked"], &one["seen"]),
+        (&json!(true), &json!("running")),
+        "the shape asked beside what it landed as: {one}"
+    );
+    assert_eq!(
+        two.get("lands_parked"),
+        None,
+        "one that packed itself is asked the waking arrival: {two}"
+    );
+    let line = kept_as(false);
+    assert_eq!(
+        line["sessions"][0].get("lands_parked"),
+        None,
+        "and where the machine lands none parked the word is left out: {line}"
+    );
+}

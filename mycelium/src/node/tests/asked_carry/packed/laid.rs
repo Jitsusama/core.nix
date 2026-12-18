@@ -219,6 +219,64 @@ async fn a_pack_that_ends_and_leaves_no_done_file_has_its_session_told_and_woken
     assert_eq!(why.len(), 1, "the log says once why it was woken: {why:?}");
 }
 
+/// Whether `node` says the rest of the hypha `quest` went with the
+/// pack it laid, asked as a carry asks it, on a thread that may
+/// wait.
+async fn rest_went(node: &Shared<Memory>, quest: &'static str) -> bool {
+    let (node, within) = (node.clone(), tokio::runtime::Handle::current());
+    tokio::task::spawn_blocking(move || node.rest_went(quest, &within))
+        .await
+        .expect("the asking ends")
+}
+
+// A carry runs no second program for what no session holds only on
+// the node's word that its pack carried that too. The node says so
+// of one run: the one it laid for that hypha with the word for the
+// whole of it, read ended with the code that says all of it went,
+// and asked after once. Of a hypha it laid no such run for, of a
+// run that ended any other way, and asked a second time, it says
+// no, and the carry runs the rest as it always did.
+#[tokio::test]
+async fn a_node_says_the_rest_went_only_of_the_pack_it_laid_for_the_hypha_that_ended_well() {
+    const OTHER: &str = "QEST-20261115-JETTY";
+    for code in [0, 1] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut node = skiff_whose_session_rests(dir.path(), &store, ALL).await;
+        let handover = handover(&node);
+        fs::create_dir_all(&handover).expect("its handover is made");
+        let done = handover.join(format!("{SESSION}.done.json"));
+        let leaves = format!("printf '{{}}' > '{}'", done.display());
+        packs_by(&mut node, dir.path(), code, &leaves);
+        holder_answers(&node, None);
+        carried_to_tern(dir.path(), &node).await;
+        comes_of_looking("its pack leaves the session's done file", || done.exists()).await;
+        stops(&node);
+        let kept = fs::read_to_string(dir.path().join("pack-record")).expect("a run was laid");
+        let letters = Path::new(&kept).file_stem().and_then(|stem| stem.to_str());
+        let journal = laid::kept_in(&node.runs.journal);
+        let record = laid::record(&journal, letters.unwrap_or_default()).expect("its record");
+
+        assert!(
+            !rest_went(&node, OTHER).await,
+            "of a hypha it laid no pack for with the word for the whole, it says no"
+        );
+        // Under a hypha no carry of this case asks after, so the
+        // carry's own asking takes nothing from this one.
+        node.rest_asked(OTHER, &record.name);
+        assert_eq!(
+            rest_went(&node, OTHER).await,
+            code == 0,
+            "of the run it laid so, it says the rest went only where that run ended well: \
+             it ended {code}"
+        );
+        assert!(
+            !rest_went(&node, OTHER).await,
+            "and asked again of the same pack, it says no"
+        );
+    }
+}
+
 // A holder answers a claim by saying the run it honours. One that
 // says another run than this carry's is not this carry's to pack
 // under: no run is laid, and the session is told and woken.

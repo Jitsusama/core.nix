@@ -215,8 +215,6 @@ impl Marks {
     /// on of a steer it delivered, which spends the mark only once
     /// the machine it sends to says the steer was told. None where
     /// none is kept.
-    // Built for its cases alone, as the end of a claim that asks it is.
-    #[cfg(test)]
     pub(super) fn holds_steer(&self, address: &str, name: &str, sha: &str) -> Option<SteerMark> {
         let kept = self.kept();
         let held = kept

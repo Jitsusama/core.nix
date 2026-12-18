@@ -172,6 +172,14 @@ fn due(held: &Path, now: i64) -> Vec<String> {
 }
 
 impl<S: Store> Shared<S> {
+    /// Whether the time the hold `id` named as it parked has come:
+    /// what a look would wake it for, were it not claimed.
+    pub(in crate::node) fn falls_due(&self, id: &str) -> bool {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let file = self.held.join(format!("{id}.wakes"));
+        kept(&file).is_some_and(|(at, _)| at <= now)
+    }
+
     /// Wakes, at `now`, the one parked hold here whose kept time came
     /// first, by its own wake file, for the session its node's own
     /// mark names ([`stands::kept_for`]), and takes its time away.

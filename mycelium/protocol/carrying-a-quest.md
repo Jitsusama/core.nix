@@ -1544,6 +1544,24 @@ session's pi saying so to its node there. A reader that knows
 neither key reads the line as before, and the command's own carry
 says neither.
 
+Four words more are said of a session only where they hold, and
+never as null. `packed` is `"node"` where its node packed it at
+rest (A Session at Rest Is Packed Where It Lies), read from its
+done file's `"landsParked": true`, which only such a pack writes;
+`told` is left out beside it, since the session was told nothing.
+`lands_parked` is `true` where that holds and the node read the
+machine carried to as one that lands a session parked: the shape
+the node asked, whatever the session landed as. `seen` is `parked`
+or `running`, what the carry first saw the session as where it
+went, and `presence_at` is when the presence it read says it was
+written, an RFC 3339 time on the clock of the machine it landed
+on; both are the carry's own word, the `sighting` of a line it
+says, `{"session", "as", "presence_at"}`. A sighting whose `as` is
+neither word is none, and one whose `presence_at` reads as no time
+leaves that out. Known wrong: `lands_parked` beside `seen:
+"running"` is a landing that fell back to a pi, and the line says
+no why.
+
 A machine another made also lays that line in the quest's outbox, as
 `handover/outbox/carried.jsonl`: the quest's last 8 carries from that
 machine, a line each, the newest last, written whole over itself. It
@@ -2893,6 +2911,144 @@ asked it over the link, as it takes any steer a link carries, then
 steers its own sessions through its own socket, where it is the
 person's own login. A steer a link carries to an inbox keeps no line,
 since that end knows no sessions or quests.
+
+### A Session at Rest Is Packed Where It Lies
+
+A parked session told to carry is woken to pack itself: a pi is
+started, and a turn bought, to end again. Where every word below is
+in hand, a node asked a session's carry by a program (The Socket,
+`"CarryAsked"`) tells that session nothing and packs it itself, by a
+run of the harness's own pack word, and the machine it goes to lands
+it parked. Where any word is missing the session is told and woken as
+above; a missing word refuses nothing. A carry a node makes to ease
+its machine, and one a session asks of itself, are told and woken.
+
+The words, each said by who knows it:
+
+- The machine it goes to lands a session parked. Three say so: the
+  link's own end, as it takes that machine's asks (`lands_parked` in
+  its hello, A Link); what the machine declares of its launcher
+  (`lands_parked`, The Socket); and the line its harness prints of
+  what its arrival takes, `"landsParked": true` in `carry_takes`.
+- This machine's harness packs a session at rest: `"packsParked":
+  true` in its own `carry_takes`.
+- The hold's holder honours a claim, and no claim stands on the hold
+  (A Held Session).
+- The session rests: it stands parked here under the hold its
+  presence names, with no wake written, no steer unread in an inbox
+  of its addresses, no line a look owes it or is to judge, its own
+  time not come, and no sense held for it. A look that runs as the
+  node asks is read as a line owed.
+- The node starts sessions apart from itself, as an agents' machine
+  does.
+
+The node judges them under the lock carries are made under, after
+every check a carry told passes. For a session that goes so it lays
+the claim on the hold, naming the carry as `<session>:<at>` of its
+line and the word the run is laid under, `packs-<hold>-<began>`, the
+carry's start in milliseconds; and the carry's line says `"packs":
+{"run": <word>, "life_s": <seconds>}`. An asker's own `packs` is
+never kept. A claim that can't be laid leaves the session told and
+woken. No steer is written and no wake.
+
+Before the carry waits on the session's done file, the node waits up
+to ten seconds for the hold's record to answer the claim by that
+word, and lays the run (The Socket, A Laid Run) under it: `env
+PI_SANDBOX=<fence> PI_QUEST_WORKSPACES=<scratch>
+TMPDIR=<scratch>/QEST-.../tmp pi-carry QEST-... --to <machine>
+--session <id> --parked`, with `MYCELIUM_WORKER_SOCKET` where the
+node serves one, and `--hypha` last only where the carry is whole
+and tells one session. `TMPDIR` names a folder of the hypha's own
+scratch because a fence that is told the scratches' root keeps it
+read-only and leaves writable only the scratch that word names, and
+the pack writes the handover there. The fence
+is the node's own word of the hold, never the session's, and where
+that word is none the run says `-u PI_SANDBOX` in its place, since
+the run is itself fenced; the run is
+vouched as an agent in that fence, the agent fence at the least,
+charged to the session, pinned to this machine, and lives sixty
+seconds at most. Asked twice under one word, the first run answers.
+A record that answers another run or none in time, one that can
+answer none, and a run that can't be laid each leave the claim
+lifted and the session told its carry and woken.
+
+Until the run has put the session's done file in place, dated since
+the carry began, the wake wins. The node looks each fifty
+milliseconds: where the run ended with no done file, or something
+would wake the hold were it not claimed (a wake written, a steer
+unread, a line owed, its own time come), the run is ended and seen
+ended, the done file is looked for once more, and without one the
+claim is lifted and the session is told its carry and woken. Nothing
+was sent or removed by that point. From the done file on the claim
+holds until the carry ends, and the carry goes on from the file as
+it does for a session that packed itself.
+
+Where such a carry fails with nothing started where it went, the
+node says the failed word beside the done file as for any carry,
+lifts the claim, starts no pi and asks the session nothing: its hold
+is its holder's again, and what wakes it starts it. Where that word
+can't be said, or the session's harness opens no log on it, the
+claim stands, and the finding says so, since a pi started there
+would read a log its done file says went away.
+
+Where the carry goes through, the node ends the claim and the copy
+under it once the carry's own wait is answered (A Held Session). It
+hands that end no time of the park: the one time written of it lies
+in the done file, in a folder any fenced command of the session
+writes, and a node that passed it on would say as its own word what
+such a command could have laid there. So the program that settles
+the carry reads the done file itself, at the session's own level,
+and a command of the session that spoils that file can have its own
+session's standing park retired or a left one kept. The
+carry reads the node's word twice on the way: which machine lands a
+session parked, read once as the carry begins, and, where the run
+was laid with `--hypha`, whether that run ended with code 0 by the
+node's own record of it, asked once the run is seen ended, which
+alone has the carry run no second program for what no session
+holds.
+
+Where it fails at a step by which a start may have been asked,
+nothing is brought back, as for any carry, and the claim stands.
+The node asks after it as it asks after every such carry (above),
+and after this one whatever stands here and whatever another
+machine says: under the claim its session stands here only as the
+copy the carry left. That none began there brings the session back
+by the failed word as in the paragraph before, the claim lifted and
+no pi started; where another machine says the session lives, that
+yes brings nothing back. A no that ends `parked, is its arrival's
+or names it` and names the hold the carry's start was answered with
+says the session rests where it went, so the claim and the copy
+under it are ended as where the carry goes through. The hold is
+read from the no's own words, `the hold <id> here, ` before that
+ending; words that read otherwise name none. Any other answer
+leaves the claim, and the carry is asked after again.
+
+A node that stops leaves its claims, and what it knew of each was
+in its memory. At each look, before it keeps the carries a stopped
+run left, a node takes each claim here whose claimer has ended.
+A mark that can't be read, or that names no carry the node keeps
+from this machine, is lifted, and the log says so. One whose carry
+has a failure or a settling kept is left to that. Of the rest, a
+run laid under the claim's word that runs is asked to end, and the
+claim is looked at again at the look after; where none runs and
+the session left no done file since the carry was ordered, the
+claim is lifted and the carry kept as failed at `tell`, why saying
+the node was stopped before it packed the session, and told as any
+carry a stopped run left; where the done file stands, the claim
+stays for the failure the look keeps of that carry, which lifts it
+as above. A holder reads a claim whose claimer has ended as none
+(A Held Session), so a word that reaches the hold between the stop
+and that look starts its pi, which reads the done file as its own
+carry's until the failed word stands.
+
+Known wrong: the line's `packs` says the road the node took as it
+kept the carry, not that the run packed the session; the log says
+which. A session at rest with a turn it meant to go on with lands
+parked and goes on at the next word for it. A copy whose carry
+failed after a start may have been asked stays claimed for as long
+as the machine it went to answers neither that none began nor that
+it rests in that start's hold, past the day a carry is asked after
+too.
 
 ### Only a Session Shown to Be Work Is Carried
 
