@@ -2988,7 +2988,11 @@ so pi fences its commands so. On a machine whose `declared` says
 `pi_fences_itself`, a sprout's own command, word for word, starts so
 too, as the `pi` it runs: within that machine's launcher the command's
 login shell reads no profile of the home and finds no `pi`. On every
-other machine a sprout's own command starts within the launcher. Where
+other machine a sprout's own command starts within the launcher. On a
+Mac pi lifts the agent fence it is told, so a Mac whose `declared`
+says `pi_fences_itself` is placed no start that would begin so in
+the agent fence (`lifts-fence`, below); one held strictly fenced
+begins so there. Where
 the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
@@ -12242,8 +12246,21 @@ declares `runs`, unless its node says `fences_held`, so an agent's
 start is refused every machine whose facts say `system` `macos` and
 no `fences_held`, missed as `lifts-fence`, `never`, and its refusal
 says so, nor is a Mac made of an offer for one; an agent's run there
-still goes through its launcher. A Mac whose node says `fences_held`
-is judged as any machine is, and starts an agent's held session, its
+still goes through its launcher. A Mac whose `declared` says
+`pi_fences_itself` starts the agent's own program outside that
+launcher whatever its node says, told its fence (`fences_held`,
+above), and pi lifts the agent fence on a Mac. So an agent's start
+in the agent fence is refused that Mac in the same words, missed
+the same way, where it would begin so: one of the agent's program
+named bare, of a sprout's own command or of a carried session's
+arrival, and one placed that names no program (`"PlaceToStart"`),
+which is judged as one of the agent's program. Such a Mac is
+refused it whether or not its sessions run as an account of their
+own. Any other program an agent holds in the agent fence, and every
+start held strictly fenced, is placed there as on any Mac whose
+node says `fences_held`. A Mac whose node says `fences_held` is
+otherwise judged as any machine is, and starts an agent's held
+session, its
 first start and each after a park, within the launcher of the fence it
 was placed in, outside the login shell, so the profile runs fenced too,
 as a run does; it refuses the start where that launcher is refused. A
@@ -12276,7 +12293,12 @@ folder and its program. A carry to a Mac whose node doesn't say
 unless the session claims and has shown no fence and was never seen
 stricter, and the Mac's `none` fence is still judged as firm as
 here; one a node makes to ease itself, always, since the node asks
-its start in the agent fence at the least. The person's start is
+its start in the agent fence at the least. A carry to a Mac whose
+`declared` says `pi_fences_itself` is refused before any session
+ends too, where the start bringing the session back is judged in
+the agent fence: one ordered of a session in that fence, and one a
+node makes to ease itself of a session in that fence or in none.
+The person's start is
 relayed as theirs, but a machine no person works at, or one where the
 link's end can't be named, judges it an agent's, unless that machine is
 a worker that keeps which one made it and its link's end says that one
