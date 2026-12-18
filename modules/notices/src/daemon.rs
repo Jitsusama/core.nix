@@ -172,9 +172,10 @@ pub enum Ruled {
 /// though no sound was made. The first of a conversation so always
 /// knocks, and the next after he reads it, here or in its program,
 /// knocks anew. A critical one always knocks. Only a chat program's
-/// notice in a shape the machine knows is of a conversation, so only
-/// such a one is ever marked: a meeting's telling is left to `once`,
-/// and two of a shape not known under one title may be unrelated.
+/// notice in a shape the machine knows for a conversation's is of one,
+/// so only such a one is ever marked: a meeting's telling is left to
+/// `once`, two reminders that came due are unrelated, and two of a
+/// shape not known under one title may be.
 /// Answers what it made of one whose conversation had knocked.
 fn one_knock(notice: &mut Notice, now: i64) -> Option<Ruled> {
     let ruled = notice.chimes && notice.urgency != Urgency::Critical;
@@ -215,6 +216,11 @@ pub struct State {
     /// how long letters lay while messages came in silence, and how
     /// many knocks the rule's lapse let through.
     pub ruled: Vec<(u32, Ruled)>,
+    /// The chat programs' notices that came in a shape the machine
+    /// doesn't know, by their ids, oldest first, which the daemon's
+    /// loop says in the journal, so a kind its program begins to send
+    /// is found there and no one reads a title to find it.
+    pub unknown: Vec<u32>,
     /// Every notice's texts made ready for the launcher's searches.
     searched: Searched,
     /// The paged places' rows their watches aren't served, by key, as
@@ -244,6 +250,7 @@ impl State {
             asking: Vec::new(),
             from_bots: Vec::new(),
             ruled: Vec::new(),
+            unknown: Vec::new(),
             searched: Searched::default(),
             unserved: BTreeMap::new(),
             knocked: BTreeMap::new(),
@@ -253,7 +260,8 @@ impl State {
 
     /// Leaves for the daemon's loop what follows one just judged: its
     /// sender's daemon is asked of it where only that can tell of it,
-    /// and one that's a bot's direct message is said in the journal.
+    /// and one that's a bot's direct message, or a chat program's in a
+    /// shape not known, is said in the journal.
     fn queue(&mut self, id: u32, notice: &Notice, now: i64) {
         if let Some(asked) = self.judge.asks(notice) {
             self.asking.push((id, asked, now));
@@ -261,15 +269,20 @@ impl State {
         if self.judge.from_a_bot(notice) {
             self.from_bots.push(id);
         }
+        if self.judge.of_no_shape_known(notice) {
+            self.unknown.push(id);
+        }
     }
 
     /// Takes what the daemon's loop owes the journal of notices that
-    /// made no sound, the bots' direct messages, and of those the rule
-    /// of one knock kept quiet or let knock again.
-    pub fn silent(&mut self) -> (Vec<u32>, Vec<(u32, Ruled)>) {
+    /// made no sound, the bots' direct messages, of those the rule of
+    /// one knock kept quiet or let knock again, and of the chat
+    /// programs' that came in a shape not known.
+    pub fn silent(&mut self) -> (Vec<u32>, Vec<(u32, Ruled)>, Vec<u32>) {
         (
             std::mem::take(&mut self.from_bots),
             std::mem::take(&mut self.ruled),
+            std::mem::take(&mut self.unknown),
         )
     }
 
@@ -1258,6 +1271,9 @@ mod tests {
         );
         let second = state.notify(unknown(), 20);
         assert!(heard(&state, second).0, "a shape not known was kept silent");
+        // Each is left for the journal, so the kind is found there.
+        let left = state.silent().2;
+        assert_eq!(left, [first, second], "a shape not known went unsaid");
         // A meeting's start said anew lies over yesterday's of its
         // name, and knocks though the shell said that one sounded.
         let meeting = || {
@@ -1275,6 +1291,54 @@ mod tests {
         let today = state.notify(meeting(), 31 + STARTED + 1);
         assert!(heard(&state, today).0, "the next day's start was silent");
         assert_eq!(state.silent().1, [], "one of no conversation was ruled");
+    }
+
+    #[test]
+    fn a_mention_slack_says_itself_knocks_once_and_each_reminder_due_knocks() {
+        let mut state = asked_of("titled");
+        known_as_ada(&mut state, &[]);
+        let titled = |summary: &str, body: &str| Sent {
+            app: "Slack".into(),
+            body: body.into(),
+            ..sent(summary, &[])
+        };
+        let named = |who: &str, body: &str| {
+            let summary = format!("{who} mentioned you \u{2013} #random");
+            titled(&summary, body)
+        };
+        // A mention Slack says itself is to him, and of one
+        // conversation with the others of its person and channel: once
+        // the shell says a knock sounded, the next while that lies
+        // unread makes no sound and lies with its letter.
+        let first = state.notify(named("Grace Hopper", "are you about?"), 10);
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, first), judged, "a mention was silent");
+        assert!(sounded(&mut state, first, 20), "a mention wasn't marked");
+        let again = state.notify(named("Grace Hopper", "still there?"), 60_020);
+        let silent = (false, Some(60_020), Some(20), Some(Kind::Needs));
+        assert_eq!(heard(&state, again), silent, "the second knocked");
+        assert_eq!(
+            state.silent().1,
+            [(again, Ruled::Quiet(60_000))],
+            "not said in the journal"
+        );
+        // Another person's in the same channel knocks.
+        let other = state.notify(named("Alan Turing", "tea?"), 60_030);
+        assert!(heard(&state, other).0, "another person's was silent");
+        // Two reminders that came due are unrelated: each knocks,
+        // whatever the shell said of the one before.
+        let due = state.notify(titled("Reminder due", "Grace Hopper: ship it"), 70_000);
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, due), judged, "a reminder was silent");
+        assert!(!sounded(&mut state, due, 70_010), "a reminder was marked");
+        let next = state.notify(titled("Reminder due", "Alan Turing: tea"), 70_020);
+        assert!(heard(&state, next).0, "the next reminder was kept silent");
+        // The same person's mention past the half hour knocks again.
+        let late = state.notify(named("Grace Hopper", "hello?"), 20 + KNOCKED + 1);
+        assert!(heard(&state, late).0, "silent past the half hour");
+        // Neither is a shape not known, so neither is said as one.
+        let unknown = state.silent().2;
+        assert!(unknown.is_empty(), "a shape it knows was said unknown");
     }
 
     #[test]

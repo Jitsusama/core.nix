@@ -43,6 +43,16 @@
 //! its people, a list, is known for a group's, and is to him as one
 //! person's is.
 //!
+//! Two more come with no workspace, each titled in Slack's own fixed
+//! words (2026-12-17: 5 of 675 kept were so, read by their titles
+//! alone): "Reminder due", for a reminder set for him that has come
+//! due, and "<person> mentioned you – #<channel>", where Slack itself
+//! says he was named. Both are to him. Two reminders are unrelated, so
+//! each stands alone; a mention is of one conversation with the others
+//! of its person and channel. Any other shape is one this doesn't know,
+//! which is to him too, and is said in the journal by its notice's id
+//! (daemon.rs), so the next kind Slack sends is found there.
+//!
 //! Known wrong, each reading as a thread's reply and making no sound: a
 //! mention by a group's handle, which no machine can name for him, or
 //! by a name he goes by in a workspace the daemon isn't signed in to,
@@ -144,18 +154,12 @@ impl Addressed {
     /// mention can't then be told from a thread's reply, and so is one
     /// from a group named by its people, which is a direct message.
     pub fn to(&self, summary: &str, body: &str) -> To {
-        let Some(said) = said(summary) else {
-            return To::Him;
-        };
-        if said.starts_with("from ") {
-            return if self.from_a_bot(summary) {
-                To::Batched
-            } else {
-                To::Him
-            };
-        }
-        let Some(place) = said.strip_prefix("in ") else {
-            return To::Him;
+        let place = match shape(summary) {
+            Shape::Direct if self.from_a_bot(summary) => return To::Batched,
+            // A reminder of his and Slack's own word that he was named
+            // are to him as one person's message is.
+            Shape::Direct | Shape::Reminder | Shape::Mention | Shape::Unknown => return To::Him,
+            Shape::In(place) => place,
         };
         if self.mentions(body) {
             To::Him
@@ -300,11 +304,61 @@ fn said(summary: &str) -> Option<&str> {
     rest.split_once("] ").map(|(_, said)| said)
 }
 
-/// Whether a summary is a direct message's or a channel's, the shapes
-/// this knows, so the notices that share it are of one conversation:
-/// two in any other shape under one title may be unrelated.
+/// Slack's own title, whole, for a reminder set for Joel that came due.
+const REMINDER: &str = "Reminder due";
+
+/// Slack's own words between who named Joel and the channel they named
+/// him in, where it says so itself: an en dash, with a space each side.
+const MENTIONED: &str = " mentioned you \u{2013} #";
+
+/// What a chat program's notice is by its summary alone, as Slack's
+/// desktop app words each: its fixed words are its format, read here
+/// as such, and no person's or channel's name is.
+#[derive(Debug, PartialEq, Eq)]
+enum Shape<'a> {
+    /// "[<workspace>] from <person>".
+    Direct,
+    /// "[<workspace>] in <place>", with the place.
+    In(&'a str),
+    /// "Reminder due".
+    Reminder,
+    /// "<person> mentioned you – #<channel>".
+    Mention,
+    /// Any other.
+    Unknown,
+}
+
+fn shape(summary: &str) -> Shape<'_> {
+    if let Some(said) = said(summary) {
+        return match said.strip_prefix("in ") {
+            Some(place) => Shape::In(place),
+            None if said.starts_with("from ") => Shape::Direct,
+            None => Shape::Unknown,
+        };
+    }
+    if summary == REMINDER {
+        return Shape::Reminder;
+    }
+    match summary.split_once(MENTIONED) {
+        Some((who, channel)) if !who.is_empty() && !channel.is_empty() => Shape::Mention,
+        _ => Shape::Unknown,
+    }
+}
+
+/// Whether a summary is a direct message's, a channel's or a mention
+/// Slack says itself, so the notices that share it are of one
+/// conversation: two reminders under their one title are unrelated, and
+/// two in a shape this doesn't know may be.
 pub fn conversation(summary: &str) -> bool {
-    said(summary).is_some_and(|said| said.starts_with("from ") || said.starts_with("in "))
+    matches!(
+        shape(summary),
+        Shape::Direct | Shape::In(_) | Shape::Mention
+    )
+}
+
+/// Whether a summary is in no shape this knows.
+pub fn unknown(summary: &str) -> bool {
+    shape(summary) == Shape::Unknown
 }
 
 fn people(place: &str) -> bool {
@@ -506,6 +560,9 @@ mod tests {
         assert_eq!(ada.to("[work] in #quiet", "Grace: @Ada Lovelace?"), Him);
     }
 
+    /// A mention as Slack titles it itself, with its en dash.
+    const NAMED: &str = "Grace Hopper mentioned you \u{2013} #random";
+
     #[test]
     fn a_shape_it_doesnt_know_is_to_him() {
         assert_eq!(to("Slack", "You have a new message"), Him);
@@ -513,11 +570,54 @@ mod tests {
     }
 
     #[test]
-    fn only_a_direct_messages_and_a_channels_notices_are_of_one_conversation() {
+    fn a_reminder_due_and_a_mention_slack_says_itself_are_known_and_to_him() {
+        // Neither names him in its words, and neither needs to.
+        assert_eq!(to("Reminder due", "Grace Hopper: ship it"), Him);
+        assert_eq!(to(NAMED, "are you about?"), Him);
+        for known in [
+            "Reminder due",
+            NAMED,
+            "[work] from Grace Hopper",
+            "[work] in #random",
+        ] {
+            assert!(!unknown(known), "{known:?} wasn't known");
+        }
+        // Slack's words are read whole and as it writes them: a hyphen
+        // for its dash, no one before them, no channel after, a
+        // workspace before, or a reminder's title in other words is a
+        // shape not known.
+        for other in [
+            "Slack",
+            "",
+            "[work] said something",
+            "from Grace",
+            "Reminder",
+            "reminder due",
+            "Reminder due soon",
+            "Grace Hopper mentioned you - #random",
+            "Grace Hopper mentioned you \u{2013} random",
+            " mentioned you \u{2013} #random",
+            "Grace Hopper mentioned you \u{2013} #",
+            "[work] Grace Hopper mentioned you \u{2013} #random",
+        ] {
+            assert!(unknown(other), "{other:?} was known");
+        }
+    }
+
+    #[test]
+    fn a_direct_messages_a_channels_and_a_mentions_notices_are_of_one_conversation() {
         assert!(conversation("[work] from Grace Hopper"), "a direct message");
         assert!(conversation("[work] in #random"), "a channel");
-        for unknown in ["Slack", "[work] said something", "from Grace", ""] {
-            assert!(!conversation(unknown), "{unknown:?} was of one");
+        assert!(conversation(NAMED), "a mention Slack says itself");
+        // Two reminders are unrelated, and two not known may be.
+        for apart in [
+            "Reminder due",
+            "Slack",
+            "[work] said something",
+            "from Grace",
+            "",
+        ] {
+            assert!(!conversation(apart), "{apart:?} was of one");
         }
     }
 

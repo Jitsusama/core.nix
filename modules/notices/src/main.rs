@@ -503,7 +503,7 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
             let silent = held.silent();
             (records(&mut held), owed, asking, silent)
         };
-        counted(&silent.0, &silent.1);
+        counted(&silent.0, &silent.1, &silent.2);
         shared.change(told, json!({}));
         for (id, asked, at) in asking {
             ask(Arc::clone(&state), asker.clone(), id, asked, at);
@@ -524,12 +524,20 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 /// day's shows how long letters lay unread while messages came in
 /// silence, and how many knocks the rule's lapse let through; and each
 /// saying the machine is about to stop that a turn's one knock kept
-/// silent, so a week shows how many made no sound and why: by its
+/// silent, so a week shows how many made no sound and why; and each of
+/// a chat program's that came in a shape not known, so a kind it begins
+/// to send is counted here and no one reads a title to find it: by its
 /// notice's id, as the journal holds no word of a sender's.
-fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
+fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)], unknown: &[u32]) {
     for id in from_bots {
         eprintln!(
             "notices: notice {id} was a direct message from a bot, so it's counted with no sound"
+        );
+    }
+    for id in unknown {
+        eprintln!(
+            "notices: notice {id} is a chat program's in a shape this doesn't know, so it's \
+             taken as to Joel"
         );
     }
     for (id, ruled) in ruled {
