@@ -589,12 +589,14 @@ frames: letters, bag and puppy keep their places to her, what the
 puppy was about plays on, nothing falls and nothing is packed, and a
 puppy afoot on her top rides it too. A real niri, 2026-12-18: put out
 of its stack with her on it, her window left the row to fall to the
-floor. A fall is for ground truly gone: a window closed. Known wrong:
-taken into a column she isn't borne, niri parking her tile as it lays
-the column out, so she drops to the floor and walks to her seat, and
-the puppy packs and goes after her as before; so wherever else she
-can't be borne (her window's new place inside another or off the
-screen, or she'd set off already); a puppy afoot that rode with her
+floor. A fall is for ground truly gone: a window closed. Taken back
+into a column it rides in the same, since her screen keeps the tiles
+that last held her window while niri parks its tile (a real niri,
+2026-12-18: letters and puppy as far out from her before, through and
+after, nothing packed). Known wrong: where she can't be borne (her
+window's new place inside another or off the screen, or she'd set off
+already) she drops to the floor and walks to her seat, and the puppy
+packs and goes after her as before; a puppy afoot that rode with her
 and is set down on her top before she has sat finds no way along it,
 and springs off by the screen's top and drops in by her; and a puppy
 waiting apart on a top of its own doesn't ride hers.
