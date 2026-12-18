@@ -2091,13 +2091,18 @@ of a machine with none and of a folder of them it couldn't read.
 Budgets is read from spend-watch's `budgets.json`, by the two lines its
 own rows of an allowance are coloured by: bad while an allowance is
 refused or its share (`nearest`) has reached the whole, worth a look
-while one's share is at its `warn` or beyond. It judges the worst
+while one's share is at its `warn` or beyond, or while the watch says
+its window runs out before it resets (`runsOut.brief`, which it writes
+of no window that lasts) however little of it is used. It judges the worst
 allowance of any budget, the first of those as the file lists them,
 says it in the file's own words, its budget's `label`, how it stands
-(`standing`) and what its feed says (`said.state`), and steps in to
+(`standing`), what its feed says (`said.state`) and when it runs out
+(`runsOut.brief`, the words AI Spend's row of it says: "Your plan 85%
+of 5 hours · runs out about 14:58"), and steps in to
 that budget (`budget/<name>`). While the screen is shared it says no
 `standing`, since that may be an amount, and keeps the label, as
-spend-watch's own rows do. How a budget's feed reads (`health`) is not
+spend-watch's own rows do, and the run-out, which is a moment and no
+amount. How a budget's feed reads (`health`) is not
 judged: spend-watch judges that as a finding of its own, once it has
 stood a quarter of an hour, which the file doesn't say.
 

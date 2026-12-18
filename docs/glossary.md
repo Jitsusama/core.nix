@@ -318,6 +318,7 @@ session's `seat`: prose and what is shown say machine and session.
 | Claude plan | Joel's Claude subscription, whose allowances stop turns when spent | subscription | `claude-plan` |
 | allowance | how much of a budget one window allows: a share of a Claude plan's five hours or week, or dollars of the AI proxy's week | limit | `5h`, `wk` |
 | window | the stretch of time an allowance counts over, such as five hours or a week | | |
+| runs out | of a plan's window: when its allowance is all used at the rate it last rose, said only where that comes before the window resets, "runs out about 14:58" on its row in AI Spend and in Health's Budgets, and Runs Out in its drawer; one read as all used ran out, Ran Out | | budgets.json's `runsOut`, `spend:runs-out`, `spend:ran-out` |
 | Joel | the human every session works for | user, human, operator | |
 | status line | the line under a session saying how it stands | status bar | |
 

@@ -72,7 +72,11 @@ pub fn receptors<'a>(
 /// How one allowance stands, as spend-watch's own row of it is coloured
 /// (its standing.rs `over` and collection.rs `allowance_role`): over
 /// where its feed refuses or its share has reached the whole, past its
-/// warning where its share is at its `warn` or beyond. One with no
+/// warning where its share is at its `warn` or beyond. A plan's window
+/// that spend-watch says runs out before it resets (`runsOut`, which it
+/// writes of no window that lasts) is worth a look however little of it
+/// is used: what it warns of is the same end, come at another way, and
+/// AI Spend's row of it says so in the warning's hue too. One with no
 /// share read is neither. How a budget's feed reads is not judged
 /// here: spend-watch judges that as a finding of its own, only once it
 /// has stood a while, which its file doesn't say.
@@ -81,11 +85,20 @@ fn allowance(allowance: &Value) -> Health {
     let warn = allowance["warn"].as_f64();
     if allowance["state"] == "refused" || share.is_some_and(|share| share >= 1.0) {
         Health::Bad
-    } else if share.zip(warn).is_some_and(|(share, warn)| share >= warn) {
+    } else if share.zip(warn).is_some_and(|(share, warn)| share >= warn) || runs_out(allowance) {
         Health::Watch
     } else {
         Health::Good
     }
+}
+
+/// Whether spend-watch says an allowance runs out before it resets: it
+/// writes `runsOut` with the words for it, `brief`, only of one that
+/// does. One from a watch that says no such words is not read as
+/// running out, since the check would have none to say it in.
+fn runs_out(allowance: &Value) -> bool {
+    let brief = allowance["runsOut"]["brief"].as_str();
+    brief.is_some_and(|brief| !brief.trim().is_empty())
 }
 
 /// Whether an allowance that could be near its limit has no share read.
@@ -99,7 +112,9 @@ fn unweighed(allowance: &Value) -> bool {
 }
 
 /// What an ill allowance's row says, in spend-watch's file's own words:
-/// its budget's label, how it stands, and what its feed says of it. How
+/// its budget's label, how it stands, what its feed says of it and, of
+/// one that runs out before it resets, when (`runsOut.brief`, the words
+/// AI Spend's own row of it says). How
 /// it stands is the budget's own where this is the allowance the budget
 /// is named by, its first with a share read, and the allowance's
 /// otherwise; and is left out while the screen is `sharing`, since it
@@ -116,7 +131,11 @@ fn said_of(budget: &Value, ill: &Value, sharing: bool) -> String {
         _ => text(&ill["standing"]),
     };
     let named = [text(&budget["label"]), stands].join(" ");
-    Spoken::dotted(&[named.trim().to_owned(), text(&ill["said"]["state"])])
+    Spoken::dotted(&[
+        named.trim().to_owned(),
+        text(&ill["said"]["state"]),
+        text(&ill["runsOut"]["brief"]),
+    ])
 }
 
 /// Budgets, from spend-watch's `budgets.json` as it stands at `now_ms`:
@@ -544,6 +563,72 @@ mod tests {
         );
         assert_eq!(read(&at(json!(NOW - 1000), 1)), None, "a count is no time");
         assert_eq!(read(&json!({"v": 1, "budgets": budgets})), None, "no time");
+    }
+
+    #[test]
+    fn a_window_that_runs_out_before_it_resets_is_worth_a_look_and_says_when() {
+        let out = |level: &str, brief: &str| {
+            json!({"at": "2026-12-14T14:58:00Z",
+            "level": level, "said": format!("{brief} at this rate; resets 16:20"),
+            "brief": brief})
+        };
+        let rising = json!({"nearest": 0.62, "warn": 0.8, "said": {"state": ""},
+            "runsOut": out("hour", "runs out about 14:58")});
+        assert_eq!(
+            read(&plan(&rising)),
+            Some(of_plan(
+                Health::Watch,
+                "Your plan 85% of 5 hours \u{b7} runs out about 14:58"
+            )),
+            "short of where it warns, a window that won't last until it resets is said, in \
+             the words AI Spend's row of it says"
+        );
+        let minutes = json!({"nearest": 0.62, "warn": 0.8,
+            "runsOut": out("minutes", "runs out about 14:58")});
+        assert_eq!(
+            read(&plan(&minutes)).map(|reading| reading.health),
+            Some(Health::Watch),
+            "however soon, it still has some left: only one refused or all used is bad"
+        );
+        let warned = json!({"nearest": 0.85, "warn": 0.8, "said": {"state": "warned"},
+            "runsOut": out("hours", "runs out about 15:40")});
+        assert_eq!(
+            read(&plan(&warned)).map(|reading| reading.said),
+            Some("Your plan 85% of 5 hours \u{b7} warned \u{b7} runs out about 15:40".to_owned()),
+            "one past where it warns says when it runs out after what its feed says"
+        );
+        let used = json!({"nearest": 1.0, "warn": 0.8, "state": "refused",
+            "said": {"state": "refusing requests"},
+            "runsOut": {"at": "2026-12-14T11:30:00Z", "level": "out",
+                "said": "ran out at 11:30; resets 16:20", "brief": "ran out at 11:30"}});
+        assert_eq!(
+            read(&plan(&used)),
+            Some(of_plan(
+                Health::Bad,
+                "Your plan 85% of 5 hours \u{b7} refusing requests \u{b7} ran out at 11:30"
+            )),
+            "one that ran out is bad as it was, and says when"
+        );
+        for unsaid in [
+            json!({"nearest": 0.5, "warn": 0.8}),
+            json!({"nearest": 0.5, "warn": 0.8, "runsOut": null}),
+            json!({"nearest": 0.5, "warn": 0.8,
+                "runsOut": {"at": "2026-12-14T14:58:00Z", "level": "hour",
+                    "said": "runs out about 14:58 at this rate; resets 16:20"}}),
+            json!({"nearest": 0.5, "warn": 0.8, "runsOut": {"brief": " "}}),
+        ] {
+            assert_eq!(
+                read(&plan(&unsaid)),
+                Some(Reading::new(Health::Good, "none near its allowance")),
+                "a window that says no run-out, or one with no words for it, lasts: {unsaid}"
+            );
+        }
+        let shared = super::budgets(&spoken(), &file(&plan(&rising)), true, NOW);
+        assert_eq!(
+            shared.map(|reading| reading.said),
+            Some("Your plan \u{b7} runs out about 14:58".to_owned()),
+            "a moment is no amount, so a shared screen is told it"
+        );
     }
 
     #[test]

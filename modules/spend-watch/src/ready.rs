@@ -4,9 +4,11 @@
 //! while the screen is shared, a record `row:<place>:<key>` whose `row`
 //! holds what's drawn: its name, side and note, its glyph's and hue's
 //! roles, how deep it sits and the row it's inside, its drawer and its
-//! acts. The launcher places each by its `order` and draws it, working
-//! nothing out (Joel, 2026-11-10: "the daemons need to be the data layer,
-//! and they need to serve the launcher").
+//! acts. What a line says after its side in a role of its own (`out`,
+//! when a plan's window runs out) is a second item of `side` hued by it,
+//! as a drawer's fact that warns is. The launcher places each by its
+//! `order` and draws it, working nothing out (Joel, 2026-11-10: "the
+//! daemons need to be the data layer, and they need to serve the launcher").
 //!
 //! What a row steps into comes after it, each a row of its own saying its
 //! `parent`: for a finding Return acts on, copying it and marking it
@@ -326,6 +328,10 @@ fn ready(
     let mark = text(line, "mark");
     let marked = !mark.is_empty();
     let side = text(line, "side");
+    let own = (!side.is_empty()).then(|| json!({"said": side}));
+    // What it says after its side in a role of its own, drawn in it.
+    let out = line.get("out").filter(|out| out.is_object());
+    let out = out.map(|out| json!({"said": text(out, "said"), "hue": hue(text(out, "role"))}));
     let mut held = json!({});
     if marked {
         held["marked"] = json!(true);
@@ -363,7 +369,7 @@ fn ready(
         "glyph": if marked { mark } else { glyph(role) },
         "hue": if marked { marked_hue(role) } else { hue(role) },
         "depth": depth,
-        "side": if side.is_empty() { json!([]) } else { json!([{"said": side}]) },
+        "side": own.into_iter().chain(out).collect::<Vec<_>>(),
         "acts": acts, "held": held,
     });
     if let Some(within) = within {
@@ -441,6 +447,9 @@ fn drawer(drawn: &Value, name: &str, words: &Words) -> Value {
             }
             if fact["words"] == true {
                 said["words"] = json!(true);
+            }
+            if let Some(role) = fact["role"].as_str() {
+                said["hue"] = json!(hue(role));
             }
             said
         })

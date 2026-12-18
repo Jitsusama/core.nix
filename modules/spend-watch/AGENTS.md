@@ -286,9 +286,18 @@ feed speaks.
   so the whole across budgets is billed dollars only: metered spend and
   each plan's price over the days it covers. A share's own forecast is
   its climb: `budgets.json` says beside a plan's window when it runs out
-  (`runsOut`: `at`, `level` as the tokens warning's, and `said`), at the
+  (`runsOut`: `at`, `level` as the tokens warning's, `said` whole and
+  `brief` as a row says it, "runs out about 14:58"), at the
   rate what's used rose over the last fifth of the window, an hour at the
-  least, and only where that comes before the window resets. A window
+  least, and only where that comes before the window resets. The
+  window's row and its budget's say `brief` after their share, in the
+  warning's hue an hour or hours off and the alert's once out or minutes
+  off (a line's `out`: `said`, `role`), a budget's row naming the window
+  where it isn't the one the row stands by ("Week runs out about 16:40
+  tomorrow"); their drawers say it as a fact, Runs Out or Ran Out; and
+  Health's Budgets in Agents reads `brief` from the file, so all three
+  say one thing. It is where the window's readings lead, so passes with
+  no new reading say the same words. A window
   read once since it began, one not rising, one last read over two and a
   half hours ago and one that says no reset say none; one its feed says
   is refusing ran out when it was read so. `src/budgets.rs` attributes,

@@ -295,6 +295,7 @@ ShellRoot {
     // in the words face marked with a tilde.
     function factsOf(drawer) {
         return drawer.facts.map(fact => `${fact.label}=${fact.value}`
+            + (fact.hue ? `!${fact.hue}` : "")
             + (fact.figure ? `:${fact.figure.shape}${fact.figure.warn ? "!" : ""}` : "")
             + (fact.words ? "~" : ""))
             .join("; ");
@@ -340,8 +341,20 @@ ShellRoot {
         expect("a window's drawer, as the daemon serves it",
             five?.eyebrow === "in Claude Pro \u00b7 window" && five.eyebrowNames
             && five.title === "Five Hours"
-            && factsOf(five) === "Resets=16:20; Read By=Claude at 14:20",
+            && factsOf(five) === "Runs Out=about 14:58 at this rate!warning; Resets=16:20; "
+            + "Read By=Claude at 14:20",
             said("budget:claude:five-hours"));
+        // When a window runs out at this rate, after its share and in the
+        // warning's ink, on its own row and on its budget's; a window
+        // that says none says its share alone.
+        const sides = ["budget:claude:five-hours", "budget:claude", "budget:claude:week"]
+            .map(key => rows.find(one => one.key === `spend:${key}`)?.sideItems);
+        const out = { said: "runs out about 14:58", hue: "warning" };
+        expect("a window that runs out says when after its share, in the warning's ink, "
+            + "its budget's row too, and one that doesn't says its share alone",
+            JSON.stringify(sides) === JSON.stringify([[{ said: "85%" }, out],
+                [{ said: "85% of 5 h" }, out], [{ said: "40%" }]])
+            && rows[0].side === "85% \u00b7 runs out about 14:58", JSON.stringify(sides));
         const plan = drawnOf(rows, "budget:claude");
         expect("a budget's drawer, its windows by their own names",
             plan?.eyebrow === "your own \u00b7 plan" && !plan.eyebrowNames
@@ -821,6 +834,7 @@ ShellRoot {
         const drawers = {
             "budget:claude:five-hours": { eyebrow: "in Claude Pro \u00b7 window",
                 names: true, title: "Five Hours", facts: [
+                    { id: "runs-out", value: "about 14:58 at this rate", role: "warning" },
                     { id: "resets", value: "16:20" },
                     { id: "read", value: "Claude at 14:20" }] },
             "budget:claude": { eyebrow: "your own \u00b7 plan", title: "Claude Pro", facts: [
@@ -845,7 +859,10 @@ ShellRoot {
                 window("budget:proxy:weekly", "Week", "$37,000 of $40,000", "warning"),
                 budget("budget:delta", "Ridge team token", "$40 of $50", "text")
             ].map(row => Object.assign({ budget: row.key }, row,
-                drawers[row.key] ? { drawn: drawers[row.key] } : {}))
+                drawers[row.key] ? { drawn: drawers[row.key] } : {},
+                // The plan's nearer window runs out before it resets.
+                ["budget:claude:five-hours", "budget:claude"].includes(row.key)
+                    ? { out: { said: "runs out about 14:58", role: "warning" } } : {}))
         }, {
             key: "cap:weekly", name: "Week", side: "93%",
             copy: "Week: 93% of $40,000", mark: "clock", role: "warning",

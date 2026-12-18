@@ -5,7 +5,12 @@
 //! window read once since it began, one that isn't rising, one last read
 //! too long ago to carry on from and one that resets first say nothing.
 //! On 14 December a plan's window said how much was used and when it
-//! reset, and nothing of whether it would last until then.
+//! reset, and nothing of whether it would last until then. On 18
+//! December budgets.json said it and no row did, so it is said three
+//! ways from the one reading: whole, for a notice (`said`); short, for
+//! a row's side and for Health's Budgets in Agents, which reads the
+//! same words (`brief`); and as a drawer's fact, which its name leads
+//! (`fact`).
 
 use crate::caps::Cap;
 use crate::history::{History, sql as fail};
@@ -20,12 +25,35 @@ const APART: f64 = 10.0 * 60.0;
 /// from it: two runs missed, as the dollar cap's outlook takes it.
 const STALE: f64 = 2.5 * HOUR;
 
-/// When a window runs out, as budgets.json says it beside the window.
+/// When a window runs out, as budgets.json says it beside the window:
+/// when, how pressing that is, and the words for it whole and short.
+/// Each holds still from pass to pass while the moment does, said to
+/// the minute as a clock is.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RunsOut {
     pub at: String,
     pub level: Level,
     pub said: String,
+    /// What a row says beside its standing: "runs out about 14:58".
+    pub brief: String,
+    /// What a drawer says of it under a name of its own, which the
+    /// vocabulary gives by this id, `runs-out` or `ran-out`, and the
+    /// words after that name: "about 14:58 at this rate". The launcher's
+    /// alone, so budgets.json holds none of it.
+    #[serde(skip)]
+    pub fact: (&'static str, String),
+}
+
+impl RunsOut {
+    /// The role its words are drawn in, as the tokens warning's are by
+    /// the same levels: the alert's once it's out or minutes off, the
+    /// warning's while it's an hour or hours off.
+    pub fn role(&self) -> &'static str {
+        match self.level {
+            Level::Out | Level::Minutes => "alert",
+            Level::Hour | Level::Hours | Level::Unread => "warning",
+        }
+    }
 }
 
 /// A share of a plan's window as its feed read it, or none used once it
@@ -114,20 +142,32 @@ pub fn said(view: &CapView, zone: &Zone, now: f64) -> Option<RunsOut> {
         format!("; resets {}", zone.clock(resets, now))
     });
     let clock = zone.clock(at, now);
-    let (level, said) = if out {
-        (Level::Out, format!("ran out at {clock}{resets}"))
+    // One read as out ran out then, to the minute; any other is where
+    // its climb leads, which is about then and only at this rate.
+    let about = format!("about {clock} at this rate");
+    let (level, brief, fact) = if out {
+        let brief = format!("ran out at {clock}");
+        (Level::Out, brief, ("ran-out", clock))
     } else if left <= 0.0 {
-        (level, format!("ran out about {clock} at this rate{resets}"))
+        (level, format!("ran out about {clock}"), ("ran-out", about))
     } else {
         (
             level,
-            format!("runs out about {clock} at this rate{resets}"),
+            format!("runs out about {clock}"),
+            ("runs-out", about),
         )
+    };
+    let said = if out {
+        format!("{brief}{resets}")
+    } else {
+        format!("{brief} at this rate{resets}")
     };
     Some(RunsOut {
         at: crate::time::rfc3339(at),
         level,
         said,
+        brief,
+        fact,
     })
 }
 

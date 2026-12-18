@@ -49,6 +49,10 @@ pub struct Line {
     pub name: String,
     /// A few words beside the name: a figure, a share, a time.
     pub side: String,
+    /// What it says after those, in a role of its own: when a plan's
+    /// window runs out, in the warning's or the alert's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub out: Option<Out>,
     /// What the footer says while it's picked.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub note: String,
@@ -91,6 +95,14 @@ pub struct Line {
     pub of: Option<report::RowOf>,
 }
 
+/// What a row says beside its side in a role of its own, and that role,
+/// which the launcher draws those words in.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Out {
+    pub said: String,
+    pub role: &'static str,
+}
+
 /// A drawer's words, every one ready to draw: what it's of, above its
 /// title, and its facts in order. Its title is its row's name unless it
 /// says one; `names` is whether the eyebrow names something from the
@@ -120,6 +132,10 @@ pub struct Fact {
     pub figure: Option<Figure>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub words: bool,
+    /// The role it's drawn in, for one that warns; none draws as any
+    /// fact does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<&'static str>,
 }
 
 /// A fact's meter, as the launcher's Meter draws it: its shape, its
@@ -139,6 +155,7 @@ impl Fact {
             value: value.into(),
             figure: None,
             words,
+            role: None,
         }
     }
 }
@@ -345,6 +362,7 @@ fn line(key: impl Into<String>, name: impl Into<String>, side: impl Into<String>
         },
         name,
         side,
+        out: None,
         note: String::new(),
         role: "text".into(),
         mark: String::new(),
@@ -986,6 +1004,7 @@ fn budget_line(picture: &Picture, budget: &crate::standing::Budget) -> Line {
         .iter()
         .find(|allowance| allowance.nearest.is_some());
     made.role = allowance_role(nearest).into();
+    made.out = budget_out(budget, nearest);
     if let [one] = budget.allowances.as_slice() {
         opens_record(picture, &budget.name, one, &mut made);
     }
@@ -1014,6 +1033,10 @@ fn budget_line(picture: &Picture, budget: &crate::standing::Budget) -> Line {
                 // is its drawer's, so no fact there repeats the row
                 // (VKCF3Z, 2026-11-08).
                 row.key.clone_into(&mut row.budget);
+                row.out = allowance.runs_out.as_ref().map(|out| Out {
+                    said: out.brief.clone(),
+                    role: out.role(),
+                });
                 row.drawn = Some(crate::drawers::window(budget, allowance, false));
                 row.role = allowance_role(Some(allowance)).into();
                 CLOCK.clone_into(&mut row.mark);
@@ -1023,6 +1046,33 @@ fn budget_line(picture: &Picture, budget: &crate::standing::Budget) -> Line {
             .collect();
     }
     made
+}
+
+/// What a budget's row says of a window of its running out before it
+/// resets: the one that presses most, and of two pressing alike the
+/// sooner. Its row's standing is the window `standing` names, so a
+/// run-out of another window says which, by that window's own name:
+/// "Week runs out about 16:40 tomorrow". None where every window lasts
+/// until it resets or can't be told.
+fn budget_out(
+    budget: &crate::standing::Budget,
+    standing: Option<&crate::standing::Allowance>,
+) -> Option<Out> {
+    let outs = budget.allowances.iter().filter_map(|allowance| {
+        let out = allowance.runs_out.as_ref()?;
+        Some((allowance, out))
+    });
+    // An instant in UTC, written one way, orders as its text does.
+    let (allowance, out) = outs.min_by_key(|(_, out)| (out.level, out.at.clone()))?;
+    let its_own = standing.is_none_or(|stands| stands.name == allowance.name);
+    Some(Out {
+        said: if its_own {
+            out.brief.clone()
+        } else {
+            format!("{} {}", capitalized(&allowance.label), out.brief)
+        },
+        role: out.role(),
+    })
 }
 
 /// While an allowance is over, Return on its row opens what every source
@@ -2325,6 +2375,10 @@ mod quests_over_tests;
 #[cfg(test)]
 #[path = "collection_row_of_tests.rs"]
 mod row_of_tests;
+
+#[cfg(test)]
+#[path = "collection_runs_out_tests.rs"]
+mod runs_out_tests;
 
 #[cfg(test)]
 #[path = "collection_today_tests.rs"]
