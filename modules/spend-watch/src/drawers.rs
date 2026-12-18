@@ -3,7 +3,10 @@
 //! only names each fact by its id and draws it. By the drawer's rules
 //! (VKCF3Z, 2026-11-07): no state in an eyebrow, nothing the row's side or
 //! the title already says, what moves most first and identifiers last;
-//! and a quiet window's, drawn while the screen is shared, holds no dollar
+//! a plan's window that runs out before it resets says when, in the role
+//! that presses as the tokens warning's does, since a row's side says
+//! only the moment and not that it is where this rate leads (B3QV1X,
+//! 2026-12-18); and a quiet window's, drawn while the screen is shared, holds no dollar
 //! figure, as its row holds none.
 
 use crate::collection::{Drawn, Fact, Figure};
@@ -30,20 +33,39 @@ fn hidden(allowance: &Allowance, quiet: bool) -> bool {
     quiet && allowance.unit != "share"
 }
 
+/// When a window runs out, as a drawer's fact: named Runs Out or Ran Out
+/// by the vocabulary, in the warning's role or the alert's. None for a
+/// window that lasts until it resets, or that can't be told.
+fn runs_out(allowance: &Allowance) -> Option<Fact> {
+    let out = allowance.runs_out.as_ref()?;
+    let (id, when) = &out.fact;
+    Some(Fact {
+        role: Some(out.role()),
+        ..Fact::of(*id, when.as_str(), false)
+    })
+}
+
 /// A window's facts beyond its name, in the order they move: what its feed
-/// says, which is the one thing to act on, while it says anything; its
+/// says, which is the one thing to act on, while it says anything; when
+/// it runs out, where `outs` asks for it; its
 /// standing, where `standing` asks for it; when it resets, where `resets`
 /// does; when an override of it ends and how it last changed; whose
 /// reading it is and when; and where it warns. A share's row already says
 /// how much, so it has no Standing and no meter: one beside Resets would
 /// only say the row's share again (VKCF3Z, 2026-11-08). Dollars go while
 /// the screen is shared, their meter with them.
-fn window_facts(allowance: &Allowance, quiet: bool, standing: bool, resets: bool) -> Vec<Fact> {
+fn window_facts(
+    allowance: &Allowance,
+    quiet: bool,
+    (standing, outs): (bool, bool),
+    resets: bool,
+) -> Vec<Fact> {
     let told = &allowance.said;
     let hides = hidden(allowance, quiet);
     let stands = standing && allowance.unit != "share" && !hides;
     let meter = if stands { stroke(allowance) } else { None };
-    [
+    let out = if outs { runs_out(allowance) } else { None };
+    let facts = [
         ("state", &told.state, true),
         ("standing", &allowance.standing, stands),
         ("resets", &told.resets, resets),
@@ -61,35 +83,41 @@ fn window_facts(allowance: &Allowance, quiet: bool, standing: bool, resets: bool
             None
         },
         ..Fact::of(id, value.as_str(), false)
-    })
-    .collect()
+    });
+    // After what its feed says and ahead of the rest, as what moves most.
+    let mut facts: Vec<Fact> = facts.collect();
+    let at = usize::from(facts.first().is_some_and(|fact| fact.id == "state"));
+    facts.splice(at..at, out);
+    facts
 }
 
 /// A budget's drawer: whose and what kind of money it is over its name,
 /// "your own \u{b7} plan", in Label's capitals as our own words are; then
 /// each window by its feed's name, its figure and when it resets with how
-/// near it is, since its standing in full is the row's side; a budget of
+/// near it is, since its standing in full is the row's side, and under a
+/// window that runs out first when it does; a budget of
 /// one window says that window's other facts too, since it has no row of
 /// its own to step into; then what it spent and what a plan's turns were
 /// worth at list, how its feeds read, and the providers it always draws
 /// for, each as it names itself, by its id where it doesn't (VKCF3Z,
 /// 2026-11-09). No budget's row is quiet, so none leaves dollars out.
 pub fn budget(budget: &Budget) -> Drawn {
-    let windows = budget.allowances.iter().map(|one| {
+    let windows = budget.allowances.iter().flat_map(|one| {
         let value = [&one.said.brief, &one.standing]
             .into_iter()
             .find(|said| !said.is_empty())
             .map_or(UNREAD, String::as_str);
-        Fact {
+        let window = Fact {
             label: one.label.clone(),
             figure: stroke(one),
             ..Fact::of("", value, false)
-        }
+        };
+        std::iter::once(window).chain(runs_out(one))
     });
     // One window's reset is said once: beside its name in its brief, else
     // among its facts.
     let only = match budget.allowances.as_slice() {
-        [one] => window_facts(one, false, false, one.said.brief.is_empty()),
+        [one] => window_facts(one, false, (false, false), one.said.brief.is_empty()),
         _ => Vec::new(),
     };
     let told = &budget.said;
@@ -132,7 +160,7 @@ pub fn window(budget: &Budget, allowance: &Allowance, quiet: bool) -> Drawn {
         },
         title: allowance.label.clone(),
         names: true,
-        facts: window_facts(allowance, quiet, true, true),
+        facts: window_facts(allowance, quiet, (true, true), true),
     }
 }
 

@@ -22,7 +22,17 @@ pragma ComponentBehavior: Bound
 // answering it stands unread; once an answer says this machine holds
 // no cell, it is gone; and inside AI Spend's Budgets each budget's cells
 // are watched, a budget live cells draw on holding Cells last, which says
-// their line and opens them, and one none draws on holding none; and a
+// their line and opens them, and one none draws on holding none; in AI
+// Spend the daemon is asked once where the things its cuts' rows are of
+// lead, a row of a session, a machine or a repository it names a place
+// for holding Its Cell, Its Machine or Its Network after its copy, which
+// opens that page, and one it names none for holding its copy alone; an
+// answer that can't be told is asked again, as often as its tries and no
+// more, and an opening's ask stands for that opening alone, so the next,
+// typed at home, asks anew; and By Cell is last among AI
+// Spend's own rows, says the line of the cells by what each spent and
+// opens them, AI Spend's binding of its rows worked out again at no cell
+// told; and a
 // repository told of since Code's answer, stepped into, has its files
 // asked ahead and its branches only once Switch Branch is selected or
 // stepped into, which lists the branches served and no row of its own
@@ -243,6 +253,8 @@ ShellRoot {
         property var led: null
         // The row the cursor rests on, where a case says one.
         property var selected: null
+        // Whether anything is typed, where a case says so.
+        property bool typing: false
         // What the foot was last told to say.
         property var said: null
         property var sources: [theAgents, theCode, doors, theSpend]
@@ -303,6 +315,9 @@ ShellRoot {
         function machineWalk(name) {
             return stepped(["row:mycelium:machines", `machine:${name}`]);
         }
+        function machinesWalk() {
+            return stepped(["row:mycelium:machines"]);
+        }
         function networkCellsWalk(name) {
             return stepped(["row:mycelium:networks", `network:${name}`,
                 `row:network/${name}:cells`]);
@@ -316,22 +331,62 @@ ShellRoot {
         function budgetCellsWalk(name, label) {
             return stepped(["row:mycelium:cells", `lens:budget:${name}`, label]);
         }
+        function networkWalk(name, known) {
+            return stepped(["row:mycelium:networks"].concat(known ? [`network:${name}`] : []));
+        }
+        function costliestLens() {
+            return "lens/costliest";
+        }
+        function costliestWalk(name) {
+            return stepped(["row:mycelium:cells", "lens:costliest", name]);
+        }
+        // The daemon's ask of where a cut's things lead, answered a turn
+        // on with what a case has it say, each ask kept as it was asked.
+        function doorsAsked(asked, then) {
+            root.leadsAsked = root.leadsAsked.concat([asked]);
+            const answer = root.leads;
+            Qt.callLater(() => then(answer));
+        }
     }
+    // What the daemon's stand-in answers of where a cut's things lead,
+    // and each ask it was asked. The seam's realm holds the session of
+    // the cell TIDE01, the machine heron and the network of kelp; it
+    // holds nothing of a session long gone.
+    readonly property var led: ({ doors: {
+                sessions: [{ session: "s-tide01", address: "TIDE01", place: "cell/TIDE01" }],
+                machines: [{ machine: "heron", place: "machine/heron" }],
+                repositories: [{ repository: "github.com/joel/kelp", network: "repo.kelp",
+                        place: "network/repo.kelp" }] } })
+    readonly property var unread: ({ doors: null, error: { code: "unread" } })
+    property var leads: led
+    property var leadsAsked: []
 
     // AI Spend, stood in by the rows it serves of the seam's two budgets:
     // Budgets, and behind it the whole, the budget the seam's two live
     // cells draw on, with a window behind it, and the one none draws on.
-    readonly property var spent: ({
+    // And a row of each cut: of a session Agents holds a cell of and of
+    // one it holds none of, of a machine and of a repository. And its
+    // Machines, rent's row, which says Agents' Machines in what it holds,
+    // beside a row that says a place the shell has no walk to.
+    property var spent: ({
             "row:spend:budgets": {},
             "row:spend:budgets/all": { parent: "row:spend:budgets" },
             "row:spend:budget:proxy": { parent: "row:spend:budgets" },
             "row:spend:budget:proxy:month": { parent: "row:spend:budget:proxy" },
-            "row:spend:budget:plan": { parent: "row:spend:budgets" }
+            "row:spend:budget:plan": { parent: "row:spend:budgets" },
+            "row:spend:today/session/0": { held: { session: "s-tide01" } },
+            "row:spend:today/session/1": { held: { session: "s-gone" } },
+            "row:spend:today/machine/0": { held: { machine: "heron" } },
+            "row:spend:today/repo/0": { held: { repository: "github.com/joel/kelp" } },
+            "row:spend:rent": { held: { marked: true, place: "agents:machines" } },
+            "row:spend:all-told": { held: { marked: true, place: "agents:nowhere" } }
         })
     QtObject {
         id: theSpend
 
         readonly property var settings: ({ name: "spend" })
+        // Whether its rows are wanted, as they are once he's in it.
+        property bool wanted: false
         readonly property QtObject served: QtObject {
             readonly property var keys: Object.keys(root.spent)
             readonly property int placings: 0
@@ -348,6 +403,29 @@ ShellRoot {
         return doors.budgetDoored({ name: `The ${key.split(":").pop()}`, actsOnly: true,
             verbs: own, targets: own }, root.spent[key], key);
     }
+    // A row of a cut as it's made, holding its copy alone, which its
+    // Return makes, and as the doors hand it back.
+    function cutRow(key) {
+        const own = () => [{ key: "copy", verb: "copy" }];
+        return doors.cutDoored({ name: key.split(":").pop(), verb: "copy", actsOnly: true,
+            verbs: own, targets: own }, root.spent[key]);
+    }
+    // The row of the session Agents holds a cell of, as made before the
+    // daemon was asked, and whether it holds its acts alone, bound as the
+    // launcher binds it of the row he rests on.
+    property var sessionRow: null
+    readonly property bool sessionAlone: root.sessionRow?.actsOnly ?? true
+    // How often AI Spend was told one of its own doors may have moved.
+    property int spendMoved: 0
+    // AI Spend's own rows with By Cell after them, bound as AI Spend
+    // binds the rows it lists, how often that was worked out again, and
+    // how often it had been as he went into AI Spend.
+    readonly property var spendListed: doors.withCostDoor([{ key: "own" }])
+    property int spendListings: 0
+    property int spendListingsThen: 0
+    onSpendListedChanged: root.spendListings += 1
+    // What the seam's head says of the cells by what each spent.
+    readonly property string costSays: "2 need you \u00b7 1 stuck \u00b7 3 of 12 moving"
     // The two budgets' rows as made before he was inside Budgets.
     property var proxyRow: null
     property var planRow: null
@@ -385,8 +463,11 @@ ShellRoot {
         // A tenth of the second a kept door stands for, so no case waits
         // the shipped one out.
         leaving: 100
+        // And a twentieth of the second an ask is asked again after.
+        cutAgain: 50
         onRepositoriesMoved: root.moved += 1
         onBudgetMoved: root.budgetsMoved += 1
+        onSpendMoved: root.spendMoved += 1
         onThingsChanged: root.listsMade += 1
         // What each row handed over said, read as it's handed: whole
         // enough to run. Qt hands a signal's object over as a copy whoever
@@ -485,6 +566,16 @@ ShellRoot {
             budgets();
         else if (waiting === "Budgets left")
             budgetsLeft();
+        else if (waiting === "the cuts' acts")
+            cuts();
+        else if (waiting === "an ask unanswered")
+            cutsUnanswered();
+        else if (waiting === "an ask asked again")
+            cutsAgain();
+        else if (waiting === "AI Spend left")
+            spendLeft();
+        else if (waiting === "a report typed at home")
+            typedAtHome();
         else if (waiting === "a repository cloned since")
             cloned();
         else if (waiting === "its files alone")
@@ -866,6 +957,40 @@ ShellRoot {
                 Doors.budgetOf({}, "row:spend:today"),
                 Doors.budgetOf({ parent: "row:spend:today" }, "row:spend:budget:proxy")],
             ["proxy", "", null, null, null, null, null]);
+        const cuts = [{ held: { session: "s-tide01" } }, { held: { machine: "heron" } },
+            { held: { repository: "github.com/joel/kelp" } }, { held: { session: "" } },
+            { held: { session: 7, budget: "proxy" } }, { held: {} }, {}, null];
+        Expect.same("a row of AI Spend is a row of the one session, machine or repository "
+            + "it says it holds, and of none where it says none or says what isn't text",
+            cuts.map(row => Doors.cutOf(row)),
+            [{ kind: "session", of: "s-tide01" }, { kind: "machine", of: "heron" },
+                { kind: "repository", of: "github.com/joel/kelp" }, null, null, null, null,
+                null]);
+        const twice = cuts.concat([{ held: { session: "s-gone" } }, cuts[0], cuts[1]]);
+        Expect.same("the daemon is asked of each thing once, in its names' order, so the "
+            + "same things in other rows ask the same; and of nothing where no row is of any",
+            [JSON.parse(Doors.cutsAsked(twice)), Doors.cutsAsked(twice.slice().reverse())
+                === Doors.cutsAsked(twice), Doors.cutsAsked(cuts.slice(3))],
+            [{ sessions: ["s-gone", "s-tide01"], machines: ["heron"],
+                    repositories: ["github.com/joel/kelp"] }, true, ""]);
+        const led = Doors.cutDoors({ doors: {
+                sessions: [{ session: "s-tide01", address: "TIDE01" }, { session: "s-odd" },
+                    { session: "constructor", address: "" }, null],
+                machines: [{ machine: "heron" }],
+                repositories: [{ repository: "github.com/joel/kelp", network: "repo.kelp" }] } });
+        Expect.same("its answer says where each thing leads, a session to its cell's "
+            + "address, a machine to its name and a repository to its network; one it "
+            + "leaves out, or names no place for, leads nowhere, a name of Object's own too",
+            [led.session["s-tide01"], led.session["s-odd"], led.session.constructor,
+                led.session["s-gone"], led.machine.heron, led.machine.toString,
+                led.repository["github.com/joel/kelp"]],
+            ["TIDE01", undefined, undefined, undefined, "heron", undefined, "repo.kelp"]);
+        Expect.same("and where it can't be told, with nobody answering, the node unread "
+            + "or no word of doors at all, it says so and never that they lead nowhere",
+            [Doors.cutDoors(null), Doors.cutDoors(root.unread), Doors.cutDoors({})],
+            [null, null, null]);
+        Expect.same("an answer that names nothing is one: each thing asked leads nowhere",
+            Object.keys(Doors.cutDoors({ doors: {} }).session), []);
     }
 
     // Shut: nothing is watched, and no door is drawn of what was held.
@@ -1073,6 +1198,214 @@ ShellRoot {
             + "answer found stands unread, its budget stepped into still",
             [keys(proxy.targets()), proxy.targets()[1]?.side, proxy.actsOnly],
             [["copy", "spend:cells:proxy"], "\u2026", false]);
+        root.sessionRow = cutRow("row:spend:today/session/0");
+        Expect.same("through every host before it the daemon was asked nothing of where "
+            + "a cut's things lead, a cut's row holds its copy alone and isn't stepped "
+            + "into, and AI Spend's own rows end with no door",
+            [root.leadsAsked, keys(root.sessionRow.targets()), root.sessionRow.actsOnly,
+                keys(doors.withCostDoor([{ key: "own" }]))], [[], ["copy"], true, ["own"]]);
+        root.spendListingsThen = root.spendListings;
+        theLauncher.open = true;
+        theSpend.wanted = true;
+        theLauncher.held = [{ row: { key: "collection:spend", from: theSpend } }];
+        wait("the cuts' acts");
+    }
+
+    // In AI Spend: the daemon is asked where the things its cuts' rows
+    // are of lead, and each row it names a place for holds the act that
+    // opens it; and the cells by what each spent are watched, By Cell
+    // last among AI Spend's own rows.
+    function cuts() {
+        const session = root.sessionRow;
+        if (session.actsOnly || keys(doors.withCostDoor([])).length === 0)
+            return;
+        Expect.same("in AI Spend the daemon is asked once, of every session, machine and "
+            + "repository its cuts' rows are of", root.leadsAsked,
+            [{ sessions: ["s-gone", "s-tide01"], machines: ["heron"],
+                    repositories: ["github.com/joel/kelp"] }]);
+        const acts = session.targets();
+        Expect.same("a row of a session Agents holds a cell of holds Its Cell second, after "
+            + "the copy its Return makes, for Return's list and Tab's alike, and is "
+            + "stepped into for it though its own acts lie on its row",
+            [keys(acts), session.targets === session.verbs, acts[1]?.name, acts[1]?.through,
+                acts[1]?.changes, session.actsOnly],
+            [["copy", "verb:agent:cell:TIDE01"], true, "Its Cell", true, false, false]);
+        Expect.same("and a binding that asked the row whether it holds its acts alone was "
+            + "told as the answer came, AI Spend told to list again the once",
+            [root.sessionAlone, root.spendMoved > 0], [false, true]);
+        const gone = cutRow("row:spend:today/session/1");
+        Expect.same("a row of a session Agents holds nothing of stays a figure: its copy "
+            + "alone, not stepped into, and no way that leads nowhere",
+            [keys(gone.targets()), gone.actsOnly], [["copy"], true]);
+        const machine = cutRow("row:spend:today/machine/0").targets();
+        const repository = cutRow("row:spend:today/repo/0").targets();
+        Expect.same("a row of a machine holds Its Machine and one of a repository Its "
+            + "Network, each second and by the name Agents has it under",
+            [keys(machine), machine[1]?.name, keys(repository), repository[1]?.name],
+            [["copy", "verb:agent:machine:heron"], "Its Machine",
+                ["copy", "verb:agent:network:repo.kelp"], "Its Network"]);
+        const went = [acts[1], machine[1], repository[1]].map(act => {
+            theLauncher.walked = null;
+            theLauncher.tagsBack = [];
+            return [act.run(), theLauncher.walked?.trail, theLauncher.walked?.onto?.key,
+                theLauncher.tagsBack.map(came => came.here)];
+        });
+        const kept = ["where it was pressed"];
+        Expect.same("each opens the page of the thing its row is of, the cell's under "
+            + "Cells, the machine's under Machines and the network's under Networks, and "
+            + "keeps where it was pressed to come back to", went,
+            [[true, ["collection:agents", "row:mycelium:cells", "cell:TIDE01"],
+                    "today/session/0", kept],
+                [true, ["collection:agents", "row:mycelium:machines"], "machine:heron", kept],
+                [true, ["collection:agents", "row:mycelium:networks"], "network:repo.kelp",
+                    kept]]);
+        const rent = cutRow("row:spend:rent");
+        const rented = rent.targets();
+        theLauncher.walked = null;
+        theLauncher.tagsBack = [];
+        Expect.same("AI Spend's Machines, which says Agents' Machines in what it holds, "
+            + "holds the act that opens it second, named as the place is, and is stepped "
+            + "into for it; it opens Machines itself, the daemon asked nothing of it, and "
+            + "keeps where it was pressed",
+            [keys(rented), rented[1]?.name, rented[1]?.through, rented[1]?.changes,
+                rent.actsOnly, rented[1]?.run(), theLauncher.walked?.trail,
+                theLauncher.walked?.onto?.key, theLauncher.tagsBack.map(came => came.here),
+                root.leadsAsked.length],
+            [["copy", "agents:machines:place"], "Machines", true, false, false, true,
+                ["collection:agents"], "row:mycelium:machines", kept, 1]);
+        const nowhere = cutRow("row:spend:all-told");
+        Expect.same("a row that says a place the shell has no walk to stays as made: its "
+            + "copy alone, not stepped into",
+            [keys(nowhere.targets()), nowhere.actsOnly], [["copy"], true]);
+        Expect.same("in AI Spend the cells by what each spent are watched",
+            watching().filter(watch => watch.includes("lens/costliest")),
+            ["row+head of lens/costliest"]);
+        const listed = doors.withCostDoor([{ key: "own" }]);
+        const door = listed[1];
+        Expect.same("By Cell is last among AI Spend's own rows under a gap, saying the "
+            + "line of the cells by what each spent, found by its place alone, and the "
+            + "one door however often the rows are listed",
+            [keys(listed), door?.name, door?.side, door?.gap, door?.placedOnly,
+                doors.withCostDoor([])[0] === door],
+            [["own", "spend:by-cell"], "By Cell", root.costSays, true, true, true]);
+        theLauncher.walked = null;
+        Expect.same("it opens them, under Cells, called as the door is",
+            [door.run(), theLauncher.walked?.trail, theLauncher.walked?.onto?.key],
+            [true, ["collection:agents", "row:mycelium:cells", "lens:costliest"], "By Cell"]);
+        const told = root.spendMoved;
+        doors.costHeard();
+        doors.cutAnswered(doors.cutAsked.said, root.led);
+        Expect.same("AI Spend is told nothing more by the cells heard saying the same, "
+            + "nor by an answer that leads where the last did", root.spendMoved - told, 0);
+        Expect.same("and its binding of the rows it lists read nothing of the cells' "
+            + "watch: every cell told since he went in worked it out again not once",
+            root.spendListings - root.spendListingsThen, 0);
+        // An answer that leads somewhere else is told, the once each.
+        doors.cutAnswered(doors.cutAsked.said,
+            { doors: Object.assign({}, root.led.doors, { machines: [] }) });
+        const unled = cutRow("row:spend:today/machine/0");
+        const without = [keys(unled.targets()), unled.actsOnly, root.spendMoved - told];
+        doors.cutAnswered(doors.cutAsked.said, root.led);
+        Expect.same("an answer that names no place for a thing it named one for takes "
+            + "its row's act off, AI Spend told to list again by that answer alone, and "
+            + "again by the one that names it once more",
+            [without, root.spendMoved - told], [[["copy"], true, 1], 2]);
+        // The daemon hasn't read the node, a row of another machine joins,
+        // and an ask it can't answer is asked again twice and no more.
+        root.leads = root.unread;
+        root.leadsAsked = [];
+        doors.cutTries = 2;
+        root.spent = Object.assign({}, root.spent,
+            { "row:spend:today/machine/1": { held: { machine: "osprey" } } });
+        wait("an ask unanswered");
+    }
+
+    // The things changed, so the daemon is asked again; an answer that
+    // can't be told changes nothing, and past its tries is asked no more.
+    function cutsUnanswered() {
+        // Its two tries take twice the while an ask is asked again after;
+        // this is eight times it, so a third would have come.
+        if (root.leadsAsked.length < 3 || root.moments < 20)
+            return;
+        const osprey = cutRow("row:spend:today/machine/1");
+        Expect.same("as the things its rows are of change the daemon is asked again, of "
+            + "them all; while it can't tell, what it last answered stands, the thing "
+            + "that joined holds no act, and it is asked again as often as its tries "
+            + "and no more",
+            [root.leadsAsked.map(asked => asked.machines),
+                keys(root.sessionRow.targets()), keys(osprey.targets()), osprey.actsOnly],
+            [[["heron", "osprey"], ["heron", "osprey"], ["heron", "osprey"]],
+                ["copy", "verb:agent:cell:TIDE01"], ["copy"], true]);
+        // With tries left, and another machine's row joined.
+        doors.cutTries = 1000;
+        root.leadsAsked = [];
+        root.spent = Object.assign({}, root.spent,
+            { "row:spend:today/machine/2": { held: { machine: "dory" } } });
+        wait("an ask asked again");
+    }
+
+    // An ask the daemon couldn't answer is asked again a while on, until
+    // it can.
+    function cutsAgain() {
+        const osprey = cutRow("row:spend:today/machine/1");
+        if (root.leadsAsked.length < 2)
+            return;
+        if (root.leads === root.unread) {
+            root.leads = { doors: Object.assign({}, root.led.doors, { machines: [
+                        { machine: "heron" }, { machine: "osprey" }] }) };
+            return;
+        }
+        if (osprey.actsOnly)
+            return;
+        const asked = root.leadsAsked[root.leadsAsked.length - 1];
+        Expect.same("with tries left, an ask it couldn't answer is asked again as it was "
+            + "until it can, and the rows it then names a place for hold their acts, one "
+            + "it names none for still its copy alone",
+            [asked.machines, root.leadsAsked.every(one => JSON.stringify(one)
+                === JSON.stringify(asked)), keys(osprey.targets()),
+                keys(cutRow("row:spend:today/machine/2").targets())],
+            [["dory", "heron", "osprey"], true, ["copy", "verb:agent:machine:osprey"],
+                ["copy"]]);
+        root.leadsAsked = [];
+        theLauncher.open = false;
+        wait("AI Spend left");
+    }
+
+    // Shut inside AI Spend, nothing of it is watched or asked, what was
+    // answered stands and By Cell stands unread, so a way back finds the
+    // rows it left.
+    function spendLeft() {
+        if (watching().some(watch => watch.includes("lens/costliest")))
+            return;
+        Expect.same("shut inside AI Spend, the cells by what each spent aren't watched, "
+            + "the daemon is asked nothing, a cut's row holds the act it was answered and "
+            + "By Cell stands unread",
+            [root.leadsAsked, keys(root.sessionRow.targets()),
+                doors.withCostDoor([]).map(door => door.side)],
+            [[], ["copy", "verb:agent:cell:TIDE01"], ["\u2026"]]);
+        theLauncher.held = [];
+        theLauncher.typing = true;
+        theLauncher.open = true;
+        wait("a report typed at home");
+    }
+
+    // Opened again at home with something typed, which may list a cut's
+    // rows as a report's words do: the daemon is asked anew, of the very
+    // things it answered the opening before, and nothing of AI Spend's
+    // own rows is watched, which home doesn't list.
+    function typedAtHome() {
+        // Twice the while an ask is asked again after.
+        if (root.leadsAsked.length < 1 || root.moments < 5)
+            return;
+        Expect.same("opened again and typed at home, the daemon is asked once more where "
+            + "the same things lead, an opening's ask standing for that opening alone, "
+            + "and the cells by what each spent aren't watched",
+            [root.leadsAsked.map(asked => asked.machines),
+                watching().some(watch => watch.includes("lens/costliest"))],
+            [[["dory", "heron", "osprey"]], false]);
+        theLauncher.open = false;
+        theLauncher.typing = false;
+        theSpend.wanted = false;
         theLauncher.held = [{ row: { key: "collection:code", from: theCode } }];
         theLauncher.open = true;
         thePrograms.tell(root.tided());

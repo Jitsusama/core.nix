@@ -36,6 +36,16 @@
       "name": "Resets"
     },
     {
+      "id": "spend:runs-out",
+      "in": "spend",
+      "name": "Runs Out"
+    },
+    {
+      "id": "spend:ran-out",
+      "in": "spend",
+      "name": "Ran Out"
+    },
+    {
       "id": "spend:read",
       "in": "spend",
       "name": "Read By"
@@ -146,6 +156,14 @@
       "in": "spend",
       "name": "Cells",
       "term": "Agents/cell",
+      "verb": "more",
+      "glyph": "agent"
+    },
+    {
+      "id": "spend:by-cell",
+      "in": "spend",
+      "name": "By Cell",
+      "term": "Agents/By Cell",
       "verb": "more",
       "glyph": "agent"
     }

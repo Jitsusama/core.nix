@@ -55,5 +55,13 @@
   for it though its own acts lie on its row, one none draws on holding its own alone,
   a row made before the answers and a binding that asked it told as they come, AI
   Spend told once as a door comes, goes or says something else and no more, and a
-  launcher shut inside a budget watching none, a door an answer found standing unread
+  launcher shut inside a budget watching none, a door an answer found standing unread;
+  and in AI Spend the daemon is asked once an opening where the things its cuts' rows
+  are of lead, and again as those things change, a row of a session, a machine or a
+  repository it names a place for holding Its Cell, Its Machine or Its Network second,
+  after its copy, which opens that cell's, that machine's or that network's page, a row
+  of a thing it names none for holding its copy alone, an ask that can't be told yet
+  asked again a bounded number of times, and By Cell last among AI Spend's own rows
+  under a gap, saying the line of the cells by what each spent and opening them, found
+  from nowhere else, none until that line is first heard and unread after where it isn't
 ''

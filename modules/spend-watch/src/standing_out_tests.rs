@@ -56,8 +56,10 @@ fn a_plan_s_window_says_when_it_runs_out_before_it_resets() {
         runs_out(&history, NOW),
         json!({
             "five-hours": {"at": "2026-10-14T14:58:00Z", "level": "hour",
+                "brief": "runs out about 14:58",
                 "said": "runs out about 14:58 at this rate; resets 16:20"},
             "week": {"at": "2026-10-15T16:40:00Z", "level": "hours",
+                "brief": "runs out about 16:40 tomorrow",
                 "said": "runs out about 16:40 tomorrow at this rate; resets Monday 00:00"},
             "weekly": null,
         }),
@@ -98,7 +100,7 @@ fn a_window_refusing_requests_ran_out_when_it_was_read_so() {
     );
     assert_eq!(
         runs_out(&history, NOW)["five-hours"],
-        json!({"at": "2026-10-14T14:30:00Z", "level": "out",
+        json!({"at": "2026-10-14T14:30:00Z", "level": "out", "brief": "ran out at 14:30",
             "said": "ran out at 14:30; resets 16:20"}),
         "a window refusing requests didn't say it ran out"
     );

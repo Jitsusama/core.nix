@@ -34,7 +34,13 @@
 // amounts, and no report, and answers only that the amounts are hidden.
 // With no socket answering, there's one row saying so, with a way to
 // start the watch. Last inside a budget that live cells draw on is Cells,
-// the door to them in Agents, saying how they stand (Doors.qml).
+// the door to them in Agents, saying how they stand; last among its own
+// rows is By Cell, the door to every cell by what it spent today; and a
+// row of a cut by session, machine or repository holds, after its copy,
+// the act that opens that one's page in Agents, where Agents has one
+// (Doors.qml). A budget's row and a window's say after their share when
+// the window runs out at this rate, in the warning's ink or the alert's,
+// and so does its drawer, each worded and hued by spend-watch.
 import qs
 import Quickshell
 import QtQuick
@@ -157,7 +163,13 @@ Provider {
         const thing = from.thing(served, key, fields);
         // A budget's row lists Cells after what it holds, the door to the
         // cells that draw on it (Doors.qml).
-        const row = thing ? provider.doors?.budgetDoored(thing, served, key) ?? thing : thing;
+        const budgeted = thing ? provider.doors?.budgetDoored(thing, served, key) ?? thing
+            : thing;
+        // And a row of a cut, the act that opens the one thing it's a row
+        // of, where Agents has a place for it, as Machines, rent's row,
+        // holds the one that opens Agents' Machines.
+        const row = budgeted ? provider.doors?.cutDoored(budgeted, served) ?? budgeted
+            : budgeted;
         if (row && typeof held.also === "string" && held.also !== "") {
             let found = null;
             Object.defineProperty(row, "found", {
@@ -168,9 +180,10 @@ Provider {
         return row;
     }
 
-    // The doors into Agents (Doors.qml), which make a budget's Cells, and
-    // at whose word the budget he's in is listed again: only as its door
-    // comes to say something else than it was listed saying.
+    // The doors into Agents (Doors.qml), which make a budget's Cells, a
+    // cut's row's act and By Cell, and at whose word these rows are listed
+    // again: only as a door comes to say something else than it was listed
+    // saying, or a cut's rows to lead somewhere else.
     readonly property var doors: (provider.launcher?.sources ?? [])
         .find(one => one.settings?.name === "doors") ?? null
     Connections {
@@ -179,6 +192,14 @@ Provider {
         function onBudgetMoved() {
             provider.changed();
         }
+        function onSpendMoved() {
+            provider.changed();
+        }
+    }
+    // Its own rows as served, and after them By Cell, where cells are
+    // listed to open.
+    function listed(rows) {
+        return provider.doors?.withCostDoor(rows) ?? rows;
     }
 
     // The one row while the socket isn't answering, and starting the
@@ -221,18 +242,24 @@ Provider {
         live: false
     }
 
+    // How well a row answers what's typed: by its name, else by its
+    // report's words (`found`) or the words the watch says it's found
+    // by beyond its name (`keywords`), as today's row, named for the
+    // model calls where the account rents machines, says «today».
     function matched(row, words) {
         const name = Fuzzy.match(row.prepared, words, false);
-        if (name.score >= 0 || !row.found)
+        const known = row.found ?? row.keywords ?? null;
+        if (name.score >= 0 || !known)
             return name;
-        const byWord = Fuzzy.match(row.found, words, false);
-        // A report's words count for less than its name.
+        const byWord = Fuzzy.match(known, words, false);
+        // A row's other words count for less than its name.
         return byWord.score < 0 ? byWord : { score: byWord.score / 2, grade: byWord.grade };
     }
 
     // Made only while they're wanted (Provider.qml's whileWanted), and
     // each only once its record changes (ReadyRows.qml's rowAt).
-    readonly property var all: whileWanted("all", () => down ? [downRow()] : place.rows(""))
+    readonly property var all: whileWanted("all", () => down ? [downRow()]
+        : provider.listed(place.rows("")))
 
     // A row as it reads now, for those who show it while these rows aren't
     // wanted: Now's Spend and Tokens borrowing its drawer, and Agents'

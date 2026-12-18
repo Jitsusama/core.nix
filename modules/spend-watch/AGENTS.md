@@ -286,12 +286,15 @@ feed speaks.
   so the whole across budgets is billed dollars only: metered spend and
   each plan's price over the days it covers. A share's own forecast is
   its climb: `budgets.json` says beside a plan's window when it runs out
-  (`runsOut`: `at`, `level` as the tokens warning's, and `said`), at the
+  (`runsOut`: `at`, `level` as the tokens warning's, `said` whole and
+  `brief` as a row says it), at the
   rate what's used rose over the last fifth of the window, an hour at the
-  least, and only where that comes before the window resets. A window
+  least, and only where that comes before the window resets. Its rows,
+  their drawers and Health's Budgets in Agents all say `brief`
+  ([README.md][4], A Window's Run-Out on Its Rows). A window
   read once since it began, one not rising, one last read over two and a
   half hours ago and one that says no reset say none; one its feed says
-  is refusing ran out when it was read so. `src/budgets.rs` attributes,
+  is refusing ran out when it was first read so. `src/budgets.rs` attributes,
   `src/standing.rs` says how each stands, `src/share_out.rs` when a
   share runs out.
 - **Rent.** The machines rented for the work cost money no model's bill

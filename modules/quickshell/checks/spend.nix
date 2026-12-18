@@ -20,7 +20,8 @@
   # itself, with niri, do not disturb, the shortcuts and the sessions stood in
   # for; the launcher's collection holds the rows `spend-watch serve` serves
   # ready from those files (modules/quickshell/tests/spend-served.qml), its
-  # budgets' drawers among them; and what its socket tells, from a stand-in
+  # budgets' drawers among them, and when a plan's window runs out after
+  # its share in the warning's ink; and what its socket tells, from a stand-in
   # serving those records (modules/quickshell/tests/spend-told.qml), a change
   # remaking only the rows it changed. First, how a row reads while Spend's rows
   # aren't wanted (launcher/SpendNow.js), held in Qt's own engine by

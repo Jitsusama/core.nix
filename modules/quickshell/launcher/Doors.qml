@@ -1,8 +1,9 @@
 // The doors into Agents from the launcher's other places, and no place of
 // its own (Joel, 2026-12-14: the agents' places are "not well enough
 // integrated with what i am doing in the launcher", he wants "drilling
-// in/out and cross linking"). Four kinds, each named for the place it
-// opens and saying that place's own line, so it's worth reading unpressed:
+// in/out and cross linking"). Six kinds, a door named for the place it
+// opens and saying that place's own line, so it's worth reading unpressed,
+// and an act for the one thing its row is of:
 //
 // - Machine holds Cells, saying this machine's row as Agents' Machines
 //   says it, which opens that machine's page.
@@ -15,6 +16,17 @@
 //   quest's session, an agent's window or a branch in Code that a tree
 //   with one cell at work in it has out, holds the act Its Cell, which
 //   opens that cell's page.
+// - AI Spend holds By Cell last among its own rows, saying the line of
+//   the place that lists every cell by what it spent today, which it
+//   opens.
+// - A row of a cut in AI Spend, which is one session's, one machine's or
+//   one repository's, holds Its Cell, Its Machine or Its Network, which
+//   opens that cell's page, that machine's or that repository's
+//   network's. Where each leads is the agents daemon's to say, asked of
+//   every such thing AI Spend lists at once (its ask `doors`), and a
+//   thing it names no place for holds no act: its row stays a figure.
+//   Its Machines row, rent's, says Agents' Machines itself, where what
+//   idles is said, and holds the act Machines, which opens it.
 //
 // A look in For You that names a place of the launcher's goes there as a
 // door does (toPlace), though it is no door's row: its row is the look's.
@@ -49,6 +61,10 @@
 // row's `held.repository`, a key its cells' trees say, matched to the
 // key Code keys the repository by); nothing here spells a network's
 // name, and whether this machine holds a cell is the daemon's number.
+// Long because every door is made and gone through the one way (`door`,
+// `leading`, `through`) over the one Agents, and each host finds them as
+// the one source `doors`: split by host, each part would be handed the
+// others' maker and walk, and a host would look for its doors in two.
 pragma ComponentBehavior: Bound
 import qs
 import Quickshell
@@ -485,17 +501,24 @@ Provider {
         const cell = MeshAddress.capitals(address);
         if (cell === "" || provider.agents === null)
             return null;
+        return provider.leading(provider.cellVerb, cell,
+            agents => agents.cellWalk(cell, String(name || cell)));
+    }
+    // An act a row holds that only goes to the page in Agents of the one
+    // thing the row is of, `to`, by `walk`: named and marked by the words
+    // of `id`, keeping where it was pressed, and changing nothing.
+    function leading(id, to, walk) {
         return provider.thing({
-            key: `${provider.cellVerb}:${cell}`,
-            wordsId: provider.cellVerb,
-            name: Words.name(provider.cellVerb),
-            glyph: Words.glyph(provider.cellVerb),
-            verb: Words.verb(provider.cellVerb),
+            key: `${id}:${to}`,
+            wordsId: id,
+            name: Words.name(id),
+            glyph: Words.glyph(id),
+            verb: Words.verb(id) ?? "more",
             hue: "action",
             stays: true,
             changes: false,
             through: true,
-            run: () => provider.through(agents => agents.cellWalk(cell, String(name || cell)), true)
+            run: () => provider.through(walk, true)
         });
     }
 
@@ -679,6 +702,241 @@ Provider {
     // Counts each time what the budgets' doors say may have turned, for
     // whoever bound what a budget's row answers of its acts.
     property int budgetTurns: 0
+
+    // Whether he's in AI Spend, at its own rows or deeper, and so whether
+    // the cells by what each spent are watched; and whether a row of one
+    // of its cuts may be listed, there or as what's typed at home asks a
+    // report, and so whether the daemon is asked where their things lead.
+    readonly property bool inSpend: provider.launcher !== null && provider.openHere()
+        && provider.spend?.wanted === true && (provider.launcher.held ?? []).length > 0
+    readonly property bool cutsListed: provider.inSpend || (provider.launcher !== null
+        && provider.openHere() && provider.spend?.wanted === true
+        && provider.launcher.typing === true)
+
+    // Told as a door of AI Spend's own rows comes to lead somewhere else,
+    // or to say something else, than AI Spend last listed, so it lists
+    // again, and for nothing else the cells do.
+    signal spendMoved
+
+    // A row of a cut in AI Spend holds the act that opens the one thing
+    // it's a row of in Agents: Its Cell for a session's, Its Machine for
+    // a machine's and Its Network for a repository's, second in its step
+    // after the copy its Return makes (Doors.js's withAct). Spend-watch
+    // names each in its own words, pi's id for a session, the name a
+    // machine's logs are read under and a repository as a folder names
+    // it, none of them a place of Agents', so the agents daemon is asked
+    // where each leads (its ask `doors`): once for every thing AI Spend's
+    // rows are of, as they come to be listed in an opening and again as
+    // the things change, never at each figure that moves. What it last
+    // answered stands for the shell's life, so a way back finds the act
+    // it left; a thing it answered no place for holds no act, and its
+    // row, whose acts then lie all on it, is stepped into no more.
+    readonly property string machineVerb: "verb:agent:machine"
+    readonly property string networkVerb: "verb:agent:network"
+    // Where each thing leads, by its kind and then as spend-watch names
+    // it (Doors.js's cutDoors), written in place.
+    readonly property var cutLed: ({
+            session: Object.create(null),
+            machine: Object.create(null),
+            repository: Object.create(null)
+        })
+    // Counts each time where the things lead may have turned, for whoever
+    // bound what a cut's row answers of its acts.
+    property int cutTurns: 0
+    // The things AI Spend's rows are of now, written out as the daemon
+    // is asked of them, or "" while no cut's row may be listed.
+    readonly property string cutsNow: {
+        const served = provider.spend?.served ?? null;
+        if (served === null || provider.agents === null || !provider.cutsListed)
+            return "";
+        void served.placings;
+        return Doors.cutsAsked(served.keys.map(key => served.served(key)));
+    }
+    // What was last asked in this opening, and how often an ask of it
+    // has gone unanswered, written in place.
+    readonly property var cutAsked: ({ said: "", tries: 0 })
+    // How often an ask the daemon couldn't answer is asked again, a while
+    // apart (`cutAgain`): it can't while it hasn't read the node, moments
+    // after it starts. Past that the acts wait for the things to change
+    // or the next opening.
+    property int cutTries: 5
+    property int cutAgain: 1000
+    onCutsNowChanged: provider.cutAsk()
+    onLauncherOpenChanged: {
+        if (!provider.launcherOpen) {
+            provider.cutAsked.said = "";
+            provider.cutAsked.tries = 0;
+        }
+    }
+    Timer {
+        id: asksAgain
+
+        interval: provider.cutAgain
+        onTriggered: provider.cutAsk()
+    }
+    function cutAsk() {
+        const said = provider.cutsNow;
+        if (said === "" || said === provider.cutAsked.said)
+            return;
+        provider.cutAsked.said = said;
+        provider.agents.doorsAsked(JSON.parse(said), answer => provider.cutAnswered(said, answer));
+    }
+    // The daemon's `answer` to what was asked as `said`: where the things
+    // lead now, AI Spend told where that is somewhere else than before.
+    // One that can't be told changes nothing and is asked again; one to
+    // an ask since overtaken is let go.
+    function cutAnswered(said, answer) {
+        if (said !== provider.cutAsked.said)
+            return;
+        const led = Doors.cutDoors(answer);
+        if (led === null) {
+            provider.cutAsked.said = "";
+            if (provider.cutAsked.tries < provider.cutTries) {
+                provider.cutAsked.tries += 1;
+                asksAgain.restart();
+            }
+            return;
+        }
+        provider.cutAsked.tries = 0;
+        const before = JSON.stringify(provider.cutLed);
+        Object.assign(provider.cutLed, led);
+        if (JSON.stringify(provider.cutLed) === before)
+            return;
+        provider.cutTurns += 1;
+        provider.spendMoved();
+    }
+    // The act the row of `cut` (Doors.js's cutOf) holds, its page called
+    // `name` until it says what it's called, or null where the daemon
+    // named no place for the thing.
+    function cutAct(cut, name) {
+        const to = provider.agents === null ? undefined : provider.cutLed[cut.kind][cut.of];
+        if (to === undefined)
+            return null;
+        if (cut.kind === "session")
+            return provider.cellAct(to, name);
+        return cut.kind === "machine"
+            ? provider.leading(provider.machineVerb, to, agents => agents.machineWalk(to))
+            : provider.leading(provider.networkVerb, to, agents => agents.networkWalk(to, true));
+    }
+    // The act a row of AI Spend's holds that says a place of Agents'
+    // itself (Doors.js's placeOf), as its Machines says Agents' Machines,
+    // where what idles is said: named and marked as that place is, it
+    // opens it by the first step of the walk Its Machine takes. The
+    // place is a part of Agents' top, so no daemon is asked where it
+    // leads. Null with no Agents to open.
+    function placeAct(place) {
+        return provider.agents === null ? null
+            : provider.leading(place, "place", agents => agents.machinesWalk());
+    }
+    // A row of AI Spend as made, `made`, of the row served as `row`. A
+    // row of a cut lists the act to its thing's page second in its step,
+    // where the daemon named one, and holds its acts alone only where it
+    // didn't, read as it's asked as a budget's is (budgetDoored). A row
+    // that says a place of Agents' lists the act that opens it there the
+    // same. Any other is as made.
+    function cutDoored(made, row) {
+        const cut = Doors.cutOf(row);
+        const place = cut === null ? Doors.placeOf(row) : null;
+        const own = made?.verbs;
+        if ((cut === null && place === null) || made === null || typeof own !== "function")
+            return made;
+        const alone = made.actsOnly === true;
+        const act = () => cut === null ? provider.placeAct(place)
+            : provider.cutAct(cut, made.name);
+        const inside = () => Doors.withAct(own(), act(), made.verb);
+        return provider.gotten(Object.assign(made, { verbs: inside, targets: inside }), {
+            actsOnly: () => {
+                void provider.cutTurns;
+                return alone && act() === null;
+            }
+        });
+    }
+
+    // AI Spend holds By Cell, the door to every cell by what it spent
+    // today (the daemon's `lens/costliest`), saying that place's own
+    // line: the one cut of spend that is a place of Agents'. Watched only
+    // while he's in AI Spend. It is last among AI Spend's own rows under
+    // a gap, as a repository's is, so it joins when the answer comes and
+    // moves nothing, is found by its place alone, and one an earlier
+    // answer found stands unread until this one's. With no cell listed
+    // there is none.
+    readonly property string costVerb: "spend:by-cell"
+    ReadyRows {
+        id: costly
+
+        socket: provider.socket
+        place: provider.agents?.costliestLens() ?? ""
+        beside: ["head"]
+        live: provider.inSpend && place !== ""
+        paced: provider.launcher
+        maker: provider
+        drawn: provider.launcherOpen
+        onHeard: provider.costHeard()
+        onLinkChanged: provider.costHeard()
+    }
+    Connections {
+        target: costly.link
+
+        function onAnsweredThisWatchChanged() {
+            provider.costHeard();
+        }
+    }
+    // Whether an answer of this shell's life found a cell there, the
+    // door as last made with what it was made saying, and what AI Spend
+    // was last told or listed, each written in place.
+    readonly property var costKept: ({ found: false, said: "", door: null, told: "" })
+    // What the place watched last said: whether this watch has answered,
+    // how many cells it lists and its head's line. Written in place as
+    // it's heard, as each budget's is (budgetRead), so AI Spend's binding
+    // of its rows, which reads the door through this, reads nothing of
+    // the watch itself and isn't worked out again at each cell told.
+    readonly property var costRead: ({ answered: false, cells: 0, said: "" })
+    function costReads() {
+        Object.assign(provider.costRead, {
+            answered: costly.link?.answeredThisWatch === true,
+            cells: costly.keys.length,
+            said: String(costly.held[`head:${costly.place}`]?.head?.said ?? "")
+        });
+    }
+    // What the door says now: its side's items, or null where it has none.
+    function costSays() {
+        const read = provider.costRead;
+        if (!read.answered)
+            return provider.costKept.found ? [{ said: provider.unread }] : null;
+        provider.costKept.found = read.cells > 0;
+        if (!provider.costKept.found)
+            return null;
+        return [{ said: read.said === "" ? provider.unread : read.said }];
+    }
+    function costHeard() {
+        provider.costReads();
+        const say = JSON.stringify(provider.costSays());
+        if (say === provider.costKept.told)
+            return;
+        provider.costKept.told = say;
+        provider.spendMoved();
+    }
+    onInSpendChanged: {
+        provider.costReads();
+        provider.costKept.told = JSON.stringify(provider.costSays());
+    }
+    // AI Spend's own `rows` with the door after them, where it has one:
+    // the one door for as long as it says the same, since AI Spend lists
+    // its rows at every figure that moves.
+    function withCostDoor(rows) {
+        const items = provider.costSays();
+        const said = JSON.stringify(items);
+        provider.costKept.told = said;
+        if (items === null) {
+            provider.costKept.door = null;
+        } else if (provider.costKept.door === null || provider.costKept.said !== said) {
+            const name = Words.name(provider.costVerb);
+            provider.costKept.door = provider.door(provider.costVerb, provider.costVerb, items,
+                agents => agents.costliestWalk(name), { gap: true, placedOnly: true });
+        }
+        provider.costKept.said = said;
+        return Doors.withDoor(rows, provider.costKept.door);
+    }
 
     // A row's `acts` with Its Cell for the cell at work in the tree at
     // `tree`, its folder as git names it, as a branch in Code that

@@ -2228,6 +2228,14 @@ Provider {
             hue: "machine"
         });
     }
+    // The walk to Machines itself, the part every machine's page stands
+    // under, as AI Spend's Machines asks it (Doors.qml's placeAct): the
+    // first step of the walk to a machine's page, and none where the
+    // daemon serves no Machines.
+    function machinesWalk() {
+        const machines = places.partRow("machines");
+        return machines === null ? [] : [machines];
+    }
     // The place that lists the cells drawing on the budget named `name`,
     // and the walk to it, under Cells as every lens of them stands, its
     // row saying `label` until the place's head is read.
@@ -2240,6 +2248,28 @@ Provider {
             name: label || name,
             glyph: Words.glyph("agents:cells")
         });
+    }
+    // The place that lists every cell by what it spent today, and the
+    // walk to it, under Cells as every lens of them stands, its row
+    // saying `name`, as the door that opens it is called, since its
+    // head says no name of its own.
+    function costliestLens() {
+        return "lens/costliest";
+    }
+    function costliestWalk(name) {
+        return places.pageWalk("cells", costliestLens(), {
+            key: "lens:costliest",
+            name: name,
+            glyph: Words.glyph("agents:cells")
+        });
+    }
+    // Where the things AI Spend's cuts are rows of stand in Agents, asked
+    // of the daemon (the seam's Where a Cut's Things Lead): `asked` holds
+    // the sessions, machines and repositories as spend-watch names them,
+    // and `then` is given the daemon's answer as it came, or null with
+    // no daemon to ask (Doors.js's cutDoors reads it).
+    function doorsAsked(asked, then) {
+        places.doorsAsked(asked, then);
     }
     function networkCellsWalk(name) {
         const walk = places.networkWalk(name);

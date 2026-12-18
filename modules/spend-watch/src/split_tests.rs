@@ -84,7 +84,8 @@ fn row<'a>(told: &'a BTreeMap<String, Value>, key: &str) -> &'a Value {
 // agents daemon's Machines and no idle figure; and the two summed, a
 // floor where either is. A finding that wants a look still comes first.
 // What today's row copies and its drawer's title say its new name too,
-// lest a pasted «Today: …» read as the day's whole.
+// lest a pasted «Today: …» read as the day's whole, and the row is
+// still found by the word «today», which its name no longer says.
 #[test]
 fn the_top_of_spend_is_three_rows_of_today_in_order() {
     let told = served(&collection(&rent()));
@@ -104,6 +105,11 @@ fn the_top_of_spend_is_three_rows_of_today_in_order() {
     assert_eq!(
         calls["side"],
         json!([{"said": "about $960 today \u{b7} ahead"}])
+    );
+    assert_eq!(
+        calls["keywords"],
+        json!(["today"]),
+        "today's row is no longer found by the word its name said"
     );
     assert_eq!(calls["glyph"], "date", "today's row is otherwise as it was");
     assert_eq!(

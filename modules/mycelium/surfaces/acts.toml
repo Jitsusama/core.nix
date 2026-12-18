@@ -366,6 +366,8 @@ take-back = "it undoes what the talk line's void did, an act on his own words, n
 forget = "it deletes words of his the launcher keeps for a cell that lives on another machine, an act on his own words, not on a cell"
 map = "it steps from the launcher to the cell's place on the map, and does nothing to the cell"
 cell = "it steps from a row that is one cell's to that cell's page in Agents, and does nothing to the cell"
+machine = "it steps from a row of AI Spend that is one machine's to that machine's page in Agents, and does nothing to a cell"
+network = "it steps from a row of AI Spend that is one repository's to its network's page in Agents, and does nothing to a cell"
 favourite = "it keeps a cell first in the launcher's own list of cells, as a star keeps a person, and does nothing to the cell"
 
 # The map's are the ways out of a cell it opens, by their words' keys; its

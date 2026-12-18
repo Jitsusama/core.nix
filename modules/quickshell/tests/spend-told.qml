@@ -226,6 +226,10 @@ ShellRoot {
         for (const key of Object.keys(records))
             served[key] = turned(records[key]);
         served["row:spend:today"] = ready("today", "$4 \u00b7 usual");
+        // Today's row as the watch names it where the account rents
+        // machines, found by the word its name said.
+        served["row:spend:period:today"] = ready("period:today", "$3 today",
+            { order: 2048, name: "Model Calls", keywords: ["today"] });
         served["summary:spend"] = { key: "summary:spend", kind: "summary", summary: {
             place: "spend", said: "$4 today", headline: "Today: $4", rows: ["row:spend:today"]
         } };
@@ -236,6 +240,11 @@ ShellRoot {
             && SpendWatch.lastRun && !SpendWatch.reportsReading && spend.known, () => {
             Expect.expect("its rows as served", spend.everything()[0]?.name === "Today",
                 spend.everything().map(row => row.name).join(", "));
+            const byWord = spend.search("today").rows.map(row => row.name);
+            Expect.expect("a row is found by a word the watch says beyond its name, after "
+                + "one named it, and by nothing its side says",
+                byWord.join() === "Today,Model Calls" && spend.search("usual").rows.length === 0,
+                byWord.join());
             Expect.expect("the file unwatched while the socket answers", !SpendWatch.watchingFile,
                 "watched");
             Expect.expect("the budgets told as the file said them", Object.keys(budgets).length > 0

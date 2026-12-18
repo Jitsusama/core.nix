@@ -1693,6 +1693,38 @@ again. A node that answered with no network, and a machine that runs no node, ha
 by any name and answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
 `{"network": null}` at once.
 
+**Where a cut's things lead.** AI Spend's cuts name a session by pi's
+id for it, a machine by the name its logs are read under and a
+repository as a session's folder names one, and none of those is a
+place here. So the shell asks, once for all its rows hold, `{"ask":
+"doors", "sessions": [...], "machines": [...], "repositories":
+[...]}`, at most 256 of each, and is answered `{"doors": {"sessions":
+[{"session", "address", "place": "cell/<address>"}], "machines":
+[{"machine", "place": "machine/<name>"}], "repositories":
+[{"repository", "network", "place": "network/<name>"}]}}`, each list
+holding only what has a place: a session a cell here holds, live or
+ended, where the page its address names is made of that very session
+(sessions of one hypha share an address, so an ended one a live one
+came after has none); a machine the node says by that very name; a
+repository whose network the node holds. A thing left out has no door, and its row stays
+a figure. A repository is `host/owner/name` or a tree's `name/zone`,
+and leads to `repo.<name>` where the node holds that network with the
+shape `repository`: by its name alone, as the mesh names it, so a fork
+and its upstream lead to one network, and a folder of one part names no
+repository. Three parts whose first holds a dot are a tree's where the
+node holds a repository's network by that first part, as
+`core.nix/areas/kelp` is core.nix's, and a checkout's only where it
+holds none. It is answered on the road a search takes; until the
+node's networks and its sessions are read it is `{"doors": null, "error": {"code":
+"unread"}}`, which is not that nothing leads anywhere, and the shell
+asks again, a bounded number of times. The shell draws each as a
+second act of the row, Its Cell, Its Machine or Its Network, Return
+still copying the figure, and AI Spend's own rows end on By Cell, which
+says `head:lens/costliest`'s line and opens that lens under Cells.
+AI Spend's Machines, rent's row, asks nothing: it says `held.place:
+"agents:machines"`, and the shell draws its second act, Machines,
+which opens this daemon's Machines itself, where what idles is said.
+
 ## Machines
 
 Rows of kind `machine`: this machine first, which is the one the node
@@ -2091,13 +2123,18 @@ of a machine with none and of a folder of them it couldn't read.
 Budgets is read from spend-watch's `budgets.json`, by the two lines its
 own rows of an allowance are coloured by: bad while an allowance is
 refused or its share (`nearest`) has reached the whole, worth a look
-while one's share is at its `warn` or beyond. It judges the worst
+while one's share is at its `warn` or beyond, or while the watch says
+its window runs out before it resets (`runsOut.brief`, which it writes
+of no window that lasts) however little of it is used. It judges the worst
 allowance of any budget, the first of those as the file lists them,
 says it in the file's own words, its budget's `label`, how it stands
-(`standing`) and what its feed says (`said.state`), and steps in to
+(`standing`), what its feed says (`said.state`) and when it runs out
+(`runsOut.brief`, the words AI Spend's row of it says: "Your plan 85%
+of 5 hours · runs out about 14:58"), and steps in to
 that budget (`budget/<name>`). While the screen is shared it says no
 `standing`, since that may be an amount, and keeps the label, as
-spend-watch's own rows do. How a budget's feed reads (`health`) is not
+spend-watch's own rows do, and the run-out, which is a moment and no
+amount. How a budget's feed reads (`health`) is not
 judged: spend-watch judges that as a finding of its own, once it has
 stood a quarter of an hour, which the file doesn't say.
 

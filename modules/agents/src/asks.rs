@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 
 use crate::address;
 use crate::desk::{self, Desk};
+use crate::doors;
 use crate::in_view::{self, InView};
 use crate::measured::Told;
 use crate::named;
@@ -252,6 +253,10 @@ impl Asks {
         };
         let (by, what) = if said["ask"] == named::ASK {
             ("network", "name")
+        } else if said["ask"] == doors::ASK {
+            // Its `doors` is none, as the answer's own is where it
+            // can't be told: an ask names no such key.
+            (doors::ASK, "ask for doors")
         } else {
             ("words", "search")
         };
@@ -269,7 +274,7 @@ impl Asks {
             return Some(json!({ "network": null }));
         }
         // Both are answered from a realm made for them, on this thread.
-        if ask == "search" || ask == named::ASK {
+        if ["search", named::ASK, doors::ASK].contains(&ask) {
             return Some(self.search(said, SEARCH_WAITS));
         }
         // What the launcher shows is no doing of his that a row reads,
@@ -623,6 +628,21 @@ pub(crate) mod tests {
         assert_eq!(
             unnamed["error"]["message"], "the name wasn't answered: this daemon is still starting",
             "in words of a name, not of a search"
+        );
+        let doors = json!({"ask": "doors", "sessions": ["s-tide01"]});
+        let undoored = asks.search(&doors, brief);
+        assert_eq!(
+            (undoored.get("doors"), &undoored["error"]["code"]),
+            (Some(&Value::Null), &json!("unanswered")),
+            "the doors asked on the same road say so with none, never that there is none"
+        );
+        assert_eq!(
+            (undoored.get("words"), &undoored["error"]["message"]),
+            (
+                None,
+                &json!("the ask for doors wasn't answered: this daemon is still starting")
+            ),
+            "by their own key and in their own words, not a search's"
         );
         let before = woken.load(Ordering::SeqCst);
         for none in [

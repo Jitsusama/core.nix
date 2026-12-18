@@ -4,9 +4,11 @@
 //! while the screen is shared, a record `row:<place>:<key>` whose `row`
 //! holds what's drawn: its name, side and note, its glyph's and hue's
 //! roles, how deep it sits and the row it's inside, its drawer and its
-//! acts. The launcher places each by its `order` and draws it, working
-//! nothing out (Joel, 2026-11-10: "the daemons need to be the data layer,
-//! and they need to serve the launcher").
+//! acts. What a line says after its side in a role of its own (`out`,
+//! when a plan's window runs out) is a second item of `side` hued by it,
+//! as a drawer's fact that warns is. The launcher places each by its
+//! `order` and draws it, working nothing out (Joel, 2026-11-10: "the
+//! daemons need to be the data layer, and they need to serve the launcher").
 //!
 //! What a row steps into comes after it, each a row of its own saying its
 //! `parent`: for a finding Return acts on, copying it and marking it
@@ -326,6 +328,10 @@ fn ready(
     let mark = text(line, "mark");
     let marked = !mark.is_empty();
     let side = text(line, "side");
+    let own = (!side.is_empty()).then(|| json!({"said": side}));
+    // What it says after its side in a role of its own, drawn in it.
+    let out = line.get("out").filter(|out| out.is_object());
+    let out = out.map(|out| json!({"said": text(out, "said"), "hue": hue(text(out, "role"))}));
     let mut held = json!({});
     if marked {
         held["marked"] = json!(true);
@@ -363,7 +369,7 @@ fn ready(
         "glyph": if marked { mark } else { glyph(role) },
         "hue": if marked { marked_hue(role) } else { hue(role) },
         "depth": depth,
-        "side": if side.is_empty() { json!([]) } else { json!([{"said": side}]) },
+        "side": own.into_iter().chain(out).collect::<Vec<_>>(),
         "acts": acts, "held": held,
     });
     if let Some(within) = within {
@@ -441,6 +447,9 @@ fn drawer(drawn: &Value, name: &str, words: &Words) -> Value {
             }
             if fact["words"] == true {
                 said["words"] = json!(true);
+            }
+            if let Some(role) = fact["role"].as_str() {
+                said["hue"] = json!(hue(role));
             }
             said
         })
@@ -731,68 +740,12 @@ mod tests {
             }
         );
     }
-
-    // How Spend stands is said as the collection says today, or by
-    // today's row before it's counted, and while the screen is shared by
-    // the quiet list's first side, which holds no amount.
-    #[test]
-    fn each_place_says_how_spend_stands() {
-        fn line(key: &str, side: &str) -> Value {
-            json!({"key": key, "name": key, "side": side, "copy": "", "role": ""})
-        }
-        let mut whole = json!({
-            "now": [line("today", "about $960 · ahead")], "findings": [], "more": [],
-            "quiet": [line("today", "ahead")], "shown": ["today"], "summaryRows": [],
-            "today": "about $960 today · ahead",
-        });
-        let said = |whole: &Value, key: &str| -> Value {
-            Served::default().take(whole, &words())[key]["summary"]["said"].clone()
-        };
-        assert_eq!(said(&whole, SUMMARY), "about $960 today · ahead");
-        assert_eq!(said(&whole, QUIET_SUMMARY), "ahead");
-        whole["today"] = json!("");
-        assert_eq!(said(&whole, SUMMARY), "about $960 · ahead");
-    }
-
-    // A report no row stands for is laid behind its answer, a parent no
-    // row is, so asking it lists its rows and the place lists none of
-    // them; one a row stands for is laid behind that row alone. The
-    // summary's headline is today's row as copied.
-    #[test]
-    fn a_report_no_row_stands_for_is_laid_behind_its_answer() {
-        let today = json!({"key": "period:today", "name": "Today", "side": "$4",
-            "copy": "Today: about $4", "role": ""});
-        let model = json!({"key": "today/model", "name": "By Model", "side": "",
-            "copy": "", "role": "report", "report": "today/model"});
-        let row = |key: &str| json!({"key": key, "name": key, "side": "", "copy": ""});
-        let whole = json!({
-            "now": [today, model], "findings": [], "more": [], "quiet": [],
-            "shown": ["period:today", "today/model"], "summaryRows": [],
-            "reports": {
-                "today/model": {"title": "By model", "rows": [row("today/model/0")]},
-                "caps": {"title": "Caps", "rows": [row("caps/0"), row("caps/1")]},
-            },
-        });
-        let told = Served::default().take(&whole, &words());
-        let parents: Vec<(&str, &str)> = told
-            .values()
-            .filter(|record| record["kind"] == "row")
-            .map(|record| (text(record, "key"), text(&record["row"], "parent")))
-            .collect();
-        assert_eq!(
-            parents,
-            [
-                ("row:spend:caps/0", "row:spend:answer:caps"),
-                ("row:spend:caps/1", "row:spend:answer:caps"),
-                ("row:spend:period:today", ""),
-                ("row:spend:today/model", ""),
-                ("row:spend:today/model/0", "row:spend:today/model"),
-            ]
-        );
-        assert_eq!(told[SUMMARY]["summary"]["headline"], "Today: about $4");
-    }
 }
 
 #[cfg(test)]
 #[path = "ready_rows_tests.rs"]
 mod rows_tests;
+
+#[cfg(test)]
+#[path = "ready_served_tests.rs"]
+mod served_tests;
