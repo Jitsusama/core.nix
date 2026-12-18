@@ -270,7 +270,9 @@ mod tests {
     /// A collection that read a day, whose book of today says `day` of
     /// the session `s-1`.
     fn watch(day: Value) -> Value {
-        json!({"v": 2, "sessionsOver": {}, "sessionsToday": {"s-1": day}})
+        let mut watch = json!({"v": 2, "sessionsOver": {}, "sessionsToday": {}});
+        watch["sessionsToday"]["s-1"] = day;
+        watch
     }
 
     /// The same, its book of runs in words saying two of `s-1`.

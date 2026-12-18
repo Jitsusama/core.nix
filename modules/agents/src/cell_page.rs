@@ -856,13 +856,6 @@ impl<'a> Page<'_, 'a> {
         let inputs = self.realm.inputs;
         let watch = cell_spend::read(inputs);
         let why = |key: &str| Says::Waits(words.spend.word(key).to_owned());
-        let unseen = |why: String| {
-            if inputs.sharing {
-                Says::Unsaid
-            } else {
-                Says::Waits(why)
-            }
-        };
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
         let quiet = self.realm.quiet(id);
@@ -899,47 +892,8 @@ impl<'a> Page<'_, 'a> {
         // earlier one they are floors. One the book leaves out says
         // why, and a cell it doesn't name says what its Today does.
         let began = cell_spend::began_inside(session, now, "today");
-        let own = match day_figures::own(inputs.spend.as_ref(), id, began) {
-            Figure::Said(amount) => self.served(amount),
-            Figure::Waits(cause) => unseen(words.spend.word(cause).to_owned()),
-            // What is known of its Today is known of its own: none of
-            // a day under a cent, the mark of a floor of nothing, its
-            // harness's floor, which counts its own calls alone, or
-            // the cause its Today waits on. An amount its Today says
-            // is no figure of its own: its runs are in it.
-            Figure::Unnamed => match &today {
-                Says::Noted(said, cause) => Says::Noted(said.clone(), cause.clone()),
-                Says::Waits(cause) => Says::Waits(cause.clone()),
-                Says::Words(said) if said.is_empty() => Says::words(""),
-                Says::Floor(said) if said.is_empty() => Says::Floor(String::new()),
-                _ => unseen(self.unspent()),
-            },
-        };
-        // The watch runs on this machine and reads its run table alone.
-        let far = !session.here();
-        let runs = match day_figures::runs(inputs.spend.as_ref(), id, began, far) {
-            Figure::Said(amount) => self.served(amount),
-            Figure::Waits(cause) => unseen(words.spend.word(cause).to_owned()),
-            // The book of today names each session that spent a cent,
-            // so one it leaves out whose Today is whole and under a
-            // cent started no run that ended today, where the watch
-            // counts its runs at all: on its own machine. A far
-            // cell's are in no figure of the watch's, a Today under a
-            // cent among them, and its harness counts no run. A floor
-            // of nothing leaves out what an earlier id's runs cost.
-            Figure::Unnamed => match &today {
-                Says::Words(said) if said.is_empty() && !far => {
-                    let notes = vec![day_figures::GOING];
-                    self.served(Amount {
-                        notes,
-                        ..Amount::default()
-                    })
-                }
-                Says::Words(said) if said.is_empty() => why(day_figures::ELSEWHERE),
-                Says::Floor(said) if said.is_empty() => Says::Floor(String::new()),
-                _ => unseen(self.unspent()),
-            },
-        };
+        let own = self.own_today(&today, began);
+        let runs = self.runs_today(&today, began);
         // When the watch says its last answer came is said after what
         // the figure is, in its drawer.
         let (turn, answered) = self.turn();
@@ -998,6 +952,73 @@ impl<'a> Page<'_, 'a> {
             },
             delivered,
         ]
+    }
+
+    /// Why a figure of the day isn't said, or nothing at all while the
+    /// screen is shared: a cause there would say the cell spent.
+    fn unseen(&self, why: String) -> Says {
+        if self.realm.inputs.sharing {
+            Says::Unsaid
+        } else {
+            Says::Waits(why)
+        }
+    }
+
+    /// Its Own: what the watch's book of today says the cell's own
+    /// calls cost, a floor where its id `began` today after an earlier
+    /// one. A cell the book doesn't name says what is known of its
+    /// `today`, which is known of its own: none of a day under a cent,
+    /// the mark of a floor of nothing, its harness's floor, which
+    /// counts its own calls alone, or the cause its Today waits on. An
+    /// amount its Today says is no figure of its own: its runs are in
+    /// it.
+    fn own_today(&self, today: &Says, began: bool) -> Says {
+        let spend = self.realm.inputs.spend.as_ref();
+        match day_figures::own(spend, self.session().id(), began) {
+            Figure::Said(amount) => self.served(amount),
+            Figure::Waits(cause) => self.unseen(self.words().spend.word(cause).to_owned()),
+            Figure::Unnamed => match today {
+                Says::Noted(said, cause) => Says::Noted(said.clone(), cause.clone()),
+                Says::Waits(cause) => Says::Waits(cause.clone()),
+                Says::Words(said) if said.is_empty() => Says::words(""),
+                Says::Floor(said) if said.is_empty() => Says::Floor(String::new()),
+                _ => self.unseen(self.unspent()),
+            },
+        }
+    }
+
+    /// Its Runs: what the book of today says the runs the cell started
+    /// cost, a floor as its own is. The watch runs on this machine and
+    /// reads its run table alone. Its book names each session that
+    /// spent a cent, so one it leaves out whose `today` is whole and
+    /// under a cent started no run that ended today, where the watch
+    /// counts its runs at all: on its own machine. A far cell's are in
+    /// no figure of the watch's, a Today under a cent among them, and
+    /// its harness counts no run. A floor of nothing leaves out what
+    /// an earlier id's runs cost.
+    fn runs_today(&self, today: &Says, began: bool) -> Says {
+        let words = self.words();
+        let session = self.session();
+        let far = !session.here();
+        let spend = self.realm.inputs.spend.as_ref();
+        match day_figures::runs(spend, session.id(), began, far) {
+            Figure::Said(amount) => self.served(amount),
+            Figure::Waits(cause) => self.unseen(words.spend.word(cause).to_owned()),
+            Figure::Unnamed => match today {
+                Says::Words(said) if said.is_empty() && !far => {
+                    let notes = vec![day_figures::GOING];
+                    self.served(Amount {
+                        notes,
+                        ..Amount::default()
+                    })
+                }
+                Says::Words(said) if said.is_empty() => {
+                    Says::Waits(words.spend.word(day_figures::ELSEWHERE).to_owned())
+                }
+                Says::Floor(said) if said.is_empty() => Says::Floor(String::new()),
+                _ => self.unseen(self.unspent()),
+            },
+        }
     }
 
     /// Footprint: what the cell uses of its machine, as its node says

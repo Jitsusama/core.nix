@@ -994,13 +994,8 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         // What went on its councils and fleets is a part of what it
         // spent, so it shares that line rather than taking its own
         // (VKCF3Z, 2026-11-13).
-        joined(
-            &[
-                &spent,
-                &helpers(collection, id, runs_short, !session.here()),
-            ],
-            DOT,
-        )
+        let runs = helpers(collection, id, runs_short, !session.here());
+        joined(&[&spent, &runs], DOT)
     };
     let budget = if known.sharing {
         String::new()
