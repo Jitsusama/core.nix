@@ -205,7 +205,7 @@ function whySaid(code) {
 // answers from memory, and one of two that say a quest's look may not be the writer.
 function unopenedTold(title, named, code) {
     const plain = String(named?.path ?? "").split("/").every(step => SAID_STEP.test(step));
-    const file = `${plain ? named.path : "its file"} of ${named?.quest ?? "its quest"}`;
+    const file = `${plain ? named.path : "its file"} of ${named?.quest ?? "its hypha"}`;
     const tell = "tell your orchestrator, as a finding,";
     const opened = `The launcher couldn't open the file of your look ${JSON.stringify(
         String(title ?? ""))} when he pressed it: `;
@@ -214,7 +214,7 @@ function unopenedTold(title, named, code) {
     if (code === NOT_HERE) {
         return `${opened}${file} isn't on his machine. ${stands} It may have been on its way, `
             + "and then that press opens it with nothing done. Where the file is yours "
-            + "alone to read, `chmod 644` it; where the quest was never shared from your "
+            + "alone to read, `chmod 644` it; where the hypha was never shared from your "
             + `machine, \`mycelium share ${named?.quest ?? "QUEST"}\` shares it where your `
             + `machine's node and program are new enough; else ${tell} that ${file} did not `
             + "reach the machine he pressed on.";
@@ -232,7 +232,7 @@ function unopenedTold(title, named, code) {
             + "read it, lay the look again, so the look names the bytes that stand now. "
             + "Where it gives the same and the file is past 5 MiB, no press opens it "
             + "either: lay a look of a smaller file. Where it gives the same and the file "
-            + "is smaller, his machine holds an older copy, which the quest's share brings "
+            + "is smaller, his machine holds an older copy, which the hypha's share brings "
             + `by itself, and a later press opens it; if none does, ${tell} what this line `
             + "says.";
     }

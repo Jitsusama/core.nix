@@ -59,6 +59,7 @@ import {
 	type Taken,
 	takenSteers,
 } from "../../lib/mesh/steer.ts";
+import { keptSaid } from "../../lib/mesh/steer-kept.ts";
 import type { AsksSteered } from "../../lib/mesh/steer-vouch.ts";
 import {
 	FROM_MACHINE,
@@ -273,6 +274,8 @@ function isLauncherTalk(steer: Pick<Steer, "text" | "act" | "from">): boolean {
 export interface SteeredInto {
 	/** Whether a run is under way, which the steer is read into. */
 	readonly busy: boolean;
+	/** When the steer reached it, in ms, for an answer kept; now where none is said. */
+	readonly reached?: number;
 }
 
 /** What their words were written to, where its asking was over by then (`took.ts`, gone). */
@@ -320,7 +323,8 @@ const fromPage = (page: true | undefined): string =>
  * named no asking of a want that has said several say that instead.
  *
  * Words a page said are the person's too, and their frame says a
- * page said them and what that is worth.
+ * page said them and what that is worth. Words kept before they
+ * could be handed on say when they were given (steer-kept.ts).
  */
 export function steerText(
 	steer: Steer,
@@ -349,7 +353,7 @@ export function steerText(
 	const asked = into.busy
 		? `${answer}, or carry on if nothing is.`
 		: `${answer}.`;
-	const who = `${asker(steer.from)}${ASKING_FROM_OUTSIDE}${fromPage(steer.page)}${into.busy ? " while this session works" : ""}`;
+	const who = `${asker(steer.from)}${ASKING_FROM_OUTSIDE}${fromPage(steer.page)}${into.busy ? " while this session works" : ""}${keptSaid(steer, into.reached)}`;
 	if (wrote !== undefined && wrote.to.asking !== "again") {
 		const frame =
 			wrote.to.asking === "unshown"

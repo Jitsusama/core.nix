@@ -195,7 +195,9 @@ async fn a_strict_hold_sprouts_on_the_machine_that_made_its_own() {
 // so the cell that asked knows what its lane can't reach that its own
 // hold can. A lane on the machine that made a worker is declared
 // strict whatever its asker's hold runs in, and its answer says so,
-// where one beside on a worker says the agent fence.
+// where one beside on a worker says the agent fence. It begins there
+// with no repository, which its answer says too, with the folder
+// that machine answered it began in.
 #[tokio::test]
 async fn a_sprout_on_the_machine_that_made_this_one_is_answered_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -209,8 +211,10 @@ async fn a_sprout_on_the_machine_that_made_this_one_is_answered_strict() {
             "held": "0f0f0f0f",
             "address": "K0F0F0",
             "fence": "strict",
+            "no_repository": true,
+            "folder": "/basin/trees/cut",
         }}}),
-        "kestrel, its hold, the address its session is present as and the strict fence declared"
+        "kestrel, its hold, its session's address, the strict fence declared and no repository"
     );
 }
 

@@ -33,6 +33,15 @@
  * quest's scratch: one planted there can turn a flight into a no or
  * a yes, so the node weighs the answer beside the carries it asked.
  *
+ * Where this machine wrote its record of that carry as it settled
+ * (left-record.ts), a session gone says what the record says too:
+ * `whole`, whether everything it needs is elsewhere, and `lacks`,
+ * each thing that keeps it from that, by name. The record holds what
+ * its landing said, handed to this machine by whichever road, so by
+ * it a machine left for another than home answers `yes` as well, and
+ * where it landed. A session gone with no `whole` has no record of
+ * its newest carry: nothing here says what it left behind.
+ *
  * Every record is read as an asker that is sure reads it
  * (record-reads.ts): one that is there and can't be read gives its
  * session no line, since read as not there it would have a session in
@@ -70,6 +79,7 @@ import { ARRIVALS } from "./arrival-record.ts";
 import { sameMachine } from "./carried-join.ts";
 import { doneFileOf, doneNames, HANDOVER, handoverOf } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
+import { type LeftSaidWhole, leftRecordSaid } from "./left-record.ts";
 import { bornAt } from "./made-at.ts";
 import { messageOf } from "./message.ts";
 import { namesIn, writtenAt } from "./record-reads.ts";
@@ -109,6 +119,13 @@ export type Left =
 			readonly at: string;
 			/** The machine whose word here names it, where one does. */
 			readonly to?: string;
+			/**
+			 * Whether everything it needs is elsewhere, by this machine's
+			 * record of that carry, where it wrote one.
+			 */
+			readonly whole?: boolean;
+			/** Each thing that record says keeps it from being whole. */
+			readonly lacks?: readonly string[];
 	  }
 	| { readonly session: string; readonly left: "no"; readonly why: string };
 
@@ -292,6 +309,26 @@ function returning(
 }
 
 /**
+ * What this machine's record says of the carry of `session` whose
+ * done file was written at `left`, under whichever of `quests` holds
+ * that done file; nothing where it wrote none of that carry.
+ */
+function recordedOf(
+	session: string,
+	left: number,
+	quests: readonly string[],
+	asked: LeftAsked,
+): LeftSaidWhole | undefined {
+	const { workspaces, here, now } = asked;
+	for (const quest of quests) {
+		const from = handoverOf(workspaces, quest, here);
+		const done = handed(doneFileOf(from, session), session, now, true);
+		if (done?.at === left) return leftRecordSaid(from, session, done.stamp);
+	}
+	return undefined;
+}
+
+/**
  * What is said of `session`, whose log here is `log`, by `records`;
  * `blind` where a folder of pi's sessions couldn't be listed, which
  * may hold a log of it that none was found for.
@@ -372,14 +409,24 @@ function leftOf(
 		);
 	}
 	const where = whereItWent(away, { ...weighed, rows: undefined });
-	const arrived = where.kind === "there" && where.seen === "arrived";
+	const recorded = recordedOf(session, away.at, away.quests, asked);
+	const arrived =
+		(where.kind === "there" && where.seen === "arrived") ||
+		recorded?.arrived !== undefined;
 	const back = arrived && returning(session, away.at, records, asked);
+	const to = where.kind === "there" ? where.to : recorded?.to;
 	return {
 		session,
 		left: arrived && !back ? "yes" : "flight",
 		quests: away.quests,
 		at: new Date(away.at).toISOString(),
-		...(where.kind === "there" && !back ? { to: where.to } : {}),
+		...(to !== undefined && !back ? { to } : {}),
+		...(recorded === undefined || back
+			? {}
+			: {
+					whole: recorded.whole,
+					...(recorded.lacks.length > 0 ? { lacks: recorded.lacks } : {}),
+				}),
 	};
 }
 

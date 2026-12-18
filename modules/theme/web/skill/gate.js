@@ -463,7 +463,7 @@
     missing.push(`Canadian spelling for: ${spelled.join(", ")}`);
   }
   const traces = [
-    ["QEST-", "a quest's id"],
+    ["QEST-", "a hypha's id"],
     ["HYPH-", "a hypha's id"],
     ["PLAN-", "a plan's id"],
     ["/home/", "a path on a machine"],

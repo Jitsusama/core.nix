@@ -42,7 +42,7 @@ set -eu
 case "${1:-}" in
 -h | --help)
     cat << 'EOF'
-look-whole  copy a look's whole file out of its quest
+look-whole  copy a look's whole file out of its hypha
 
   For whatever lists looks here: the launcher and a program
   in a terminal take a file by this one rule. It bounds no
@@ -53,7 +53,7 @@ USAGE
 
   QUESTS  the folder holding each quest's folder
   QUEST   the quest's id, one folder's name
-  PATH    the file's place within the quest's folder, each
+  PATH    the file's place within the hypha's folder, each
           step a name: none empty, none . or ..
   SUM     the sha256 of its bytes, 64 small hex letters
   DEST    the file the copy is put at
@@ -94,7 +94,7 @@ help="try  look-whole --help"
 # Said of a session, never to the reader: the launcher asks this on his own press too, and
 # the line his journal then keeps must tell him to do nothing.
 tell="a session that meets this tells its orchestrator, as a finding"
-later="no call here brings it: the machine that made the quest shares it, and"
+later="no call here brings it: the machine that made the hypha shares it, and"
 later="$later this same call works once it has; if it never comes, $tell"
 never="that is refused on purpose, and no call copies through it: $tell"
 again="this same call may work asked again; if it fails again, $tell"
@@ -115,7 +115,7 @@ esac
 # it: LookCopies.js holds it to an id's shape, and this stands alone.
 case $quest in
 '' | . | .. | */*)
-    said "the quest's id is no folder's name" "$help"
+    said "the hypha's id is no folder's name" "$help"
     exit 64
     ;;
 *) ;;
@@ -141,15 +141,15 @@ trap 'exit 1' HUP TERM
 # A link at the quest's name is refused before it is followed, one that
 # points nowhere too: no share mends that.
 if [ -L "$quests/$quest" ]; then
-    said "the quest's folder is a link, or no folder" "$never"
+    said "the hypha's folder is a link, or no folder" "$never"
     exit 77
 fi
 folder=$(realpath -e -- "$quests/$quest" 2> /dev/null) || {
-    said "the quest's folder isn't here yet" "$later"
+    said "the hypha's folder isn't here yet" "$later"
     exit 66
 }
 if [ ! -d "$folder" ]; then
-    said "the quest's folder is a link, or no folder" "$never"
+    said "the hypha's folder is a link, or no folder" "$never"
     exit 77
 fi
 [ -e "$folder/$path" ] || [ -L "$folder/$path" ] || {
@@ -197,7 +197,7 @@ found=$(sha256sum -- "$part" 2> /dev/null) || {
 }
 if [ "${found%% *}" != "$sum" ]; then
     said "the file's bytes aren't the ones its look named" \
-        "this same call works once its quest's share brings those bytes; if it never does, $tell"
+        "this same call works once its hypha's share brings those bytes; if it never does, $tell"
     exit 65
 fi
 # Named DEST itself, never laid inside a folder standing there, which is

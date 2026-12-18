@@ -68,7 +68,9 @@ fn lay_out(name: &str) -> Laid {
 fn sh(script: &'static str) -> impl Fn(&str) -> Command {
     move |_| {
         let mut sh = Command::new("sh");
-        sh.args(["-c", script]).env("PI_CODING_AGENT", "1");
+        sh.args(["-c", script])
+            .env("PI_CODING_AGENT", "1")
+            .env("PI_SESSION_ID", "0198-a");
         sh
     }
 }
@@ -82,7 +84,8 @@ fn the_merges_folder_is_laid_afresh_and_alone_and_the_check_run_in_it() {
     let handed = RefCell::new(Vec::new());
     let seen = sh(
         "{ pwd; find .. -type f | sort; echo \"$CARGO_TARGET_DIR\"; \
-                   echo \"${PI_CODING_AGENT-no session}\"; } > ../../seen",
+                   echo \"${PI_CODING_AGENT-no session}\"; \
+                   echo \"${PI_SESSION_ID-nor a hosted one}\"; } > ../../seen",
     );
     let shell = |at: &str| {
         handed.borrow_mut().push(at.to_owned());
@@ -119,6 +122,9 @@ fn the_merges_folder_is_laid_afresh_and_alone_and_the_check_run_in_it() {
             &files[3],
             handed_as.join("target").to_str().unwrap(),
             "no session",
+            // A hosted session says itself by this alone, and the tree's
+            // shell hands its cargo to nix-offload as well.
+            "nor a hosted one",
         ],
         "the check didn't run in the merge's folder, laid afresh with the files of both \
          and none from outside it or from an earlier ask, building into the kept target \

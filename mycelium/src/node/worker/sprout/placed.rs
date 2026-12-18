@@ -34,6 +34,15 @@
 //! a tree or a folder of its own ends it at once. It begins in a
 //! tree this machine cuts for what its asker's tree is cut of, as a
 //! lane naming that zone here does ([`super::cut_here`]).
+//!
+//! Where this machine cuts it none, or the lane would be strict, and
+//! where its asker's hold was cut no tree and stands in its sessions'
+//! home, that launcher begins nothing in the hold's folder, and the
+//! node can tell so as the lane is asked. A lane that names nothing
+//! is held to no folder, so it begins with no repository, as one
+//! asked for so does ([`own_where_none_begins`]), and its answer
+//! says that ([`super::Lane`]). One that names a folder is never
+//! begun elsewhere for it.
 
 use std::path::{Path, PathBuf};
 
@@ -100,6 +109,39 @@ fn here<S: Store>(
     Begins::Here(folder)
 }
 
+/// Where a lane of `asked` that names nothing, from `hold`, begins
+/// where it `begins` in its asker's hold's folder on a machine whose
+/// launcher runs its sessions as an account of their own: with no
+/// repository ([`Begins::Own`]), where that launcher begins none in
+/// that folder. It begins none there where the hold's own tree was
+/// cut by its start ([`Shared::tree_said`]), since the folder is then
+/// where the launcher began the hold and no tree; and where the
+/// folder is its sessions' home ([`is_sessions_home`]) and the lane
+/// is not strict ([`strict_here`]), a strict one being refused that
+/// home by its start, in words. Anywhere else, and on a machine
+/// whose node runs its sessions itself, it begins as it `begins`.
+fn own_where_none_begins<S: Store>(
+    shared: &Shared<S>,
+    (hold, asked): (&str, &Sprouting),
+    begins: Begins,
+) -> Begins {
+    let Begins::Here(folder) = &begins else {
+        return begins;
+    };
+    if shared.launches_home.is_none() {
+        return begins;
+    }
+    let cut = shared.tree_said(hold).is_some();
+    let at_home = || {
+        is_sessions_home(shared, folder)
+            && strict_here(shared, asked.looser(shared, hold)).is_none()
+    };
+    if cut || at_home() {
+        return Begins::Own;
+    }
+    begins
+}
+
 /// Where the sprout `asked` from `hold`, which `begins` so, begins
 /// instead: as [`emptied::sent_on`] answers it, and whether it was
 /// so sent on, but for a lane that names nothing and would begin
@@ -118,7 +160,8 @@ fn here<S: Store>(
 /// be read. Every one that begins here, its hold in that home or
 /// not, begins as [`here`] says where its asker's hold was cut a
 /// tree, and in that hold's folder, as it asked, where it was cut
-/// none.
+/// none; but for one this machine's launcher begins none of there,
+/// which begins with no repository ([`own_where_none_begins`]).
 ///
 /// # Errors
 ///
@@ -153,5 +196,6 @@ pub(super) fn sent_on<S: Store>(
         (None, Some(cut_of)) => here(shared, (hold, asked), cut_of, folder),
         (None, None) => Begins::Here(folder),
     };
+    let begins = own_where_none_begins(shared, (hold, asked), begins);
     Ok((begins, sent_on))
 }

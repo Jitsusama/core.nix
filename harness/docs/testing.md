@@ -547,7 +547,12 @@ files that passed, and a gate that reads the line asks it wherever
 a path both moved is the tests': a run that ran none lets no such
 head by. Where both moved two helpers and
 only one is imported by a test, the run doesn't tell them apart:
-vitest says which tests ran, and not which path led to each.
+vitest says which tests ran, and not which path led to each. In the
+source a rule of the package counts the files that could pass so,
+`tests/package/code/a-test-reaches-every-source-file-with-code.test.ts`:
+it names each file with code that no unit or process test reaches,
+an extension's entry or a module only one imports, which the merged
+rules load and nothing runs, and fails where another comes.
 
 A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head

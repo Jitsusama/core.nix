@@ -79,7 +79,7 @@ describe("the git an answered shell runs", () => {
 		expect(mode & 0o111).not.toBe(0);
 	});
 
-	it("answers a fetch of origin's main in World from the ref the other fetch left", () => {
+	it("answers a fetch of origin's main in Wharf from the ref the other fetch left", () => {
 		const ran = answered("-C", world, "fetch", "-q", "origin", "main");
 		expect(ran.status).toBe(0);
 		expect(ran.stderr).toContain(
@@ -120,7 +120,7 @@ describe("the git an answered shell runs", () => {
 		expect(reads.stdout.trim(), reads.stderr).toBe("commit");
 	});
 
-	it("runs the real fetch in any repository but World's", () => {
+	it("runs the real fetch in any repository but Wharf's", () => {
 		// Its origin is nowhere, so the real fetch fails at once, offline.
 		const other = join(root, "other.git");
 		git(root, "init", "-q", "--bare", other);

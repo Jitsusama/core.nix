@@ -1,12 +1,12 @@
 /**
- * A push of World that leaves out its LFS scan when it holds no LFS file.
+ * A push of a heavy checkout that leaves out its LFS scan when it holds no LFS file.
  *
- * A shell whose walk of World is a push runs with `core.hooksPath` set,
+ * A shell whose walk of a heavy checkout is a push runs with `core.hooksPath` set,
  * through `GIT_CONFIG_COUNT`, to a folder in the queue's where every
  * hook name runs push-hooks.mjs. That runs the repository's own hooks,
  * and for a push that adds no LFS file it leaves out the one pre-push
  * hook whose scan of a whole heavy tree once held a push of 4 commits
- * for over 90 minutes (see push-hooks.mjs). A push of World from a
+ * for over 90 minutes (see push-hooks.mjs). A push of a heavy checkout from a
  * cloud room's own layout of it runs with the same folder set, waiting
  * no turn (turn.ts's `behindRoomHooks`).
  */
@@ -27,7 +27,7 @@ import { skipsPushHooks, type Where } from "./queue.ts";
 const OWN_SCRIPT = fileURLToPath(new URL("./push-hooks.mjs", import.meta.url));
 
 /**
- * Why a push of World with `--no-verify` is refused, saying the form to
+ * Why a push of a heavy checkout with `--no-verify` is refused, saying the form to
  * run instead, or nothing for any other command. A branch the
  * stale-cutoff hook refuses is rebased first; one stacked on a parent
  * feature branch, which that hook measures against main all the same,
@@ -38,7 +38,7 @@ export function skippedHooksRefusal(
 	where: Where,
 ): string | undefined {
 	if (!skipsPushHooks(command, where)) return undefined;
-	return `This pushes to World with --no-verify, which skips every pre-push hook dev runs: its ancestry and stale-cutoff checks as well as the LFS scan. Run the same push without --no-verify. A push that holds no LFS file already leaves the LFS scan out, so it waits no longer for it. If the stale-cutoff check refuses an old branch, rebase it onto main first so it isn't stale any more. Only for a branch stacked on a parent feature branch, which that check still measures against main, run the same push as ${SKIP_STALE_VARIABLE}=1 git push ...: it leaves out that one check, and the LFS and ancestry hooks still run.`;
+	return `This pushes to a heavy checkout with --no-verify, which skips every pre-push hook it runs: its ancestry and stale-cutoff checks as well as the LFS scan. Run the same push without --no-verify. A push that holds no LFS file already leaves the LFS scan out, so it waits no longer for it. If the stale-cutoff check refuses an old branch, rebase it onto main first so it isn't stale any more. Only for a branch stacked on a parent feature branch, which that check still measures against main, run the same push as ${SKIP_STALE_VARIABLE}=1 git push ...: it leaves out that one check, and the LFS and ancestry hooks still run.`;
 }
 
 /** The folder in the queue's that a pushing shell takes its hooks from. */
@@ -50,7 +50,7 @@ export const PUSHES_FOLDER = "pushes";
  * {@link PUSHES_FOLDER}. One folder shared by every version was rewritten
  * by whichever session pushed last: at 03:00 on 9 November a session on
  * a harness from before the stale-cutoff opt-out pointed every wrapper at
- * its own script, and newer sessions' opted-out pushes ran World's hooks
+ * its own script, and newer sessions' opted-out pushes ran a heavy checkout's hooks
  * whole (91DWO8 [1f3c08c4]).
  */
 export function pushesFolder(dir: string, script: string = OWN_SCRIPT): string {
@@ -66,7 +66,7 @@ export function pushesFolder(dir: string, script: string = OWN_SCRIPT): string {
  * push-hooks.mjs, told the name, when the repository has a hook of that
  * name. It reads that in sh first, with our setting hidden, so an event
  * the repository has no hook for, as a reference-transaction on every
- * ref update is in World, starts no node. Should node or the script be
+ * ref update is in a heavy checkout, starts no node. Should node or the script be
  * gone, it runs the repository's own hook as it is. A hooks folder that
  * can't be read refuses, rather than skipping the repository's hooks.
  * Nothing for a path that can't be quoted plainly.

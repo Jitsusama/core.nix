@@ -1,0 +1,7 @@
+{
+	"name": "KEPT_PAST_MS",
+	"where": "lib/mesh/steer-kept.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long after the second its steer says it was given an answer of the person's reaches its session before the session is told it was kept. Under it the answer was handed at once and reads as one that names no such second. Ten seconds: the second given is by the clock of the machine that kept it and the second it reached the session by the session's own, so it is past what two machines' clocks differ by and what a relay takes, and well under any keeping worth saying, since the one seen was 97 seconds. Shorter says an answer handed at once was kept wherever two clocks differ; longer lets an answer kept that long read as a line typed now."
+}

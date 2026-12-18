@@ -218,7 +218,7 @@ asks_given() {
 		gives_none "$quest"
 	elif ((gave != 0)); then
 		said=$(last_of "${noted:-$given}")
-		each pass "$quest" "its quest wasn't given to $to: $said"
+		each pass "$quest" "its hypha wasn't given to $to: $said"
 		return 0
 	elif [[ -n "$noted" ]]; then
 		jq -Rr 'gsub("\\p{Cc}"; " ")' <<<"$noted" >&2
@@ -226,13 +226,13 @@ asks_given() {
 	said=$(last_of "$given")
 	held=$(jq -r '.held // false' 2>/dev/null <<<"$said") || held=false
 	if [[ "$held" != true && -z "${ungiven[$quest]-}" ]]; then
-		each pass "$quest" "$to doesn't say it holds its quest: $said"
+		each pass "$quest" "$to doesn't say it holds its hypha: $said"
 		return 0
 	fi
 	# And once more, since the giving may have taken minutes: the
 	# carry is asked of a session read fit a moment before. What it
 	# says of its carry in that list is an earlier carry's word.
-	fits_again "$quest" "$with" "read again once its quest was given"
+	fits_again "$quest" "$with" "read again once its hypha was given"
 	if [[ "$fits" != yes ]]; then
 		return 0
 	fi
@@ -354,7 +354,7 @@ gifts_out() {
 		IFS=$tab read -r id address gift_with <<<"${gift_of[$quest]}"
 		gathers "$id" "$address" "$gift_with"
 		forgets_gift "$quest"
-		leaves_each "$quest" "not asked, the asking stopped before $to said it holds its quest"
+		leaves_each "$quest" "not asked, the asking stopped before $to said it holds its hypha"
 	done
 	if [[ -n "$gifts_at" ]]; then
 		rm -rf "$gifts_at"

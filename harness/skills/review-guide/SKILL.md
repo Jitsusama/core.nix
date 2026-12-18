@@ -470,6 +470,16 @@ undoes the merge, worked out from the commit it made; tell the person
 both in the reply that ends the run, the undoing as what you do at
 their word ("say so and I revert it"), never as a command for them to
 run. Say `undo` yourself only where a revert is not the whole of it.
+
+Every merge says `wrong` too: what is known wrong with what lands,
+worst first, in one line: what never ran on a real machine, what no
+check covers, what is left undone. Where nothing is, say the one word
+`none`. A merge without it is refused before anything merges, unless
+it is `handed`. The mesh tells the repository's network of the
+landing by itself, once, with the commit, what undoes it and that
+line, so write no landing line of your own after a merge. Tell by
+address only a cell whose work one of those wrongs changes, and only
+that wrong.
 A merge typed in the shell on github.com (`gh pr merge`, or `gh api`
 on a pull request's merge) is blocked, since it tells the person
 nothing.

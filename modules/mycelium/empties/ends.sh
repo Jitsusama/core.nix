@@ -29,8 +29,9 @@ rounds=0 askings=0 absent=0
 # else.
 declare -A seen=() asked_of=()
 # Of those read back by a file: how many brought their scratch, of how
-# many the file said nothing of one, and the paths that stayed behind.
-came=0 unsaid=0 behind=0
+# many the file said nothing of one, of how many the archive was
+# still to land, and the paths that stayed behind.
+came=0 unsaid=0 awaited=0 behind=0
 # What may be needed and stayed on the machine left: how many paths,
 # how many sessions' scratch whole and of which sessions, and whether
 # the file that keeps them had no place for a session's rows.
@@ -63,7 +64,7 @@ gone_since() {
 # order that still stands is taken back first (carries.sh), so no
 # session leaves for a run that ended.
 closes() {
-	local remain one all total tried=0 refused=0 denied=0
+	local remain one all total still="" tried=0 refused=0 denied=0
 	takes_back
 	say "moved $moved, $by_file read back whole by an arrival's file and" \
 		"$((moved - by_file)) by the list alone; passed over $passed"
@@ -94,7 +95,8 @@ closes() {
 	if ((by_file > 0)); then
 		one="$behind paths"
 		((behind != 1)) || one="1 path"
-		say "of their scratch: that of $came came, of $unsaid its arrival's file says nothing," \
+		((awaited == 0)) || still=" of $awaited the archive is still to land,"
+		say "of their scratch: that of $came came, of $unsaid its arrival's file says nothing,$still" \
 			"and $one stayed on $from"
 	fi
 	# Whether the machine left may be let go, by what stayed on it:
