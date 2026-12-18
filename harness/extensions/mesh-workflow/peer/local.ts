@@ -18,7 +18,7 @@ import { bearingsIn } from "../../../lib/mesh/bearing.ts";
 import { askChemosense } from "../../../lib/mesh/chemosense.ts";
 import { cross } from "../../../lib/mesh/crossing.ts";
 import { crossAt } from "../../../lib/mesh/flow.ts";
-import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
+import { goneAsLastSaid } from "../../../lib/mesh/gone-elsewhere.ts";
 import { machineStandsAt } from "../../../lib/mesh/known-cell.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
@@ -139,7 +139,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					nodeWordServed: nodeWordServed(m),
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;
-						return claims ? goneElsewhere(address, claims) : undefined;
+						return claims ? goneAsLastSaid(address, claims) : undefined;
 					},
 					machineStands: (machine, withinMs) =>
 						machineStandsAt(

@@ -15,7 +15,10 @@ A tool past one file keeps its name as the others' opening word:
 (what a wait carries through a move or a start), `sense-cut.ts`
 (a wait its node stopped answering) and `sense-refused.ts` (a want
 refused for now, kept until its unit is open) are its parts. The
-same holds of `end`, `need`, `recall`, `send` and `sprout`, whose
+same holds of `end`, `need`, `recall`, `send`, whose
+`send-gone-asker.ts` is what becomes of an answer to an asker a
+node let go and `send-known-lately.ts` the addresses written to
+with no presence, and `sprout`, whose
 `sprout-ramus.ts` is a call's title, the ramus germinated for a
 piece of the session's hypha, and whose `sprout-folder.ts` is what a
 refused folder is answered. What each
