@@ -7,9 +7,13 @@
 //! Only a pick goes, and only one this node saw the person's own
 //! login make; what they type stays here, refused in words. One
 //! that can go nowhere now is answered `unreached`, so the desk it
-//! was made on keeps it and makes it again as it stands.
+//! was made on keeps it and makes it again as it stands. The node
+//! that passes it on takes it only by a surface this node proved,
+//! so a pick bears that surface, and where this node can prove
+//! none at all a pick is refused here and handed to nobody.
 
 use super::no_steer::refusing;
+use super::surfaced::{answered_in_the_interface, steer_by};
 use super::*;
 
 /// The address heron's session goes by, as kestrel's stub says.
@@ -92,6 +96,80 @@ async fn a_pick_of_a_stubs_row_goes_to_the_node_that_told_it_for_the_machine_it_
         steer.picks() && steer.talk().is_some(),
         "wanted a pick still, going with a talk as the person's words do: {:?}",
         steer.body
+    );
+}
+
+// The node that passes a pick on takes it only where this node
+// proved which of the person's surfaces made it. A desk asks in
+// the interface and says its surface, so the pick handed to the
+// node that told the stub bears the surface this node proved; a
+// bare pick bears none, and is that node's to turn back.
+#[tokio::test]
+async fn a_pick_a_proved_surface_makes_of_a_stubs_row_bears_that_surface_to_its_teller() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_told_of_heron(&dir, By::Person);
+    let handed = skiff.asks.steering_for("kestrel", "heron");
+    let by_the_desk = steer_by(ON_HERON, &pick(), &json!("launcher"));
+    let answer = answered_in_the_interface(&skiff, &by_the_desk).await;
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "heron"}),
+        "wanted the desk's pick answered as told on heron: {answer}"
+    );
+    let bare = steer_by(ON_HERON, &pick(), &Value::Null);
+    let answer = answered_in_the_interface(&skiff, &bare).await;
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "heron"}),
+        "wanted a bare pick handed on too, for its teller to judge: {answer}"
+    );
+    let handed = handed_to(&handed);
+    let surfaces: Vec<_> = handed.iter().map(|steer| steer.asked_as().0).collect();
+    assert_eq!(
+        surfaces,
+        [Some("launcher".to_owned()), None],
+        "wanted the desk's pick to bear its surface and the bare one none"
+    );
+}
+
+// A Mac's node proves no surface: its kernel names no unit of a
+// process, and it declares no program as proving one. The node
+// that would pass a pick on takes none that bears no surface, so
+// a pick made on such a machine can't cross, and sent on it would
+// come back telling the person to pick on a row that offers them
+// nothing. So the node refuses it here, hands it to no link, and
+// says where the person answers: in the session's own window.
+#[tokio::test]
+async fn a_pick_made_where_the_node_can_prove_no_surface_is_refused_here_and_handed_to_no_link() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_told_of_heron(&dir, By::Person);
+    let handed = skiff.asks.steering_for("kestrel", "heron");
+    skiff.declared = dir.join("declares-nothing.json");
+    let refused = json!({"code": "refused", "message":
+        "skiff's node can prove no surface of the person's, so it passes no pick on to \
+         HERON1 on heron: open that session's window and answer in it"});
+    assert_eq!(
+        refusing(&skiff, ON_HERON, &pick()).await,
+        refused,
+        "wanted a bare pick refused here, saying where the person answers"
+    );
+    let by_the_desk = steer_by(ON_HERON, &pick(), &json!("launcher"));
+    let answer = answered_in_the_interface(&skiff, &by_the_desk).await;
+    assert_eq!(
+        answer["error"], refused,
+        "wanted a pick that says a surface refused the same: {answer}"
+    );
+    let line = refused["message"].as_str().unwrap_or_default();
+    assert!(
+        line.len() < 240 && line.starts_with("skiff"),
+        "wanted one line under 240 characters that names its machine first"
+    );
+    assert_eq!(
+        handed_to(&handed),
+        Vec::<Steer>::new(),
+        "wanted nothing handed to kestrel's link of a pick that can't cross"
     );
 }
 

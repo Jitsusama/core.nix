@@ -163,6 +163,13 @@ pub(super) const UNDIALLED: &str = "HERE takes no pick from MACHINE, which it di
 pub(super) const UNSEEN: &str = "MACHINE's node didn't say it saw the person's own login make \
                                  this pick, so HERE passes it on to nobody: answer on THERE";
 
+/// A pick that bears no surface the node of the machine it was made
+/// on proved made it, as a bare command's bears none.
+pub(super) const UNPROVED_SURFACE: &str = "MACHINE's node didn't say which surface of the \
+                                           person's made this pick, so HERE passes it on to \
+                                           nobody: pick it on the desk's row, or answer on \
+                                           THERE";
+
 /// What is handed on as a pick and is none: words, an answer in
 /// words, or a word no pick says.
 pub(super) const NO_PICK: &str = "only the shown choices can be picked from here, and this is \
@@ -187,7 +194,7 @@ pub(super) const APPROVAL: &str = "ADDRESS asks an approval, and HERE passes a y
                                    other machine: approve on THERE";
 
 /// Every refusal the page says, in the order of its rows.
-pub(super) const ALL: [&str; 37] = [
+pub(super) const ALL: [&str; 38] = [
     TYPED_ALL,
     SESSION,
     SHA,
@@ -220,6 +227,7 @@ pub(super) const ALL: [&str; 37] = [
     UNPROVED_PASSER,
     UNDIALLED,
     UNSEEN,
+    UNPROVED_SURFACE,
     NO_PICK,
     GONE,
     CHANGED,

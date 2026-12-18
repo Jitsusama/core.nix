@@ -5,9 +5,9 @@
 //! sends it on to heron as the person's own only where it can hold
 //! to all of it: the asker is that link's end by the kernel's
 //! marks, skiff dialled wren itself by a line that names it,
-//! wren's node saw the person's own login make the pick, and the
-//! pick gives one of the choices the session's ask shows now, or
-//! `seen` of a look it shows. Any other is refused in one line
+//! wren's node saw the person's own login make the pick and proved
+//! the surface that made it, and the pick gives one of the choices
+//! the session's ask shows now, or `seen` of a look it shows. Any other is refused in one line
 //! that ends on where the person answers, and a pick for a machine
 //! out of skiff's reach is handed nowhere, in words that open so.
 
@@ -63,11 +63,13 @@ fn pick(value: &str) -> Value {
 }
 
 /// The ask to pass `steer` on, made on wren for heron's session,
-/// which wren's node checked and skiff dialled wren for by name,
-/// each word of `other` said in place of what it would say.
+/// which wren's node checked and proved its launcher made and
+/// skiff dialled wren for by name, each word of `other` said in
+/// place of what it would say.
 fn passed(steer: &Value, other: &Value) -> Value {
     let mut passed = json!({"from": "wren", "address": ON_HERON, "steer": steer,
-                            "on": "heron", "checked": true, "dialled": true});
+                            "on": "heron", "checked": true, "dialled": true,
+                            "surface": "launcher"});
     for (word, said) in other.as_object().into_iter().flatten() {
         passed[word] = said.clone();
     }
@@ -113,7 +115,7 @@ async fn a_pick_made_on_a_machine_this_node_dialled_by_name_is_vouched_and_sent_
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
     let skiff = skiff_ending_wrens_link(&dir, &asking());
     let handed = skiff.asks.steering_as("heron");
-    let launched = passed(&pick("ebb"), &json!({"surface": "launcher"}));
+    let launched = passed(&pick("ebb"), &json!({}));
     assert_eq!(
         said(&skiff, &launched).await,
         json!({"Ok": {"Steered": {"machine": "heron"}}}),
@@ -122,7 +124,7 @@ async fn a_pick_made_on_a_machine_this_node_dialled_by_name_is_vouched_and_sent_
     let seen = json!({"act": "answer", "look": "L1", "value": "seen", "raised": 2,
                       "from": "joel", "id": "talk-2"});
     assert_eq!(
-        said(&skiff, &passed(&seen, &json!({}))).await,
+        said(&skiff, &passed(&seen, &json!({"surface": "page"}))).await,
         json!({"Ok": {"Steered": {"machine": "heron"}}}),
         "wanted a look said seen told on heron too"
     );
@@ -149,7 +151,7 @@ async fn a_pick_made_on_a_machine_this_node_dialled_by_name_is_vouched_and_sent_
         vouched,
         [
             "relayed pick vouched: made on wren by its launcher, for HERON1 on heron",
-            "relayed pick vouched: made on wren, for HERON1 on heron",
+            "relayed pick vouched: made on wren by its page, for HERON1 on heron",
         ],
         "wanted one line of the log for each pick vouched, naming no choice"
     );
@@ -186,6 +188,41 @@ async fn a_pick_is_passed_on_only_for_the_end_of_the_link_with_the_machine_it_wa
         Vec::<Steer>::new(),
         "wanted nothing sent to heron for an asker that isn't proved"
     );
+}
+
+// A machine's node tells the person's own login by less than it
+// proves a surface by: on a Mac a process an agent's session left
+// behind reads as that login. So what a node passes on for another
+// machine is only a pick that machine's node proved a surface of
+// the person's made. One whose frame bears none, as a bare
+// command's does, is turned back to the desk's row, whatever else
+// holds of it, and nothing is sent.
+#[tokio::test]
+async fn a_pick_that_bears_no_proved_surface_is_turned_back_to_the_desks_row() {
+    let unsaid = json!({"from": "wren", "address": ON_HERON, "steer": pick("ebb"),
+                        "on": "heron", "checked": true, "dialled": true});
+    let refused = vec![
+        (
+            json!({ "SteerPassed": unsaid }),
+            words::UNPROVED_SURFACE,
+            "a pick whose frame says no surface",
+        ),
+        (
+            passed(&pick("ebb"), &json!({"surface": null})),
+            words::UNPROVED_SURFACE,
+            "a pick whose frame says its surface is none",
+        ),
+        (
+            passed(&pick("neap"), &json!({"surface": null})),
+            words::UNPROVED_SURFACE,
+            "a pick by no surface, of a choice the ask doesn't show",
+        ),
+    ];
+    assert!(
+        words::UNPROVED_SURFACE.contains(": pick it on the desk's row, or answer on "),
+        "wanted the line's way to open on the desk's row"
+    );
+    each_refused(refused).await;
 }
 
 /// Says each of `refused`, a passed pick with the words it is

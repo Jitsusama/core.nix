@@ -2,9 +2,13 @@
 //! session of a machine this node links through another's node, held
 //! here as a stub, is listed where its stub says it asks its person
 //! or shows them a look, as a session of the machine the stub names.
+//! A row that was listed stays listed, wanting nothing, while its
+//! stub is told, and each row says whether a pick made here can
+//! cross to its session.
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use serde_json::{Value, json};
 
@@ -194,11 +198,18 @@ async fn a_stub_that_begins_to_ask_wakes_whoever_watches_the_sessions() {
     );
 }
 
+// The person answered a cloud session's ask in its own window, its
+// stub was told again without the want, and its row left the list.
+// A desk that keeps each ask it read can't tell a session that asks
+// no more from one told of no more, so it kept the answered ask as
+// one nobody heard. A row that was listed stays, wanting nothing,
+// at the time it last said, and the watch is told it moved.
 #[tokio::test]
-async fn a_stub_whose_ask_was_answered_is_listed_no_more() {
+async fn a_stub_whose_ask_was_answered_stays_listed_wanting_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     store.start_elsewhere("h-1", "kestrel", stub(("h-1", "HERON1"), &asking()));
+    store.start_elsewhere("h-2", "kestrel", stub(("h-2", "HERON2"), &json!({})));
     let skiff = skiff(dir.path(), &store);
     assert!(
         said(&skiff, "session").contains_key("session:h-1"),
@@ -206,13 +217,145 @@ async fn a_stub_whose_ask_was_answered_is_listed_no_more() {
     );
     let told = daemon::Holds::told(&skiff, "session").expect("a watch of the sessions");
     let before = *told.borrow();
+    let mut answered = stub(("h-1", "HERON1"), &json!({}));
+    answered["state"] = json!("busy");
+    store.start_elsewhere("h-1", "kestrel", answered);
+    skiff.read_sessions();
+    let sessions = said(&skiff, "session");
+    let row = sessions
+        .get("session:h-1")
+        .expect("its stub told again without the want leaves the row listed");
+    assert_eq!(
+        (row.get("wants"), &row["at"], &row["machine"]),
+        (None, &json!(SINCE), &json!("heron")),
+        "wanting nothing, at the time its row last said: {row}"
+    );
+    assert_eq!(
+        (&row["state"], &row["standing"]),
+        (&json!("busy"), &json!("running")),
+        "and standing as its stub says now: {row}"
+    );
+    assert!(*told.borrow() > before, "and the watch is told it moved");
+    assert!(
+        !sessions.contains_key("session:h-2"),
+        "a stub no row was listed of is listed nowhere still"
+    );
+    let before = *told.borrow();
+    skiff.read_sessions();
+    assert_eq!(
+        *told.borrow(),
+        before,
+        "a row that stays as it stood wakes no watch"
+    );
+}
+
+// A row stays only while its stub is told: once the node that told
+// it tells of its session no more, the row leaves and the watch is
+// told, so a desk reads that its machine tells of it no more. And
+// a stub that asks again is listed by the time it began to.
+#[tokio::test]
+async fn a_row_that_stayed_leaves_once_its_stub_is_told_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("h-1", "kestrel", stub(("h-1", "HERON1"), &asking()));
+    store.start_elsewhere("h-3", "kestrel", stub(("h-3", "HERON3"), &showing()));
+    let skiff = skiff(dir.path(), &store);
+    store.start_elsewhere("h-1", "kestrel", stub(("h-1", "HERON1"), &json!({})));
+    store.start_elsewhere("h-3", "kestrel", stub(("h-3", "HERON3"), &json!({})));
+    skiff.read_sessions();
+    let stayed = said(&skiff, "session");
+    assert_eq!(
+        (&stayed["session:h-1"]["at"], &stayed["session:h-3"]["at"]),
+        (&json!(SINCE), &json!(LOOKED)),
+        "each stays at the time its row last said"
+    );
+    let told = daemon::Holds::told(&skiff, "session").expect("a watch of the sessions");
+    let before = *told.borrow();
+    store
+        .remove_presence("h-1", "kestrel")
+        .expect("its stub is told no more");
+    let again = "2026-12-17T11:45:00.000Z";
+    let mut asks_again = asking();
+    asks_again["wants"]["since"] = json!(again);
+    store.start_elsewhere("h-3", "kestrel", stub(("h-3", "HERON3"), &asks_again));
+    skiff.read_sessions();
+    let sessions = said(&skiff, "session");
+    assert!(
+        !sessions.contains_key("session:h-1"),
+        "a row whose stub is told no more leaves the list"
+    );
+    assert!(*told.borrow() > before, "and the watch is told it went");
+    let row = &sessions["session:h-3"];
+    assert_eq!(
+        (&row["wants"]["since"], &row["at"]),
+        (&json!(again), &json!(again)),
+        "one that asks again is listed by when it began to: {row}"
+    );
     store.start_elsewhere("h-1", "kestrel", stub(("h-1", "HERON1"), &json!({})));
     skiff.read_sessions();
     assert!(
         !said(&skiff, "session").contains_key("session:h-1"),
-        "its stub told again without the want takes the row away"
+        "and one told again that asks nothing is listed by nothing kept of it"
     );
-    assert!(*told.borrow() > before, "and the watch is told it went");
+}
+
+/// What a machine declares that names a program as proving its
+/// surfaces, written under `dir`: the file's path.
+fn declaring_a_prover(dir: &Path) -> std::path::PathBuf {
+    let declared = json!({
+        "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        "proves_surfaces": {"unit": "background.slice/agents.service",
+                            "program": "/bin/agents"},
+    });
+    let file = dir.join("declared.json");
+    std::fs::write(&file, declared.to_string()).expect("what it declares is written");
+    file
+}
+
+// The node that passes a pick on takes it only by a surface the
+// node of the machine it was made on proved. A desk that offered
+// the choices where that node proves none, as on a Mac, would have
+// each pick refused, and a desk can't tell which machine it is on.
+// So each row says whether a pick made here can cross: only where
+// the machine declares a program as proving its surfaces and its
+// kernel names the unit a process runs in. No session judged says
+// the word.
+#[tokio::test]
+async fn a_stubs_row_says_whether_a_pick_made_here_can_cross() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_elsewhere("h-1", "kestrel", stub(("h-1", "HERON1"), &asking()));
+    let own = json!({"session": "s-1", "addresses": ["SKIFF1"], "groups": [],
+                     "busy": false, "state": "listening",
+                     "at": jiff::Timestamp::now().to_string()});
+    store.start_here("s-1", own, true);
+    let mut skiff = skiff(dir.path(), &store);
+    let crosses = |skiff: &Shared<Memory>| {
+        let sessions = said(skiff, "session");
+        assert_eq!(
+            sessions["session:s-1"].get("picks_cross"),
+            None,
+            "a session judged says nothing of a pick crossing"
+        );
+        sessions["session:h-1"]["picks_cross"].clone()
+    };
+    assert_eq!(
+        crosses(&skiff),
+        json!(false),
+        "no pick crosses from a machine that declares nothing as proving its surfaces"
+    );
+    skiff.declared = declaring_a_prover(dir.path());
+    assert_eq!(
+        crosses(&skiff),
+        json!(true),
+        "a pick crosses from a machine whose node can prove a surface"
+    );
+    skiff.processes = Arc::new(Processes::Listed(dir.path().join("nowhere")));
+    assert_eq!(
+        crosses(&skiff),
+        json!(false),
+        "and none from one whose kernel names no unit of a process, as a Mac's"
+    );
 }
 
 #[tokio::test]

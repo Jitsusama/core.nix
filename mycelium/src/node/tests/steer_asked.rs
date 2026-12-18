@@ -20,13 +20,15 @@
 //! interface, by what it says or by what the node can't do
 //! (`steer_asked/no_steer.rs`), and what one it hands nowhere, its
 //! session's machine out of reach, is answered there
-//! (`steer_asked/unreached.rs`).
+//! (`steer_asked/unreached.rs`). And what a steer asked there bears
+//! of the surface its client says asks it (`steer_asked/surfaced.rs`).
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
 mod no_steer;
 mod passed;
+mod surfaced;
 mod unreached;
 
 /// The address the one session on skiff goes by.
