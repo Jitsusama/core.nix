@@ -8739,7 +8739,8 @@ ShellRoot {
         // no window for stays, and is counted as an ask he could reach by no road.
         agents.wants = {};
         const panelRow = () => forYou().find(one => one.key === "on:waiting:want:WANTF");
-        const panelled = [panelRow()?.side, panelRow()?.verb, panelRow()?.stays === true,
+        const panelled = [panelRow()?.side, panelRow()?.verb, panelRow()?.verbSaid,
+            panelRow()?.stays === true,
             (panelRow()?.verbs() ?? []).map(one => one.name)];
         panelRow()?.run();
         const panelWent = [Sessions.wentTo?.address ?? null, now.asksUnreached];
@@ -8756,10 +8757,10 @@ ShellRoot {
         Sessions.parked = [];
         agents.wants = answersHeld;
         root.same("a yes asked with no answers says it's answered in its window, its Return "
-            + "goes there, one it could open no window for is counted and stays, and parked "
-            + "it is the row it was",
+            + "goes there, said whole on the foot, one it could open no window for is counted "
+            + "and stays, and parked it is the row it was",
             [panelled, panelWent, panelUnreached, panelParked],
-            [["needs your answer \u00b7 in its window", "go to", false,
+            [["needs your answer \u00b7 in its window", "go to", "go to it", false,
                 ["Go To", "Save It for Later"]],
                 ["WANTF", 0], [1, true], [false, "Deal With It"]]);
         asked[0]?.run();

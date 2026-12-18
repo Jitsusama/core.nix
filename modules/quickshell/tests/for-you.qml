@@ -357,6 +357,16 @@ QtObject {
             [says([forYou], [menu]), says([forYou, history], [{ key: "on:waiting:done:x" }]),
                 says([forYou, menu, entry], [{ key: "verb:go" }])],
             ["not a menu", "History keeps this", "from its own line"]);
+        // The foot at rest tells a menu from an entry as these refusals do, by Return's
+        // word: "in" on a menu of For You's, its own row or one inside it, where an
+        // entry's Return opens it. A holder met outside For You is none of its menus.
+        expect("a menu of For You's is its own row or a holder inside it, never an entry "
+            + "there nor a holder met outside it",
+            [Clears.menuWithin([], forYou), Clears.menuWithin([forYou], menu),
+                Clears.menuWithin([forYou], history), Clears.menuWithin([forYou, menu], entry),
+                Clears.menuWithin([], menu),
+                Clears.menuWithin([{ key: "now" }], { key: "on:desktop", verb: "more" })],
+            [true, true, true, false, false, false]);
         expect("a to-do the to-do daemon gives no way to clear says so, ending on what he can "
             + "press, and an ask he saved that it is kept",
             [says([forYou, menu], [{ unended: "unclearedSave" }]),

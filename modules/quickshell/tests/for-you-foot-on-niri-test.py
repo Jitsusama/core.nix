@@ -68,6 +68,23 @@ def hints(shown: Json) -> list[str]:
     return [said.replace("\xa0", " ") for said in shown["hints"]]
 
 
+def on_the_look(shell: Shell, look: str) -> None:
+    """Open For You on the look's row by its link, at rest in normal, where the foot names keys.
+
+    The link opens For You on the look's row whichever menu holds it, so a case stands as For
+    You's rows are laid out anew.
+    """
+    shell.as_account(shell.ipc("look", "footed"))
+    shell.launcher_until(
+        lambda shown: (
+            shown["open"] and shown["keys"] and (shown["selected"] or {}).get("name") == look
+        )
+    )
+    # What a link opens drops every key for a moment (Prompt.qml's linkQuiet), Escape too.
+    time.sleep(launcher_on_niri.LINK_QUIET + 0.1)
+    shell.normal()
+
+
 @pytest.mark.parametrize(
     ("scale", "keeps", "marks_gone"),
     [("1.5", [*LOOK_KEEPS, KEYS], 0), ("2", LOOK_KEEPS, 0), ("2.25", LOOK_KEEPS, 1)],
@@ -80,24 +97,40 @@ def test_a_looks_foot_keeps_return_clear_and_later(
     At 1.5 Return said only "open"; at 2 it named Return, - up and Space ?, and neither dd nor
     ss (2026-12-18, the person: "not all things react to a dd"). Now every other key gives way
     first, Space ? the last of them, and no mark does while the three have room; at 2.25 they
-    have none beside the marks, which then give way to them, and to no key besides. The link
-    opens For You on the look's row whichever menu holds it, so the case stands as For You's
-    rows are laid out anew.
+    have none beside the marks, which then give way to them, and to no key besides.
     """
     shell.as_account(f"niri msg output winit scale {scale}")
     try:
-        shell.as_account(shell.ipc("look", "footed"))
-        shell.launcher_until(
-            lambda shown: (
-                shown["open"] and shown["keys"] and (shown["selected"] or {}).get("name") == look
-            )
-        )
-        # What a link opens drops every key for a moment (Prompt.qml's linkQuiet), Escape too.
-        time.sleep(launcher_on_niri.LINK_QUIET + 0.1)
-        shell.normal()
+        on_the_look(shell, look)
         shell.launcher_until(
             lambda shown: hints(shown) == keeps and min(shown["keysRoom"]["gone"], 1) == marks_gone
         )
     finally:
         shell.close_launcher()
         shell.as_account("niri msg output winit scale 1")
+
+
+def test_a_menus_foot_says_in_where_an_entrys_says_open(shell: Shell, look: str) -> None:
+    """The foot tells a menu of For You's from an entry by what Return does on each.
+
+    Return on an entry opens it, and the foot names the dd that clears it and the ss that saves
+    it. The row that holds it is a menu, which no key clears or saves: one step up, its foot
+    says Return goes in, as dd's refusal there ends, and names neither dd nor ss.
+    """
+    try:
+        on_the_look(shell, look)
+        shell.launcher_until(
+            lambda shown: (
+                hints(shown)[:1] == LOOK_KEEPS[:1] and set(LOOK_KEEPS) <= set(hints(shown))
+            )
+        )
+        shell.send_chars("-")
+        shell.launcher_until(
+            lambda shown: (
+                (shown["selected"] or {}).get("name") != look and hints(shown)[:1] == ["\u21b5 in"]
+            )
+        )
+        menu = hints(shell.showing())
+        assert not {"dd clear", "ss later"} & set(menu), menu
+    finally:
+        shell.close_launcher()
