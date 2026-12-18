@@ -21,7 +21,7 @@ const HARBOURS: &str = "SHARBOUR";
 fn typed_stays() -> Value {
     json!({"unfenced": ["typed/skiff"], "sources": {"typed": {
         "units": [[["skiff"], "id"]],
-        "fields": {"at": "time", "chars": "count"},
+        "fields": {"at": "time", "chars": "count", "sha": "hex"},
         "stays": ["skiff"],
     }}})
 }
@@ -139,6 +139,45 @@ async fn a_worker_machine_is_told_a_line_typed_to_a_session_only_where_it_is_sho
             "and the day's record keeps the judge's answer either way, once"
         );
     }
+}
+
+// The person's steward, of what a worker machine is told of a line
+// typed at home (WCJQSG 90019648): that it was typed, when, to
+// which hypha and how long it was. A sum of the line is a fifth
+// thing. Its key lies where a fenced command at home reads it, so a
+// session carried off with the key could try a short line's words
+// against a sum told where it then runs.
+#[tokio::test]
+async fn a_worker_machine_is_told_a_line_typed_with_no_sum_of_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let mut shared = easing_skiff(&socket, &["remote"]).await;
+    let _stops = Stops(shared.stopped.clone());
+    asked_by_wren(&mut shared, dir.path());
+    let unit = format!("typed/skiff/{HARBOURS}");
+    assert_eq!(
+        wren_asks(&shared, &[unit.as_str()]),
+        (Vec::new(), Vec::new()),
+        "the unit is kept for the worker machine, with nothing said of it yet"
+    );
+    let mut summed = typed_to(HARBOURS);
+    summed["fields"]["sha"] = json!("0123456789abcdef");
+    let now = jiff::Timestamp::now().as_millisecond();
+    let taken = shared.sensing.tray.found("typed", &[summed], now);
+    assert_eq!(
+        taken.map(|found| found.moved),
+        Ok(1),
+        "the reader's line is held, its sum with it"
+    );
+
+    let told = wren_asks(&shared, &[unit.as_str()]);
+
+    assert_eq!(
+        told,
+        (vec![typed_to(HARBOURS)], Vec::new()),
+        "a line typed to a session shown to be work is told with when and how long, \
+         and no sum of it"
+    );
 }
 
 // An address is a session's id cut to its last eight, so two

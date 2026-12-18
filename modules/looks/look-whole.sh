@@ -51,8 +51,8 @@ look-whole  copy a look's whole file out of its hypha
 USAGE
   look-whole QUESTS QUEST PATH SUM DEST
 
-  QUESTS  the folder holding each quest's folder
-  QUEST   the quest's id, one folder's name
+  QUESTS  the folder holding each hypha's folder
+  QUEST   the hypha's id, one folder's name
   PATH    the file's place within the hypha's folder, each
           step a name: none empty, none . or ..
   SUM     the sha256 of its bytes, 64 small hex letters
@@ -63,7 +63,7 @@ EXIT
   1   the copy couldn't be made
   64  asked wrongly
   65  it is past 5 MiB, or not the bytes SUM names
-  66  the quest's folder or the file isn't here yet
+  66  the hypha's folder or the file isn't here yet
   77  a part of its path is a link, or no plain file
 EOF
     exit 0

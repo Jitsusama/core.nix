@@ -507,6 +507,7 @@ describe("sprouting", () => {
 			ok: false,
 			reason:
 				"mycelium sprout couldn't be started here (EAGAIN), so nothing was sprouted",
+			nothingAsked: true,
 		});
 	});
 
@@ -522,6 +523,7 @@ describe("sprouting", () => {
 			ok: false,
 			reason:
 				"this session's folder, /gone, is gone, so mycelium can't run from it",
+			nothingAsked: true,
 		});
 	});
 

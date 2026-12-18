@@ -59,7 +59,7 @@ import {
 	roundOf,
 	takeAskPlace,
 } from "./ask-place.ts";
-import { type RoundSeat, reportRoster } from "./ask-roster.ts";
+import { onlyRefused, type RoundSeat, reportRoster } from "./ask-roster.ts";
 import { type AskParams, releaseIdentity } from "./ask-round.ts";
 import { collectOne, stopRound } from "./ask-settle.ts";
 import { askStack } from "./ask-stack.ts";
@@ -172,6 +172,10 @@ export async function runAsk(
 			try {
 				const unkept = placing ? owedProblem(params) : undefined;
 				if (unkept !== undefined) return refuse(unkept);
+				// Before anything is bound or asked: an action that reads no
+				// `only` would ask everybody under a call that named two.
+				const unread = onlyRefused(action, params.only);
+				if (unread !== undefined) return refuse(unread);
 				// Before the change is bound, because this one is about the
 				// roster and not about any change. Binding first made the
 				// listing refuse from exactly the position it exists to be

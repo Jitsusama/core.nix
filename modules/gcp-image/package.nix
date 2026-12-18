@@ -9,16 +9,10 @@
 rustPlatform.buildRustPackage rec {
   pname = "gcp-image";
   version = "0.1.0";
-  src = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
-      ./Cargo.toml
-      ./Cargo.lock
-      ./src
-      ./tests
-    ];
+  src = import ../crate-source lib {
+    manifest = ./Cargo.toml;
+    also = [ ./tests ];
+    beside = [ ../terminal-kit/Cargo.toml ];
   };
   sourceRoot = "${src.name}/gcp-image";
   cargoLock.lockFile = ./Cargo.lock;

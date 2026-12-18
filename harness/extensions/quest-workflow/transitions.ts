@@ -38,6 +38,10 @@ import {
 	linesAnswer,
 	pageWithLines,
 } from "../../lib/internal/quest/documents/person-lines-said.ts";
+import {
+	untickedAtSeal,
+	untickedPut,
+} from "../../lib/internal/quest/documents/unticked-at-seal.ts";
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
@@ -54,7 +58,7 @@ import {
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
-import { logOf } from "./lifecycle.ts";
+import { appendJourneyEntry, logOf } from "./lifecycle.ts";
 import { ownTreeOf } from "./own-tree.ts";
 import { saidOfTheirLine, takenInLog } from "./sessions/answered-in-log.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
@@ -584,6 +588,9 @@ async function dispatch(
 			if (typeof taken === "object") return taken;
 			const said = (result: QuestResult) =>
 				saidOfTheirLine(result, ctx, action, params, taken);
+			// What the loaded hypha would leave unticked, read before the seal
+			// and put to the cell that asked for it once the seal has gone on.
+			const unticked = untickedAtSeal(state, params);
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -644,7 +651,18 @@ async function dispatch(
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
-			return said(saidWithSeal(sealed, undelivered));
+			const whole = saidWithSeal(sealed, undelivered);
+			if (!sealed.ok || !whole.ok || unticked === undefined) {
+				return said(whole);
+			}
+			const put = await untickedPut(unticked, {
+				...(state.questTitle ? { title: state.questTitle } : {}),
+				...(pi.events ? { bus: pi.events } : {}),
+				journal: (line) => appendJourneyEntry(state, line),
+			});
+			return said(
+				put === "" ? whole : { ...whole, message: `${whole.message} ${put}` },
+			);
 		}
 		case "reopen":
 			return reopenQuest(state, params);
