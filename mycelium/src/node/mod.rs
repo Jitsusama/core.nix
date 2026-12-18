@@ -3957,8 +3957,8 @@ async fn rested(
 /// none, as each does when its node starts, so its first dial may take the
 /// other's link over the once, as that machine's does this one's when it
 /// comes again; a claim that can't be looked at rests nothing, said where
-/// it ends a rest; and only a machine beside is rested on, never its
-/// machine or the maker this machine keeps.
+/// it ends a rest; and only a machine beside is rested on, never a
+/// machine this one made or the maker this machine keeps.
 ///
 /// The room is the one the way keeps the name of
 /// ([`Dial::machine`]) or, of a way that keeps none, as the node's
@@ -4018,8 +4018,8 @@ async fn resting_on_its_dial(
 /// one it was given and didn't make, no worker of its own by its way in,
 /// that said it declares itself a worker as this machine does, and that the
 /// record of which machine made this one, which must be read, doesn't name.
-/// So a maker's dial of its machine and an agents' machine's of the maker
-/// it keeps are never this, nor is a machine yet to say what it declares,
+/// So a maker's dial of the machine it made and an agents' machine's of the
+/// maker it keeps are never this, nor is a machine yet to say what it declares,
 /// or any where that record can't be read or this node keeps no folder it
 /// would stand in.
 ///
