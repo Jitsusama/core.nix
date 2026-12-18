@@ -76,6 +76,7 @@ mod own_count_above;
 mod own_word_record;
 mod passed_by;
 mod quest_looked;
+mod reader_asked;
 mod removed;
 #[path = "renamed/exchanged.rs"]
 mod renamed;
@@ -3631,17 +3632,9 @@ pub struct Exchange {
     /// is a worker let go, said then, once, where something refused
     /// still stands ([`Self::says_let_go`]).
     waited: BTreeSet<String>,
-    /// The version the other end, a worker, last said of each file whose
-    /// copy this end then held alike or settled against its own, by
-    /// quest and file: whatever this end says of the file to that worker
-    /// is said over it ([`Self::over_theirs`]), the counts of other
-    /// machines among them, which no ledger takes of a worker, so one
-    /// holding a count this end's lacks reads this end's copy newer and
-    /// takes it. Forgotten as the worker says the file again, until that
-    /// copy is settled too, so nothing it wrote and hasn't sent is said
-    /// over; but kept on where it says a copy this end sent it before
-    /// ([`Self::held_alike`]).
-    settled: BTreeMap<String, BTreeMap<String, Version>>,
+    /// What this end keeps of the other end's word, a worker's, of its
+    /// files, to say its own copies over ([`Self::over_theirs`]).
+    settled: said_over::Over,
     /// This end's journey of each quest as this link's worker last said
     /// it held it, under its hash: what the worker's next entries are
     /// added against ([`Self::journey_base`]). Kept with the link, so a
@@ -4656,7 +4649,7 @@ impl Exchange {
             full: BTreeMap::new(),
             long: BTreeMap::new(),
             waited: BTreeSet::new(),
-            settled: BTreeMap::new(),
+            settled: said_over::Over::default(),
             held_journeys: BTreeMap::new(),
             rehashed: BTreeMap::new(),
             whole_refused: BTreeSet::new(),
@@ -5881,6 +5874,7 @@ impl Exchange {
     fn settle_over(&mut self, id: &str, key: &str, theirs: &Version) {
         if self.worker && theirs.names_within(SAID_OVER.0, SAID_OVER.1) {
             self.settled
+                .versions
                 .entry(id.to_owned())
                 .or_default()
                 .insert(key.to_owned(), theirs.clone());
@@ -5897,12 +5891,12 @@ impl Exchange {
     /// it whatever it holds, and nothing the worker said is entered or
     /// said to any other machine.
     fn over_theirs(&self, mut says: Vec<Say>) -> Vec<Say> {
-        if self.settled.is_empty() {
+        if self.settled.versions.is_empty() {
             return says;
         }
         let over = |quest: &str, file: &str, state: &mut State| {
-            let kept = self.settled.get(quest).and_then(|kept| kept.get(file));
-            if let Some(theirs) = kept {
+            let kept = self.settled.versions.get(quest);
+            if let Some(theirs) = kept.and_then(|kept| kept.get(file)) {
                 state.version = state.version.joined(theirs);
             }
         };
@@ -7664,18 +7658,6 @@ impl Exchange {
         own && self.serves(id) && !self.above_alone(id)
     }
 
-    /// Whether file `key` of quest `id`, sent by the other end, is
-    /// its own journal of a day ([`Self::takes_own`]) that this link
-    /// asked it for and hasn't taken yet. One it sends unasked, or
-    /// while the ask waits its turn, is said as any file a reader
-    /// sends is, once a link ([`Self::takes`]), and not at each
-    /// sending.
-    fn asked_own(&self, id: &str, key: &str) -> bool {
-        let file = (id.to_owned(), key.to_owned());
-        let asked = self.wanted.contains_key(&file) || self.unanswered.contains(&file);
-        asked && self.takes_own(id, key)
-    }
-
     /// How a finding says the other end, a worker, is given quest
     /// `id`: to write, or only to read, as one whose own journal
     /// met a writer's bound is.
@@ -7713,23 +7695,6 @@ impl Exchange {
         }
     }
 
-    /// Asks the other end, a worker given quest `id` only to read,
-    /// for its own journal of each day that `files` names
-    /// ([`journey::own_day`]), as a worker given the quest to write is
-    /// asked for a file, within the same bounds and in the same
-    /// turns ([`Self::written_by_worker`]), and for no other file.
-    fn asks_own(&mut self, id: &str, files: &BTreeMap<String, State>) -> Vec<Say> {
-        let own = |(key, _): &(&String, &State)| journey::own_day(key, &self.other);
-        let own: BTreeMap<String, State> = (files.iter().filter(own))
-            .map(|(key, theirs)| (key.clone(), theirs.clone()))
-            .collect();
-        // Never of a quest it is served for the README above its own.
-        if own.is_empty() || self.above_alone(id) {
-            return Vec::new();
-        }
-        self.written_by_worker(id, &own)
-    }
-
     /// Keeps each of `files` the other end, a worker given quest `id`
     /// only to read, says it changed there, to hear once it is given
     /// the quest to write ([`Untaken::read_holds`]), up to
@@ -7737,7 +7702,8 @@ impl Exchange {
     /// are: each that a worker given the quest to write may write
     /// ([`worker_writes`]), its own journal of a day apart where it
     /// is taken ([`Self::takes_own`]), which is asked for
-    /// ([`Self::asks_own`]), held other than as this end
+    /// ([`Self::asks_own`]), and one asked for to keep first apart
+    /// ([`Self::asks_first`]), held other than as this end
     /// holds it under a change of the worker's own that this end's
     /// version hasn't seen and this end said no copy of its own over
     /// ([`Self::seen_of_theirs`]). A copy it only took from here carries no
@@ -7769,6 +7735,7 @@ impl Exchange {
                 .filter(crosses)
                 .is_some_and(|shared| worker_writes(&shared))
                 && !self.takes_own(id, key)
+                && !self.settled.asked(id, key)
                 && theirs.hash.as_deref().is_some_and(is_hash)
                 && ours.hash != theirs.hash
                 && !self.seen_of_theirs((id, key), &ours.version, &theirs.version)
@@ -11277,28 +11244,6 @@ impl Exchange {
         self.forgets_places(id);
     }
 
-    /// Forgets all this link asked of quest `id`, and would ask in its
-    /// turn, of the other end, a worker given the quest only to read,
-    /// but its own journal of each day ([`Self::takes_own`]): the one
-    /// file asked of such a worker, so what was asked of it while it
-    /// was given the quest to write is asked no longer.
-    fn asks_own_alone(&mut self, id: &str) {
-        let reads = self.lent() && !self.undeclared && self.serves(id);
-        let reads = reads && !self.above_alone(id);
-        let other = self.other.clone();
-        let own = |key: &str| reads && journey::own_day(key, &other);
-        if let Some(queued) = self.to_want.get_mut(id) {
-            queued.retain(|key| own(key));
-            if queued.is_empty() {
-                self.to_want.remove(id);
-            }
-        }
-        self.wanted
-            .retain(|(quest, key), _| quest != id || own(key));
-        self.unanswered
-            .retain(|(quest, key)| quest != id || own(key));
-    }
-
     /// How many files of quest `id`'s handover are asked of the other
     /// end and not yet taken ([`HANDOVER_AT_ONCE`]).
     fn handover_asked_of(&self, id: &str) -> usize {
@@ -12643,6 +12588,9 @@ impl Exchange {
     ) -> io::Result<Vec<Say>> {
         true_to_hash(id, key, theirs, body)?;
         self.unkeep(id, key);
+        if self.settled.unasked(id, key) && self.reads(id) {
+            return Ok(self.keeps_first(id, key, theirs, body));
+        }
         // One of a quest stopped since it was sent, as another link's
         // look may stop it while this file is hashed, is let be: held
         // anew and kept, its ledger would share the quest again.

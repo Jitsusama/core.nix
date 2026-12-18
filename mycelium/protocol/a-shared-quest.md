@@ -849,7 +849,64 @@ this machine's copy is said to it again at once, and a worker whose
 link began again while this machine wrote takes what this machine
 holds now; bytes this machine never sent it stay, and so does an
 earlier copy it wrote over this machine's newer one, under a version
-that holds this machine's, which is its own change. A copy this
+that holds this machine's, which is its own change. What a reader
+wrote itself gives way in one case alone, said next, and only once
+its copy is kept on this machine. One more file
+of a quest given only to read is said over: one of the record, the
+worker's own journal of a day apart, that the worker holds under
+another hash than this machine's and names at a count of this
+machine's own above the one this machine holds. Only this machine
+counts its own changes and such a worker writes none of that file,
+so the count is one this machine gave an earlier copy and lost, as
+a ledger written whole from an older state leaves it; left so, the
+worker's copy reads as the newer for good and this machine's never
+crosses. Only the count went back, never the file, so this
+machine's text is taken as the newer. A worker that names a count
+of a third machine above the one this machine holds is left out:
+its copy carries a change this machine lacks, more than a count it
+lost. This machine counts its copy one past the count the worker
+named, enters the worker's copy as the one of this machine's that
+the worker holds, so a link that ends before the worker takes this
+machine's is settled as the next begins, and says its copy to the
+worker again over the worker's version. The worker's copy gives way.
+Where its version names no change of the worker's own it is a copy
+this machine sent, and is kept nowhere. Where it names one, the copy
+may hold what the worker wrote on a copy this machine sent it, which
+nothing tells from one it only took, so nothing that stands there is
+laid over with no way back: this machine asks the worker for the
+copy, as it asks for the worker's own journal of a day, and writes
+it through to the disk under
+`~/.local/state/mycelium/before-share/deleted/<QUEST>/<when>/`, in
+`counted-past/<WORKER>/record/` at its path, before anything is
+counted or said. The copy is written as it would land in the record
+on this machine, each place under a home folder under this
+machine's, so it reads against this machine's own, and is synced
+through what wrote it and no folder with it. It is in no quest's
+record and crosses to no machine. What is kept so is held to the
+size a quest's files that went at another machine's word are, and
+with them: the oldest lots go first, never the one just
+kept, so a copy kept there goes once later lots fill the size. A
+copy that never comes, or can't be kept,
+has nothing counted and nothing said over it on that link, and is
+asked for as the next link begins; of one that can't be kept the log
+says `FILE of QUEST, which WORKER, a worker given it only to read,
+holds under a count of this machine's own above the one held here
+and a change of its own, couldn't be kept here before this machine's
+copy is said over it, so nothing is counted and nothing said of it
+on this link, and it is asked for again as the next begins: WHY`. A
+file a worker may send none of, as its harness log, is left as it is
+under a change of the worker's own. The node's log says once a file
+counted so: `FILE of QUEST is held by WORKER, a worker given it only
+to read, under another hash at N changes of this machine's own,
+where this machine counts M: this machine lost count of it, so its
+copy is counted past what the worker said and is said to the worker
+again, and the copy the worker holds gives way to it there, kept
+here first at PATH`, or for one kept nowhere `kept nowhere: it names
+no change of the worker's own`. A count past half the counts
+there are is counted past by nothing, so a worker that names what it
+likes leaves this machine as many changes to count as it takes; nor
+is the file of a worker given the quest to write, whose version is
+read as any it says. A copy this
 machine's stands over, said again by the worker as it is, is answered
 with this machine's said newer once more, and isn't asked for again on
 that link until the worker has held this machine's copy or this
@@ -947,7 +1004,9 @@ the file hasn't seen and this machine said no copy of its own over
 QUEST only to read, says it changed at least N of the files of its
 record there beside its own journal, which stay there; said once on
 this link while it stays given so`, and the node tells the quest's
-sessions so, as a finding. Where the sessions' group can't be read, or
+sessions so, as a finding. A file this machine asks for to keep
+before its own is said over it (above) is none of these. Where the
+sessions' group can't be read, or
 a worker began the quest, the log says the finding's words too and
 nobody is told. Both say how many files that one `Holds` named so,
 with those the worker named while this machine shared the quest and
