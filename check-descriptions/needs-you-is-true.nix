@@ -12,6 +12,11 @@
   let go once the to-do is raised anew or says other words and a week after it is told no
   longer, each one drawn said to the daemon once a saying by its record's own ask, and an
   end hold held back while a want of its session is served, or until the wants are heard;
+  and a to-do he cleared, the folder's or a far one, waits in no list and stands in History
+  with when, stays cleared asked anew the same and waits again saying what changed where it
+  asks otherwise, the later of a clear and a put-off being his word and a done over both,
+  his press laid over what the daemon last told until the daemon kept it and tells it so,
+  a press it refused let go, and the foot and the journal saying which refusal by its code;
   and an ask he put off stays put off while its session stands on it or raises one of its
   kind anew within twelve hours of his putting it off, one of no kind held to its name, is
   let go once it asks something of another kind or one raised later, is from his being at its

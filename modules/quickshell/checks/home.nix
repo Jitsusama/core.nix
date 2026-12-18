@@ -287,17 +287,16 @@ in
         exit 1
       fi
       # The shell's own count of his answers that reached nobody, said as each
-      # moves: three shown as rows, then one cleared by him. And no line of the
-      # shell's says a word of what he answered, which only the row and its
-      # drawer may: the case's answer in his own words opens with two words no
-      # other line holds.
+      # moves: three shown as rows, then one cleared by him, and a walk's
+      # clear refused by the key it named. And no line of the shell's says a
+      # word of what he answered, which only the row and its drawer may: the
+      # case's answer in his own words opens with two words no other line
+      # holds.
       for wanted in \
         'launcher: answers of his that reached nobody, shown as a row: 3; cleared by him: 0' \
         'launcher: answers of his that reached nobody, shown as a row: 3; cleared by him: 1' \
-        "launcher: an answer that reached nobody wasn't cleared: the agents daemon read 0 of 1" \
-        "launcher: an answer that reached nobody wasn't cleared: \"no such answer is kept\"" \
-        "launcher: an answer that reached nobody wasn't cleared: the agents daemon wasn't there to ask" \
-        "launcher: an answer that reached nobody wasn't cleared: it was asked from outside"; do
+        "launcher: an answer that reached nobody wasn't cleared: \"answer-ungiven:agents:GONEC:" \
+        "was asked from outside, and only the person's own dd on its row clears one"; do
         if ! grep -a -F -- "$wanted" said.log; then
           echo "the journal didn't say: $wanted"
           echo "what the launcher said of them:"
@@ -335,7 +334,8 @@ in
     test = ../tests/now-retime.qml;
   };
 
-  # A look Joel acts on shows so at once; one the to-do daemon refuses to
+  # A look Joel clears leaves For You at once and is settled as the
+  # launcher shuts; one the to-do daemon refuses to
   # settle is put back as it read and said in the journal, and one it
   # settles stays as its stream then tells it, the same look in the
   # daemon's own words leaving the act's text, and a served look whose
