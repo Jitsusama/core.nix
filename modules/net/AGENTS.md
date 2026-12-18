@@ -86,8 +86,8 @@ thermostat are net's alone, and `eero` keeps only what's eero's.
   radio's `busiest_pct` and `busiest_at`, and the modem's `lately_s` with
   each downstream channel's `lost_lately`, counted from the earliest
   reading since the modem last started and only once that reaches back an
-  hour. The busy and lost concerns say them when they're known. And each
-  thermostat's `day` (`src/thermostat_day.rs`).
+  hour. The busy and lost concerns say them when they're known. And a
+  thermostat's `day`.
 
 A figure keeps its unit in its key (`speed_mbps`, `power_dbmv`, `up_s`),
 and one a source doesn't give is `null`, never a guess. The day's figures
@@ -419,7 +419,7 @@ net answers as `home` too, a link the package lays beside it, and as
 to pi. `home` typed bare, or `home devices`, lists each device in the
 record, as `net status` shows the network; `home devices NAME` shows
 one, its controls first, then what it says now, then a thermostat's
-`day`, then its entry on the network (`net devices NAME`), whose page
+day, then its entry on the network (`net devices NAME`), whose page
 ends with the line back to its place;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
