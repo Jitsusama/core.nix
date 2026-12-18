@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# Proves the four commands a harness's guard asks, each against
+# stand-ins: that a swap restarts the hosts where the version built
+# changes what a host loads and nowhere else; that it waits until the
+# shell's mark has said away for its seconds; that a hold's line holds
+# the versions it names until its cure; and that the reading after
+# turns back a swap whose host fell and no other.
+#
+# Usage: harness-swap-test.sh RESTARTS AWAY HELD READ REACH
+#   RESTARTS, AWAY, HELD, READ  the four scripts
+#   REACH                       the harness's scripts/host-reach.ts
+# with node and git on the PATH, and the scripts' own tools where the
+# scripts are given bare.
+set -euo pipefail
+shopt -s inherit_errexit
+
+restarts=$1
+away=$2
+held=$3
+reading=$4
+reach=$5
+
+scratch=$(mktemp -d)
+trap 'rm -rf "${scratch}"' EXIT
+said=${scratch}/said
+
+# Run a command and hold it to its exit: expect CODE WHAT COMMAND...
+expect() {
+  local code=$1 what=$2 ended=0
+  shift 2
+  "$@" > "${scratch}/out" 2> "${said}" || ended=$?
+  if [[ ${ended} != "${code}" ]]; then
+    echo "${what}: ended ${ended}, not ${code}; it said: $(cat "${said}")"
+    exit 1
+  fi
+}
+# Hold what the last command said on stderr to some words.
+says() {
+  grep -qF -- "$1" "${said}" || {
+    echo "it didn't say «$1» but: $(cat "${said}")"
+    exit 1
+  }
+}
+
+## Whether a swap restarts the hosts.
+
+tree() {
+  mkdir -p "$1/scripts" "$1/lib"
+  cp "${reach}" "$1/scripts/host-reach.ts"
+  printf 'import { a } from "../lib/a.ts";\nconsole.log(a);\n' > "$1/scripts/pi-host.ts"
+  printf 'export const a = 1;\n' > "$1/lib/a.ts"
+  printf 'export const unreached = 1;\n' > "$1/lib/unreached.ts"
+  printf '{"name":"harness"}\n' > "$1/package.json"
+  printf 'lockfileVersion: 9\n' > "$1/pnpm-lock.yaml"
+}
+swap() {
+  rm -rf "${scratch}/from" "${scratch}/to"
+  tree "${scratch}/from"
+  tree "${scratch}/to"
+}
+asked() {
+  PI_PACKAGES_FROM=${scratch}/from PI_PACKAGES_TO=${scratch}/to bash "${restarts}" "${1:-node}"
+}
+
+swap
+expect 1 "two versions alike" asked
+printf 'export const unreached = 2;\n' > "${scratch}/to/lib/unreached.ts"
+expect 1 "a change to a file no host loads" asked
+printf 'export const a = 2;\n' > "${scratch}/to/lib/a.ts"
+expect 0 "a change to a module the host's program imports" asked
+says "lib/a.ts"
+swap
+printf 'lockfileVersion: 10\n' > "${scratch}/to/pnpm-lock.yaml"
+expect 0 "a change to the lockfile" asked
+says "pnpm-lock.yaml"
+swap
+rm "${scratch}/to/lib/a.ts"
+expect 0 "a module the version built lost" asked
+swap
+rm "${scratch}/from/scripts/host-reach.ts"
+expect 2 "a version installed with no walk" asked
+says "keeps no"
+swap
+expect 2 "a node that can't run" asked /no/such/node
+swap
+rm "${scratch}/to/scripts/pi-host.ts"
+expect 0 "a version built with no host program" asked
+
+## Whether the person has stepped away.
+
+runtime=${scratch}/runtime
+mkdir -p "${runtime}"
+marked() {
+  XDG_RUNTIME_DIR=${runtime} bash "${away}" shell-away away 60
+}
+expect 0 "no mark" marked
+says "is no file"
+ln -s /dev/null "${runtime}/shell-away"
+expect 0 "a mark that is a link" marked
+rm "${runtime}/shell-away"
+echo here > "${runtime}/shell-away"
+touch -d '10 minutes ago' "${runtime}/shell-away"
+expect 0 "a mark that says here" marked
+says "says here, not away"
+echo away > "${runtime}/shell-away"
+expect 0 "a mark that turned away just now" marked
+says "of 60"
+touch -d '2 minutes ago' "${runtime}/shell-away"
+expect 1 "a mark that has said away two minutes" marked
+unplaced() {
+  env -u XDG_RUNTIME_DIR bash "${away}" shell-away away 60
+}
+expect 2 "an account with no runtime folder" unplaced
+
+## Whether a hold stands.
+
+repo=${scratch}/repo
+mkdir -p "${repo}"
+commit() {
+  git -C "${repo}" -c user.name=someone -c user.email=someone@example.com \
+    -c commit.gpgsign=false commit --quiet --allow-empty -m "$1"
+  git -C "${repo}" rev-parse HEAD
+}
+git -C "${repo}" -c init.defaultBranch=main init --quiet
+change=$(commit change)
+between=$(commit between)
+cure=$(commit cure)
+holds=${scratch}/holds
+hold() {
+  PI_PACKAGES_TO_COMMIT=$1 PI_PACKAGES_MIRROR=${repo}/.git bash "${held}" "${holds}" git
+}
+
+expect 1 "no file of holds" hold "${between}"
+printf '# nothing held\n\n' > "${holds}"
+expect 1 "a file that says nothing" hold "${between}"
+echo "every - DM2UB0 a sitting is open" > "${holds}"
+expect 0 "a hold on every version" hold "${between}"
+says "held by DM2UB0: a sitting is open"
+echo "${change} ${cure} VV0WMB its cure is owed" > "${holds}"
+expect 0 "a version that holds the change and not its cure" hold "${between}"
+says "held by VV0WMB: its cure is owed"
+expect 1 "a version that holds the cure too" hold "${cure}"
+echo "${cure} - VV0WMB not yet" > "${holds}"
+expect 1 "a version from before the commit held" hold "${between}"
+expect 0 "a version that holds the commit held" hold "${cure}"
+echo "ffffffffffffffffffffffffffffffffffffffff - someone a commit nobody has" > "${holds}"
+expect 0 "a commit git can't place" hold "${between}"
+says "can't place"
+nowhere=ffffffffffffffffffffffffffffffffffffffff
+echo "${change} ${nowhere} someone its cure hasn't landed" > "${holds}"
+expect 0 "a cure git can't place yet" hold "${between}"
+says "held by someone"
+echo "${change:0:8} - someone a commit cut short" > "${holds}"
+expect 0 "a line in no shape" hold "${between}"
+says "is no hold"
+rm "${holds}"
+mkdir "${holds}"
+expect 0 "a file that can't be read" hold "${between}"
+says "can't be read"
+rmdir "${holds}"
+
+## How the swap went for the hosts.
+
+units=${scratch}/units
+bin=${scratch}/bin
+mkdir -p "${units}" "${bin}"
+# systemd, as far as the reading asks it: how a unit stands, from a file
+# named for it, and the failed units, from one file.
+cat > "${bin}/systemctl" << EOF
+#!$(command -v bash)
+case "\$2" in
+  show) cat "${units}/\$3" ;;
+  list-units) cat "${units}/failed" ;;
+  *) exit 64 ;;
+esac
+EOF
+chmod +x "${bin}/systemctl"
+stands() {
+  printf 'ActiveState=%s\nMainPID=%s\nNRestarts=%s\n' "$2" "$3" "$4" > "${units}/$1"
+}
+read_as() {
+  local word=$1 restarting=$2
+  HARNESS_SWAP_SETTLES=0 HARNESS_SWAP_LOOKS=1 \
+    PI_PACKAGES_BEFORE=${scratch}/before PI_PACKAGES_RESTARTS=${restarting} \
+    bash "${reading}" "${bin}/systemctl" 2 pi-host-work-attended pi-host-work-background "${word}"
+}
+before() {
+  stands pi-host-work-attended "${1:-active}" 10 0
+  stands pi-host-work-background active 20 0
+  : > "${units}/failed"
+  expect 0 "the reading before" read_as before no
+  cp "${scratch}/out" "${scratch}/before"
+}
+
+before
+grep -qx 'pi-host-work-attended active 10 0' "${scratch}/before" || {
+  echo "the reading before said: $(cat "${scratch}/before")"
+  exit 1
+}
+expect 0 "hosts as they were, after a swap that restarts none" read_as after no
+stands pi-host-work-attended active 11 0
+stands pi-host-work-background active 21 0
+expect 0 "hosts on new processes, after a swap that restarts them" read_as after yes
+before
+expect 0 "hosts that have not restarted yet" read_as after yes
+says "2 of 2 hosts have not restarted yet"
+stands pi-host-work-background inactive 0 0
+expect 1 "a host that stays down" read_as after yes
+says "pi-host-work-background is inactive"
+stands pi-host-work-background active 22 1
+expect 1 "a host systemd restarted" read_as after yes
+says "systemd restarted pi-host-work-background 1 times"
+before
+echo "pi-conversation-1.service loaded failed failed A conversation" > "${units}/failed"
+expect 2 "a pi unit that failed since" read_as after no
+says "failed since the swap: pi-conversation-1.service"
+before inactive
+stands pi-host-work-attended inactive 0 0
+expect 0 "a host that wasn't active before" read_as after no
+before
+rm "${units}/pi-host-work-attended"
+expect 2 "a unit systemd can't say" read_as after no
+before
+expect 2 "a word that is neither" read_as during no

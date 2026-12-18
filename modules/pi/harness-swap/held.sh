@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Whether a swap of the harness is held by a line somebody wrote, as a
+# `waitsWhile` command of its guard (../../pi-packages/src/guard.rs): 0
+# while a hold stands for the version built, 1 while none does, and 2
+# where it can't tell, which its asker waits on.
+#
+# Through 17 December a session that found a merged change unfit for
+# the person's machine said so in a message to the session that armed
+# each swap by hand: «no record holding 4e1dcaaf until it also holds
+# its cure». The file is that message's place. Each line is a hold:
+#
+#   HELD UNTIL BY WHY...
+#
+# HELD is a commit, whole, or the word `every`; UNTIL a commit, whole,
+# or `-`; BY who holds it, one word; WHY the rest. A line holds the
+# version built where HELD is `every` or the version's commit holds
+# HELD, until the version's commit holds UNTIL too, so a hold on a
+# change lifts itself with its cure, and one with `-` stands until its
+# line is taken out. A blank line or one opening with `#` says nothing.
+# A file that isn't there holds nothing; one that can't be read, a line
+# in any other shape, and a HELD git can't place all hold, since a swap
+# not made loses nothing.
+#
+#   held.sh FILE GIT
+#
+# The version built is read from PI_PACKAGES_TO_COMMIT, and its history
+# from PI_PACKAGES_MIRROR, the package's mirror.
+set -euo pipefail
+shopt -s inherit_errexit
+
+# Only free() answers 1: any other ending but 0, such as a command
+# failing under errexit, is made 2.
+going=
+ended=0
+trap 'ended=$?
+  if [[ ${ended} != 0 && -z ${going} ]]; then exit 2; fi' EXIT
+free() {
+  going=1
+  exit 1
+}
+holds() {
+  echo "$1" >&2
+  exit 0
+}
+
+file=$1
+git=$2
+built=${PI_PACKAGES_TO_COMMIT:?"the version built isn't named"}
+mirror=${PI_PACKAGES_MIRROR:?"the package's mirror isn't named"}
+
+[[ -e ${file} ]] || free
+[[ -f ${file} && -r ${file} ]] || holds "${file} can't be read"
+
+whole='^[0-9a-f]{40}$'
+# Whether the version built holds a commit: 0 that it does, 1 that it
+# doesn't, and git's own failing where it can't place the commit.
+built_holds() {
+  GIT_NO_REPLACE_OBJECTS=1 "${git}" --git-dir="${mirror}" \
+    merge-base --is-ancestor "$1" "${built}" 2> /dev/null
+}
+
+number=0
+while IFS= read -r line || [[ -n ${line} ]]; do
+  number=$((number + 1))
+  [[ -n ${line//[[:space:]]/} && ${line} != \#* ]] || continue
+  read -r held until by why <<< "${line}"
+  if [[ ! (${held} == every || ${held} =~ ${whole}) ]] \
+    || [[ ! (${until} == - || ${until} =~ ${whole}) ]] \
+    || [[ -z ${by} || -z ${why} ]]; then
+    holds "line ${number} of ${file} is no hold: a commit or every, a commit or -, who, and why"
+  fi
+  if [[ ${held} != every ]]; then
+    placed=0
+    built_holds "${held}" || placed=$?
+    case ${placed} in
+      0) ;;
+      1) continue ;;
+      *) holds "line ${number} of ${file} holds ${held}, which git can't place: ${by}: ${why}" ;;
+    esac
+  fi
+  # A cure git can't place yet hasn't landed, so the hold stands.
+  if [[ ${until} != - ]] && built_holds "${until}"; then
+    continue
+  fi
+  holds "held by ${by}: ${why}"
+done < "${file}"
+free
