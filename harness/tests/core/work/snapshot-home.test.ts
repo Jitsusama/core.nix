@@ -266,6 +266,25 @@ describe("a snapshot's commit fetched by the machine that made this one", () => 
 		},
 	);
 
+	it("leaves what another ask of the same commit awaits where its own is refused", async () => {
+		const awaited = join(scratch, "awaited", "kestrel", `${second}.bundle`);
+		mkdirSync(join(scratch, "awaited", "kestrel"), { recursive: true });
+		writeFileSync(awaited, "2147483648\n");
+		const busy: HomeRoad = {
+			home: async () => "kestrel",
+			acts: async () => ({
+				code: 255,
+				stdout: "",
+				stderr: "mycelium act: kestrel's node sends that file already",
+			}),
+		};
+
+		const went = await asking(busy)(REMOTE, second);
+
+		expect(why(went)).toContain("sends that file already");
+		expect(lies(awaited), "the other ask's file is still awaited").toBe(true);
+	});
+
 	it("asks nothing for a commit the store holds already, and lays another beside it", async () => {
 		const { made, asked } = road();
 		await asking(made)(REMOTE, second);
