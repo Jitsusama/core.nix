@@ -7,5 +7,6 @@
   derivations and the command, never a path; ends 1, having handed on what did build, where the
   build failed or share-built's line says an output was left out or its push failed, and 0 where
   nothing was left to hand on; and builds nothing where nix's sandbox isn't true, the pack names
-  what is no derivation, nix refused the pack or took less than it names
+  what is no derivation of that store by its whole name, as one under another folder, nix
+  refused the pack or took less than it names
 ''

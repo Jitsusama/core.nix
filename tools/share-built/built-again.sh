@@ -176,12 +176,17 @@ shift
 [ -r "$folder/derivations" ] && [ -d "$folder/derived" ] ||
   usage "takes a folder built-again packed, and $folder holds no derivations and derived"
 
-# Only what a derivation's path is spelt with is read as one, so nothing
-# a pack says reaches nix as a word of another kind.
-derivations=$(grep -xE '/[A-Za-z0-9+._?=/-]+\.drv' "$folder/derivations" | sort -u || true)
+# Only a name spelt as this store names a derivation is read as one, a
+# hash's thirty-two letters and all: nix reads a derivation's name under
+# any other folder as a flake to evaluate, and a pack could carry that
+# folder, so nothing a pack says reaches nix as a word of another kind.
+store=${NIX_STORE_DIR:-/nix/store}
+spelt="$store/[0-9a-df-np-sv-z]{32}-[A-Za-z0-9+._?=-]+\.drv"
+derivations=$(grep -xE "$spelt" "$folder/derivations" | sort -u || true)
 says=$(sort -u "$folder/derivations")
 [ -n "$derivations" ] && [ "$derivations" = "$says" ] ||
-  refuse "built nothing: $folder/derivations names something that is no derivation"
+  refuse "built nothing: $folder/derivations names something that is no derivation of" \
+    "$store, by its whole name"
 mapfile -t named <<< "$derivations"
 [ "${#named[@]}" -le "$most_paths" ] ||
   refuse "built nothing: the pack names more than $most_paths derivations"

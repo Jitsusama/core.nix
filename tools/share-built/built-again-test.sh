@@ -113,7 +113,8 @@ lay() {
 # keeping what it said, its exit and what the stand-ins were asked.
 run() {
   status=0
-  SHARE_BUILT_TEST=$PWD/at "$BASH" tool/built-again.sh "$@" > said 2> errors || status=$?
+  SHARE_BUILT_TEST=$PWD/at NIX_STORE_DIR=$store "$BASH" tool/built-again.sh "$@" \
+    > said 2> errors || status=$?
   packed=''
   if [ -e at/packed ]; then packed=$(tr '\n' ' ' < at/packed); fi
   taken=''
@@ -192,22 +193,26 @@ ends 1 "packed nothing: nix didn't pack what 1 paths were derived from$" \
 [ ! -e pack ] && [ ! -e pack.making ] || fail "a pack nix failed left a folder"
 
 # A pack is taken, each derivation built whole, and share-built given
-# the derivations and the command.
+# the derivations and the command. A pack's derivations are named as a
+# store names them, by the thirty-two letters of a hash.
+package=$store/0123456789abcdfghijklmnpqrsvwxyz-package.drv
+deep=$store/1123456789abcdfghijklmnpqrsvwxyz-deep.drv
+missing=$store/2123456789abcdfghijklmnpqrsvwxyz-missing.drv
 lay
 mkdir -p pack/derived
-printf '%s\n' "$store/a-package.drv" "$store/g-deep.drv" > pack/derivations
-touch at/valid/a-package.drv at/valid/g-deep.drv
+printf '%s\n' "$package" "$deep" > pack/derivations
+touch "at/valid/${package##*/}" "at/valid/${deep##*/}"
 run build "$PWD/pack" -- push carried
 ends 0 "built 2 derivations, and what they made is handed on$" \
   "built-again didn't say it built and handed on"
 first=$(head -n 1 said)
 [ "$first" = "share-built: handed on 2 of the named derivations' outputs this store \
 built; closures asked in 0 s" ] || fail "built-again didn't say share-built's own line first"
-[ "$taken" = "file://$PWD/pack/derived $store/a-package.drv $store/g-deep.drv " ] ||
+[ "$taken" = "file://$PWD/pack/derived $package $deep " ] ||
   fail "nix wasn't asked to take the two derivations from the pack, and nothing else: $taken"
-[ "$asked" = "$store/a-package.drv^* $store/g-deep.drv^* " ] ||
+[ "$asked" = "$package^* $deep^* " ] ||
   fail "nix wasn't asked to build every output of the two derivations: $asked"
-[ "$handed" = "--derived $store/a-package.drv $store/g-deep.drv -- push carried " ] ||
+[ "$handed" = "--derived $package $deep -- push carried " ] ||
   fail "share-built wasn't given the derivations, then the command as it was given: $handed"
 
 # What share-built found nothing left to hand on of is handed on already.
@@ -236,28 +241,33 @@ touch at/build-fails
 run build "$PWD/pack" -- push
 ends 1 "not all of the 2 derivations built (nix build ended 1, within 7200 s)$" \
   "a build that failed wasn't said"
-[ "$handed" = "--derived $store/a-package.drv $store/g-deep.drv -- push " ] ||
+[ "$handed" = "--derived $package $deep -- push " ] ||
   fail "what a failed build did build wasn't handed on: $handed"
 rm at/build-fails
 
 # Nothing is taken or built where the sandbox can be left, or the pack
-# names what is no derivation; and nothing built where nix took less
-# than the pack names, or failed to take it.
+# names what is no derivation of this store: an output, a derivation
+# under another folder, which nix would read as a flake to evaluate, or
+# one named by no hash; and nothing built where nix took less than the
+# pack names, or failed to take it.
 rm -f at/taken at/asked-built at/handed-words
 printf 'relaxed\n' > at/sandbox
 run build "$PWD/pack" -- push
 ends 1 "built nothing: this machine's nix has sandbox = relaxed, not true" \
   "a machine whose sandbox a derivation can leave built"
 rm at/sandbox
-printf '%s\n' "$store/a-package.drv" "$store/a-package-out" > pack/derivations
+for other in "$store/a-package-out" "$PWD/pack/${package##*/}" "$store/a-package.drv" \
+  "$store/sub/${package##*/}"; do
+  printf '%s\n' "$package" "$other" > pack/derivations
+  run build "$PWD/pack" -- push
+  ends 1 "built nothing: $PWD/pack/derivations names something that is no derivation of" \
+    "a pack naming $other, which is no derivation of this store, was built"
+  [ -z "$taken$asked$handed" ] ||
+    fail "something was taken, built or handed on from a refused pack: $taken$asked$handed"
+done
+printf '%s\n' "$package" "$missing" > pack/derivations
 run build "$PWD/pack" -- push
-ends 1 "built nothing: $PWD/pack/derivations names something that is no derivation$" \
-  "a pack naming a path that is no derivation was built"
-[ -z "$taken$asked$handed" ] ||
-  fail "something was taken, built or handed on from a refused pack: $taken$asked$handed"
-printf '%s\n' "$store/a-package.drv" "$store/c-missing.drv" > pack/derivations
-run build "$PWD/pack" -- push
-ends 1 "built nothing: the pack didn't bring $store/c-missing.drv$" \
+ends 1 "built nothing: the pack didn't bring $missing$" \
   "a derivation the pack didn't bring wasn't said"
 touch at/take-fails
 run build "$PWD/pack" -- push
