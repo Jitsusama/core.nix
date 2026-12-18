@@ -19447,6 +19447,57 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Moves"
+        # Another machine's node asking this machine's node whether
+        # the carry of a session it names by id, of a hypha and with
+        # the trees it says, would land here, before that session
+        # quits where it runs. Each end says `lands` in its hello
+        # (`Realm::hello` of src/link/membership.rs), and one for an
+        # end that never said it is answered by the asking end and
+        # never sent (`cannot_carry` of src/link/asks/older.rs). The
+        # end hands the ask to its node only where something proved
+        # which machine the other end is, what it names is within
+        # its bounds (a session and a hypha each a folder's name of
+        # at most 128 bytes, at most 64 trees, 196608 bytes of them
+        # in all; `LandsAsked::within` of
+        # src/wire/carried/lands.rs), and it runs beside a node
+        # (`lands` of src/link/settle/lands.rs); a refusal is in the
+        # end's own words, said once a reason in its log while the
+        # link stands. The node judges again (`lands_asked` of
+        # src/node/carried/lands/asked.rs): it answers only the end
+        # of its own link with the machine named, within the same
+        # bounds, and only of a session it sees itself running on
+        # that machine and hears say there that it extends the
+        # hypha named. It runs the harness's `pi-carry lands` with
+        # those two names and no other word, handing it on its input
+        # the asking machine, the fence and the trees said
+        # (`runs_fixed` of src/node/carried/fixed_word.rs): never as
+        # its own account on a machine whose sessions run as
+        # another, but through the launcher this machine declares
+        # for the fence the ask says, raised to what this node's own
+        # book of starts says that session ran in here and to the
+        # agent fence there, with that hypha's scratch as its
+        # temporary folder, one run an asking machine at a time and
+        # let go after 10 s (a sixth of the time this node gives a
+        # settling), which ends all it started. It answers
+        # what would refuse the carry, at most 64 lines each under
+        # 240 bytes, and how many trees it couldn't judge;
+        # everything else is one line that is no answer, its why cut
+        # to 240 characters.
+        # So by this frame a proved machine can learn what this
+        # machine's `pi-carry lands` says of trees the asking
+        # machine names, for a session this node sees running there
+        # on a hypha that session says. That is any such session,
+        # not only one whose own process asked, since the asking
+        # node's word of who asked is not this node's to read. It
+        # has nothing laid, moved or taken away here but that
+        # scratch's empty temporary folder, made where a run in a
+        # fence finds none. What the program reads and says of a
+        # tree is the harness's to hold, and is not held here. It
+        # crosses no link with the machine that keeps copies
+        # (`crosses` of src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests, and `pi-carry`.
+        "frame Lands"
         # The machine that made this one handing its node a secret's
         # value, with the one command the person approved for it.
         # No end of this build sends one: a search of src at
