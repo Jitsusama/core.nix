@@ -8,8 +8,9 @@ What `../starts.rs` keeps apart from itself for its length:
 - `run_asked.rs`: the asking of a run of another machine, through
   the link reaching it.
 - `steer_asked.rs`: the asking of a steer of another machine,
-  through the link reaching it, and whether one left unanswered
-  went to that link first.
+  through the link reaching it, whether one left unanswered went
+  to that link first, and the asking of the node that told a
+  session's stub to pass a steer on to the machine it lives on.
 - `settle.rs`: the asking of another machine that it let go the
   trees a carry left there, through the link reaching it, and how
   long its answer is waited on.

@@ -359,6 +359,9 @@
         "upLater": "{cell} is up on {machine} now; Go To in Agents opens it",
         "lost": "started on {machine}, but not up after {minutes} minutes; look for it in Agents",
         "unanswered": "nothing answered in time; it may still start, so look in Agents before asking again",
+        "unstartedRefused": "not started",
+        "unstartedUnanswered": "unanswered",
+        "unstartedLost": "never came up",
         "unread": "its node's answer couldn't be read",
         "empty": "say what the work is: a link or a few words",
         "unplaced": "that folder isn't a whole path",
@@ -403,6 +406,15 @@
       "verb": "start",
       "glyph": "agent",
       "ask": "what's the work? a link or a few words"
+    },
+    {
+      "id": "verb:agents:start-new-work:again",
+      "command": "new",
+      "argument": "again",
+      "in": "agents:start-new-work",
+      "name": "Start Again",
+      "verb": "start again",
+      "glyph": "resume"
     },
     {
       "id": "agents:start-new-work:cloud",
@@ -457,6 +469,7 @@
         "away": "{machine}, out of reach",
         "unheld": "not joined \u00b7 {machine} can't hand it over",
         "unreached": "not joined \u00b7 {machine} is out of reach",
+        "unheard": "not joined \u00b7 the sessions aren't heard yet",
         "hosted": "not opened \u00b7 its host gave no way to view it",
         "hostless": "not opened \u00b7 no host serves it yet, nor said how to wait",
         "unnamed": "not opened \u00b7 its session's id can't name a window",
