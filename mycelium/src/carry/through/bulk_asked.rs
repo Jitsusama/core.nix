@@ -30,6 +30,8 @@ impl Through {
             quest: quest.to_owned(),
             session: session.to_owned(),
             to: to.to_owned(),
+            // A carry sends its done file's parts, and no pass ahead.
+            pass: None,
         };
         match self.ask(&ask(asked))? {
             Response::BulkFared(fared) => Ok(fared.parts),

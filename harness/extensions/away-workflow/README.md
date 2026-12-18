@@ -208,6 +208,22 @@ finds it free. Whichever pi opens the log next, while you are still
 away, sends it on as its first turn. If the move is called off, the
 session sends it back itself within two seconds.
 
+A session on a room that asked, with the `reload` tool, to be
+started again on a tree is held for the same way. Its seat is started
+again by its node as the run that asked ends, and stays where a run
+is under way or a job is out by then, which each send-back made so: a
+session asked for one while its person was away and it was never
+made (3Y8S66, counted 18 December 2026). While such a start waits,
+for its run's end, on its node or on its quit, the send-back is
+written into the log and no job is started. The pi the start makes
+sends it on as it opens, beside its own word of which code runs. A
+start called off or refused leaves the session here, which sends it
+back itself within two seconds, beside the word of why it stayed.
+Known wrong: a run that ended `Waiting:` on the start is still told,
+by the send-back sent on, that nothing was set to wake it. A reload
+in place is not held for: the job workflow keeps the send-back's
+turn a moment for it, and its landing starts a turn.
+
 What needs you reaches your desktop. The first call held in an
 absence puts a notification on your screen, naming the session's
 plan, and the rest are listed when you are back. A run that ends

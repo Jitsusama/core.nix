@@ -21950,7 +21950,7 @@ mod tests {
         let (mut starts, mut runs) = (Vec::new(), Vec::new());
         while let Ok(request) = heard.try_recv() {
             match request {
-                crate::wire::Request::Relayed { made, .. } => starts.push(made),
+                crate::wire::Request::Relayed(of) => starts.push(of.made),
                 crate::wire::Request::Run(run) => {
                     assert!(!run.proven, "what a far end says a link proved is dropped");
                     runs.push(run.made);
@@ -22194,12 +22194,12 @@ mod tests {
         let relayed = async {
             loop {
                 match heard.recv().await {
-                    Some(crate::wire::Request::Relayed {
+                    Some(crate::wire::Request::Relayed(crate::wire::RelayedStart {
                         from,
                         start,
                         proven,
                         ..
-                    }) => break (from, start, proven),
+                    })) => break (from, start, proven),
                     Some(_) => {}
                     None => panic!("its node is asked to start it"),
                 }
@@ -22467,7 +22467,7 @@ mod tests {
         // what this is about.
         let mut taken = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::Take { .. } = request {
+            if let crate::wire::Request::Take(_) = request {
                 taken = Some(request);
             }
         }
@@ -22490,7 +22490,7 @@ mod tests {
         );
         assert_eq!(
             taken,
-            Some(crate::wire::Request::Take {
+            Some(crate::wire::Request::Take(crate::wire::TakeAsked {
                 machine: "kestrel".to_owned(),
                 kind: crate::take::Kind::Mycelium,
                 path: a_build().into(),
@@ -22498,7 +22498,7 @@ mod tests {
                 passed: false,
                 vouched: None,
                 onward: crate::take::Onward::No,
-            }),
+            })),
             "its node is asked to take it, on this machine, and told which machine asked"
         );
         let (reply, taken) = a_take_as_handed_on(realm("kestrel"), a_take("tern")).await;
@@ -40783,12 +40783,12 @@ mod tests {
     ) -> (BTreeMap<u64, Reply>, Option<(String, Start, bool)>) {
         let (answers, heard) = a_made_heard(membership, shaped, declaring, also).await;
         let relayed = heard.into_iter().rev().find_map(|request| match request {
-            crate::wire::Request::Relayed {
+            crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 from,
                 start,
                 proven,
                 ..
-            } => Some((from, start, proven)),
+            }) => Some((from, start, proven)),
             _ => None,
         });
         (answers, relayed)
@@ -41162,7 +41162,7 @@ mod tests {
         let (mut answers, heard) = a_made_heard(membership, shaped, declaring, vec![take]).await;
         let taken = heard
             .into_iter()
-            .find(|request| matches!(request, crate::wire::Request::Take { .. }));
+            .find(|request| matches!(request, crate::wire::Request::Take(_)));
         (answers.remove(&2).expect("its take is answered"), taken)
     }
 
@@ -41182,7 +41182,7 @@ mod tests {
             far: "tern".to_owned(),
         };
         let handed_on: Reply = Err("it starts nothing".to_owned());
-        let to_the_node = Some(crate::wire::Request::Take {
+        let to_the_node = Some(crate::wire::Request::Take(crate::wire::TakeAsked {
             machine: "skiff".to_owned(),
             kind: Mycelium,
             path: a_build().into(),
@@ -41190,7 +41190,7 @@ mod tests {
             passed: true,
             vouched: Some(true),
             onward: crate::take::Onward::No,
-        });
+        }));
         let tern = ("tern", Mycelium);
 
         let (reply, taken) = a_take_asked_of_a_made(proven(), |end| end, (true, false), tern).await;
@@ -41272,7 +41272,7 @@ mod tests {
             .await;
             let taken = heard
                 .into_iter()
-                .find(|request| matches!(request, crate::wire::Request::Take { .. }));
+                .find(|request| matches!(request, crate::wire::Request::Take(_)));
             assert_eq!(
                 (answers.remove(&2).expect("its take is answered"), taken),
                 (Err(unkeyed.to_owned()), None),
@@ -43713,15 +43713,10 @@ mod tests {
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
                         // Who asked is held by `hyphae`'s own tests.
-                        Ok(crate::wire::Request::Hypha {
-                            quest, document, ..
-                        }) => {
-                            let record = json!({"id": quest});
-                            let _ = heard.send(crate::wire::Request::Hypha {
-                                quest,
-                                document,
-                                asked_by: None,
-                            });
+                        Ok(crate::wire::Request::Hypha(mut of)) => {
+                            let record = json!({"id": of.quest});
+                            of.asked_by = None;
+                            let _ = heard.send(crate::wire::Request::Hypha(of));
                             Ok(Response::Hypha(Box::new(crate::wire::Hypha {
                                 record,
                                 document: None,
@@ -43836,11 +43831,11 @@ mod tests {
         );
         assert_eq!(
             asks.recv().await,
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: given.to_owned(),
                 document: None,
                 asked_by: None,
-            }),
+            })),
             "and skiff's node hears only of the quest tern reaches, though the other was \
              asked first"
         );
@@ -43935,13 +43930,13 @@ mod tests {
             "an end that never said it reads a view is refused one, in words"
         );
         assert!(
-            matches!(&heard, crate::wire::Request::Hypha { document: None, .. }),
+            matches!(&heard, crate::wire::Request::Hypha(of) if of.document.is_none()),
             "and skiff's node hears only the ask that followed it: {heard:?}"
         );
 
         let (answer, heard) = answered_to("newer", realm("tern").hello(), Vec::new()).await;
         assert!(
-            matches!(&heard, crate::wire::Request::Hypha { document: Some(name), .. } if name == "open"),
+            matches!(&heard, crate::wire::Request::Hypha(of) if of.document.as_deref() == Some("open")),
             "an end that said so has its view asked of skiff's node: {heard:?}"
         );
         assert!(
@@ -44297,11 +44292,11 @@ mod tests {
         );
         assert_eq!(
             asks.recv().await,
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: BOTH.to_owned(),
                 document: None,
                 asked_by: None,
-            }),
+            })),
             "skiff's node is asked for it"
         );
         // Every other is refused alike, whatever skiff holds of it, and
@@ -44333,11 +44328,11 @@ mod tests {
         assert!(matches!(answer, Some(Ok(Response::Hypha(_)))), "{answer:?}");
         assert_eq!(
             asks.recv().await,
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: BOTH.to_owned(),
                 document: None,
                 asked_by: None,
-            }),
+            })),
             "and the next its node hears is the quest both were given again"
         );
     }
@@ -44771,11 +44766,11 @@ mod tests {
             "a quest skiff holds, which its maker said tern reaches: {answer:?}"
         );
         let asked = |quest: &str| {
-            Some(crate::wire::Request::Hypha {
+            Some(crate::wire::Request::Hypha(crate::wire::HyphaAsked {
                 quest: quest.to_owned(),
                 document: None,
                 asked_by: None,
-            })
+            }))
         };
         assert_eq!(asks.recv().await, asked(REACHED), "skiff's node is asked");
         for (ask, quest, why) in [
@@ -47391,12 +47386,12 @@ mod tests {
         }
         let handed = std::iter::from_fn(|| link.handed.try_recv().ok())
             .map(|request| match request {
-                crate::wire::Request::Relayed {
+                crate::wire::Request::Relayed(crate::wire::RelayedStart {
                     from,
                     start,
                     proven,
                     ..
-                } => (from, start, proven),
+                }) => (from, start, proven),
                 other => panic!("skiff's node was asked {other:?}"),
             })
             .collect();
@@ -48301,7 +48296,7 @@ mod tests {
                         return;
                     };
                     let reply: Reply = match serde_json::from_str(&line) {
-                        Ok(relayed @ crate::wire::Request::Relayed { .. }) => {
+                        Ok(relayed @ crate::wire::Request::Relayed(_)) => {
                             let _ = heard.send(relayed);
                             Ok(Response::Started(Box::new(Started::held_on(
                                 "skiff".to_owned(),
@@ -48690,8 +48685,7 @@ mod tests {
                 let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
                     continue;
                 };
-                if let Ok(relayed @ crate::wire::Request::Relayed { .. }) =
-                    serde_json::from_str(&line)
+                if let Ok(relayed @ crate::wire::Request::Relayed(_)) = serde_json::from_str(&line)
                 {
                     let _ = heard.send(relayed);
                 }
@@ -49114,12 +49108,12 @@ mod tests {
             "the room tern's line reached is let ask it: {answers:?}"
         );
         let [
-            crate::wire::Request::Relayed {
+            crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 from,
                 start,
                 proven,
                 made: as_maker,
-            },
+            }),
         ] = handed.as_slice()
         else {
             panic!("skiff's node is asked the one start: {handed:?}");
@@ -49173,12 +49167,12 @@ mod tests {
             "an end that answers gates lets a told arrival: {answers:?}"
         );
         let [
-            crate::wire::Request::Relayed {
+            crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 start,
                 proven,
                 made: as_maker,
                 ..
-            },
+            }),
         ] = handed.as_slice()
         else {
             panic!("skiff's node is asked the one start: {handed:?}");
@@ -49219,12 +49213,12 @@ mod tests {
         let mut relayed: Vec<_> = handed
             .into_iter()
             .map(|request| match request {
-                crate::wire::Request::Relayed {
+                crate::wire::Request::Relayed(crate::wire::RelayedStart {
                     from,
                     start,
                     proven,
                     ..
-                } => (from, start, proven),
+                }) => (from, start, proven),
                 other => panic!("skiff's node was asked {other:?}"),
             })
             .collect();
@@ -49460,12 +49454,12 @@ mod tests {
             let skiff = crate::placement::Need::Machine("skiff".to_owned());
             whole.work.needs.push(skiff);
             whole.may_cost = false;
-            let as_handed = crate::wire::Request::Relayed {
+            let as_handed = crate::wire::Request::Relayed(crate::wire::RelayedStart {
                 from: "tern".to_owned(),
                 start: whole,
                 proven: true,
                 made: false,
-            };
+            });
             assert_eq!(
                 handed,
                 vec![as_handed],
@@ -49532,12 +49526,12 @@ mod tests {
         let skiff = crate::placement::Need::Machine("skiff".to_owned());
         whole.work.needs.push(skiff);
         assert!(!whole.carries, "it bears no mark as the person's carry");
-        let as_handed = crate::wire::Request::Relayed {
+        let as_handed = crate::wire::Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             start: whole,
             proven: true,
             made: false,
-        };
+        });
         assert_eq!(
             handed,
             vec![as_handed],
@@ -49899,12 +49893,12 @@ mod tests {
         whole.work.needs.push(skiff);
         whole.may_cost = false;
         assert!(whole.carries, "it bears the mark of the person's carry");
-        let as_handed = crate::wire::Request::Relayed {
+        let as_handed = crate::wire::Request::Relayed(crate::wire::RelayedStart {
             from: "tern".to_owned(),
             start: whole,
             proven: true,
             made: false,
-        };
+        });
         assert_eq!(handed, vec![as_handed], "handed on whole, its mark with it");
         let logged = crate::lines::said();
         let let_in = "carry: let tern, a sibling room, ask the arrival of s1 in \
@@ -58607,7 +58601,7 @@ mod tests {
             a_machine_heard_keeping(skiff, keyed, |end| end, (opening, false), vec![take]).await;
         let reply = answers.remove(&2).expect("its take is answered");
         let taken = heard.into_iter().find_map(|request| match request {
-            crate::wire::Request::Take { passed, .. } => Some(passed),
+            crate::wire::Request::Take(crate::wire::TakeAsked { passed, .. }) => Some(passed),
             _ => None,
         });
         (reply, taken)
@@ -59015,7 +59009,7 @@ mod tests {
         let (_, heard) =
             a_machine_heard_through(skiff, keyed, |end| end, (opening, false), takes).await;
         let told = heard.into_iter().filter_map(|request| match request {
-            crate::wire::Request::Take { passed, .. } => Some(passed),
+            crate::wire::Request::Take(crate::wire::TakeAsked { passed, .. }) => Some(passed),
             _ => None,
         });
         told.collect()
@@ -59183,7 +59177,7 @@ mod tests {
             )),
             "refused as of an end that never said it made skiff, and told why it is"
         );
-        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take(_)));
         assert!(!taken, "and skiff's node is asked no take");
     }
 
@@ -59385,7 +59379,7 @@ mod tests {
         let (mut answers, heard) =
             a_machine_heard_through((true, kept), keyed, |end| end, (opening, false), said).await;
         let taken = heard.iter().find_map(|request| match request {
-            crate::wire::Request::Take { passed, .. } => Some(*passed),
+            crate::wire::Request::Take(crate::wire::TakeAsked { passed, .. }) => Some(*passed),
             _ => None,
         });
         let updated =
@@ -59454,7 +59448,7 @@ mod tests {
             )),
             "refused as any end no key proved"
         );
-        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take { .. }));
+        let taken = (heard.iter()).any(|asked| matches!(asked, crate::wire::Request::Take(_)));
         assert!(!taken, "and skiff's node is asked no take");
     }
 

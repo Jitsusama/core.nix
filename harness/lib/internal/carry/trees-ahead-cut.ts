@@ -295,7 +295,10 @@ async function planned(
  * folder. An ask whose time ran out starts no git, so what git
  * would have removed is removed here: the folder, and git's entry
  * for it where the tree names one of `checkout`'s own, since git
- * refuses to cut again at a path an entry still names.
+ * refuses to cut again at a path an entry still names. An entry is
+ * the folder's own only where it names the folder back
+ * (sandbox/tree-git.ts), so a `.git` file planted in a staged folder
+ * to name another tree's entry takes nothing of that tree's away.
  */
 async function unstaged(
 	exec: Exec,

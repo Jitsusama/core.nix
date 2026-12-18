@@ -112,7 +112,7 @@ interface Layer {
 function announceLayer(records?: string): Layer {
 	const tally = emptyAskTally();
 	const provider: TreeProvider = {
-		id: "world",
+		id: "wharf",
 		specificity: 0,
 		appliesTo: () => true,
 		async ensure(request) {
@@ -563,7 +563,7 @@ describe("a round's snapshot", () => {
 		});
 
 		expect(textOf(answer)).toBe(
-			`read\n\nThe snapshot this round read, ${path}, couldn't be given back (no provider named world is loaded to remove it), so this session still holds it; the work tool's release with tree set to that path gives it back.`,
+			`read\n\nThe snapshot this round read, ${path}, couldn't be given back (no provider named wharf is loaded to remove it), so this session still holds it; the work tool's release with tree set to that path gives it back.`,
 		);
 	});
 });

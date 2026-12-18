@@ -13,9 +13,9 @@ import { createRunStore } from "../../../../lib/core/review/index.ts";
 
 const change: ChangeRef = {
 	provider: "github",
-	repo: { key: "github:quay/world" },
+	repo: { key: "github:quay/wharf" },
 	id: "2350871",
-	label: "quay/world#2350871",
+	label: "quay/wharf#2350871",
 };
 
 const AGENT = "council-20261103T112140487-000001";
@@ -78,7 +78,7 @@ describe("choosing the round another round reads", () => {
 		const chosen = await roundToRead(store, change, "council", "council-x");
 
 		expect(chosen).toEqual({
-			refusal: `No round "council-x" is held against quay/world#2350871. Finished: ${AGENT}.`,
+			refusal: `No round "council-x" is held against quay/wharf#2350871. Finished: ${AGENT}.`,
 		});
 	});
 
@@ -89,7 +89,7 @@ describe("choosing the round another round reads", () => {
 		const chosen = await roundToRead(store, change, "judge", AGENT);
 
 		expect(chosen).toEqual({
-			refusal: `${AGENT} is a council, not a judge. No judge has finished on quay/world#2350871.`,
+			refusal: `${AGENT} is a council, not a judge. No judge has finished on quay/wharf#2350871.`,
 		});
 	});
 

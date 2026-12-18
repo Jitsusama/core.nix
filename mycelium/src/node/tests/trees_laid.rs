@@ -328,12 +328,12 @@ async fn begins_slowly(
     let first = tokio::spawn({
         let (link, start) = (link.clone(), trees_of(fenced, quest));
         async move {
-            let relayed = Request::Relayed {
+            let relayed = Request::Relayed(crate::wire::RelayedStart {
                 from: MAKER.to_owned(),
                 start,
                 proven: true,
                 made: true,
-            };
+            });
             matches!(answered(&link, Ok(relayed)).await, Answer::Ok(_))
         }
     });
@@ -714,11 +714,13 @@ async fn a_carrys_second_ask_of_its_trees_is_answered_as_its_first_was() {
         once: asked.once,
         ..fenced.clone()
     };
-    let relayed = |start: Start| Request::Relayed {
-        from: MAKER.to_owned(),
-        start,
-        proven: true,
-        made: true,
+    let relayed = |start: Start| {
+        Request::Relayed(crate::wire::RelayedStart {
+            from: MAKER.to_owned(),
+            start,
+            proven: true,
+            made: true,
+        })
     };
     let first = answered(&link, Ok(relayed(named.clone()))).await;
     assert!(matches!(first, Answer::Ok(_)), "the first begins");

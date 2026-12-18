@@ -63,17 +63,25 @@
 # backticks is code and names none, nor does a time written out to its
 # seconds. A comment after code on its line, and one between `/*` and
 # `*/`, are not read. It is asked only of a tree that raises no list.
+# Two more sums are held so, of the pages a person reads and of a tree
+# that adds no such comment: their time words, as `time words on the
+# pages`, and their lines of prose past 72 characters, as `page lines
+# past 72`, each with the rows main's pages don't hold. What counts is
+# said by nix/pages.sh, and it is FOLDER's copy that is run, main's
+# own as this rule is, so no head's reader judges a head: a FOLDER
+# with none holds no page to a sum.
 # Under what it refuses it says the way out, as `way WORDS`, the words
 # the gate ends its refusal of the head on: a raised list's, to fix
-# the code rather than list it, or a dated comment's, to say it in the
-# present or put the day in the commit. So the gate, which may grow no
-# longer, writes neither, and a rise alone is led by no way.
+# the code rather than list it, a dated comment's, to say it in the
+# present or put the day in the commit, or a page's, what to write in
+# a time word's place or where to wrap. So the gate, which may grow no
+# longer, writes none of them, and a rise alone is led by no way.
 # With --against it first holds the lists to those of FOLDER, main's
 # tree, as the gate does, and then runs as with nothing, so a writer
 # meets before a push what the gate would refuse after it: each line
 # --name-raised says, a rise in its words alone, and under them what
-# the gate says of such a head, a comment that names a day ending on
-# the way to say it. A count that rises in a tree whose
+# the gate says of such a head, a comment that names a day and a
+# page's rise each ending on its way. A count that rises in a tree whose
 # nix/counts.sh is a file other than FOLDER's is said and not refused:
 # the gate alone judges that rise, by building the tree's reader.
 set -euo pipefail
@@ -199,17 +207,30 @@ may_be_dated() {
   if [[ -n ${found} ]]; then sort -t : -k 1,1 -k 2,2n <<< "${found}"; fi
 }
 
-# The comment lines that name a day in this tree against those of the
-# tree as it was, said only where this tree holds more: the sums, then
-# each line of this tree that no line of the other's, by its words
-# alone, is left to stand for. They are left in `dated`, this being
-# asked outside any condition so that a tree it can't read ends the run.
-dated=""
-dated_rows() {
+# The rows `PATH:LINE:TEXT` of the kind $2 in the tree at $1: with no
+# kind its comment lines that may name a day, and else what main's
+# reader of the pages counts as that kind, nothing where main has none.
+reader=$(cd "${was:-.}" && pwd)/nix/pages.sh
+counted() {
+  if [[ -z $2 ]]; then
+    may_be_dated "$1"
+  elif [[ -f ${reader} ]]; then
+    (cd "$1" && bash "${reader}" "$2")
+  fi
+}
+
+# The rows of the kind $2 in this tree against those of the tree as it
+# was, said only where this tree holds more: the sums under the name
+# $1, then each row of this tree that no row of the other's, by its
+# words alone, is left to stand for; with no kind, of the comment lines
+# that name a day. They are left in `more`, this being asked outside
+# any condition so that a tree it can't read ends the run.
+more=""
+more_rows() {
   local before after
-  before=$(may_be_dated "${was}")
-  after=$(may_be_dated .)
-  dated=$(awk '
+  before=$(counted "${was}" "$2")
+  after=$(counted . "$2")
+  more=$(awk -v label="$1" -v kind="$2" '
     BEGIN {
       month = "(January|February|March|April|May|June|July|August|September|October"
       month = month "|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
@@ -229,7 +250,7 @@ dated_rows() {
       text = substr($0, RSTART + RLENGTH)
       sub(/^[ \t]+/, "", text)
       sub(/[ \t\r]+$/, "", text)
-      if (!names_a_day(text)) next
+      if (kind == "" && !names_a_day(text)) next
     }
     FNR == NR { was[text]++; before++; next }
     {
@@ -239,11 +260,34 @@ dated_rows() {
     }
     END {
       if (after > before) {
-        print "comments that name a day: " after " in all, main has " before + 0
+        print label ": " after " in all, main has " before + 0
         for (one = 1; one <= some; one++) print added[one]
       }
     }
   ' <(printf '%s\n' "${before}") <(printf '%s\n' "${after}"))
+}
+# The comments that name a day so held, left in `dated`, and the
+# pages' two sums, in `paged` with the way out of what rose.
+dated=""
+dated_rows() {
+  more_rows "comments that name a day" ""
+  dated=${more}
+}
+paged=""
+paged_way=""
+paged_rows() {
+  local words
+  more_rows "time words on the pages" word
+  words=${more}
+  more_rows "page lines past 72" long
+  paged=${words}
+  paged_way=${words:+${word_way}}
+  if [[ -n ${words} && -n ${more} ]]; then
+    paged+=$'\n'
+    paged_way+=" It "
+  fi
+  paged+=${more}
+  paged_way+=${more:+${long_way}}
 }
 
 # The way out of each refusal, as the gate and the run held to main's
@@ -252,6 +296,13 @@ shrinks="raises a list that only shrinks, above main's"
 mend="fix the code the line names rather than listing it."
 dated_way="adds a comment that names a day to the crate's Rust, above by its file and line:"
 dated_way+=" say it in the present, or put the day in the commit."
+word_way="adds a time word to a page of mycelium's, named above by file and line. A page says"
+word_way+=" what stands: leave out «now», «still», «already» and «yet», say «once» or"
+word_way+=" «after that» for «then», «not» for «no longer», «no more» and «any more», and"
+word_way+=" what holds for «as before»."
+long_way="adds a line of prose past 72 characters to a page of mycelium's, named above by file"
+long_way+=" and line: wrap it at the last space at or before column 73. A table's row, a code"
+long_way+=" block's line, a heading, and a line that holds a link or is one code span may run past."
 if [[ ${naming} == raised ]]; then
   said=$(raised_rows)
   if [[ -n ${said} ]]; then printf '%s\n' "${said}"; fi
@@ -261,7 +312,9 @@ if [[ ${naming} == raised ]]; then
     exit 0
   fi
   dated_rows
+  if [[ -z ${dated} ]]; then paged_rows; fi
   if [[ -n ${dated} ]]; then printf '%s\n' "${dated}" "way ${dated_way}"; fi
+  if [[ -n ${paged} ]]; then printf '%s\n' "${paged}" "way ${paged_way}"; fi
   exit 0
 fi
 
@@ -296,6 +349,11 @@ if [[ ${naming} == against ]]; then
   dated_rows
   if [[ -n ${dated} ]]; then
     printf '%s\n' "${dated}" "counts.sh: this tree ${dated_way}" >&2
+    failed=1
+  fi
+  paged_rows
+  if [[ -n ${paged} ]]; then
+    printf '%s\n' "${paged}" "counts.sh: this tree ${paged_way}" >&2
     failed=1
   fi
 fi

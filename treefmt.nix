@@ -29,6 +29,8 @@ let
     "modules/eero/contract/net.profiles.json"
     "modules/eero/contract/network.json"
     "modules/eero/home-network.json"
+    # What gcloud wrote, a machine a line, each body as gcloud sent it.
+    "modules/gcp-provider/gcloud-creates.json"
     # Cut from the one words.json, each thing's lines as they were laid out.
     "modules/quickshell/launcher/words/*.json"
     "modules/spend-watch/feeds/claude/tests/logins/expired.json"

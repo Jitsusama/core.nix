@@ -145,7 +145,7 @@ describe("reviewing a real range", () => {
 
 	it("probes a bare clone by its git dir and its remotes", async () => {
 		// A bare repository has no top level, and the probe read it as
-		// nothing, so no provider could claim a bare World clone.
+		// nothing, so no provider could claim a bare Wharf clone.
 		const bare = await mkdtemp(join(tmpdir(), "review-e2e-bare-"));
 		try {
 			await git(bare, "init", "--bare", "--quiet");
