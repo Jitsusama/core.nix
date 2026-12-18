@@ -31,7 +31,9 @@ What `../stops_starts.rs` keeps in files of their own:
   the second file of root's that says which program moves a
   machine's sessions, where they land, and how a machine emptied
   is stopped at a later look, or left up, cordoned still, to be
-  emptied again.
+  emptied again. Its `empties/again.rs` holds how it asks
+  another landing in the same emptying for the sessions a landing
+  took no more of, and what it keeps of an emptying that left some.
 - `emptied_by.rs`: how one node alone empties a machine: which
   machines a node asks to empty in its own record, which of the
   nodes that ask a machine's own node takes and how long it keeps
