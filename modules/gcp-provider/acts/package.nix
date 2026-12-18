@@ -19,6 +19,11 @@
   imagePrefix,
   imagesBucket,
   carryBucket,
+  # The folder of the carry bucket every object carry-urls signs lies
+  # under, ending in a slash, so a machine that declares the act for
+  # one asker hands it that asker's carried objects alone; or null,
+  # for the whole bucket.
+  carryFolder ? null,
   # The provider's state folder from the top of the account's state,
   # and its data disk's name, which names the data snapshot's file
   # there, each as the provider is given them (gcp-provider's
@@ -61,6 +66,7 @@ let
     GCP_PROVIDER_ACT_IMAGE_PREFIX = imagePrefix;
     GCP_PROVIDER_ACT_IMAGES_BUCKET = imagesBucket;
     GCP_PROVIDER_ACT_CARRY_BUCKET = carryBucket;
+    GCP_PROVIDER_ACT_CARRY_FOLDER = orNone carryFolder;
     GCP_PROVIDER_ACT_STATE = stateFolder;
     GCP_PROVIDER_ACT_DATA_DISK = dataDisk;
     GCP_PROVIDER_ACT_LANDED_AS = landedAs;
@@ -109,6 +115,9 @@ assert lib.assertMsg (shaped "[a-z][a-z0-9]{0,15}" dataDisk) (
 );
 assert lib.assertMsg (checkout == null || shaped wholePath checkout) (
   refused "checkout" checkout "null or a checkout by its whole path"
+);
+assert lib.assertMsg (carryFolder == null || shaped "([A-Za-z0-9][A-Za-z0-9._=-]*/)+" carryFolder) (
+  refused "carryFolder" carryFolder "null or a folder's name ending in a slash"
 );
 assert lib.assertMsg (git == null || shaped wholePath git) (
   refused "git" git "null or a program by its whole path"

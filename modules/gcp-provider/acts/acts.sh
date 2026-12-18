@@ -47,6 +47,8 @@ acts_as=${GCP_PROVIDER_ACT_AS:?package.nix names the account every call acts as}
 image_prefix=${GCP_PROVIDER_ACT_IMAGE_PREFIX:?package.nix names what a node image is named from}
 images_bucket=${GCP_PROVIDER_ACT_IMAGES_BUCKET:?package.nix names the bucket an image goes through}
 carry_bucket=${GCP_PROVIDER_ACT_CARRY_BUCKET:?package.nix names the bucket carried objects lie in}
+# The folder of it every object signed lies under, or none for all of it.
+carry_folder=${GCP_PROVIDER_ACT_CARRY_FOLDER?package.nix names the carry folder, or none}
 # The provider's state, where provider.sh keeps it, and its data
 # snapshot's file there, as provider.sh names it (its data_snapshot).
 state_folder=${XDG_STATE_HOME:-${HOME}/.local/state}/${GCP_PROVIDER_ACT_STATE:?package.nix names the provider state folder}
@@ -301,6 +303,8 @@ carry_urls() {
     [[ "${object}" =~ ^[A-Za-z0-9][A-Za-z0-9._/=-]{0,1023}$ &&
       "${object}" != *..* && "${object}" != *//* ]] ||
       refuse "each object is a name within the carry bucket alone"
+    [[ "${object}" == "${carry_folder}"* ]] ||
+      refuse "each object lies under ${carry_folder:-the bucket}, this machine's folder of it"
     urls_asked+=("gs://${carry_bucket}/${object}")
   done <<<"${objects}"
   urls=$(gcloud storage sign-url "${urls_asked[@]}" --http-verb="${verb}" \

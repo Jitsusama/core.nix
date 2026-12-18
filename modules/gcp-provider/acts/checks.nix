@@ -24,6 +24,7 @@ let
         imagePrefix = "made-gcp-machine-node-";
         imagesBucket = "made-images";
         carryBucket = "made-carry";
+        carryFolder = "sys/";
         stateFolder = "kept-apart/gcp-provider";
         dataDisk = "world";
         landedAs = "landed";
@@ -71,6 +72,7 @@ onLinux {
           checkout = null;
           git = null;
           walkerPrefix = null;
+          carryFolder = null;
         }
         && lib.all actsRefuse [
           { carryBucket = "made-images"; }
@@ -84,6 +86,8 @@ onLinux {
           { checkout = "made/checkout"; }
           { git = "git"; }
           { walkerPrefix = "made gcp machine"; }
+          { carryFolder = "sys"; }
+          { carryFolder = "../sys/"; }
           {
             git = null;
             walkerPrefix = "made-gcp-machine-";

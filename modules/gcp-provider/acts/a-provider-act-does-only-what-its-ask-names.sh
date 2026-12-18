@@ -19,8 +19,9 @@
 #   its asker read it, and once; it answers the list's new sha256.
 # - world-snapshot lays NAME ID on one line, only over the file as its
 #   asker read it.
-# - carry-urls signs only objects of the carry bucket, a PUT for two
-#   hours and a GET for six, 1 to 100 of them, one gcloud call.
+# - carry-urls signs only objects under the machine's folder of the
+#   carry bucket, a PUT for two hours and a GET for six, 1 to 100 of
+#   them, one gcloud call.
 # - state reads images.jsonl, made.jsonl, the snapshot, stops and
 #   openings by name, each with its sha256 and size, and no other file.
 # - cloud-list reads the project's instances or images, by a name.
@@ -253,16 +254,20 @@ refused world-snapshot "$(snapshot_ask 'world 2' 99 "${was}")"
   [[ $(ask carry-urls '{"verb":"GET","objects":["sys/a.nar"]}') == 0 ]] &&
     grep -qF -- '--http-verb=GET --duration=6h' "${ASKED}"
 } || fail "a carry GET wasn't of six hours"
-refused carry-urls '{"verb":"DELETE","objects":["a"]}'
+refused carry-urls '{"verb":"DELETE","objects":["sys/a"]}'
 refused carry-urls '{"verb":"PUT","objects":[]}'
 refused carry-urls '{"verb":"PUT","objects":["gs://made-images/x"]}'
 refused carry-urls '{"verb":"PUT","objects":["../made-images/x"]}'
-refused carry-urls '{"verb":"PUT","objects":["a/../../x"]}'
-refused carry-urls '{"verb":"PUT","objects":["a//x"]}'
-refused carry-urls '{"verb":"PUT","objects":["a b"]}'
-refused carry-urls '{"verb":"PUT","objects":["ok",1]}'
-refused carry-urls '{"verb":"PUT","objects":["ok\ngs://made-images/x"]}'
-refused carry-urls "{\"verb\":\"PUT\",\"objects\":$(jq -cn '[range(101) | "o\(.)"]')}"
+refused carry-urls '{"verb":"PUT","objects":["sys/a/../../x"]}'
+refused carry-urls '{"verb":"PUT","objects":["sys/a//x"]}'
+refused carry-urls '{"verb":"PUT","objects":["sys/a b"]}'
+refused carry-urls '{"verb":"PUT","objects":["sys/ok",1]}'
+refused carry-urls '{"verb":"PUT","objects":["sys/ok\ngs://made-images/x"]}'
+# Each object lies under the folder the machine gives (sys/), so one
+# asker's ask reaches no other's carried objects.
+refused carry-urls '{"verb":"GET","objects":["sys/a.nar","others/a.nar"]}' others/a.nar
+refused carry-urls '{"verb":"GET","objects":["sysx/a.nar"]}' sysx/a.nar
+refused carry-urls "{\"verb\":\"PUT\",\"objects\":$(jq -cn '[range(101) | "sys/o\(.)"]')}"
 
 # state.
 printf 'a stop\n' >"${state}/stops"
