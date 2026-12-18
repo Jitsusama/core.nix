@@ -10032,7 +10032,8 @@ running, is its arrival's or names it`, or `parked` for `running`
 where its holder is parked, and of a start in hand `a start of it
 is in hand here`; a carry still waiting to see its start
 run reads a no that ends in the first as that the arrival still
-runs, and waits on (Carrying a Quest). It answers only
+runs, and waits on, and a yes as that its wait is over, and fails
+then (Carrying a Quest). It answers only
 the end of its link with `from`, by the proof a start that end
 relays is counted beside that machine's alone by (frame 8): a
 session's process can say a link's words at the socket, and what
