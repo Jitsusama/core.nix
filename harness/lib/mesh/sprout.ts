@@ -22,9 +22,7 @@
  * the answer says so (`unnamed`), for its asker to ask under none.
  */
 
-import { execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isRecord } from "../internal/record.ts";
 import {
@@ -33,6 +31,7 @@ import {
 	startedFrom,
 	unreadAnswer,
 } from "./node.ts";
+import { type Ran, type RunProgram, runProgram } from "./run-program.ts";
 import { NOTHING_SHOWN, replyIn, shownLines } from "./shown-line.ts";
 import {
 	ASKED_WITHOUT,
@@ -40,6 +39,13 @@ import {
 	leftByNode,
 	MADE_AS_FLAG,
 } from "./sprout-left-out.ts";
+import {
+	hyphaArguments,
+	TAKES_NO_HYPHA,
+	takesNoHypha,
+} from "./sprout-ramus.ts";
+
+export { type Ran, type RunProgram, runProgram };
 
 /** New work to sprout, as the person or the session says it. */
 export interface Sprouting {
@@ -119,6 +125,19 @@ export interface Sprouting {
 	readonly madeAs?: string;
 	/** The kind of work handed over, which its machine reads a model from (sprout-kind.ts). */
 	readonly kind?: string;
+	/**
+	 * The hypha its session extends, making none, by that hypha's id: a
+	 * ramus its asker germinated for the piece (sprout-ramus.ts). It
+	 * goes in place of the id a hypha would be made under, since
+	 * mycelium takes one or the other.
+	 */
+	readonly quest?: string;
+	/**
+	 * Asks that the machine its lane lands on be given that hypha to
+	 * write before anything starts there, or nothing starts: said at a
+	 * worker's socket alone, since a node's own refuses the word.
+	 */
+	readonly give?: true;
 }
 
 /**
@@ -170,6 +189,11 @@ export type SproutAnswer =
 				 * begins no second.
 				 */
 				readonly unnamed?: true;
+				/**
+				 * No node was asked anything: mycelium never ran, or refused
+				 * the ask itself before it asked one, so nothing began.
+				 */
+				readonly nothingAsked?: true;
 			});
 
 /**
@@ -215,37 +239,6 @@ export function callsName(session: string, call: string): string {
 	const letters = drawn.slice(CALL_DIGITS, CALL_DIGITS + NAME_BYTES * 2);
 	return `sprout-${number}-${letters}`;
 }
-
-/** What running a program came to. */
-export interface Ran {
-	/** Its exit code, or nothing when it never ran or was stopped. */
-	readonly code: number | null;
-	readonly stdout: string;
-	readonly stderr: string;
-	/** There is no such program here. */
-	readonly missing?: boolean;
-	/** The folder it was to run in is gone, so it never ran. */
-	readonly noFolder?: boolean;
-	/** It ran past its patience and was stopped. */
-	readonly timedOut?: boolean;
-	/** Whoever asked for it stopped it first. */
-	readonly stopped?: boolean;
-	/** Why it couldn't be started, as the system said, so it never ran. */
-	readonly neverRan?: string;
-}
-
-/** Runs a program with its arguments, never through a shell. */
-export type RunProgram = (
-	program: string,
-	args: readonly string[],
-	options: {
-		readonly cwd: string;
-		readonly timeoutMs: number;
-		readonly signal?: AbortSignal;
-		/** Its whole environment, when not this process's own. */
-		readonly env?: NodeJS.ProcessEnv;
-	},
-) => Promise<Ran>;
 
 /**
  * How long `mycelium sprout` has: the node's own start patience, and a
@@ -366,7 +359,8 @@ function patienceFor(sprouting: Sprouting): number {
  * they named to it as one list in JSON, neither beside the cell
  * that asks, which mycelium refuses its word with. The id its
  * hypha is made under goes after the cell that asks, whose refusal
- * by a mycelium from before both starts nothing.
+ * by a mycelium from before both starts nothing, and never beside a
+ * hypha named for its session to extend, which goes in its place.
  */
 export function sproutArguments(sprouting: Sprouting): string[] {
 	const named = (flag: string, value: string | undefined): string[] =>
@@ -393,7 +387,7 @@ export function sproutArguments(sprouting: Sprouting): string[] {
 		...(sprouting.worker ? [] : named("--from", sprouting.from)),
 		...asker,
 		...named("--once", nameOf(sprouting)),
-		...named(MADE_AS_FLAG, sprouting.madeAs),
+		...(hyphaArguments(sprouting) ?? named(MADE_AS_FLAG, sprouting.madeAs)),
 		...named("--kind", sprouting.kind),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
 		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
@@ -416,7 +410,7 @@ export async function sprout(
 	signal?: AbortSignal,
 ): Promise<SproutAnswer> {
 	const unasked = refusedUnasked(sprouting);
-	if (unasked) return { ok: false, reason: unasked };
+	if (unasked) return { ok: false, reason: unasked, nothingAsked: true };
 	const patience = patienceFor(sprouting);
 	const asks = (asked: Sprouting) =>
 		run("mycelium", sproutArguments(asked), {
@@ -426,7 +420,12 @@ export async function sprout(
 		});
 	const { ran, left } = await askedAsTaken(sprouting, asks);
 	const never = neverRan(ran, cwd);
-	if (never) return { ok: false, reason: never };
+	if (never) return { ok: false, reason: never, nothingAsked: true };
+	// Its parser's refusal of the hypha named: nothing began, and the
+	// start is never asked naming a hypha its machine isn't given.
+	if (takesNoHypha(sprouting, (flag) => knowsNo(flag, ran))) {
+		return { ok: false, reason: TAKES_NO_HYPHA, nothingAsked: true };
+	}
 	// Its parser refused before any node was asked, so nothing began;
 	// the start is never asked again without its fence, and no name
 	// goes back to ask again under.
@@ -724,76 +723,4 @@ function refusedByNode(line: string): boolean {
 		// Not JSON, so not the node's refusal.
 		return false;
 	}
-}
-
-/** Runs a program as {@link RunProgram} says, through node's execFile. */
-export const runProgram: RunProgram = (program, args, options) =>
-	new Promise((resolve) => {
-		try {
-			runFile(program, args, options, resolve);
-		} catch (error) {
-			// Node throws some spawn failures (ENOTDIR for a cwd that's a
-			// file) rather than handing them to the callback.
-			const why =
-				isRecord(error) && typeof error.code === "string" ? error.code : "";
-			resolve({
-				code: null,
-				stdout: "",
-				stderr: "",
-				neverRan: why || String(error),
-			});
-		}
-	});
-
-/** Runs `program` through execFile, resolving with what it came to. */
-function runFile(
-	program: string,
-	args: readonly string[],
-	options: Parameters<RunProgram>[2],
-	resolve: (ran: Ran) => void,
-): void {
-	execFile(
-		program,
-		[...args],
-		{
-			cwd: options.cwd,
-			timeout: options.timeoutMs,
-			encoding: "utf8",
-			...(options.signal ? { signal: options.signal } : {}),
-			...(options.env ? { env: options.env } : {}),
-		},
-		(error, stdout, stderr) => {
-			// A system error's code (EAGAIN, EACCES) is the spawn's own
-			// failure: the program never ran. Node's own codes (ERR_...), such
-			// as its kill of a run past its output's limit, come from one that
-			// ran and may have asked the node.
-			const failedToSpawn =
-				typeof error?.code === "string" &&
-				/^E[A-Z0-9]+$/u.test(error.code) &&
-				error.code !== "ENOENT" &&
-				error.name !== "AbortError"
-					? error.code
-					: undefined;
-			const code =
-				error === null ? 0 : typeof error.code === "number" ? error.code : null;
-			resolve({
-				code,
-				stdout,
-				stderr,
-				// A folder that's gone fails as ENOENT too, never
-				// running the program, which may well be installed.
-				...(error?.code === "ENOENT"
-					? existsSync(options.cwd)
-						? { missing: true }
-						: { noFolder: true }
-					: {}),
-				...(failedToSpawn ? { neverRan: failedToSpawn } : {}),
-				...(error?.name === "AbortError"
-					? { stopped: true }
-					: error?.killed === true
-						? { timedOut: true }
-						: {}),
-			});
-		},
-	);
 }

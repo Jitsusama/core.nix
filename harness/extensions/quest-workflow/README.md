@@ -382,8 +382,12 @@ shipped and tested.
 - **One live session at a tip**: `extend` and `inoculate` refuse to
   put a second live session on a hypha, and say to germinate a ramus
   for a piece of its work, or on a room to start it with
-  `mesh_sprout` (`sessions/one-at-the-tip.ts`, judged by
-  `sessions/at-the-tip.ts`). A session
+  `mesh_sprout` and the piece's title (`sessions/one-at-the-tip.ts`,
+  judged by `sessions/at-the-tip.ts`). That call asks here, over the
+  bus, for the ramus: a live one of that title under the session's
+  hypha, else one germinated as the tool's own `germinate` makes it,
+  and for it to be regressed where no lane began for it
+  (`sessions/ramus-asked.ts`). A session
   counts where its record reads live here or a cell present on the
   mesh, on any machine, says it extends the hypha; a handover, a
   record nothing can probe and an `inoculate` that only reaches the

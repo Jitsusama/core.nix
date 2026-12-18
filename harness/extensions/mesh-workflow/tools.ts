@@ -128,6 +128,7 @@ import {
 	sproutFrom,
 	sproutTool,
 } from "./tools/sprout.ts";
+import { ramusOver } from "./tools/sprout-ramus.ts";
 import { stop } from "./tools/stop.ts";
 import { sendOrOn } from "./tools/unheard.ts";
 import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
@@ -656,7 +657,8 @@ export function registerTools(
 				at?.peer.signature,
 				undefined,
 				signal,
-				await seatOf(ctx, id),
+				// A title's ramus is asked of the hypha workflow over the bus.
+				{ ...(await seatOf(ctx, id)), ramus: ramusOver(pi.events, ctx) },
 			);
 		},
 	});

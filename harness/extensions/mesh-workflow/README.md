@@ -452,7 +452,37 @@ Pieces, so a change to one piece touches that piece's note.
   begun looser. The answer says the fence the node declared for
   the lane, its `fence` key, and says of a lane asked strict and
   declared anything else, or nothing, that no stranger's text
-  goes to it. Loaded on demand.
+  goes to it.
+  A call from a session on a cloud machine may give the piece's
+  `title`, for a piece of the hypha that session extends
+  (`tools/sprout-ramus.ts`). The tool then asks the hypha
+  workflow, over the bus, for a ramus of that title under the
+  hypha, the words as its note: a live one that stands there is
+  named, else one is germinated, and the session stays where it
+  is. The sprout names the ramus and asks that the machine its
+  lane lands on be given it to write before anything starts
+  there (`--quest=ID --give`, `lib/mesh/sprout-ramus.ts`), and
+  names no id for a hypha to be made under, since the lane makes
+  none: its first words, the node's own, tell it to extend the
+  ramus. No road fails for it. Where this machine's mycelium is
+  from before either word, which its parser's exit says, or its
+  node refuses in the clause `so nothing was started: `, as one
+  from before `give`, one that can't give the ramus and a node's
+  own socket each do, the ramus germinated for it is regressed
+  and the piece is asked again naming no hypha, under a name of
+  its own, as a cell that makes a hypha of its own; the answer
+  says the node's words, what the piece became and what became
+  of the ramus. That clause is a sentence read whole, and the
+  only tell until a node's answer carries a key that says
+  nothing began. Any other refusal, and an ask that may have
+  started, leaves the ramus standing and asks nothing more,
+  since a lane may have begun for it, and the answer says how to
+  regress it. With no ramus to name, since the session extends
+  no hypha or none was germinated, the piece starts as a cell of
+  its own and the answer says why. From a session that asks its
+  node's own socket a title starts nothing, since that node
+  gives no hypha on a sprout: the answer says to germinate the
+  ramus and `hypha inoculate` it. Loaded on demand.
 - `mesh_sense`: ask for word of something outside the machine
   rather than polling it ([`mesh_sense`](notes/mesh-sense.md)).
   Loaded on demand.
