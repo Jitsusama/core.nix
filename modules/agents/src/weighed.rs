@@ -65,6 +65,17 @@ pub const PACED: [&str; 14] = [
     "presence.since",
 ];
 
+/// Those of [`DOING`] beyond [`PACED`] that say whether a session
+/// works or listens. No record told at once reads one but through
+/// the tree as laid, where a session that only waits may fold: who
+/// orchestrates is read of who is under whom, and a session out of
+/// reach is named apart (turns.rs's `reach`). They moved 50 to 70
+/// times a minute at rest, a turn begun or ended, and each called a
+/// light making: 41 of a quiet minute's 48 makings, which moved no
+/// record in 420 of the loop's 2000 ms (journal, 2026-12-18). What a
+/// session waits on is not among them, left out for want of a case.
+pub const STANDS: [&str; 3] = ["state", "presence.state", "presence.busy"];
+
 /// Whether `field` is one of `fields` or a field under one.
 fn among(fields: &[&str], field: &str) -> bool {
     let under = |one: &str| {
@@ -87,6 +98,28 @@ pub fn doing(field: &str) -> bool {
 #[must_use]
 pub fn paced(field: &str) -> bool {
     among(&PACED, field)
+}
+
+/// Whether `field` says only whether a session works or listens
+/// ([`STANDS`]): one of those, or a field under one.
+#[must_use]
+pub fn stands(field: &str) -> bool {
+    among(&STANDS, field)
+}
+
+/// Whether `fields`, those one answer of the sessions moved by, say
+/// at the most whether a session works or listens: one of them does
+/// ([`stands`]) and each other is told at a pace ([`paced`]). The
+/// weighing lays the folds before it takes such an answer in, to
+/// tell whether it brought one (sources.rs's `heard_all`).
+#[must_use]
+pub fn stand_alone(fields: &[String]) -> bool {
+    let (mut any, mut all) = (false, true);
+    for field in fields {
+        any |= stands(field);
+        all &= stands(field) || paced(field);
+    }
+    any && all
 }
 
 /// What is heard beside the sessions that brings no record but a row
@@ -112,6 +145,12 @@ pub enum Moved {
     /// those: it is owed the whole making a watch's pace asks, and
     /// none before it.
     Paced,
+    /// Only that and whether sessions already held work or listen
+    /// ([`STANDS`]), which moves no record told at once and brings
+    /// none but a fold. The weighing says which before the floor is
+    /// told (sources.rs's `weighed`): [`Self::Paced`] where the tree
+    /// lays no fold it didn't before, [`Self::Doing`] where it does.
+    Stands,
     /// Only how sessions already held are doing ([`DOING`]), which
     /// brings no record but a fold a light making looks for.
     Doing,
@@ -128,10 +167,12 @@ impl Moved {
     /// did: only how sessions already held are doing where the sessions
     /// alone moved, by fields that each say so ([`doing`]) and by
     /// nothing beside them, and only what is told at a pace where each
-    /// field is one of those ([`paced`]); the rows where they moved by
-    /// any other field, or where what moved beside them brings no
-    /// more than a row ([`LAID`]); else more, as wherever it can't be
-    /// told, since a record told late is worse than a making to spare.
+    /// field is one of those ([`paced`]), or whether they work or
+    /// listen where that is all there is beside ([`stand_alone`]); the
+    /// rows where they moved by any other field, or where what moved
+    /// beside them brings no more than a row ([`LAID`]); else more, as
+    /// wherever it can't be told, since a record told late is worse
+    /// than a making to spare.
     #[must_use]
     pub fn of(found: &Weighing, moved: bool) -> Self {
         let beside = |laid: bool| {
@@ -148,6 +189,7 @@ impl Moved {
             (true, true) => Self::More,
             (true, false) if laid => Self::Rows,
             (true, false) if all(paced) => Self::Paced,
+            (true, false) if stand_alone(&found.fields) => Self::Stands,
             (true, false) if all(doing) => Self::Doing,
             (true, false) => Self::Rows,
         }
@@ -177,7 +219,7 @@ mod tests {
             ..Weighing::default()
         };
         let sessions = [("sessions", true)];
-        let doing = found(&sessions, &["presence.step", "presence.load.now", "state"]);
+        let stands = found(&sessions, &["presence.step", "presence.load.now", "state"]);
         let paced = found(
             &sessions,
             &["presence.step", "presence.footer.right", "told"],
@@ -194,12 +236,14 @@ mod tests {
         assert_eq!(
             [
                 of(&paced),
-                of(&doing),
+                of(&stands),
                 of(&found(
                     &sessions,
                     &["presence.usage.turns", "presence.busy"]
                 )),
+                of(&found(&sessions, &["presence.state"])),
                 of(&found(&sessions, &["presence.waits"])),
+                of(&found(&sessions, &["presence.waits", "state"])),
                 Moved::of(&paced, false),
                 of(&found(&sessions, &["presence.step", "new"])),
                 of(&found(&sessions, &["gone"])),
@@ -215,7 +259,9 @@ mod tests {
             ],
             [
                 Moved::Paced,
-                Moved::Doing,
+                Moved::Stands,
+                Moved::Stands,
+                Moved::Stands,
                 Moved::Doing,
                 Moved::Doing,
                 Moved::Nothing,
@@ -232,13 +278,51 @@ mod tests {
                 Moved::More,
             ],
             "a step, a footer and when it was told are told at a pace; a state, \
-             whether it is busy and what it waits on, with them or alone, are how \
-             sessions do; nothing where nothing moved; a session begun or gone, how \
+             whether it is busy and what its presence says it is, with them or \
+             alone, are whether sessions work or listen; what it waits on, with a \
+             state or alone, is how sessions do; nothing where nothing moved; a \
+             session begun or gone, how \
              one stands and a field not known may bring a row; no field named is \
              more; a window moved with a step, and the teams and screens alone, may \
              bring a row and no more; a workspace moved with a talk is more; a \
              window heard that moved nothing is not; a time come due and a landing \
              seen are each more"
+        );
+    }
+
+    #[test]
+    fn whether_a_session_works_or_listens_is_of_how_sessions_do_and_told_at_no_pace() {
+        let beyond: Vec<&str> = STANDS.into_iter().filter(|one| !doing(one)).collect();
+        let paced_too: Vec<&str> = STANDS.into_iter().filter(|one| paced(one)).collect();
+        let alone = |fields: &[&str]| {
+            let fields: Vec<String> = fields.iter().map(|one| (*one).to_owned()).collect();
+            stand_alone(&fields)
+        };
+        assert_eq!(
+            (
+                beyond,
+                paced_too,
+                [stands("presence.state"), stands("presence.stated")],
+                [
+                    alone(&["state"]),
+                    alone(&["presence.busy", "presence.step", "told"]),
+                    alone(&["presence.step", "told"]),
+                    alone(&["state", "reach"]),
+                    alone(&["presence.busy", "presence.waits"]),
+                    alone(&[]),
+                ],
+            ),
+            (
+                Vec::new(),
+                Vec::new(),
+                [true, false],
+                [true, true, false, false, false, false],
+            ),
+            "each field saying whether a session works or listens is one of how it \
+             does and none told at a pace, and one only spelt alike is not; they \
+             stand alone with what is told at a pace or without, and not where \
+             none of them moved, nor beside a session's reach, what it waits on \
+             or nothing"
         );
     }
 
