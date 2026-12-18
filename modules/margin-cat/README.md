@@ -581,7 +581,13 @@ and springs off by the screen's top and drops in by her; and a puppy
 waiting apart on a top of its own doesn't ride hers.
 
 Her window made narrower than the row is no ground gone: her seat is
-level with it yet, and it goes to her along her top. Known wrong: a
+level with it yet, and it goes to her along her top. Nor is her own
+window moved from under them both, her seat said on it elsewhere and
+she not yet off with it: the row holds where she sits until she goes
+(`Grounds.reads`; a real niri at a sixteenth of its pace, 2026-12-18:
+taken back into its stack, the tiles were heard before she rode, and
+pile, bag and puppy fell to the floor and shook). Known wrong: she
+walks off instead of riding there, and the row falls then; a
 row part off the glass is judged by the part on it; and a window
 between her top's end and both edges leaves the puppy no round from
 the floor, and it springs; its top is asked only as her screen says
