@@ -193,6 +193,8 @@ mod tests {
 
     use super::placed;
 
+    mod torn;
+
     const STEM: &str = ".refs.items.json";
     const NAME: &str = "refs.items.json";
 
