@@ -396,6 +396,45 @@ mod tests {
         );
     }
 
+    /// The to-do daemon names the talk of a done it hands a session
+    /// by an answer's id too, counted from a million, and follows that
+    /// talk itself. No shell sent one, so none is served to one: three
+    /// dones handed a session after it turned an answer of his back
+    /// leave that turning back served, where the launcher reads it.
+    #[test]
+    fn a_done_handed_a_session_takes_the_place_of_no_answers_receipt() {
+        let failed = json!([{"stage": "failed", "why": "raised again since"}]);
+        let taken = json!([{"stage": "delivered"}]);
+        let records = [
+            record("SKIFF", "answer-5-1", &failed),
+            record("SKIFF", "answer-6-1000000", &taken),
+            record("SKIFF", "answer-7-1000001", &taken),
+            record("skiff", "answer-8-1000002", &failed),
+            record("SKIFF", "answer-4-999999", &taken),
+        ];
+        assert_eq!(
+            json!(by_address(records.iter())["SKIFF"]),
+            json!([
+                {"id": "answer-5-1", "stage": "failed", "why": "raised again since"},
+                {"id": "answer-4-999999", "stage": "taken", "why": ""},
+            ]),
+            "three dones handed after an answer was turned back: the answers a shell \
+             sent, that turning back among them, and no done's"
+        );
+        let ids: Vec<String> = each(records.iter()).into_iter().map(|one| one.id).collect();
+        assert_eq!(
+            ids,
+            [
+                "answer-5-1",
+                "answer-6-1000000",
+                "answer-7-1000001",
+                "answer-8-1000002",
+                "answer-4-999999"
+            ],
+            "read whole, each going is there, a done's too"
+        );
+    }
+
     #[test]
     fn receipts_ride_their_sessions_talks_or_a_record_of_their_own() {
         let key_of = |address: &str| {
