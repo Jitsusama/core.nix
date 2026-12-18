@@ -6,10 +6,15 @@ import type { Standing, TickedOwner } from "../../internal/process-ticks.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import { type HostRegistry, hosted } from "./host.ts";
 
+/** The folder every host keeps its list in, whatever its realm. */
+export function hostRegistryDir(): string {
+	return stateDir("hosts");
+}
+
 /** The machine-wide host list; no session or realm changes this path. */
 export function hostRegistryPath(
 	owner: TickedOwner,
-	dir = stateDir("hosts"),
+	dir = hostRegistryDir(),
 ): string {
 	const start =
 		owner.startTicks === undefined ? owner.startedAt : owner.startTicks;
@@ -43,6 +48,31 @@ export function hostedStanding(
 		: "gone";
 }
 
+/**
+ * What a host's list says of one conversation's fence: the kind its
+ * tools told the host, `unsaid` where the list names none for it, or
+ * `unread` where the list can't be read as that host's own.
+ */
+export type RecordedFence = FenceKind | "unsaid" | "unread";
+
+/**
+ * The fence the host `owner` names keeps for the conversation it names,
+ * read from that host's own list in `dir` and no other: the folder
+ * keeps the lists of hosts long gone beside the live ones, and one of
+ * those naming the conversation says nothing of what runs now.
+ */
+export function recordedFence(
+	owner: TickedOwner,
+	dir?: string,
+	readRegistry: (path: string) => HostRegistry | undefined = hostRegistryAt,
+): RecordedFence {
+	const read = readRegistry(hostRegistryPath(owner, dir));
+	if (!read || read.key !== owner.host || !sameOwner(read.owner, owner))
+		return "unread";
+	const held = read.sessions.find((session) => session.id === owner.session);
+	return held?.fence ?? "unsaid";
+}
+
 /** Hold each host list once within one census or sweep, never across operations. */
 export function askedHostOnce(): (owner: TickedOwner) => Standing {
 	const lists = new Map<string, HostRegistry | undefined>();
@@ -57,7 +87,7 @@ export function askedHostOnce(): (owner: TickedOwner) => Standing {
  * Every host list kept in the folder that reads as one, whether or not
  * its host still runs: the caller judges each owner itself.
  */
-export function hostRegistries(dir = stateDir("hosts")): HostRegistry[] {
+export function hostRegistries(dir = hostRegistryDir()): HostRegistry[] {
 	let names: string[];
 	try {
 		names = readdirSync(dir).filter((name) => name.endsWith(".json"));
