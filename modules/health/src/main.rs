@@ -18,12 +18,12 @@
 //! reads the agents' sessions' logs on from where it stopped, for the
 //! tools: a call that failed, was refused or was made twice running; and
 //! for Joel's words, a line he typed that sounds like something hurt.
-//! And each half minute it keeps what every pi session and the shell hold
-//! in memory and swap, by how long each has run, so one that grows as it
-//! ages shows, and counts the agents that died: a session whose presence
-//! says busy or listening though its process is gone, and the most
-//! defunct children one parent left unreaped. Each five minutes
-//! it weighs whose work kept the processors busy, each quest's sessions and
+//! And each half minute it counts the agents that died: a session whose
+//! presence says busy or listening though its process is gone, and the
+//! most defunct children one parent left unreaped. Each five minutes it
+//! keeps what every pi session and the shell hold in memory and swap, by
+//! how long each has run, so one that grows as it ages shows, and
+//! weighs whose work kept the processors busy, each quest's sessions and
 //! commands, his apps' slice and each of the machine's services, by the
 //! hour.
 //! It keeps the day in `~/.local/state/health/<date>.json`, with the
