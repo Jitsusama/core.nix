@@ -59,20 +59,13 @@ vi.mock(
 
 vi.mock(
 	"../../../../extensions/review-integration/work.ts",
-	async (importOriginal) => {
-		const { mkdirSync } = await import("node:fs");
-		const { join } = await import("node:path");
-		return {
-			...(await importOriginal<
-				typeof import("../../../../extensions/review-integration/work.ts")
-			>()),
-			treeForRound: async (_repo: unknown, commit: string) => {
-				const path = join(state.root, `snapshot-${commit}`);
-				mkdirSync(path, { recursive: true });
-				return { path };
-			},
-		};
-	},
+	async (importOriginal) => ({
+		...(await importOriginal<
+			typeof import("../../../../extensions/review-integration/work.ts")
+		>()),
+		// The case's own folder: no reviewer runs to read a tree.
+		treeForRound: async () => ({ path: state.root }),
+	}),
 );
 
 vi.mock("../../../../lib/core/review/index.ts", async (importOriginal) => ({
