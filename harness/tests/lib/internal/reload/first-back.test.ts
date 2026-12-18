@@ -16,6 +16,7 @@ import {
 	goFirst,
 	standingTo,
 	versionLaid,
+	wentNowhere,
 } from "../../../../lib/internal/reload/first-back.ts";
 
 let folder: string;
@@ -136,6 +137,37 @@ describe("the first session to take a version", () => {
 		expect(standingTo("v2", "osprey", { folder, now: AT + 3 })).toEqual({
 			is: "go",
 		});
+	});
+
+	it("lets the rest go once a first that failed has come back all the same", () => {
+		goFirst("v2", "kestrel", { folder, now: AT });
+		didNotComeBack("kestrel", "its host was busy", { folder, now: AT + 1 });
+		// A reload somebody asked for in the first's window, which landed.
+		cameBack("kestrel", { folder, now: AT + 9_000 });
+
+		expect(standingTo("v2", "osprey", { folder, now: AT + 9_001 })).toEqual({
+			is: "go",
+		});
+	});
+
+	it("has the next to ask go first where the first's reload was never tried", () => {
+		goFirst("v2", "kestrel", { folder, now: AT });
+		wentNowhere("kestrel", { folder });
+
+		expect(standingTo("v2", "osprey", { folder, now: AT + 1 })).toEqual({
+			is: "go",
+		});
+		expect(goFirst("v2", "osprey", { folder, now: AT + 2 })).toEqual({
+			is: "first",
+		});
+	});
+
+	it("keeps a first's word of how it went where its go is taken back late", () => {
+		goFirst("v2", "kestrel", { folder, now: AT });
+		didNotComeBack("kestrel", "no runtime started", { folder, now: AT + 1 });
+		wentNowhere("kestrel", { folder });
+
+		expect(standingTo("v2", "osprey", { folder, now: AT + 2 }).is).toBe("stay");
 	});
 
 	it("holds nobody over no version, or a folder that can't be kept", () => {

@@ -15,8 +15,12 @@
  * failed, it keeps the code it runs, until the first has come back or
  * its install has another version. The first itself may go again, as
  * a conversation whose host failed its reload does, and the rest go
- * once it is back. A reload somebody asked for is theirs to judge and
- * reads none of this.
+ * once it is back, by whatever reload of its own lands. A first whose
+ * reload was left before it was tried, as one its host refuses under
+ * a move, takes its go back, and the next to ask goes first. A
+ * reload somebody asked for is theirs to judge and reads none of
+ * this. Nothing bounds the stay: a first that never comes back keeps
+ * the rest on the code they run until the next version.
  */
 
 import { createHash, randomUUID } from "node:crypto";
@@ -243,11 +247,14 @@ export function goFirst(
 	}
 }
 
-/** Write what became of the go `session` made first, where it made one. */
+/**
+ * Write what became of the go `session` made first, where it made
+ * one; `of` answers nothing for a go whose word stands.
+ */
 function became(
 	session: string,
 	folder: string,
-	of: (first: First) => First,
+	of: (first: First) => First | undefined,
 ): void {
 	try {
 		for (const name of readdirSync(folder)) {
@@ -255,9 +262,10 @@ function became(
 			const place = join(folder, name);
 			const first = firstAt(place);
 			if (first === undefined || first.session !== session) continue;
-			if (first.back !== undefined || first.failed !== undefined) continue;
+			const now = of(first);
+			if (now === undefined) continue;
 			const whole = `${place}.became`;
-			writeFileSync(whole, JSON.stringify(of(first)));
+			writeFileSync(whole, JSON.stringify(now));
 			renameSync(whole, place);
 		}
 	} catch {
@@ -265,12 +273,40 @@ function became(
 	}
 }
 
-/** Say that the runtime the first's reload started has started. */
+/**
+ * Say that the runtime the first's reload started has started: over
+ * an earlier word that it failed too, since a later reload of its
+ * own that lands shows the version loads.
+ */
 export function cameBack(
 	session: string,
 	{ folder = firstsFolder(), now = Date.now() }: FirstOptions = {},
 ): void {
-	became(session, folder, (first) => ({ ...first, back: now }));
+	became(session, folder, ({ failed: _failed, ...first }) =>
+		first.back === undefined ? { ...first, back: now } : undefined,
+	);
+}
+
+/**
+ * Take back the go `session` made first, where it has said nothing of
+ * how it went: its reload was left before it was tried, which says
+ * nothing of whether the version loads, so the next to ask goes first.
+ */
+export function wentNowhere(
+	session: string,
+	{ folder = firstsFolder() }: FirstOptions = {},
+): void {
+	try {
+		for (const name of readdirSync(folder)) {
+			if (!name.endsWith(".json")) continue;
+			const first = firstAt(join(folder, name));
+			if (first?.session !== session) continue;
+			if (first.back !== undefined || first.failed !== undefined) continue;
+			unlinkSync(join(folder, name));
+		}
+	} catch {
+		// Left standing, the rest wait out the bound and then stay.
+	}
 }
 
 /** Say that the first's reload failed, and why, so the rest stay at once. */
@@ -279,8 +315,9 @@ export function didNotComeBack(
 	why: string,
 	{ folder = firstsFolder(), now = Date.now() }: FirstOptions = {},
 ): void {
-	became(session, folder, (first) => ({
-		...first,
-		failed: { at: now, why },
-	}));
+	became(session, folder, (first) =>
+		first.back === undefined && first.failed === undefined
+			? { ...first, failed: { at: now, why } }
+			: undefined,
+	);
 }

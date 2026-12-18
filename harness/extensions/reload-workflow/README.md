@@ -121,9 +121,12 @@ loads the install and the install is `main`.
   what it loads, how it comes back as the same session, and the way
   to bring it back by hand (pi's own `/reload` in its window, else
   `pi --session <id>` in its folder; in a host, `/harness reload`
-  again). A reload somebody asked for draws the same in its window;
-  one the session began itself draws nothing new, as its landing
-  draws nothing.
+  again). A reload somebody asked for draws in its window that it
+  goes, how it comes back and that a start after one that did not
+  land says what was tried, and no command to type: the way by
+  hand is the session's, in its log and its record. One the
+  session began itself draws nothing new, as its landing draws
+  nothing.
   - Each step is added to the record as it is taken, by the file
     system alone, which a stale runtime can still use: pi's
     settings pointed at the tree, pi's reload called, pi's reload
@@ -136,8 +139,14 @@ loads the install and the install is `main`.
     nor said tells its session once, shown and starting no turn
     (`reload-not-landed`): when the reload began, from what onto
     what, each step with its time, the step nothing was written
-    after, what runs now and where the record is. The runtime a
-    reload is itself starting says nothing of it.
+    after, what runs now and where the record is. It is said once
+    git has answered what this start runs, which it names. The
+    runtime a reload is itself starting says nothing of it.
+  - A failure the runtime that asked could still say, as a host's
+    refusal or settings that would not point at a tree, ends its
+    record said, so no later start says it a second time. A reload
+    its host left for a carry or a move was not tried: its record
+    ends on that, and no start says it.
   - Not held: a room's seat, which its node starts again and whose
     start the node and `reload-came-up` speak for; a rollover and
     an ask to begin again, which end no process of a session
@@ -145,8 +154,9 @@ loads the install and the install is `main`.
     Known wrongs: a session whose reload failed in place says
     nothing until something starts a runtime on it, since nothing
     of its own is left to speak; no test loads a real pi whose
-    reload fails; and a reload pi's own `/reload` made writes no
-    record.
+    reload fails; a reload pi's own `/reload` made writes no
+    record; and nothing removes the record of a session that has
+    ended.
 - **Every reload says what loaded.** pi's own `/reload` leaves the
   model a hidden note saying which code now runs, so the agent knows
   the code changed under it. Nothing is shown to the person, who did
@@ -189,14 +199,19 @@ loads the install and the install is `main`.
     finds another went first and has not come back waits, asking
     again at each look, two minutes at most from when that one went.
     Past that, or where the first said it failed, it keeps the code
-    it runs until the first comes back late, as it may by going
-    again, or its install has another version, and says why once in a `reload-waiting` entry
-    naming the first; its presence says `cannot`. A hosted
-    conversation goes by the same file. Not held: a reload somebody
-    asked for, which is theirs to judge. Known wrongs: a first
-    whose window was closed as it reloaded reads as one that did
-    not come back, so the machine's other sessions keep their code
-    until the next version; a session that comes up on the version
+    it runs until the first comes back late, by any reload of its
+    own that lands, or its install has another version, and says
+    why once in a `reload-waiting` entry naming the first; its
+    presence says `cannot`. The follower reads the version where
+    the first writes it, as the session's live runtime names it. A
+    hosted conversation goes by the same file; one its host left
+    for a carry or a move takes its go back, since nothing was
+    tried, and the next to ask goes first. Not held: a reload
+    somebody asked for, which is theirs to judge. Known wrongs:
+    nothing bounds the stay, so a first whose window was closed as
+    it reloaded, or whose failure was its own, keeps the machine's
+    other sessions on their code until the next version; a session
+    that comes up on the version
     some other way, as a pi started on it, lifts nothing; and a
     hosted conversation says it goes first as it asks its host,
     which then waits out a run begun meanwhile, so the rest may
@@ -932,7 +947,9 @@ reload the host fails is said once and tried again ten minutes later.
 Before its host is asked the conversation says that it goes, as
 plain pi's does, and what the host answers ends its record: that it
 landed where the new runtime took the landing, and otherwise why the
-host could not, or that the code it loaded took none.
+host could not, that it left the reload untried for a carry or a
+move, or that the code it loaded took no landing, which is then
+dropped so the conversation may go again.
 The host's own code and pi's runtime move only when the host restarts.
 Each conversation's load still writes
 `loaded/<pid>`, so pi-packages keeps the version the host runs, but

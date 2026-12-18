@@ -276,10 +276,8 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// it meanwhile, which other extensions hand it as git answers.
 		sayCameUp(pi, ctx, running.root);
 		// A reload says that it goes through the runtime that is live as
-		// it does, and one that never landed is said by the first start
-		// to find its record (says-first.ts).
+		// it does (says-first.ts).
 		speaksThrough(pi, ctx, () => versionLaid(installedRoots(settings)));
-		sayNotLanded(pi, ctx, () => describeLoaded(PACKAGE_NAME, running));
 		// A room's seat asks its node where its hold was begun while git
 		// says what runs, so its follower knows from its first look.
 		const socket = hosted() ? undefined : workerSocket();
@@ -291,6 +289,9 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// meanwhile follows nothing: entering the follower now would stop
 		// the live runtime's and take its place.
 		if (mine !== starts) return;
+		// A reload that never landed is said by the first start to find
+		// its record, once git has said what this one runs.
+		sayNotLanded(pi, ctx, () => describeLoaded(PACKAGE_NAME, running));
 		// A start its session asked for, on a tree or back on the harness
 		// laid, is answered by the pi that start made.
 		sayStartedOnto(pi, ctx, running);

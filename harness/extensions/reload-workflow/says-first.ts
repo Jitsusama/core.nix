@@ -34,6 +34,7 @@ import {
 	cameBack,
 	didNotComeBack,
 	goFirst,
+	wentNowhere,
 } from "../../lib/internal/reload/first-back.ts";
 import { homely } from "../../lib/internal/reload/loaded.ts";
 import {
@@ -44,6 +45,7 @@ import {
 	GOING_ENTRY,
 	type Going,
 	LANDED,
+	LEFT,
 	NOT_LANDED,
 	notLandedText,
 	SAID,
@@ -71,6 +73,10 @@ const LOADED_FROM = fileURLToPath(new URL("../..", import.meta.url));
 
 /** The step a reload ends on where the code it went for never started. */
 export const NOTHING_STARTED = "no runtime of this harness started";
+
+/** What the window is told of a reload that does not land. */
+const SAYS_AT_NEXT_START =
+	"Where it does not land, the session's next start says what was tried.";
 
 /** Why the follower's own reload is taken back behind another session's. */
 export const BEHIND_THE_FIRST =
@@ -119,10 +125,41 @@ export interface Trail {
 	landed(): void;
 	/** The reload ended with no new runtime, and why. */
 	failed(step: string, why: string): void;
+	/**
+	 * The runtime that asked said the failure itself, to whoever
+	 * asked, so no later start says it again.
+	 */
+	said(): void;
+	/**
+	 * The reload was left before it was tried, and why, which says
+	 * nothing of whether what it went for loads: its record ends
+	 * there, and where it went first its go is taken back.
+	 */
+	left(why: string): void;
 }
 
 /** What a reload that keeps no record is given: nothing is written. */
-const UNKEPT: Trail = { step() {}, landed() {}, failed() {} };
+const UNKEPT: Trail = {
+	step() {},
+	landed() {},
+	failed() {},
+	said() {},
+	left() {},
+};
+
+/**
+ * What `ctx`'s session's install has now, as one word a version, as
+ * its live runtime reads it; no word where nothing can be read, which
+ * no session waits on.
+ */
+export function versionOf(ctx: SessionContext): string {
+	try {
+		return voice(ctx).version?.() ?? "";
+	} catch {
+		// Settings nobody can read just now name no version to wait on.
+		return "";
+	}
+}
 
 /**
  * Whether the follower's own reload of `ctx`'s session waits behind
@@ -134,13 +171,7 @@ const UNKEPT: Trail = { step() {}, landed() {}, failed() {} };
 export function behindTheFirst(ctx: SessionContext): boolean {
 	const session = sessionOf(ctx);
 	if (session === undefined) return false;
-	let version = "";
-	try {
-		version = voice(ctx).version?.() ?? "";
-	} catch {
-		// Settings nobody can read just now name no version to wait on.
-	}
-	const standing = goFirst(version, session);
+	const standing = goFirst(versionOf(ctx), session);
 	return standing.is === "wait" || standing.is === "stay";
 }
 
@@ -161,12 +192,8 @@ export function saysItGoes(
 	if (session === undefined) return UNKEPT;
 	const kept = voice(ctx);
 	const inHost = hosted() !== undefined;
-	let version = "";
-	try {
-		version = kept.version?.() ?? "";
-	} catch {
-		// Unread, the install is named without its version.
-	}
+	// Unread, the install is named without its version.
+	const version = versionOf(ctx);
 	const going: Going = {
 		session,
 		at: new Date().toISOString(),
@@ -187,9 +214,11 @@ export function saysItGoes(
 		// A log that takes no entry stops no reload; the record stands.
 	}
 	if (request.by !== "self") {
+		// The window is the person's, who is handed no command to type:
+		// the way by hand is the session's, in its log and its record.
 		try {
 			ctx.ui.notify(
-				`Reloading onto ${request.tree ? homely(request.tree) : "the install"}. ${going.comesBack} ${going.byHand}`,
+				`Reloading onto ${request.tree ? homely(request.tree) : "the install"}. ${going.comesBack} ${SAYS_AT_NEXT_START}`,
 				"info",
 			);
 		} catch {
@@ -208,6 +237,12 @@ export function saysItGoes(
 			kept.going = false;
 			stepTaken(session, step, why);
 			didNotComeBack(session, `${step}: ${why}`);
+		},
+		said: () => stepTaken(session, SAID),
+		left(why) {
+			kept.going = false;
+			stepTaken(session, LEFT, why);
+			wentNowhere(session);
 		},
 	};
 }

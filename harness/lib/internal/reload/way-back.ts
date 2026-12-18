@@ -40,6 +40,13 @@ export const LANDED = "it landed";
 /** The step a record ends on once its failure has been said. */
 export const SAID = "its failure was said";
 
+/**
+ * The step a record ends on where the reload was left before it was
+ * tried, as one its host refuses while a move waits: nothing failed,
+ * and whoever left it says why where it is waited on.
+ */
+export const LEFT = "it was left before it was tried";
+
 /** What a reload says before it is begun. */
 export interface Going {
 	/** The session that reloads. */
@@ -206,13 +213,12 @@ export function wentOf(
 }
 
 /**
- * Whether `went` neither landed nor had its failure said: the reload
- * it records failed, was cut, or is still under way.
+ * Whether `went` neither landed, nor had its failure said, nor was
+ * left untried: the reload it records failed, was cut, or is still
+ * under way.
  */
 export function unfinished(went: Went): boolean {
-	return !went.steps.some(
-		(taken) => taken.step === LANDED || taken.step === SAID,
-	);
+	return !went.steps.some((taken) => [LANDED, SAID, LEFT].includes(taken.step));
 }
 
 /** Who asked for a reload, as a sentence names them. */

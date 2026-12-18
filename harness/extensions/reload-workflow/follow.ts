@@ -452,11 +452,11 @@ export async function follow(
 			if (inHost) {
 				// Asked for while git was: that one's own, and it takes no turn.
 				if (hostedReloadAsker(ctx) !== undefined) return false;
-				// A carry begun while git was asked is waited on as any is, by
-				// the next look, not taken for a host that failed: the host
-				// refuses a reload under one.
+				// A carry begun while git was asked, or a first gone meanwhile, is
+				// waited on by the next look, not taken for a host that failed.
 				const carried = () =>
-					sessionId !== undefined && carryHoldsYet(sessionId) !== undefined;
+					(sessionId !== undefined && carryHoldsYet(sessionId) !== undefined) ||
+					waitsOnFirst();
 				if (carried()) return false;
 				// A move taken during the run holds the host's reload off too, as
 				// the run ends, and is waited on as any is. What the host said is
@@ -591,7 +591,7 @@ export async function follow(
 	};
 
 	// One session takes a version first; the rest wait on its coming back.
-	const waitsOnFirst = behindFirst(holder, () => roots, sayWhy);
+	const waitsOnFirst = behindFirst(ctx, holder, sayWhy);
 	// Its own reload, handed on and never run, is asked again (held.ts).
 	const letGoIfHeld = lettingGoOfHeld(pi);
 	// Its start through its holder, where a reload would not do; held

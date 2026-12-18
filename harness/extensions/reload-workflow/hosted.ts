@@ -18,10 +18,12 @@ import {
 	sessionKeyOf,
 	sessionSlot,
 } from "../../lib/core/session/index.ts";
+import { carryHoldsReload } from "../../lib/internal/carry/under-way.ts";
 import type {
 	ReloadLanded,
 	ReloadRequest,
 } from "../../lib/internal/reload/slot.ts";
+import { moveHoldsReload } from "../../lib/internal/session/move-waiting.ts";
 import { behindTheFirst, NOTHING_STARTED, saysItGoes } from "./says-first.ts";
 
 /** A conversation's reload, between its asking and its landing. */
@@ -104,7 +106,10 @@ export function settleHostedReload(
  * Before the host is asked the conversation says that it goes and how
  * it comes back, and what the host then answers is kept in its record
  * (says-first.ts); the follower's own is left where another session
- * went first onto what its install has now and has not come back.
+ * went first onto what its install has now and has not come back,
+ * which its follower says. A reload the host left for a carry or a
+ * move was not tried: its record ends there, and it holds no other
+ * session. A failure said here is not said again by a later start.
  */
 export function reloadThroughHost(
 	ctx: ExtensionContext,
@@ -126,21 +131,31 @@ export function reloadThroughHost(
 	};
 	const trail = saysItGoes(ctx, request);
 	trail.step("its host was asked to reload it");
-	return host.reload(sessionKeyOf(ctx), asked).then(
+	const key = sessionKeyOf(ctx);
+	return host.reload(key, asked).then(
 		() => {
 			// The runtime the reload started takes the landing as it starts.
+			// One nothing took is said by nobody, and holds no later reload.
 			if (slot.landing === undefined) trail.landed();
 			else trail.failed(NOTHING_STARTED, NO_LANDING_TAKEN);
+			slot.landing = undefined;
 			return true;
 		},
 		(error: unknown) => {
 			slot.landing = undefined;
 			const why = error instanceof Error ? error.message : String(error);
-			trail.failed("its host could not reload it", why);
+			// The host refuses before it reloads where a carry holds the
+			// conversation, or a move its follower's own yields to.
+			const untried =
+				carryHoldsReload(key) !== undefined ||
+				(request.by === "self" && moveHoldsReload(key) !== undefined);
+			if (untried) trail.left(why);
+			else trail.failed("its host could not reload it", why);
 			if (waitedOut?.(why) === true) return false;
 			const said = `Nothing was reloaded: the host could not reload this conversation: ${why}.`;
 			say(ctx, said);
 			if (request.by === "agent") toAgent?.(said);
+			trail.said();
 			return false;
 		},
 	);

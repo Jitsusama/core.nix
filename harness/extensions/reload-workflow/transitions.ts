@@ -597,6 +597,7 @@ async function reloadOnce(
 			slot.request = undefined;
 			slot.dispatched = false;
 			ctx.ui.notify(`Did not reload: ${why}`, "error");
+			trail.said();
 			return false;
 		}
 	}

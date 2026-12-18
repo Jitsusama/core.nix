@@ -11,18 +11,30 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { reloadThroughHost } from "../../../extensions/reload-workflow/hosted.ts";
 import {
+	hostedReloadAsker,
+	reloadThroughHost,
+	takeHostedLanding,
+} from "../../../extensions/reload-workflow/hosted.ts";
+import {
+	NOTHING_STARTED,
 	sayNotLanded,
 	speaksThrough,
 } from "../../../extensions/reload-workflow/says-first.ts";
 import { performReload } from "../../../extensions/reload-workflow/transitions.ts";
+import {
+	behindFirst,
+	firstNotBack,
+	WAITS_ON_FIRST,
+} from "../../../extensions/reload-workflow/waits.ts";
 import {
 	type HostReloadRequest,
 	installHost,
 	withSession,
 } from "../../../lib/core/session/index.ts";
 import {
+	cameBack,
+	didNotComeBack,
 	goFirst,
 	standingTo,
 	versionLaid,
@@ -33,11 +45,17 @@ import {
 	GOING_ENTRY,
 	goingFolder,
 	LANDED,
+	LEFT,
 	NOT_LANDED,
 	SAID,
 	type Went,
 	wentOf,
 } from "../../../lib/internal/reload/way-back.ts";
+import {
+	holdForMove,
+	letMoveGo,
+	moveHoldsReload,
+} from "../../../lib/internal/session/move-waiting.ts";
 import { sessionHost } from "../../support/session-host.ts";
 
 let dir: string;
@@ -69,6 +87,7 @@ beforeEach(() => {
 	slot.landed = undefined;
 });
 afterEach(() => {
+	letMoveGo("a");
 	uninstall?.();
 	uninstall = undefined;
 	rmSync(dir, { recursive: true, force: true });
@@ -135,7 +154,10 @@ describe("a reload somebody asked for, in a pi of its own", () => {
 				}),
 			},
 		]);
-		expect(notices.join(" ")).toContain("pi --session kestrel");
+		expect(notices.join(" ")).toContain("same session carries on");
+		expect(notices.join(" "), "the window hands no command").not.toMatch(
+			/pi --session|\/reload/,
+		);
 	});
 
 	it("keeps each step it then takes, ending on its landing", async () => {
@@ -155,8 +177,10 @@ describe("a reload somebody asked for, in a pi of its own", () => {
 describe("a reload the session's follower began", () => {
 	it("writes the same, shows nothing new, and goes first onto its version", async () => {
 		let before: Went | undefined;
+		let meanwhile: string | undefined;
 		const ctx = plain("kestrel", () => {
 			before = wentOf("kestrel");
+			meanwhile = standingTo(versionLaid([link]), "osprey").is;
 			comesUp();
 		});
 		reloadSlot().request = { reason: "the install moved", by: "self" };
@@ -167,7 +191,38 @@ describe("a reload the session's follower began", () => {
 		expect(before?.going.onto).toContain(versionLaid([link]));
 		expect(entries.map((entry) => entry.type)).toEqual([GOING_ENTRY]);
 		expect(notices).toEqual([]);
+		expect(meanwhile, "another session, while pi's reload runs").toBe("wait");
 		expect(standingTo(versionLaid([link]), "osprey")).toEqual({ is: "go" });
+	});
+
+	it("waits behind another's, says which session went, and goes once it is back", () => {
+		const ctx = plain("osprey", () => {});
+		const said: unknown[] = [];
+		const waits = behindFirst(ctx as never, "osprey", (...why) => {
+			said.push(why);
+		});
+		const version = versionLaid([link]);
+
+		const read = [waits()];
+		goFirst(version, "kestrel");
+		read.push(waits());
+		didNotComeBack("kestrel", "no runtime started");
+		read.push(waits());
+		cameBack("kestrel");
+		read.push(waits());
+
+		expect(
+			read,
+			"nobody went, the first is out, it failed, it is back",
+		).toEqual([false, true, true, false]);
+		expect(said).toEqual([
+			[WAITS_ON_FIRST, { first: "kestrel" }],
+			[
+				firstNotBack("no runtime started"),
+				{ first: "kestrel", went: expect.any(Number) },
+				"cannot",
+			],
+		]);
 	});
 });
 
@@ -207,7 +262,81 @@ describe("a host's reload of one conversation", () => {
 		expect(entries.map((entry) => entry.type)).toEqual([GOING_ENTRY]);
 	});
 
-	it("keeps why the host could not, and has the next start say it once", async () => {
+	it("ends its record on the landing where the new runtime took it", async () => {
+		const ctx = hostThat(async (id) => {
+			withSession(id, () => takeHostedLanding(ctx as never));
+		});
+
+		await withSession("a", () =>
+			reloadThroughHost(ctx as never, { reason: "asked", by: "agent" }),
+		);
+
+		expect(steps(wentOf("a"))?.at(-1)).toBe(LANDED);
+	});
+
+	it("ends it on no runtime started where none took the landing, and may go again", async () => {
+		const ctx = hostThat(async () => {});
+
+		await withSession("a", () =>
+			reloadThroughHost(ctx as never, { reason: "asked", by: "agent" }),
+		);
+
+		expect(steps(wentOf("a"))?.at(-1)).toBe(NOTHING_STARTED);
+		expect(
+			withSession("a", () => hostedReloadAsker(ctx as never)),
+			"no reload is left with its host",
+		).toBeUndefined();
+	});
+
+	it("leaves its follower's own behind another session's, asking no host", async () => {
+		let asked = 0;
+		const ctx = hostThat(async () => {
+			asked += 1;
+		});
+		goFirst(versionLaid([link]), "kestrel");
+
+		const reloaded = await withSession("a", () =>
+			reloadThroughHost(ctx as never, { reason: "moved", by: "self" }),
+		);
+
+		expect([reloaded, asked], "not reloaded, and no host asked").toEqual([
+			false,
+			0,
+		]);
+		expect(wentOf("a")).toBeUndefined();
+	});
+
+	it("holds no other session where its host left it for a move", async () => {
+		holdForMove("a", "skiff");
+		const ctx = hostThat(() => Promise.reject(new Error(moveHoldsReload("a"))));
+
+		await withSession("a", () =>
+			reloadThroughHost(
+				ctx as never,
+				{ reason: "moved", by: "self" },
+				undefined,
+				() => true,
+			),
+		);
+
+		expect(wentOf("a")?.steps.at(-1)).toMatchObject({
+			step: LEFT,
+			why: moveHoldsReload("a"),
+		});
+		expect(standingTo(versionLaid([link]), "osprey")).toEqual({ is: "go" });
+		expect(
+			withSession("a", () =>
+				sayNotLanded(
+					{ sendMessage: () => {} } as never,
+					ctx as never,
+					() => "",
+				),
+			),
+			"a start after it says nothing of it",
+		).toBe(false);
+	});
+
+	it("keeps why the host could not, which it says itself and no start says again", async () => {
 		const ctx = hostThat(() => Promise.reject(new Error("its load threw")));
 
 		const reloaded = await withSession("a", () =>
@@ -216,7 +345,7 @@ describe("a host's reload of one conversation", () => {
 
 		const went = wentOf("a");
 		expect(reloaded, "the host could not reload it").toBe(false);
-		expect(went?.steps.at(-1)).toMatchObject({
+		expect(went?.steps.at(-2)).toMatchObject({
 			step: "its host could not reload it",
 			why: "its load threw",
 		});
@@ -230,9 +359,23 @@ describe("a host's reload of one conversation", () => {
 			withSession("a", () =>
 				sayNotLanded(next as never, ctx as never, () => "It runs v1."),
 			);
-		expect([say(), say()]).toEqual([true, false]);
-		expect(told).toHaveLength(1);
-		expect(told[0]).toContain("its load threw");
+		expect(notices.join(" ")).toContain("its load threw");
+		expect(steps(went)?.at(-1)).toBe(SAID);
+		expect(say(), "a later start says nothing of it").toBe(false);
+		expect(told).toEqual([]);
+	});
+
+	it("stops the rest where its host could not reload its follower's own", async () => {
+		const ctx = hostThat(() => Promise.reject(new Error("its load threw")));
+
+		await withSession("a", () =>
+			reloadThroughHost(ctx as never, { reason: "moved", by: "self" }),
+		);
+
+		expect(standingTo(versionLaid([link]), "osprey")).toMatchObject({
+			is: "stay",
+			why: "its host could not reload it: its load threw",
+		});
 	});
 });
 

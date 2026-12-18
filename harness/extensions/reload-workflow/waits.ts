@@ -4,11 +4,10 @@
  * the version its install has now.
  */
 
-import {
-	standingTo,
-	versionLaid,
-} from "../../lib/internal/reload/first-back.ts";
+import type { SessionContext } from "../../lib/core/session/index.ts";
+import { standingTo } from "../../lib/internal/reload/first-back.ts";
 import type { FollowState } from "../../lib/internal/session/code.ts";
+import { versionOf } from "./says-first.ts";
 
 /** Its reason for a move taken while git was asked what came in. */
 export const MOVE_TAKEN_AS_ASKED = "a move waits, taken as git was asked";
@@ -38,19 +37,21 @@ type SayWhy = (
 /**
  * Whether `session`'s follower leaves its reload for now, asked each
  * time it would ask for one: another session went first onto what
- * the installs at `roots` have now and has not come back, so this one
- * waits, or the first did not come back, so this one stays
+ * its install has now and has not come back, so this one waits, or
+ * the first did not come back, so this one stays
  * (lib/internal/reload/first-back.ts). It says which once, with the
  * first's session, and reads only: the first is whoever calls pi's
- * reload first (says-first.ts).
+ * reload first (says-first.ts), and both read the version as `ctx`'s
+ * live runtime names it, so neither waits on a word the other never
+ * writes.
  */
 export function behindFirst(
+	ctx: SessionContext,
 	session: string,
-	roots: () => readonly string[],
 	sayWhy: SayWhy,
 ): () => boolean {
 	return () => {
-		const standing = standingTo(versionLaid(roots()), session);
+		const standing = standingTo(versionOf(ctx), session);
 		if (standing.is === "wait") {
 			sayWhy(WAITS_ON_FIRST, { first: standing.first.session });
 			return true;
