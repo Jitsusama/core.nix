@@ -24,9 +24,27 @@ fn framed(number: u32, asked: u32, event: (u8, u8), argument: u32) -> Vec<u8> {
 #[test]
 fn a_read_asks_from_the_newest_for_every_kind_of_entry() {
     assert_eq!(
+        asking(ASKED),
+        [0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 10, 0, 0, 0],
+        "from the newest, every kind, a page of ten"
+    );
+}
+
+#[test]
+fn more_than_a_page_is_asked_and_awaited_as_one_page() {
+    assert_eq!(
         asking(20),
-        [0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 20, 0, 0, 0],
-        "from the newest, every kind, twenty"
+        asking(PAGE),
+        "the lock answers one page to one ask, and waits on a cursor past it"
+    );
+    let mut log = Log::new(20);
+    for sequence in 1..=PAGE {
+        log.take(&framed(sequence, PAGE, (0x26, 7), 0))
+            .expect("each entry of the page is taken");
+    }
+    assert!(
+        log.whole(),
+        "a page of ten is the whole of an ask for twenty"
     );
 }
 
