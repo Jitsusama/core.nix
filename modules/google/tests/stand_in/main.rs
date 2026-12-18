@@ -2,12 +2,14 @@
 //! this machine: what it asks, what it tells the shell, and that the
 //! harness's file is left as it was. The stand-in and what every look
 //! shares are here; the looks themselves are beside this, a file to each
-//! of signing in, mail, the calendar, Drive and the receptors.
+//! of signing in, mail, the rest of the unread inbox, the calendar, Drive
+//! and the receptors.
 
 mod calendar;
 mod drive;
 mod mail;
 mod receptors;
+mod rest;
 mod sign_in;
 
 use std::fs;

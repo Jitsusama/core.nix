@@ -859,14 +859,18 @@ ShellRoot {
             + "drawn yet", [ledge.up, ledge.stands.puppy !== null, ledge.drawnAt?.x ?? null],
             [true, true, rode]);
         doing = walks;
-        after(1500, () => {
+        // She has sat there before his bag is on: the row waits where it
+        // lay, never drawn by her with no run of his seen (Joel,
+        // 2026-12-15: "i hate how he just appears when the kitty picks a
+        // spot"), and he sets off from where he packed.
+        after(600, () => {
             column = east;
             home = { x: 600, y: 336 };
             doing = does({ tiles: [west, east] });
             until("laid out on the east window, run in from off the glass",
                 () => rests(2) && ledge.within.from === 396, () => {
-                    expect("he ran after her into sight along the tops, never gone and "
-                        + "never dropped",
+                    expect("sat before his bag was on, he ran after her into sight along the "
+                        + "tops, never gone, never dropped and never drawn by her unseen",
                         [blank, seen.some(on => on.beat === "follows"),
                             seen.every(on => !["comes", "goes"].includes(on.beat))],
                         [0, true, true]);

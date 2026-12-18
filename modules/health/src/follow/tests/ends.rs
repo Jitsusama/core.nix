@@ -260,6 +260,7 @@ fn a_stop_cuts_short_a_wait_for_a_line_from_a_sender_it_leaves() {
         |_| {},
         Looked::default,
         || start.elapsed() >= Duration::from_millis(100),
+        || false,
         &|_| {},
         &|_| {},
     );
@@ -288,6 +289,7 @@ fn a_stop_before_the_first_tick_still_writes_the_days_it_holds() {
         |_| {},
         Looked::default,
         || true,
+        || false,
         &|_| {},
         &|_| {},
     );
@@ -323,6 +325,65 @@ fn a_stop_writes_what_was_heard_since_the_last_tick() {
         result.is_ok() && unread == 6 && lines == Some(34),
         "a stop didn't write the lines heard since the last tick: {unread} unread, {lines:?} \
          written"
+    );
+}
+
+#[test]
+fn a_stop_hears_out_followers_held_asleep_before_it_writes_the_day() {
+    // The same forty lines and stop, but of followers held asleep between
+    // beats, whose lines since the last beat are said only as the stop
+    // ends them: the six unread by the stop are in the day it writes.
+    let Outcome {
+        result,
+        unread,
+        today,
+        ..
+    } = Ran {
+        before: 40,
+        step: Duration::from_secs(1),
+        stops: 70,
+        heard_out: true,
+        ..Ran::default()
+    }
+    .outcome();
+    let lines = today.map(|day| day.things["people"].lines);
+    assert!(
+        result.is_ok() && unread == 0 && lines == Some(40),
+        "a stop didn't write what its followers said as it ended them: {unread} unread, \
+         {lines:?} written"
+    );
+}
+
+#[test]
+fn a_stop_before_the_first_tick_hears_no_follower_out() {
+    // The day's replay may be under way, so nothing is the day's to
+    // write, and the followers aren't waited for.
+    let into = tempfile::tempdir().expect("a folder");
+    let mut follower = Follower::new("2026-11-12", into.path(), TimeZone::UTC);
+    let (send, read) = mpsc::channel();
+    send.send(Some(line(0))).expect("a line sent");
+    let asked = Cell::new(false);
+    let result = run(
+        &mut follower,
+        &read,
+        || (Instant::now(), 0),
+        |_| {},
+        Looked::default,
+        || true,
+        || {
+            asked.set(true);
+            true
+        },
+        &|_| {},
+        &|_| {},
+    );
+    assert!(
+        result.is_ok()
+            && !asked.get()
+            && read.try_iter().count() == 1
+            && written(into.path(), "2026-11-12").is_none(),
+        "a stop before the first tick waited for its followers, or took or wrote their lines: \
+         {result:?}"
     );
 }
 
@@ -392,6 +453,7 @@ fn a_busy_journal_still_ticks_every_half_minute() {
             }
             Looked::default()
         },
+        || false,
         || false,
         &|_| {},
         &|_| {},

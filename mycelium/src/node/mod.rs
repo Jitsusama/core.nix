@@ -68,7 +68,7 @@ use held_here::session_held_by;
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
-mod abreast;
+pub mod abreast;
 mod acted;
 mod agent_machines;
 mod arrival;
@@ -9811,7 +9811,7 @@ impl<S: Store> Shared<S> {
     /// Reads the messages the store holds that the node doesn't yet, those
     /// it keeps ([`crate::state::kept`]): the last day's and, past them,
     /// the newest, since it would let go of an older one as it read it, by
-    /// several readers where they are many ([`abreast::read`]). A message
+    /// several readers where they are many ([`abreast::made`]). A message
     /// is written once by its id and never changes, so one held isn't read
     /// again: a rescan after a watch overflowed lists the messages rather
     /// than reading them all, whose every open a Linux watch hears, which
@@ -9849,13 +9849,13 @@ impl<S: Store> Shared<S> {
         // F4, F9). Held nowhere, it is opened again by each read of
         // the store whole, as a line for a realm this one sends
         // nothing to is, for as long as the store keeps it.
-        let read = abreast::read(&self.store, &unread).into_iter();
-        let (filed, read): (Vec<_>, Vec<serde_json::Value>) = read.partition(link::is_filed);
-        let taken = |said: &serde_json::Value| {
-            mesh::message(said).filter(|message| self.takes_read(message))
-        };
+        let read = abreast::made(&self.store, &unread, |said| {
+            mesh::message(&said).map(|line| (link::is_filed(&said), line))
+        });
+        let (filed, read): (Vec<_>, Vec<_>) = read.into_iter().partition(|(filed, _)| *filed);
+        let taken = |(_, line): (bool, Message)| self.takes_read(&line).then_some(line);
         let (waiting, mut messages): (Vec<Message>, Vec<Message>) = read
-            .iter()
+            .into_iter()
             .filter_map(taken)
             .partition(|message| message.for_realm.is_some());
         self.held_said();
@@ -9863,7 +9863,7 @@ impl<S: Store> Shared<S> {
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
-        let here = filed.iter().filter_map(taken);
+        let here = filed.into_iter().filter_map(taken);
         messages.extend(here.filter(|line| line.for_realm.is_none()));
         // Held before the watches are told below: told first, one that
         // asked between the two would read what is made of them without
@@ -52172,6 +52172,8 @@ esac
                 // placed nowhere is kept each time it is asked.
                 ask(&started_needing(nowhere.clone())),
                 ask(&started_needing(nowhere)),
+                // Its line says skiff's load after them.
+                ask(&Request::PlaceToStart(work(Vec::new()))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -52194,14 +52196,15 @@ esac
                 None,
                 skiff.clone(),
                 None,
-                skiff,
+                skiff.clone(),
                 None,
-                None
+                None,
+                skiff
             ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         assert!(
-            answers[6..]
+            answers[6..8]
                 .iter()
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
@@ -52219,24 +52222,20 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, true, true, true],
+            [false, true, false, true, true, true, true],
             "only an ask its asker starts here is kept as a start, each time; one \
              placed nowhere is kept once a minute, beside the plain asks and not \
              in their place, so the first is and the one within a minute of it \
              isn't: a start held for a machine that is gone is asked again each \
-             minute, and each line holds every machine's facts; a start itself \
+             minute, and a line each time would fill the log; a start itself \
              placed nowhere is a start all the same, kept each time"
         );
-        let placed = |record: &placements::Record, machine: &str| {
-            record.loads.get(machine).map_or(0, |load| load.placed)
-        };
+        let placed = |one: &placements::Record| one.loads.get("skiff").map(|load| load.placed);
         assert_eq!(
-            records
-                .iter()
-                .map(|one| placed(one, "skiff"))
-                .collect::<Vec<_>>(),
-            [0, 0, 1, 1, 2, 2],
-            "the placement after the start weighs it, and one placed nowhere adds nothing"
+            records.iter().map(placed).collect::<Vec<_>>(),
+            [Some(0), Some(0), None, Some(1), None, None, Some(2)],
+            "the placement after the start weighs it, one placed nowhere adds nothing, \
+             and a line of work that names kestrel says no load but kestrel's"
         );
         stop.send(()).expect("the node is still running");
         node.await

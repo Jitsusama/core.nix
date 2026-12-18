@@ -107,19 +107,8 @@ mod tests {
     use serde_json::json;
 
     use super::super::super::built;
+    use super::super::super::tests::makers::presence;
     use super::*;
-
-    /// A presence of `session` as `machine` said it, living and in
-    /// reach, or this machine's own where it names none.
-    fn presence(session: &str, machine: Option<&str>) -> Presence {
-        Presence {
-            session: session.to_owned(),
-            body: Arc::new(json!({ "session": session })),
-            elsewhere: machine.map(str::to_owned),
-            lives: true,
-            unreachable_since: None,
-        }
-    }
 
     // Proves every link of a node shares one walk of a reading: each
     // asks for itself, with its own far end left out, and the

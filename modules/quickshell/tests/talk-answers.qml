@@ -567,18 +567,18 @@ QtObject {
             // so the foot says it as its receipt comes.
             const backsOf = (list, receipts) => Receipts.turnedBack(list,
                 Receipts.receipted(list, receipts, "x"));
-            Expect.same("an answer its session turned back is told once, by its want and"
-                + " its session's why, late where the node had spoken of it; none is told of"
-                + " one taken, one turned already or no answers at all",
+            Expect.same("an answer its session turned back is told once, by its want, when"
+                + " he gave it and its session's why, late where the node had spoken of it;"
+                + " none is told of one taken, one turned already or no answers at all",
                 [backsOf(both, untaken),
                     backsOf([Object.assign({}, named, { stage: "sent" })], untaken),
                     backsOf([Answers.put(named, false, "no")],
                         [{ id: named.talk, stage: "failed", why: 7 }]),
                     backsOf(both, [{ id: named.talk, stage: "taken", why: "" }]),
                     backsOf(turned, untaken), backsOf(undefined, untaken)],
-                [[{ want: named.want, gave: "nothing here waits", late: true }],
-                    [{ want: named.want, gave: "nothing here waits", late: false }],
-                    [{ want: named.want, gave: "", late: true }], [], [], []]);
+                [[{ want: named.want, at: named.at, gave: "nothing here waits", late: true }],
+                    [{ want: named.want, at: named.at, gave: "nothing here waits", late: false }],
+                    [{ want: named.want, at: named.at, gave: "", late: true }], [], [], []]);
             // The agents daemon takes only this shape as an answer's talk and refuses any
             // other (receipts.rs's is_answers), so a mint that parted from it would lose the
             // answer: two whole numbers written as themselves, at most 48 letters in all, a

@@ -180,7 +180,9 @@ const OVERSLEPT: Duration = Duration::from_secs(1);
 /// the machine sleeps so long, which only the wall clock sees, from the
 /// next look at the clock, as `run` looks at it before the lid in a tick.
 /// Once the clock has been looked at or waited on `stops` times, if any,
-/// the run is stopped, as by a signal.
+/// the run is stopped, as by a signal, and where its followers are
+/// `heard_out`, as a journal's held asleep between beats are, what they
+/// said by then is all sent.
 #[derive(Default)]
 struct Ran {
     before: i64,
@@ -196,6 +198,7 @@ struct Ran {
     flaps: &'static [usize],
     slept: Option<(usize, Duration)>,
     stops: usize,
+    heard_out: bool,
 }
 
 /// What a `Ran` came to: what `run` returned, what it left unread, how
@@ -307,9 +310,8 @@ impl Ran {
             }
             Looked::default()
         };
-        let said = RefCell::new(Vec::new());
+        let (said, noticed) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
         let say = |words: &str| said.borrow_mut().push(words.to_owned());
-        let noticed = RefCell::new(Vec::new());
         let notice = |words: &str| noticed.borrow_mut().push(words.to_owned());
         let stopped = || self.stops > 0 && times.get() >= self.stops;
         let result = run(
@@ -319,6 +321,7 @@ impl Ran {
             wait,
             look,
             stopped,
+            || self.heard_out,
             &say,
             &notice,
         );
@@ -429,7 +432,7 @@ fn memory_is_minded_and_kept_through_a_restart() {
     let mut follower = Follower::new("2026-11-12", into.path(), TimeZone::UTC).minding(proc.path());
     follower.mind(NOON);
     fs::remove_dir_all(&pi).expect("the pi ends");
-    follower.mind(NOON + 1);
+    follower.mind(NOON + memory::EVERY);
     follower.write().expect("the day is written");
     let day = read(into.path(), "2026-11-12");
     let held = &day.memory["pi"];
@@ -450,6 +453,75 @@ fn memory_is_minded_and_kept_through_a_restart() {
         2_048,
         "a restart keeps the day's most"
     );
+}
+
+#[test]
+fn memory_is_looked_at_every_five_minutes_and_the_defunct_every_look() {
+    // A look at memory has the kernel walk each copy's page tables, 7 ms
+    // a copy on 18 December, so it keeps a beat of its own; the defunct
+    // are counted from each process's stat, which costs no walk.
+    let into = tempfile::tempdir().expect("a folder");
+    let proc = tempfile::tempdir().expect("a stand-in /proc");
+    fs::write(proc.path().join("uptime"), "100.0 1.0\n").expect("uptime");
+    let pi = proc.path().join("7");
+    fs::create_dir_all(&pi).expect("a pi");
+    fs::write(pi.join("cmdline"), "pi\0").expect("its command");
+    let holding = |kib: u64| {
+        fs::write(pi.join("status"), format!("VmRSS:\t {kib} kB\n")).expect("status");
+    };
+    let fields = "S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 0 0 0";
+    fs::write(pi.join("stat"), format!("7 (pi) {fields}\n")).expect("stat");
+    let child = proc.path().join("20");
+    fs::create_dir_all(&child).expect("a child");
+    fs::write(child.join("cmdline"), "").expect("its command");
+    let state = |state: char| {
+        fs::write(child.join("stat"), format!("20 (x) {state} 7 1 1\n")).expect("stat");
+    };
+    state('S');
+    holding(2_048);
+    let mut follower = Follower::new("2026-11-12", into.path(), TimeZone::UTC).minding(proc.path());
+    let half_minute = 30_000_000;
+    let looked = |follower: &Follower| {
+        let held = &follower.day.memory["pi"];
+        (held.at, held.kib, held.looks, follower.day.defunct.most)
+    };
+    follower.mind(NOON);
+    assert_eq!(looked(&follower), (NOON, 2_048, 1, 0), "its first look");
+    holding(4_096);
+    state('Z');
+    follower.mind(NOON + half_minute);
+    assert_eq!(
+        looked(&follower),
+        (NOON, 2_048, 1, 1),
+        "half a minute on, memory stands as it was looked at and the defunct child is counted"
+    );
+    follower.mind(NOON + memory::EVERY - 1);
+    assert_eq!(looked(&follower).0, NOON, "not yet five minutes on");
+    follower.mind(NOON + memory::EVERY);
+    assert_eq!(
+        looked(&follower),
+        (NOON + memory::EVERY, 4_096, 2, 1),
+        "five minutes on, memory is looked at again"
+    );
+    // A clock stepped back would otherwise keep memory unlooked at until
+    // it had caught up with the last look and gone five minutes past.
+    holding(1_024);
+    follower.mind(NOON);
+    assert_eq!(
+        looked(&follower),
+        (NOON, 1_024, 3, 1),
+        "a look timed before the last is taken"
+    );
+    // A restart looks no sooner: the day it resumes says when it last did.
+    follower.write().expect("the day is written");
+    let mut again = Follower::new("2026-11-12", into.path(), TimeZone::UTC)
+        .minding(proc.path())
+        .resuming(read(into.path(), "2026-11-12"));
+    holding(8_192);
+    again.mind(NOON + half_minute);
+    assert_eq!(looked(&again).1, 1_024, "a restart within the five minutes");
+    again.mind(NOON + memory::EVERY);
+    assert_eq!(looked(&again).1, 8_192, "and its look once they've passed");
 }
 
 #[test]
