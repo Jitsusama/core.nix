@@ -17,15 +17,7 @@
 // Run as: node THIS PI_ROOT
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -38,12 +30,12 @@ const WITHIN_MS = 60_000;
 const CURSOR_ASKED = "\x1b[6n";
 const CURSOR_AT = "\x1b[1;1R";
 
-const top = realpathSync(mkdtempSync(join(tmpdir(), "pi-sessions-it-left-")));
+const top = fs.realpathSync(fs.mkdtempSync(join(tmpdir(), "pi-sessions-it-left-")));
 const home = join(top, "home");
 const work = join(top, "work");
 const sessions = join(top, "sessions");
 for (const folder of [join(home, "agent"), work, sessions]) {
-  mkdirSync(folder, { recursive: true });
+  fs.mkdirSync(folder, { recursive: true });
 }
 
 const WHEN = "2026-12-18T00:00:00.000Z";
@@ -60,7 +52,7 @@ function logged(name, id) {
       message: { role: "user", content: [{ type: "text", text: name }], timestamp: 0 },
     },
   ];
-  writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
+  fs.writeFileSync(file, `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
   return file;
 }
 const FIRST = "01a26256-8ba0-773b-b843-3ec301bbb1f5";
@@ -78,7 +70,7 @@ const second = logged("second", SECOND);
  */
 const says = join(top, "says");
 const probe = join(top, "probe.mjs");
-writeFileSync(
+fs.writeFileSync(
   probe,
   [
     'import { appendFileSync } from "node:fs";',
@@ -126,10 +118,11 @@ writeFileSync(
 
 /** What the probe has said so far. */
 function probed() {
-  if (!existsSync(says)) {
+  if (!fs.existsSync(says)) {
     return [];
   }
-  return readFileSync(says, "utf8")
+  return fs
+    .readFileSync(says, "utf8")
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => JSON.parse(line));
@@ -207,5 +200,5 @@ try {
   );
 } finally {
   child.kill("SIGKILL");
-  rmSync(top, { recursive: true, force: true });
+  fs.rmSync(top, { recursive: true, force: true });
 }
