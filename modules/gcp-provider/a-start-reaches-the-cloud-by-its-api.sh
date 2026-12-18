@@ -20,6 +20,19 @@
 #   swapped disk no record names are refused before any start is asked;
 #   a disk the place adopted starts, read by its own name, and is
 #   refused once attached again; at the most nothing is started.
+# - Where the places alone reach the most, the list a start counts by
+#   is asked of the API beside its two reads, of gcloud not at all,
+#   and kept. A start within ten minutes of a kept list counts by it
+#   and asks none before its start, says how old it was, and asks a
+#   fresh one behind its wait, as a stop does. A kept list that finds
+#   no room refuses nothing: a fresh one is asked and the places
+#   counted again, so a VM stopped since by another hand leaves room,
+#   and one the provider started since, which the kept list says is
+#   stopped, still counts. A list older than ten minutes, torn or of a
+#   second to come is read by no start. A list the API gives in part
+#   or not at all is gcloud's, a line in `stops` saying why, and the
+#   start still goes by the API. A make counts by a fresh list of
+#   gcloud's always.
 # - Where no token is said, what is said is no token, of too few
 #   letters or of one no token holds, the API takes it for none, or the
 #   reads are answered 503 or not at all, the start goes by gcloud as
@@ -236,17 +249,170 @@ refused "not the VM made here"
 plant "${first_attach}"
 
 # At the most nothing is started: 44 places short of their end beside
-# it, none of which the cloud lists as stopped.
-for n in $(seq 44); do
-  mkdir -p "${places}/made-gcp-machine-full-${n}"
-  printf '%s\n' "${zone}" >"${places}/made-gcp-machine-full-${n}/zone"
-  printf '%s\n' "$(($(date +%s) + 600))" >"${places}/made-gcp-machine-full-${n}/ends"
-  printf '%s\n' "${owner}" >"${places}/made-gcp-machine-full-${n}/asker"
-done
+# it, none of which the cloud lists as stopped. The list that says so
+# is asked of the API beside the two reads, and of gcloud not at all.
+full() {
+  local n
+  for n in $(seq "$1"); do
+    mkdir -p "${places}/made-gcp-machine-full-${n}"
+    printf '%s\n' "${zone}" >"${places}/made-gcp-machine-full-${n}/zone"
+    printf '%s\n' "$(($(date +%s) + 600))" >"${places}/made-gcp-machine-full-${n}/ends"
+    printf '%s\n' "${owner}" >"${places}/made-gcp-machine-full-${n}/asker"
+  done
+}
+list_read="curl	GET	${at}/instances?prettyPrint=false&maxResults=500&filter=name%20eq%20made-gcp-machine-.*&fields=items(name,status,id),nextPageToken"
+kept_list=${places}/.listed
+# Whether gcloud was asked the list a count reads.
+listed_by_gcloud() {
+  grep -q '^list within	' "${ASKED}"
+}
+# What was asked up to the start's own asking: the kinds alone.
+before_the_start() {
+  sed "/^curl	POST	.*\/start?/,\$d" "${ASKED}" | cut -f 1,2 | tr '\t' ' '
+}
+# Waits until the clock is past the second $1 keeps, so a list asked
+# next is asked in a later second than it.
+past() {
+  local kept
+  kept=$(<"$1")
+  while (($(date +%s) <= ${kept%%$'\n'*})); do
+    sleep 0.05 # polled, until the second the file keeps is over
+  done
+}
+full 44
 refused "at the most"
-for n in $(seq 44); do
-  rm -rf "${places}/made-gcp-machine-full-${n}"
+[[ "$(kinds)" = "token auth
+curl GET
+curl GET
+curl GET" && "$(sed -n 4p "${ASKED}")" = "${list_read}" ]] ||
+  fail "its refusal at the most asked more, or less, than a token, the two reads and the list beside them"
+! listed_by_gcloud || fail "its refusal at the most asked gcloud for the list the API gave"
+rm -rf "${places}"/made-gcp-machine-full-*
+
+# A second place beside it, and 43 short of their end: a start of
+# either has room only while the other's VM is stopped, which only the
+# list says.
+said=$(MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600) || fail "it made no second place"
+second=$(jq -r .place <<<"${said}")
+full 43
+rm -f "${kept_list}"
+refused "at the most"
+[[ "$(sed -n 1p "${kept_list}")" =~ ^[1-9][0-9]+$ ]] ||
+  fail "the list its count at the most kept doesn't open with the second it was asked in: $(tr '\n' ' ' <"${kept_list}")"
+grep -q "^${second}	RUNNING	" "${kept_list}" ||
+  fail "the list its count at the most kept doesn't say ${second} runs: $(tr '\n' ' ' <"${kept_list}")"
+[[ "$(stat -c %a "${kept_list}")" = 600 ]] || fail "the list it kept is another's to read"
+
+# A kept list that finds no room refuses nothing: the second place's VM
+# stopped since, by another hand, a fresh list is asked and the place
+# starts.
+: >"${CLOUD}-beside/${second}.stopped"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null ||
+  fail "it refused a start by a kept list alone, though the cloud lists room"
+[[ "$(before_the_start)" = "token auth
+curl GET
+curl GET
+curl GET" && "$(sed -n 4p "${ASKED}")" = "${list_read}" ]] ||
+  fail "a kept list finding no room wasn't followed by a fresh one before the start: $(before_the_start | tr '\n' ',')"
+! grep -q '^compute	' "${ASKED}" || fail "its start past a kept list asked gcloud"
+! listed_by_gcloud || fail "its start past a kept list asked gcloud for a list"
+[[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start asked
+${place} ${owner} start heard by the cloud N s after it was asked, list fresh
+${place} ${owner} started" ]] || fail "its start past a kept list wrote: $(wrote)"
+
+# A stop asks the list afresh behind its wait, and the start after it
+# counts by that: nothing but the token and the two reads comes before
+# the start, it says how old the list it read was, and it asks the
+# list afresh behind its own wait.
+past "${places}/${place}/started"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} at the most"
+grep -qxF -- "${list_read}" "${ASKED}" || fail "its stop at the most asked no list behind its wait"
+grep -q "^${place}	TERMINATED	" "${kept_list}" || fail "its stop kept no list saying its VM stopped"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} by a kept list"
+[[ "$(before_the_start)" = "token auth
+curl GET
+curl GET" ]] || fail "its start by a kept list asked more before the start than a token and the two reads: $(before_the_start | tr '\n' ',')"
+! grep -q '^compute	' "${ASKED}" || fail "its start by a kept list asked gcloud"
+! listed_by_gcloud || fail "its start by a kept list asked gcloud for a list"
+[[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /; s/ kept [0-9]+ s$/ kept N s/')" = "${place} ${owner} start asked
+${place} ${owner} start heard by the cloud N s after it was asked, list kept N s
+${place} ${owner} started" ]] || fail "its start by a kept list wrote: $(wrote)"
+grep -qxF -- "${list_read}" "${ASKED}" || fail "its start by a kept list asked no list behind its wait"
+
+# What the provider started itself counts though the kept list says it
+# stopped: the second place started on a list asked before its start,
+# the first, stopped, finds no room by it, asks a fresh one and is
+# refused.
+past "${places}/${place}/started"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+rm -f "${kept_list}"
+MYCELIUM_ASKER=${owner} "${provider}" start "${second}" || fail "it didn't start ${second} with room left"
+grep -q "^${second}	TERMINATED	" "${kept_list}" ||
+  fail "the list a start asked itself wasn't kept as asked before it: $(tr '\n' ' ' <"${kept_list}")"
+refused "at the most"
+[[ "$(kinds)" = "token auth
+curl GET
+curl GET
+curl GET" ]] || fail "a start refused past a kept list asked other than a token, the two reads and a fresh list: $(kinds | tr '\n' ',')"
+
+# A list older than ten minutes, or torn, is read by no start: a fresh
+# one is asked beside the reads.
+past "${places}/${second}/started"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${second}" || fail "it didn't stop ${second}"
+for stale in "$(($(date +%s) - 601))" torn "$(($(date +%s) + 60))"; do
+  printf '%s\n%s\tTERMINATED\t1\n' "${stale}" "${second}" >"${kept_list}"
+  afresh
+  MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} with a kept list of ${stale}"
+  [[ "$(before_the_start)" = "token auth
+curl GET
+curl GET
+curl GET" ]] || fail "its start with a kept list of ${stale} asked no fresh list beside its reads"
+  [[ "$(wrote)" = *"after it was asked, list fresh"* ]] || fail "its start with a kept list of ${stale} wrote: $(wrote)"
+  past "${places}/${place}/started"
+  MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 done
+
+# A list the API gives in part, or not at all, is gcloud's to give, and
+# a line says so; the start still goes by the API.
+counted_by_gcloud_for() {
+  local why=$1
+  shift
+  rm -f "${kept_list}"
+  afresh
+  env "$@" MYCELIUM_ASKER="${owner}" "${provider}" start "${place}" ||
+    fail "it didn't start ${place} where ${why}"
+  listed_by_gcloud || fail "it asked gcloud for no list where ${why}"
+  ! by_gcloud start || fail "it asked gcloud for the start where only ${why}"
+  [[ "$(wrote | sed -n 1p)" = "${place} ${owner} start counts by gcloud, ${why}" ]] ||
+    fail "its start counted by gcloud (${why}) wrote: $(wrote)"
+  [[ ! -e "${kept_list}" ]] || fail "it kept a list where ${why}"
+  past "${places}/${place}/started"
+  MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+}
+counted_by_gcloud_for "the cloud's API listed the VMs in ${zone} in part, or as no list" LIST_IN_PART=1
+counted_by_gcloud_for "the cloud's API answered 503 of the VMs in ${zone}" 'API_UNAVAILABLE=^GET instances$'
+
+# A make counts by a fresh list always, gcloud's: a kept one is a
+# start's alone to read.
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} before a make"
+if MYCELIUM_ASKER=${owner} "${provider}" start "${second}" 2>/dev/null; then
+  fail "it started ${second} past the most"
+fi
+[[ -s "${kept_list}" ]] || fail "no list was kept before the make"
+full 44
+afresh
+if MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600 >/dev/null 2>&1; then
+  fail "it made a place past the most"
+fi
+listed_by_gcloud || fail "a make at the most counted by a kept list, not a fresh one of gcloud's"
+! grep -q '^curl	' "${ASKED}" || fail "a make asked the cloud's API"
+rm -rf "${places}"/made-gcp-machine-full-*
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+MYCELIUM_ASKER=${owner} "${provider}" release "${second}" >/dev/null || fail "it didn't release ${second}"
+rm -f "${kept_list}"
 
 # Each start that leaves the API road goes by gcloud as it stood, and
 # says why in one line before its asking: $1 is why, the rest the words
