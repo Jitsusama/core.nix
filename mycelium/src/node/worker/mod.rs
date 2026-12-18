@@ -733,6 +733,7 @@ pub(super) use hyphae::own_socket::{asked_beside, kept_for_a_link, sensed_with_k
 pub(super) use own::first::laid_before;
 pub(super) use own::lay::said::holds_said;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
+pub(super) use run::asked_again as act_asked_again;
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::{end_asked, end_with_its_sprouts};
 pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};

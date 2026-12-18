@@ -282,6 +282,11 @@ impl<S: Store> Shared<S> {
         }
         let kept = laid::kept_in(&self.runs.journal);
         let Some(record) = laid::record(&kept, letters) else {
+            // An act asked kept is named as a laid run is, so what is
+            // kept of one is read by the same ask.
+            if let Some(answered) = self.ran_kept(letters, &of, (by, quest), &ran) {
+                return answered.map(|()| (machine.to_owned(), said));
+            }
             let unkept = format!(
                 "nothing is kept under {} on {machine}: no run was laid there by that name, \
                  or it ended more than {} days ago, or its record was let go for a newer \

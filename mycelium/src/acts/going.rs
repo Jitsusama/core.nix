@@ -15,7 +15,46 @@ use super::{apart, asked_as};
 /// With them, when each last ended here, which holds apart the runs
 /// of an act whose machine declares that (`apart_s`).
 #[derive(Debug, Default)]
-pub struct Going(Mutex<Kept>);
+pub struct Going(Mutex<Kept>, Keepers);
+
+/// The acts asked kept that this node asks now
+/// ([`super::kept`]), each by the letters of its name with what
+/// tells its keeper it was taken back: so each is asked by one
+/// keeper, and one taken back is asked no more.
+#[derive(Debug, Default)]
+struct Keepers(Mutex<BTreeMap<String, Arc<tokio::sync::Notify>>>);
+
+impl Going {
+    /// Takes the act asked kept that `letters` name as this node's
+    /// to ask, answering what tells its keeper it was taken back;
+    /// nothing where a keeper here asks it already.
+    #[must_use]
+    pub fn keeps(&self, letters: &str) -> Option<Arc<tokio::sync::Notify>> {
+        let mut keepers = self.1.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if keepers.contains_key(letters) {
+            return None;
+        }
+        let back = Arc::new(tokio::sync::Notify::new());
+        keepers.insert(letters.to_owned(), Arc::clone(&back));
+        Some(back)
+    }
+
+    /// Lets go of the act asked kept that `letters` name: its
+    /// keeper asks it no more.
+    pub fn kept_no_more(&self, letters: &str) {
+        let mut keepers = self.1.0.lock().unwrap_or_else(PoisonError::into_inner);
+        keepers.remove(letters);
+    }
+
+    /// Tells the keeper of the act asked kept that `letters` name,
+    /// where one asks it here, that it was taken back.
+    pub fn taken_back(&self, letters: &str) {
+        let keepers = self.1.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(back) = keepers.get(letters) {
+            back.notify_one();
+        }
+    }
+}
 
 /// What [`Going`] keeps under its one lock, so an act is taken as
 /// running and judged by when its last ended in one step.

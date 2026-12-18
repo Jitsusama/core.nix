@@ -12721,6 +12721,10 @@ impl<S: Store> Shared<S> {
         self.carries_each_minute();
         self.read_arrivals();
         drop(self.tell_idle_apart());
+        // What the node before this one kept of acts asked kept is
+        // taken up at the first minute, and one whose keeper ended
+        // without its act at any after.
+        self.keeps_on();
         // A making is what forms, leaves and fades a tree's or a folder's
         // network, so one runs each minute though nobody asks. No tie
         // forms one, so it weaves none: a weaving is for those who ask
@@ -22600,6 +22604,11 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         if let Ok(Request::Health) = request {
             own_health::tell(shared.health.subscribe(), lines, &mut writing).await;
             return;
+        }
+        // Only an act asked kept is an act still: any other is the
+        // run it is between nodes by now.
+        if let Ok(Request::Act(act)) = request {
+            return acted::kept::hand_on(&shared, act, lines, writing).await;
         }
         if let Ok(Request::Run(asked)) = request {
             return hand_on_run(&shared, asked, lines, writing).await;

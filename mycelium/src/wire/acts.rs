@@ -34,6 +34,14 @@ pub struct Act {
     /// the act judges the count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fed: Option<u64>,
+    /// Whether the node asked keeps the ask: writes it down, answers
+    /// at once with a name, and asks the act's machine until its
+    /// program has run to an end there ([`crate::acts::kept`]). Left
+    /// out where it isn't, so a node from before the word is sent
+    /// none it can't read; no link carries it, since each asking of
+    /// a kept act is the act itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
 }
 
 impl Act {
@@ -43,7 +51,8 @@ impl Act {
     /// saying its word where it was asked with one. Asked with
     /// input, it is a fed run that names no command to feed
     /// ([`Run::fed`]), so it crosses a link by a fed run's road and
-    /// no node from before is sent a name it can't read.
+    /// no node from before is sent a name it can't read. That it
+    /// was asked kept is no word of the run.
     #[must_use]
     pub fn run(self) -> Run {
         let work = Work {

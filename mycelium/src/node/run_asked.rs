@@ -154,6 +154,39 @@ pub(super) struct Input {
     pieces: Pieces,
 }
 
+impl Input {
+    /// The input whole, once its asker said it ended: what an act
+    /// asked kept writes down before it is answered
+    /// ([`super::acted`]). Nothing where its asker let go before
+    /// saying so, since a part of an input is none.
+    pub(super) async fn whole(mut self) -> Option<Vec<u8>> {
+        let mut whole = Vec::new();
+        loop {
+            match self.pieces.recv().await? {
+                Some(piece) => whole.extend(piece),
+                None => return Some(whole),
+            }
+        }
+    }
+
+    /// `whole`, an input kept whole, as one that comes from its
+    /// asker: every byte of it a piece at a time, and then that it
+    /// ended, for as long as what takes them does.
+    pub(super) fn of(whole: Vec<u8>) -> Self {
+        let (feeder, pieces) = fed::pieces();
+        let said = whole.len() as u64;
+        tokio::spawn(async move {
+            for piece in whole.chunks(crate::run::PIECE) {
+                if feeder.send(Some(piece.to_vec())).await.is_err() {
+                    return;
+                }
+            }
+            let _ = feeder.send(None).await;
+        });
+        Self { said, pieces }
+    }
+}
+
 /// The count `asked`, a run that is fed, is held to, its command made
 /// the one its input is for. It keeps what it said of its input, for
 /// the link that carries it where it is placed on another machine

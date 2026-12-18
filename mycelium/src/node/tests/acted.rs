@@ -643,6 +643,7 @@ fn act_as_a_run(name: &str, machine: &str) -> Run {
         on: machine.to_owned(),
         with: None,
         fed: None,
+        kept: false,
     };
     act.run()
 }

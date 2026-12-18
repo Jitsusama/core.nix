@@ -28,6 +28,13 @@ pub(super) struct Acted {
     /// names at most.
     #[arg(long)]
     input: bool,
+    /// Have this machine's node keep the ask: it writes the act
+    /// down, prints one line that names what it kept and ends 0,
+    /// and asks the act's machine until the act has run there. Read
+    /// how it ended and what it wrote with `mycelium ran NAME`. Ask
+    /// kept only an act that writes nothing twice.
+    #[arg(long)]
+    kept: bool,
     /// The one word it is asked with, after `--`, where its machine
     /// says it takes one: an https address on a host the act names,
     /// or a path from the root under a folder it names.
@@ -64,11 +71,22 @@ const INPUT_UNKNOWN_HERE: &str = "this machine's node is from before an act's in
                                   later, which is for whoever keeps this machine to bring \
                                   about. No ask from here feeds an act until then: ";
 
+/// What `mycelium act` says where this machine's node reads named
+/// acts and keeps none, so nothing was written down and no machine
+/// was asked anything: what would mend that and whose it is, as
+/// [`ACTS_UNKNOWN_HERE`] does.
+const KEPT_UNKNOWN_HERE: &str = "this machine's node is from before a kept act, so nothing \
+                                 was kept and nothing ran. What mends it is a build of \
+                                 mycelium here that keeps one, this command's build or a \
+                                 later, which is for whoever keeps this machine to bring \
+                                 about. No ask from here is kept until then: ";
+
 /// Why the node sent an act nowhere, as `mycelium act` says it:
 /// `why`, its own words, but where they are a node's that reads no
 /// such request ([`ACTS_UNKNOWN_HERE`], then who is told), no word
-/// with one ([`WORD_UNKNOWN_HERE`], then the same) or no input with
-/// one ([`INPUT_UNKNOWN_HERE`], then the same).
+/// with one ([`WORD_UNKNOWN_HERE`], then the same), no input with
+/// one ([`INPUT_UNKNOWN_HERE`], then the same) or keeps none
+/// ([`KEPT_UNKNOWN_HERE`], then the same).
 fn act_refused(why: &str) -> String {
     if why.starts_with("not a request: unknown variant `Act`") {
         format!("{ACTS_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
@@ -76,6 +94,8 @@ fn act_refused(why: &str) -> String {
         format!("{WORD_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
     } else if why.starts_with("not a request: unknown field `fed`") {
         format!("{INPUT_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
+    } else if why.starts_with("not a request: unknown field `kept`") {
+        format!("{KEPT_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
     } else {
         why.to_owned()
     }
@@ -123,6 +143,10 @@ pub(super) fn act_there(socket: &Path, below: Option<&Path>, asked: Acted) -> io
             ask["fed"] = bytes.into();
             took = "took an act's input";
         }
+        if asked.kept {
+            ask["kept"] = true.into();
+            took = "kept an act";
+        }
         return fed_below(worker, &ask, ("mycelium act", took), input);
     }
     let act = mycelium::wire::Act {
@@ -130,6 +154,7 @@ pub(super) fn act_there(socket: &Path, below: Option<&Path>, asked: Acted) -> io
         on: asked.on,
         with: asked.with,
         fed,
+        kept: asked.kept,
     };
     let code = match asked_once(socket, &Request::Act(act), input) {
         Ok(Went::Ended { code, .. }) => code,

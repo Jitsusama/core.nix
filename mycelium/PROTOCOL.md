@@ -34,6 +34,7 @@ Its pages, one for each subject, read in this order:
   - [A Realm's Bearing](protocol/the-socket/a-realms-bearing.md)
   - [A Fence Lowered](protocol/the-socket/a-fence-lowered.md)
   - [A Laid Run](protocol/the-socket/a-laid-run.md)
+  - [An Act Asked Kept](protocol/the-socket/an-act-asked-kept.md)
 - [A Held Session](protocol/a-held-session.md)
 - [Coming Next](protocol/coming-next.md)
   - [Ending an Idle Cell](protocol/coming-next/ending-an-idle-cell.md)

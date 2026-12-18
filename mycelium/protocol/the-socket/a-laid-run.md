@@ -228,6 +228,11 @@ worker machine beside's laying only as it takes any run of that
 machine: counted among its runs until it ends, 4 at once a machine
 and 8 for all, and given a life of 7200 seconds at the most.
 
+An act a node keeps is named as a laid run is, so `mycelium ran
+NAME` reads it by the same ask and the same codes, its line saying
+the act, its machine and how often that was asked beside these keys
+([An Act Asked Kept](an-act-asked-kept.md#an-act-asked-kept)).
+
 Known wrong: a laid run on a machine that is then stopped is lost,
 and nothing moves it; its asker lays it again. The cores it needs
 count against its machine in the node that placed it only until its

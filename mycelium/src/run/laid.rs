@@ -195,7 +195,9 @@ pub fn named(name: &str) -> Option<(&str, &str)> {
 
 /// Sixteen small letters no other run of this machine was given:
 /// drawn from the instant, this process and how many it drew before.
-fn drawn() -> String {
+/// An act asked kept is named by them too ([`crate::acts::kept`]),
+/// so one name is never a laid run's and a kept act's both.
+pub(crate) fn drawn() -> String {
     use std::sync::atomic::{AtomicU64, Ordering};
     static DRAWN: AtomicU64 = AtomicU64::new(0);
     let seed = format!(

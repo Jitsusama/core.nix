@@ -9,6 +9,17 @@ What `../acted.rs` keeps apart from itself:
   then. The act's words are run with their folder named to them,
   and the file their last line names is taken as a send by the bulk
   road before the act is said to have ended well.
+- `kept.rs`: an act asked kept. The node writes the ask down with
+  who asked as it proved them, answers its name at once, and has
+  one keeper ask the act's machine until its program ran to an end:
+  again at once as a link comes, at the second a refusal names, and
+  else after a wait that doubles, vouching for the session it kept.
+  A node that starts takes up what the node before it kept. How one
+  stands and what it wrote are read by its name as a laid run's are
+  (`../laid_run.rs`), and its hypha and the person take it back.
+  What is kept is `../../acts/kept.rs`'s; its cases are in
+  `../tests/acted/kept.rs` and, for a worker's session, in
+  `../worker/run/tests/kept.rs`.
 - `typed_within.rs`: an act its row holds to the person's line
   (`typed_within_s`). It runs only for the session this node itself
   saw the person write to within the row's seconds, by what

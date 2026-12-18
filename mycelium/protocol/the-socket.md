@@ -14039,6 +14039,12 @@ refused, never queued, as ``<machine> runs <name> now, asked by
 act's own name and its machine's, the asker a cell's address, `the
 person`, or `an agent no session was proved for`. Nothing asks an act
 again, here or on the way: an act refused or failed ran at most once.
+The one act a node asks again is one asked kept, `"kept": true`
+beside its name, which the node asked writes down, answers with a
+name and asks of its machine until its program has run to an end
+there ([An Act Asked
+Kept](the-socket/an-act-asked-kept.md#an-act-asked-kept)); each
+asking of it is an act asked once, as this part says one.
 
 An act whose row says `takes` takes one word of whoever asks it,
 said as `with`, and an act whose row says none takes none: what a

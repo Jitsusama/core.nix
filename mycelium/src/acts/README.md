@@ -11,7 +11,10 @@ What `../acts.rs` keeps apart from itself:
 - `going.rs`: the acts running on a machine now, each by its name
   with who asked it, and when each last ended: what takes one as
   running or refuses it, since one of its name runs or ended too
-  lately, in one step under one lock. Its cases are in `../acts.rs`.
+  lately, in one step under one lock; and the acts asked kept that a
+  keeper of this node asks, each by its name's letters, so one is
+  asked by one keeper and told as it is taken back. Its cases are in
+  `../acts.rs`.
 - `hyphae.rs`: the hyphae an act runs for where its machine names
   any (`hyphae`). The ids a row may name, whether a session's hypha
   is one of them, the same under either word an id opens with, and
@@ -26,6 +29,16 @@ What `../acts.rs` keeps apart from itself:
   machine keeps, every asker of a row that names no such count,
   and a node from before the key. Its cases are in
   `takes_input.rs` and with the node's.
+- `kept.rs`: an act asked kept, as its node's disk holds it, in the
+  folder `acts-kept` beside the record of runs: the record of who
+  asked what of which machine, its input, and what its program wrote
+  the last time it was asked, kept as a laid run's is. The most a
+  node keeps that have not ended and how long one that ended is
+  kept, the line an ask of one is answered, who may take one back,
+  the wait before it is asked again, drawn from its half up, and the
+  second a refusal names to ask it again at. The asking itself is
+  the node's (`../node/acted/kept.rs`), and its cases are with the
+  node's, in `../node/tests/acted/kept.rs`.
 - `left_out.rs`: the cases of a row left out for a cause its node
   says, its seconds apart in no shape or a key no row holds: the line
   the log keeps of it, once for what the row holds, what whoever

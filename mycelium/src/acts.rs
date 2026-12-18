@@ -37,6 +37,7 @@ pub mod handed;
 mod hands_a_file;
 pub mod hyphae;
 pub mod input;
+pub mod kept;
 #[cfg(test)]
 mod left_out;
 pub mod most_a_line;

@@ -40,6 +40,7 @@
 //! one such line than its row says ([`most_a_line`]).
 
 mod handed;
+pub(super) mod kept;
 mod most_a_line;
 mod typed_within;
 
@@ -157,10 +158,12 @@ pub(super) fn heard_from<H: Send + 'static>(
 
 /// `request` as the node takes it: an act as the run it is between
 /// nodes ([`crate::wire::Act::run`]), so one road serves both, and
-/// every other ask as it was.
+/// every other ask as it was. An act asked kept stays the act it
+/// is, since this node keeps it and no run says that
+/// ([`kept`]).
 pub(super) fn as_its_run(request: Request) -> Request {
     match request {
-        Request::Act(act) => Request::Run(act.run()),
+        Request::Act(act) if !act.kept => Request::Run(act.run()),
         other => other,
     }
 }
@@ -231,7 +234,7 @@ impl<S: Store> Shared<S> {
         let by = judged.max(asked.by.unwrap_or(By::Person));
         let (session, cell) = match &asked.from {
             Some(_) => (None, cell.filter(|said| acts::asker_said(said))),
-            None => self.asks_here(&mut sessions).await.unzip(),
+            None => self.asks_here(&mut sessions, cell).await.unzip(),
         };
         let dialled = lent.is_some();
         let on = (self.act_runs_on(&asked, &name, dialled)).inspect_err(|why| refused(why))?;
@@ -271,6 +274,7 @@ impl<S: Store> Shared<S> {
                 on: on.clone(),
                 with,
                 fed,
+                kept: false,
             };
             let from = (asked.from.as_deref(), asked.asked_on.take());
             self.act_afar(act, from, asking).await?
@@ -433,7 +437,16 @@ impl<S: Store> Shared<S> {
     /// for, which `sessions` is then made of alone, as the record of
     /// a run it vouches for keeps it. With it, that session itself,
     /// which the judge of what leaves this machine is asked of.
-    async fn asks_here(&self, sessions: &mut Vec<String>) -> Option<(String, String)> {
+    /// Where the node vouches for a session it lists no longer, as
+    /// one that ended since its act was kept ([`kept`]), the address
+    /// is the one the node `said` as it asked itself, which it
+    /// proved while that session ran: only the node says one beside
+    /// a session it vouches for.
+    async fn asks_here(
+        &self,
+        sessions: &mut Vec<String>,
+        said: Option<String>,
+    ) -> Option<(String, String)> {
         let session = match &self.vouched {
             Some(vouched) => {
                 *sessions = vouched.charged.iter().cloned().collect();
@@ -442,7 +455,12 @@ impl<S: Store> Shared<S> {
             None => self.session_alone().await.ok(),
         }?;
         let listed = self.lock().state.sessions();
-        let address = self.address_of(&listed, &session).to_owned();
+        let kept = said.filter(|said| self.vouched.is_some() && acts::asker_said(said));
+        let address = match (self.known_address(&listed, &session), kept) {
+            (Some(address), _) => address.to_owned(),
+            (None, Some(kept)) => kept,
+            (None, None) => session.clone(),
+        };
         Some((session, address))
     }
 

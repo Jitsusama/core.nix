@@ -3963,7 +3963,29 @@ input, so nothing was asked and nothing started: no call of
 mycelium's feeds a run asked through one:` and the telling. A node
 from before this reads no ask of its socket in one that says `fed`,
 which `mycelium act` says as a node started before it took an act's
-input through its worker socket. What crosses is the act's name, its
+input through its worker socket. And beside the act it may say
+`"kept": true`, `{"Run": {"on", "act", "with"?, "fed"?, "kept":
+true}}`, which `mycelium act NAME --on MACHINE --kept` writes: this
+node keeps the act and asks its machine until it has run to an end
+there ([An Act Asked Kept](an-act-asked-kept.md#an-act-asked-kept)).
+Who asks is proved as for any run of this socket and kept with the
+act: the hold, the one session listed in it, its address and its
+hypha. The ask waits on no link and names no road, so one whose
+machine no link reaches is kept, and at each asking the node goes by
+the road a run that session asked at that second would, strictly
+fenced where that is of or through the machine that made this one,
+vouching for the session it kept. `kept` beside a command is
+refused as `only an act is asked kept, and this ask names a command,
+so nothing is asked: ask a run by its command alone`. What is kept is
+read at this socket by its name, `{"Run": {"on", "ran"}}`, `on` this
+machine, which the name says: the one ask of this socket that names
+its own machine, answered here of what this node keeps, for the
+session the node proved and the hypha its listing says. The log line
+says `ADDRESS in HOLD asks the act NAME on MACHINE, kept, for
+HYPHA`, and of a read `ADDRESS in HOLD asks of what MACHINE keeps as
+NAME`. A node from before this reads no ask of its socket in one
+that says `kept`, which `mycelium act` says as a node started before
+it kept an act through its worker socket. What crosses is the act's name, its
 word, the bytes it is fed, its machine
 and the address this node proved of the session that asks, as a
 strictly fenced agent's where it is asked of or through the machine

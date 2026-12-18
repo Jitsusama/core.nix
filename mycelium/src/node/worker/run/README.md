@@ -7,6 +7,12 @@ What `../run.rs` keeps apart from itself:
   way back: let rest, dropped lately, or stood before a node that
   began lately. It is asked of that machine once its link comes
   and refused where it doesn't, and of no other machine.
+- `kept.rs`: an act a session asks kept, and an ask of what this
+  machine keeps. Who asks is proved as for any run here and kept
+  with the act, which this node asks from then on
+  (`../../acted/kept.rs`); it waits on no link and names no road,
+  both read at each asking. An ask of a run laid before that names
+  this machine is answered here, of what this node keeps.
 - `maker.rs`: a run asked of the machine that made this one, which
   is no worker beside it: asked of it as a strictly fenced agent's,
   whatever fence its asker's hold runs in, and refused where no link

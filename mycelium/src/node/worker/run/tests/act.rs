@@ -36,6 +36,7 @@ fn crossing_to(machine: &str) -> Run {
         on: machine.to_owned(),
         with: None,
         fed: None,
+        kept: false,
     };
     let mut run = act.run();
     run.by = Some(By::Agent(Kind::Strict));
