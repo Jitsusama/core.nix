@@ -9,6 +9,7 @@ use super::*;
 use crate::tests::{git_in, scratch};
 
 mod carried;
+mod joins;
 mod owed;
 
 /// The list the cases' main holds: a file named whole, a folder, and
@@ -93,7 +94,9 @@ fn outcome(read: Result<Read, String>) -> String {
             files,
             said: Some((at, state)),
         }) => format!("{} said {state} at {at}", files.join(" ")),
-        Ok(Read::Outrun { files, at, since }) => format!(
+        Ok(Read::Outrun {
+            files, at, since, ..
+        }) => format!(
             "{} read at {at} before main moved {}",
             files.join(" "),
             since.join(" ")
@@ -595,10 +598,12 @@ fn a_head_with_no_read_is_told_its_files_and_the_command_that_writes_one() {
 fn a_head_whose_read_main_outran_or_whose_list_names_nothing_is_told_what_to_do() {
     let one = vec!["side/whole.rs".to_owned()];
     let under: String = HEAD.chars().rev().collect();
+    let (seen, main) = ("a".repeat(40), "f".repeat(40));
     let outrun = Read::Outrun {
         files: one.clone(),
         at: under.clone(),
         since: one.clone(),
+        past: (seen, Some("fedcba987654".to_owned()), main.clone()),
     };
     let unheld = Read::Unheld { lines: one };
     assert_eq!(
@@ -608,13 +613,15 @@ fn a_head_whose_read_main_outran_or_whose_list_names_nothing_is_told_what_to_do(
                 "merge-net says no yes of 0123456789ab until a his-side reader has read \
                  what it and origin's main make together: it moves 1 file of \
                  tools/merge-net/his-side.txt, where a change can reach the person \
-                 (side/whole.rs), and the read on 76543210fedc was written before \
-                 origin's main moved side/whole.rs too, so it covers neither main's \
-                 change nor the two joined; take origin's main in where this head is \
-                 behind it and push, then ask a his-side reader to read the head that \
-                 stands, who writes the yes with merge-net his-side-read SHA ID, SHA \
-                 being that head's whole name and ID the id of the message that says so; \
-                 {READER}"
+                 (side/whole.rs), and the read on 76543210fedc covers origin's main as \
+                 far as aaaaaaaaaaaa, since when main moved side/whole.rs too, last in \
+                 fedcba987654, so it covers neither main's change nor the two joined; \
+                 ask a his-side reader to read {HEAD} as git joins it with origin's \
+                 main {main} (git merge-tree --write-tree {main} {HEAD}), who then \
+                 writes the yes with merge-net his-side-read {HEAD} \"ID, joined with \
+                 {main}\", ID being the id of the message that says so; where git joins \
+                 the two only with a clash, take origin's main in and push, and the \
+                 head that stands is read; {READER}"
             )),
             Some(
                 "merge-net says no yes of 0123456789ab while it would leave \

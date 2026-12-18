@@ -57,7 +57,10 @@ const LAID = {
 	bytes: 4,
 	stayed: [],
 	stayedNeeded: 1,
-	packed: { stayed: [{ path: ".env", why: "a hidden name", needed: true }] },
+	packed: {
+		stayed: [{ path: ".env", why: "a hidden name", needed: true, bytes: 8 }],
+		stayedNeededBytes: 8,
+	},
 };
 
 /**

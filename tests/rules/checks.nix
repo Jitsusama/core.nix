@@ -484,6 +484,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-runs-ended = script "mycelium-runs-ended" ../../modules/mycelium/readers/runs-ended.sh { };
+        mycelium-spend-counts =
+          script "mycelium-spend-counts" ../../modules/mycelium/readers/spend-counts.sh
+            { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };

@@ -18,12 +18,76 @@
 //! stays in jobs, since it's the session's work. Nothing ends: systemd
 //! moves the processes into the scope it makes, and the sorter weighs and
 //! holds it from then on as any session's.
+//!
+//! A look once read every process under jobs, 1,068 of them on 18
+//! December, to find the few a holder's name fits. A process's name and
+//! its parent are set when it starts and when it takes the program it
+//! runs, moments apart, so each is read while it's [`YOUNG`] and kept as
+//! read from then on ([`Seen`]); one that takes a holder's name later
+//! than that is found when every process is read anew, each [`ANEW`]
+//! looks.
+
+use std::collections::HashMap;
 
 use crate::Sample;
 
 /// How many of the sorter's passes go by between looks for sessions in
-/// jobs: a look reads every process there.
+/// jobs.
 pub const EVERY: u32 = 5;
+
+/// How long after it started a process is read at every look, in ticks
+/// since boot: ten seconds, two looks, so one first read before it took
+/// the program it runs is read once more after.
+pub const YOUNG: u64 = 1000;
+
+/// How many looks go by before every process is read anew: a minute of
+/// them.
+pub const ANEW: u32 = 12;
+
+/// What the looks before read of each process under jobs, so a look reads
+/// only the young and the new.
+#[derive(Debug, Default)]
+pub struct Seen {
+    /// Each process as it was last read, by pid.
+    last: HashMap<u32, Sample>,
+    /// How many looks there have been since every process was read.
+    looks: u32,
+}
+
+impl Seen {
+    /// Each of `pids` as `read` describes it at `now`, in ticks since boot,
+    /// or as an earlier look read it once it's past [`YOUNG`], until every
+    /// process is read anew, each [`ANEW`] looks. One `read` gives nothing
+    /// for has ended and is left out, and one not among `pids` is
+    /// forgotten.
+    pub fn look(
+        &mut self,
+        pids: &[u32],
+        now: u64,
+        mut read: impl FnMut(u32) -> Option<Sample>,
+    ) -> Vec<Sample> {
+        self.looks += 1;
+        if self.looks >= ANEW {
+            self.looks = 0;
+            self.last.clear();
+        }
+        let mut last = HashMap::with_capacity(pids.len());
+        let mut found = Vec::with_capacity(pids.len());
+        for pid in pids {
+            let kept = self
+                .last
+                .remove(pid)
+                .filter(|proc| now.saturating_sub(proc.start) >= YOUNG);
+            let Some(proc) = kept.or_else(|| read(*pid)) else {
+                continue;
+            };
+            last.insert(*pid, proc.clone());
+            found.push(proc);
+        }
+        self.last = last;
+        found
+    }
+}
 
 /// A session holder's id, from its command line: what follows `--id`
 /// after the word `holder`, before any `--` that starts what it runs. An
@@ -133,6 +197,70 @@ mod tests {
             cpu: 0,
             start: 0,
         }
+    }
+
+    /// Looks at `pids` at `now` with each named `comm` and started at
+    /// tick 100, and says what was found and which were read.
+    fn look(seen: &mut Seen, pids: &[u32], now: u64, comm: &str) -> (Vec<Sample>, Vec<u32>) {
+        let mut read = Vec::new();
+        let found = seen.look(pids, now, |pid| {
+            read.push(pid);
+            Some(Sample {
+                start: 100,
+                ..proc(pid, 1, comm)
+            })
+        });
+        (found, read)
+    }
+
+    #[test]
+    fn a_process_past_its_first_seconds_is_kept_as_it_was_read() {
+        let mut seen = Seen::default();
+        let (first, read) = look(&mut seen, &[7, 8], 100 + YOUNG, "bash");
+        assert_eq!(read, [7, 8], "each is read when first found");
+        let (again, read) = look(&mut seen, &[7, 8], 100 + YOUNG + 500, "mycelium");
+        assert!(read.is_empty(), "neither is read again");
+        assert_eq!(again, first, "each is found as it was read");
+    }
+
+    #[test]
+    fn a_young_process_is_read_at_every_look_as_it_may_take_a_program_yet() {
+        let mut seen = Seen::default();
+        look(&mut seen, &[7], 150, "bash");
+        let (found, read) = look(&mut seen, &[7], 100 + YOUNG - 1, "mycelium");
+        assert_eq!(read, [7]);
+        assert_eq!(found[0].comm, "mycelium", "the holder it became is found");
+        let (found, read) = look(&mut seen, &[7], 100 + YOUNG, "pi");
+        assert!(read.is_empty(), "it's past its first seconds now");
+        assert_eq!(found[0].comm, "mycelium");
+    }
+
+    #[test]
+    fn a_process_that_ended_is_left_out_and_forgotten() {
+        let mut seen = Seen::default();
+        look(&mut seen, &[7, 8], 5000, "bash");
+        let (found, _) = look(&mut seen, &[8], 5500, "bash");
+        assert_eq!(found.len(), 1, "only what the walk lists is found");
+        let (_, read) = look(&mut seen, &[7, 8], 6000, "bash");
+        assert_eq!(read, [7], "a pid that comes again is another process");
+        let gone = seen.look(&[9], 6500, |_| None);
+        assert!(gone.is_empty(), "one that ended before it was read");
+    }
+
+    #[test]
+    fn every_process_is_read_anew_within_a_minute_of_looks() {
+        let mut seen = Seen::default();
+        look(&mut seen, &[7], 5000, "bash");
+        let mut looks = 1;
+        let found = loop {
+            looks += 1;
+            let (found, read) = look(&mut seen, &[7], 5000, "mycelium");
+            if !read.is_empty() || looks > ANEW {
+                break found;
+            }
+        };
+        assert_eq!(looks, ANEW, "only the look that reads all reads it");
+        assert_eq!(found[0].comm, "mycelium", "a name taken late is found then");
     }
 
     #[test]

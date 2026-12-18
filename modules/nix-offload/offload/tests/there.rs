@@ -4044,6 +4044,27 @@ fn it_says_what_it_takes_a_word_a_line() {
         format!("{every}builds-itself\n"),
         "a machine that builds for itself didn't say so"
     );
+    // Nor could changed-checks know that a machine holds sessions, where
+    // a run asked `--here` would be evaluated beside them: said last,
+    // and only until the mark the machine's file names is there.
+    let mark = config.path().join("holds-none");
+    let file = serde_json::json!({ "unless": mark });
+    fs::write(
+        config.path().join("nix-offload/holds-sessions"),
+        file.to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}builds-itself\nholds-sessions\n"),
+        "a machine that holds sessions didn't say so"
+    );
+    fs::write(&mark, "").unwrap();
+    assert_eq!(
+        takes(),
+        format!("{every}builds-itself\n"),
+        "a machine whose mark is laid said it holds sessions"
+    );
 }
 
 /// The variables that name VM builders' folders, so none stands: the
@@ -4792,6 +4813,10 @@ fn a_changed_run_here_past_four_of_this_machines_own_is_sent_elsewhere_at_once()
 #[path = "there/turn_back.rs"]
 mod turn_back;
 use turn_back::{WAITS_HERE, four_held_here};
+
+// A machine that holds sessions, which evaluates no run of its own.
+#[path = "there/sessions.rs"]
+mod sessions;
 
 #[test]
 fn a_changed_run_that_asks_to_wait_here_has_the_turn_one_of_the_four_lets_go() {

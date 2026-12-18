@@ -52,6 +52,19 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `said.nix`    | the readers of the sources a module outside this one says: |
 |               | the same rounds, over the programs that module names for   |
 |               | each first part of the source's units                      |
+| `spend.nix`   | the spend reader: what the account's AI use has cost, for  |
+|               | cells, as whole dollars today and this month, the account  |
+|               | whole and one hypha by its tag, under the word the machine |
+|               | gives its watch                                            |
+| `spend-counts.sh` | the program spend reads spend-watch by: the account    |
+|               | from what the watch's last pass summed, asked on its       |
+|               | socket, a hypha from its collection as a floor, and        |
+|               | nothing a pass older than eleven minutes summed            |
+| `tests/`      | what holds the spend reader's program: its cases with a    |
+|               | stand-in socat, the packaged program against a socket that |
+|               | answers as the watch does, and each key it reads held to   |
+|               | the line of spend-watch's source that writes it; the other |
+|               | readers' tests are in `../tests`                           |
 | `ordered.sh`  | the check that systemd starts a reader's stand, rounds,    |
 |               | timer and path unit at login in an order it keeps, with    |
 |               | no cycle                                                   |

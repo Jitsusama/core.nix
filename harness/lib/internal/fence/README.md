@@ -196,7 +196,10 @@ would miss what another binds over it.
   It holds what a fenced session there is refused, as each tool that
   starts one says it, and what a refusal ends on in a session begun
   fenced by default: its starter's address and how that cell begins
-  it again with none.
+  it again with none. A hypha's listing speaks only for the start it
+  was written for, within minutes of it, and the next start there
+  that says no none takes it off, so a none said once lifts no fence
+  declared later.
 - **`installed-only.ts`**: whether a fenced session's children and
   reviewers may start, which they do only while this package runs
   from pi's installed packages, since each loads its files outside
@@ -347,7 +350,10 @@ would miss what another binds over it.
   never the disk, the home folder, the harness's install, pi's own
   cache or state folder, or a link. The git guard trusts a home only
   while it is the folder pi's record, written by the first pi to read
-  it, says it first was.
+  it, says it first was. On a worker machine, where no person is
+  there to remove a record, a process that refuses a home only
+  because its own install holds or lies in it writes no record of
+  it, and a read that keeps a home records it again as it stands.
 - **`fence-seed.ts`**: those own homes seeded from what the person's
   programs already downloaded (cargo's crates, index and git clones),
   copied one way by reflink, again at most every ten minutes.

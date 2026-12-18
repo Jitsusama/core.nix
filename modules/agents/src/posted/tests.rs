@@ -272,6 +272,7 @@ fn a_later_post_reads_anew_and_one_dated_ahead_of_the_clock_hides_none() {
     let reading = Reading {
         at: BTreeMap::from([(key(AT), Some(7))]),
         withdrawn: BTreeMap::new(),
+        quiet_from: None,
     };
     let (rows, _, held) = read("s", (&[], std::slice::from_ref(&first)), &reading);
     assert_eq!(
