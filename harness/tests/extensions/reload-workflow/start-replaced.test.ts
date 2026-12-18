@@ -8,6 +8,8 @@
  * What reached a session while it was down is handed to it during
  * that wait, so a session long down is told so before the wait: a
  * telling laid after it would follow the words it is there to explain.
+ * A reload that never landed is said after the wait, since it names
+ * what this start runs, which only git's answer says.
  */
 
 import {
@@ -19,6 +21,11 @@ import reloadWorkflow from "../../../extensions/reload-workflow/index.ts";
 import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { CAME_UP } from "../../../lib/internal/reload/came-up.ts";
 import { LONG_DOWN } from "../../../lib/internal/reload/long-down.ts";
+import {
+	NOT_LANDED,
+	sayGoing,
+	stepTaken,
+} from "../../../lib/internal/reload/way-back.ts";
 import { until } from "../../support/until.ts";
 
 const seen = vi.hoisted(() => ({
@@ -152,6 +159,34 @@ describe("a start on a log whose session went hours ago", () => {
 			one.written.filter((kind) => kind === LONG_DOWN),
 			"and once only",
 		).toHaveLength(1);
+	});
+});
+
+describe("a start that finds a reload of its session never landed", () => {
+	it("says so only once git has said what this start runs", async () => {
+		sayGoing({
+			session: "the-session",
+			at: new Date().toISOString(),
+			by: "agent",
+			reason: "try the footer",
+			from: "/install/versions/a",
+			onto: "/trees/footer",
+			comesBack: "In place.",
+			byHand: "By its window.",
+		});
+		stepTaken("the-session", "pi's reload was called");
+		const one = runtime();
+		const started = one.start();
+		await until("the start waits on git", () => seen.waits.length === 1);
+		const early = one.written.includes(NOT_LANDED);
+
+		seen.waits[0]?.();
+		await started;
+
+		expect(
+			[early, one.written.filter((kind) => kind === NOT_LANDED).length],
+			"unsaid while git is asked, and said once after",
+		).toEqual([false, 1]);
 	});
 });
 

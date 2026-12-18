@@ -263,8 +263,9 @@ it(
 			throw new Error("runner busy");
 		};
 		await now?.command("reload");
-		await until("the failure is said", () => Boolean(now?.notices.length));
+		await until("the failure is said", () => (now?.notices.length ?? 0) > 1);
 		expect(now?.notices).toEqual([
+			expect.stringContaining("Reloading onto the install."),
 			"Nothing was reloaded: the host could not reload this conversation: runner busy.",
 		]);
 	},

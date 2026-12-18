@@ -1,0 +1,7 @@
+{
+	"name": "FIRST_BACK_MS",
+	"where": "lib/internal/reload/first-back.ts",
+	"number": 2,
+	"unit": "min",
+	"why": "How long a machine's other sessions wait on the first session to reload onto a version, from when it called pi's reload. A load takes seconds, and a turn lapses at the same two minutes, so a first not back by then is read as one that did not come back: the rest keep the code they run rather than follow it one by one."
+}
