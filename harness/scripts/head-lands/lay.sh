@@ -61,10 +61,13 @@
 #
 # Where the road lies and what a run machine keeps are the machine's
 # to say, and nothing here names either. A machine with a run road
-# says both in one file, ~/.config/head-lands/machine.sh (under
-# XDG_CONFIG_HOME where that is set): bash a run of its road begins
-# with, written into each run laid after its settings, with two lines
-# among its comments that this reads,
+# says both in one file, head-lands/machine.sh, which its setup lays
+# for every account under /etc/xdg (each folder XDG_CONFIG_DIRS
+# names, where that is set) and an account may lay for itself under
+# ~/.config (XDG_CONFIG_HOME, where set), the account's read first:
+# bash a run of its road begins with, written into each run laid
+# after its settings, with two lines among its comments that this
+# reads,
 #
 #   # road FOLDER      the road's folder, which holds inbox/ and ended/
 #   # carried FOLDER   where a run's out comes back, a folder a run
@@ -206,7 +209,13 @@ main() {
   set -uo pipefail
   unset GIT_DIR GIT_WORK_TREE
   local a=${1-} h=${2-} b=${3-} n=${4-}
-  local machine=${HEAD_LANDS_MACHINE:-${XDG_CONFIG_HOME:-${HOME-}/.config}/head-lands/machine.sh}
+  local machine=${HEAD_LANDS_MACHINE:-} folder
+  local -a folders
+  IFS=: read -r -a folders <<< "${XDG_CONFIG_HOME:-${HOME-}/.config}:${XDG_CONFIG_DIRS:-/etc/xdg}"
+  for folder in "${folders[@]}"; do
+    [[ -n $machine || ! -r $folder/head-lands/machine.sh ]] || machine=$folder/head-lands/machine.sh
+  done
+  [[ -n $machine ]] || machine=${folders[0]}/head-lands/machine.sh
   local road=${HEAD_LANDS_ROAD:-} carried=${HEAD_LANDS_CARRIED:-}
   local secs=${HEAD_LANDS_WAIT:-10800} cores=${HEAD_LANDS_CORES:-48}
   if [[ -r $machine ]]; then
@@ -227,7 +236,7 @@ main() {
   [[ -n $secs && $secs != *[!0123456789]* && -n $cores && $cores != *[!0123456789]* ]] ||
     refused 64 "HEAD_LANDS_WAIT and HEAD_LANDS_CORES are each a count, not '$secs' and '$cores'"
   [[ -n $road ]] ||
-    refused 69 "this machine names no run road, in HEAD_LANDS_ROAD or a '# road' line of $machine, so nothing was laid: run this from a session on a machine that has one"
+    refused 69 "this machine names no run road, in HEAD_LANDS_ROAD or a '# road' line of $machine, so nothing was laid. Where the machine has a run road, a folder holding inbox/ and ended/ that run machines take runs from, write that file yourself, as harness/scripts/head-lands/README.md says, and run this again; where it has none, run this from a session on a machine that has one"
   [[ -d $road/inbox ]] ||
     refused 69 "this machine has no run road at $road (no inbox there), so nothing was laid: run this from a session on a machine that has one"
 
