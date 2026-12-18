@@ -3392,7 +3392,14 @@ The lines are:
     machine's node knows the answering machine has none to give,
     and asks the machines beside it
     ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)),
-    so they aren't reworded without that end's read. The log says
+    so they aren't reworded without that end's read. A quest that
+    machine holds no folder of is judged by the README its node
+    kept of it, where the node kept a copy read from a machine it
+    hung from (`kept-of`, The Worker Socket): the node answers the
+    end of what it kept, and a quest any kept README of it marks to
+    keep its documents home is refused in that line. An end proved
+    alone is read such a copy only where each kept README of it
+    names that machine's realm. The log says
     which on that quest's line, and of
     an ask that names no hold and no session that it named none.
     A no is refused
@@ -4707,6 +4714,10 @@ The lines are:
 
     The node matches as it does at its own socket: a quest that
     keeps its documents home is matched for nobody, whoever asks.
+    What the node kept of the quests it read from the machine it
+    hangs from is matched for a link's end too, in the one entry
+    with its own records
+    ([Chemosense](the-socket/chemosense.md#chemosense)).
     The end reads none of its machine's marks, ledgers or READMEs
     for it.
 

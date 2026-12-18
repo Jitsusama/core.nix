@@ -200,6 +200,16 @@ its documents home is counted in that entry's `kept_home` and let
 go. Known wrong: what is kept is as old as when it was kept, and
 the entry says neither that nor that it is a copy.
 
+The end of a link, asking at the node's own socket for a session on
+its machine, is answered of what the node kept too, whatever the
+node's maker says, in the one entry a link lets cross: the node's
+own rows first and the kept ones after them, a quest named once,
+`most` rows at the most, each row past them counted in `more`, and
+every other count the two's together. So a recall on a worker beside
+names a quest only this node kept. Known wrong: rows of the two
+stand in no order by how much of the words each says, and nothing
+in the entry says which rows are of a copy.
+
 A node whose maker said nothing then asks the workers beside it the
 same words, each machine a link of its own reaches, once, inside
 what is left of those 45 seconds: 32 at the most, the first by name,
