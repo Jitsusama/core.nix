@@ -417,8 +417,8 @@ fn read(
         Some(pass) => match Sending::ahead(ground, &of.to, (&of.quest, &of.session), pass) {
             Ok(sending) => sending,
             Err(unsent) => {
-                let past = |quest| ahead::stands_past(quest, here, &of.session, pass);
-                if landed.is_some() && quest.as_ref().is_some_and(past) {
+                let later = |quest| ahead::stands_past(quest, here, &of.session, pass);
+                if landed.is_some() && quest.as_ref().is_some_and(later) {
                     return Ok(None);
                 }
                 return Err(unsent);
