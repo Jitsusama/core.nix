@@ -2,6 +2,7 @@
 //! journal of 17 December: at 23:00:03Z that day's read told one session
 //! twenty things, nineteen of them failures, and none was news to it.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use super::*;
