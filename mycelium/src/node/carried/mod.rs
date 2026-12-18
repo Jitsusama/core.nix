@@ -75,7 +75,19 @@
 //! - `fixed_word.rs`: a fixed word of `pi-carry` run here for
 //!   another machine's node, as a session's account and in its
 //!   fence.
+//! - `ahead_kept.rs`: the passes ahead this node laid here, kept in
+//!   a book of its own until each one's session arrives or its
+//!   landing is dropped.
+//! - `ahead_unfollowed.rs`: a pass ahead no ask named for a day and
+//!   no session arrived in, taken away once the next ask on this
+//!   machine is answered.
+//! - `ahead_weighed.rs`: the disk read before a pass ahead is laid,
+//!   and the lay refused where one part more would take it past the
+//!   line its keeper holds it under.
 
+mod ahead_kept;
+mod ahead_unfollowed;
+mod ahead_weighed;
 mod arrival_said;
 mod asks_left;
 mod back;
