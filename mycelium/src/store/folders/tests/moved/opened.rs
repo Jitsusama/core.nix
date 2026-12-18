@@ -95,7 +95,7 @@ impl Opens {
 /// program does, and waits until `store` reads it. A watch tells in
 /// the order things were written, so by then it has told of all
 /// that was written before.
-fn told_after(store: &Folders, presence: &Path, session: &str) {
+pub(super) fn told_after(store: &Folders, presence: &Path, session: &str) {
     write_over(presence, session, &far(session));
     until("the file written after is read", || holds(store, session));
 }

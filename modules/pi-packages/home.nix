@@ -63,8 +63,10 @@
 # timer whose runs keep the hour's pace: through 17 December a session
 # armed each swap of the harness on a laptop by hand, on a second
 # session's word that its person's keys were still, and a guard asks the
-# same of the machine itself. What became of each swap is kept beside the
-# versions, and `pi-packages status` says the last (src/moves.rs).
+# same of the machine itself. A guarded swap says first that it goes and
+# whether anything turns it back, then what became of it: each is kept
+# beside the versions, and `pi-packages status` says the last
+# (src/moves.rs).
 {
   config,
   lib,
@@ -306,9 +308,12 @@ in
         whether this update fetched it and the folder of its repository
         the package is, where it is one).
         A swap that waits leaves the version built and `current` where it
-        is, and the next update asks again. A guard stands however an
-        update runs, a switch's own included; a package's first install
-        asks none.
+        is, and the next update asks again. One that goes is kept as
+        going before `current` moves, with whether anything turns it
+        back, where `pi-packages status` says it until the swap is
+        read, and isn't made where that can't be kept. A guard stands
+        however an update runs, a switch's own included; a package's
+        first install asks none.
       '';
       type = lib.types.attrsOf (
         lib.types.submodule {

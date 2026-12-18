@@ -615,6 +615,7 @@ export function sealHeld(
 	closing?: number,
 	onIt = true,
 	wants?: Wants,
+	reads = false, // Judges as a call with no reason, changing nothing.
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -650,9 +651,8 @@ export function sealHeld(
 	// other act's with it: the hypha closes on no word of theirs, and
 	// no row is left standing over one that is closed.
 	const goesOn = () => {
-		journalLeftOut(state, quest);
-		dropWanted(session, key);
-		dropWanted(session, other);
+		if (!reads) journalLeftOut(state, quest);
+		for (const act of reads ? [] : [key, other]) dropWanted(session, act);
 		return undefined;
 	};
 	if (action === "conclude" && noneBeside && notOn.length === 0) {
@@ -675,7 +675,7 @@ export function sealHeld(
 		unread: HELD_AS_THEIRS.unread,
 	});
 	if (judged.whose === "cell") {
-		journalMadeAside(state, record);
+		if (!reads) journalMadeAside(state, record);
 		return goesOn();
 	}
 	// One that is nobody's has no why: it stays open, and nothing rings.
@@ -693,10 +693,10 @@ export function sealHeld(
 			? `autolysing ${named}, with ${with_("you")}`
 			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
 	// A yes they gave on a row that came back is for what it showed.
-	yesForWhatItShowed(state, session, key, asked);
+	if (!reads) yesForWhatItShowed(state, session, key, asked);
 	const yes = yesTo(session, key, Date.now());
 	if (yes !== undefined) {
-		closeOnTypedYes(state, yes);
+		if (!reads) closeOnTypedYes(state, yes);
 		return goesOn();
 	}
 	// A record that is not whole refuses the conclude by itself, and
@@ -707,12 +707,12 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	journalHeld(state, quest, judged);
+	if (!reads) journalHeld(state, quest, judged);
 	if (why === undefined || why === HELD_AS_THEIRS.unread) {
 		// Nothing shows whose it is, or only a log this machine can't
 		// read may: it stays open and nothing rings. A row that stood
 		// from before goes, but for one they answered.
-		for (const act of [key, other]) {
+		for (const act of reads ? [] : [key, other]) {
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		return refuse(
@@ -731,7 +731,7 @@ export function sealHeld(
 		// nothing rings and nothing is held for a yes typed in a window,
 		// and a row that stood from before goes. One they answered by
 		// keeping the hypha open is left: that stays their answer.
-		for (const act of [key, other]) {
+		for (const act of reads ? [] : [key, other]) {
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
@@ -743,7 +743,9 @@ export function sealHeld(
 			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.${notKnown}${reached}`,
 		);
 	}
-	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
+	if (action === "conclude" && !reads) {
+		keepOpenItems(session, quest, state.questDir);
+	}
 	// Said to the session alone, never on their row: the item and the ways on.
 	const landed = reachedThem(undelivered);
 	const item =
@@ -752,8 +754,8 @@ export function sealHeld(
 	// Only a call that says why asks for their word: with no reason no
 	// row is raised, and the act is held only where a window stands for
 	// them to type a yes in, which takes it as it took a row's.
-	const asks = reason !== "";
-	const typed = session.hasUI === true;
+	const asks = reason !== "" && !reads;
+	const typed = session.hasUI === true && !reads;
 	const says = action === "conclude" ? "Autolyse It" : "Regress It";
 	const what =
 		action === "conclude"
@@ -781,15 +783,15 @@ export function sealHeld(
 	const fresh = (asks || typed) && heldAgain(state, session, key, what, row);
 	// A row that stood again and asks another thing now says so, counted.
 	if (fresh) askedAnew(state, session, key, asked);
-	if (!fresh && leftOnItsRow(session, key)) {
+	if (!reads && !fresh && leftOnItsRow(session, key)) {
 		return leftRefused(state, session, key, action, named, asked);
 	}
-	if (!asks) {
+	if (!asks && action === "conclude") {
 		return refuse(
 			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
-	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
+	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh || reads ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
 	return refuse(
 		action === "conclude"
 			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`

@@ -34,6 +34,7 @@ import "MarginCat.js" as MarginCat
 import "MarginCatComes.js" as Comes
 import "MarginCatFollows.js" as Follows
 import "MarginCatGrounds.js" as Grounds
+import "MarginCatHolds.js" as Holds
 import "MarginCatHops.js" as Hops
 import "MarginCatLeaps.js" as Leaps
 import "MarginCatLetters.js" as Letters
@@ -254,8 +255,11 @@ Item {
             || (now.beat ?? "") !== beat || now.offers !== stands.offers;
         if (JSON.stringify(now.lie) !== JSON.stringify(lie))
             lie = now.lie;
-        if (JSON.stringify(now.held) !== JSON.stringify(held))
-            held = now.held;
+        // Drawn clear of its bag where that's on it (Holds.drawn): only
+        // here, so what's planned from, `stands`, is where its jaws are.
+        const drawn = Holds.drawn(now);
+        if (JSON.stringify(drawn) !== JSON.stringify(held))
+            held = drawn;
         side = now.side;
         shut = now.shut ?? -1;
         pose = puppy?.pose ?? "";

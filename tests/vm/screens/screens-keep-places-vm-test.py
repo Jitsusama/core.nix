@@ -1,7 +1,7 @@
 """The screens test's keep-places area.
 
-niri starts with the lid shut and holds the first frame, typing keeps the session awake, and
-sessions and workspaces go back where they sat.
+niri starts with the lid shut and holds the first frame, typing through a program keeps the
+session awake and wakes none, and sessions and workspaces go back where they sat.
 
 screens.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py),
 and its opening comment says what the test proves. The machine and each step it's taken
@@ -37,6 +37,11 @@ DRAWN = 64
 IDLE_AFTER = 5
 
 TYPED_FOR = 3
+
+# How long, in seconds, a seat has had no input of the person's before niri says what a program
+# did on it and what woke it (seat_wake.rs's IDLE in says-what-woke-a-seat.patch), and a little
+# over.
+SEAT_IDLE_AFTER = 62
 
 # What the typing says when wtype itself fails, apart from the session going idle.
 WTYPE_FAILED = 2
@@ -98,16 +103,27 @@ def test_niri_held_the_monitors_first_frame_for_the_desktop(booted: Screens) -> 
     ), f"niri never said it held {MONITOR}'s first frame: {said}"
 
 
-def test_typing_through_the_virtual_keyboard_keeps_the_session_awake(booted: Screens) -> None:
-    """Keys typed through wtype count as activity, as dictation's do, so the session stays awake."""
+def test_typing_through_the_virtual_keyboard_keeps_the_session_awake_and_wakes_none(
+    booted: Screens,
+) -> None:
+    """Keys typed through wtype keep the session awake, as dictation's do, and wake no idle one.
+
+    At 15:13:30Z on 2026-12-18 a shell was told the seat had resumed with nobody at the machine
+    for nine hours, and wrote that Joel was back; nothing in any journal said what had come. A
+    program's key tells nobody he's back, and niri names it, and the key of his that does.
+    """
     idled = "/run/user/1000/idled-while-typed-to"
+    resumed = "/run/user/1000/resumed-after-typed-to"
+    # No key of the person's comes from here until the one at the end.
+    began = time.monotonic()
     # A swayidle of its own, with a timeout far shorter than the session's, says when niri
-    # takes the session as idle. Shift alone types nothing into whatever has the keys.
+    # takes the session as idle, and when it tells it the seat resumed. Shift alone types
+    # nothing into whatever has the keys.
     typed, said = booted.machine.execute(
         booted.in_niri(
-            f"rm -f {idled}"
+            f"rm -f {idled} {resumed}"
             " && systemd-run --user --collect --unit=idle-watch"
-            f" swayidle timeout {IDLE_AFTER} 'touch {idled}'"
+            f" swayidle timeout {IDLE_AFTER} 'touch {idled}' resume 'touch {resumed}'"
             f" && end=$((SECONDS + {IDLE_AFTER * TYPED_FOR}))"
             " && while [ $SECONDS -lt $end ]; do"
             f" wtype -k Shift_L || exit {WTYPE_FAILED};"
@@ -125,6 +141,41 @@ def test_typing_through_the_virtual_keyboard_keeps_the_session_awake(booted: Scr
         booted.machine.wait_until_succeeds(
             f"test -e {idled}", timeout=dt.timedelta(seconds=IDLE_AFTER * 3)
         )
+
+        # Typed to once idle, and once niri would say so, the watcher is told nothing.
+        time.sleep(max(0.0, began + SEAT_IDLE_AFTER - time.monotonic()))
+        typed, said = booted.machine.execute(
+            booted.in_niri(
+                f"for key in 1 2 3 4; do wtype -k Shift_L || exit {WTYPE_FAILED}; sleep 0.5; done"
+                f" && test ! -e {resumed}"
+            )
+        )
+        assert typed != WTYPE_FAILED, f"wtype couldn't type: {said}"
+        assert typed == 0, "keys typed through wtype told the watcher the idle seat had resumed"
+        booted.machine.wait_until_succeeds(
+            "journalctl -b -o cat | grep -a -F 'seat: left idle, '",
+            timeout=dt.timedelta(seconds=30),
+        )
+        left = booted.niri_said("seat: left idle, ").splitlines()[-1]
+        assert re.search(
+            r"seat: left idle, \d+ min \d+ s in, by a virtual keyboard's key from \"wtype\""
+            r" \(pid \d+\), a program's$",
+            left,
+        ), f"niri named no program typing to the idle seat: {left}"
+
+        # A key of the person's wakes it, and niri names the keyboard it came from.
+        booted.machine.send_key("shift")
+        booted.machine.wait_until_succeeds(f"test -e {resumed}", timeout=dt.timedelta(seconds=30))
+        booted.machine.wait_until_succeeds(
+            'journalctl -b -o cat | grep -a -F "programs\' input came"',
+            timeout=dt.timedelta(seconds=30),
+        )
+        woken = booted.niri_said("seat: woken after ").splitlines()[-1]
+        assert re.search(
+            r"seat: woken after \d+ min \d+ s idle by a key (pressed|released) on \"[^\"]+\""
+            r" \(/sys/devices/[^)]+\); programs' input came \d+ times meanwhile$",
+            woken,
+        ), f"niri didn't name the key that woke the seat: {woken}"
     finally:
         booted.machine.execute(booted.in_niri("systemctl --user stop idle-watch"))
 

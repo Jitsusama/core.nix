@@ -29,8 +29,10 @@ the rest then leaves out the folders that script names in
 whole suites run once. `test-host-takes-what-the-rest-leaves.test.ts`
 reads both as vitest does, a word of the script taking each file whose
 path holds it and a glob leaving out each file it matches, and fails
-where a file would be run by neither, or where the script stops asking
-for the process lane whole.
+where a file would be run by neither, or where the script asks vitest
+for anything but the process lane, its reporters and those folders: a
+name pattern or a shard would narrow what `test:host` takes under a
+folder the rest has left whole.
 
 A test makes its folders under `tmpdir()`, which the setup points at the
 run's own folder and removes at the end. One it makes in /tmp or

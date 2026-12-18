@@ -24,7 +24,10 @@
 //! ([`lay`]): a sense that comes to stand, newly taken or taken up
 //! again, or a worker machine's ask ([`Held::lay_asked`]). Every unit that rested is so marked
 //! as a node starts ([`super::rest`]), since nothing read it while
-//! no node ran. While the mark stands, what the unit holds is told
+//! no node ran. So is a unit the machine that made this one newly
+//! says is shut to cells here ([`Tray::lay_shut`]): what is held of
+//! it is no newer than that word, and a cell held looser than it
+//! was shut at may hold a record of it still. While the mark stands, what the unit holds is told
 //! to no sense newly taken, which awaits it ([`Record::taken`]), as
 //! one does a unit told only to looser cells ([`super::fenced`]), and
 //! to no worker machine ([`Held::told_beneath`]); a record that
@@ -70,7 +73,7 @@ use super::found::wanted;
 use super::machines::Machines;
 use super::record::Record;
 use super::whole::{Named, takes};
-use super::{Held, Kept, asked::Asking};
+use super::{Held, Kept, Tray, asked::Asking};
 use crate::sense::Unit;
 
 /// When a receptor last said a unit, in milliseconds since the epoch,
@@ -257,6 +260,30 @@ impl Held {
             told.extend(beneath.filter_map(|held| Some((held.1.told_after(after)?, held))));
         }
         told
+    }
+}
+
+impl Tray {
+    /// Marks each unit held at or beneath one of `shut` as lying
+    /// unsensed, as the machine that made this one says it is shut
+    /// to cells here: what is held of it is no newer than that word,
+    /// so a cell that comes to sense one is told nothing of it until
+    /// that machine tells it again. What is held of it stays, since
+    /// a cell held looser than it was shut at may sense it still:
+    /// that cell's record stands as it was told, and that machine's
+    /// next line tells it only what moved. A unit let go of would
+    /// have that line read as its first word, each field of it
+    /// moved, and so told again to a cell that held it all along.
+    /// One that rested and is yet to be judged bears the mark as it
+    /// is.
+    pub(in crate::node) fn lay_shut(&self, shut: &[Unit]) {
+        let mut held = self.lock();
+        for above in shut {
+            let beneath = held.units.range_mut(above..);
+            for (_, kept) in beneath.take_while(|(unit, _)| above.holds(unit)) {
+                kept.unsensed = true;
+            }
+        }
     }
 }
 

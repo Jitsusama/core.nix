@@ -354,6 +354,18 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		expect(await packed(at)).toMatchObject({ files: 1, stayed: [] });
 	});
 
+	it("names no temporary folder that holds only that cache and what a pack in the hypha's fence stages there", async () => {
+		const at = places();
+		wrote(at.scratch, "tmp/jiti/compiled.cjs");
+		wrote(at.scratch, "tmp/.carrying/carrying-abc/.carry.json");
+		wrote(at.scratch, "notes.md");
+
+		expect(
+			await packed(at),
+			"the pack's own staging is no file a command left",
+		).toMatchObject({ files: 1, stayed: [] });
+	});
+
 	// Root reads a folder whatever its mode says.
 	it.skipIf(process.getuid?.() === 0)(
 		"names a folder it can't read as staying, and takes the rest",

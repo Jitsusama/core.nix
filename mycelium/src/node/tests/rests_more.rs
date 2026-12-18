@@ -254,3 +254,51 @@ async fn a_node_that_cant_list_its_carries_keeps_each_machine_for_one() {
         assert_eq!(said["keeps"], json!(["carries"]), "{name} is kept: {said}");
     }
 }
+
+// A node at rest made 4.8 whole looks a link each minute, and
+// nothing it kept said what made each one whole. What its links
+// count of their looks, in memory alone, is said with its rests: of
+// each machine its own process links whose link looked, and of no
+// machine it links no more, whose counts are forgotten.
+#[tokio::test]
+async fn the_node_says_with_its_rests_the_looks_its_link_with_a_machine_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, _claims) = linking(dir.path(), &MACHINES);
+    let places = sharing(&mut shared, dir.path());
+    let looks = |shared: &Shared<Memory>| {
+        let said = serde_json::to_value(shared.rests()).expect("its rests said");
+        said["link_looks"].clone()
+    };
+    assert_eq!(
+        looks(&shared),
+        Value::Null,
+        "no link looked, so none is said"
+    );
+
+    let (here, there) = ("skiff".to_owned(), "tern".to_owned());
+    let mut link = crate::share::exchange::Exchange::new((*places).clone(), here, there);
+    link.look().expect("its first look");
+
+    let said = looks(&shared);
+    assert_eq!(said["tern"]["whole"], json!(1), "its first look: {said}");
+    assert_eq!(
+        said["tern"]["by_unstood"],
+        json!(1),
+        "none had stood: {said}"
+    );
+    assert_eq!(
+        said["wren"],
+        Value::Null,
+        "and none of a link that never looked"
+    );
+
+    let there = "osprey".to_owned();
+    let mut gone = crate::share::exchange::Exchange::new((*places).clone(), "skiff".into(), there);
+    gone.look().expect("its first look");
+    let counted = || places.looks_counted("osprey");
+    assert_eq!(counted().get("whole"), Some(&1), "osprey's is counted");
+    let said = looks(&shared);
+    assert_eq!(said["osprey"], Value::Null, "none it links: {said}");
+    assert_eq!(said["tern"]["whole"], json!(1), "tern's stands: {said}");
+    assert!(counted().is_empty(), "and osprey's are forgotten");
+}

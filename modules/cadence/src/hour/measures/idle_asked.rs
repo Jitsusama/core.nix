@@ -201,8 +201,8 @@ mod tests {
 
     use super::*;
 
-    /// 17 December 2026 at 03:10:05 UTC, as the hour's timer starts it.
-    const NOW: i64 = 1_797_477_005;
+    /// 17 December 2026 at 03:13:01 UTC, as the hour's timer starts it.
+    const NOW: i64 = 1_797_477_181;
     /// 03:00 that day, the end of the hour counted then.
     const END: i64 = 1_797_476_400;
 
@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn the_hour_counted_is_the_last_whole_one_an_answers_time_gone() {
-        assert_eq!(counted(NOW), (END - HOUR, END), "at ten past");
+        assert_eq!(counted(NOW), (END - HOUR, END), "at thirteen past");
         assert_eq!(
             counted(END + ANSWER_FOR),
             (END - HOUR, END),

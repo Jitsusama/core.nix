@@ -37,9 +37,21 @@ pub const CHANGES: EventKindMask = EventKindMask::CREATE
 ///
 /// When the system's watch can't be made.
 pub fn watcher<F: EventHandler>(handler: F) -> notify::Result<RecommendedWatcher> {
+    hearing(CHANGES, handler)
+}
+
+/// As [`watcher`], telling `handler` what `kinds` name and nothing else.
+///
+/// # Errors
+///
+/// When the system's watch can't be made.
+pub fn hearing<F: EventHandler>(
+    kinds: EventKindMask,
+    handler: F,
+) -> notify::Result<RecommendedWatcher> {
     #[cfg(test)]
     MADE.with(|made| made.set(made.get() + 1));
-    RecommendedWatcher::new(handler, Config::default().with_event_kinds(CHANGES))
+    RecommendedWatcher::new(handler, Config::default().with_event_kinds(kinds))
 }
 
 #[cfg(test)]

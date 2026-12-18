@@ -61,4 +61,57 @@
           { one = "/run"; }
         ]
       );
+
+  # The runtime folder's names each module lets through are written as
+  # one copied file the harness takes, once each and in one order, a
+  # machine that names none has no file, a name of a shape the harness
+  # would refuse the whole file for is refused at the build, and net's
+  # module names its socket alone. With the file laid by hand, a name
+  # could come ahead of the daemon that judges its callers.
+  pi-fence-through-is-written-once =
+    let
+      machineOf = modules: (bareNixos ([ self.nixosModules.pi-fence-doors ] ++ modules)).config;
+      machine = named: machineOf (map (through: { jitsusama.pi.fenceThrough = through; }) named);
+      file = config: config.environment.etc."pi-sandbox/fence-through.json";
+      refused = named: lib.any (check: !check.assertion) (machine named).assertions;
+      both = file (machine [
+        [ "two/sock" ]
+        [
+          "one.sock"
+          "two/sock"
+        ]
+      ]);
+      net = file (machineOf [ self.nixosModules.net ]);
+    in
+    holds "pi-fence-through-is-written-once"
+      (
+        "two modules' names aren't written once each as the one copied file the harness reads, "
+        + "a machine with none has the file, a name of a shape the harness refuses is built, "
+        + "or net's module doesn't name its socket alone."
+      )
+      (
+        !((machine [ ]).environment.etc ? "pi-sandbox/fence-through.json")
+        &&
+          builtins.fromJSON both.source.text == {
+            through = [
+              "one.sock"
+              "two/sock"
+            ];
+          }
+        && both.mode == "0644"
+        &&
+          builtins.fromJSON net.source.text == {
+            through = [ "daemons/net.sock" ];
+          }
+        && !refused [ [ "daemons/net.sock" ] ]
+        && lib.all (name: refused [ [ name ] ]) [
+          ""
+          "/daemons/net.sock"
+          "daemons//net.sock"
+          "daemons/../net.sock"
+          ".hidden"
+          "daemons/"
+          "a,b/c d"
+        ]
+      );
 }

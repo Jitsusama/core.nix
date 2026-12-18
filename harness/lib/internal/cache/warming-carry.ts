@@ -86,6 +86,15 @@ export function pendingWarmsDir(): string {
 	return join(stateDir("compaction-workflow"), "warming-pending");
 }
 
+/**
+ * Where live neighbours claim a carry's warm, a file for each writing
+ * of a carry and each budget: read by whoever would move a carry, so
+ * it moves none a neighbour is warming on now.
+ */
+export function warmingClaimsDir(): string {
+	return join(stateDir("compaction-workflow"), "warming-claims");
+}
+
 /** A session id as a file's name, with nothing that could leave the folder. */
 export function nameFor(sessionId: string): string {
 	return sessionId.replace(/[^A-Za-z0-9._-]/g, "_");

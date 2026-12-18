@@ -174,8 +174,8 @@ fn a_setting_or_a_log_read_carries_its_value_after_the_ask() {
         ),
         (
             Ask::History,
-            super::super::history::asking(20),
-            "7f0c004fffffffffff001400000098",
+            super::super::history::asking(10),
+            "7f0c004fffffffffff000a000000b5",
         ),
     ];
     for (ask, carried, written) in frames {

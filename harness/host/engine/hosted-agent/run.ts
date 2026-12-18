@@ -4,7 +4,7 @@
  * what durable placed or committed that pi has yet to be shown. Also the
  * input entries the host writes and the empty usage a made-up answer has.
  */
-import type { EntryRecord } from "../durable-types.ts";
+import type { EntryRecord, Submission } from "../durable-types.ts";
 import type {
 	AgentContext,
 	AgentMessage,
@@ -63,6 +63,12 @@ export interface Run {
 	opened: boolean;
 	/** Whether durable refused to admit the run, so its failed answer is the host's own. */
 	refused?: boolean;
+	/**
+	 * The continue pi asked this run for, admitted: pi asks only on a
+	 * context it holds something to answer in, so durable settling it with
+	 * nothing to answer is said rather than ended quiet.
+	 */
+	continued?: Submission;
 }
 
 /** The run under way, with the promise its end settles and what settles it. */

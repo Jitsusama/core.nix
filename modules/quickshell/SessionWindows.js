@@ -190,6 +190,19 @@ function gave(saw) {
         : `showing ${saw.cell}`;
 }
 
+// The window beneath the lock or a layer of the shell's, as the line
+// under a bell says it: niri's number for the one his keys were in,
+// with the app id it opened under where the shell holds a record of it,
+// said as any app id is (appSaid), kitty's own too, since nothing more
+// is said of the window there; or none.
+function beneath(saw) {
+    if (saw.window === null) {
+        return saw.focused === "" ? "no window"
+            : `window ${saw.focused}, one the shell holds no record of`;
+    }
+    return `window ${saw.window} (${appSaid(saw.app ?? "")})`;
+}
+
 // What the journal says under a bell that rang, of the window that had
 // the keys as the shell asked (`saw`, Sessions.qml's focusSaw): niri's
 // number for it, whether the shell holds a record of it, the portal's
@@ -203,7 +216,22 @@ function gave(saw) {
 // under a bell that rang rightly), and a file that shows a cell there
 // is a portal in a kitty of another class, spared as before. A window's
 // title is its program's to choose too, and is never said.
+//
+// Where his screen was locked as the ask came (`locked`), or a layer of
+// the shell's held his keys (`layer`, its name as it told Sessions),
+// no window had them for him, so the line says which did and the
+// window beneath (beneath), with nothing of a portal's file: the lock
+// first, which stands over a layer too. Under the open launcher the
+// line said the window beneath had the keys, which read as a bell
+// rung for a cell on his screen (his laptop, 2026-12-18).
 function keysSaid(saw) {
+    if (saw.locked === true) {
+        return `sessions: as it came the lock had his screen, over ${beneath(saw)}`;
+    }
+    if ((saw.layer ?? "") !== "") {
+        return "sessions: as it rang a layer of the shell's had the keys, "
+            + `${saw.layer}, over ${beneath(saw)}`;
+    }
     if (saw.window === null) {
         return saw.focused === "" ? "sessions: as it rang no window had the keys"
             : `sessions: as it rang window ${saw.focused} had the keys, one the shell `
