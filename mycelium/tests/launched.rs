@@ -736,3 +736,59 @@ fn a_holder_told_of_no_tree_program_it_reads_starts_with_the_one_it_was_begun_wi
         );
     }
 }
+
+// A program is never put blind in a word's place. A holder told that
+// a word names its tree's program where no whole path stands, as the
+// word before the program is none, follows its launcher, changes no
+// word after it, and says so once where its node's log is, however
+// often its program starts.
+#[test]
+fn a_holder_told_of_a_tree_program_where_no_whole_path_stands_says_so_once() {
+    let shape = &SHAPES[0];
+    let home = short_home();
+    let first = launcher(home.path(), "first");
+    let began = program(home.path(), "first");
+    let declared = declares_trees(home.path(), &first, Some((shape.key, &began)));
+    let within = [first.clone(), tree_words(home.path(), shape, &began)].concat();
+    let mut follows: serde_json::Value =
+        serde_json::from_str(&follows_tree(&declared, first.len(), shape.key)).expect("it is JSON");
+    let place = first.len() + 3;
+    follows["tree"]["word"] = serde_json::json!(place);
+    let follows = follows.to_string();
+    let held = beginning_again(home.path(), 2);
+    let told = ["--within-follows", follows.as_str()];
+    let _holder = holder(home.path(), &within, &told, &held);
+    for (runs, day) in [(2, "second"), (3, "third")] {
+        let moved = program(home.path(), day);
+        declares_trees(
+            home.path(),
+            &launcher(home.path(), day),
+            Some((shape.key, &moved)),
+        );
+        begins_again(home.path());
+        assert_eq!(
+            (
+                launched(home.path(), runs).pop(),
+                tree_by(home.path(), runs)
+            ),
+            (Some(day.to_owned()), vec![began.clone(); runs]),
+            "start {runs} runs within the launcher declared by then, with the program as begun"
+        );
+        assert_eq!(
+            tree_word_by(home.path(), runs),
+            vec![shape.word; runs],
+            "start {runs} runs with the word it was told of as begun, no program in its place"
+        );
+    }
+    let told = format!("is told word {place} of those it runs within is its `trees.cut` program");
+    let lines = said_of(home.path(), &told);
+    assert_eq!(
+        lines.len(),
+        1,
+        "the holder says once that no program stands where it was told one does: {lines:?}"
+    );
+    assert!(
+        lines.iter().all(|line| line.contains("launch1")),
+        "naming its hold: {lines:?}"
+    );
+}
