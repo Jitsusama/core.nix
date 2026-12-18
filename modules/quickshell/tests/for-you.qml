@@ -373,6 +373,30 @@ QtObject {
             looked.try.length], [["f"], 0]);
         expect("no items, six empty bands", ForYou.banded(undefined, now),
             { now: [], agent: [], agentAt: 0, all: [], due: [], look: [], try: [], read: [] });
+        // What Might Interest You holds, one run (O3RDTN's design, ruled by
+        // VV0WMB, 2026-12-18): what was left to look at, to try and to read
+        // together, the heaviest first and those alike the oldest first,
+        // whichever of the three each is, and nothing lifted among them.
+        const interestOf = bands => bands.interest ?? [];
+        const mixed = ForYou.banded([
+            { kind: "try", thing: { kind: "look", since: now - hour }, name: "tried" },
+            { kind: "look", thing: { kind: "look", since: now - 1000 * hour }, name: "old" },
+            { kind: "read", thing: { kind: "look", since: now - 1001 * hour }, name: "oldest" },
+            { kind: "look", thing: { kind: "look" }, name: "undated" },
+            { kind: "read", thing: { kind: "look", since: now - hour }, name: "read" },
+            { kind: "look", thing: { kind: "look", blocks: 1 }, name: "lifted" },
+            { kind: "try", thing: { kind: "look", due: now + hour }, name: "due" },
+            { kind: "do", thing: { kind: "todo" }, name: "to do" }
+        ], now);
+        expect("what was left to look at, to try and to read, one run, heaviest first",
+            interestOf(mixed).map(one => one.name),
+            ["oldest", "old", "tried", "read", "undated"]);
+        expect("each with its weight, as its own band gave it",
+            interestOf(mixed).map(one => one.weight), [25, 25, 10, 10, 5]);
+        expect("none of it in two menus", [mixed.now.map(one => one.name),
+            mixed.due.map(one => one.name)], [["lifted", "to do"], ["due"]]);
+        expect("nothing left to see, nothing of interest", interestOf(ForYou.banded([], now)),
+            []);
         // What needs him now and what agents ask, whoever is behind each, in
         // one order for For You to lay out by whose it is (ForYouCells.js).
         expect("what needs him now and what agents ask, together, heaviest first",
@@ -1433,6 +1457,34 @@ QtObject {
             .map(item => item.said), ["2 to try"]);
         expect("all empty, nothing", ForYou.bandsRun({ now: 0, look: 0, try: 0 }, bandWords),
             []);
+
+        // How many each menu holds, as For You's own row on Now says it, in
+        // the menus' order, Later and History never (O3RDTN's design, ruled
+        // by VV0WMB, 2026-12-18): its first figure is the one number the
+        // bar, the tray and the portal say, so it never gives way; short of
+        // room of interest goes first, then important.
+        const menuWords = { needYou: "{count} need you", needsYou: "{count} needs you",
+            important: "{count} important", ofInterest: "{count} of interest" };
+        const menus = counts => ForYou.menusRun(counts, menuWords);
+        expect("every menu that holds something, the first never giving way",
+            menus({ needs: 3, important: 2, interest: 14 })
+                .map(item => [item.said, item.keep, item.stays === true]),
+            [["3 need you", 3, true], ["2 important", 2, false], ["14 of interest", 1, false]]);
+        expect("one alone needs him",
+            menus({ needs: 1, important: 1, interest: 1 }).map(item => item.said),
+            ["1 needs you", "1 important", "1 of interest"]);
+        expect("a menu holding none is left out with its break, never said as 0",
+            menus({ needs: 3, important: 0, interest: 14 }).map(item => item.said),
+            ["3 need you", "14 of interest"]);
+        expect("nothing needing him, the same run less its first figure",
+            menus({ needs: 0, important: 2, interest: 14 }).map(item => [item.said, item.keep]),
+            [["2 important", 2], ["14 of interest", 1]]);
+        expect("a menu not given counts none", menus({ interest: 2 }).map(item => item.said),
+            ["2 of interest"]);
+        expect("Later and History are never said",
+            menus({ needs: 2, later: 4, history: 9 }).map(item => item.said), ["2 need you"]);
+        expect("nothing in the three, nothing said",
+            menus({ needs: 0, important: 0, interest: 0, later: 2 }), []);
 
         // What For You's drawer names as its heaviest.
         const lead = [{ said: "Answer the ask", keep: 1 }, { said: "2 min", keep: 2 },

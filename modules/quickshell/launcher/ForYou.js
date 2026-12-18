@@ -218,6 +218,13 @@ function bandsRun(counts, said) {
             keep }));
 }
 
+// How many each menu holds, as items for a row's side. A stub, so its
+// cases in tests/for-you.qml fail by what they assert: the next commit
+// says them.
+function menusRun(counts, said) {
+    return [];
+}
+
 // What For You's drawer names as the heaviest it holds (VKCF3Z,
 // 16efb1dc): what needs Joel now as home's Now row leads with it, its
 // title and minutes but never how many more, which `lead` keeps third

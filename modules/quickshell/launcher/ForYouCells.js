@@ -66,6 +66,13 @@ function laidOut(groups, rowsOf, headingOf, gather) {
     return rowsIn(loose.slice(0, at)).concat([gather(inside, weight)], rowsIn(loose.slice(at)));
 }
 
+// For You's rows of what needs Joel now laid flat. A stub, so its cases in
+// tests/for-you-cells.qml fail by what they assert: the next commit lays
+// them.
+function flat(groups, rowsOf) {
+    return [];
+}
+
 // What leads For You's rows of what needs Joel now as laidOut lays out
 // `groups` (byCell's), read without making a row, so home's Now row can
 // name what Return, Return reaches: `{ item, gathered }`, his own heaviest

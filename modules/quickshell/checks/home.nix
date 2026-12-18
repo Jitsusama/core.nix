@@ -234,6 +234,24 @@ in
       touch $out
     '';
 
+  # For You holds four kinds of entry, an ask, a to-do, a look and a notice,
+  # each item one of them by what he does with it and each kind wearing a
+  # mark of its own, as modules/quickshell/tests/for-you-kinds.qml holds
+  # launcher/ForYouKinds.js to it in Qt's own engine.
+  for-you-names-four-kinds =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "for-you-names-four-kinds" { } ''
+      cp ${../tests/for-you-kinds.qml} for-you-kinds.qml
+      cp ${../launcher/ForYouKinds.js} ForYouKinds.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml for-you-kinds.qml
+      touch $out
+    '';
+
   # Now's rows after For You and before Lately's: the time, the date, the
   # location, the weather read as the launcher opens and the next meeting,
   # whose Return is the meeting's own (modules/quickshell/tests/now-moment.qml),

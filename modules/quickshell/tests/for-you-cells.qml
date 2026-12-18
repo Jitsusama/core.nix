@@ -114,6 +114,53 @@ QtObject {
             laid(Cells.byCell([{ name: "gone" }, { name: "two" }],
                 item => item.name === "gone" ? cellA : null)), ["two"]);
         const top = laid(grouped).map(one => typeof one === "string" ? one : "ASKED");
+
+        // The groups laid flat, as a menu holds them once nothing in For You
+        // holds rows but its menus (O3RDTN's design, ruled by VV0WMB,
+        // 2026-12-18): no heading and no row gathering the cells'. Each of
+        // his own stands by its weight, and each cell's rows stand together
+        // as one block, before the first of his own that weighs less than
+        // the heaviest it holds, what the cell asks leading it.
+        const flat = groups => Cells.flat(groups, rowsOf);
+        expect("his own by weight, each cell's rows one block where its heaviest weighs",
+            flat(grouped), ["one", "four", "two", "three", "five"]);
+        expect("a lone cell's rows, with no heading and no row over them",
+            flat(Cells.byCell([{ name: "one" }], () => cellA)), ["one"]);
+        expect("only his own, as they came",
+            flat(Cells.byCell([{ name: "two" }, { name: "five" }], () => null)), ["two", "five"]);
+        expect("a cell whose rows all went leaves nothing behind",
+            flat(Cells.byCell([{ name: "gone" }, { name: "two" }],
+                item => item.name === "gone" ? cellA : null)), ["two"]);
+        expect("nothing, nothing laid", flat([]), []);
+        const blocks = (weight, also) => Cells.flat(Cells.byCell(
+            [{ name: "two", weight: 9 }, { name: "five", weight: 2 }].concat([
+                { name: "look", weight, cell: cellA },
+                { name: "ask", weight: 0, cell: cellA, asks: true }], also ?? []),
+            item => item.cell ?? null, item => item.asks === true), rowsOf);
+        expect("a block before the first lighter row of his own, its ask leading it",
+            blocks(5), ["two", "ask", "look", "five"]);
+        expect("a block heavier than all he has, first", blocks(10),
+            ["ask", "look", "two", "five"]);
+        expect("a block lighter than all he has, last", blocks(1),
+            ["two", "five", "ask", "look"]);
+        expect("one of his own weighing the same stands before the block", blocks(9),
+            ["two", "ask", "look", "five"]);
+        expect("a second cell's block where its own heaviest weighs, after the first",
+            blocks(5, [{ name: "three", weight: 4, cell: cellB }]),
+            ["two", "ask", "look", "three", "five"]);
+        expect("one of his own between two blocks, by weight",
+            blocks(10, [{ name: "three", weight: 1, cell: cellB }]),
+            ["ask", "look", "two", "five", "three"]);
+        expect("two cells' blocks never interleave, though a row of the first weighs least",
+            Cells.flat(Cells.byCell([{ name: "a", weight: 8, cell: cellA },
+                { name: "b", weight: 4, cell: cellB }, { name: "own", weight: 3 },
+                { name: "a's last", weight: 1, cell: cellA }], item => item.cell ?? null),
+            rowsOf), ["a", "a's last", "b", "own"]);
+        expect("an item's rows stay together",
+            Cells.flat(Cells.byCell([{ name: "x", weight: 2, cell: cellA },
+                { name: "y", weight: 1 }], item => item.cell ?? null),
+            items => items.reduce((rows, item) => rows.concat([item.name, `${item.name}'s`]),
+                [])), ["x", "x's", "y", "y's"]);
         expect("no session's heading or row stands at For You's top, only Agents"
             + " among his own", [top.filter(one => one.startsWith("#")),
             top.filter(one => ["one", "three", "four"].includes(one)), top],
