@@ -365,8 +365,7 @@ function noteLine(line: string, log: string): void {
 /**
  * The launcher's own Start a Session, which it asks about before
  * opening a window when Joel starts a session on a quest: no spawn's id
- * and no first words, since he types them himself. Its Orchestrate
- * entry is such a start and nothing more.
+ * and no first words, since he types them himself.
  */
 export interface LaunchedStart {
 	readonly questId: string;
@@ -378,7 +377,7 @@ export interface LaunchedStart {
 /**
  * The launcher's start the decider's `argv` names, with `--start`, in
  * the quest's folder with the quest to load; undefined for anything
- * else. An `--orchestrate` beside it is read by nothing.
+ * else.
  */
 export function launchedStart(
 	argv: readonly string[],
