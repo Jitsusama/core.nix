@@ -68,7 +68,7 @@ use held_here::session_held_by;
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
-mod abreast;
+pub mod abreast;
 mod acted;
 mod agent_machines;
 mod arrival;

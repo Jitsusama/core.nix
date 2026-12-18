@@ -35,6 +35,21 @@ pub(super) const READERS: usize = 16;
 /// read took on that disk with no page held.
 pub(super) const ALONE_UNDER: usize = 512;
 
+/// What `make` makes of what `store` holds of each of `ids`, in their
+/// order: one the store can't read, or that `make` makes nothing of,
+/// is left out. Every message is read before `make` is given the
+/// first, and what was read stands until it has made the last, as
+/// it stands for the node that reads its store so.
+#[must_use]
+pub fn made<S: Store, T: Send>(
+    store: &S,
+    ids: &[String],
+    make: impl Fn(Value) -> Option<T> + Sync,
+) -> Vec<T> {
+    let read = read(store, ids);
+    read.iter().cloned().filter_map(make).collect()
+}
+
 /// What `store` holds of each of `ids`, in their order: one it can't
 /// read is left out. Read by [`READERS`] at once where there are
 /// [`ALONE_UNDER`] or more, each taking the next id none has taken.
