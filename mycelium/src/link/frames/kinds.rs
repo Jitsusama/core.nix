@@ -477,6 +477,12 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tree: Option<String>,
     },
+    /// Ask the other end's node to lay a pass ahead of a session's
+    /// scratch, or to drop the one laid ([`LayAhead`]), answered by
+    /// [`Frame::Started`] with what that node said came of it.
+    ///
+    /// [`LayAhead`]: crate::link::asks::lay_ahead::LayAhead
+    LayAhead(crate::link::asks::lay_ahead::LayAhead),
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
     /// approved for it ([`crate::wire::Secret`]), answered by

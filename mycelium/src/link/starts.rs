@@ -258,6 +258,8 @@ pub(super) enum Asked {
         session: String,
         tree: Option<String>,
     },
+    /// Lay there the pass ahead of a session that runs here, or drop its landing.
+    LayAhead(crate::wire::LayAheadAsked),
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -339,6 +341,8 @@ impl Asked {
                 session: session.clone(),
                 held: held.clone(),
             }),
+            // Asked twice, it joins the run the first began there.
+            Self::LayAhead(asked) => Some(Self::LayAhead(asked.clone())),
             _ => None,
         }
     }

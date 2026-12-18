@@ -426,6 +426,12 @@ pub struct Hello {
     /// none is asked of it.
     #[serde(default)]
     pub joins_back: bool,
+    /// Whether it hands its node an ask to lay a pass ahead of a
+    /// session's carry ([`Frame::LayAhead`](super::Frame::LayAhead));
+    /// an end from before the ask skips the frame, so none is asked
+    /// of it.
+    #[serde(default)]
+    pub lays_ahead: bool,
 }
 
 /// Which machines a node links with.
@@ -643,6 +649,7 @@ impl Membership for Realm {
             swears: true,
             settles: true,
             joins_back: true,
+            lays_ahead: true,
         }
     }
 

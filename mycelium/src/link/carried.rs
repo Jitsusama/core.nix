@@ -156,6 +156,7 @@ enum Carried {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tree: Option<String>,
     },
+    LayAhead(crate::wire::LayAheadAsked),
     Stops(crate::stop_kept::Act),
     StartsOf(crate::starts_of::Of),
     Carry {
@@ -224,6 +225,7 @@ impl Carried {
             Asked::JoinBack(join) => Self::JoinBack(join),
             Asked::Sessions => Self::Sessions,
             Asked::Settle { session, tree } => Self::Settle { session, tree },
+            Asked::LayAhead(asked) => Self::LayAhead(asked),
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -300,6 +302,7 @@ impl Carried {
             Self::JoinBack(join) => Asked::JoinBack(join),
             Self::Sessions => Asked::Sessions,
             Self::Settle { session, tree } => Asked::Settle { session, tree },
+            Self::LayAhead(asked) => Asked::LayAhead(asked),
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

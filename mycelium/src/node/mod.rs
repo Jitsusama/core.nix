@@ -22745,7 +22745,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_) | Request::BulkLanded(_))) => {
             shared.bulk_asked(of).await.into()
         }
-        Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
+        Ok(of @ (Request::Settle(_) | Request::LayAhead(_))) => shared.left_asked(of).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha(of)) => shared
