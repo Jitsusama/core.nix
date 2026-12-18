@@ -46,6 +46,7 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { archiveStands, holdsNoFile } from "./archive-stands.ts";
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
 import {
 	doneFileOf,
@@ -127,19 +128,29 @@ export function namedIn(handover: Handover): string[] {
 
 /**
  * Each file `handover` names that isn't in `from`, its handover
- * folder, by name: but for the archive of its scratch where an
- * earlier arrival's record says it was laid whole and then taken
- * away (scratch-taken.ts), which an arrival asked again waits for
- * no more than for a file that is there.
+ * folder, by name. The archive of its scratch is one of them while
+ * no file stands under its name at the size its done file gives it
+ * (archive-stands.ts), but for one its done file says holds no
+ * file, and one an earlier arrival's record says was laid whole and
+ * then taken away (scratch-taken.ts): an arrival waits for neither,
+ * no more than for a file that is there. A name its done file gives
+ * its log or a tree too is looked for as theirs is.
  */
 export function lackingIn(handover: Handover, from: string): string[] {
-	const taken =
-		takenBefore(handover, from) === undefined
-			? undefined
-			: archiveNamedIn(handover);
-	return namedIn(handover).filter(
-		(name) => name !== taken && !existsSync(join(from, name)),
+	const archive = archiveNamedIn(handover);
+	const stops = namedIn(handover).slice(
+		0,
+		archive === undefined ? undefined : -1,
 	);
+	const lacking = stops.filter((name) => !existsSync(join(from, name)));
+	if (archive === undefined) return lacking;
+	if (stops.includes(archive)) {
+		return existsSync(join(from, archive)) ? lacking : [...lacking, archive];
+	}
+	const spared =
+		holdsNoFile(handover) || takenBefore(handover, from) !== undefined;
+	const stands = archiveStands(handover, from, archive) === "stands";
+	return spared || stands ? lacking : [...lacking, archive];
 }
 
 /**
@@ -266,15 +277,24 @@ export function waitsUntil(waited: Waited): {
  * file gives it, which is the leaving session's word, so the session
  * knows what it lacks, and what lays one that lands later
  * (scratch-late.ts): the program is named and not the session's pi,
- * which asks it only where it runs a harness that knows to.
+ * which asks it only where it runs a harness that knows to. Where a
+ * file of `other` bytes holds its name (archive-stands.ts), that is
+ * said too, so whoever reads it knows the file there was left alone.
  */
-export function absentSaid(handover: Handover, name: string): string {
+export function absentSaid(
+	handover: Handover,
+	name: string,
+	other?: number,
+): string {
 	const bytes = sizeIn(handover, name);
 	const size =
 		bytes === undefined
 			? "of a size its done file doesn't say"
 			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
-	return `${ARCHIVE_ABSENT}, ${size}, and where it lands later \`pi-carry lays\` lays it`;
+	const lands = "lands later `pi-carry lays` lays it";
+	return other === undefined
+		? `${ARCHIVE_ABSENT}, ${size}, and where it ${lands}`
+		: `${ARCHIVE_ABSENT}, ${size}: the file under its name holds ${other} bytes and was left as it lies, and where the archive ${lands}`;
 }
 
 /**

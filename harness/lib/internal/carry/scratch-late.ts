@@ -279,7 +279,10 @@ const landingOf = (awaited: Awaited) => ({
 
 /**
  * Whether the archive `awaited` names has landed, as far as can be
- * told, or every part it names that is still to lay.
+ * told, or every part it names that is still to lay: an archive by
+ * a file of the very size its done file gives it, where it gives
+ * one, since a file of fewer bytes is part of it and one of more is
+ * an earlier carry's, kept under its name (archive-stands.ts).
  */
 export function landed(awaited: Awaited): boolean {
 	if (awaited.parts !== undefined) {
@@ -288,7 +291,7 @@ export function landed(awaited: Awaited): boolean {
 	if (awaited.placed) return true;
 	try {
 		const stood = lstatSync(awaited.archive);
-		return awaited.bytes === undefined || stood.size >= awaited.bytes;
+		return awaited.bytes === undefined || stood.size === awaited.bytes;
 	} catch {
 		// Not there yet, or not to be looked at: either way not landed.
 		return false;

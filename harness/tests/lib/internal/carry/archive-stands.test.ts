@@ -73,7 +73,7 @@ const anotherStands = (stands: number) => ({
 	stayed: [
 		{
 			path: ARCHIVE,
-			why: `the archive isn't here, 2560 bytes by its done file: the file under its name holds ${stands} bytes, as one an earlier carry left does, and where the archive lands later \`pi-carry lays\` lays it`,
+			why: `the archive isn't here, 2560 bytes by its done file: the file under its name holds ${stands} bytes and was left as it lies, and where the archive lands later \`pi-carry lays\` lays it`,
 			needed: true,
 		},
 	],
