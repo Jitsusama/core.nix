@@ -65,9 +65,9 @@ describe("what mesh_sense says of a machine's node running a build", () => {
 		expect(says).toMatch(/not for a node built from a branch/u);
 	});
 
-	it("says which machine NODE is", () => {
+	it("says which machine NODE is, by a cell's own machine alone", () => {
 		expect(says).toMatch(
-			/NODE the machine whose node keeps the record \(a cloud machine's maker, or itself\)/u,
+			/NODE the machine whose node keeps the record, as a cell's own machine keeps its own \(`machines\/NAME\/NAME`\)/u,
 		);
 	});
 
