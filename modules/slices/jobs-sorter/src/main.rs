@@ -4409,6 +4409,36 @@ fn ask_for_idle_cache(root: &Path, settings: &Settings, lists: lists::Lists) {
     }
 }
 
+/// Splits each of the settings' `--split` cgroups, in the `account` given
+/// as its manager's cgroup and its manager's name, into a scope for each
+/// piece of work, by quest where its slice is one of those ranked so; each
+/// cgroup keeps its holder in `holders`, in the settings' order.
+fn split_each(
+    settings: &Settings,
+    account: (&Path, &str),
+    holders: &mut [Option<u32>],
+    weights: &mut quests::Weights,
+    warned: &mut bool,
+) {
+    let (root, manager) = account;
+    for (cgroup, holder) in settings.split.iter().zip(holders.iter_mut()) {
+        let quest_slices = slice_and_unit(cgroup)
+            .is_some_and(|(_, slice, _)| settings.by_quest.iter().any(|base| base == slice));
+        let by_quest = quest_slices.then_some(&mut *weights);
+        split(root, manager, cgroup, holder, by_quest, warned);
+    }
+}
+
+/// Begins the walk the rest of a pass reads, once what was split has
+/// moved: the `door`'s cgroup under `root` first, whole, which answers
+/// each cgroup under it that the pass asks of after (src/census.rs).
+fn walk_anew(census: &mut census::Census, root: &Path, door: Option<&str>) {
+    census.begin();
+    if let Some(door) = door {
+        census.under(&root.join(door));
+    }
+}
+
 fn run(settings: &Settings) -> Result<(), String> {
     let own = fs::read_to_string("/proc/self/cgroup").map_err(|e| e.to_string())?;
     let manager = manager_of(&own).ok_or("not running under a user manager")?;
@@ -4486,19 +4516,9 @@ fn run(settings: &Settings) -> Result<(), String> {
         sorter.told.say(&under);
         // After the terminals' work is moved, so what moved is split too.
         weigh_quests(&mut weights, &settings.by_quest);
-        for (cgroup, holder) in settings.split.iter().zip(holders.iter_mut()) {
-            let quest_slices = slice_and_unit(cgroup)
-                .is_some_and(|(_, slice, _)| settings.by_quest.iter().any(|base| base == slice));
-            let by_quest = quest_slices.then_some(&mut weights);
-            split(&root, &manager, cgroup, holder, by_quest, &mut warned);
-        }
-        // What was split has moved, so what follows is walked anew: the
-        // door's cgroup first, whole, which answers each cgroup under it
-        // that the rest of the pass asks of (src/census.rs).
-        census.begin();
-        if let Some(door) = &settings.door {
-            census.under(&root.join(door));
-        }
+        let account = (root.as_path(), manager.as_str());
+        split_each(settings, account, &mut holders, &mut weights, &mut warned);
+        walk_anew(&mut census, &root, settings.door.as_deref());
         if pass.is_multiple_of(real_time::EVERY) {
             let looking = Looking {
                 settings,
