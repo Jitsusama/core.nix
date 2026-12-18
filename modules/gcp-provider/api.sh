@@ -27,8 +27,9 @@
 # count reads that. The cloud takes 1.2 to 1.7 s to answer it by its
 # API as well, so the list had is kept, a start within ten minutes of
 # it counts by the kept one and asks none (provider.sh's kept_list),
-# and each start and stop asks it afresh behind its wait on the
-# cloud, where it costs the verb nothing.
+# and a start that had none of its own asks it afresh behind its wait
+# on the cloud, where it costs the verb nothing, as a stop does once
+# its VM has stopped.
 #
 # The token is the agents' account's, as every gcloud call here acts
 # (provider.sh's `acts_as`), said by the token program for this one
@@ -140,7 +141,10 @@ api_signs_in() {
 # which URL it was and its status. A body's lines are kept as one: the
 # API is asked for each on one line, and still says a refusal of the
 # token on many. An ask that got no answer is kept as 000, and what
-# curl says of it in api_curl.
+# curl says of it in api_curl. The files are in a folder beside the
+# places, the account's alone, not under $TMPDIR: what the guards
+# judge rests in them until curl ends, and the places' folder is the
+# one a fence hides from what it runs (home.nix's stateFolder).
 api_asks() {
   local within=$1 line said into at=0 body words=() urls=()
   local -A codes=()
@@ -151,8 +155,14 @@ api_asks() {
   done
   shift
   api_said=()
-  said=$(mktemp)
-  into=$(mktemp -d)
+  into=$(mktemp -d "${places}/.asked.XXXXXX" 2>/dev/null) || {
+    for line in "$@"; do
+      api_said+=('' 000)
+    done
+    api_curl="no folder beside the places could be made for the answers"
+    return 0
+  }
+  said=${into}/said
   for line in "$@"; do
     urls+=(--output "${into}/${at}" "${line}")
     at=$((at + 1))
@@ -168,9 +178,8 @@ api_asks() {
     { body=$(<"${into}/${at}"); } 2>/dev/null || body=
     api_said+=("${body//$'\n'/}" "${codes[${at}]:-000}")
   done
+  { api_curl=$(<"${said}"); } 2>/dev/null || api_curl=
   rm -rf "${into}"
-  api_curl=$(<"${said}")
-  rm -f "${said}"
   api_curl=$(api_errs "${api_curl}")
 }
 
@@ -220,6 +229,13 @@ api_takes_lists() {
     lines+=${some}$'\n'
     at=$((at + 2))
   done
+  # The VM this verb read is in a zone asked, so a list without it is
+  # no list of the VMs here, whatever the cloud answered it with: a
+  # filter it reads otherwise than it is written would list none.
+  [[ $'\n'"${lines}" = *$'\n'"${api_of}"$'\t'* ]] || {
+    api_unlisted="the cloud's API listed the VMs here without ${api_of}, which it read"
+    return 1
+  }
   api_listed=${lines}
   api_listed_at=${asked}
 }
@@ -283,7 +299,9 @@ api_reads() {
 # Lists by the API, with the token a read of this verb's was said, the
 # VMs here in each zone named, and keeps the list as api_reads keeps
 # one. Fails, saying why in api_unlisted, where no read was made, no
-# zone is named or the list isn't had whole.
+# zone is named or the list isn't had whole. It is asked for ten
+# seconds at the most, six times what the cloud takes to answer it,
+# since a start waits on it where a kept list found no room.
 api_relists() {
   local asked
   api_listed=
@@ -293,7 +311,7 @@ api_relists() {
   api_unlisted=
   api_list_urls "$@" || return 1
   printf -v asked '%(%s)T' -1
-  api_asks 20 -- "${api_urls[@]}"
+  api_asks 10 -- "${api_urls[@]}"
   api_takes_lists 0 "${asked}" "$@"
 }
 
@@ -307,13 +325,18 @@ api_lists() {
 
 # Keeps the list this verb had of the API for a later start's count
 # (provider.sh's kept_list), unless one asked later is kept already:
-# whole or not at all, by a rename, and its owner's alone to read.
+# whole or not at all, by a rename, and its owner's alone to read. A
+# kept one of a second yet to come, as a clock set back leaves, is
+# replaced: no start reads it, and left, it would be read as young
+# once the clock reached it.
 keep_listed() {
-  local had kept new
+  local had kept new now
   had=$(api_lists) || return 0
   { kept=$(<"${kept_list}"); } 2>/dev/null || kept=0
   kept=${kept%%$'\n'*}
+  printf -v now '%(%s)T' -1
   [[ "${kept}" =~ ^[0-9]{1,18}$ ]] || kept=0
+  ((kept <= now)) || kept=0
   ((${had%%$'\n'*} >= kept)) || return 0
   new=$(umask 077 && mktemp "${kept_list}.XXXXXX") || return 0
   if printf '%s\n' "${had}" >"${new}"; then
@@ -348,12 +371,26 @@ lists_matter() {
 # Asks the list afresh behind the verb, while it waits on the cloud,
 # and keeps it for the next start's count; relist_ends waits it out,
 # so the verb leaves no process behind. Nothing is asked where no list
-# matters here or the API wasn't read.
+# matters here or the API wasn't read. Each file the verb holds open
+# that is named after is closed to the asking, so a lock the verb
+# holds goes with the verb, not with a list asked behind one cut off.
+# A list not had is said nowhere: the next start asks its own, and
+# says why where that one isn't had either.
+# What a verb cut off left beside the places an hour ago and more,
+# the answers it asked for or a list half kept, goes then too.
 relisting=
 relist_behind() {
+  local held
   relisting=
   ((${#zones_here[@]})) || return 0
-  (api_relists "${zones_here[@]}" && keep_listed) >/dev/null 2>&1 &
+  (
+    for held in "$@"; do
+      exec {held}>&-
+    done
+    find "${places}" -maxdepth 1 \( -name '.asked.*' -o -name "${kept_list##*/}.*" \) -mmin +60 \
+      -exec rm -rf {} + || true
+    api_relists "${zones_here[@]}" && keep_listed
+  ) >/dev/null 2>&1 &
   relisting=$!
 }
 relist_ends() {
