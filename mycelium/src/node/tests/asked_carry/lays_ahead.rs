@@ -373,13 +373,20 @@ async fn an_ask_whose_link_dropped_is_asked_again_as_a_link_reaches_the_landing(
         json!({"Ok": laid()}),
         "and its answer is the asker's"
     );
-    assert_eq!(
-        crate::lines::said_holding("so it is asked again, which joins what runs there"),
-        [
-            "an ask to lay a pass ahead lost its link to tern unanswered and a link reaches \
-          it again, so it is asked again, which joins what runs there"
-        ],
-        "the log says it asked again, and why"
+    // Which of the two asks again is the drop's timing, and either
+    // joins the run there: the node, where it heard the link go
+    // before another took tern's asks, or the link's own asking,
+    // where another had them already as the first let go.
+    let asked_here = "an ask to lay a pass ahead lost its link to tern unanswered and a link \
+                      reaches it again, so it is asked again, which joins what runs there";
+    let by_its_link = "the link to tern dropped what was asked of it before it answered, \
+                       and another reaches it now, so it is asked once more";
+    let again: Vec<String> = ([asked_here, by_its_link].iter())
+        .flat_map(|line| crate::lines::said_holding(line))
+        .collect();
+    assert!(
+        again == [asked_here] || again == [by_its_link],
+        "the log says once that it asked again, and why: {again:?}"
     );
 }
 
