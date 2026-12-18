@@ -1,13 +1,15 @@
 /**
- * One pass over a quests root: what the node still shares and what a
- * session is still on are left, a bare run writes nothing, and what
- * the pass did is said.
+ * One pass over a quests root: what the node still shares, what a
+ * session is still on and what the machine's configuration names by
+ * its old id are left, a pass held to some records moves no other, a
+ * bare run writes nothing, and what the pass did is said.
  */
 
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -17,6 +19,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
 	formatPass,
 	reIdPass,
+	reIdPassKept,
 } from "../../../../../lib/internal/quest/re-id/pass.ts";
 
 const ENDED = "QEST-20260604-AAA111";
@@ -191,6 +194,121 @@ it("leaves a record the node says it shares again under its lock", () => {
 			id,
 			why: "this machine's node shares it",
 		})),
+	);
+});
+
+it("leaves a record the machine's configuration names by its old id, saying where", () => {
+	const said = reIdPass({
+		root,
+		shared: [],
+		sessionsOn: new Set(),
+		named: new Map([[ENDED, "skills/reef.md"]]),
+		write: true,
+	});
+	expect(said.moves.map((move) => move.from)).toEqual([SHARED, SAT_ON]);
+	expect(said.stays).toContainEqual({
+		id: ENDED,
+		why: "this machine's configuration names it by this id, in skills/reef.md",
+	});
+	expect(existsSync(join(root, ENDED)), "the named record").toBeTruthy();
+});
+
+it("moves a record the configuration names by its new id as well", () => {
+	const said = reIdPass({
+		root,
+		shared: [shares],
+		sessionsOn: new Set([SAT_ON]),
+		named: new Map([
+			[ENDED, "skills/reef.md"],
+			[ENDED_NEW, "skills/reef.md"],
+		]),
+		write: false,
+	});
+	expect(said.moves.map((move) => move.from)).toEqual([ENDED]);
+});
+
+it("moves no record but those it is held to", () => {
+	const said = reIdPass({
+		root,
+		shared: [],
+		sessionsOn: new Set(),
+		only: new Set([SAT_ON]),
+		write: true,
+	});
+	expect(said.moves.map((move) => move.from)).toEqual([SAT_ON]);
+	expect(said.stays).toContainEqual({
+		id: ENDED,
+		why: "this pass was not asked to move it",
+	});
+	expect(existsSync(join(root, ENDED)), "one it was not held to").toBeTruthy();
+});
+
+it("keeps each record whole under its old id before it moves it", () => {
+	const into = join(base, "kept");
+
+	const { said, whole } = reIdPassKept(
+		{ root, shared: [shares], sessionsOn: new Set([SAT_ON]) },
+		into,
+	);
+
+	expect(whole).toEqual({ at: into, records: 1, files: 1 });
+	expect(said.write, "it wrote").toBeTruthy();
+	expect(said.moves.map((move) => move.to)).toEqual([ENDED_NEW]);
+	expect(readFileSync(join(into, ENDED, "README.md"), "utf8")).toContain(
+		`id: ${ENDED}\n`,
+	);
+	expect(readFileSync(join(root, ENDED_NEW, "README.md"), "utf8")).toContain(
+		`id: ${ENDED_NEW}\n`,
+	);
+});
+
+it("moves nothing where a copy reads other than its record", () => {
+	const { said, whole } = reIdPassKept(
+		{ root, shared: [shares], sessionsOn: new Set([SAT_ON]) },
+		join(base, "kept"),
+		(_from, to) => {
+			mkdirSync(to, { recursive: true });
+			writeFileSync(join(to, "README.md"), "Another record.\n");
+		},
+	);
+
+	expect(whole).toEqual({ differs: join(ENDED, "README.md") });
+	expect(said.write, "it wrote").toBeFalsy();
+	expect(existsSync(join(root, ENDED)), "the record, unmoved").toBeTruthy();
+});
+
+it("keeps nothing where no record moves", () => {
+	const into = join(base, "kept");
+
+	const { said, whole } = reIdPassKept(
+		{ root, shared: [shares], sessionsOn: new Set([SAT_ON, ENDED]) },
+		into,
+	);
+
+	expect(whole).toBeUndefined();
+	expect(said.moves).toEqual([]);
+	expect(existsSync(into), "a folder to keep them in").toBeFalsy();
+});
+
+it("counts together the records the configuration names, wherever it names them", () => {
+	const said = formatPass(root, {
+		write: false,
+		files: 0,
+		mentions: 0,
+		moves: [],
+		stays: [
+			{
+				id: ENDED,
+				why: "this machine's configuration names it by this id, in a.md",
+			},
+			{
+				id: SAT_ON,
+				why: "this machine's configuration names it by this id, in b.nix",
+			},
+		],
+	});
+	expect(said.split("\n")[1]).toBe(
+		"  2: this machine's configuration names it by this id",
 	);
 });
 
