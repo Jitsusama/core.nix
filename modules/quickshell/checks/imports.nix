@@ -111,6 +111,7 @@
     "Measures.js"
     "Reading.js"
   ];
+  "Rehearsals.js" = [ "Viewers.js" ];
   "Reopening.js" = [ "Places.js" ];
   "Rides.js" = [ "Waiting.js" ];
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
@@ -123,6 +124,7 @@
     "Ostioles.js"
     "PiSource.js"
     "Places.js"
+    "Rehearsals.js"
     "Reopening.js"
     "Rides.js"
     "SessionLines.js"

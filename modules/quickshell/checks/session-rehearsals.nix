@@ -32,7 +32,7 @@ let
   named = file: lib.removePrefix "${toString ../.}/" (toString file);
   # How many of a file's lines a pattern reads whole.
   linesAs =
-    pattern: text: lib.count (line: builtins.match pattern line != null) (lib.splitString "\n" text);
+    form: text: lib.count (line: builtins.match form line != null) (lib.splitString "\n" text);
   # A watch's kinds naming a want, and a watch turning a rehearsal's away.
   asksWants = ''[[:space:]]*kind:.*"want".*'';
   turnsAway = "[[:space:]]*turnsAway: Rehearsals[.]turnedAway";
@@ -43,14 +43,19 @@ let
   # The files that name the kind a rehearsal's want is served under, which no
   # file of the shell's may: a watch can then ask for none.
   naming = lib.filter (one: holding "rehearsal-want" one.text) texts;
-  # The files watching wants, and those of them with a watch that turns no
-  # rehearsal's away.
-  watching = lib.filter (one: holding ''"want"'' one.text && linesAs asksWants one.text > 0) texts;
-  unguarded = lib.filter (one: linesAs asksWants one.text != linesAs turnsAway one.text) watching;
+  # The files that name the agents daemon's socket and a want, and those of
+  # them with a watch that turns no rehearsal's away: a watch's kinds are
+  # read a line each, so one naming a want over more lines than its own
+  # counts as none and is refused with the rest.
+  watching = lib.filter (one: holding "agents.sock" one.text && holding ''"want"'' one.text) texts;
+  unguarded = lib.filter (
+    one: linesAs asksWants one.text == 0 || linesAs asksWants one.text != linesAs turnsAway one.text
+  ) watching;
   # The files that judge for themselves whether a presence's want is his,
   # which Sessions.qml alone does, so every list, count and piece reads one
   # answer.
-  judging = lib.filter (one: one.name != "Sessions.qml" && holding "Waiting.asksJoel(" one.text) texts;
+  judges = holding "Waiting.asksJoel(";
+  judging = lib.filter (one: one.name != "Sessions.qml" && judges one.text) texts;
   says = files: lib.concatMapStringsSep ", " (one: one.name) files;
 in
 {
@@ -72,7 +77,8 @@ in
         property var standing: ({})
         readonly property var now: []
       '';
-      kept = ''kept a want of FAULTY ("FAULTY question-1") off the person's lists''; # the line's start
+      # How the journal's line of the marked want kept off begins.
+      kept = ''kept a want of FAULTY ("FAULTY question-1") off the person's lists'';
     in
     pkgs.runCommandLocal "a-rehearsals-want-reaches-no-list-bell-or-count" { } ''
       export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
@@ -111,6 +117,27 @@ in
       touch $out
     '';
 
+  # A rehearsal's want is told from the person's, and said, as
+  # modules/quickshell/tests/rehearsals.qml holds Rehearsals.js and
+  # PiSource.js's reading of the node's word to it in Qt's own engine.
+  a-rehearsals-want-is-told-from-his =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-rehearsals-want-is-told-from-his" { } ''
+      cp ${../tests/rehearsals.qml} rehearsals.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      ${copied [
+        "PiSource.js"
+        "Rehearsals.js"
+      ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml rehearsals.qml
+      touch $out
+    '';
+
   # No watch of the shell's asks for a rehearsal's wants, each that asks for
   # wants turns away one bearing a rehearsal's mark, and only Sessions.qml
   # judges whether a presence's want is the person's, read from the shell's
@@ -121,9 +148,10 @@ in
       (
         "A rehearsal's want could reach the person: "
         + "naming its kind, so a watch may ask for it: [${says naming}]; "
-        + "watching wants and turning no rehearsal's away: [${says unguarded}]; "
+        + "watching the agents daemon's wants and turning no rehearsal's away on "
+        + "each watch, its kinds on one line: [${says unguarded}]; "
         + "judging a presence's want outside Sessions.qml: [${says judging}]; "
-        + "and ${toString (lib.length watching)} files watch wants, where two do."
+        + "and ${toString (lib.length watching)} files name its socket and a want, where two do."
       )
       (naming == [ ] && unguarded == [ ] && judging == [ ] && lib.length watching == 2);
 }
