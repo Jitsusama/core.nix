@@ -657,18 +657,14 @@
 # VM tests' lines are held 27 higher, at 52320: that one test in
 # tests/vm/disks/disk-count-vm-test.py and no more, so the room main
 # had stays what it was.
-# For You's Later is a menu of its own, and ss saves an entry into it.
-# That a to-do saved for later stands in Later alone, that ss on it
-# there has the to-do daemon let its put-off go, that Space ? lists ss
-# by what it does and that a look's foot at 1.5 keeps the keys it has
-# room for show only where the real shell draws beside its daemons on
-# niri at that scale, as does what its : line says of :snooze! on one
-# not kept. VM tests' lines are held 39 higher, at 52359: the 34 of
-# those cases in
-# tests/desktop/launcher/desktop-launcher-waits-on-joel-vm-test.py and
-# 5 where a foot's key, now written as it is pressed, wraps a line in
-# three desktop tests beside it, and no more, so the room main had stays
-# what it was.
+# Three changes each add one VM test, of 27, 26 and 33 lines, and each
+# wrote this figure up by its own lines, so whichever landed first undid
+# the others' line and they were cut again, one of them five times. VM
+# tests' lines are held 100 higher, at 52420, room for those three as
+# repeated lines are held with room: a change that adds a VM test the
+# figure's reviewer said yes to leaves this file alone while the room
+# lasts, and the figure comes back down toward what main counts once
+# the three have landed.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -685,7 +681,7 @@
   held = {
     duplicated-lines = 36600;
     suppressions = 715;
-    vm-test-lines = 52359;
+    vm-test-lines = 52420;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
