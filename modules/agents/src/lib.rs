@@ -89,6 +89,7 @@
 //! - `spend_spans`: a network's and a machine's cells' spend by hour, week, month.
 //! - `spend_book`: spend-watch's books as a sum reads them, and whom they name a cell by.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
+//! - `kinds`: the kinds of record a watch may name, which the daemon is known by.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
 //! - `spoken`: the launcher's words for the places below, by a thing's id.
@@ -163,6 +164,7 @@ pub mod inputs;
 pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
+pub mod kinds;
 pub mod landed;
 pub mod last_spoke;
 pub mod lens;
