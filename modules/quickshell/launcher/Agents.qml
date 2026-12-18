@@ -2635,7 +2635,8 @@ Provider {
     // it came of a line said there; left out, it is the launcher's own. `under` is
     // the id the void's program minted for the hypha of a cell that line starts
     // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
-    // Gives what it did, for a caller that must say so itself (startAgain): "asked",
+    // Gives what it did, for a caller that must say so itself (StartsLeft.qml's
+    // startAgain): "asked",
     // or which of its refusals it came to.
     function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
@@ -2821,6 +2822,12 @@ Provider {
     property var sproutChecking: ({})
     // The token of the start running, "" while none runs.
     property string sproutToken: ""
+    // The tokens of the starts the daemon serves a record of now, each of
+    // which that record ends (StartsLeft.heard).
+    function sproutsServed() {
+        return Object.values(rowsKind?.held ?? {}).filter(one => one?.kind === "start")
+            .map(one => String(one.start?.token ?? ""));
+    }
     function sproutsKept(held) {
         const kept = Object.values(held).filter(one => one?.kind === "start")
             .map(one => one.start ?? {});
@@ -2850,6 +2857,8 @@ Provider {
             rowsKind.ask({ ask: "sprout-kept", starts: telling },
                 answer => sproutsChecked(tell, answer));
         }
+        // One the file keeps that neither this shell nor the daemon will end is ended.
+        startsLeft.unheard();
         // The start still asked, whose answer went with the daemon, ends as it kept it: last,
         // since sprouted looks at the kept starts again, and those being checked are marked.
         const answered = stood.answered.find(one => one.token === sproutToken);
@@ -3142,6 +3151,11 @@ Provider {
     function startWheres() {
         return Wheres.wheres(source("quests")?.folders() ?? [], startPlaces);
     }
+    // What each of those names as its folder, which a start's own could be taken for
+    // where a row says it short (StartsLeft.folderSaid).
+    function startFolders() {
+        return startWheres().map(one => one.start);
+    }
     // Tells Joel how starts ended: in the foot while the card is up, and
     // as a notice while it's shut or if it shuts soon after the foot said
     // it (sproutFooted, Sprouting.noticedAtShut), since a shut launcher may
@@ -3338,30 +3352,6 @@ Provider {
         id: startsLeft
 
         agents: provider
-    }
-    // Starts `one` again, a start that failed, from its row in For You (StartsLeft.qml's
-    // failedRow): forgotten as made unless it may have started (StartsLeft.forgets), so
-    // his Return there starts it rather than says when it was asked, and its keys spent,
-    // since he waits on no act of it and its cell may open no window under him. Asked,
-    // the row leaves and the foot says so. Not asked, it's made again as it was, so the
-    // same words on the act still say when they were asked; a refusal is told as any
-    // start's is and the row stays, and what only its act would say, the foot says
-    // (StartsLeft.again).
-    function startAgain(one) {
-        const made = sproutsMade;
-        if (StartsLeft.forgets(one))
-            sproutsMade = StartSaid.forgot(sproutsMade, one);
-        const did = sprout(one.key, one.words, one.folder, one.on);
-        const does = StartsLeft.again(did);
-        if (did === "asked")
-            sproutGiven = Openings.spent(sproutGiven);
-        else if (StartsLeft.forgets(one))
-            sproutsMade = made;
-        if (does.leaves)
-            startsLeft.ended(one.asked);
-        if (does.says)
-            provider.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
-                sproutSaid[one.key] ?? ""]], true);
     }
     Component {
         id: upNotice
@@ -3991,10 +3981,10 @@ Provider {
             console.info(`launcher: answers of his a session turned back: ${turnedBack.all};`
                 + ` shown at the foot: ${turnedBack.shown}`);
             // The want bell hears of each, late or not: where its ask stands again and
-            // nothing here showed it him, it rings once for that row (Sessions.qml's
-            // answerTurned).
-            Sessions.answerTurned(String(sessionAt(to)?.address ?? to), back.want, back.gave,
-                open);
+            // nothing here showed it him, it rings once for that answer, told from an
+            // older one by when he gave it (Sessions.qml's answerTurned).
+            Sessions.answerTurned(String(sessionAt(to)?.address ?? to), back.want,
+                { why: back.gave, open: open, at: back.at });
             if (!back.late)
                 continue;
             launcher?.tellOnOpen([[untakenSaid(to, back), ""]], true, to);

@@ -32,6 +32,11 @@
  * to. A fork's log holds its parent's entry, naming wants the fork
  * never said: a whole read lets go of every want the conversation
  * doesn't hold, so it costs the fork nothing.
+ *
+ * Which wants the cell was told stand refused for now, and which
+ * units it was told to say a need for (sense-refused.ts), go the
+ * same two roads beside what the units held: lost at a start, each
+ * refusal would wake its cell again and each need be told again.
  */
 
 import type {
@@ -50,6 +55,14 @@ import {
 } from "../../../lib/mesh/sensed.ts";
 import { type Held, heldOf } from "../../../lib/mesh/sensed-held.ts";
 import { letPass } from "./sense-judged.ts";
+import {
+	asRead,
+	type Refusals,
+	readRefusals,
+	refusalsIn,
+	refusalsOf,
+	withoutRefused,
+} from "./sense-refused.ts";
 
 /** How each record the cell has read stood then, by its want's id. */
 export type Seen = Record<string, string>;
@@ -65,8 +78,10 @@ export interface Reading {
 	stood?: Stood;
 	/** The ids of the senses the conversation said itself, where known. */
 	own?: ReadonlySet<string>;
-	/** Keeps what each want's units held where it outlasts the process ({@link keepStood}). */
-	keep?: (stood: Stood) => void;
+	/** The wants told as refused for now, and the units a need was told for. */
+	refused?: Refusals;
+	/** Keeps what is held now where it outlasts the process ({@link keepStood}). */
+	keep?: () => void;
 }
 
 /** The most wants a carried wait's record of what was read may name. */
@@ -84,13 +99,22 @@ const DIGEST = /^[0-9a-f]{1,64}$/u;
  * every record standing. What a want's units held is kept until its
  * record says something again, however the node's records come and
  * go, and let go only with a want the conversation no longer holds.
+ * A refusal for now that the cell was told of before is no word, and
+ * the first record of that want taken is (sense-refused.ts).
  */
 export function readNow(
 	reading: Reading,
-	records: readonly Sensed[],
+	read: readonly Sensed[],
 	whole: boolean,
 ): Sensed[] {
-	const word = news(reading.seen, records, reading.stood);
+	const records = asRead(reading.refused, read);
+	const { word, refused } = readRefusals(
+		reading.refused,
+		records,
+		news(reading.seen, records, reading.stood),
+		whole ? reading.own : undefined,
+	);
+	reading.refused = refused;
 	const seen: Seen = whole ? {} : { ...reading.seen };
 	const stood: Stood = { ...reading.stood };
 	for (const one of records) {
@@ -103,7 +127,7 @@ export function readNow(
 		whole && own !== undefined
 			? Object.fromEntries(Object.entries(stood).filter(([id]) => own.has(id)))
 			: stood;
-	reading.keep?.(reading.stood);
+	reading.keep?.();
 	return word;
 }
 
@@ -111,15 +135,25 @@ export function readNow(
 export function forget(reading: Reading, id: string): void {
 	if (reading.seen) Reflect.deleteProperty(reading.seen, id);
 	if (reading.stood) Reflect.deleteProperty(reading.stood, id);
-	reading.keep?.(reading.stood ?? {});
+	reading.refused = withoutRefused(reading.refused, id);
+	reading.keep?.();
 }
 
-/** What `reading` holds of what each want's units held, as a wait is written down. */
-export function stoodOf(reading: Reading): { readonly stood?: Stood } {
+/**
+ * What `reading` holds of what each want's units held and of its
+ * refusals, as a wait is written down.
+ */
+export function stoodOf(reading: Reading): {
+	readonly stood?: Stood;
+	readonly refused?: Refusals;
+} {
 	const { stood } = reading;
-	return stood !== undefined && Object.keys(stood).length > 0
-		? { stood: { ...stood } }
-		: {};
+	return {
+		...(stood !== undefined && Object.keys(stood).length > 0
+			? { stood: { ...stood } }
+			: {}),
+		...refusalsOf(reading.refused),
+	};
 }
 
 /**
@@ -223,6 +257,14 @@ export function senseSlot<T extends Reading>(
  * where the log kept none or the entry has no shape.
  */
 export function stoodKeptIn(entries: readonly unknown[]): Stood | undefined {
+	const data = newestKept(entries);
+	return data === undefined ? undefined : stoodIn(data.stood);
+}
+
+/** What the newest {@link STOOD_KEPT} entry among `entries` holds, where it has a shape. */
+function newestKept(
+	entries: readonly unknown[],
+): Record<string, unknown> | undefined {
 	const kept = entries
 		.filter(
 			(one) =>
@@ -230,39 +272,51 @@ export function stoodKeptIn(entries: readonly unknown[]): Stood | undefined {
 		)
 		.at(-1);
 	const data = isRecord(kept) ? kept.data : undefined;
-	return isRecord(data) ? stoodIn(data.stood) : undefined;
+	return isRecord(data) ? data : undefined;
 }
 
-/** `stood` as one string, the same however its wants and units are ordered. */
-function keyOf(stood: Stood): string {
+/**
+ * `stood` and `refused` as one string, the same however the wants and
+ * units of `stood` are ordered.
+ */
+function keyOf(stood: Stood, refused: Refusals | undefined): string {
 	const wants = Object.entries(stood).map(
 		([id, units]) => [id, Object.entries(units).sort()] as const,
 	);
-	return JSON.stringify(wants.sort(([a], [b]) => (a < b ? -1 : 1)));
+	return JSON.stringify([
+		wants.sort(([a], [b]) => (a < b ? -1 : 1)),
+		refusalsOf(refused),
+	]);
 }
 
 /**
  * Give `reading` what `entries`, its session's log, last kept of each
- * want it holds nothing of, and have it `write` what it reads from now
- * whenever that differs from what the log holds. What the reading
- * holds of a want is the newer word and stays. With no log to read,
- * as where a carried wait is taken up before any call, the log is
- * taken to hold what the reading does: the wait brought it from there.
+ * want it holds nothing of, and of its refusals where it holds none,
+ * and have it `write` what it holds from now whenever that differs
+ * from what the log holds. What the reading holds of a want is the
+ * newer word and stays. With no log to read, as where a carried wait
+ * is taken up before any call, the log is taken to hold what the
+ * reading does: the wait brought it from there.
  */
 export function takeStoodUp(
 	reading: Reading,
 	entries: readonly unknown[] | undefined,
-	write: (stood: Stood) => void,
+	write: (stood: Stood, refused?: Refusals) => void,
 ): void {
-	const kept = entries === undefined ? undefined : stoodKeptIn(entries);
+	const data = entries === undefined ? undefined : newestKept(entries);
+	const kept = data && stoodIn(data.stood);
+	const refused = data && refusalsIn(data.refused);
 	if (kept !== undefined) reading.stood = { ...kept, ...reading.stood };
-	let last = keyOf(
-		entries === undefined ? (reading.stood ?? {}) : (kept ?? {}),
-	);
-	reading.keep = (stood) => {
-		const now = keyOf(stood);
+	reading.refused ??= refused;
+	let last =
+		entries === undefined
+			? keyOf(reading.stood ?? {}, reading.refused)
+			: keyOf(kept ?? {}, refused);
+	reading.keep = () => {
+		const stood = reading.stood ?? {};
+		const now = keyOf(stood, reading.refused);
 		if (now === last) return;
-		write(stood);
+		write(stood, refusalsOf(reading.refused).refused);
 		last = now;
 	};
 }
@@ -279,8 +333,8 @@ export function keepStood<T extends Reading>(
 	pi: Pick<ExtensionAPI, "appendEntry">,
 	ctx?: Pick<ExtensionContext, "sessionManager">,
 ): T {
-	takeStoodUp(reading, ctx?.sessionManager.getBranch(), (stood) =>
-		pi.appendEntry(STOOD_KEPT, { stood }),
+	takeStoodUp(reading, ctx?.sessionManager.getBranch(), (stood, refused) =>
+		pi.appendEntry(STOOD_KEPT, { stood, ...(refused ? { refused } : {}) }),
 	);
 	return reading;
 }

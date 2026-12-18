@@ -122,7 +122,7 @@ keyed, and costs its ask that word alone.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree`, `handed_back`, `pushed`, `clean` or `drop`, is read, and nothing is judged or kept by it (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | an `Err`: a node ends nothing for the orchestrator of a starter that has ended, whom `orphaned` names, and reads the ask as an ask of its own, so that a client from before this is refused in words (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?, "cores"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -2607,6 +2607,41 @@ reason in an hour and never what it holds, and where a node hears a
 word in no shape it knows or one whose `said_at` is no instant. A
 reader takes its absence as not said, never as none waiting.
 
+Its `runs_listed` is the machines its placer lists to place runs
+on: `machines`, each by its name, in the order said; and
+`lets_go`, the one of them the placer lets go, left out where it
+lets none go. The node reads them each time it measures its
+machine, from the file `runs-listed.json` in the folder of the
+queue's record (`--queue-record`): one JSON object that says `at`,
+the second the placer said it, counted from 1970, as a whole
+number, `machines` as a list of names and, where one is let go,
+`lets_go`, a name of that list, with any other key passed over. A
+placer that lists none lays it with an empty list. The file's
+second is read to judge the file by and isn't said: a placer lays
+the file each minute, and the same list laid afresh is the same
+word, so a machine's record moves by its list only when the list
+does. The whole word is the worker account's word and no measure
+of the node's, so a reader weighs it as a session's: no node stops
+or starts a machine by its being said. It is said for a node that
+stops the machines that cost money, which reads the balance past
+each machine a list names and doesn't let go, so a machine a
+placer counts on is never the one it stops. That node takes a
+list only from a machine a link reaches as it looks, so the word
+can keep a machine up for as long as its placer's machine says it
+and no longer, and can have none stopped that the node wouldn't
+have stopped unlisted. A file laid more than 5 minutes behind the
+node's clock, or more than 2 minutes ahead of it, says nothing,
+so a placer that stopped holds no machine up and lets none go by
+the file it left. `runs_listed` is absent from a machine with no
+such file, from a node from before the word and from a node told
+of no queue's record. It is absent too where the file is no plain
+file of 64 KiB or less in that shape, names more than 256
+machines or what could be no machine, or lets go a machine it
+doesn't list; the node's log says why, once for each reason in an
+hour, and never what the file holds. And it is absent where a
+node hears the word in no shape it knows. A reader takes its
+absence as not said, never as none listed.
+
 Its `waited` is the runs its node turned away for want of cores or
 memory that wait still. A node counts a run asked of it by a client
 of its own, never one a link handed it, and naming no machine, since
@@ -3007,7 +3042,11 @@ so pi fences its commands so. On a machine whose `declared` says
 `pi_fences_itself`, a sprout's own command, word for word, starts so
 too, as the `pi` it runs: within that machine's launcher the command's
 login shell reads no profile of the home and finds no `pi`. On every
-other machine a sprout's own command starts within the launcher. Where
+other machine a sprout's own command starts within the launcher. On a
+Mac pi lifts the agent fence it is told, so a Mac whose `declared`
+says `pi_fences_itself` is placed no start that would begin there
+in the agent fence (`lifts-fence`, below); a start held strictly
+fenced is placed there and begins strictly fenced. Where
 the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
@@ -3802,7 +3841,18 @@ is unfit, an empty list among them, refuses the run, naming those
 words, and never puts it through `runs`; one whose `runs_beside`
 isn't a list of words spoils its fences as misshapen `runs` do, and
 so refuses it as well. A machine is still weighed for such a run by
-its `runs`, so those are to be fit as well. With `runs_stranger`, it
+its `runs`, so those are to be fit as well. With `runs_beside_cores`
+beside `runs_beside`, it says what opens the one word such a launcher
+takes for a run's cores, as `"--cores="`. A run a worker machine
+beside asked that says the cores it needs is started with that word
+and their number, as `--cores=4`, first after `runs_beside`'s words
+and ahead of the run's command. One that says none is started with
+no such word, so its launcher counts it as it does a run it is told
+nothing of. `runs_beside_cores` is two hyphens, then lowercase
+letters and hyphens, and may end in `=`; anything else spoils its
+fences as misshapen `runs` do. A machine that says it and no
+`runs_beside` has it left unread, and a node from before the word
+reads past it. With `runs_stranger`, it
 says the words a stranger's run goes through in that fence: a command
 whose code is not the person's own (`"Run"`, below, `--stranger`).
 Such a run is always strictly fenced, so only the strict fence's
@@ -3986,7 +4036,7 @@ every system. The keys are
 `beside`, `booted`, `built_from`, `declared`, `disk_band`,
 `emptied_by`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
-`reached`,
+`reached`, `runs_listed`,
 `starts_under`, `state`, `stops_and_starts`, `taken`,
 `takes_hyph`, `talked`,
 `unlike`, `unplaced`, `updated`, `waited` and `work_disk`: each where
@@ -4276,7 +4326,13 @@ offer hasn't said, since the machine made of it says no runs in hand.
 A count of none, or one that is no whole number, is refused as it is
 read by the node, and `--need cores=` refuses one written in anything
 but digits. The need is met where the work is placed and never asked
-of the machine chosen, whose node may be too old to read it. Cores are
+of the machine chosen, whose node may be too old to read it. That
+machine is told the number beside the run's work instead, as `cores`
+on the run its link carries ([A Link](a-link.md#a-link)), which a
+`"Run"` may say for itself and a node from before the word reads
+past; the machine weighs nothing by it, and tells it only to the
+launcher that the run of a worker machine beside goes through
+(`runs_beside_cores`, above). Cores are
 a run's need alone: work that starts a session and names them, needed
 or preferred, is refused as its node reads it, saying so, at each door
 that places one, a `Start`, one relayed, one weighed ahead by `Takes`
@@ -4872,7 +4928,11 @@ for each day of the machine's calendar, so a monitor can judge how well
 work was placed and a replay can place it again under other weights:
 `at`, `start` (whether it was a start, or an ask to start answered
 here), the `work`, every machine's facts as placing read them
-(`machines`), each machine's `loads` (`sessions`, `placed` starts
+(`machines`; of work that needs a machine by name the line says the
+machines named alone, here, in `loads` and among those refused, and
+of such work that started nothing in how each was `judged` and which
+were passed too, since it could go to no other),
+each machine's `loads` (`sessions`, `placed` starts
 beyond what its room says and, where runs it placed there still count
 any, their `cores` and the GiB of their `memory`), and the `decision`:
 the `placement`
@@ -4895,9 +4955,10 @@ is judged in hindsight by `preferred`, how many each machine met.
 A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
-`"Takes"`, is kept at most once a minute, by its `at`, since each
-line holds every machine's facts and a busy node is asked thousands
-of times an hour; work placed to start or to run is kept each time.
+`"Takes"`, is kept at most once a minute, by its `at`, since a
+line of work that names no machine holds every machine's facts and
+a busy node is asked thousands of times an hour; work placed to
+start or to run is kept each time.
 An ask to start or to run that is placed nowhere is kept at most
 once a minute too, since one held for a machine that is gone is
 asked again each minute; any ask placed nowhere is counted apart
@@ -12278,8 +12339,22 @@ declares `runs`, unless its node says `fences_held`, so an agent's
 start is refused every machine whose facts say `system` `macos` and
 no `fences_held`, missed as `lifts-fence`, `never`, and its refusal
 says so, nor is a Mac made of an offer for one; an agent's run there
-still goes through its launcher. A Mac whose node says `fences_held`
-is judged as any machine is, and starts an agent's held session, its
+still goes through its launcher. A Mac whose `declared` says
+`pi_fences_itself` starts the agent's own program outside that
+launcher whatever its node says, told its fence (`fences_held`,
+above), and pi lifts the agent fence on a Mac. So a start an agent
+asks in the agent fence is refused that Mac in the same words, and
+missed the same way, where pi itself would begin it: a start of
+the agent's program named bare, of a sprout's own command or of a
+carried session's arrival, and a placed one that names no program
+(`"PlaceToStart"`), which is judged as a start of the agent's
+program. Such a Mac is refused such a start whether or not its
+sessions run as an account of their own. Any other program an
+agent holds in the agent fence, and every start held strictly
+fenced, is placed there as on any Mac whose node says
+`fences_held`. A Mac whose node says `fences_held` is
+otherwise judged as any machine is, and starts an agent's held
+session, its
 first start and each after a park, within the launcher of the fence it
 was placed in, outside the login shell, so the profile runs fenced too,
 as a run does; it refuses the start where that launcher is refused. A
@@ -12312,7 +12387,13 @@ folder and its program. A carry to a Mac whose node doesn't say
 unless the session claims and has shown no fence and was never seen
 stricter, and the Mac's `none` fence is still judged as firm as
 here; one a node makes to ease itself, always, since the node asks
-its start in the agent fence at the least. The person's start is
+its start in the agent fence at the least. A carry to a Mac whose
+`declared` says `pi_fences_itself` is refused too, before any
+session ends, where the start that brings the session back is
+judged in the agent fence: a carry ordered of a session in that
+fence, and one a node makes to ease itself of a session in that
+fence or in none.
+The person's start is
 relayed as theirs, but a machine no person works at, or one where the
 link's end can't be named, judges it an agent's, unless that machine is
 a worker that keeps which one made it and its link's end says that one
@@ -12811,6 +12892,19 @@ words: ``<machine> takes no act as a stranger's run, since an act
 runs only words <machine> declares: ask the act alone, as
 `mycelium act NAME --on <machine>` ``. `--stranger` goes beside
 `--commit` and `--input` as it goes beside a command alone.
+
+A stranger's run that names no commit begins in a scratch its
+machine makes for it alone, `stranger.<the nanosecond it began>`
+in the hyphae's scratch, whose `tmp` it is told as its temporary
+folder and begins in whatever folder it named: never the scratch
+of the hypha it names, nor the one kept for the machine that asked,
+where a later run of the person's own code begins. That scratch is removed whole as the run ends, before
+its asker reads how, and one a node that stopped mid-run left goes
+as the next stranger's run begins there. A machine that keeps no
+scratch refuses it: ``<machine> keeps no scratch to begin a
+stranger's run in, so nothing ran; ask it on a machine that keeps
+one, and say the lack here as a finding``. One at a commit begins
+in the folder its commit was laid in, as any run at a commit does.
 
 The machine that runs it reads its repositories from the declaration
 only root writes, as it reads its acts: `"repositories": {"<name>":

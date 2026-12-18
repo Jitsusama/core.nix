@@ -173,6 +173,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         |kind: &str| serde_json::from_value(realm[kind].clone()).expect("the realm's holds read");
     let measured = &mut inputs.measured;
     measured.machines.took(&records(realm, "machine"));
+    let machines = measured.machines.records().map(|(_, machine)| machine);
+    measured.far_slices.hear(machines);
     let receptors = measured.receptors.get_or_insert_default();
     receptors.took(&records(realm, "receptor"));
     // Cadence's headlines as its watch serves them while Health shows,

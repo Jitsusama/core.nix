@@ -1,7 +1,7 @@
 //! The guard a sprout's command stands behind, and each guard one is
 //! known behind.
 
-use super::IN_HOME;
+use super::{IN_HOME, LINGER};
 
 /// What the guard says where it ends a session: that it would begin
 /// in home, and both of what that comes of. A guard is told no folder,
@@ -34,6 +34,21 @@ pub(super) fn known(asked: &[String], command: &[String], linger: u32) -> bool {
         && [IN_HOME, IN_HOME_BY_EITHER_CAUSE]
             .iter()
             .any(|says| *asked_guard == saying(says, linger))
+}
+
+/// The words `command` runs once its guard lets it by, where it is
+/// a shell's behind either guard a sprout's command is known behind,
+/// under a sprout's own name: the guard runs them as they stand.
+/// None of any other command, whose script may read its words as it
+/// likes.
+pub(crate) fn passes(command: &[String]) -> Option<&[String]> {
+    let [sh, flag, guard, name, runs @ ..] = command else {
+        return None;
+    };
+    let known = [IN_HOME, IN_HOME_BY_EITHER_CAUSE]
+        .iter()
+        .any(|says| *guard == saying(says, LINGER));
+    (sh == "sh" && flag == "-c" && name == "sprout" && known).then_some(runs)
 }
 
 /// The shell words that end a session before it starts where it would

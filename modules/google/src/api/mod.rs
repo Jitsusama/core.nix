@@ -13,6 +13,7 @@ use ureq::Agent;
 use crate::account::Account;
 use crate::calendar::Answer;
 use crate::mail;
+use crate::rest;
 
 mod drive_calls;
 
@@ -304,6 +305,18 @@ impl Google {
             "/gmail/v1/users/me/messages",
             &[("q", mail::WANTS), ("maxResults", &shown)],
             "the mail",
+        )
+    }
+
+    /// The ids of the unread mail in the inbox Gmail didn't mark
+    /// important, newest first (`rest::WANTS`).
+    pub fn rest(&self, token: &str) -> Result<Value, Refused> {
+        let most = rest::MOST.to_string();
+        self.get(
+            token,
+            "/gmail/v1/users/me/messages",
+            &[("q", rest::WANTS), ("maxResults", &most)],
+            "the rest of the mail",
         )
     }
 

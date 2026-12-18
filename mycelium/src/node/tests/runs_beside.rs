@@ -295,7 +295,7 @@ async fn a_run_marked_a_machine_besides_is_believed_only_of_a_links_end() {
 async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
     /// What a case changes of a run its link's end would hand on.
     type Changed = fn(&mut Run);
-    let cases: [(&str, Changed, &str); 13] = [
+    let cases: [(&str, Changed, &str); 12] = [
         (
             "naming a folder",
             |run| run.folder = Some(std::env::temp_dir()),
@@ -338,12 +338,7 @@ async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
         (
             "preferring a machine",
             |run| run.work.prefers.push(Need::Machine("skiff".to_owned())),
-            "prefers or tolerates something of a machine",
-        ),
-        (
-            "tolerating a taint",
-            |run| run.work.tolerates.push("lent".to_owned()),
-            "prefers or tolerates something of a machine",
+            "prefers something of a machine",
         ),
         (
             "for a quest this machine doesn't share",

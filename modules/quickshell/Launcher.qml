@@ -10839,6 +10839,12 @@ Scope {
         Report.say(`parted ${word}`);
     }
 
+    // Whether this shell serves the chords' socket: at once started alone, and one a
+    // switch loaded held only once it's released, after the shell it takes over from
+    // has ended (shell-held-until-released.patch), which is how what must be done by
+    // one shell alone knows it's this one's (StartsLeft.qml's watches).
+    readonly property bool serves: chords.active
+
     // A parting word held where it stands, by a test (holdParting).
     property bool partingHeld: false
 
@@ -10857,6 +10863,8 @@ Scope {
     // this end once its line is read, so launcher-say returns at once and
     // Quickshell has no peer's hang-up to warn of.
     SocketServer {
+        id: chords
+
         active: true
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/launcher.sock`
         handler: Socket {
@@ -12672,6 +12680,9 @@ Scope {
             open: root.open,
             // Whether it's drawn from what it kept, not yet filled in.
             opening: root.opening,
+            // Whether this shell serves the chords' socket, which one loaded held
+            // beside another doesn't until it's released.
+            serves: root.serves,
             keys: root.open && prompt.Window.active,
             // Whether its fill has still to join and find (fillFinding), so
             // a test reads its rows and counts only once they're found.

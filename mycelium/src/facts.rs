@@ -4,7 +4,7 @@
 //! can't be read is unknown, never a guess.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,7 @@ pub(crate) mod misread;
 mod own_node;
 mod reached;
 mod runs_beside;
+mod runs_listed;
 mod sources;
 mod stopped;
 mod stops_and_starts;
@@ -53,7 +54,10 @@ pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
 pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
+pub use runs_listed::RunsListed;
 pub use sources::Sources;
+#[cfg(test)]
+pub(crate) use sources::find_at;
 pub use stopped::Stopped;
 pub use stops_and_starts::JudgedToEmpty;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
@@ -685,6 +689,14 @@ pub struct Machine {
         deserialize_with = "unplaced::heard"
     )]
     pub unplaced: Option<Box<Unplaced>>,
+    /// The machines its placer lists to place runs on and the one
+    /// it lets go, as the placer's file says them ([`RunsListed`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "runs_listed::heard"
+    )]
+    pub runs_listed: Option<Box<RunsListed>>,
     /// Whether its node's build reads a hypha's id under `HYPH`
     /// ([`TakesHyph`]): its node's word alone, none once put back.
     #[serde(
@@ -1192,6 +1204,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),
+        runs_listed: RunsListed::read(sources, now),
         takes_hyph: sources.takes_hyph,
         misread: Vec::new(),
     }
@@ -1891,53 +1904,6 @@ mod macos {
     }
 }
 
-/// Has every [`Sources::here`] made on this thread look for the
-/// queue's record another account keeps at `found`, as a node's data
-/// home would hold it, for as long as what it answers is kept. The
-/// crate's own tests otherwise look for none, since the data home they
-/// run in is whoever builds them's.
-#[cfg(test)]
-#[must_use = "the thread looks there only while this is kept"]
-pub(crate) fn find_at(found: PathBuf) -> Looking {
-    FOUND_AT.set(Some(found));
-    Looking
-}
-
-/// A test's thread looking for a record found where the test said
-/// ([`find_at`]), until this is dropped: a thread that runs a test
-/// after it looks for none again.
-#[cfg(test)]
-pub(crate) struct Looking;
-
-#[cfg(test)]
-impl Drop for Looking {
-    fn drop(&mut self) {
-        FOUND_AT.set(None);
-    }
-}
-
-#[cfg(test)]
-thread_local! {
-    /// Where a test has this thread look for a record found.
-    static FOUND_AT: std::cell::RefCell<Option<PathBuf>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Where [`Sources::here`] looks for a record found: in the data home
-/// ([`crate::place::found_queue`]).
-#[cfg(not(test))]
-fn found_here() -> Option<PathBuf> {
-    crate::place::found_queue()
-}
-
-/// Where [`Sources::here`] looks for a record found in the crate's own
-/// tests: only where one had its thread look ([`find_at`]), since the
-/// data home they run in is whoever builds them's.
-#[cfg(test)]
-fn found_here() -> Option<PathBuf> {
-    FOUND_AT.with_borrow(Clone::clone)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1980,8 +1946,9 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
-    // The runs its placer holds, sent to no door yet, and those its
-    // node turned away.
+    // The machines its placer lists, the runs that placer holds,
+    // sent to no door yet, and those its node turned away.
+    mod says_the_runs_listed;
     mod says_what_it_holds_unplaced;
     mod says_what_waited;
 
@@ -4617,7 +4584,7 @@ mod tests {
         // no room of its own once told, so nothing of what it lacks.
         let told = home.path().join("told.json");
         std::fs::copy(home.path().join("queue.json"), &told).expect("kept");
-        let within_told = |told: Option<PathBuf>| Sources {
+        let within_told = |told: Option<std::path::PathBuf>| Sources {
             declared: Some(home.path().join("declared.json")),
             queue: Some(home.path().join("queue.json")),
             told_queue: told,

@@ -30,6 +30,7 @@ import {
 } from "../../../lib/internal/fence/fence-declaration.ts";
 import { machineHidden } from "../../../lib/internal/fence/fence-hidden.ts";
 import { declaredSandbox } from "../../../lib/internal/fence/fence-lifted.ts";
+import { piFencesItself } from "../../../lib/internal/fence/fence-machine-says.ts";
 import {
 	STAGE_VARIABLE,
 	unlistForStage,
@@ -694,7 +695,14 @@ async function spawnNaming(
 		here: landsHere,
 	};
 	const undefaulted = fence;
-	if (!none) fence = spawnDefaulted(fence, starting, onRoom(parent));
+	if (!none) {
+		// What this machine says of how its sessions are fenced already.
+		const machineSays = {
+			room: onRoom(parent),
+			fencesItself: piFencesItself(),
+		};
+		fence = spawnDefaulted(fence, starting, machineSays);
+	}
 	const defaulted = fence !== undefaulted;
 	const started = spawnFenced(fence, starting, process.platform, inside);
 	fence = started.claim;

@@ -94,6 +94,7 @@ mod kept_told;
 mod lend_told;
 mod line_kept;
 mod link_fared;
+mod linked_since;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_once;
@@ -8608,7 +8609,9 @@ fn unbegun_here(whither: Whither, asked: &Start) -> (bool, Option<PathBuf>, Vec<
 /// names none. Any other command an agent holds there runs within the
 /// launcher too, as its runs do: through the login shell alone, a shell
 /// or a script would run as the account does. The person's, and one
-/// shown unfenced, run within none.
+/// shown unfenced, run within none. A Mac that declares pi fences itself
+/// starts so too, and pi lifts the agent fence there, so placement sends
+/// it no start that would run told that fence ([`Screen::Held`]).
 ///
 /// # Errors
 ///
@@ -9110,7 +9113,7 @@ fn starts_in(
 ) -> Option<crate::declared::Kind> {
     match screen {
         Screen::Run => None,
-        Screen::Ground | Screen::Held => fence,
+        Screen::Ground | Screen::Held | Screen::HeldWithin => fence,
     }
 }
 
@@ -10090,11 +10093,10 @@ impl<S: Store> Shared<S> {
         });
         // Another machine's node tells of the carries it ordered, which
         // are shown for the person as told, and never taken as orders.
-        let heard = self
-            .store
-            .told_carries()
-            .into_iter()
-            .filter(|(machine, _)| *machine != self.machine && self.linked_since(machine, since))
+        let told = self.store.told_carries();
+        let linked = self.linked_since(told.keys(), since);
+        let heard = (told.into_iter())
+            .filter(|(machine, _)| linked.contains(machine))
             .flat_map(|(machine, told)| {
                 told.iter()
                     .filter_map(kept::heard)
@@ -11600,21 +11602,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Whether a link carried `machine` here since `since`, or carries it
-    /// now: a link just made keeps its mark where it began, maybe days
-    /// back, until it has stood a minute past its catch-up, and what the
-    /// machine told in that minute is still its own.
-    fn linked_since(&self, machine: &str, since: jiff::Timestamp) -> bool {
-        let linked = self
-            .others()
-            .iter()
-            .any(|one| one.name == machine && one.state == Readiness::Ready);
-        linked
-            || store::last_linked(&self.store, machine)
-                .and_then(|at| jiff::Timestamp::from_millisecond(at).ok())
-                .is_some_and(|at| at >= since)
-    }
-
     /// Keeps the carries this node ordered within the last day as its
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
@@ -11660,15 +11647,16 @@ impl<S: Store> Shared<S> {
         if moved && let Err(error) = self.store.put_told_carries(&self.machine, &told) {
             said!("this machine's carries can't be told: {error}");
         }
+        let linked = self.linked_since(heard.keys(), since);
         for machine in heard.keys() {
-            if *machine == self.machine || self.linked_since(machine, since) {
+            if *machine == self.machine || linked.contains(machine) {
                 continue;
             }
             // Under the machine's claim, which each link with it holds
             // for its life, and judged again there: a link that opened
             // since the look above keeps what it told.
             let let_go = match self.store.claim(machine) {
-                Ok(Some(_claim)) if !self.linked_since(machine, since) => {
+                Ok(Some(_claim)) if self.linked_since([machine], since).is_empty() => {
                     self.store.put_told_carries(machine, &[])
                 }
                 Ok(_) => Ok(()),
@@ -13328,7 +13316,7 @@ impl<S: Store> Shared<S> {
     /// agent's run or held start, where `screen` says it is one, every machine whose fence
     /// runs no command, this one's as its launcher judges it and another's
     /// as it last said its fence, which refuses that run there; and a held
-    /// start, every Mac ([`ground::lifts_fence`]). Those
+    /// start, every Mac that would lift its fence ([`Screen::lifted`]). Those
     /// machines still count for what the realm reaches, and the record
     /// keeps why each was refused, so a replay refuses them too. A machine
     /// booked for one asker ([`Inner::booked`]) is weighed only where
@@ -13555,9 +13543,7 @@ impl<S: Store> Shared<S> {
                         &machines,
                     ));
                 }
-                if screen == Screen::Held {
-                    refused.extend(ground::lifts_fence(kind, &machines));
-                }
+                refused.extend(screen.lifted(kind, &machines));
                 refused
             })
             .unwrap_or_default();
@@ -21774,7 +21760,7 @@ impl<S: Store> Shared<S> {
             if let Some(other) = strays.filter(|_| bounds) {
                 return Err(begins_nowhere(&from, Some(other)));
             }
-            let kinds = (bounds, asked.stranger.is_strangers());
+            let kinds = run_beside::told(bounds, &asked);
             let launcher = self.launcher(by, ground.as_ref(), &from, kinds, &mut started)?;
             let shell = shell_for(asked.asked_by, &home);
             let unset = shell.unsets();
@@ -22918,8 +22904,8 @@ fn told_unfenced_held(above: &[(String, serde_json::Value)], asked: &Start) -> S
 /// on a Mac, since a Mac declaring its fence's `runs` would pass, so a
 /// held start judged an agent's is refused every Mac by its system too
 /// ([`ground::lifts_fence`]), unless its node says it starts one through
-/// that launcher ([`held_within`]) or the agent is shown unfenced
-/// ([`Shared::placed_held`]).
+/// that launcher ([`held_within`]), and would this one, or the agent is
+/// shown unfenced ([`Shared::placed_held`]).
 fn held_screen(fence: Option<crate::declared::Kind>) -> Screen {
     if fence.is_some() {
         Screen::Held
@@ -22937,8 +22923,11 @@ enum Screen {
     /// An agent's run: only where its fence runs a command.
     Run,
     /// An agent's held start: where its fence runs a command, and on no
-    /// Mac, whose holder would start it outside any fence.
+    /// Mac whose holder would start the agent's program outside any fence.
     Held,
+    /// As `Held`, of another program, which a Mac whose holder fences its
+    /// held starts begins within a launcher whatever it declares of pi.
+    HeldWithin,
 }
 
 /// Why the arrival of a session that ran in `kind` would be refused on
@@ -22996,16 +22985,6 @@ fn refused_on(misses: &[Miss], machine: &str, key: &str) -> Option<String> {
             placement::Because::Refuses(taint) if taint.key == key => Some(taint.why.clone()),
             _ => None,
         })
-}
-
-/// The screen a held start asked `by` is placed through: a run's, where
-/// the agent asking is shown `unfenced`, else a held one's.
-fn held_or_run(unfenced: bool, by: By) -> Screen {
-    if unfenced {
-        Screen::Run
-    } else {
-        held_screen(fence_of(by))
-    }
 }
 
 /// The machine `work` names, other than `here`, that `machines` hold out
@@ -24552,6 +24531,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And an agent's held start that a Mac whose pi fences itself lifts.
+    mod fence_lifted;
     // And a bid a surface asks, kept only where the surface is proved.
     mod bid_asked;
     // And an arrangement a surface asks, kept by the same proving.
@@ -24670,13 +24651,8 @@ mod tests {
     pub(super) fn stand_in_holder(dir: &Path) -> (PathBuf, PathBuf) {
         let given = dir.join("given");
         let holder = dir.join("holder");
-        crate::stand_in::program(
-            &holder,
-            &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n{HOLDS}",
-                given.display()
-            ),
-        );
+        let keeps = crate::stand_in::keeps(&given);
+        crate::stand_in::program(&holder, &format!("#!/bin/sh\n{keeps}{HOLDS}"));
         (holder, given)
     }
 
@@ -52172,6 +52148,8 @@ esac
                 // placed nowhere is kept each time it is asked.
                 ask(&started_needing(nowhere.clone())),
                 ask(&started_needing(nowhere)),
+                // Its line says skiff's load after them.
+                ask(&Request::PlaceToStart(work(Vec::new()))),
             ]
         });
         let answers = tokio::time::timeout(PATIENCE, answers)
@@ -52194,14 +52172,15 @@ esac
                 None,
                 skiff.clone(),
                 None,
-                skiff,
+                skiff.clone(),
                 None,
-                None
+                None,
+                skiff
             ],
             "each ask is answered as a plain one would be: {answers:?}"
         );
         assert!(
-            answers[6..]
+            answers[6..8]
                 .iter()
                 .all(|answer| matches!(answer, Err(why) if why.contains("kestrel"))),
             "and each start placed nowhere is refused for the machine it names: {answers:?}"
@@ -52219,24 +52198,20 @@ esac
         records.sort_by_key(|one| one.at.parse::<jiff::Timestamp>().expect("a time"));
         assert_eq!(
             records.iter().map(|one| one.start).collect::<Vec<_>>(),
-            [false, true, false, true, true, true],
+            [false, true, false, true, true, true, true],
             "only an ask its asker starts here is kept as a start, each time; one \
              placed nowhere is kept once a minute, beside the plain asks and not \
              in their place, so the first is and the one within a minute of it \
              isn't: a start held for a machine that is gone is asked again each \
-             minute, and each line holds every machine's facts; a start itself \
+             minute, and a line each time would fill the log; a start itself \
              placed nowhere is a start all the same, kept each time"
         );
-        let placed = |record: &placements::Record, machine: &str| {
-            record.loads.get(machine).map_or(0, |load| load.placed)
-        };
+        let placed = |one: &placements::Record| one.loads.get("skiff").map(|load| load.placed);
         assert_eq!(
-            records
-                .iter()
-                .map(|one| placed(one, "skiff"))
-                .collect::<Vec<_>>(),
-            [0, 0, 1, 1, 2, 2],
-            "the placement after the start weighs it, and one placed nowhere adds nothing"
+            records.iter().map(placed).collect::<Vec<_>>(),
+            [Some(0), Some(0), None, Some(1), None, None, Some(2)],
+            "the placement after the start weighs it, one placed nowhere adds nothing, \
+             and a line of work that names kestrel says no load but kestrel's"
         );
         stop.send(()).expect("the node is still running");
         node.await
@@ -60827,12 +60802,12 @@ exec sleep 30 >/dev/null 2>&1
         crate::stand_in::program(
             &dir.join("holder"),
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
+                "#!/bin/sh\n{}\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
-                 looked=0\nuntil [ -e \"{1}/$2.sock\" ]; do\n\
+                 looked=0\nuntil [ -e \"{}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
                  done\n{HOLDS}",
-                dir.join("given").display(),
+                crate::stand_in::keeps(&dir.join("given")),
                 dir.join("held").display()
             ),
         );

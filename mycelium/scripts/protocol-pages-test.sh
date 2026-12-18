@@ -104,8 +104,12 @@ else
     fi
     [[ ${programs} == *" ${name} "* ]] || programs+="${name} "
     [[ ${run} == *"${name}"[!a-z0-9_]* ]] || left+=" ${name}, by ${file};"
+    # The count reads the leave to its end: a grep that left at the
+    # first line found would fail the one before it, and the two
+    # with it, on a machine busy enough to still be writing.
     if [[ ${name} == "--test "* && -r ${crate}/scripts/${leave} ]] &&
-      ! grep -vE '^[[:space:]]*#' "${crate}/scripts/${leave}" | grep -qw -- "${name#--test }"; then
+      ! grep -vE '^[[:space:]]*#' "${crate}/scripts/${leave}" |
+        grep -cw -- "${name#--test }" > /dev/null; then
       fail "the writers' gate's leave runs no ${name} for a head that moves a page, and" \
         "${file} reads one: scripts/${leave} names the programs that still run"
     fi
