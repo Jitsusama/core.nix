@@ -22,6 +22,8 @@ use super::*;
 mod placed;
 // And which far ends are said no key and have no telling kept.
 mod held;
+// And how each carry landed, said beside its line and kept apart.
+mod landed;
 
 /// The secret of the machine that made skiff and those beside it.
 const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

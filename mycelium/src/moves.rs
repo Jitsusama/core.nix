@@ -61,6 +61,7 @@ use serde_json::Value;
 use crate::carry::through;
 use crate::timings::{Act, CARRIED, CARRIED_KEPT, Carry, Moved, Timed, Took};
 
+pub mod landed;
 mod legs;
 #[cfg(test)]
 mod tests;
@@ -390,6 +391,10 @@ pub struct Held<'a> {
     /// The folder its node keeps what each machine told it of its
     /// carries in, a file a machine.
     pub told: &'a Path,
+    /// The folder its node keeps how the carries that went to each
+    /// machine it made landed in, as that machine said, a file a
+    /// machine ([`landed::TOLD`]).
+    pub landed: &'a Path,
 }
 
 /// What lies in `folder`, by name; nothing where it can't be listed.
