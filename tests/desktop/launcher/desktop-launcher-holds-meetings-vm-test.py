@@ -1530,8 +1530,7 @@ def asked_again_its_letter_is_back(desktop: Desktop, talk: str) -> None:
     # taken an answer: the daemon says the ask answered until it hears a presence written
     # after the taking (modules/agents/src/wants/kept/answer_held.rs), so with none the
     # letter never came back (2026-12-18, twice at main 2b1254462965).
-    said["at"] = machine.succeed("date -u +%Y-%m-%dT%H:%M:%S.%3NZ").strip()
-    desktop.presence_says(said)
+    desktop.presence_says(said := {**said, "at": machine.succeed("date -u +%FT%T.%3NZ").strip()})
     back = its_letter(desktop, there=True)
     waited = int(machine.succeed("date +%s")) - since
     assert waited >= HELD_OUT, f"its letter was back {waited} s after its answer was taken"
