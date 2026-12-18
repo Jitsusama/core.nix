@@ -143,15 +143,12 @@ in
   # judges whether a presence's want is the person's, read from the shell's
   # own files: the kind a rehearsal's want is served under is named in none,
   # so no watch can ask for it.
-  no-watch-asks-for-a-rehearsals-wants =
-    holds "no-watch-asks-for-a-rehearsals-wants"
-      (
-        "A rehearsal's want could reach the person: "
-        + "naming its kind, so a watch may ask for it: [${says naming}]; "
-        + "watching the agents daemon's wants and turning no rehearsal's away on "
-        + "each watch, its kinds on one line: [${says unguarded}]; "
-        + "judging a presence's want outside Sessions.qml: [${says judging}]; "
-        + "and ${toString (lib.length watching)} files name its socket and a want, where two do."
-      )
-      (naming == [ ] && unguarded == [ ] && judging == [ ] && lib.length watching == 2);
+  no-watch-asks-for-a-rehearsals-wants = holds "no-watch-asks-for-a-rehearsals-wants" (
+    "A rehearsal's want could reach the person: "
+    + "naming its kind, so a watch may ask for it: [${says naming}]; "
+    + "watching the agents daemon's wants and turning no rehearsal's away on "
+    + "each watch, its kinds on one line: [${says unguarded}]; "
+    + "judging a presence's want outside Sessions.qml: [${says judging}]; "
+    + "and ${toString (lib.length watching)} files name its socket and a want, where two do."
+  ) (naming == [ ] && unguarded == [ ] && judging == [ ] && lib.length watching == 2);
 }
