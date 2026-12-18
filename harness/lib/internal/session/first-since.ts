@@ -7,11 +7,12 @@
  * (`WantEvent.firstSince`, wants.ts). Whatever reads that from outside,
  * a presence or a want kept on disk, reads it here by one rule.
  *
- * The other times an ask says beside its start are here too, with
- * what says them on a want as its event is made.
+ * What else a want says of what its person did while it stood is
+ * here too, with what says it on a want as its event is made: the
+ * other times beside its start, and that its panel went unanswered.
  */
 
-/** The times an ask says of what its person did while it stood. */
+/** What a want says of what its person did while it stood. */
 export interface WantMarks {
 	/** When the person wrote to it, where no reply has settled it since. */
 	writtenTo?: string;
@@ -24,6 +25,14 @@ export interface WantMarks {
 	 * rewording of an ask not yet met (VV0WMB, 17 December 2026).
 	 */
 	changedAfterPersonsWord?: string;
+	/**
+	 * Set where the panel this want stood for went unanswered and was
+	 * taken back: it marks the session and asks nothing new. Said by
+	 * an approval that offers no ask, under the start the ask that
+	 * stood was said under, so whatever rang for that ask rings for
+	 * nothing more (lib/guardian/unanswered.ts raises it).
+	 */
+	unanswered?: true;
 }
 
 /** The marks `said` says, each only where it says one. */
@@ -32,6 +41,7 @@ export function marksOf(said: WantMarks | undefined): WantMarks {
 	return {
 		...(writtenTo === undefined ? {} : { writtenTo }),
 		...(changed === undefined ? {} : { changedAfterPersonsWord: changed }),
+		...(said?.unanswered === true ? { unanswered: true as const } : {}),
 	};
 }
 

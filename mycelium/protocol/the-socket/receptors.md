@@ -17,7 +17,12 @@ items are written there or a node keeps what it fed its desks, once
 it was last written over ten minutes ago by that writer's clock: a
 file or a link, never a folder nor what a link names, and no other
 name. A writer still at work past ten minutes loses its staged name
-so and fails at its rename, and what stood before it stands. `mycelium
+so and fails at its rename, and what stood before it stands. The
+record is renamed into place without first being brought to the disk,
+since its next round writes it again: a power loss may leave it empty
+or cut short, which the node reads as no record. Items and what a
+node fed its desks are brought to the disk before their rename, since
+no round makes them again and their cells would be told twice. `mycelium
 receptors say SOURCE --state STATE
 --every SECS --pid PID` writes it, with `--hour`, `--today` and
 `--addressed` for its counts, and takes nothing else but the changes
@@ -1854,9 +1859,17 @@ could answer, whose unit is shut to its cell as things stand: by the
 table, by a fence that can't be told or by the machine that made this
 one. The node judges it again at each gathering and takes it once the
 unit is open, in a record at a new count, so its cell leaves it said
-and is told by that record. A refusal that says no `shut` is of the
-sense itself: one malformed, one past the 64 or one its source can
-never answer. It stands for as long as the sense is said so. Each unit
+and is told by that record. One the machine that made this one shut
+is taken only as that machine answers an ask of it without saying so:
+it is asked again ten to fifteen minutes after it last said so, and
+at once as another cell comes to sense the unit, as it answers again
+after asks of it failed and as a new link reaches it, and the sense
+stays refused all the while. A node that starts again keeps none of
+that machine's words, so it takes such a sense anew and refuses it
+once more as that machine says so again. A refusal that says no
+`shut` is of the sense itself: one malformed, one past the 64 or one
+its source can never answer. It stands for as long as the sense is
+said so. Each unit
 told carries the count it was told at, and `fields` what the sense is
 shown of what the unit holds now, a count as its digits and the names
 as a list. `--after N` leaves out the records that haven't moved since

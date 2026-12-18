@@ -26,6 +26,7 @@ for the router, access point or server a VM lacks.
 | `shaper_rig.py`, `shaper-rig.nix`      | what the call's and cap's tests share: the IFB, a said trace  |
 | `shaper-pin.nix`, `-vm-test.py`        | the VPN sent the quick way, or its own way if that's held     |
 | `house.nix`, `-vm-test.py`             | the upload held under what another machine on the line sends  |
+| `slice-tally.nix`, `-vm-test.py`       | a unit's traffic counted by the firewall, each way and apart  |
 
 - `wifi/`: the Wi-Fi test's areas, joining, joining when asked and holding
   on, and the session they share.

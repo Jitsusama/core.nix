@@ -11,6 +11,7 @@
   "launcher/ForYou.js"
   "launcher/ForYouAsks.js"
   "launcher/ForYouCells.js"
+  "launcher/ForYouClears.js"
   "launcher/ForYouDrawers.js"
   "launcher/ForYouFilter.js"
   "launcher/ForYouGone.js"

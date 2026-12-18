@@ -5707,7 +5707,28 @@ Three seams shape a link:
   dropped, and its machine leaves the realm's machines, the sessions it
   carried with it, since nothing names it to come back, until a line
   put back links it again; blank
-  lines and lines starting `#` are passed over, a last line with no
+  lines and lines starting `#` are passed over, all but a line's
+  note: a line starting `#` straight under a line is that line's
+  note where the second word after its `#` is `started` or
+  `stopped`, as `# NAME started WHEN`. A line with a note is named
+  afresh as its note changes, is laid or is taken away, and by no
+  other change to its file, so a file may keep a stopped machine's
+  line, its note saying so, and no change to another line dials it;
+  a line with no note is named afresh at any change to the file. A
+  comment under a line that says neither word is no note, as the
+  one a node's own file lays above the next machine's way. A line
+  the file says twice under two notes has none, and a note a read
+  caught part-way reads as a note changed. A note whose word is
+  `stopped`, as `# NAME stopped` and whatever its writer likes
+  after, says its line's machine is stopped, and a line found under
+  one isn't dialled: no `the links file FILE names WAY, dialled
+  now` is said of it, and the read that found it says once, for all
+  it found so, `the links file FILE notes N of the ways it names as
+  stopped, so each is left undialled until the note under its line
+  changes, a take names its machine or that machine's start is
+  said`; a note that comes to say `stopped`, or that says it with
+  other words after, does not name its line afresh, so nothing is
+  dialled at a stop. A last line with no
   newline is dialled once two reads find it the same, and a file
   owned by a user other than the node's or root, or that its group
   or anyone may write, or that isn't a plain file, is refused, since
@@ -5821,11 +5842,12 @@ Three seams shape a link:
   book, so a node started again before its time dials it again, and a
   start it alone would take has it started again, as a start says. One a
   `--vias-file` line names is dialled again at the first read that
-  finds the file changed in any way, and one given by `--via` once the
+  finds the note under its line changed, or, where its line has no
+  note, the file changed in any way, and one given by `--via` once the
   node starts again, so a provider that starts such a machine again
-  rewrites its line or says the start at the node's own socket (a
-  maker's word, The Socket), or it reads stopped until the node
-  starts again or a take names it.
+  rewrites its note or its line, or says the start at the node's
+  own socket (a maker's word, The Socket), or the machine reads
+  stopped until the node starts again or a take names it.
   Until then it too reads stopped, the sessions it carried let go, so a
   machine stopped on purpose that declared what it is never reads as
   one out of reach. Either is dialled once more as a take asked of
@@ -5878,7 +5900,7 @@ Three seams shape a link:
   there is said once, as a stretch of its own. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
-  to lapse where the node was given `--refused-again-after`; and one
+  to lapse, after an hour or what `--refused-again-after` names; and one
   whose account ran out is dialled each hour, or sooner once named
   afresh. No take dials these three. A take within the minute of a
   take's dial has nothing dialled, and waits for the link only where
@@ -5903,15 +5925,29 @@ Three seams shape a link:
   afresh. A node that starts again and finds one kept doesn't dial
   that way as it starts, ahead of worker machines that are up. Its
   log says `WAY said earlier that its machine
-  is stopped (WORDS), which is kept, so it isn't dialled until the text
-  of the file that names it changes, a take names its machine or N
-  seconds on, whichever is first`, `gone` for one gone, with no word of
+  is stopped (WORDS), which is kept, so it isn't dialled until the note
+  under its line changes, or its file's text where the line has none,
+  a take names its machine or N seconds on, whichever is first`, `gone`
+  for one gone, with no word of
   a take, and says it so too of a way that waits this wait again as a
   rest of its machine's link ends, with the node never stopped;
   one said stopped reads stopped from then on the words kept. It is
   dialled once it is named afresh, as a take names it where it was
   said stopped, or N seconds on, 300 to 600 by its way so that such
-  ways are dialled one after another:
+  ways are dialled one after another, except that a way whose
+  line's note says its machine is stopped (above) waits no N
+  seconds and has no such log line: a node that starts leaves it
+  undialled, whatever its way said earlier, until its note says
+  something else, a take names its machine or that machine's start
+  is said at the node's own socket (a maker's word, The Socket). It
+  reads stopped meanwhile where a link over its way named its
+  machine before, on the words `the note under its line in the
+  links file says its machine is stopped`. What that gives up is
+  the dial below for such a line: a machine a hand starts while its
+  note says stopped is not dialled as a node starts, so that hand
+  says the start (`mycelium made --by WORDS -- PLACE started`) or
+  waits for whoever writes the file to change its note. Of the N
+  seconds:
   it may have been started again by a hand that left what names it
   as it was, and until that dial such a machine reads stopped though
   it runs. A stop nothing kept reads out of reach. A stop is ended by
@@ -7641,13 +7677,15 @@ Three seams shape a link:
   it and asks nothing, as before the word: what a
   machine starts its ends with is what lets them follow a take. A
   refused link isn't dialled again until its record in the node's
-  `refused/` folder is removed, which the node's log names, so no
-  retry of ours shows the other machine a failed login. A node given
+  `refused/` folder is removed, which the node's log names, or has
+  stood an hour, so a retry of ours shows the other machine one
+  failed login an hour at most. It is dialled once more when the
+  record has stood that long, timed from when it was written, and
+  again after each try refused, the node saying so in its log; the
+  record stays until a try is let in. A node given
   `--refused-again-after SECS`, as a worker machine's is, since its
   links go only to worker machines whose keys are let in as each is
-  made, dials it once more when the record has stood that long, timed
-  from when it was written, and again after each try refused, saying so
-  in its log; the record stays until a try is let in.
+  made, waits that long instead.
 - **Discovery** (`link::discovery::Discovery`): which machines to link
   with, as they are found. Today, a list given to the node.
   A node told its machine's own way (`--way FILE`: one line, `NAME

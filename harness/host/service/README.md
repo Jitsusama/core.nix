@@ -147,7 +147,8 @@ input pipeline or screen. No unit or running host is installed yet.
   step or the stop.
 - status.ts: what run.ts says of the host in words: each start step,
   each resume's phase times, the ready count and the journal's names
-  of dropped holds, and the stopping status. The words change for the
+  of dropped holds, how long the loop held past a watchdog beat, and
+  the stopping status. The words change for the
   people reading them, apart from when the host says them.
 - hold-watch.ts: what holds the loop, said from a worker thread while
   systemd watches the host. The loop ticks a shared counter each
@@ -210,6 +211,9 @@ input pipeline or screen. No unit or running host is installed yet.
   judged, it writes `loaded/<pid>` naming the version it runs, as
   each pi does, so pi-packages keeps that version and every one
   retired since the host started, even with no conversation open.
+  Once ready it says which version it came back on, and an attended
+  host is given its realm's background host to go after
+  (came-back.ts).
 - settings.ts: the host's section of the package's config file,
   `host`, read once as the host starts. `collectWhenQuiet: false`
   turns off the engine's quiet collection (engine/quiet-collection.ts),
@@ -386,7 +390,36 @@ input pipeline or screen. No unit or running host is installed yet.
   (host/engine/darwin-process-table.ts): a carried call is killed only once `ps` shows its mark, never on its
   pid's word alone. Where `ps` can't read the host itself, what its
   conversations' tools leave running is never ended; it says so as it
-  starts.
+  starts. An attended host's restart onto other host code also waits
+  for its realm's background host to come back on that code
+  (came-back.ts), looking each minute; one the heap asks for too,
+  past half, waits for no other host, and neither does one for a new
+  unit alone.
+- came-back.ts: the order a realm's two hosts take a swapped harness
+  in. On 18 December a swap moved the install's `current` once and
+  both hosts restarted onto it in the same minutes, so the swap's
+  reading of them could turn the link back only once the host the
+  person watches had moved too. A host that is no child says, once it
+  has said it is ready, who it is and the version it runs, in
+  `<key>.came-back` beside its socket, written through a rename and
+  never taken back. The attended host asks before a restart onto the
+  install's host code: it reads the background host's file, asks its
+  socket for a `list`, 10 s at most, and restarts only where the host
+  that answers is the one that said it, and the version it said loads
+  the host code the install's `current` does, by the same fingerprint
+  a restart goes by. Until then its journal says `Restart held while
+  the background host has not yet come back on the new host code:`
+  and what it asked and read (nothing listens at the socket, the
+  process answering has not said it came back, or the version it said
+  and the one the install names), once for each reading and again
+  each hour, and it never restarts for that code while the background
+  host stays away or falls after it said so; a restart by hand goes
+  as ever. It waits on nothing where no host ever said and nothing
+  listens, a realm with one host, and where `current` names a
+  version without this module, as a swap turned back past it does,
+  since no host on that version would say it. A background host from
+  before this module says nothing until its own restart, and holds
+  the attended one until then. A background host waits on none.
 - quiet.ts: the probes a host's restart waits on, from the unit's
   PI_HOST_RESTART_WAITS_ON, a JSON list of `{ "while", "run" }`. A
   probe exiting 1 is clear, as a-call-is-on and a-meeting-is-near
@@ -413,7 +446,10 @@ input pipeline or screen. No unit or running host is installed yet.
   a private tmpfs no fenced command sees, so a flush waits on no disk;
   without one, as on a Mac, in the harness's state (`host-compile`),
   which the fence keeps read-only. A
-  host removes its own earlier installs' folders as it starts. It is
+  host removes its own earlier installs' folders as it starts, and
+  walks no other cache: node's for every pi, beside the hosts' in the
+  runtime folder, is swept by a pass of its own that a session starts
+  (`lib/internal/fence/compile-cache-sweep.ts`). It is
   flushed once the host serves, since a killed host never reaches the
   exit where node would write it. A cache that can't be had is said
   in the journal, and the host starts without it.

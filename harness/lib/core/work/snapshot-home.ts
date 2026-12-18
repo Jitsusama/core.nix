@@ -18,6 +18,11 @@
  * shallow at each commit laid: it holds trees to read, never a
  * history, and no checkout of the person's is touched. A commit the
  * store holds already asks nothing.
+ *
+ * Git packs a store as a fetch into it ends, and by default goes on
+ * with that behind the fetch. Here the fetch waits for it, so a commit
+ * said laid lies in a store nothing still writes: one that is cut from,
+ * laid in again or removed at once meets no pack half moved.
  */
 
 import {
@@ -94,6 +99,18 @@ const waited = (ms: number) =>
 
 /** Git runs no hook of a store's, whatever lies in its hooks folder. */
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+
+/**
+ * A fetch answers only once the upkeep git starts as it ends is over.
+ * Both are given: git since 2.47 reads the first, and an older one,
+ * whose upkeep is `gc --auto`, only the second.
+ */
+const UPKEEP_ENDS_FIRST = [
+	"-c",
+	"maintenance.autoDetach=false",
+	"-c",
+	"gc.autoDetach=false",
+];
 
 /** The settings `git init --bare` and this file write in a store, and no others. */
 const STORE_SETTING =
@@ -198,6 +215,7 @@ async function laid(
 	await appendFile(shallow, `${commit}\n`);
 	const ref = carriedRef(commit);
 	const unpacked = await git(
+		...UPKEEP_ENDS_FIRST,
 		"-c",
 		"fetch.fsckObjects=true",
 		"fetch",

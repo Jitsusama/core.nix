@@ -141,27 +141,27 @@ fn a_part_of_the_inbox_says_only_the_mail_of_its_sort() {
     let said = read(
         &letters,
         &[
-            "work/inbox/direct",
-            "work/inbox/notice",
-            "work/inbox/summary",
-            "work/inbox/list",
+            "work/sorted/direct",
+            "work/sorted/notice",
+            "work/sorted/summary",
+            "work/sorted/list",
             "work/inbox",
-            "work/inbox/notice",
+            "work/sorted/notice",
         ],
     );
     assert_eq!(
         said,
         [
-            json!({"unit": "mail/work/inbox/direct", "fields": {
+            json!({"unit": "mail/work/sorted/direct", "fields": {
                 "waiting": 1, "latest": NOON_SAID, "thread": "T1",
             }}),
-            json!({"unit": "mail/work/inbox/notice", "fields": {
+            json!({"unit": "mail/work/sorted/notice", "fields": {
                 "waiting": 2, "latest": "2026-12-16T12:06:00Z", "thread": "T3",
             }}),
-            json!({"unit": "mail/work/inbox/summary", "fields": {
+            json!({"unit": "mail/work/sorted/summary", "fields": {
                 "waiting": 1, "latest": "2026-12-16T12:02:00Z", "thread": "T4",
             }}),
-            json!({"unit": "mail/work/inbox/list", "fields": {"waiting": 0}}),
+            json!({"unit": "mail/work/sorted/list", "fields": {"waiting": 0}}),
             json!({"unit": "mail/work/inbox", "fields": {
                 "waiting": 4, "latest": "2026-12-16T12:06:00Z", "thread": "T3",
             }}),
@@ -169,9 +169,48 @@ fn a_part_of_the_inbox_says_only_the_mail_of_its_sort() {
         "each part once, the whole still every piece that wants him"
     );
     assert_eq!(
-        wanted("mail/work/inbox/summary", "work"),
+        wanted("mail/work/sorted/summary", "work"),
         Some(Wanted::Part(Sort::Summary))
     );
+}
+
+/// The node tells a sense every unit beneath its own, so a sort said
+/// beneath the inbox would be told to each cell that keeps the whole
+/// inbox and wake it for mail it never asked of.
+#[test]
+fn no_sort_is_said_beneath_the_inbox_so_its_holder_is_told_of_none() {
+    let letters = [letter("a", "T1", 0), unmarked("b", "T2", 5, Sort::Direct)];
+    let said = read(&letters, &["work/inbox", "work/sorted"]);
+    let units: Vec<&str> = said
+        .iter()
+        .filter_map(|line| line["unit"].as_str())
+        .collect();
+    assert_eq!(
+        units,
+        [
+            "mail/work/inbox",
+            "mail/work/sorted/direct",
+            "mail/work/sorted/list",
+            "mail/work/sorted/notice",
+            "mail/work/sorted/summary",
+        ],
+        "the sorts named from above are each said by its own unit"
+    );
+    let beneath: Vec<&&str> = units
+        .iter()
+        .filter(|unit| unit.starts_with("mail/work/inbox/"))
+        .collect();
+    assert_eq!(
+        beneath,
+        Vec::<&&str>::new(),
+        "a unit lies beneath the inbox"
+    );
+    for sort in Sort::ALL {
+        let old = format!("mail/work/inbox/{}", sort.word());
+        assert_eq!(wanted(&old, "work"), None, "{old} is still read");
+    }
+    assert_eq!(said[0]["fields"]["waiting"], 1, "the inbox counts the rest");
+    assert_eq!(said[1]["fields"]["waiting"], 2, "direct counts no rest");
 }
 
 #[test]
@@ -187,22 +226,22 @@ fn a_part_reaches_the_unread_mail_gmail_didnt_mark_and_nothing_else_does() {
         quiet("e", "T5", 9, false),
     ];
     let units = [
-        "work/inbox/summary",
-        "work/inbox/direct",
-        "work/inbox/list",
+        "work/sorted/summary",
+        "work/sorted/direct",
+        "work/sorted/list",
         "work/inbox",
         "work/threads/T1",
     ];
     assert_eq!(
         read(&letters, &units),
         [
-            json!({"unit": "mail/work/inbox/summary", "fields": {
+            json!({"unit": "mail/work/sorted/summary", "fields": {
                 "waiting": 1, "latest": "2026-12-16T12:05:00Z", "thread": "T2",
             }}),
-            json!({"unit": "mail/work/inbox/direct", "fields": {
+            json!({"unit": "mail/work/sorted/direct", "fields": {
                 "waiting": 2, "latest": "2026-12-16T12:07:00Z", "thread": "T1",
             }}),
-            json!({"unit": "mail/work/inbox/list", "fields": {
+            json!({"unit": "mail/work/sorted/list", "fields": {
                 "waiting": 1, "latest": "2026-12-16T12:08:00Z", "thread": "T4",
             }}),
             json!({"unit": "mail/work/inbox", "fields": {
@@ -219,7 +258,7 @@ fn a_part_reaches_the_unread_mail_gmail_didnt_mark_and_nothing_else_does() {
 #[test]
 fn a_part_is_left_unsaid_while_the_rest_isnt_held() {
     let letters = [letter("a", "T1", 0)];
-    let units: Vec<String> = ["mail/work/inbox/direct", "mail/work/inbox"]
+    let units: Vec<String> = ["mail/work/sorted/direct", "mail/work/inbox"]
         .iter()
         .map(|&unit| unit.to_owned())
         .collect();
@@ -334,7 +373,9 @@ fn a_unit_of_another_word_or_shape_is_left_unsaid() {
         "works/inbox",
         "work/inbox/T1",
         "work/inbox/planted",
-        "work/inbox/direct/more",
+        "work/inbox/direct",
+        "work/sorted/planted",
+        "work/sorted/direct/more",
         "work/threads",
         "work/threads/t1",
         "work/threads/T1/more",

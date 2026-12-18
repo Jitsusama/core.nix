@@ -1,7 +1,8 @@
 /**
  * A git folder's entries by what they are to the fence: those that make
- * git run code, which it keeps read-only, and those a commit writes,
- * which it binds back writable in a repository it keeps whole.
+ * git run code, which it keeps read-only, those a commit writes, which
+ * it binds back writable in a repository it keeps whole, and those of a
+ * worktree's own git folder that send git elsewhere.
  */
 
 /**
@@ -27,4 +28,16 @@ export const GIT_WRITTEN = [
 	"logs",
 	"lfs",
 	"rr-cache",
+] as const;
+
+/**
+ * What in a worktree's own git folder, under its repository's
+ * `worktrees`, sends git to another folder or holds settings of the
+ * tree's own: where its repository is, where its tree is, and what git
+ * reads beside the repository's settings once those turn it on.
+ */
+export const WORKTREE_LINKS = [
+	"commondir",
+	"gitdir",
+	"config.worktree",
 ] as const;

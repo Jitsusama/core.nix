@@ -47,6 +47,7 @@ import {
 	HELD_AS_THEIRS,
 	type HeldAsTheirs,
 	heldByLine,
+	maybeTheirs,
 	stampOf,
 	unansweredIn,
 } from "./held-as-theirs.ts";
@@ -56,6 +57,29 @@ type LeftOutIn = LeftOut & { readonly session: string };
 
 /** The lines left out at the last reading of each hypha, by its id. */
 const LEFT_OUT = new Map<string, readonly LeftOutIn[]>();
+
+/**
+ * The machines that list a session of each hypha whose log this
+ * machine lacked at its last reading, and whose word of it was not
+ * believed: where the close is asked next, by the hypha's id.
+ */
+const ASK_ON = new Map<string, readonly string[]>();
+
+/**
+ * What the session that would `action` the hypha `quest`, said as
+ * `named`, is told where it stays open over a log this machine can't
+ * read: with the machines to ask the close on, as its last reading
+ * found them, each once and in order; none where every session it
+ * could not read is listed by no machine it can name.
+ */
+export function staysUnread(
+	quest: string,
+	named: string,
+	action: "conclude" | "retire",
+): string {
+	const machines = [...new Set(ASK_ON.get(quest) ?? [])].sort();
+	return maybeTheirs(named, action, machines);
+}
 
 /** The most lines left out that one Journey entry names. */
 const MOST_NAMED = 8;
@@ -89,6 +113,7 @@ function wroteOnHypha(
 	const here = currentSessionId(session, undefined);
 	const left: LeftOutIn[] = [];
 	LEFT_OUT.set(quest, left);
+	ASK_ON.delete(quest);
 	const own = onIt ? readForClose(logOf(session)) : undefined;
 	left.push(
 		...(own?.leftOut ?? []).map((line) => ({
@@ -136,8 +161,11 @@ export function heldByWriting(
  * has one holds nothing: it is delivered, and the work is its
  * asker's. The other sessions on the hypha are read the same way,
  * each by the newest line they typed in it, and one so held is named
- * by its address; one whose log this machine can't read may hold
- * such a line, and is said as unread.
+ * by its address; one whose log this machine can't read is read by
+ * the word the machine that keeps it says beside the README
+ * (lib/internal/quest/sessions/lines-said.ts), and where none is
+ * believed it may hold such a line, and is said as unread, with the
+ * machines to ask kept for the refusal ({@link staysUnread}).
  */
 export function heldByUnanswered(
 	state: QuestState,
@@ -150,11 +178,14 @@ export function heldByUnanswered(
 	}
 	// No line is left out as an answer here: none is read for what it said.
 	LEFT_OUT.delete(quest);
+	ASK_ON.delete(quest);
 	if (!state.questDir) return undefined;
 	const rest = unansweredInAnother(
 		state.questDir,
 		listedOn(state, quest),
 		onIt ? currentSessionId(session, undefined) : undefined,
+		(machines) =>
+			ASK_ON.set(quest, [...(ASK_ON.get(quest) ?? []), ...machines]),
 	);
 	if (rest === undefined || rest === "unread") return heldByLine(rest);
 	return unansweredIn(sessionAddress(rest.session));

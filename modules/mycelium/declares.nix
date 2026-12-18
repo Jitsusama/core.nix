@@ -556,9 +556,11 @@ rec {
       both: the unit the kernel says its process runs in, whole, and the
       program the kernel says it runs, which must be where the program
       named here leads. It is written with what the
-      machine declares, so a machine declaring nothing says none. A Mac's
-      node proves no surface by it, and a mycelium from before it passes
-      it over.
+      machine declares, so a machine declaring nothing says none. On a
+      Mac the unit is launchd's label: the node holds whoever asks to
+      launchd itself having started that process under the label, and to
+      launchd's own word that the process runs under it. A mycelium from
+      before this option passes it over.
     '';
   };
   # A program a node proves an asker by, as a path it reads where it
@@ -604,8 +606,9 @@ rec {
       habit and mistake alone: a process of the account that no fence
       holds can start the program on a terminal it made and write keys to
       it. It is written with what the machine declares, so a machine
-      declaring nothing says none. A Mac's node takes no such word, and a
-      mycelium from before it passes it over.
+      declaring nothing says none. A Mac's node takes that word only
+      where it can tell which program a process runs, and a mycelium from
+      before this option passes it over.
     '';
   };
   # One machine within another, as either names it.

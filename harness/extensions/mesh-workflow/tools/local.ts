@@ -19,6 +19,7 @@ import {
 } from "../../../lib/mesh/liveness.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import type { OneWordPassed } from "../../../lib/mesh/need-one-word.ts";
+import type { ReachedAlone } from "../../../lib/mesh/need-onward.ts";
 import type { AtRest } from "../../../lib/mesh/need-passes-by.ts";
 import type { NeedAsked, NeedRecord } from "../../../lib/mesh/need-route.ts";
 import type { Tie } from "../../../lib/mesh/node.ts";
@@ -57,13 +58,23 @@ export interface Local {
 	 * cells a need may pass by (lib/mesh/need-passes-by.ts). `oneWord`
 	 * says the cell it took by no one word that many cells work on
 	 * (lib/mesh/need-one-word.ts), which the line kept leaves out.
+	 * `alone` names the cell it reached by one word alone that turned
+	 * it away: past that cell it goes only to one that works on two
+	 * words of it, and `lone` says the words of it cells work on alone.
 	 */
 	readonly need?: (
 		asked: NeedAsked,
 		live: (address: string) => boolean,
 		stopped: (address: string) => boolean,
 		rest: AtRest,
-	) => Promise<(NeedRecord & { readonly oneWord?: OneWordPassed }) | undefined>;
+		alone?: ReachedAlone,
+	) => Promise<
+		| (NeedRecord & {
+				readonly oneWord?: OneWordPassed;
+				readonly lone?: readonly string[];
+		  })
+		| undefined
+	>;
 	/**
 	 * Keep a need's line where it went by no routing: straight to the
 	 * cell another named as holding it (tools/need-sent-on.ts). Without

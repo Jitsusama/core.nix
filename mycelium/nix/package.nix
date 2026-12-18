@@ -93,7 +93,8 @@ rustPlatform.buildRustPackage {
   # nixpkgs tells every Rust build that its jemalloc is a library of the
   # system's, at a path that isn't there, so a crate that would build
   # its own fails (`cargoUseSystemLibs`, as the configure phase starts).
-  # The command built for x86_64 Linux with glibc builds its own, as cargo does
+  # The command built for x86_64 Linux, with glibc or linked whole
+  # against musl, builds its own, as cargo does
   # outside nix, so that the thread that gives freed memory back runs
   # from its start (Cargo.toml): nixpkgs' library starts none, and
   # tests/freed.rs fails on a node that runs none. So that word is taken

@@ -19,6 +19,13 @@
  * no pair nothing built is merged. Where the base moved under every
  * read the refusal says to merge again as it stands, and a rebase is
  * named only in what the gate itself says.
+ *
+ * A change that moves a path its repository names as weighed against
+ * the whole tree (`wholeTree`, offer-yes-stands.ts) is held closer:
+ * a base that moved any path while the gate read is a pair nothing
+ * weighed, so the gate reads again. Its yes at the host stands only
+ * for the very base it names, and where the gate runs for that and
+ * passes, the answer says why it ran.
  */
 
 import type { BoundTarget } from "../../../lib/core/review/index.ts";
@@ -64,6 +71,7 @@ type GateReads =
 			base: { name: string; at: string };
 			ran?: Gate;
 			stood?: string;
+			/** What is said of a base that moved, or of a yes not taken for a path weighed against the whole tree. */
 			moved?: string;
 	  };
 
@@ -145,6 +153,12 @@ export async function gateReads(
 				stood: `${lead}${yes.said}`,
 			};
 		}
+		const whole = yes.kind === "not" ? yes.whole : [];
+		// Said by the first read alone: a later one follows a move already said.
+		const ranFor =
+			yes.kind === "not" && yes.weighed && voided.length === 0
+				? yesNotTaken(yes.why)
+				: "";
 		const refused = await gateRefusal(gate, head, cwd, run, read.method);
 		if (refused !== undefined) {
 			const said = [
@@ -163,7 +177,7 @@ export async function gateReads(
 			};
 		}
 		const landsOn = { name: base, at: after.at };
-		const passed = again("passed");
+		const passed = ranFor || again("passed");
 		if (after.at === before) {
 			return {
 				passed: head,
@@ -174,7 +188,7 @@ export async function gateReads(
 		}
 		const move = `${base} moved on origin from ${short(before)} to ${short(after.at)} while the merge gate read ${short(head)}`;
 		const under = await movedUnder(
-			{ cwd, head, base: landsOn, run, was: "the gate read" },
+			{ cwd, head, base: landsOn, run, was: "the gate read", whole },
 			before,
 		);
 		if (under === undefined) {

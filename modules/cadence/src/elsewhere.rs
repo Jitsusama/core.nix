@@ -1,7 +1,9 @@
-//! Other machines' updates, read from the node that keeps each realm
-//! (`mycelium machines`), so cadence says one failing elsewhere as it
+//! Other machines' updates, read from the node of each realm cadence is
+//! handed (`mycelium machines`), so it says one failing elsewhere as it
 //! says its own. On 15 November the work Mac's updates failed on one test
 //! for hours and nothing said so, since cadence watched only this machine.
+//! A machine hands it its home realm alone (`home.nix`): realms are kept
+//! apart, so one it only also joins is watched from that realm's machines.
 //!
 //! Each machine's node also says its room: the pressure on it, what it's
 //! over, and what work it takes. At 14:01 the same day Joel asked why the

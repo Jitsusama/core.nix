@@ -244,7 +244,7 @@ let
   # token program and told to clone its data disks, `spot`'s own, one
   # with the token program that isn't told to clone, and one told to
   # that gives a clone two seconds; then two with the token program,
-  # one whose makes have ten seconds for the cloud and one whose
+  # one whose makes have twenty seconds for the cloud and one whose
   # create says a word more than the API's body is made of. The first names a startup script
   # of 206,250 bytes, as home's is larger than the 131,072 one word of
   # a command may be, so a create's body that went to curl as a word
@@ -272,7 +272,7 @@ let
           } (hastyClone script)
         )
       } \
-      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hurried 10 script))} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hurried 20 script))} \
       ${lib.getExe (providerOn false { apiToken = standInApiToken; } (wordy script))}
   '';
   # The check's commands for a tunnel's kept file, given the provider's

@@ -35,7 +35,9 @@ def gib: capture("^(?<n>[1-9][0-9]*)GB$").n // error("no size");
     "no-service-account", "no-scopes"
   ] as $plain
 | [$ARGS.positional[] | select(startswith("--") and contains("=")) | ltrimstr("--") | split("=")[0]] as $given
-| [$ARGS.positional[] | select(contains("=") | not) | ltrimstr("--")] as $flags
+# A plain word is one only with its dashes, as gcloud reads it:
+# without them it is in neither list, and the count refuses it.
+| [$ARGS.positional[] | select(startswith("--") and (contains("=") | not)) | ltrimstr("--")] as $flags
 | (($given - $valued) + ($flags - $plain)) as $unknown
 | if $unknown != [] then error("no translation of " + ($unknown | join(", ")))
   elif ($given + $flags | length) != ($ARGS.positional | length) then error("a word that is no flag")

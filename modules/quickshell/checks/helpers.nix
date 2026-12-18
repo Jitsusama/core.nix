@@ -785,6 +785,7 @@ let
         "Timekeeping.qml"
         "Words.qml"
         "launcher/Explainer.qml"
+        "launcher/ForYouClears.js"
         "launcher/Letter.qml"
         "launcher/LetterPile.qml"
         "launcher/NoticeAsks.qml"
