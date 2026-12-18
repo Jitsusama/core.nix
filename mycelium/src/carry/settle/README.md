@@ -21,6 +21,7 @@ and takes no line more:
   a newer carry of its session is kept.
 - `asks/recorded.rs`: what `pi-carry` said of the carry, as it
   ended, whole or not, kept a line a carry in `carried-whole.jsonl`,
+  a taking of a scratch left keeping one only where it says a record,
   and which carries are unwhole, no settling saying their session
   whole elsewhere, by those lines alone.
 - `seen.rs`: what the node keeps, at its own look, of where it saw a

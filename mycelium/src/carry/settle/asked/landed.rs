@@ -24,7 +24,10 @@
 //! session made. What is kept here is what a settling asked keeps:
 //! no carry kept for good is touched, and no two runs of one carry
 //! go at once, a settling of its trees among them. No line of the
-//! day's settling is kept, since no tree is touched.
+//! day's settling is kept, since no tree is touched. Where the run
+//! ends on a line of the record this machine keeps of the session,
+//! that is kept as a settling's is, and where it says none no line
+//! of the carry, whole or not, is written.
 
 use std::sync::Arc;
 
@@ -44,15 +47,13 @@ const LANDED: &str = "--landed";
 pub struct Taking {
     /// Whose hold it is.
     settler: Arc<Settler>,
-    /// The carry held, by its id.
-    carry: String,
-    /// This machine, as the carry names the one it left.
-    here: String,
+    /// The carry held.
+    carry: Kept,
 }
 
 impl Drop for Taking {
     fn drop(&mut self) {
-        self.settler.settling().remove(&self.carry);
+        self.settler.settling().remove(&self.carry.id);
     }
 }
 
@@ -82,8 +83,7 @@ impl Settler {
         self.begins(carry)?;
         let taking = Taking {
             settler: Arc::clone(self),
-            carry: carry.id.clone(),
-            here: here.to_owned(),
+            carry: carry.clone(),
         };
         let words = ["settle", carry.said("quest"), "--session"]
             .into_iter()
@@ -97,9 +97,13 @@ impl Taking {
     /// `pi-carry` having `ended` with a code and what it wrote, or
     /// not begun, saying why: the rows it said of the scratch, or
     /// why nothing is known taken, with how many lines went unread.
+    ///
+    /// A run that took the ask as put and ended on a line of the
+    /// session's record has that kept, which waits on a file's lock:
+    /// so this is for a thread apart from the node's loop.
     #[must_use]
     pub fn answered(self, ended: Result<(i32, Vec<u8>), String>) -> Asked {
-        let here = self.here.as_str();
+        let here = self.carry.said("from");
         let (code, output) = match ended {
             Ok(ended) => ended,
             Err(why) => {
@@ -111,6 +115,9 @@ impl Taking {
                 return Asked { answer, unread: 0 };
             }
         };
+        if !matches!(code, 2 | 64) {
+            self.settler.keep_where_recorded(&self.carry, &output);
+        }
         let said = Said::read(&output);
         let unread = said.unread;
         let answer = match code {

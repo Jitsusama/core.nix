@@ -2406,10 +2406,12 @@ a line that says whole and names something is kept as not whole. A
 program that ran to its end and said no such line of the session, as
 one from before this word does, is kept as a line with no `whole`,
 which is not said whole. A settling of one tree keeps no such line,
-and neither does a program that refused the form, with its exit 2
-or 64, one that didn't run or one a signal ended, so the file is
-written only as a carry settles and a node that settles none makes
-none. Each carry's newest line stands, lines fade as those of
+nor does the taking of a scratch left that said none (A Node Asks
+the Machine a Session Left to Take Its Scratch), and neither does
+a program that refused the form, with its exit 2 or 64, one that
+didn't run or one a signal ended, so the file is written only as a
+carry settles or a taking says a record, and a node that settles
+none makes none. Each carry's newest line stands, lines fade as those of
 `settles.jsonl` do, and the file is kept under a lock on
 `carried-whole.jsonl.lock` and moved into place whole. The node
 keeps the program's own line and reads no file of that record, which
@@ -3680,7 +3682,11 @@ machine's processes, so it couldn't tell a folder one stands in. A
 machine that declares no such launcher takes nothing, `HERE couldn't run
 its pi-carry as its sessions' account, so nothing of that scratch
 was taken; it is asked again. It said: WHY`. No line of the day's
-settling is kept, since no tree is touched.
+settling is kept, since no tree is touched. Where the run took the
+ask as put and ends on a `record` line of the session, the node
+keeps what it said in `carried-whole.jsonl` as a settling's is
+kept; where it says none, no line of the carry is written there,
+so what a settling said of the carry stands.
 
 The answer is `{"Settled": {"trees", "scratch_left", "let"}}`,
 `trees` empty and `let` nought. `scratch_left` holds each entry

@@ -125,7 +125,14 @@ impl<S: Store> Shared<S> {
             Ok(Ended { code, out }) => Ok((code, out)),
             Err(Unrun::NoFence(why) | Unrun::NoScratch(why) | Unrun::Unstarted(why)) => Err(why),
         };
-        let taken = taking.answered(ended);
+        // What it says of the session's record is kept under a lock.
+        let taken = tokio::task::spawn_blocking(move || taking.answered(ended));
+        let taken = taken.await.map_err(|error| {
+            format!(
+                "{here}'s read of what its pi-carry said of that scratch stopped ({error}), so \
+                 nothing is known taken; it is asked again"
+            )
+        })?;
         if let Some(left_out) = taken.left_out(carry.said("address")) {
             said!("{left_out}");
         }

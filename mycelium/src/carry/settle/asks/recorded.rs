@@ -18,7 +18,10 @@
 //! line, and neither does a program that refused the ask as put,
 //! which settled nothing. A program that ran to its end and said no
 //! record is kept as a line with no `whole`, which is not said
-//! whole.
+//! whole. The taking of a scratch a carry left settles no carry and
+//! need say no record, so it keeps a line only where it says one:
+//! what a settling said of the carry stands under a taking that says
+//! nothing of it.
 //!
 //! A carry is unwhole ([`Settler::unwhole`]) where its newest line
 //! here says other than whole, and where neither such a line nor an
@@ -138,6 +141,17 @@ impl Settler {
                  reads as unwhole until a later settling of it is kept: {error}",
                 shown(carry.said("address"))
             );
+        }
+    }
+
+    /// Keeps what `output`, all that `pi-carry settle` wrote as it
+    /// took the scratch `carry` left, says of the carry, where it
+    /// says a record of its session at all: a run that says none
+    /// keeps no line, so the carry's newest line stands. It waits as
+    /// [`Self::keep_recorded`] does.
+    pub(in crate::carry::settle) fn keep_where_recorded(&self, carry: &Kept, output: &[u8]) {
+        if Recorded::read(output, carry.said("session")) != Recorded::NoRecord {
+            self.keep_recorded(carry, output);
         }
     }
 
