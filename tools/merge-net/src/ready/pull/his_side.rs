@@ -489,21 +489,45 @@ fn moves(files: &[String]) -> String {
 /// What `needs` says of `head` where it moves a listed file from
 /// where it meets `main` in the repository at `repo`: that `ready`
 /// will want a reader's yes, so one is asked while the gate runs and
-/// not after it. Nothing where none is asked, nor where git didn't
-/// say, which `ready` says in its turn.
+/// not after it. Nothing where none is asked. Where git didn't say,
+/// that it didn't and why, so that a `needs` that says nothing of a
+/// read means none is asked, and never that it couldn't tell.
 pub fn owed(repo: &Path, head: &str, main: &str) -> Option<String> {
-    let Side { files, .. } = side(repo, head, main).ok()?;
-    let over = over(repo, head, main).ok()?;
-    let undone = !over.is_empty() && over.iter().all(|commit| undoes(repo, commit, main));
-    if files.is_empty() || undone {
-        return None;
-    }
+    let files = match moved_unread(repo, head, main) {
+        Ok(files) if files.is_empty() => return None,
+        Ok(files) => files,
+        Err(why) => return Some(unsaid(head, main, &why)),
+    };
     Some(format!(
         "his-side: merge-net ready will say no yes of {} until a his-side reader has read \
          it: {}; ask one to read {head} now; {READER}",
         short(head),
         moves(&files)
     ))
+}
+
+/// The listed files `head` moves from where it meets `main` in the
+/// repository at `repo` that `ready` will want read: none where each
+/// of its commits undoes a merge main holds. `Err` where git didn't
+/// say.
+fn moved_unread(repo: &Path, head: &str, main: &str) -> Result<Vec<String>, String> {
+    let Side { files, .. } = side(repo, head, main)?;
+    let over = over(repo, head, main)?;
+    let undone = !over.is_empty() && over.iter().all(|commit| undoes(repo, commit, main));
+    Ok(if undone { Vec::new() } else { files })
+}
+
+/// What `needs` says where git didn't say which listed files `head`
+/// moves against `main`, for `why`: that it says nothing of a read,
+/// and that `ready` reads it again.
+fn unsaid(head: &str, main: &str, why: &str) -> String {
+    format!(
+        "his-side: merge-net needs couldn't read which files of {LIST} {} moves against \
+         {main}, so it can't say whether merge-net ready will want a his-side reader's yes: \
+         {why}; merge-net ready reads it again, and a head that moves a file of that list \
+         can ask its reader now",
+        short(head)
+    )
 }
 
 /// What `head`, by its whole name, is refused with where `read` finds
