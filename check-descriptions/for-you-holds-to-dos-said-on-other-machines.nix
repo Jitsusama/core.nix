@@ -15,8 +15,10 @@
   were said again several times a moment, and rises again rings, one said again while its
   row stands doesn't, a far one raised since its notice too, one its session took back and
   said under another key, asking the same, doesn't, and the notice it had stands through
-  two withdrawals, a far one that stood unanswered rings nothing as the shell and the
-  daemon start again, and one his done hides, a far one and the folder's own, stays
+  two withdrawals, one he never answered whose steps change rings once more and its row is
+  told what changed, its deadline alone moving rings nothing, and retitled while no shell
+  ran it rings as the next begins, a far one that stood unanswered rings nothing as the
+  shell and the daemon start again, and one his done hides, a far one and the folder's own, stays
   remembered as another is forgotten,
   and the journal says each in its words
 ''

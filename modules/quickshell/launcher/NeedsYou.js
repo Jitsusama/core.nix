@@ -46,6 +46,26 @@ function whenOf(each) {
 const ASKS = { title: "askTitle", steps: "askSteps", at: "askAt", deadline: "askDeadline",
     done: "askDone" };
 
+// The things a to-do asks that are `named`, in the vocabulary's words, as
+// one list: "its steps", "its title and its steps".
+function listed(named, said) {
+    const names = named.map(one => said[ASKS[one]] ?? one);
+    return names.length === 1 ? names[0]
+        : fill(said.askAnd, { all: names.slice(0, -1).join(", "), last: names[names.length - 1] });
+}
+
+// What of one Joel never answered asks him to do otherwise than when it
+// first asked, by name (WaitingAsked.js's `changed`: its title, its
+// steps, how it's known done; never its time or deadline), or "" where
+// nothing has. It had a notice for each change, and a notice with no row
+// that says why would read as a bell for nothing (Y2YBTS, 2026-12-18).
+// In the words a return's changed ask is said by, and claiming nothing of
+// what he saw (O3RDTN, 2026-12-18).
+function changedWhy(changed, said) {
+    return (changed ?? []).length === 0 ? ""
+        : fill(said.changedUnanswered, { changed: listed(changed, said) });
+}
+
 // Why one Joel answered waits again (Waiting.js's `back`), or "" for
 // one that isn't back: its owner raised it anew since his word, or what
 // of its ask reads otherwise than his word was given on, each by name;
@@ -71,9 +91,7 @@ function backWhy(back, said) {
     if (!turned && back.changed.length === 0) {
         return said[`backUnread${word}`] ?? "";
     }
-    const names = back.changed.map(one => said[ASKS[one]] ?? one);
-    const changed = names.length === 1 ? names[0]
-        : fill(said.askAnd, { all: names.slice(0, -1).join(", "), last: names[names.length - 1] });
+    const changed = listed(back.changed, said);
     return fill(turned ? said.backTurnedChanged : said[`backChanged${word}`], { changed });
 }
 
@@ -85,6 +103,7 @@ function theirWhy(back) {
 }
 
 // Its note (VKCF3Z, 2026-11-07): that it's back under his word and why,
+// or, never answered, what it asks otherwise than when it first asked,
 // first, so it's the last to give way; its owner's words for when, unless its
 // side already says them or they're "now" for one ready; that nobody's
 // watching it, when only Joel can say it's done and its session has gone;
@@ -94,14 +113,16 @@ function theirWhy(back) {
 // that and never the wait (Y2YBTS, 2026-12-17). When it's for and by, and the machine it's
 // done on, are its drawer's facts, said there alone (Y2YBTS, 2026-11-08).
 // One that says none of it, from a file older than mesh_wait's, says why
-// it waits instead. `told` is { watched, side, ready, now }: whether
-// anything will see it done, the side it shows, whether Joel can do it
-// now, and the time now.
+// it waits instead. `told` is { watched, side, ready, now, changed }:
+// whether anything will see it done, the side it shows, whether Joel can
+// do it now, the time now, and which things it asks changed since it
+// first asked, none for one back under his word: the two never stand
+// together.
 function note(each, said, told) {
     const when = whenOf(each);
     const why = backWhy(each.back, said);
     const parts = [
-        why === "" ? "" : fill(said.back, { why }),
+        why === "" ? changedWhy(told.changed, said) : fill(said.back, { why }),
         when !== "" && when !== told.side && !(told.ready && when === NOW) ? when : "",
         told.watched ? "" : said.nobody
     ].filter(part => part !== "");
