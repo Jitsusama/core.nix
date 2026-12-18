@@ -2429,7 +2429,13 @@ the node is asked of the session it is named for, and unless the
 node says it watched that session leave every tree stays that pass,
 said as `pi-sweep: hypha trees: this machine took none, since the
 presence file PATH holds no presence a reader here reads and its
-node doesn't say its session ended`. Each take waits as an idle take does, none is begun
+node doesn't say its session ended`; that lifts once the file reads
+or is removed, or its session is known ended. A file counts as read
+only by what it holds itself, and one named for no session's id has
+no session a node could say ended. The line each pass ends on says
+how many cells it read present on the machine's mesh, since a pass
+that read none where cells stand keeps no tree for a cell and reads,
+in every other line, like one that read them all. Each take waits as an idle take does, none is begun
 under an armed act or a call the person is on, and `sweep.log` gets
 a line as each is asked (`hyphaTreeAsked`, with its hypha, why and
 size) and as it ends (`hyphaTreeReleased`, with what its provider
@@ -2443,13 +2449,27 @@ one line says that a tree went and where its work is.
 
 A machine is held to listing by a file: while
 `hypha-trees-list-only` stands beside `sweep.log`, in the work state
-folder (`~/.local/state/pi/agentic-harness.pi/work/`), every pass
-that would take only lists. It says each tree and what a pass would
-do, counting as an hourly pass counts, writes no list, so no tree's
-day begins, and releases nothing; its first line says so, with the
-file's own first line, which is for who holds the machine and why.
-Removing the file lifts the hold: the next pass lists for a day and
-the one after that day releases. Where it can't be told whether the
+folder (`~/.local/state/pi/agentic-harness.pi/work/` unless
+`XDG_STATE_HOME` moves the state), every pass that would take only
+lists. It says each tree, counting as an hourly pass counts, writes
+no list, so no tree's day begins, and releases nothing; its first
+line says so, as `pi-sweep: hypha trees: this machine's passes only
+list, writing no list and releasing nothing, while FILE stands`,
+FILE being the file's whole path, with the file's own first line,
+which is for who holds the machine and why. That line is how to
+know the hold is read: a file laid at another name, or under
+another state folder than the one the sweep's unit reads, holds
+nothing and no line says so. A pass asked only to list says the
+hold too, so `--hypha-trees=list` run as the unit runs tells at
+once whether a file just laid holds. The file is looked at again
+before each take, so one laid while a pass releases stops the rest
+of that pass, said as a pass that stood down. Removing the file
+lifts the hold. A day that began before the hold runs on under it,
+since a held pass writes nothing: a tree first listed a day or more
+before is released by the first pass once the file is removed, and
+any other a day after its first listing, and each held pass says of
+each tree which it is. Removing `hypha-trees-listed.json` beside it
+starts every tree's day anew. Where it can't be told whether the
 file stands, the machine is held. The file is any session's to lay
 or remove, as the list beside it is any session's to write: it is a
 brake for a machine's owner to read its first list by, and keeps
