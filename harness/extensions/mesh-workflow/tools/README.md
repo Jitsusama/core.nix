@@ -22,7 +22,8 @@ same holds of `end`, `need`, `recall`, `send`, whose
 node let go and `send-known-lately.ts` the addresses written to
 with no presence, and `sprout`, whose
 `sprout-ramus.ts` is a call's title, the ramus germinated for a
-piece of the session's hypha, and whose `sprout-folder.ts` is what a
-refused folder is answered. What each
+piece of the session's hypha, whose `sprout-folder.ts` is what a
+refused folder is answered, and whose `sprout-tolerates.ts` is the
+keys of the taints a start's work tolerates. What each
 tool is for is said in [the extension's notes](../README.md) and in
 the file's own opening comment.

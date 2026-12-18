@@ -96,7 +96,6 @@ import {
 	questArrivedFor,
 } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
-import { type ParkedCarried, parkedSaid } from "./parked-along.ts";
 import {
 	keepArrivedProposed,
 	type ProposedCarried,
@@ -435,7 +434,7 @@ export interface StandsFrom {
  * keeps each as its own. One left out, as where none stands or
  * nothing is known of it, leaves where it lands as it was.
  */
-export interface StandingCarried extends ParkedCarried {
+export interface StandingCarried {
 	/**
 	 * What the session waits on its person for, as its kept file holds
 	 * it (../session/kept-wants.ts), none where none stands.
@@ -468,7 +467,6 @@ export function standsAlong(
 export function standingSaid(carrying: StandingCarried): StandingCarried {
 	const { wants, looks, waiting, proposed } = carrying;
 	return {
-		...parkedSaid(carrying),
 		...(proposed === undefined ? {} : { proposed }),
 		...(wants === undefined ? {} : { wants }),
 		...(looks === undefined ? {} : { looks }),

@@ -407,6 +407,14 @@ impl Record {
         self.roused > after
     }
 
+    /// The count it last moved at, where that move was by a saying
+    /// that may wake its cell and no read has shown it since; none
+    /// where its last move was by no such saying or a read showed it.
+    pub(super) fn roused_unshown(&self) -> Option<u64> {
+        let unshown = self.roused > 0 && self.roused == self.seq && self.read == Read::No;
+        unshown.then_some(self.roused)
+    }
+
     /// Marks this record as moved by a saying that may wake its cell
     /// where such a saying finds `unit` as a lane alone left it: where
     /// it senses `unit` and moved since it last was so marked, the
@@ -478,14 +486,14 @@ impl Record {
     }
 
     /// The record as its cell reads it, the sense going by `want`; or,
-    /// where `proof` is only a name, as any reader may: a refusal then
-    /// says no row of the table its cell alone may read. A refusal
+    /// where `proof` is only a name or a hold, as any reader may: a
+    /// refusal then says no row of the table its cell alone may read. A refusal
     /// of a sound sense whose unit is shut to its cell says `shut`:
     /// it passes once the unit is open, so its cell keeps it said.
     pub(super) fn shown(&self, want: &str, proof: Proof) -> Value {
         let (state, why) = match (&self.stands, self.ended) {
             (Stands::Refused(refused), _) => {
-                let named = refused.named.as_ref().filter(|_| proof == Proof::Named);
+                let named = refused.named.as_ref().filter(|_| proof != Proof::Alone);
                 ("refused", Some(named.unwrap_or(&refused.why)))
             }
             (Stands::Taken(_), true) => ("ended", None),

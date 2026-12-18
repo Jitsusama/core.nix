@@ -27,7 +27,9 @@
  * Each ask of the node says the fence the session declares it runs in
  * (fence-declaration.ts), which the node judges where it may go by; a
  * fresh session whose fence was declared starts with `PI_SANDBOX` set
- * to it.
+ * to it. A pi that starts strict on a cloud room starts only where the
+ * room says it starts one so, and stands only where its node says it
+ * began so (lib/internal/room/strict-fence.ts).
  *
  * Long because a held start's whole road is one decision read in one
  * place: which machine, what the node is asked, which names a re-ask
@@ -43,10 +45,9 @@ import { stripVTControlCharacters } from "node:util";
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { shellQuote } from "../../../lib/core/internal/terminal/drivers/shared.ts";
 import { isRoom } from "../../../lib/internal/away/room.ts";
-import {
-	type DeclaredFence,
-	FENCE_TESTS,
-	type FenceDeclaration,
+import type {
+	DeclaredFence,
+	FenceDeclaration,
 } from "../../../lib/internal/fence/fence-declaration.ts";
 import { declaredSandbox } from "../../../lib/internal/fence/fence-lifted.ts";
 import { STAGE_VARIABLE } from "../../../lib/internal/fence/fence-stage.ts";
@@ -63,11 +64,20 @@ import {
 	roomLayout,
 	roomTrees,
 } from "../../../lib/internal/room/layout.ts";
-import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import {
-	type SettledWorkplace,
-	whyUntold,
-} from "../../../lib/internal/workplace/workplace.ts";
+	beganStrict,
+	ownMachine,
+	type StrictRoom,
+	strictByNode,
+	strictPlanned,
+	strictRefused,
+	strictUnread,
+	strictUnstarted,
+	toldStrict,
+	wordsRefused,
+} from "../../../lib/internal/room/strict-fence.ts";
+import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
+import type { SettledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
 import { questAddress, sessionAddress } from "../../../lib/mesh/address.ts";
 import {
 	agentIsPi,
@@ -80,6 +90,7 @@ import {
 	type StartAnswer,
 	startAt,
 } from "../../../lib/mesh/node.ts";
+import { nodesMycelium } from "../../../lib/mesh/nodes-program.ts";
 import {
 	type Need,
 	namesOtherMachine,
@@ -510,7 +521,7 @@ export function shareThrough(exec: Exec): ShareQuest {
 			? [...SEAT_WORDS, undefined]
 			: [undefined];
 		const asks = (word?: SeatWord) =>
-			exec("mycelium", word === undefined ? words : [...words, word]);
+			exec(nodesMycelium(), word === undefined ? words : [...words, word]);
 		let tried = 0;
 		let answer = await asks(by[tried]);
 		// A refused share's line is read before it is asked again: one that
@@ -638,7 +649,7 @@ function saidOf(machine: string, said: string): string {
  */
 export function makeFolderThrough(exec: Exec): MakeRoomFolder {
 	return async (machine, folder) => {
-		const { code, stdout, stderr } = await exec("mycelium", [
+		const { code, stdout, stderr } = await exec(nodesMycelium(), [
 			"run",
 			"--need",
 			`machine=${machine}`,
@@ -947,10 +958,7 @@ function opensWithPi(command: string): boolean {
 	return agentIsPi(program);
 }
 
-/**
- * Programs that start the command after their `--` in place of
- * themselves, so a pi there is the session the spawn starts.
- */
+/** Programs that start what follows their `--`, so a pi there is the session. */
 const HOLDERS = new Set(["mycelium"]);
 
 /**
@@ -1105,60 +1113,20 @@ export function roomPiWords(command: string): string[] | undefined {
 
 /**
  * Why a pi a spawn would start on a cloud room is refused here, before
- * its node is asked. A room starts every session at its own fence
- * level, its launcher's, and none strict: handed strict, a room of
- * 4 December's morning refused it as it began, with exit 64, after its
- * start already answered as started (the room bar's pi-session-home),
- * so two starts that nobody declared a fence for, and a strict spawner
- * made strict, ended unseen (WCJQSG [db847c30]); a later image passes
- * the word over and starts it at fence, looser than it was declared.
- * Nothing is declared for it, since the fence is a claim about the work
- * only its spawner can make (ISXEG8's tests). A pi the room's launcher
- * can't take word for word is refused too, since it would be held and
- * never start (roomPiWords). None for a spawn handed the fence; none
- * for one handed nothing, as a reopen is, which keeps its own (council
- * 000002 on #2809, F1); and none for a command of the caller's own,
- * which the room runs as a command, not as a session of its own.
+ * anything is shared or its node asked to start it. A pi the room's
+ * launcher can't take word for word would be held and never start
+ * (roomPiWords). One that would start strict, declared so or handed
+ * strict by a strict spawner, is refused unless the room declares that
+ * it starts a session so, which `strict` reads (room/strict-fence.ts).
+ * None for a spawn handed the fence; none for one handed nothing, as a
+ * reopen is, which keeps its own (council 000002 on #2809, F1).
  */
-function roomRefuses(asked: HeldSpawn): string | undefined {
-	if (!startsPi(asked.command)) return undefined;
-	const own = ownMachine(asked);
-	if (asked.sandbox === "strict") {
-		return `Nothing was started: ${asked.machine} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its hypha with need-add. ${FENCE_TESTS} Work that fails either test starts on ${own.said}: ${own.naming}.${own.unread}`;
-	}
-	if (roomPiWords(asked.command) === undefined) {
-		return `Nothing was started: ${asked.machine} is a cloud room, which starts a session only for pi named bare with plain words, told word for word. Any other command it runs as its worker inside the fence, where the room's pi can't start, though the start still answers as started. This command isn't that: ${asked.command}. Spawn it as pi with options a shell reads as themselves, its first words given as the spawn's note, or start it on ${own.said}: ${own.naming}.${own.unread}`;
-	}
-	return undefined;
-}
-
-/**
- * The person's own machine as a line sends work to it: how the line
- * says it, how a spawn names it, and, where the line has no name for
- * it, a sentence saying why. Told a name, the line says it. Told
- * nothing, it says the machine's role and leaves the name to whoever
- * spawns, so the way through stays open and no sentence names an empty
- * machine, and says the config names none, so whoever reads it knows a
- * setting would. Told wrongly, it says the same role and which way the
- * config failed, in the reader's fixed words, rather than reading as a
- * machine told nothing.
- */
-function ownMachine(asked: HeldSpawn): {
-	readonly said: string;
-	readonly naming: string;
-	readonly unread: string;
-} {
-	const place = asked.workplace ?? {};
-	const own = place.ownMachine;
-	const why = whyUntold(place);
-	return {
-		said: own ?? "a machine of the person's own",
-		naming: `name ${own ?? "that machine"} as ${own === undefined ? "the spawn's" : "its"} machine, with no cloud need`,
-		unread:
-			why === undefined
-				? ""
-				: ` Which machine that is isn't told here: ${why}.`,
-	};
+async function roomRefuses(
+	asked: HeldSpawn,
+	strict: StrictRoom,
+): Promise<string | undefined> {
+	if (roomPiWords(asked.command) === undefined) return wordsRefused(asked);
+	return asked.sandbox === "strict" ? strictRefused(asked, strict) : undefined;
 }
 
 /**
@@ -1240,7 +1208,7 @@ export function joinLine(attach: readonly string[]): string {
 /**
  * Starts the session held on `asked.machine` and opens a terminal here
  * joined to it, or, on a dry run, says what it would do and asks the
- * node nothing.
+ * node nothing but what a room declares of its strict fence.
  */
 export async function spawnHeld(
 	asked: HeldSpawn,
@@ -1248,16 +1216,23 @@ export async function spawnHeld(
 	share: ShareQuest = shareByMycelium,
 	names: StartNames = namesHere,
 	makeFolder: MakeRoomFolder = makeFolderByMycelium,
+	strictRoom: StrictRoom = strictByNode,
 ): Promise<HeldSpawnOutcome> {
 	const here = isThisMachine(asked.machine);
 	const onRoom = startsOnRoom(asked) && !here;
-	if (onRoom) {
-		const refusal = roomRefuses(asked);
+	// A command of the caller's own the room runs as a command, not as
+	// a session of its own, so only a pi is judged as a room's.
+	const pi = startsPi(asked.command);
+	const strict = onRoom && pi && asked.sandbox === "strict";
+	if (onRoom && pi) {
+		const refusal = await roomRefuses(asked, strictRoom);
 		if (refusal !== undefined) {
 			countUnlike("harness:spawn");
 			return { ok: false, refusal };
 		}
 	}
+	// A room starts a session at the fence its node is told.
+	const fence = strict ? toldStrict(asked.fence) : asked.fence;
 	const room = roomLayout();
 	const resolved =
 		(onRoom
@@ -1288,7 +1263,6 @@ export async function spawnHeld(
 	// asks for only where that is under the room's trees, and otherwise in
 	// a lane's folder of its own made there. Any other command begins in
 	// the folder it asks for where that is the room's, else in the trees.
-	const pi = startsPi(asked.command);
 	const trees = roomTrees(room);
 	const makes = onRoom && pi && !isRoomLane(asks, room);
 	const begins = onRoom && (makes || !isRoomFolder(asks, room)) ? trees : asks;
@@ -1306,7 +1280,7 @@ export async function spawnHeld(
 			return {
 				ok: true,
 				planned: true,
-				message: `${chosenFor(asked)}Would ${sharing}ask ${asked.machine}'s mycelium node to start a held session in ${where}, running: ${asked.command}, and open no window. Nothing was started.${aside}`,
+				message: `${chosenFor(asked)}Would ${sharing}ask ${asked.machine}'s mycelium node to start a held session in ${where}, running: ${asked.command}, and open no window. Nothing was started.${strict ? strictPlanned(asked.machine) : ""}${aside}`,
 				details: {
 					machine: asked.machine,
 					needs: asked.needs.map(needWords),
@@ -1391,7 +1365,7 @@ export async function spawnHeld(
 	const alike = {
 		machine: asked.machine,
 		needs: asked.needs,
-		...(asked.fence ? { fence: asked.fence } : {}),
+		...(fence ? { fence } : {}),
 		...(begins !== undefined ? { folder: begins } : {}),
 		command: words(asked.command),
 	};
@@ -1466,9 +1440,11 @@ export async function spawnHeld(
 			: "No answer this harness can read came";
 		return {
 			ok: false,
-			refusal: onLog
-				? `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, as session ${onLog}, so look for it there. Spawned again from this session within ten minutes of this answer, it is refused rather than asked again, since a second start could put two pis on its log.${unshared}`
-				: `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, so look for it there before spawning it again. Spawned again within ten minutes, it is asked under the same name, which a node that knows start names answers with that start rather than starting another; an older node starts another.${unshared}`,
+			refusal: strict
+				? strictUnread(asked, answer.reason, onLog, unshared)
+				: onLog
+					? `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, as session ${onLog}, so look for it there. Spawned again from this session within ten minutes of this answer, it is refused rather than asked again, since a second start could put two pis on its log.${unshared}`
+					: `${came} from ${asked.machine}'s start: ${answer.reason}. It may still start there, so look for it there before spawning it again. Spawned again within ten minutes, it is asked under the same name, which a node that knows start names answers with that start rather than starting another; an older node starts another.${unshared}`,
 			mayStillStart: true,
 		};
 	}
@@ -1483,7 +1459,9 @@ export async function spawnHeld(
 			ok: false,
 			refusal:
 				earlier === undefined
-					? `Nothing was started on ${asked.machine}: ${answer.reason}.${unshared}`
+					? strict && !answer.unreached
+						? strictUnstarted(asked, answer.reason, unshared)
+						: `Nothing was started on ${asked.machine}: ${answer.reason}.${unshared}`
 					: answer.unreached
 						? `No node answered ${asked.machine}'s start: ${answer.reason}.${earlier}`
 						: `${asked.machine}'s node started nothing for this ask: ${answer.reason}.${earlier}`,
@@ -1491,13 +1469,29 @@ export async function spawnHeld(
 			...(answer.unreached && !reused ? { noNodeAsked: true as const } : {}),
 		};
 	}
+	// One that was to start strict stands only where its node says its
+	// hold began so: any other is ended, and nothing joins it.
+	const began = strict
+		? await beganStrict(asked, answer.started, strictRoom)
+		: undefined;
+	if (began?.ok === false) {
+		countUnlike("harness:spawn");
+		return { ok: false, refusal: `${began.refusal}${unmade}${unshared}` };
+	}
 	const outcome = window
 		? await joined(asked, answer.started, here)
 		: leftHeld(asked, answer.started);
+	// The fence a room's node says its hold began in, where it says one:
+	// on a machine whose pi fences itself that word is not its launcher's.
+	const inFence = answer.started.fence;
 	return outcome.ok
 		? {
 				...outcome,
-				message: `${outcome.message}${aside}${unmade}${unshared}`,
+				message: `${outcome.message}${began?.said ?? ""}${aside}${unmade}${unshared}`,
+				details: {
+					...outcome.details,
+					...(inFence && onRoom ? { began: inFence } : {}),
+				},
 				...(named ? { named } : {}),
 			}
 		: { ...outcome, refusal: `${outcome.refusal}${unmade}${unshared}` };

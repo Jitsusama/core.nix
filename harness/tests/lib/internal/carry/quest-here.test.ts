@@ -277,7 +277,7 @@ describe("what a quest has on this machine", () => {
 
 	it("names a Wharf tree by the src its checkout stands in", () => {
 		const at = stores();
-		// A World dev-tree stands as trees/<name>/src, its git in src, while
+		// A Wharf dev-tree stands as trees/<name>/src, its git in src, while
 		// the quest's README names trees/<name>, as tree-add writes it
 		// (0FX11G's and MZ5YL7's carries, 27 November).
 		const world = join(at.root, "wharf", "trees", "dev");

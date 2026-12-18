@@ -39,6 +39,11 @@ reached are a place's, told in its machines' config.
 - **`lane.ts`**: the folder a spawn names for a session's lane
   under the room's trees, by the session's own id, and whether a
   folder is the one a spawn made for a given session.
+- **`strict-fence.ts`**: the fence a pi a spawn starts begins in on
+  a room: what the room declares of its strict fence read before
+  anything is shared, the fence its node says the hold began in read
+  after, a hold that began in any other ended, and the words of each
+  refusal, the room first and then the cause.
 - **`lane-capture.ts`**: the capture of what is only in a lane's
   folder, read back before it counts: the files outside its `.tmp`
   and, of each repository to six levels, its uncommitted changes as a
@@ -54,15 +59,44 @@ reached are a place's, told in its machines' config.
   For the machine's sweep it moves the folder aside whole first, and
   one that holds more than a capture keeps is set aside with a note
   in place of staying.
-- **`lane-aside-work.ts`**: whether a folder set aside holds work
-  no remote has, asked before it goes: every repository in it found,
-  however deep, and asked for a commit no remote's branch holds, a
-  stash and an uncommitted change, any of which keeps it aside; and
-  the files outside any repository that go unkept, counted.
+- **`lane-aside-door.ts`**: the door a repository in a folder set
+  aside is held to before any git of the sweep reads it: read as git
+  would by its files, and its settings by git's own reading of the
+  one file in no repository, open only where they say nothing that
+  moves its refs or has git read another folder's files as its own,
+  and for a linked tree only where its store names it back. A tree
+  linked to a store in the same folder is shut in words of its own,
+  which the pass counts apart: no pass reads it, so its folder never
+  goes by its days.
+- **`lane-aside-disk.ts`**: the room a disk has for what a keep is
+  about to write: none from nine tenths full, counted as `df` does.
+- **`lane-aside-sums.ts`**: the sums a keep's files are read back
+  by: one file by its own, and a folder of files copied as they lay
+  by one sum over them all; the bytes such a folder holds, asked
+  before anything is written; and the removal of what a keep wrote,
+  read-only folders included.
+- **`lane-aside-keep.ts`**: the work one repository of such a folder
+  holds that no remote has, kept and read back: the commits of every
+  ref of its own and every entry of its stash as a bundle whose pack
+  git reads whole, its uncommitted changes as a patch kept by its
+  sum, the never-added files a history guard moved aside in its git
+  folder as files, and of a tree linked to a store elsewhere its
+  head, its own refs and its files alone.
+- **`lane-aside-work.ts`**: the git work of a folder set aside,
+  kept whole before the folder may go: every repository in it found,
+  however deep, held to the door and kept in a folder of the sweep's
+  own on the same disk with a note of what it holds and how it comes
+  back, one keep where nothing moved since the last and none left
+  that a pass cut short; the folder kept aside where any part can't
+  be kept; and the files outside any repository that go unkept,
+  counted.
 - **`lane-aside.ts`**: an ended session's folder that holds more
   than a capture keeps, set aside whole on its own disk with a note
-  of where it stood and whose it was: taken only by that note once
-  its seven quiet days have passed, its days begun again where
+  of where it stood and whose it was: its git work kept at the first
+  pass that finds none kept, said in its note and its hypha's
+  Journey, taken only by that note once its seven quiet days have
+  passed and that work is kept afresh, never at the pass that first
+  asked for it, its days begun again where
   something stands in it, and given back to where it stood for a
   living session that asks.
 - **`lanes-listed.ts`**: how a lane's folder is judged from what
@@ -71,7 +105,8 @@ reached are a place's, told in its machines' config.
   its age), and its line in a list.
 - **`lanes-pass.ts`**: one pass of the machine's sweep over every
   lane's folder under a room's trees: the list, the take of an ended
-  session's that nobody stands in, the folders set aside and the
-  take of those whose quiet days have passed, the one line to a
+  session's that nobody stands in, the folders set aside, the keep
+  of their git work and the take of those whose quiet days have
+  passed, the one line to a
   living session of its own, and the settling of what a pass cut
   short left.

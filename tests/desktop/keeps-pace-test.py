@@ -4,12 +4,15 @@ The area times a launcher under load against the load frozen, and each subtest s
 the guest's busy time the kernel counted stolen in each turn (keeps_pace.py), so a run that fails
 on the net shows whether the builder took the time or the shell spent it. What it reads of the
 builder's /proc, its VM's memory and what NUMA balancing took, is held beside this, in
-keeps-pace-proc-test.py.
+keeps-pace-proc-test.py. Its last case reads the area's own tests, for what each has made and
+taken away while its load runs.
 """
 
 from __future__ import annotations
 
+import ast
 import math
+from pathlib import Path
 
 from keeps_pace import (
     BUILDER_LOOP,
@@ -27,6 +30,11 @@ from keeps_pace import (
     ticks,
 )
 
+# The area's tests, beside this file, the fixture that loads every core, and the one fixture
+# made and taken away while it runs: the storm, which waits as long as a storm takes under it.
+AREA = "desktop-keeps-pace-vm-test.py"
+LOAD = "loaded"
+UNDER_THE_LOAD = {"storm"}
 # A turn's busy ticks, and a builder that ran the guest half of them under load.
 BUSY = 1000
 HALVED = 2.0
@@ -341,3 +349,33 @@ def test_the_ledger_says_no_share_for_a_turn_it_never_counted() -> None:
         "the guest counted 0 of 0 busy ticks stolen under load, against 500 of 1000 frozen,"
         " so no share"
     ), f"the ledger said {said!r}"
+
+
+def asked_for(test: ast.FunctionDef) -> list[str]:
+    """Give the fixtures a test asks for by name, in the order pytest makes them."""
+    return [
+        name.value
+        for marked in test.decorator_list
+        if isinstance(marked, ast.Call) and ast.unparse(marked.func).endswith("usefixtures")
+        for name in marked.args
+        if isinstance(name, ast.Constant) and isinstance(name.value, str)
+    ]
+
+
+def test_only_the_storm_is_made_and_taken_away_while_the_load_runs() -> None:
+    """What a test asks for after the load is made under it, and taken away under it too.
+
+    pytest makes what a test asks for in the order named and takes it away in the other, so
+    whatever is named after the load waits for its windows to go while every core is busy. The
+    pages' did, and a wait of 30 s ran 31.43 s after a subtest that had passed (2026-12-18).
+    """
+    area = ast.parse(Path(__file__).with_name(AREA).read_text())
+    tests = [one for one in area.body if isinstance(one, ast.FunctionDef)]
+    loaded = {one.name: asked_for(one) for one in tests if LOAD in asked_for(one)}
+    assert loaded, f"no test in {AREA} asks for {LOAD!r}, so nothing was read"
+    under = {
+        name: sorted(set(asked[asked.index(LOAD) + 1 :]) - UNDER_THE_LOAD)
+        for name, asked in loaded.items()
+    }
+    wrong = {name: made for name, made in under.items() if made}
+    assert not wrong, f"made and taken away while the load runs, so named after it: {wrong}"

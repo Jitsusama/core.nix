@@ -217,6 +217,30 @@ QtObject {
         Expect.same("nothing is read of no record",
             [Void.lines("VOIDAA", null), Void.lines("VOIDAA", [{ line: key, event: "routed" }])],
             [[], []]);
+        // Every line the program kept asked every event the void wrote who has it, each
+        // time the void wrote one (Joel's journal, 2026-12-18, a chord heard 51 ms late
+        // behind it). Counted by how often an event's line is read, never by a clock.
+        {
+            let reads = 0;
+            const counted = event => new Proxy(event, { get: (written, field) => {
+                reads += field === "line" ? 1 : 0;
+                return written[field];
+            } });
+            const minutes = Array.from({ length: 40 }, (_, minute) => minute + 10);
+            const wrote = minutes.map(minute => ({ line: `2026-12-16 08:${minute}`,
+                event: "unheld", tried: [], near: [], at: `08:${minute}`,
+                words: `line ${minute}`, since: when(8, minute), ms: 300, by: "line" }));
+            const cells = minutes.map(minute => ({ line: `2026-12-16 08:${minute}`,
+                event: "spawned", cell: "OSPR01", who: "Mend the shoal", machine: "skiff",
+                since: when(8, minute), ms: 52000, by: "line" }));
+            const many = wrote.concat(cells).map(counted);
+            Expect.same("forty lines the program kept are each read, a cell having each",
+                Void.lines("VOIDAA", many).map(one => one.undo),
+                minutes.map(minute => `08:${minute}`));
+            Expect.expect("forty kept lines read each of the void's eighty events a few times "
+                + "in all, not once a line", reads <= 4 * many.length,
+                `${reads} reads of a line over ${many.length} events`);
+        }
 
         // What the list says of them: who has each by its address, and how the others stand.
         const says = one => {

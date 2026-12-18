@@ -31,8 +31,18 @@ describe("what a pi-carry says its arrival takes", () => {
 	// reads only the older, and takes a line without it for no word.
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"landsParked":true}',
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"packsParked":true,"landsParked":true}',
 		);
+	});
+
+	// A node asks the pack's words only of a machine that says so.
+	it("says it packs a parked session where it lies, on any disk", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())];
+
+		expect(
+			said.map((line) => JSON.parse(line).packsParked),
+			"a room's disk and one that is none",
+		).toEqual([true, true]);
 	});
 
 	// A pi-carry from before the key refuses `--parked` as an option it
@@ -139,7 +149,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"landsParked":true}';
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHiddenNames":true,"scratchGzipped":true,"scratchAhead":true,"packsParked":true,"landsParked":true}';
 		expect(takesSaid(diskOf("/wharf", "/wharf/trees")), "no store").toBe(none);
 		expect(
 			takesSaid(diskOf("/wharf/wharf.git/objects", "/wharf/trees")),

@@ -38,12 +38,14 @@ impl Trips {
 }
 
 /// The quiet round trip after hearing `rtt`: most of the way to a faster
-/// one at once, and a thousandth of the way to a slower one.
+/// one at once. For slower replies keep the same five-minute memory
+/// as when each 300 ms reply moved it a thousandth of the way.
 fn quiet(least: f64, rtt: f64) -> f64 {
     if rtt < least {
         least * 0.1 + rtt * 0.9
     } else {
-        least * 0.999 + rtt * 0.001
+        let keep = 0.999_f64.powf(crate::probe::INTERVAL_S / 0.3);
+        least * keep + rtt * (1.0 - keep)
     }
 }
 
@@ -65,10 +67,27 @@ mod tests {
         trips.heard("1.1.1.1", Some(40.0));
         trips.heard("1.1.1.1", Some(20.0));
         assert!(quiet_of(&trips, "1.1.1.1") < 23.0, "{:?}", trips.quiet());
-        for _ in 0..100 {
+        // About half a minute of queueing must not double the baseline.
+        for _ in 0..33 {
             trips.heard("1.1.1.1", Some(200.0));
         }
         assert!(quiet_of(&trips, "1.1.1.1") < 40.0, "{:?}", trips.quiet());
+    }
+
+    #[test]
+    fn status_pings_keep_the_same_memory_with_fewer_wakes() {
+        let mut trips = Trips::default();
+        trips.heard("host", Some(20.0));
+        // In nine seconds the old probes had heard 30 slower replies.
+        for _ in 0..10 {
+            trips.heard("host", Some(200.0));
+        }
+        let after = quiet_of(&trips, "host");
+        let expected = 200.0 - 180.0 * 0.999_f64.powi(30);
+        assert!(
+            (after - expected).abs() < 1e-9,
+            "after nine seconds: {after}"
+        );
     }
 
     #[test]

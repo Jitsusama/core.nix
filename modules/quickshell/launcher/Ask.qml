@@ -203,7 +203,12 @@ Provider {
             hue: "action",
             stays: true,
             run: () => {
-                Sessions.talk(session.address, carried(question, answered));
+                // Kept as sent and not delivered from this Return, as a field's words
+                // are, so a refusal judged after its answer still holds them (Agents'
+                // refusedAfar).
+                if (Sessions.talk(session.address, carried(question, answered)))
+                    launcher.drafts.saidBeside(String(session.address).toUpperCase(),
+                        carried(question, answered));
                 // To its page in Agents, which holds its Talk and what it said back.
                 launcher.goTo({ trail: ["collection:agents"].concat(agents.pageWalk(session)
                     .map(row => launcher.steadyId(row))), spot: "" });

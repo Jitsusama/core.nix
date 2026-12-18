@@ -23,15 +23,15 @@
 //! ([`Shared::retimed`](super::super::reading::Shared::retimed)), so
 //! the watch's word of the new time moves no generation. A keep then
 //! names nothing and moves nothing, since no reading holds a file's
-//! time. The keep, of which machine carries the session, and the
-//! watch, of whose process the file names, each ask what is kept,
-//! where that stands at the file's stamp, in the place of reading
-//! the file ([`Folders::facts_of`]).
+//! time. The keep, of which machine carries the session, asks what
+//! is kept, where that stands at the file's stamp, in the place of
+//! reading the file, as the watch does of whose process each file
+//! names where it reads every presence ([`Folders::facts_of`]).
 //!
 //! What is kept moves by its times alone. A file replaced as it was
 //! given the time, or written then to another length, mode or count
-//! of names, is found at another stamp by the next look and by the
-//! watch, which moves the generation as for any change, and is read.
+//! of names, is found at another stamp by the watch, which moves
+//! the generation as for any change, and is read by the next look.
 //! A file whose stamp before is not the kept one, as one another
 //! program wrote since the last look or one no look has read, and
 //! one given its time while a look is under way, which may keep what
@@ -72,11 +72,10 @@ impl Folders {
     }
 
     /// What the presence `file` in `presence` says of its session,
-    /// as the store's watch asks of a file it was told was written,
-    /// to learn whose process it names: by what is kept of the file,
-    /// where that stands ([`Self::kept_at`]), and by reading it
-    /// where none does. A file given a time is told of as one
-    /// written is, and names no process it didn't name before.
+    /// as the store's watch asks of each file where it reads them
+    /// all, to learn whose process it names: by what is kept of the
+    /// file, where that stands ([`Self::kept_at`]), and by reading
+    /// it where none does.
     pub(super) fn facts_of(&self, presence: &Folder, file: &str) -> Option<Arc<Facts>> {
         match self.kept_at(presence, file) {
             Some(kept) => kept.facts,

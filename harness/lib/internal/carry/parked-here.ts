@@ -65,7 +65,7 @@ import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 import { clearParked, PARKED_EXIT, sayParked } from "../session/park.ts";
 import { markParked } from "../session/park-marker.ts";
 import { wakeNamed } from "../session/park-wake.ts";
-import { ARRIVALS, keepBeside, recordRead } from "./arrival-record.ts";
+import { ARRIVALS, recordRead, writeWithArrivals } from "./arrival-record.ts";
 import { arrivedIn } from "./arrive.ts";
 import { arrivedSays } from "./arrived-says.ts";
 import { doneFileOf, readHandover } from "./handover.ts";
@@ -332,10 +332,11 @@ export async function landedParked(arrived: ArrivedParked): Promise<number> {
 		ms: Math.round(performance.now() - began),
 	};
 	try {
-		keepBeside(
+		writeWithArrivals(
 			scratch,
 			landedName(session),
 			`${JSON.stringify({ at: new Date().toISOString(), ...line })}\n`,
+			"this landing",
 		);
 	} catch (error) {
 		process.stderr.write(

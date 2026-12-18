@@ -1,0 +1,7 @@
+{
+	"name": "ASKS_WITHIN_MS",
+	"where": "lib/mesh/nodes-program.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "The longest a node has to say which build it runs before a command runs the search path's program instead. The ask is made where a command's words are put together, which waits on it, so it is kept short: a node that answers took 52 ms on a cloud room, the start of the asking process included, and forty times that still holds a command up no longer than a person notices once."
+}

@@ -504,15 +504,17 @@ impl<S: Store> Present<'_, S> {
     /// Lets go what this connection holds, its leases before its
     /// presence, and closes it; the session it held, if any. A
     /// presence that says its session ended stands on a while for
-    /// its last word ([`Self::lets_presence_go`]).
+    /// its last word ([`Self::lets_presence_go`]), judged by the
+    /// hold it ran in, which is read before the connection goes.
     pub(super) fn let_go(&self) -> Option<String> {
         if let Some(holding) = self.holdings.of(self.id) {
             self.unlease(&holding.session);
         }
         let wake = (self.holdings.lock().connections.get(&self.id))
             .and_then(|connection| connection.wake.clone());
+        let began = self.began_in();
         let holding = self.holdings.close(self.id)?;
-        self.lets_presence_go(&holding.session);
+        self.lets_presence_go(&holding.session, began);
         unmark(wake.as_deref(), &holding.session);
         Some(holding.session)
     }
@@ -683,12 +685,10 @@ impl<S: Store> Present<'_, S> {
         if let Some(wake) = wake {
             self.holdings.take_up_kept(self.shared, Some(wake));
         }
+        self.presents_in(wake);
         let ended = {
             let mut held = self.holdings.lock();
             let connections = &mut held.connections;
-            if let Some(ours) = connections.get_mut(&self.id) {
-                ours.wake = wake.map(str::to_owned);
-            }
             let free = (connections.get(&self.id)).is_some_and(|ours| ours.holding.is_none());
             let stood: Vec<(u64, i32, bool)> = (connections.iter())
                 .filter(|(_, other)| {

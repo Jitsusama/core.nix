@@ -94,8 +94,10 @@ Forms:
            with --session and --parked, asked by a node, pack only
            the session named, where it lies parked and with no pi
            started, so that it lands parked: it exits 1, nothing
-           written, where the session isn't parked or can't go so;
-           --hypha takes the rest of the hypha's work with it
+           written, where the session isn't parked or can't go
+           whole; --hypha takes the rest of the hypha's work
+           first, and then exits 1 too where the session went
+           and some of that rest didn't
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
            carried it and why; --say has one that came whole
@@ -131,7 +133,9 @@ Forms:
            and stands where it went, it lets go of no tree: it
            retires that session's park here, its marker, cache
            carry and timed wake, and says one line of kind park,
-           retired, or kept and why, exiting 0 for either
+           retired, or kept and why, exiting 0 for either and 1
+           where a park stands that it could neither retire nor
+           tell from the one that was packed
   lands    say what this machine's arrival would refuse of a
            session's trees by what stands here now, before the
            session quits where it runs: handed the trees as one

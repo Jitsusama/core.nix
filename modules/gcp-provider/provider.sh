@@ -75,7 +75,9 @@
 # `start` starts a place's stopped VM again, on the disk it kept, for
 # the same askers, while room is left under the most, and is written
 # down in `stops` as a stop is. Its end counts from the start, as
-# Compute Engine counts it.
+# Compute Engine counts it. It answers once the VM's boot says it
+# answers, or four minutes after it was asked, so its node's first dial
+# meets a machine that answers.
 # `read` has a place read a stopped place's disks, as copies attached
 # read-only, so what a stopped VM's lanes left is taken off it without
 # starting it or touching its disks; `let-read` is how the stopped
@@ -338,6 +340,30 @@ create_within=120
 # for its whole two minutes and asked about for two more left that
 # delete seconds before the node's kill.
 answer_within=240
+# The seconds a make by the cloud's API waits for its insert to end
+# before it answers with the VM the insert names, the insert running
+# still, once the cloud says that VM's disks as made of the image and
+# the data asked (insert_made). The cloud ended the inserts of the 22
+# rooms home made on 17 and 18 December 1 min 36 s to 7 min 19 s after
+# taking them, each filling its 1 TB data disk of the snapshot before
+# its VM ran, 9 of them past the make's 240 s, which would have failed
+# the make and deleted each; and home's node heard the make of one of
+# them 139 s after it asked (GEC99M 826f526f). A refusal said in these
+# seconds still ends the make, or tries the next zone: the project's
+# refused inserts said a zone out of stock 4.4 s on and a quota run
+# out 10 to 16 s on (10 December). One said later, as a zone out of
+# stock was 3 min 42 s and 8 min 8 s into a fill (5 December), would
+# have outrun the make's wait anyway; the place's first link reads it
+# and says the place gone (host_key), so its node releases it.
+insert_within=15
+# The longest a place's first link waits on an insert its make left
+# running before it asks the VM for its host key as of one made: past
+# the 7 min 19 s the longest insert above took, and short of the
+# fifteen minutes a node gives a first link (mycelium's
+# UNHEARD_HELLO_WITHIN) with the five a host key is then waited on.
+insert_runs_for=540
+# The seconds between two asks about an insert a first link waits on.
+insert_every=10
 # The seconds between two asks about a create still being made.
 ask_every=5
 # The seconds a make gives a clone of its zone's filled disk, the ask
@@ -362,6 +388,18 @@ clone_every=40
 # kill at the latest, where three waits of twenty after that end would
 # ask for it at the kill.
 settle_within=40
+# The longest a start waits for its machine's boot to say it answers,
+# counted from when the start was asked (boot_answers). Mycelium's node
+# waits five minutes for a start's answer (STARTED_WITHIN), and a start
+# by gcloud took 116 to 148 s to be answered on 1 December, so this
+# leaves a minute of the five for the rest of the start.
+boot_within=240
+# The seconds between two reads of a boot's word: the cloud answers ten
+# reads of one VM's guest attributes a minute at the most.
+boot_every=7
+# The longest gcloud is given to read a boot's word: under its own 600 s
+# one read could hold a start past the five minutes mycelium gives it.
+boot_read_within=20
 # An agents' room is a machine kept for days, as the person's is, so the
 # sessions carried to it outlive any twelve hours (WCJQSG b5f0e58a, after
 # Joel's ruling of 25 November that cloud hosts live for days): its offer
@@ -1273,7 +1311,7 @@ make_machine() {
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
   local data_fill data_of took the_filled clones_of='' cloned tidy_by unmade strays=()
-  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of='' words=()
+  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of='' words=() running
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1453,6 +1491,9 @@ make_machine() {
   data_at=${data#*,size=}
   data_at=${data_at%%GB*}
   data_of=${data##*,source-snapshot=}
+  # The data disk the VM is made with, which a create still running
+  # is read for too (insert_made).
+  [[ "${data_kept}" = none ]] || data_named=${name}-${data_disk}
   # One key for the link, pinned there to the link alone, and one for
   # `run`, for an account that may run anything but sudo.
   ssh-keygen -q -t ed25519 -N '' -C "${from}-links-${name}" -f "${dir}/key"
@@ -1593,7 +1634,6 @@ make_machine() {
       # Both disks are read in one curl where this make has a token
       # of the cloud's API, and by gcloud, one call each, where it
       # has none or the API didn't answer for one.
-      [[ "${data_kept}" = none ]] || data_named=${name}-${data_disk}
       left=$(wait_left 20 "${settle_by}")
       api_reads_made "${name}" "${zone}" "${data_named}" "${left}"
       [[ -z "${api_left}" ]] || {
@@ -1678,7 +1718,10 @@ make_machine() {
           keep_filled "${zone}" "${data_of}" "${data_kept}" "${data_at}" "${tidy_by}"
       fi
       took=$(api_since "${began}")
-      ! api_road || make_says "${name}" "${by}" "${as}" "made in ${zone} ${took} s after it was asked${filled_said}"
+      running=
+      [[ ! -s "${dir}/insert" ]] || running=", its insert running still"
+      ! api_road ||
+        make_says "${name}" "${by}" "${as}" "made in ${zone} ${took} s after it was asked${filled_said}${running}"
       jq -nc --arg place "${name}" --arg until "${until}" \
         '{place: $place, machine: $place, until: $until}'
       return 0
@@ -1723,7 +1766,11 @@ make_machine() {
 # anything, asking after the insert again and again (GEC99M d760df82:
 # 68.7 and 110.4 CPU s a make at home). The insert is written in the
 # place's folder once the cloud names it, as still_making writes
-# one, and waited on to the make's own end. One the cloud ends with
+# one, and waited on for insert_within seconds: one running still
+# then whose VM the cloud says made of what was asked (insert_made)
+# is that VM, the insert kept in the place's `insert` for its first
+# link to read the end of (host_key); any other is waited on to the
+# make's own end. One the cloud ends with
 # an error is its refusal, written in the place's `answer` as
 # gcloud's is, for the zone's stock to be read of. What the API
 # doesn't take goes to gcloud, as it always was, with why in
@@ -1775,8 +1822,20 @@ asks_create() {
       op=$(api_did name) || op=
       [[ "${op}" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || op=unnamed
       printf '%s %s %s\n' "${name}" "${zone}" "${op}" >>"${dir}/asked"
-      left=$(wait_left "${answer_within}")
+      left=$(wait_left "${insert_within}")
       within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
+      if [[ "${ended}" = 1 && "${api_left}" = "the cloud's API said no end of the create of ${name} in time" ]]; then
+        if insert_made "${name}" "${zone}"; then
+          printf '%s\n' "${op}" >"${dir}/insert"
+          api_did target
+          return 0
+        fi
+        # A VM the cloud doesn't say whole yet is waited on as
+        # every insert was, to the make's own end.
+        ended=0
+        left=$(wait_left "${answer_within}")
+        within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
+      fi
       if [[ "${ended}" = 0 ]]; then
         id=$(api_did target) || id=
         # An insert that says no id of what it made, which none has
@@ -1829,6 +1888,31 @@ asks_create() {
     id=$(still_making 124 "${name}" "${zone}") || return 1
   }
   printf '%s\n' "${id}"
+}
+
+# Whether the insert in api_op, of the VM $1 in zone $2, running still,
+# has made that VM as far as a make reads it: it names the VM's id, and
+# the cloud's API says, in one curl, the boot disk's image and id and,
+# where the make has a data disk, the snapshot or the disk it was made
+# of. Where the cloud says those before the insert ends, the make
+# needn't wait for a fill of the data disk to end. Whether what they
+# are made of is what was asked is the make's to judge after, as of
+# an insert that ended. A disk not said, or a read not answered, is
+# no VM made yet, and the insert is waited on as it always was.
+insert_made() {
+  local name=$1 zone=$2 image id left made_of
+  id=$(api_did target) || id=
+  [[ "${id}" =~ ^[0-9]+$ ]] || return 1
+  left=$(wait_left 10)
+  api_reads_made "${name}" "${zone}" "${data_named}" "${left}"
+  [[ -z "${api_left}" ]] || return 1
+  api_read boot "${name}" || return 1
+  read -r image id < <(api_says boot || true) || true
+  [[ "${image}" =~ ^[0-9]+$ && "${id}" =~ ^[0-9]+$ ]] || return 1
+  [[ -n "${data_named}" ]] || return 0
+  made_of=$(api_says filled) || made_of=
+  [[ -n "${made_of}" ]] || made_of=$(api_says cloned) || made_of=
+  [[ -n "${made_of}" ]]
 }
 
 # The seconds a wait of $1 may take and still end by $2, the make's own
@@ -1991,7 +2075,8 @@ mark_released() {
 }
 
 # Waits for the VM at place $1, in folder $2, to publish its host key,
-# and writes it to known_hosts there. A VM gone is said at once. The key
+# and writes it to known_hosts there, once the insert its make left
+# running has ended (insert_ends). A VM gone is said at once. The key
 # is read once, at the first link, before any cell runs there, and kept:
 # any process on the VM may write its guest attributes, so a key read
 # later could be a cell's, and a VM made again under the same name by
@@ -2007,6 +2092,7 @@ host_key() {
   zone=$(<"${dir}/zone")
   [[ -s "${dir}/id" && -s "${dir}/disk" ]] ||
     fail "${name} keeps no instance or disk id, so no host key is its own"
+  insert_ends "${name}" "${dir}" "${zone}"
   for _ in $(seq 60); do
     same_vm "${name}" "${dir}" "${zone}"
     key=$(gcloud compute instances get-guest-attributes "${name}" --project="${project}" \
@@ -2023,6 +2109,120 @@ host_key() {
   new=$(mktemp "${dir}/known_hosts.XXXXXX")
   printf '%s %s\n' "${name}" "${key}" >"${new}"
   mv -f "${new}" "${dir}/known_hosts"
+}
+
+# The boot's word of the VM named $1 in zone $2, kept in boot_word: the
+# id its last boot said it answers by, as gcp-node's boot-answers-said
+# says it last at each boot, or nothing where it said none, said what
+# is no boot's id, or the cloud didn't answer. Read by the API where
+# this verb read the VM by it and the API hasn't failed such a read,
+# and else by gcloud, given $3 seconds or `boot_read_within`, the
+# fewer. Once the API fails a read, boot_by says so and the reads after
+# go by gcloud alone, so no read but that one asks both roads, each
+# counting against the ten a minute the cloud answers.
+boot_word=
+boot_by=
+boot_said() {
+  local name=$1 zone=$2 within=${boot_read_within} left=${3:-}
+  [[ -z "${left}" ]] || ((left >= within)) || within=${left}
+  ((within > 0)) || within=1
+  boot_word=
+  if [[ -z "${boot_by}" ]] && api_open && [[ "${api_of}" = "${name}" ]]; then
+    if boot_word=$(api_boot_said "${name}" "${zone}"); then
+      boot_shaped
+      return 0
+    fi
+    boot_by=gcloud
+  fi
+  # By the gcloud above, which names the account it acts as and is
+  # bounded by `within`, this one's.
+  boot_word=$(gcloud compute instances get-guest-attributes "${name}" \
+    --project="${project}" --zone="${zone}" --query-path=room/boot \
+    --format='value(value)' 2>/dev/null) || boot_word=
+  boot_shaped
+}
+
+# Empties boot_word where it isn't a boot's id, as a process on the VM
+# could write anything there.
+boot_shaped() {
+  [[ "${boot_word}" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || boot_word=
+}
+
+# Whether the start of the place in folder $1, which wrote $2 to its
+# `start-ended`, was overtaken since: its folder gone, the place marked
+# released, which a release does before it deletes anything, marked
+# stopped, or started again, which writes `start-ended` anew.
+start_overtaken() {
+  local dir=$1 mine=$2 ended
+  [[ -d "${dir}" && ! -e "${released}/${dir##*/}" && ! -e "${dir}/stopped" ]] || return 0
+  ended=$(cat "${dir}/start-ended" 2>/dev/null) || ended=
+  [[ "${ended}" != "${mine}" ]]
+}
+
+# Waits for the VM named $1 in zone $2, which the cloud has started, to
+# say its boot answers, by a boot's word other than $3, the one it said
+# before the start was asked: a boot's id is new at every boot, so the
+# word of the boot before, which the cloud may keep while the VM is
+# stopped, never passes for this one's. Read every `boot_every` seconds
+# until `boot_within` seconds after $4, the time the start was asked,
+# and once at least, each read given no more than the time left. Says
+# how many seconds after that the word came; fails where none came in
+# time, or at once, with 2, once the start, which wrote $6 to its
+# place's `start-ended` in folder $5, is overtaken (start_overtaken),
+# since nothing it would say then is for the node. The word is no proof
+# of whose machine it is, as the host key is: it only says when to
+# dial, and a word forged by a process on the VM can only have it
+# dialled sooner.
+boot_answers() {
+  local name=$1 zone=$2 before=$3 since=$4 dir=$5 mine=$6 now gone
+  while :; do
+    ! start_overtaken "${dir}" "${mine}" || return 2
+    printf -v now '%(%s)T' -1
+    boot_said "${name}" "${zone}" "$((${since%.*} + boot_within - now))"
+    if [[ -n "${boot_word}" && "${boot_word}" != "${before}" ]]; then
+      # In milliseconds, of the microseconds each time is read in.
+      gone=$(((${EPOCHREALTIME//[!0-9]/} - ${since//[!0-9]/}) / 1000))
+      printf '%d.%03d' "$((gone / 1000))" "$((gone % 1000))"
+      return 0
+    fi
+    printf -v now '%(%s)T' -1
+    ((now + boot_every < ${since%.*} + boot_within)) || return 1
+    sleep "${boot_every}"
+  done
+}
+
+# Waits on the insert a make answered before its end, which the place
+# in folder $2 keeps in `insert`, for at most insert_runs_for seconds,
+# asking gcloud after it every insert_every. One done with no error is
+# taken from the folder, and the VM is then as one a make waited out.
+# One done with an error made no VM, or one the cloud is taking back,
+# so the place is said gone, in mycelium's words, and its node releases
+# it, which deletes whatever the insert left. One running still at the
+# end, or never read, is left for a link still to read the key, and the
+# host key is asked as of a VM made: the key of a VM that never booted
+# is never said, so nothing is let in by it, and a key said is of a VM
+# booted, whose insert ended done, so a link that has it asks no more.
+insert_ends() {
+  local name=$1 dir=$2 zone=$3 op said status code by now
+  [[ -s "${dir}/insert" ]] || return 0
+  op=$(<"${dir}/insert")
+  [[ "${op}" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || return 0
+  by=$(date +%s)
+  by=$((by + insert_runs_for))
+  while :; do
+    if said=$(within=20 gcloud compute operations describe "${op}" --project="${project}" \
+      --zone="${zone}" --format='value(status,error.errors[0].code)' 2>/dev/null); then
+      IFS=$'\t' read -r status code <<<"${said}" || true
+      if [[ "${status}" = DONE ]]; then
+        [[ -z "${code}" ]] || gone "${name}'s insert ${op} ended with ${code}, so its VM was never made"
+        rm -f "${dir}/insert"
+        return 0
+      fi
+    fi
+    now=$(date +%s)
+    ((now + insert_every < by)) || return 0
+    sleep "${insert_every}"
+  done
 }
 
 # The place whose VM and boot disk a start or a stop read by the
@@ -3620,10 +3820,20 @@ stop_place() {
 # release. Each start, refusal and failure is written down in `stops`,
 # beside the stops, with the time, the VM, who asked and how it went.
 # What ran on the VM is gone, as at any boot: its lanes, and all it kept
-# in memory or under /run, such as a token fed to it. The system it
-# comes back on is read by `system`, once its node answers, not here: a
-# boot takes two to four minutes to answer, and a start held that long
-# would hold its node's call on a clock.
+# in memory or under /run, such as a token fed to it. The start is said
+# to the node, which dials the place at that word, and written down as
+# `started`, only once the VM's boot says it answers by a word of its
+# own (boot_answers), how long after the ask being written down before
+# it, or once `boot_within` seconds have gone since the ask, which is
+# written down too: a node that dialled at the cloud's word met an
+# sshd that greeted it and then said nothing for 74 s as the boot went
+# on (0KURZN, 18 December). A VM that said no such word before the
+# start, as one whose disk holds an older image, or whose word is the
+# one the last start's wait went past, is said started at the cloud's
+# word, as before, and `stops` says so; one stopped, released
+# or started again while its boot is waited for stops waiting and isn't
+# said started at all. The system it
+# comes back on is read by `system`, once its node answers, not here.
 # Where the cloud's API is read (api.sh), the three guards read what it
 # said of the VM and its boot disk in one curl, the start is asked by
 # one POST and its operation waited out, so the cloud hears the start
@@ -3635,7 +3845,7 @@ stop_place() {
 # says why; a start the cloud took and then ended with an error isn't
 # asked again. The list a start at the most counts by is the kept one
 # while it is read (kept_list), and else asked of the API beside the
-# two reads, which of the two being said in the line of how long the
+# three reads, which of the two being said in the line of how long the
 # cloud took to hear; it is gcloud's only where the API gives none
 # whole, which a line in `stops` says too. A start that counted by
 # the kept list, or had none of the API, asks one behind its wait on
@@ -3645,7 +3855,7 @@ stop_place() {
 # read 137 place folders.
 start_place() {
   local name=${1:-} dir zone at said asker kept as answer status lasting lock mark now fold failed ended reading begun
-  local asks=()
+  local asks=() was answered mine unanswered silent=
   local asked=${EPOCHREALTIME} heard went=no
   said=$(asker_said)
   dir=$(made "${name}")
@@ -3671,13 +3881,13 @@ start_place() {
   fi
   # Where the places alone reach the most, this start's count reads a
   # list of the VMs here: the kept one while it is read, and else one
-  # asked of the API beside the two reads, in the one curl.
+  # asked of the API beside the three reads, in the one curl.
   now=$(date +%s)
   reads_kept=yes
   lists_matter "${now}" "${zone}"
   asks=("${zones_here[@]}")
   ((${#asks[@]} == 0)) || ! reads_kept_list || asks=()
-  api_reads "${name}" "${dir}" "${zone}" "${asks[@]}" || [[ -z "${api_left}" ]] ||
+  api_reads "${name}" "${dir}" "${zone}" --boot "${asks[@]}" || [[ -z "${api_left}" ]] ||
     printf '%s %s %s start goes by gcloud, %s%s\n' "${at}" "${name}" "${asker}" "${api_left}" \
       "${as}" >>"${stops}"
   [[ -z "${api_unlisted}" ]] ||
@@ -3698,6 +3908,27 @@ start_place() {
     printf '%s %s %s start refused, %s%s\n' "${at}" "${name}" "${asker}" "${status:-undescribed}" "${as}" >>"${stops}"
     fail "${name} is ${status:-undescribed}, not stopped, so it isn't started"
   fi
+  # The boot's word before the start, which the boot it starts must say
+  # another than: read with the VM where the API read it, and else
+  # here, before make's lock is taken. None is read of a VM whose disk
+  # holds an image from before the word, or where the read failed, and
+  # then the boot isn't waited for: any word read after could be the
+  # boot before's, and a VM that never says one would hold every start
+  # to the end of its wait.
+  # A VM whose boot said nothing within the last start's wait, the
+  # word still the one that start waited past, isn't waited for again
+  # either: a boot that never says one, as one rolled back to a system
+  # from before the word, would hold every start to the end of its wait.
+  if boot_word=$(api_boot_kept "${name}"); then
+    boot_shaped
+  else
+    # The API read the VM and failed the word beside it, so the read
+    # here goes by gcloud alone rather than asking the API again.
+    [[ "${api_of}" != "${name}" ]] || boot_by=gcloud
+    boot_said "${name}" "${zone}"
+  fi
+  was=${boot_word}
+  unanswered=$(cat "${dir}/boot-unanswered" 2>/dev/null) || unanswered=
   fold=${name#"${prefix}"}
   hold_places "${now}"
   # The kept list may say a VM stopped since runs still, so no refusal
@@ -3793,7 +4024,8 @@ start_place() {
   ended=$(date +%s)
   # Written before the mark goes, so a read that overtook this start
   # finds it when it would mark (mark_stopped).
-  printf '%s\n' "${EPOCHREALTIME//[!0-9]/}" >"${dir}/start-ended" 2>/dev/null || true
+  mine=${EPOCHREALTIME//[!0-9]/}
+  printf '%s\n' "${mine}" >"${dir}/start-ended" 2>/dev/null || true
   rm -f "${dir}/stopped"
   if [[ "${lasting}" =~ ^[1-9][0-9]{0,8}$ ]]; then
     printf '%s\n' "$((ended + lasting))" >"${dir}/ends"
@@ -3804,6 +4036,43 @@ start_place() {
   # this second, which may say the VM is stopped still, counts it.
   printf '%s\n' "${ended}" >"${dir}/started"
   rm -f "${dir}/starting"
+  # Its node dials the place once the start is said, so it is said only
+  # once the boot answers, or the wait on it is over: a start whose
+  # boot never said so is said all the same, since its VM runs and
+  # bills, and the dial then finds it as it is.
+  if [[ -n "${failed}" ]]; then
+    :
+  elif [[ -z "${was}" ]]; then
+    printf '%s %s %s boot not waited for, no word of it was read before the start%s\n' \
+      "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
+  elif [[ "${was}" = "${unanswered}" ]]; then
+    printf '%s %s %s boot not waited for, its word is unchanged since a boot that said none%s\n' \
+      "${at}" "${name}" "${asker}" "${as}" >>"${stops}"
+  elif answered=$(boot_answers "${name}" "${zone}" "${was}" "${asked}" "${dir}" "${mine}"); then
+    rm -f "${dir}/boot-unanswered"
+    printf '%s %s %s boot answered %s s after the start was asked%s\n' "${at}" "${name}" \
+      "${asker}" "${answered}" "${as}" >>"${stops}"
+  elif (($? == 1)); then
+    silent=1
+    printf '%s %s %s boot said no new word within %s s of the start being asked%s\n' "${at}" \
+      "${name}" "${asker}" "${boot_within}" "${as}" >>"${stops}"
+  fi
+  # A stop, a release or another start asked while the boot was waited
+  # for has said its own word to the node by now, and this start said
+  # after it would have the node dial a VM that is stopped, gone or
+  # booting again. A stop that ends between this and the word below can
+  # still be heard first: nothing here holds a stop off while the node
+  # is told, as nothing did before the wait.
+  if start_overtaken "${dir}" "${mine}"; then
+    printf '%s %s %s start overtaken while its boot was waited for%s\n' "${at}" \
+      "${name}" "${asker}" "${as}" >>"${stops}"
+    fail "${name} was stopped, released or started again as its boot was waited for:" \
+      "this start isn't said"
+  fi
+  # Kept only once the start is known not overtaken, since a stop that
+  # came during the last read cut that boot short, and the next start's
+  # boot should be waited for.
+  [[ -z "${silent}" ]] || printf '%s\n' "${was}" >"${dir}/boot-unanswered" 2>/dev/null || true
   # Said of a start the cloud failed too, since it is kept as one
   # that went: the node dials the place once and hears how it is.
   node_hears "${name}" started "gcp-provider for ${asker}"

@@ -94,9 +94,9 @@ fn run(context: &Context) -> Result<(), Failure> {
             switch_reader::run(address).map_err(|why| Failure::new(Exit::Failed, why))
         }
         ["uplink"] => uplink_shown(context),
-        // Bare `net` answers as `net status` does until what reads it bare
-        // asks for status by name (docs/commands.md, Only a Leaf Acts).
-        [] | ["status"] => {
+        // Typed bare, net answers its help, which the kit does before
+        // here (docs/commands.md, Only a Leaf Acts).
+        ["status"] => {
             let network = record()?;
             show(context, &views::home_json(&network), || {
                 views::home(&network, now(), &context.out, context.room)

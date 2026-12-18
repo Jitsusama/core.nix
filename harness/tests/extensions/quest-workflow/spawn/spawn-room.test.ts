@@ -1,6 +1,8 @@
 /**
  * A pi a spawn starts on a cloud room is a lane there, started as
- * start-world starts one (PUR3W9 [237c8138]): at fence, in a folder of
+ * start-world starts one (PUR3W9 [237c8138]): at fence, or strict
+ * where the room's node declares that it starts a session so and then
+ * says the hold began so, in a folder of
  * its own under the room's trees. On 4 December a spawn nobody declared
  * a fence for was refused by the room as it began, with exit 64, after
  * its start had answered as started (WCJQSG [db847c30]), and one that
@@ -11,153 +13,32 @@
 import { describe, expect, it, vi } from "vitest";
 import {
 	heldWords,
-	type MakeRoomFolder,
 	makeFolderThrough,
-	type ShareQuest,
 	type StartOnNode,
 	spawnHeld,
 	startNames,
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
-import type { DeclaredFence } from "../../../../lib/internal/fence/fence-declaration.ts";
 import { FIRST_TEXT_VARIABLE } from "../../../../lib/internal/quest/sessions/first-words.ts";
 import { roomLaneFor } from "../../../../lib/internal/room/lane.ts";
 import { type NodeStart, startedFrom } from "../../../../lib/mesh/node.ts";
-import type { Need } from "../../../../lib/mesh/placement.ts";
-import { fakeDriver } from "../../../lib/terminal/fakes.ts";
-import { useUnlikeSaid } from "../../../support/unlike-said.ts";
+import {
+	lane,
+	making,
+	named,
+	ONCE,
+	QUEST,
+	ROOM,
+	room,
+	sharing,
+} from "../support/room-lane.ts";
 
 vi.mock("node:os", async (actual) => ({
 	...(await actual<typeof import("node:os")>()),
 	hostname: () => "osprey",
 }));
 
-const ROOM = "skiff-cloud-room-pur3w9-1796385722";
-
-/** The refusals said for a node to count, in each test. */
-const unlikeSaid = useUnlikeSaid();
-const QUEST = "QEST-20261025-85PKB2";
-
-/** A start's name, a session's kind of id, named at 16:21:29 UTC on 4 December. */
-const ONCE = "01a241dc-57a3-7f60-8a1b-2c3d4e5ff6da";
-
-const opening = {
-	platform: "linux",
-	ancestry: false,
-	settings: { drivers: { kitty: { path: "/bin/sh" } } },
-	env: { KITTY_PANE: "1" },
-} as const;
-
-/** A lane asked of the room from a folder that is no repository's. */
-function lane(
-	more: {
-		sandbox?: DeclaredFence;
-		command?: string;
-		cwd?: string;
-		machine?: string;
-		needs?: readonly Need[];
-		firstText?: string;
-		dryRun?: boolean;
-	} = {},
-) {
-	return {
-		machine: more.machine ?? ROOM,
-		needs: more.needs ?? [{ kind: "cloud" } as const],
-		...(more.sandbox ? { sandbox: more.sandbox } : {}),
-		command: more.command ?? "pi",
-		cwd: more.cwd ?? "/home/joel/.local/share/pi/quests/QEST-20261025-85PKB2",
-		home: "/home/joel",
-		questId: QUEST,
-		layout: "tab",
-		...(more.firstText !== undefined ? { firstText: more.firstText } : {}),
-		options: {
-			...opening,
-			drivers: [fakeDriver("kitty")],
-			dryRun: more.dryRun ?? false,
-		},
-	} as const;
-}
-
-/** A room's node that starts whatever it is asked, keeping each ask. */
-function room() {
-	const asked: NodeStart[] = [];
-	const start: StartOnNode = async (one) => {
-		asked.push(one);
-		return {
-			ok: true,
-			started: {
-				machine: one.machine,
-				held: "183beccf",
-				folder: one.folder ?? "/home/worker",
-				attach: ["mycelium", "attach", "183beccf"],
-			},
-		};
-	};
-	return { asked, start };
-}
-
-/**
- * Sharing that answers `answer`, keeping each quest it shared and whether
- * it was given as a seat's own.
- */
-function sharing(answer: Awaited<ReturnType<ShareQuest>> = { ok: true }) {
-	const shared: string[] = [];
-	const seated: (boolean | undefined)[] = [];
-	const share: ShareQuest = async (questId, _machine, seat) => {
-		shared.push(questId);
-		seated.push(seat);
-		return answer;
-	};
-	return { shared, seated, share };
-}
-
-/** Folder-making that answers `answer`, keeping what it was asked to make. */
-function making(answer: Awaited<ReturnType<MakeRoomFolder>> = { ok: true }) {
-	const made: [string, string][] = [];
-	const make: MakeRoomFolder = async (machine, folder) => {
-		made.push([machine, folder]);
-		return answer;
-	};
-	return { made, make };
-}
-
-/** Names that give every start `ONCE`, as a first ask is named. */
-const named = () => ({
-	...startNames(),
-	nameFor: () => ONCE,
-});
-
 describe("the level a pi starts at on a cloud room", () => {
-	it("is refused here, before anything is asked, when it would start strict", async () => {
-		const { asked, start } = room();
-		const { shared, share } = sharing();
-		const { made, make } = making();
-		const outcome = await spawnHeld(
-			lane({ sandbox: "strict" }),
-			start,
-			share,
-			named(),
-			make,
-		);
-		expect(outcome.ok, "it is refused").toBe(false);
-		expect(!outcome.ok && outcome.refusal).toContain(
-			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its hypha with need-add.`,
-		);
-		expect(
-			!outcome.ok && outcome.refusal,
-			"it repeats the two tests",
-		).toContain(
-			"(1) it needs none of the credentials of the person's own machine",
-		);
-		expect(asked, "the room's node is asked nothing").toEqual([]);
-		expect(shared, "no quest is shared").toEqual([]);
-		expect(made, "no folder is made").toEqual([]);
-		expect(unlikeSaid(), "a refusal only a room makes").toEqual([
-			"harness:spawn",
-		]);
-	});
-
-	// A room's node raises a start handed no fence to its fence, so only
-	// a strict one is refused here.
+	// A room's node raises a start handed no fence to its fence.
 	it("starts at the room's fence level when it is handed no fence, and says so", async () => {
 		const { asked, start } = room();
 		const { made, make } = making();
@@ -227,33 +108,8 @@ describe("the level a pi starts at on a cloud room", () => {
 		]);
 	});
 
-	it("is refused on a plan too, which says what the spawn would do", async () => {
-		const outcome = await spawnHeld(
-			lane({ sandbox: "strict", dryRun: true }),
-			room().start,
-			sharing().share,
-			named(),
-			making().make,
-		);
-		expect(!outcome.ok && outcome.refusal).toContain(
-			"This one would start strict",
-		);
-	});
-
-	// Council 000001, A: the machine alone makes it a room's.
-	it("is refused on a room named with no cloud need", async () => {
-		const outcome = await spawnHeld(
-			lane({ sandbox: "strict", needs: [] }),
-			room().start,
-			sharing().share,
-			named(),
-			making().make,
-		);
-		expect(!outcome.ok && outcome.refusal).toContain(`${ROOM} is a cloud room`);
-	});
-
-	it("starts once the spawn hands it the fence", async () => {
-		const { asked, start } = room();
+	it("starts once the spawn hands it the fence, and says the fence its node says it began in", async () => {
+		const { asked, start } = room("fence");
 		const outcome = await spawnHeld(
 			lane({ sandbox: "fence" }),
 			start,
@@ -262,6 +118,7 @@ describe("the level a pi starts at on a cloud room", () => {
 			making().make,
 		);
 		expect(outcome.ok, "it started").toBe(true);
+		expect(outcome.ok && outcome.details.began).toBe("fence");
 		expect(asked[0]?.command).toEqual([
 			"env",
 			`QUEST_WORKFLOW_AUTOLOAD_ID=${QUEST}`,
@@ -269,35 +126,6 @@ describe("the level a pi starts at on a cloud room", () => {
 			"PI_FENCE_DECLARED=1",
 			"pi",
 		]);
-	});
-
-	it("leaves a command of the caller's own to start as it did", async () => {
-		const { asked, start } = room();
-		const { made, make } = making();
-		const outcome = await spawnHeld(
-			lane({ command: "nix flake check", sandbox: "strict" }),
-			start,
-			sharing().share,
-			named(),
-			make,
-		);
-		expect(outcome.ok, "it started").toBe(true);
-		expect(made, "a command is no lane, so no folder is made").toEqual([]);
-		expect(
-			asked[0]?.folder,
-			"it begins where the room's node can enter, not the worker's home",
-		).toBe("/wharf/trees");
-	});
-
-	it("refuses no strict pi elsewhere", async () => {
-		const outcome = await spawnHeld(
-			lane({ machine: "kestrel", needs: [], sandbox: "strict" }),
-			room().start,
-			sharing().share,
-			named(),
-			making().make,
-		);
-		expect(outcome.ok, "a Mac starts it as before").toBe(true);
 	});
 });
 

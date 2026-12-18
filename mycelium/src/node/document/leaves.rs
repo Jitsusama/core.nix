@@ -334,7 +334,7 @@ impl<S: Store> Shared<S> {
     /// Whether this machine is one made to work: its store names
     /// the machine that made it and it declares itself a worker.
     /// None where either can't be read.
-    fn is_made(&self) -> bool {
+    pub(in crate::node) fn is_made(&self) -> bool {
         (self.shares.as_deref()).is_some_and(|places| matches!(places.maker(), Ok(Some(_))))
             && crate::declared::kept(&self.declared)
                 .is_some_and(|said| said.is_worker(&self.guarded))

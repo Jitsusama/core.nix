@@ -1638,22 +1638,45 @@ marked as taken from that worker for a carry, the file crosses
 with the rest of it. What a worker said of an ahead file before
 such a word stood is kept on their link, in memory, the newest of
 each session and 1,024 sessions at most, and heard at a whole look
-after it stands. A worker that holds the quest on the other's own
+after it stands. The worker it is bound to says back, on that link
+and to no other machine, a `Holds` of each ahead file it took so:
+one it asked for under that hash and holds in its ledger under it,
+as it was said. The worker the session leaves hears that only of a
+session its own node binds to that worker under the same hash, and
+keeps it in memory with what its node bound, in no ledger: a
+column a ledger keeps for a worker tells a wait for the quest to
+reach that worker, and the count of what a carry has left to send
+it, that the worker spoke of the quest. Any other word of an ahead
+file in its own folder, of a quest it gave that worker nothing of,
+it hears as nothing. Its node reads a file as landed where that
+kept word holds the hash the mark holds as the mark stands, and
+each bind of a session forgets the word kept of it, so a file
+bound again reads as not landed until that worker says again that
+it holds it. A worker that holds the quest on the other's own
 word for a pass alone lets the quest go once its node has dropped
 the pass's parts: where its `on-its-word` file stands alone
 between the two, it keeps no word of the quest and another
 machine, no gift of it and no record, its ledger names no file
 outside that worker's own folder of the handover, and its scratch
-holds only ahead files and their marks there, it ends its share of
-the quest, takes those files, the folders left empty and the
-`on-its-word` file away, and writes no taking back, so the quest
-comes on that worker's word again. With anything more of the quest
-there it takes nothing away, and its log says what it holds. Known
-wrong: a node begun again binds nothing until a pass is bound
+holds only ahead files and their marks there, a `tmp` that holds
+nothing and a `bulk` of machines' folders that hold nothing, it
+ends its share of the quest, takes those files, the folders left
+empty and the `on-its-word` file away, and writes no taking back,
+so the quest comes on that worker's word again. With anything more
+of the quest there, a part of another session's pass among it, it
+takes nothing away, and its log says what it holds. Known wrong:
+an ahead file of another session of that worker's, no part of
+whose pass lies there, goes with the quest, and is sent again at
+that session's next binding; a node begun again binds nothing
+until a pass is bound
 anew; an ahead file asked for under a mark that is laid again
-before it is sent is sent only once the new mark is found; and a
+before it is sent is sent only once the new mark is found; a
 worker that has stopped naming the quest on the link is asked for
-no ahead file of it.
+no ahead file of it; a file taken on a link that ended, or by a
+node that began again, before its word was heard reads as not
+landed until it is bound again; and a file the worker it is bound
+to let go with the quest reads as landed until its session is
+bound again or its mark is taken away.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a

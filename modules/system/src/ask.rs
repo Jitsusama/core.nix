@@ -363,59 +363,59 @@ mod tests {
             "an owner that says nothing is said as it ended"
         );
         assert_eq!(
-            failed("net --json", None, b""),
-            "net --json was stopped",
+            failed("net status --json", None, b""),
+            "net status --json was stopped",
             "one stopped by a signal is said stopped"
         );
         let long = "é".repeat(500);
         assert_eq!(
-            failed("net --json", Some(1), long.as_bytes()),
-            format!("net --json ended with 1: {}", "é".repeat(160)),
+            failed("net status --json", Some(1), long.as_bytes()),
+            format!("net status --json ended with 1: {}", "é".repeat(160)),
             "a long complaint is cut to a row's room, by characters"
         );
         assert_eq!(
             failed(
-                "net --json",
+                "net status --json",
                 Some(1),
                 b"\x1b[1m\x1b[31merror:\x1b[0m no route\x07"
             ),
-            "net --json ended with 1: error: no route",
+            "net status --json ended with 1: error: no route",
             "a coloured complaint is said plain"
         );
         assert_eq!(
             failed(
-                "net --json",
+                "net status --json",
                 Some(1),
                 "\x07\n\u{202e}gone\u{200b}".as_bytes()
             ),
-            "net --json ended with 1: gone",
+            "net status --json ended with 1: gone",
             "a line of only control characters is passed over, and text that turns or hides goes"
         );
         assert_eq!(
             failed(
-                "net --json",
+                "net status --json",
                 Some(1),
                 b"\x1b]8;;https://x\x1b\\link\x1b]8;;\x1b\\ broke\x1b(B\x1b[m"
             ),
-            "net --json ended with 1: link broke",
+            "net status --json ended with 1: link broke",
             "a linked complaint keeps its words, not the link's address"
         );
         assert_eq!(
             failed(
-                "net --json",
+                "net status --json",
                 Some(1),
                 "\x1b]0;a title\x07said\u{e0041}\u{2028}\u{ad}".as_bytes()
             ),
-            "net --json ended with 1: said",
+            "net status --json ended with 1: said",
             "a title set, tags and separators go"
         );
         assert_eq!(
             failed(
-                "net --json",
+                "net status --json",
                 Some(1),
                 "\u{9b}31mred\u{9d}0;title\u{9c}".as_bytes()
             ),
-            "net --json ended with 1: red",
+            "net status --json ended with 1: red",
             "a control sequence and a string in their one-character forms go"
         );
         let error = concat!(
@@ -477,7 +477,10 @@ mod tests {
             "an Ok that isn't an object takes in nothing"
         );
         assert_eq!(
-            whole("net --json", b"{\"Err\":\"down\"}\n{\"Ok\":{\"B\":1}}"),
+            whole(
+                "net status --json",
+                b"{\"Err\":\"down\"}\n{\"Ok\":{\"B\":1}}"
+            ),
             Ok(json!({ "Err": "down" })),
             "an answer that isn't an Ok takes in nothing"
         );
@@ -486,8 +489,8 @@ mod tests {
     #[test]
     fn an_answer_that_opens_with_no_document_is_not_json() {
         assert_eq!(
-            whole("net --json", b"warning: stale\n{}"),
-            Err("net --json said something not JSON".to_owned()),
+            whole("net status --json", b"warning: stale\n{}"),
+            Err("net status --json said something not JSON".to_owned()),
             "words before the document aren't read past"
         );
     }

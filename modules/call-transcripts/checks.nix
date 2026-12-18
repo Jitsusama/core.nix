@@ -68,10 +68,12 @@ onLinux {
   # the VM test of calls summed up runs around a stand-in; it ends
   # where it's named no cache folder, and a load lets go of whatever
   # else its folder holds, so the service must name each model its own.
-  # And the least memory free a room's making begins with, and the
-  # share of the idle cache it's counted on to free, are each the
-  # machine's one figure, told to root's unit and to the account's
-  # service alike, as they stand and where a machine names others.
+  # And the least memory free a room's making begins with, the share
+  # of the idle cache it's counted on to free, what a load must be
+  # covered by and the most a round of asks may cost what the user
+  # touches in waiting are each the machine's one figure, told to
+  # root's unit and to the account's service alike, as they stand and
+  # where a machine names others.
   the-model-is-run-held-to-its-bar =
     let
       xps = [
@@ -99,11 +101,13 @@ onLinux {
         jitsusama.call-transcripts.summarizerLeastFree = 2048;
         jitsusama.call-transcripts.summarizerIdleCounted = 90;
         jitsusama.call-transcripts.summarizerLoadCovered = 9000;
+        jitsusama.call-transcripts.summarizerMostWaited = 500;
       };
       # What each program is told of the least free, of the idle cache
-      # counted on and of what a load must be covered by, on a machine
-      # of `modules`: root's unit names the three alone, the service
-      # among others.
+      # counted on, of what a load must be covered by and of the most
+      # a room's asks may cost what the user touches, on a machine of
+      # `modules`: root's unit names the four alone, the service among
+      # others.
       toldTheLeast =
         modules:
         let
@@ -114,18 +118,22 @@ onLinux {
           counted = "SUMMARIZER_IDLE_COUNTED=${toString share}";
           cover = machine.config.jitsusama.call-transcripts.summarizerLoadCovered;
           covered = "SUMMARIZER_LOAD_COVERED=${toString cover}";
+          most = machine.config.jitsusama.call-transcripts.summarizerMostWaited;
+          waited = "SUMMARIZER_MOST_WAITED=${toString most}";
         in
         machine.config.systemd.services."summarizer-room@".serviceConfig.Environment == [
           least
           counted
           covered
+          waited
         ]
         && lib.elem least (serviceOf modules).Environment
         && lib.elem counted (serviceOf modules).Environment
-        && lib.elem covered (serviceOf modules).Environment;
+        && lib.elem covered (serviceOf modules).Environment
+        && lib.elem waited (serviceOf modules).Environment;
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with, its one share of the idle cache to count on and its one figure a load must be covered by."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with, its one share of the idle cache to count on, its one figure a load must be covered by and its one most that a room's asks may cost what the user touches."
       (
         has "${barred smallerModel} %h/" (given xps)
         && has "${barred larger} ${smaller} %h/" (given (xps ++ [ both ]))
@@ -140,6 +148,8 @@ onLinux {
         && lib.elem "SUMMARIZER_IDLE_COUNTED=90" (serviceOf (xps ++ [ another ])).Environment
         && lib.elem "SUMMARIZER_LOAD_COVERED=8282" service.Environment
         && lib.elem "SUMMARIZER_LOAD_COVERED=9000" (serviceOf (xps ++ [ another ])).Environment
+        && lib.elem "SUMMARIZER_MOST_WAITED=2000" service.Environment
+        && lib.elem "SUMMARIZER_MOST_WAITED=500" (serviceOf (xps ++ [ another ])).Environment
       );
 
   # The calls are read for cells only where the machine says a realm and

@@ -3,8 +3,8 @@
  * machine it left, retired by `pi-carry settle HYPHA --retire ID`
  * (lib/internal/carry/park-retired.ts): the marker the pack read
  * and what lay beside it go, a park made since stays, the word is
- * safe run twice, and it says one line and ends 0 unless it found
- * the park and could do nothing with it.
+ * safe run twice, and it says one line and ends 0 unless a marker
+ * stands that it could neither retire nor rightly keep.
  */
 
 import {
@@ -12,6 +12,7 @@ import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -58,7 +59,7 @@ type Said = ParkLine | { kind: "failed"; why: string };
  * undefined), and its cache carry, pending warms and timed wake's
  * note beside it.
  */
-function left(parkedAt: string | undefined = PACKED) {
+function left(parkedAt: string | null = PACKED) {
 	const root = folder(made, "left");
 	const workspaces = join(root, "scratch");
 	const from = {
@@ -80,7 +81,7 @@ function left(parkedAt: string | undefined = PACKED) {
 			parked: { addresses: ["RETIRE"], parkedAt: PACKED },
 		}),
 	);
-	if (parkedAt !== undefined) {
+	if (parkedAt !== null) {
 		markParked(
 			{
 				session: SESSION,
@@ -112,6 +113,7 @@ function left(parkedAt: string | undefined = PACKED) {
 			keptAt: "/kept/name",
 		},
 		from,
+		self: 4242,
 	};
 	const said: Said[] = [];
 	const retires = (words: Parameters<typeof retireAnswered>[1] = {}) =>
@@ -183,24 +185,113 @@ describe("the park a packed session left, retired", () => {
 		).toEqual([]);
 	});
 
-	it("retires nothing where the done file doesn't say the session was packed parked", () => {
-		const { retires, said, marker, done } = left();
-		writeFileSync(
-			done,
-			JSON.stringify({ session: SESSION, quest: HYPHA, cwd: "~", trees: [] }),
-		);
+	it.each([
+		[
+			"says no park was packed",
+			{ session: SESSION, quest: HYPHA, cwd: "~", trees: [] },
+		],
+		[
+			"is another session's, written under this one's name",
+			{
+				session: "01a19111-another",
+				quest: HYPHA,
+				landsParked: true,
+				parked: { parkedAt: PACKED },
+			},
+		],
+		[
+			"is another hypha's",
+			{
+				session: SESSION,
+				quest: "QEST-20261218-OTHERS",
+				landsParked: true,
+				parked: { parkedAt: PACKED },
+			},
+		],
+	])(
+		"ends 1, keeping a marker that stands, where the done file %s",
+		(_what, said) => {
+			const { retires, said: lines, marker, done, beside } = left();
+			writeFileSync(done, JSON.stringify(said));
+
+			const code = retires();
+
+			expect(code, "its node hears that a park stands unretired").toBe(1);
+			expect(lines.at(-1), "it says it kept the park").toMatchObject({
+				kind: "park",
+				did: "kept",
+			});
+			expect(existsSync(marker), "the marker stands").toBe(true);
+			expect(
+				beside.filter((file) => !existsSync(file)),
+				"with all that lies beside it",
+			).toEqual([]);
+		},
+	);
+
+	it("ends 1 where no done file is there to say which park was packed, and a marker stands", () => {
+		const { retires, marker, done } = left();
+		rmSync(done);
+
+		const code = retires();
+
+		expect(code, "its node hears that a park stands unretired").toBe(1);
+		expect(existsSync(marker), "the marker stands").toBe(true);
+	});
+
+	it("ends well where neither a marker nor a done file says anything of a park", () => {
+		const { retires, said, done } = left(null);
+		rmSync(done);
 
 		const code = retires();
 
 		expect(code, "nothing to do is no failure").toBe(0);
-		expect(said.at(-1), "it says it kept the park").toMatchObject({
+		expect(said.at(-1), "it says there was nothing to retire").toMatchObject({
 			kind: "park",
 			did: "kept",
 		});
+	});
+
+	it("ends 1, retiring nothing, where this machine can't say which handover is its own", () => {
+		const { at, said, marker } = left();
+
+		const code = retireAnswered(
+			["settle", HYPHA],
+			{ retire: [SESSION] },
+			(line) => said.push(line),
+			{ ...at, names: { ...at.names, hostname: "unnamed", kept: undefined } },
+		);
+
+		expect(code, "its node hears that nothing was judged").toBe(1);
+		expect(said.at(-1)?.kind, "and why, on a failed line").toBe("failed");
+		expect(existsSync(marker), "the marker stands").toBe(true);
+	});
+
+	it("ends 1, retiring nothing, where the marker can't be read for the moment", () => {
+		const { at, said, marker, beside } = left();
+		const busy = () => {
+			throw Object.assign(new Error("EMFILE: too many open files"), {
+				code: "EMFILE",
+			});
+		};
+
+		const code = retireAnswered(
+			["settle", HYPHA],
+			{ retire: [SESSION] },
+			(line) => said.push(line),
+			{ ...at, from: { ...at.from, said: busy } },
+		);
+
+		expect(code, "a park unread is not a park that is none").toBe(1);
 		expect(
-			existsSync(marker),
-			"a session that carried itself keeps its marker",
-		).toBe(true);
+			(said.at(-1) as ParkLine).why,
+			"it says the session still reads as parked here",
+		).toContain("still reads as parked on this machine");
+		expect(existsSync(marker), "the marker stands").toBe(true);
+		expect(
+			beside.filter((file) => !existsSync(file)),
+			"and nothing beside it was taken",
+		).toEqual([]);
 	});
 
 	it.skipIf(process.getuid?.() === 0)(

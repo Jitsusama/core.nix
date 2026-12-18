@@ -8,6 +8,16 @@ use serde::{Deserialize, Serialize};
 /// which machine asks. What is answered is the asked node's own
 /// reading of its own holds and sessions, never the arrival's words
 /// nor a session's.
+///
+/// Whether the arrival of a carried session that another
+/// machine's carry asked of this one began no session here,
+/// answered [`crate::wire::Response::Noted`] where none did:
+/// no hold here names the session, none of it waits to start, and
+/// none was present here since its start was asked. Anything else
+/// is refused saying which, and is no yes. It is answered only to the
+/// end of its link with the machine that asks, which says that
+/// machine as `from`; a client that says no `from` is refused:
+/// a session has no say in where another runs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unbegun {
     /// The session the arrival would have run.

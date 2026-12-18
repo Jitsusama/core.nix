@@ -32,7 +32,7 @@ use std::sync::PoisonError;
 
 use serde_json::{Value, json};
 
-use super::{Acts, Afar, Answered, now_ms, passed};
+use super::{Acts, Afar, Answered, home, now_ms, passed};
 use crate::looked::iso;
 use crate::owed::Done;
 use crate::stream::{asks_otherwise, done_word, said};
@@ -172,14 +172,30 @@ impl Acts {
         let item = {
             let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
             let record = told.to_dos.get(&format!("to-do:{}", done.key));
-            let its = record.filter(|record| record["of"] == done.of.as_str());
+            let its = record.filter(|record| home::of(record).as_ref() == Some(&done.of));
             its.map(|record| record["item"].clone())
         };
         let at = (done.key.clone(), done.of.clone());
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let his = far.get(&at).filter(|word| word.field == "done");
         let stands = his.is_some_and(|word| word.at == done.at && word.raised == done.raised);
-        let Some(item) = item.filter(|_| stands) else {
+        // The folder's is his word in the file, which must let it go
+        // for its row to stand again (acts/home.rs).
+        let home = his.is_some_and(|word| word.home);
+        // A session that has the to-do's hypha loaded no longer turns
+        // back every done on it, which is no word on his: the file
+        // keeps it, and it is owed anew once a session can be told.
+        let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
+        let lost = stands && home && !home::held_still(&holds, &done);
+        drop(holds);
+        if lost {
+            far.remove(&at);
+            drop(far);
+            sends.say(&home::lost(&done));
+            (self.wake)();
+            return;
+        }
+        let Some(item) = item.filter(|_| stands && (!home || self.unhomed(&done))) else {
             drop(far);
             sends.say(&turned_back(&done, 1, why));
             (self.wake)();
@@ -230,7 +246,7 @@ impl Acts {
             let key = format!("to-do:{}", one.key);
             let its = |record: &&mut Value| record["key"] == key.as_str();
             let record = records.iter_mut().find(its);
-            let record = record.filter(|record| record["of"] == one.of.as_str());
+            let record = record.filter(|record| home::of(record).as_ref() == Some(&one.of));
             let Some(record) = record.filter(|record| one.stands(&record["item"])) else {
                 return false;
             };
@@ -245,7 +261,9 @@ impl Acts {
     /// meanwhile, so this is all a reader can show him of it. One still
     /// owed, its hand under way or refused, awaits no word of a session
     /// it hasn't reached, and one given on a saying its session (`afar`)
-    /// has since raised anew is no done on this to-do.
+    /// has since raised anew is no done on this to-do. The folder's
+    /// to-do says it as a far one does, for a done on the folder's
+    /// alone (acts/home.rs).
     pub(super) fn awaited(&self, records: &mut [Value], afar: &Afar) {
         let Some(sends) = self.sends.get() else {
             return;
@@ -255,15 +273,15 @@ impl Acts {
             return;
         }
         let owed = sends.owed();
+        let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
-            let key = record["key"]
-                .as_str()
-                .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, record["of"].as_str()) else {
+            let Some((key, of)) = home::place(record) else {
                 continue;
             };
-            let raised = afar.get(key).filter(|says| says.of == of);
-            let raised = raised.map(|says| says.raised);
+            let word = far.get(&(key.to_owned(), of.clone()));
+            let says = afar.get(key).filter(|says| says.of == of);
+            let says = says.filter(|says| word.is_some_and(|word| word.home == says.home));
+            let raised = says.map(|says| says.raised);
             let its = |done: &Done| done.key == key && done.of == of && Some(done.raised) == raised;
             let handed = awaited.iter().map(|(done, _)| done).rfind(|done| its(done));
             let Some(done) = handed.filter(|_| !owed.iter().any(|(done, _)| its(done))) else {

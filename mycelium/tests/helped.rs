@@ -31,6 +31,32 @@ const HEADINGS: [&str; 8] = [
     "The node:",
 ];
 
+/// The options of a sprout a person says, which its short help lists.
+const A_PERSONS: [&str; 9] = [
+    "--on",
+    "--need",
+    "--tolerate",
+    "--model",
+    "--in",
+    "--quest",
+    "--unattended",
+    "--join",
+    "--output",
+];
+
+/// The options of a sprout only a cell's session says, which its short
+/// help leaves to the help asked at length.
+const A_CELLS: [&str; 8] = [
+    "--from",
+    "--asker",
+    "--once",
+    "--typed",
+    "--behind",
+    "--persons-model",
+    "--kind",
+    "--stays",
+];
+
 /// `mycelium` asked `words`, with no realm set and nothing inked.
 fn mycelium(words: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
@@ -437,24 +463,7 @@ fn a_command_s_help_keeps_what_it_says_at_length() {
 #[test]
 fn a_command_s_help_at_length_lists_every_option_it_takes() {
     let help = piped(&["sprout", "--help"]);
-    for option in [
-        "--on",
-        "--need",
-        "--tolerate",
-        "--model",
-        "--in",
-        "--from",
-        "--asker",
-        "--once",
-        "--typed",
-        "--behind",
-        "--persons-model",
-        "--kind",
-        "--quest",
-        "--unattended",
-        "--join",
-        "--output",
-    ] {
+    for option in A_PERSONS.into_iter().chain(A_CELLS) {
         assert!(lists(&help, option), "{option} is listed: {help}");
     }
     assert!(
@@ -472,29 +481,10 @@ fn a_short_help_says_each_option_in_a_line_and_leaves_a_cell_s_own_to_the_long_o
     let brief = at_a_terminal(&["sprout", "-h"], 100);
     let lines = brief.lines().count();
     assert!(lines <= 32, "within a screen, in {lines} lines: {brief}");
-    for option in [
-        "--on",
-        "--need",
-        "--tolerate",
-        "--model",
-        "--in",
-        "--quest",
-        "--unattended",
-        "--join",
-        "--output",
-    ] {
+    for option in A_PERSONS {
         assert!(lists(&brief, option), "{option} is a person's: {brief}");
     }
-    let a_cells = [
-        "--from",
-        "--asker",
-        "--once",
-        "--typed",
-        "--behind",
-        "--persons-model",
-        "--kind",
-    ];
-    for option in a_cells {
+    for option in A_CELLS {
         assert!(!lists(&brief, option), "{option} is a cell's: {brief}");
     }
     for brief in [brief, piped(&["sprout", "-h"])] {
@@ -525,6 +515,39 @@ fn a_command_s_help_reads_the_same_by_its_word_and_a_wrong_line_is_still_refused
     assert_eq!(beside.status.code(), Some(64), "{beside:?}");
     assert!(beside.stdout.is_empty(), "no help is drawn: {beside:?}");
     assert_eq!(beside.stderr, plain.stderr, "said as it is without the ask");
+}
+
+// `sessions`, `messages` and `health` are each drawn for a person at a
+// terminal, and each one's help said of `-o` that JSON is what the
+// command prints unasked, two lines from where `sessions` says it
+// draws a table. What the option says is what it does, wherever the
+// command is read, and nothing of what the command prints without it.
+#[test]
+fn the_output_option_of_a_read_drawn_at_a_terminal_says_only_what_it_does() {
+    for name in ["sessions", "messages", "health"] {
+        let help = folded(&piped(&[name, "--help"]));
+        assert!(
+            help.contains("-o, --output <FORMAT> How to print it: JSON lines, whoever reads it"),
+            "{name} says what `-o` does: {help}"
+        );
+        assert!(
+            !help.contains("unasked"),
+            "{name} says of nothing that it is printed unasked: {help}"
+        );
+    }
+}
+
+// `health` said a line of JSON is what it prints, and at a terminal
+// it draws a table: its help says so as `sessions` says its own.
+#[test]
+fn healths_help_says_what_it_draws_at_a_terminal() {
+    let help = folded(&piped(&["health", "--help"]));
+    assert!(
+        help.contains(
+            "At a terminal, a table; anywhere else, one line of JSON, which says each link,"
+        ),
+        "{help}"
+    );
 }
 
 // The root's headings hold every command: one that stood under none
