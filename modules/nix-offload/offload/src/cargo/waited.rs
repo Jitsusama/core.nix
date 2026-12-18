@@ -176,7 +176,7 @@ fn alone(
             Wait::Held => Ended::Held,
         })
     });
-    unheard(stood);
+    unheard(&stood);
     // A stop that came once the program had ended is nobody's to pass
     // on: kept, it would go to the next program waited for.
     EARLY.store(0, Ordering::SeqCst);
@@ -226,11 +226,11 @@ fn heard() -> [Stood; 3] {
 }
 
 /// Puts each stop back to what it did before it was `heard`.
-fn unheard(stood: [Stood; 3]) {
+fn unheard(stood: &[Stood; 3]) {
     for (stop, stood) in STOPS.into_iter().zip(stood) {
         if let Some(stood) = stood {
             // SAFETY: `stood` is what sigaction answered for this stop.
-            unsafe { libc::sigaction(stop, &raw const stood, ptr::null_mut()) };
+            unsafe { libc::sigaction(stop, ptr::from_ref(stood), ptr::null_mut()) };
         }
     }
 }
@@ -544,7 +544,7 @@ mod tests {
         unsafe { libc::signal(libc::SIGHUP, libc::SIG_IGN) };
         let ignoring = heard();
         let ignored = does(libc::SIGHUP);
-        unheard(ignoring);
+        unheard(&ignoring);
         let still = does(libc::SIGHUP);
         for (stop, stood) in STOPS.into_iter().zip(stood) {
             // SAFETY: `stood` is what signal answered for this stop.

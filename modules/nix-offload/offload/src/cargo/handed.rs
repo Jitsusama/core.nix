@@ -576,13 +576,13 @@ fn through(
                     u8::try_from(code).unwrap_or(1),
                     format!("{run} was stopped here, and {program}, told so, ended {code}"),
                 )),
-                None => Err(ended_unsaid(run, program, &status)),
+                None => Err(ended_unsaid(run, program, status)),
             };
         }
         Ok(Ended::As(status)) => status,
     };
     let Some(code) = status.code() else {
-        return Err(ended_unsaid(run, program, &status));
+        return Err(ended_unsaid(run, program, status));
     };
     match code {
         code if code == i32::from(NOT_TAKEN) => Err(away.refuses(
@@ -609,7 +609,7 @@ fn through(
 /// What is said of `run` where a signal ended `program` with `status`,
 /// a stop passed on among them: it said nothing of the run, and a
 /// silent 1 read as cargo's own.
-fn ended_unsaid(run: &str, program: &str, status: &std::process::ExitStatus) -> Failure {
+fn ended_unsaid(run: &str, program: &str, status: std::process::ExitStatus) -> Failure {
     let signal = status.signal().map_or_else(
         || "a signal".to_owned(),
         |signal| format!("signal {signal}"),
