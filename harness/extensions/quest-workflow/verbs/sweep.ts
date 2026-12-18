@@ -26,6 +26,7 @@ import {
 	scratchKeptFor,
 	scratchLeftElsewhere,
 	scratchRemoved,
+	scratchStays,
 } from "./scratch-removal.ts";
 import { openChangesLeft, ownDraftsEnded } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
@@ -120,6 +121,7 @@ async function sweepRecords(
 		};
 	}
 	const removed: string[] = [];
+	const stayed: string[] = [];
 	const left: string[] = [];
 	const woken: string[] = [];
 	const open: string[] = [];
@@ -146,7 +148,9 @@ async function sweepRecords(
 		);
 		if (said) {
 			appendHarnessLog(entry.dir, said);
-			removed.push(`${id}: ${said}`);
+			// A folder left is said apart, as a dry run says it: under what
+			// went for good it read as gone.
+			(scratchStays(said) ? stayed : removed).push(`${id}: ${said}`);
 		}
 		const elsewhere = scratchLeftElsewhere(
 			id,
@@ -171,6 +175,9 @@ async function sweepRecords(
 		}
 	}
 	const beyond =
+		(stayed.length === 0
+			? ""
+			: `\nWhat it left standing here:\n${stayed.map((l) => `- ${l}`).join("\n")}`) +
 		(left.length === 0
 			? ""
 			: `\nWhat it couldn't remove from here:\n${left.map((l) => `- ${l}`).join("\n")}`) +
@@ -184,7 +191,7 @@ async function sweepRecords(
 		...result,
 		message:
 			(removed.length === 0
-				? `${result.message} None had a scratch folder to remove; ${UNDO_KEEPS}.`
+				? `${result.message} ${stayed.length === 0 ? "None had a scratch folder to remove" : "None of their scratch folders was removed"}; ${UNDO_KEEPS}.`
 				: `${result.message}\nWhat went with them, for good, since ${UNDO_KEEPS}:\n${removed.map((l) => `- ${l}`).join("\n")}`) +
 			beyond,
 	};

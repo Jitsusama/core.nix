@@ -162,7 +162,7 @@ gone,
 `left-kept.ts` for what each ask of a carry said, kept in the
 machine's own state between them so the record is made of both,
 `left-unsettled.ts` for the carries from this machine that are
-still owed a settle, which a hypha's sealing keeps its scratch for,
+still owed a settle, which a hypha's sealing leaves its scratch for,
 the done file a settle reads lying in it,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the

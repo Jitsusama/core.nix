@@ -422,10 +422,18 @@ describe("sweeping hyphae by id", () => {
 
 		expect(result).toMatchObject({ ok: true });
 		if (!result.ok) return;
-		const settle = `\`pi-carry settle ${owed} --session ${CARRIED}\``;
-		expect(result.message).toContain(`${owed}: Left its scratch folder`);
-		expect(result.message).toContain(settle);
-		expect(result.message).toContain(`${other}: Removed its scratch folder`);
+		const whose = `Session ${CARRIED} was carried from this machine and 1 tree it left still stands here`;
+		const [went = "", stayed = ""] = result.message.split(
+			"\nWhat it left standing here:\n",
+		);
+		expect(went, "what went, under its own heading").toMatch(
+			new RegExp(
+				`What went with them, for good[^\\n]*:\\n- ${other}: Removed its scratch folder[^\\n]*$`,
+			),
+		);
+		expect(stayed, "what stayed, apart from it").toMatch(
+			new RegExp(`^- ${owed}: Left its scratch folder[^\\n]*: ${whose}`),
+		);
 		expect(
 			existsSync(workspace(owed, "lab/results.csv")),
 			`${workspace(owed, "lab/results.csv")} is kept`,
@@ -437,7 +445,7 @@ describe("sweeping hyphae by id", () => {
 		).toBe(false);
 		expect(
 			readFileSync(harnessLogPath(join(state.questsRoot, owed)), "utf8"),
-		).toContain(settle);
+		).toContain(whose);
 	});
 
 	it("names in a dry run the scratch folder it would leave standing for a carry's settle", async () => {
@@ -459,7 +467,7 @@ describe("sweeping hyphae by id", () => {
 		);
 		expect(result.message).toMatch(
 			new RegExp(
-				`What it leaves standing here:\\n  ${owed}: .*quest-workspace/${owed}/: this machine still holds 1 tree that session ${CARRIED} left`,
+				`What it leaves standing here:\\n  ${owed}: .*quest-workspace/${owed}/: Session ${CARRIED} was carried from this machine and 1 tree it left still stands here`,
 			),
 		);
 	});
@@ -495,7 +503,7 @@ describe("sweeping hyphae by id", () => {
 		if (!result.ok) return;
 		expect(result.message).toContain("Left its scratch folder");
 		expect(result.message).toContain(
-			`\`pi-carry settle ${id} --session ${CARRIED}\``,
+			`Session ${CARRIED} was carried from this machine and 1 tree it left still stands here`,
 		);
 		expect(
 			existsSync(workspace(id, "lab/results.csv")),

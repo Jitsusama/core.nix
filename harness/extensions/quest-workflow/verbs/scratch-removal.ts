@@ -4,10 +4,12 @@
  * since a seal can't remove that from here. Both a single seal and a
  * sweep say these.
  *
- * The folder here stays where a carry from this machine is owed a
- * settle (lib/internal/carry/left-unsettled.ts): the done file that
- * settle reads lies in it, and with it gone the trees the carry left
- * here stood for good.
+ * A seal leaves the folder here where a carry from this machine is
+ * owed a settle (lib/internal/carry/left-unsettled.ts): the done
+ * file that settle reads lies in it, and with it gone the trees the
+ * carry left here stood for good. Only the seal's own hand is held:
+ * the machine's node and its disk guard take an ended hypha's
+ * scratch by their own rules, whatever a seal left.
  */
 
 import { hostname } from "node:os";
@@ -17,8 +19,8 @@ import {
 	type WorkspaceUsers,
 } from "../../../lib/core/internal/quest/workspace.ts";
 import {
+	type LeftRead,
 	leftUnsettled,
-	type Unsettled,
 	unsettledSaid,
 } from "../../../lib/internal/carry/left-unsettled.ts";
 import {
@@ -57,7 +59,7 @@ export function scratchLeftElsewhere(
 }
 
 /** The carries from this machine that `hypha`'s scratch under `workspaces` is kept for. */
-type Owed = (workspaces: string, hypha: string) => readonly Unsettled[];
+type Owed = (workspaces: string, hypha: string) => LeftRead;
 
 const owedHere: Owed = (workspaces, hypha) =>
 	leftUnsettled({ workspaces, hypha });
@@ -72,7 +74,24 @@ export function scratchKeptFor(
 	root: string = defaultWorkspaceRoot(),
 	owed: Owed = owedHere,
 ): string | undefined {
-	return unsettledSaid(questId, owed(root, questId));
+	let read: LeftRead;
+	try {
+		read = owed(root, questId);
+	} catch {
+		// A seal asks this after the record is sealed: a throw here would
+		// end it part way, its parked sessions unwoken. What couldn't be
+		// asked after is said as a record unread, and keeps the folder.
+		read = { owed: [], unread: 1 };
+	}
+	return unsettledSaid(read);
+}
+
+/** How {@link scratchRemoved} opens what it says of a folder it left standing. */
+const LEFT = "Left its scratch folder";
+
+/** Whether what {@link scratchRemoved} `said` is of a folder it left standing. */
+export function scratchStays(said: string): boolean {
+	return said.startsWith(LEFT);
 }
 
 /**
@@ -90,8 +109,8 @@ const CONCLUDE_MEASURE_MS = 5_000;
  * and say what that freed: a cache goes with its owner, not with its
  * age. One a process or hosted conversation still works in stays for
  * the disk guard, and one `owed` names a carry for, which reads the
- * hypha's own handover under `root`, stays for that carry's settle,
- * said with the command that asks it. Nothing
+ * hypha's own handover under `root`, is left for that carry's
+ * settle, said with who asks it. Nothing
  * when it has no scratch folder. Its temporary folder under `temps`,
  * where those lie apart from the scratches, is counted and goes with
  * it, and stays with it.
@@ -117,14 +136,14 @@ export async function scratchRemoved(
 	);
 	const held = size ? `, which held ${formatSize(size)}` : "";
 	const unsettled = scratchKeptFor(questId, root, owed);
-	if (unsettled) return `Left its scratch folder${held}: ${unsettled}`;
+	if (unsettled) return `${LEFT}${held}: ${unsettled}`;
 	const removal = await removeQuestWorkspace(root, questId, users, temps);
 	if (removal.removed) {
 		dropTempLink(questId, undefined, cacheWorkspacesRoot());
 		return `Removed its scratch folder${held}.`;
 	}
 	if (removal.why === "in use") {
-		return `Left its scratch folder${held}, since a process or a hosted conversation still works in it; the disk guard takes it once nothing does.`;
+		return `${LEFT}${held}, since a process or a hosted conversation still works in it; the disk guard takes it once nothing does.`;
 	}
 	if (removal.why === "stuck") {
 		const why =

@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	scratchLeftElsewhere,
 	scratchRemoved,
+	scratchStays,
 } from "../../../../extensions/quest-workflow/verbs/scratch-removal.ts";
 import {
 	type Handover,
@@ -175,9 +176,12 @@ describe("scratchRemoved", () => {
 
 	describe("where a carry from this machine is owed a settle", () => {
 		const SESSION = "01a19111-left";
-		const owes = () => [{ session: SESSION, trees: 2 }];
+		const owes = () => ({
+			owed: [{ session: SESSION, trees: 2 }],
+			unread: 0,
+		});
 
-		it("leaves the scratch folder standing, and says the settle that lets the trees go", async () => {
+		it("leaves the scratch folder standing, and says whose trees it is left for", async () => {
 			const dir = join(root, ID);
 			mkdirSync(join(dir, "handover"), { recursive: true });
 
@@ -193,7 +197,30 @@ describe("scratchRemoved", () => {
 
 			expect(existsSync(join(dir, "handover")), `${dir} is kept`).toBe(true);
 			expect(said).toBe(
-				`Left its scratch folder, which held 2.5 GB: this machine still holds 2 trees that session ${SESSION} left as a carry took it to another machine, and the record a settle lets them go by lies in that folder. \`pi-carry settle ${ID} --session ${SESSION}\` lets them go once that session runs where it was carried to.`,
+				`Left its scratch folder, which held 2.5 GB: Session ${SESSION} was carried from this machine and 2 trees it left still stand here, which a settle judges by the record in that folder. This machine's node asks that settle once the session has run a day where it went; the session asks it sooner with \`hypha tree-release\` and \`machine\` naming this machine.`,
+			);
+			expect(scratchStays(said ?? ""), "read as a folder left").toBe(true);
+		});
+
+		it("leaves it standing where the carries couldn't be asked after, the seal going on", async () => {
+			const dir = join(root, ID);
+			mkdirSync(join(dir, "handover"), { recursive: true });
+
+			const said = await scratchRemoved(
+				ID,
+				undefined,
+				holds(1e9),
+				root,
+				nobody,
+				undefined,
+				() => {
+					throw new Error("the handover won't read");
+				},
+			);
+
+			expect(existsSync(join(dir, "handover")), `${dir} is kept`).toBe(true);
+			expect(said).toBe(
+				"Left its scratch folder, which held 1.0 GB: That folder holds 1 record of a carry from this machine that can't be read, so whether a tree such a carry left still stands here isn't known; this machine's node and its disk guard take the folder as they take any ended hypha's.",
 			);
 		});
 
@@ -252,7 +279,7 @@ describe("scratchRemoved", () => {
 						recordAt: join(root, "record"),
 						keptAt: join(root, "kept"),
 					},
-					runs: () => false,
+					away: () => true,
 				});
 
 			const said = await scratchRemoved(
@@ -266,7 +293,9 @@ describe("scratchRemoved", () => {
 			);
 
 			expect(existsSync(from), `${from} is kept`).toBe(true);
-			expect(said).toContain(`pi-carry settle ${ID} --session ${SESSION}`);
+			expect(said).toContain(
+				`Session ${SESSION} was carried from this machine and 1 tree it left still stands here`,
+			);
 		});
 
 		it("removes the scratch folder once none is owed", async () => {
@@ -280,11 +309,12 @@ describe("scratchRemoved", () => {
 				root,
 				nobody,
 				undefined,
-				() => [],
+				() => ({ owed: [], unread: 0 }),
 			);
 
 			expect(existsSync(dir), `${dir} is removed`).toBe(false);
 			expect(said).toBe("Removed its scratch folder, which held 1.0 GB.");
+			expect(scratchStays(said ?? ""), "read as a folder gone").toBe(false);
 		});
 	});
 

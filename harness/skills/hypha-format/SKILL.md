@@ -151,8 +151,9 @@ by the session extending it or swept by id, and `undo`
 never brings it back; one a process still works in is left
 for the disk guard, and one that holds the record of a
 session carried from this machine whose trees still stand
-here stays until that carry is settled, which the answer
-says how to ask. The scratch folder is never backed up,
+here is left by the seal, which says whose trees they are;
+the machine's node and its disk guard take it later, by
+their own rules. The scratch folder is never backed up,
 so nothing a later reader needs may live only there.
 
 Cite what the record stands on. An attachment counts as
