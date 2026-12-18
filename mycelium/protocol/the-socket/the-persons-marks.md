@@ -206,6 +206,11 @@ holds:
   file names nothing for are each held to no key told beside their
   name, and a pick made there is not taken;
 - `checked` is `true` and the pick says it is the person's;
+- `surface` is said: the node of `from` proved which of the
+  person's surfaces made the pick. That node tells the person's
+  own login by less than it proves a surface by, so a pick that
+  bears none, as one a bare command makes does, is turned back to
+  the desk's row;
 - the pick says an `act` of `answer`, a `want` or a `look`, a
   `value`, and beside them only `raised`, `from`, `at` and `id`.
   What the person types stays on the machine they typed it on;
@@ -228,12 +233,12 @@ bears no surface, since the surface that made the pick is another
 machine's and a mark has no word for whose: the mark its session's
 node lays of it (`SteerCrossed`) says `surface: null`. This node's
 log says each pick it vouched, in one line that opens `relayed pick
-vouched:` and names the machine it was made on, the surface said,
-the address and the machine it went to, and each it turned back or
-passed nowhere, with why; none says what was picked. That the
-person made the pick is proved by the node of `from`, as a surface
-is: this node proves which machine and which link said so, and that
-the pick gives only what its session offered.
+vouched:` and names the machine it was made on, the surface that
+made it, the address and the machine it went to, and each it turned
+back or passed nowhere, with why; none says what was picked. That
+the person made the pick is proved by the node of `from`, as a
+surface is: this node proves which machine and which link said so,
+and that the pick gives only what its session offered.
 
 The node keeps 4096 marks at most, of every kind together, and 256
 at most of one share: the typed lines of one session at its own
@@ -291,6 +296,7 @@ THERE the one its session lives on, each cut the same way.
 | `SteerPassed` | own | `HERE passes a pick on only for the end of its own link with the machine it was made on, and this asker isn't proved that end: answer on THERE` |
 | `SteerPassed` | own | `HERE takes no pick from MACHINE, which it didn't dial itself by a line of its SSH file: answer on THERE` |
 | `SteerPassed` | own | `MACHINE's node didn't say it saw the person's own login make this pick, so HERE passes it on to nobody: answer on THERE` |
+| `SteerPassed` | own | `MACHINE's node didn't say which surface of the person's made this pick, so HERE passes it on to nobody: pick it on the desk's row, or answer on THERE` |
 | `SteerPassed` | own | `only the shown choices can be picked from here, and this is no pick of one: say it on THERE` |
 | `SteerPassed` | own | `this changed since you saw it, and HERE holds no session going by ADDRESS on THERE: look at what your desk shows now` |
 | `SteerPassed` | own | `this changed since you saw it, and ADDRESS no longer asks what this pick answers: pick again from what it shows now` |

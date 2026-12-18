@@ -53,10 +53,9 @@ use crate::store::Presence;
 /// in a listing, word to the watches that one came or went, and
 /// the row a pick is passed on for. Off in the node as built, and
 /// on in its own cases. A row is to reach the person only beside
-/// a desk that gives its choices back and a node that keeps the
-/// row listed once its ask is answered, and neither is on main
-/// yet: the head that brings the last of them takes this out, and
-/// what that switches on is what the cases here hold.
+/// a desk that gives its choices back, and none is on main yet:
+/// the head that follows that desk takes this out, and what that
+/// switches on is what the cases here hold.
 const LISTED: bool = cfg!(test);
 
 /// The word a stub says what its session asks its person in.
