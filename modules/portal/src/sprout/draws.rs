@@ -18,8 +18,9 @@
 //! surface asked, where the node starts no such session for an ask
 //! that names its asker; so neither the daemon nor the node's own
 //! socket (node.rs) is asked, and the journal is told that as it
-//! is told of any work the command was asked for. A node from before the word starts nothing, and the line
-//! says so in its command's words.
+//! is told of any work the command was asked for. A node from
+//! before the word starts nothing, and the line says so in its
+//! command's words.
 
 use std::ffi::OsString;
 
