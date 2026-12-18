@@ -9489,8 +9489,8 @@ impl Exchange {
         }
         match say {
             Say::Holds { quest, files } if self.serves(quest) => {
-                self.held_alike(quest, files);
-                let mut wants = self.gates_wanted(quest, files);
+                let mut wants = self.held_alike(quest, files);
+                wants.extend(self.gates_wanted(quest, files));
                 if self.writes(quest) {
                     wants.extend(self.heard_of_writer(quest, files));
                 } else if !self.undeclared {

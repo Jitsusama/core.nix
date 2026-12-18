@@ -138,6 +138,8 @@ in its own `tests`, under `tests/`, and:
   takes: kept as the worker says it holds this end's copy, and kept
   on as it says one this end sent it before, which is no change of
   the worker's and is counted as none of a worker that only reads.
+  A worker that only reads and names an earlier copy of this end's
+  after its link began again is said this end's copy over that.
 - `scratch_swept.rs`: an ended quest's scratch on this machine,
   taken away by this node's own hand and then, where another
   account keeps the machine's scratches, by that account, asked
