@@ -1,0 +1,36 @@
+proposal astraL 1 13039 --ask layout --words-from proposal-fableWM-1
+proposal opusL 1 13042 --ask layout --words-from proposal-fableWM-1
+proposal fable 1 13045
+kernel astraL 1 13048 --ask layout --words-from kernel-fableWM-1
+kernel opusL 1 13051 --ask layout --words-from kernel-fableWM-1
+kernel fable 1 13054
+tour astraL 1 13057 --ask layout --words-from tour-fableWM-1
+tour opusL 1 13060 --ask layout --words-from tour-fableWM-1
+tour fable 1 13063
+tracker astraL 1 13066 --ask layout --words-from tracker-fableWM-1
+tracker opusL 1 13069 --ask layout --words-from tracker-fableWM-1
+tracker fable 1 13072
+herd astraL 1 13075 --ask layout --words-from herd-fableWM-1
+herd opusL 1 13078 --ask layout --words-from herd-fableWM-1
+herd fable 1 13081
+site astraL 1 13084 --ask layout --words-from site-fableWM-1
+site opusL 1 13087 --ask layout --words-from site-fableWM-1
+site fable 1 13090
+proposal astraL 2 13093 --ask layout --words-from proposal-fableWM-2
+proposal opusL 2 13096 --ask layout --words-from proposal-fableWM-2
+proposal fable 2 13099
+kernel astraL 2 13102 --ask layout --words-from kernel-fableWM-2
+kernel opusL 2 13105 --ask layout --words-from kernel-fableWM-2
+kernel fable 2 13108
+tour astraL 2 13111 --ask layout --words-from tour-fableWM-2
+tour opusL 2 13114 --ask layout --words-from tour-fableWM-2
+tour fable 2 13117
+tracker astraL 2 13120 --ask layout --words-from tracker-fableWM-2
+tracker opusL 2 13123 --ask layout --words-from tracker-fableWM-2
+tracker fable 2 13126
+herd astraL 2 13129 --ask layout --words-from herd-fableWM-2
+herd opusL 2 13132 --ask layout --words-from herd-fableWM-2
+herd fable 2 13135
+site astraL 2 13138 --ask layout --words-from site-fableWM-2
+site opusL 2 13141 --ask layout --words-from site-fableWM-2
+site fable 2 13144

@@ -1,0 +1,12 @@
+proposal astraLG 1 13165 --ask layout --words-from proposal-fableWM-1
+kernel astraLG 1 13168 --ask layout --words-from kernel-fableWM-1
+tour astraLG 1 13171 --ask layout --words-from tour-fableWM-1
+tracker astraLG 1 13174 --ask layout --words-from tracker-fableWM-1
+herd astraLG 1 13177 --ask layout --words-from herd-fableWM-1
+site astraLG 1 13180 --ask layout --words-from site-fableWM-1
+proposal astraLB 1 13147 --ask layoutB --words-from proposal-fableWM-1
+kernel astraLB 1 13150 --ask layoutB --words-from kernel-fableWM-1
+tour astraLB 1 13153 --ask layoutB --words-from tour-fableWM-1
+tracker astraLB 1 13156 --ask layoutB --words-from tracker-fableWM-1
+herd astraLB 1 13159 --ask layoutB --words-from herd-fableWM-1
+site astraLB 1 13162 --ask layoutB --words-from site-fableWM-1

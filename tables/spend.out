@@ -1,0 +1,27 @@
+Builds: 62 runs, $924.43 (sessions $679.65, their checkers, readers and judges $218.84, the writer's mends $25.94), 1517 session model minutes
+  astraL: 12 runs, $82.64 sessions, $33.03 subagents, $0.00 mends, 118 model minutes
+  astraLB: 6 runs, $57.44 sessions, $17.78 subagents, $25.74 mends, 72 model minutes
+  astraLG: 6 runs, $62.73 sessions, $44.07 subagents, $0.00 mends, 86 model minutes
+  fable: 12 runs, $287.42 sessions, $87.57 subagents, $0.00 mends, 737 model minutes
+  fableWM: 12 runs, $27.45 sessions, $0.00 subagents, $0.00 mends, 83 model minutes
+  opusL: 12 runs, $161.03 sessions, $36.37 subagents, $0.00 mends, 421 model minutes
+  smoke tests: 2 runs, $0.95 sessions, $0.02 subagents, $0.20 mends, 0 model minutes
+Keys and trap candidates: $0.00
+  glance.jsonl: 387 asks, $3.29
+  grades.jsonl: 1920 asks, $28.51
+  quiz.jsonl: 576 asks, $12.16
+Readers and graders: $43.96
+  facts.jsonl: 146 asks, $47.89
+  pairs.jsonl: 384 asks, $31.44
+Checkers of fact and judges of pairs: $79.33
+Each read judged again by all three models: 1540 asks, $137.99
+All told: $1185.71
+The page shown first was chosen: grok 65 of 192, kimi 67 of 192
+  grok: showings of astraL against Fable alone: astraL chosen 12, Fable alone 36
+  grok: showings of opusL against Fable alone: opusL chosen 14, Fable alone 34
+  grok: showings of astraLB against Fable alone: astraLB chosen 8, Fable alone 16
+  grok: showings of astraLG against Fable alone: astraLG chosen 3, Fable alone 21
+  kimi: showings of astraL against Fable alone: astraL chosen 19, Fable alone 29
+  kimi: showings of opusL against Fable alone: opusL chosen 21, Fable alone 27
+  kimi: showings of astraLB against Fable alone: astraLB chosen 10, Fable alone 14
+  kimi: showings of astraLG against Fable alone: astraLG chosen 8, Fable alone 16

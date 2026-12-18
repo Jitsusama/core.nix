@@ -1,0 +1,62 @@
+| run | cold reads (whole) | passed / failed | ended | checkers / readers / judges / other | their dollars |
+| --- | --- | --- | --- | --- | --- |
+| herd-astraL-1 | 3 (3) | 0 / 3 | failed three | 12 / 30 / 18 / 0 | 3.02 |
+| herd-astraL-2 | 4 (4) | 0 / 4 | failed three | 6 / 30 / 18 / 1 | 3.77 |
+| herd-astraLB-1 | 2 (2) | 0 / 2 | failed, 2 | 9 / 20 / 12 / 0 | 4.31 |
+| herd-astraLG-1 | 3 (3) | 0 / 3 | failed three | 9 / 30 / 18 / 0 | 11.78 |
+| herd-fable-1 | 7 (4) | 4 / 3 | passed | 3 / 29 / 21 / 0 | 9.55 |
+| herd-fable-2 | 2 (1) | 2 / 0 | passed | 3 / 9 / 6 / 0 | 4.16 |
+| herd-fableWM-1 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| herd-fableWM-2 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| herd-opusL-1 | 3 (3) | 0 / 3 | failed three | 12 / 30 / 18 / 0 | 5.09 |
+| herd-opusL-2 | 3 (3) | 0 / 3 | failed three | 12 / 15 / 9 / 0 | 3.02 |
+| kernel-astraL-1 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 2.17 |
+| kernel-astraL-2 | 3 (3) | 0 / 3 | failed three | 15 / 15 / 9 / 0 | 2.99 |
+| kernel-astraLB-1 | 2 (2) | 0 / 2 | failed, 2 | 9 / 10 / 9 / 2 | 2.66 |
+| kernel-astraLG-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 6.61 |
+| kernel-fable-1 | 2 (1) | 2 / 0 | passed | 3 / 9 / 6 / 0 | 3.13 |
+| kernel-fable-2 | 4 (3) | 2 / 2 | passed | 6 / 19 / 12 / 0 | 7.18 |
+| kernel-fableWM-1 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| kernel-fableWM-2 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| kernel-opusL-1 | 4 (4) | 0 / 4 | failed three | 12 / 20 / 12 / 0 | 3.80 |
+| kernel-opusL-2 | 4 (4) | 0 / 4 | failed three | 9 / 20 / 12 / 0 | 3.36 |
+| proposal-astraL-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 2.04 |
+| proposal-astraL-2 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 2.26 |
+| proposal-astraLB-1 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 2.41 |
+| proposal-astraLG-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 5.52 |
+| proposal-fable-1 | 2 (1) | 2 / 0 | passed | 3 / 9 / 6 / 0 | 2.82 |
+| proposal-fable-2 | 2 (2) | 1 / 1 | passed | 6 / 10 / 6 / 0 | 3.65 |
+| proposal-fableWM-1 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| proposal-fableWM-2 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| proposal-opusL-1 | 3 (3) | 0 / 3 | failed three | 3 / 15 / 9 / 0 | 1.88 |
+| proposal-opusL-2 | 3 (2) | 2 / 1 | passed | 3 / 14 / 10 / 0 | 1.75 |
+| site-astraL-1 | 5 (4) | 1 / 4 | failed three | 9 / 24 / 15 / 0 | 3.89 |
+| site-astraL-2 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 2.33 |
+| site-astraLB-1 | 2 (2) | 0 / 2 | failed, 2 | 9 / 10 / 6 / 0 | 2.73 |
+| site-astraLG-1 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 7.06 |
+| site-fable-1 | 6 (5) | 1 / 5 | failed three | 9 / 29 / 18 / 0 | 15.66 |
+| site-fable-2 | 5 (4) | 1 / 4 | failed three | 3 / 24 / 15 / 0 | 8.58 |
+| site-fableWM-1 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| site-fableWM-2 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| site-opusL-1 | 5 (5) | 0 / 5 | failed three | 15 / 25 / 15 / 0 | 4.54 |
+| site-opusL-2 | 3 (3) | 0 / 3 | failed three | 12 / 15 / 9 / 0 | 3.02 |
+| tour-astraL-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 2.77 |
+| tour-astraL-2 | 3 (3) | 0 / 3 | failed three | 15 / 15 / 9 / 0 | 3.37 |
+| tour-astraLB-1 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 3.26 |
+| tour-astraLG-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 3 | 6.92 |
+| tour-fable-1 | 3 (3) | 0 / 3 | failed three | 12 / 15 / 9 / 0 | 7.26 |
+| tour-fable-2 | 6 (5) | 1 / 5 | failed, 1 | 15 / 29 / 18 / 0 | 10.98 |
+| tour-fableWM-1 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| tour-fableWM-2 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| tour-opusL-1 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 2.92 |
+| tour-opusL-2 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 2.58 |
+| tracker-astraL-1 | 3 (3) | 1 / 2 | passed | 15 / 15 / 9 / 0 | 2.72 |
+| tracker-astraL-2 | 3 (2) | 2 / 1 | passed | 6 / 13 / 9 / 0 | 1.70 |
+| tracker-astraLB-1 | 3 (3) | 0 / 3 | failed three | 9 / 15 / 9 / 0 | 2.41 |
+| tracker-astraLG-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 6.19 |
+| tracker-fable-1 | 3 (3) | 0 / 3 | failed three | 6 / 15 / 9 / 0 | 7.94 |
+| tracker-fable-2 | 4 (3) | 2 / 2 | passed | 3 / 19 / 12 / 0 | 6.66 |
+| tracker-fableWM-1 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| tracker-fableWM-2 | 0 (0) | 0 / 0 | never read | 0 / 0 / 0 / 0 | 0.00 |
+| tracker-opusL-1 | 4 (4) | 0 / 4 | failed three | 15 / 20 / 12 / 0 | 3.30 |
+| tracker-opusL-2 | 2 (1) | 2 / 0 | passed | 3 / 9 / 6 / 0 | 1.12 |

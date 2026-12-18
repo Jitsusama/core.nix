@@ -1,0 +1,26 @@
+Errors of fact a page: statements both Kimi and Grok list as contradicted by the page's sources; then each checker's own count:
+
+| arm | pages checked by both | agreed by Kimi and Grok, a page | Kimi | Grok | Neon |
+| --- | --- | --- | --- | --- | --- |
+| fable | 12 | 1.8 | 2.2 | 19.8 | 2.2 |
+| astraL | 12 | 1.2 | 1.7 | 15.7 | 1.6 |
+| opusL | 12 | 1.2 | 1.8 | 17.4 | 1.6 |
+| astraLB | 6 | 1.7 | 2.3 | 22.0 | 1.5 |
+| astraLG | 6 | 1.8 | 2.5 | 19.8 | 1.7 |
+
+Pairs decided by Kimi and Grok (four showings a pair; won-lost-tied for the arm named first), and by brief (a brief is won when the arm takes more of its pairs than it loses, level when the same):
+
+| arm | against | pairs won-lost-tied | briefs won / level / lost | by brief |
+| --- | --- | --- | --- | --- |
+| astraL | fable | 5-15-4 | 2 / 0 / 4 | herd 3-0-1, kernel 0-3-1, proposal 0-4-0, site 0-4-0, tour 0-3-1, tracker 2-1-1 |
+| opusL | fable | 5-14-5 | 2 / 1 / 3 | herd 2-2-0, kernel 0-4-0, proposal 0-4-0, site 0-3-1, tour 1-0-3, tracker 2-1-1 |
+| opusL | astraL | 4-7-1 | 2 / 0 / 4 | herd 0-2-0, kernel 0-2-0, proposal 0-1-1, site 2-0-0, tour 2-0-0, tracker 0-2-0 |
+| astraLB | fable | 3-7-2 | 2 / 0 / 4 | herd 1-0-1, kernel 0-1-1, proposal 0-2-0, site 0-2-0, tour 0-2-0, tracker 2-0-0 |
+| astraLB | astraL | 0-4-2 | 0 / 2 / 4 | herd 0-0-1, kernel 0-1-0, proposal 0-1-0, site 0-1-0, tour 0-0-1, tracker 0-1-0 |
+| astraLG | fable | 2-10-0 | 0 / 2 / 4 | herd 1-1-0, kernel 0-2-0, proposal 0-2-0, site 0-2-0, tour 0-2-0, tracker 1-1-0 |
+| astraLG | astraL | 5-0-1 | 5 / 1 / 0 | herd 0-0-1, kernel 1-0-0, proposal 1-0-0, site 1-0-0, tour 1-0-0, tracker 1-0-0 |
+
+The page shown first (A) was chosen 132 times of 384.
+Pairs with showings still missing: 0.
+
+Asked: 530 asks, $79.33; 2 came back empty or unreadable and were asked again.

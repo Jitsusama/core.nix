@@ -1,0 +1,24 @@
+
+Of first reads, how many fall short where (a read may fall short in several places):
+
+| | fable | astraL | opusL | astraLB | astraLG |
+| --- | --- | --- | --- | --- | --- |
+| reads | 12 | 12 | 12 | 6 | 6 |
+| reads that fail | 7 | 12 | 11 | 6 | 6 |
+| the message breaks its rule | 1 | 3 | 7 | 3 | 3 |
+| the reader's line leaks | 0 | 0 | 1 | 0 | 1 |
+| the first screen is not taken | 6 | 12 | 10 | 6 | 6 |
+| the headings fall short | 0 | 7 | 3 | 3 | 0 |
+| the whole page falls short | 5 | 12 | 10 | 6 | 4 |
+
+Of every read, how many fall short where (a read may fall short in several places):
+
+| | fable | astraL | opusL | astraLB | astraLG |
+| --- | --- | --- | --- | --- | --- |
+| reads | 46 | 39 | 40 | 15 | 18 |
+| reads that fail | 28 | 35 | 36 | 15 | 18 |
+| the message breaks its rule | 2 | 4 | 12 | 3 | 3 |
+| the reader's line leaks | 0 | 0 | 2 | 0 | 1 |
+| the first screen is not taken | 23 | 30 | 30 | 15 | 16 |
+| the headings fall short | 4 | 20 | 7 | 8 | 1 |
+| the whole page falls short | 12 | 33 | 30 | 15 | 13 |

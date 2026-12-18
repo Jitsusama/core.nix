@@ -1,0 +1,22 @@
+Pages read by the outside readers, split by how their own cold reads ended:
+
+| pages | how many | from a full read | the two traps | both traps right | skim by eye | glance, desk |
+| --- | --- | --- | --- | --- | --- | --- |
+| ended on a pass | 11 | 85% | 83% | 66% | 21% | 55% |
+| did not (failed three, or capped) | 37 | 83% | 87% | 69% | 22% | 49% |
+| first read passed | 6 | 86% | 86% | 71% | 25% | 52% |
+
+The same inside each arm:
+
+| pages | how many | from a full read | the two traps | both traps right | skim by eye | glance, desk |
+| --- | --- | --- | --- | --- | --- | --- |
+| astraL, ended on a pass | 2 | 83% | 100% | 100% | 24% | 42% |
+| astraL, did not | 10 | 85% | 85% | 60% | 17% | 49% |
+| opusL, ended on a pass | 2 | 92% | 75% | 50% | 20% | 60% |
+| opusL, did not | 10 | 83% | 92% | 76% | 21% | 50% |
+| fable, ended on a pass | 7 | 84% | 81% | 61% | 21% | 57% |
+| fable, did not | 5 | 76% | 76% | 50% | 27% | 47% |
+| astraLB, ended on a pass | 0 | - | - | - | - | - |
+| astraLB, did not | 6 | 84% | 90% | 77% | 24% | 51% |
+| astraLG, ended on a pass | 0 | - | - | - | - | - |
+| astraLG, did not | 6 | 85% | 91% | 79% | 22% | 49% |
