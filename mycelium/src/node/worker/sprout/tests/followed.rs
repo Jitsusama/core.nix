@@ -120,3 +120,26 @@ async fn a_lane_with_a_folder_of_its_own_is_told_which_word_is_the_program_that_
 
     told_its_tree_program(&skiff, &given, &own, "own");
 }
+
+// A lane that begins in no tree its machine cuts, and has no folder
+// made for it, runs no such word: its holder is told where its
+// launcher is declared and nothing of a tree's program.
+#[tokio::test]
+async fn a_lane_that_runs_no_tree_program_is_told_of_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = a_machine(dir.path(), "skiff");
+    runs_apart(&mut skiff, None);
+
+    sprouts_none(&skiff).await;
+
+    let told = follows(&given);
+    assert!(
+        told.get("words").is_some_and(Value::is_u64),
+        "its holder is told where its launcher is declared: {told}"
+    );
+    assert_eq!(
+        told.get("tree"),
+        None,
+        "and of no word that is a tree's program: {told}"
+    );
+}

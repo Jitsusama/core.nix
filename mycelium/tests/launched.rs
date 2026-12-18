@@ -647,3 +647,92 @@ fn a_program_begun_again_while_its_machine_declares_no_such_tree_program_starts_
         "and a start once the machine declares one again runs with it"
     );
 }
+
+/// What a holder is told beside the words of a start that cuts a
+/// zone's tree, of which `words` are its launcher's, in each way that
+/// names it no tree's program it reads: nothing to follow at all;
+/// where its launcher is declared and no more; and a tree's program
+/// said under a key it doesn't know, in no shape of one, at a place
+/// past its words, at a word that is no whole path, and among its
+/// launcher's own. Each is none where it is told nothing to follow,
+/// and else what it is told as `tree`, null where that isn't said.
+fn told_of_none(words: usize) -> Vec<(&'static str, Option<serde_json::Value>)> {
+    use serde_json::json;
+    vec![
+        ("nothing to follow", None),
+        ("no tree's program", Some(json!(null))),
+        (
+            "one under a key it doesn't know",
+            Some(json!({"word": words + 4, "key": "later"})),
+        ),
+        ("one in no shape it reads", Some(json!("cut"))),
+        (
+            "one past every word it runs within",
+            Some(json!({"word": 99, "key": "cut"})),
+        ),
+        (
+            "one at a word that is no whole path",
+            Some(json!({"word": words + 3, "key": "cut"})),
+        ),
+        (
+            "one among its launcher's own words",
+            Some(json!({"word": 0, "key": "cut"})),
+        ),
+    ]
+}
+
+// What stays as it was. A holder told nothing to follow starts its
+// program within and with the words it was begun with. One told
+// where its launcher is declared and of no tree's program follows the
+// launcher and keeps the words after it. And one told of a tree's
+// program it can't read, as a holder from before any was said is of
+// every one, or at a place where none could stand, reads past it and
+// does the same: it holds, its program starts each time, and no word
+// after its launcher's is changed.
+#[test]
+fn a_holder_told_of_no_tree_program_it_reads_starts_with_the_one_it_was_begun_with() {
+    let shape = &SHAPES[0];
+    let words = launcher(Path::new("/"), "first").len();
+    for (told_of, told) in told_of_none(words) {
+        let home = short_home();
+        let first = launcher(home.path(), "first");
+        let began = program(home.path(), "first");
+        let declared = declares_trees(home.path(), &first, Some((shape.key, &began)));
+        let within = [first.clone(), tree_words(home.path(), shape, &began)].concat();
+        let follows = told.as_ref().map(|tree| {
+            let mut said: serde_json::Value =
+                serde_json::from_str(&follows(&declared, first.len())).expect("it is JSON");
+            if !tree.is_null() {
+                said["tree"] = tree.clone();
+            }
+            said.to_string()
+        });
+        let told: Vec<&str> = (follows.iter())
+            .flat_map(|follows| ["--within-follows", follows.as_str()])
+            .collect();
+        let held = beginning_again(home.path(), 1);
+        let _holder = holder(home.path(), &within, &told, &held);
+        assert_eq!(
+            tree_by(home.path(), 1),
+            [began.as_str()],
+            "told {told_of}, its first start runs with the program it was begun with"
+        );
+
+        let moved = program(home.path(), "second");
+        let second = launcher(home.path(), "second");
+        declares_trees(home.path(), &second, Some((shape.key, &moved)));
+        begins_again(home.path());
+
+        let day = if follows.is_some() { "second" } else { "first" };
+        assert_eq!(
+            launched(home.path(), 2),
+            ["first", day],
+            "told {told_of}, its next start runs within the launcher it did before this"
+        );
+        assert_eq!(
+            (tree_by(home.path(), 2), tree_word_by(home.path(), 2)),
+            (vec![began; 2], vec![shape.word.to_owned(); 2]),
+            "told {told_of}, and with the program it was begun with, the word before it as begun"
+        );
+    }
+}
