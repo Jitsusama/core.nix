@@ -30,6 +30,13 @@
  * archive where it lands. The archive is written off the caller's
  * thread, which a host shares between its conversations.
  *
+ * Each archive ends on a stamp of its own packing. The machine a
+ * session lands on lays the archive and lets its copy go, and a share
+ * sends a file of one name again only where its bytes changed, so a
+ * scratch that didn't change before its session next left that
+ * machine for the same one would pack to the bytes the share already
+ * sent, and its archive would never cross.
+ *
  * A session is told its scratch is under the cache, and on a machine
  * whose scratches lie under another root what it wrote under the
  * cache lies in a folder of the quest's apart from the scratch. That
@@ -38,6 +45,7 @@
  * land; what stays of it is named under the folder.
  */
 
+import { randomBytes } from "node:crypto";
 import { constants, type Dirent } from "node:fs";
 import {
 	type FileHandle,
@@ -80,6 +88,7 @@ import {
 	type Apart,
 	type Going,
 	inOrder,
+	ONE_ENDS,
 	saidAt,
 	sizeOf,
 	withinBytes,
@@ -106,6 +115,7 @@ import {
 	fitsHeader,
 	headerOf,
 	paddingAfter,
+	stampAfterEnd,
 } from "./scratch-tar.ts";
 import { weighStayed } from "./scratch-weighed.ts";
 
@@ -640,7 +650,7 @@ async function written(
 	const archive = await open(file, "wx", AS_A_DONE_FILE);
 	let files = 0;
 	let bytes = 0;
-	let size = 2 * BLOCK;
+	let size = ONE_ENDS;
 	try {
 		for (const one of going) {
 			const read = one.folder
@@ -669,10 +679,20 @@ async function written(
 			bytes += read.length;
 		}
 		await archive.write(endOfArchive());
+		await archive.write(stampAfterEnd(stampOfPacking()));
 	} finally {
 		await archive.close();
 	}
 	return { files, bytes };
+}
+
+/**
+ * What one packing writes that no other does: when it packed, for a
+ * person who lists the archive, and bytes of chance, since two
+ * machines' clocks may read the same.
+ */
+function stampOfPacking(): string {
+	return `packed ${new Date().toISOString()} ${randomBytes(8).toString("hex")}\n`;
 }
 
 /** What a file is held to as it is read: the bounds, and where it lies. */

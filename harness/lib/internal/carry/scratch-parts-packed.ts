@@ -83,7 +83,13 @@ import {
 	type StayedWeighed,
 	WHY,
 } from "./scratch-goes.ts";
-import { blocksOf, type Going, saidAt, sizeOf } from "./scratch-going.ts";
+import {
+	blocksOf,
+	type Going,
+	ONE_ENDS,
+	saidAt,
+	sizeOf,
+} from "./scratch-going.ts";
 import { gzipFile, gzippedNameOf } from "./scratch-gzipped.ts";
 import {
 	liesAt,
@@ -366,7 +372,7 @@ function stayedForSize(said: ScratchPacked, bounds: Bounds): boolean {
 
 /** Whether `going` is within one archive's bounds, so it went in it. */
 function fitsOne(going: readonly Going[], bounds: Bounds): boolean {
-	const bytes = going.reduce((sum, one) => sum + blocksOf(one), END);
+	const bytes = going.reduce((sum, one) => sum + blocksOf(one), ONE_ENDS);
 	return (
 		going.length <= bounds.entries &&
 		bytes <= bounds.archiveBytes &&

@@ -139,6 +139,24 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		);
 	});
 
+	it("holds other bytes than the carry before it packed where nothing of the scratch goes", async () => {
+		const at = places();
+		wrote(at.scratch, "target/debug/big.o");
+		const again = { ...at, into: join(at.into, "again") };
+		mkdirSync(again.into);
+
+		expect(await packed(at)).toMatchObject({ file: NAME, files: 0 });
+		await packed(again);
+
+		expect(heldIn(join(again.into, NAME))).toEqual({});
+		expect(
+			readFileSync(join(again.into, NAME)).equals(
+				readFileSync(join(at.into, NAME)),
+			),
+			"the two archives hold the same bytes",
+		).toBe(false);
+	});
+
 	it("names once, at its top, what stays by its name", async () => {
 		const at = places();
 		wrote(at.scratch, "tmp/scratchpad.txt");
@@ -362,7 +380,8 @@ describe("the archive a carry packs of its hypha's scratch", () => {
 		wrote(at.scratch, "mid.bin", "m".repeat(2000));
 		wrote(at.scratch, "small.txt", "s".repeat(10));
 		// Each file takes a header's block and its own, filled to a block:
-		// mid and small take 2560 and 1024, and the end two blocks more.
+		// mid and small take 2560 and 1024, and the end three blocks more,
+		// which is the bound to the byte.
 		const bounds = { archiveBytes: 5120, fileBytes: 4096, entries: 64 };
 
 		expect(await packed(at, { bounds })).toEqual({

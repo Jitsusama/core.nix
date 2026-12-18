@@ -13,6 +13,13 @@
  * archive by hand. A path goes in its name field, or split at a slash
  * between that and its prefix field; one that fits neither way isn't
  * written, and its file stays (scratch-packed.ts).
+ *
+ * After the two blocks of nothing an archive ends with, one more may
+ * follow that holds a stamp of the carry that packed it. Nothing
+ * reads it, here or in `tar`, which both stop at the end: the files
+ * of a scratch that didn't change pack to the same blocks, and the
+ * stamp is all that makes one carry's archive other bytes than the
+ * last one's.
  */
 
 /** The bytes of one block: a header is one, and a file is padded to them. */
@@ -60,6 +67,16 @@ export function paddingAfter(size: number): number {
 /** The two blocks of nothing an archive ends with. */
 export function endOfArchive(): Buffer {
 	return Buffer.alloc(2 * BLOCK);
+}
+
+/**
+ * The block after an archive's end that holds `stamp`, cut to the
+ * block: what one packing writes there and the next doesn't.
+ */
+export function stampAfterEnd(stamp: string): Buffer {
+	const block = Buffer.alloc(BLOCK);
+	block.write(stamp, 0, BLOCK, "latin1");
+	return block;
 }
 
 /**
