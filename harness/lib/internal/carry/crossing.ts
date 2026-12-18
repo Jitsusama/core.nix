@@ -16,26 +16,32 @@
  *
  * The archive of a hypha's scratch is waited for so only while the
  * session's file or a tree's is still to come. Once those are whole
- * it is given {@link SCRATCH_ALONE_WAIT_MS}, or twice what its bytes
- * would take at the pace the others were seen to come at where that
- * is longer, and the arrival comes on without it, told its size: a
- * session runs without its scratch, a share that holds a file back
- * says so nowhere, and an arrival once waited hours on an archive
- * that never came. A share sends several files at once, so the pace
- * of a log that came says how far its archive has got. What that
- * costs: an arrival that saw no other file come since it read the
- * done file has no pace to read, as one begun after they crossed or
- * one whose done file stopped reading and read again, and gives the
- * archive its minute alone; one still crossing a slow share then is
- * left, and an archive that comes later is laid by `pi-carry lays`,
- * which the session's pi asks as a run of it begins
- * (scratch-late.ts).
+ * it is given {@link SCRATCH_ALONE_WAIT_MS} and the arrival comes on
+ * without it, told its size: a session runs without its scratch, a
+ * share that holds a file back says so nowhere, and an arrival once
+ * waited hours on an archive that never came. One that comes later
+ * is laid by `pi-carry lays`, which the session's pi asks as a run
+ * of it begins and as that run goes on to another turn
+ * (scratch-late.ts), so the minute is all it is given however slowly
+ * the other files came. On 17 December 2026 a session whose 28.6 MB
+ * log took 25 minutes to cross from a paced machine started some 13
+ * minutes after that log landed, held on a 449 MB archive that the
+ * log's pace had given seven hours. What the minute costs: a session
+ * begins without its notes and labs, told so, until the turn after
+ * the archive lands, and one that takes no turn stands without them.
  *
- * The bundle of a tree's other local branches is waited for as the
- * archive is, and for the same cause: a tree stands without them,
- * told which didn't come (arrive-branches.ts), and a bundle that
- * never came would otherwise cost the session its arrival. Nothing
- * takes one that comes later; its tree's line says where it lands.
+ * The bundle of a tree's other local branches is spared too, and for
+ * the same cause: a tree stands without them, told which didn't come
+ * (arrive-branches.ts), and a bundle that never came would otherwise
+ * cost the session its arrival. Nothing takes one that comes later;
+ * its tree's line says where it lands. So where one is among what an
+ * arrival lacks it is given the minute, or twice what the bytes
+ * lacked would take at the pace the other files were seen to come at
+ * where that is longer: a share sends several files at once, so the
+ * pace of a log that came says how far the rest has got. An arrival
+ * that saw no other file come since it read the done file has no
+ * pace to read, as one begun after they crossed or one whose done
+ * file stopped reading and read again, and gives the minute alone.
  */
 
 import { existsSync } from "node:fs";
@@ -83,16 +89,18 @@ const MOST_SHARED_BYTES = 4096 * MIB;
 
 /**
  * How long the archive of a scratch is given once it is all an
- * arrival lacks, from when the last other file came, at the least. On
- * 16 December a 148 MiB archive lay where it was going 4.3 seconds
- * after its done file was written.
+ * arrival lacks, from when the last other file came, and the least
+ * the bundle of a tree's other branches is. On 16 December a 148 MiB
+ * archive lay where it was going 4.3 seconds after its done file was
+ * written.
  */
 const SCRATCH_ALONE_WAIT_MS = 60_000;
 
 /**
- * How many times over the archive of a scratch is given what its
- * bytes would take at the pace the other files were seen to come at:
- * a share sends files side by side, each at a part of its link.
+ * How many times over the bundle of a tree's other branches is given
+ * what the bytes lacked would take at the pace the other files were
+ * seen to come at: a share sends files side by side, each at a part
+ * of its link.
  */
 const PACE_TIMES = 2;
 
@@ -135,23 +143,26 @@ export function lackingIn(handover: Handover, from: string): string[] {
 }
 
 /**
- * Whether an arrival by `handover` comes without all it still lacks,
- * of the files `lacking`: each is the archive of its hypha's scratch
- * or the bundle of a tree's other local branches. A session comes
- * whole without those, told so, where its log and trees would stop
- * it, so they alone are waited for by {@link waitsUntil}'s shorter
- * rule.
+ * What an arrival by `handover` comes without, where it comes
+ * without all it still lacks of the files `lacking`: `archive` where
+ * that is the archive of its hypha's scratch alone, which is laid
+ * where it lands later, and `others` where the bundle of a tree's
+ * other local branches is among it, which nothing takes later.
+ * False where it lacks nothing or any other file. A session comes
+ * whole without those two, told so, where its log and trees would
+ * stop it, so they alone are waited for by {@link waitsUntil}'s
+ * shorter rules.
  */
 export function comesWithout(
 	handover: Handover,
 	lacking: readonly string[],
-): boolean {
-	const spared = new Set([
-		archiveNamedIn(handover),
-		...handover.trees.map((tree) => tree.others?.bundle),
-	]);
-	spared.delete(undefined);
-	return lacking.length > 0 && lacking.every((name) => spared.has(name));
+): Spared | false {
+	const archive = archiveNamedIn(handover);
+	const bundles = new Set(handover.trees.map((tree) => tree.others?.bundle));
+	bundles.delete(undefined);
+	const spared = (name: string) => name === archive || bundles.has(name);
+	if (lacking.length === 0 || !lacking.every(spared)) return false;
+	return lacking.some((name) => bundles.has(name)) ? "others" : "archive";
 }
 
 /**
@@ -171,6 +182,9 @@ export function owedFor(
 		: sizes.reduce((sum, size) => sum + size, 0);
 }
 
+/** What an arrival comes without ({@link comesWithout}). */
+export type Spared = "archive" | "others";
+
 /** Where an arrival's wait for the files its done file names stands. */
 export interface Waited {
 	/** When it began to wait, in epoch milliseconds. */
@@ -185,8 +199,8 @@ export interface Waited {
 	readonly owed: number;
 	/** The most bytes it lacked at any look so far. */
 	readonly most: number;
-	/** Whether it comes without all it lacks: its scratch's archive, its trees' other branches ({@link comesWithout}). */
-	readonly alone?: boolean;
+	/** What it comes without, where that is all it lacks ({@link comesWithout}). */
+	readonly alone?: Spared | false;
 }
 
 /**
@@ -197,15 +211,19 @@ export interface Waited {
  * file as large as a share takes is given its whole crossing, and
  * files that keep coming are waited on no longer than that. Where
  * the archive of its scratch is all it lacks, it gives up on that a
- * minute after the last other file came; later only where it saw
- * other files come, by twice what the archive's bytes take at their
- * pace, and never later than its bytes are given at the slowest.
+ * minute after the last other file came, whatever their pace. Where
+ * a tree's other branches are among all it lacks, later only where
+ * it saw other files come, by twice what the bytes lacked take at
+ * their pace, and never later than they are given at the slowest.
  */
 export function waitsUntil(waited: Waited): {
 	readonly until: number;
 	readonly longest: boolean;
 } {
 	const { start, came, least, owed, most } = waited;
+	if (waited.alone === "archive") {
+		return { until: came + SCRATCH_ALONE_WAIT_MS, longest: false };
+	}
 	if (waited.alone) {
 		const seen = most - owed;
 		const took = came - (waited.known ?? start);
