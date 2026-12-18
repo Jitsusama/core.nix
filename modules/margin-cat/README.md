@@ -530,11 +530,17 @@ in the air (`Hops.sinks`, `Leaps.sails`), lands at its race with no stand and no
 slow start, and is out over the screen's edge and in at her level in
 one run, seen running all the way but its time off the glass
 (`Leaps.through`): no sit, no stand and no hail under her level. On
-his laptop's thirds that run is 6.6 s after 2.5 s of packing, so with
+his laptop's thirds that run is 6.3 s after 2.5 s of packing, so with
 her set off from the middle of her column, whole on her top at 6.1 s,
-it's by her 3.0 s after, where its spring took 4.6; with her sat by
-the corner, up at 4.2 s, 4.9 s after. Only where it would be
-by her before she sits does it wait: on the floor, at its run-up
+it's by her 2.7 s after, where its spring took 4.6; with her sat by
+the corner, up at 4.2 s, 4.6 s after. A breath early for that, up to
+1.2 s, it stands at its row first, turned to look the way she went
+where its back was to her, and then goes it in one (`Leaps.LINGERS`):
+on his thirds it missed by four frames, sat on the floor and was by
+her three seconds after she sat (a real niri, 2026-12-18), and a bound
+nearer her common plan, 5.7 to 6.5 s after its pack, would flip it
+between the two on a hitch. Only
+where it would be by her sooner than that does it wait: on the floor, at its run-up
 short of the screen's edge, the last place in sight before its round
 (`Leaps.drops`), sat and looking up at her, its way found anew from
 there, and out once she's whole on her top; it's off its row's end
@@ -728,16 +734,18 @@ top's height first; it lands at its gallop with no stand, takes each
 gap between tops in a jump and unlevel tops by a hop beside a side, as
 it goes after her on them (`Hops.heads`), and comes down through its
 trot for the last 64 pixels to its halt at the bag's place, the letter
-somebody waits on in its jaws all the way. On his laptop it halts 3.2
-seconds after the mail came across three windows side by side (a real
-niri, 2026-12-18) and 3.6 along two of two thirds.
+somebody waits on in its jaws all the way. On his laptop it halts 2.9
+seconds after the mail came along two halves; across three windows
+side by side it was 3.2 on a real niri (2026-12-18), with the creep its
+stops had then.
 A way of over six seconds isn't taken (`Comes.LONGEST`, a cap and not
 its pace): then, as where no top ends beside that edge, it drops in
-beside her as above. Its laying out after is under 2.6
+beside her as above. Onto a stack's lower window from the next column
+it's in along them in 5.6 seconds, where the creep made that 6.1 and a
+drop from above. Its laying out after is under 2.6
 seconds however many the letters, so the last of them lies still, or
 the one somebody waits on is held out, inside the 8.5 seconds no
-coming's news may take. Known wrong: onto a stack's lower window from
-the next column (6.1 seconds on his laptop) it drops yet; its way in
+coming's news may take. Known wrong: its way in
 is one stretch nothing cuts short until it's on her top; and gone
 after her by the air it drops yet.
 
@@ -813,7 +821,13 @@ place (`Mail.DRAWN.canters`; E6N55C, 2026-12-18: "trot to 2 px a
 frame, the canter at 3 to 5, the gallop at 6"). Its trot's drawings
 skated there until 2026-12-16. No stride's drawing is shown under
 50 ms anywhere, its hurried steps beside a stand three frames each
-(`Trots.BRISK`).
+(`Trots.BRISK`). Hurrying after her, the pile in its bag and none
+where it stops, it keeps her pace to four pixels of its stop
+(`Trots.BRAKES`) and steps those in three drawings, eleven frames, and
+sets off the same: the pile's own bands there, twelve pixels stepped
+and sixteen at a pixel a frame, were most of a second at each stop
+(E6N55C, 2026-12-18: "at a quarter it reads as wading"), so its last
+64 pixels are 41 frames where they were 56.
 
 Moved to another workspace and back before the slide is done, the row
 rides home with the workspace she left and goes on as it lay, the puppy

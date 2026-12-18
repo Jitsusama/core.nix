@@ -121,7 +121,7 @@ QtObject {
                 || ground[at - 1].puppy.x - stands.puppy.x <= 2), came.least >= Mail.OVER + 16,
                 came.least, came.all.length - came.sits, came.showing.done.puppy,
                 came.showing.steps[came.showing.steps.length - 1].rest],
-            [true, true, 66, 70, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
+            [true, true, 66, 54, { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER, faces: -1,
                 set: "laden" }, true]);
         const sat = Posts.shows(came.showing.done, Ledge.want(3, false, { side: 1 }), came.at);
         expect("she sits and he lays the pile out beside her, on the side she came from",
@@ -432,18 +432,22 @@ QtObject {
                 11, 4, true]);
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
-                came.showing.done.puppy.set], [191, true, [14, 19, 24], "sat"]);
+                came.showing.done.puppy.set], [175, true, [14, 19, 24], "sat"]);
         const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
-            [191, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
-        const long = brought("under", ["west", "east", "under"], {});
-        const plain = brought("under", null, {});
-        expect("a way along the tops of over five seconds isn't taken: he drops in beside "
-            + "her as he did",
-            [long.way !== null, Ledge.beats(long.showing)[0], long.to.length],
-            [true, "comes", plain.to.length]);
+            [175, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
+        // Onto the stack's lower window from the next column was 6.1 seconds with a
+        // creep at each stop, and he dropped in; a seat further along it is over yet.
+        const near = brought("under", ["west", "east", "under"], {});
+        const long = brought("under", ["west", "east", "under"], { seat: 400 });
+        const plain = brought("under", null, { seat: 400 });
+        expect("a way along the tops of over six seconds isn't taken: he drops in beside "
+            + "her as he did; onto the stack's lower window, 5.6 seconds, he's in along them",
+            [long.way !== null, Ledge.beats(long.showing)[0], long.to.length,
+                Ledge.beats(near.showing)[0], near.to.length],
+            [true, "comes", plain.to.length, "follows", 334]);
         // His news is the last letter lying still at its place, or the
         // one somebody waits on held out: how long after his halt
         // begins that is, in ms, from the far end of her window.
