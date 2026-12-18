@@ -2773,7 +2773,14 @@ git shows it removed rather than left out. One line each, `{"kind": "tree", "pat
 "branch", "did": "cloned" | "fetched" | "refused", "why"?}`. A
 folder with another origin or changes of its own, or a branch
 holding commits the carried one lacks, is refused, never written
-over; a tree that already stands as carried is left as it is. On a
+over; a tree that already stands as carried is left as it is. One
+such branch gives way: the arriving session's own, standing with
+nothing uncommitted at the commit the done file of its last leaving
+of this machine names, in a tree the work tool's records say it
+alone holds and this carry never arrived in. The commit it stood at
+is kept under a ref in `refs/pi-aside/`, which the sweep of kept
+work takes past its days, the line names that ref in `gaveWay`, and
+the session is told of it. On a
 room, where a tree placed in the trees its sessions share is made
 from the room's store and never written into, the tree its session
 left at that place before, behind what it is carried back with,

@@ -218,7 +218,11 @@ export async function manyHands(
 /**
  * Checks the tree out on its branch at its head and gives it its
  * changes; answers why not, or nothing once it stands as carried. A
- * branch here holding commits the carried one lacks is never moved.
+ * branch here holding commits the carried one lacks is never moved,
+ * save where `givesWay`, asked with the commit it stands at, answers
+ * that it may be: the arriving session's own, standing where it left
+ * it, with that commit kept under a name (left-here.ts). Left out,
+ * none is.
  * git is told `told` first, which is nothing unless said.
  */
 export async function standOnBranch(
@@ -226,6 +230,7 @@ export async function standOnBranch(
 	tree: HandedTree,
 	from: string,
 	told: readonly string[] = [],
+	givesWay?: (local: string) => Promise<boolean>,
 ): Promise<string | undefined> {
 	const local = await git.said(
 		"rev-parse",
@@ -235,7 +240,8 @@ export async function standOnBranch(
 	);
 	if (
 		local !== undefined &&
-		!(await git.ok("merge-base", "--is-ancestor", local, tree.head))
+		!(await git.ok("merge-base", "--is-ancestor", local, tree.head)) &&
+		!(await givesWay?.(local))
 	) {
 		return `Its branch ${tree.branch} here has commits the carried one lacks.`;
 	}
