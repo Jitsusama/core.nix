@@ -170,6 +170,16 @@ describe("what a session is told where nothing was posted", () => {
 			"say that part again and publish",
 		],
 		[
+			"what that machine read of the person's say was too old to post by",
+			ran(
+				ENDS.old,
+				"",
+				"pi-review-at-home: PI_REVIEW_BIDDINGS holds what its reader read 14 s before this machine's clock now",
+			),
+			"old",
+			"Publish again: each ask has that machine read the person's say anew",
+		],
+		[
 			"the host took no review",
 			ran(ENDS.failed, "", "pi-review-at-home: gh: Validation Failed"),
 			"failed",
