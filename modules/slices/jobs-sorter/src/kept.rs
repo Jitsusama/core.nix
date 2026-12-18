@@ -14,13 +14,29 @@
 //! as it was. A file that can't be read through what's kept has gone, its
 //! process ended or its cgroup removed, and another may stand at its path
 //! by now, so it is opened once more before the read comes to nothing.
+//!
+//! A read ends where the kernel hands back less than it was asked for
+//! with room to spare ([`SPARE`]), and isn't followed by one more to be
+//! told so. Asked again past its end, the kernel writes a process's stat
+//! or a cgroup's cpu.stat whole once more to find it has nothing left to
+//! say, so that last read cost as much as the first. It holds for what
+//! the kernel writes as one piece, as it does a process's stat, its
+//! command line and each of a cgroup's files but its lists, for a list
+//! of pids, and for a file on a disk. It doesn't for a table of longer
+//! lines, as /proc/locks is, which may end a read short of its room with
+//! more to come: such a file isn't read here. A file read once is read
+//! the same way ([`text`], [`bytes`]): the standard library asks a file's
+//! size first, which /proc and a cgroup answer as nothing, then reads a
+//! few bytes to see whether there are any, and reads to the end and once
+//! past it, five calls and the file written three times where three
+//! calls and once serve.
 
 use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::fs::File;
 use std::hash::Hash;
 use std::os::unix::fs::FileExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// How much one read asks for: no more than the smallest page a kernel
 /// hands a list over in.
@@ -61,6 +77,22 @@ pub fn read(file: &File, text: &mut Vec<u8>, whole: bool) -> bool {
     }
 }
 
+/// What the file at `path` holds, opened, read and closed, or none when
+/// it can't be read: only for a file the module's opening says a short
+/// read ends.
+pub fn bytes(path: impl AsRef<Path>) -> Option<Vec<u8>> {
+    // One that can't be opened has gone, or was never there.
+    let file = File::open(path).ok()?;
+    let mut held = Vec::new();
+    read(&file, &mut held, false).then_some(held)
+}
+
+/// [`bytes`] as text, or none when it isn't text.
+pub fn text(path: impl AsRef<Path>) -> Option<String> {
+    // What isn't text is taken as nothing read, as a failed read is.
+    String::from_utf8(bytes(path)?).ok()
+}
+
 /// The files kept open, each under the key its reader knows it by.
 pub struct Kept<K> {
     open: HashMap<K, File>,
@@ -78,8 +110,9 @@ impl<K> Default for Kept<K> {
 }
 
 impl<K: Hash + Eq> Kept<K> {
-    /// What the file kept under `key` holds now, read whole from its
-    /// start, or none when it can't be read or isn't text. With none kept,
+    /// What the file kept under `key` holds now, read from its start
+    /// until a read comes back short, or none when it can't be read or
+    /// isn't text. With none kept,
     /// or one that can no longer be read, the file at `path` is opened
     /// and kept in its place.
     pub fn read<Q>(&mut self, key: &Q, path: impl FnOnce() -> PathBuf) -> Option<&str>
@@ -90,12 +123,12 @@ impl<K: Hash + Eq> Kept<K> {
         let kept = self
             .open
             .get(key)
-            .is_some_and(|file| read(file, &mut self.text, true));
+            .is_some_and(|file| read(file, &mut self.text, false));
         if !kept {
             self.open.remove(key);
             // One that can't be opened has gone, or was never there.
             let file = File::open(path()).ok()?;
-            if !read(&file, &mut self.text, true) {
+            if !read(&file, &mut self.text, false) {
                 return None;
             }
             self.open.insert(key.to_owned(), file);
@@ -206,6 +239,35 @@ mod tests {
             "opened where it's now said"
         );
         assert_eq!(eight.as_deref(), Some("eight\n"), "kept as it was opened");
+    }
+
+    #[test]
+    fn a_file_read_once_is_read_whole_whatever_its_length_or_as_none() {
+        let dir = own_dir("kept-read-once");
+        let long = "0123456789\n".repeat(1000);
+        fs::write(dir.0.join("long"), &long).unwrap();
+        fs::write(dir.0.join("words"), b"sleep\x007\x00").unwrap();
+        fs::write(dir.0.join("name"), [0xff, b'\n']).unwrap();
+        assert_eq!(text(dir.0.join("long")), Some(long));
+        assert_eq!(
+            bytes(dir.0.join("words")).as_deref(),
+            Some(&b"sleep\x007\x00"[..])
+        );
+        assert_eq!(text(dir.0.join("name")), None, "not text");
+        assert_eq!(text(dir.0.join("gone")), None, "never there");
+    }
+
+    #[test]
+    fn what_the_kernel_says_of_this_process_is_read_whole_in_one_read() {
+        let words = bytes("/proc/self/cmdline");
+        let stat = text("/proc/self/stat").unwrap_or_default();
+        assert_eq!(words, fs::read("/proc/self/cmdline").ok());
+        assert!(
+            stat.starts_with(&format!("{} (", std::process::id())),
+            "its stat opens with its pid: {stat}"
+        );
+        assert_eq!(stat.lines().count(), 1, "and is one whole line: {stat}");
+        assert!(stat.ends_with('\n'), "to its end: {stat}");
     }
 
     #[test]

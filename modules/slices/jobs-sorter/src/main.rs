@@ -2726,7 +2726,7 @@ fn say_unslotted(said: &mut Unslotted, now: Vec<(String, String)>) {
 fn command_lines(scope: &Path) -> Vec<Vec<String>> {
     samples(scope)
         .into_iter()
-        .filter_map(|proc| fs::read(format!("/proc/{}/cmdline", proc.pid)).ok())
+        .filter_map(|proc| kept::bytes(format!("/proc/{}/cmdline", proc.pid)))
         .map(|words| {
             words
                 .split(|byte| *byte == 0)
@@ -3034,7 +3034,8 @@ fn uptime_ticks() -> Option<u64> {
 }
 
 fn samples(scope: &Path) -> Vec<Sample> {
-    let Ok(text) = fs::read_to_string(scope.join("cgroup.procs")) else {
+    // One gone since it was listed runs nothing.
+    let Some(text) = kept::text(scope.join("cgroup.procs")) else {
         return Vec::new();
     };
     sampled(&text)
@@ -3045,7 +3046,7 @@ fn samples(scope: &Path) -> Vec<Sample> {
 fn sampled(listed: &str) -> Vec<Sample> {
     listed
         .lines()
-        .filter_map(|pid| fs::read_to_string(format!("/proc/{pid}/stat")).ok())
+        .filter_map(|pid| kept::text(format!("/proc/{pid}/stat")))
         .filter_map(|line| parse_stat(&line))
         .collect()
 }
@@ -4281,9 +4282,9 @@ fn return_sessions(
     let procs = returns
         .in_jobs
         .look(&census.pids_under(&root.join(jobs)), now, |pid| {
-            parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)
+            parse_stat(&kept::text(format!("/proc/{pid}/stat"))?)
         });
-    let cmdline = |pid: u32| fs::read(format!("/proc/{pid}/cmdline")).ok();
+    let cmdline = |pid: u32| kept::bytes(format!("/proc/{pid}/cmdline"));
     let found = sessions::found(&procs, &settings.keep, cmdline);
     let names: HashSet<String> = found
         .iter()
@@ -4470,7 +4471,9 @@ fn rank_for_memory(
         .iter()
         .map(|(dir, found)| (&**dir, by_cgroup(found).map(|(cgroup, _)| cgroup).collect()));
     let uses = &mut ranks.uses;
-    let ran = ranks.ran.since(listing, |cgroup| uses.of(cgroup));
+    let ran = ranks
+        .ran
+        .since(listing, real_time::SPARED, |cgroup| uses.of(cgroup));
     uses.keep_only(|cgroup| ranks.ran.holds(cgroup));
     for (dir, found) in &found {
         let pids: Vec<u32> = by_cgroup(found)
@@ -5150,9 +5153,9 @@ fn watch_door(
         census.under(&cgroup).iter().cloned(),
         uptime,
         doorway.door.evaluators(),
-        |pid| Some(parse_stat(&fs::read_to_string(format!("/proc/{pid}/stat")).ok()?)?.start),
+        |pid| Some(parse_stat(&kept::text(format!("/proc/{pid}/stat"))?)?.start),
         |pid| {
-            let words = fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+            let words = kept::bytes(format!("/proc/{pid}/cmdline"))?;
             Some(String::from_utf8_lossy(&words).replace('\0', " "))
         },
     );
