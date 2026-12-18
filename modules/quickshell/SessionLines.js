@@ -358,19 +358,18 @@ const UNRUNG = {
     again: "since its session, started again, said again an ask heard before",
 };
 
-// The want bell not rung for a session whose want the daemon says rings,
-// said as one rung is, with why: he put its ask off (`why` "put off",
-// and "put off, last" for the last of the few lines said for one ask,
-// WantRaisings.js's wantHushed), the window with his keys shows it
-// ("shown"), it came up from beneath an ask heard before it ("beneath")
-// or a later start of its session said it again ("again", both
-// WantRaisings.js's). Without it a want that asked for him and made no
-// sound left no line, and a bell that failed read as one kept quiet on
-// purpose. A want of no kind is "a want".
-function wantBellUnrung(address, kind, shown, why) {
+// Start of every line for a want the daemon says rings but the shell
+// keeps quiet, including a panel's remainder (WantMoves.js's bareSaid).
+// A want of no kind is "a want".
+function unrungFor(address, kind, shown) {
     return `sessions: rang no want bell for ${Viewers.idSaid(address, shown)} `
-        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), `
-        + (UNRUNG[why] ?? UNRUNG["put off"]);
+        + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), `;
+}
+
+// Say why a bell stayed quiet so it can be told from one that failed.
+// A put-off ask says only a few lines (WantRaisings.js's wantHushed).
+function wantBellUnrung(address, kind, shown, why) {
+    return unrungFor(address, kind, shown) + (UNRUNG[why] ?? UNRUNG["put off"]);
 }
 
 // Whether a want is an answer Joel didn't wait for: a reply to a line he
