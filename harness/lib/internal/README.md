@@ -75,7 +75,8 @@ no caller reads by.
   pi-tui's press that lets `link-click-widget` open them.
 - **`logs/`**: session logs read back: every log a span holds, pi's
   entries as plain turns, and searching a session's own log so what
-  a compaction dropped stays within reach.
+  a compaction dropped stays within reach; and the message a model
+  is writing, kept beside its log for a reader that follows it.
 - **`machine/`**: this machine: its name as its realm's other
   machines say it, the realm a session lives in, when it booted, and
   whether it has room for heavy work now.

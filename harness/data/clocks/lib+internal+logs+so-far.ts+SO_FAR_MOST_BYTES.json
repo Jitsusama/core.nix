@@ -1,0 +1,7 @@
+{
+	"name": "SO_FAR_MOST_BYTES",
+	"where": "lib/internal/logs/so-far.ts",
+	"number": 262144,
+	"unit": "bytes",
+	"why": "The most kept of the text of a message so far, and of its thinking, each, the newest kept: far more than a long reply holds, so a real one is said whole, and small enough that a file written whole each second costs its session little."
+}

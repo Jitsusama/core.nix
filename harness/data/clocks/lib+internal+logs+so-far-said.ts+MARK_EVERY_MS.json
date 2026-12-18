@@ -1,0 +1,7 @@
+{
+	"name": "MARK_EVERY_MS",
+	"where": "lib/internal/logs/so-far-said.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How often a follower of a session's log lays its mark beside it again: a third of the time a session takes one mark as fresh, so two layings may be late before a session stops writing its message so far."
+}
