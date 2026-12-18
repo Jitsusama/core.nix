@@ -1,10 +1,28 @@
 //! What a steer says only of an answer: the ask or the look it answers,
 //! what it gives or that it clears its ask and gives nothing, and which
-//! showing of that it names; and what a laid says of the ask it names.
+//! showing of that it names; what a laid says of the ask it names; and
+//! what a steer says of an answer of the person's that was kept and
+//! handed later.
+//!
+//! The person's lists keep an answer given to a session that can't
+//! be told then, and hand it once it can, a minute on or hours. The
+//! steer's `at` says the handing, so its session read the answer as
+//! a line typed that second. Such a steer says `kept`, an object of
+//! three words and no other: `given`, when the person gave it, as
+//! `at` is written; `since`, the `since` of the ask it answered,
+//! letter for letter as that ask's session said it, so never since
+//! when the answer was kept; and `hash`, sixteen hex digits that sum
+//! what the ask said. `since` and `hash` may each be left out. It is
+//! one more field of a line the node writes anyway and goes with
+//! that line, so the node keeps nothing new between asks. It grants
+//! nothing and the node reads nothing by it: no session is woken,
+//! parked or ordered for it, and no answer taken or turned back.
 
+use jiff::Timestamp;
 use serde_json::{Map, Value};
 
 use super::acts::{ANSWERING, LAID};
+use crate::record::NAME_MOST;
 
 /// The field of an answer saying which showing of its ask or its look
 /// it answers: the count the session's presence says of it, which the
@@ -24,6 +42,16 @@ const CLEARED: &str = "cleared";
 /// reads as a count, so the node writes none its session then reads
 /// as no count.
 const MOST: u64 = (1 << 53) - 1;
+
+/// The field of a steer that says its answer was kept and handed
+/// later than the person gave it.
+const KEPT: &str = "kept";
+
+/// The most characters of a time as it is written.
+const TIME_MOST: usize = 64;
+
+/// How many hex digits a kept answer's hash is written in.
+const HASH_DIGITS: usize = 16;
 
 /// Whether `body`, whose act is `act`, names an ask, a look or a
 /// choice only as its act may, or what is wrong with it: an answer as
@@ -113,7 +141,11 @@ fn answers(body: &Map<String, Value>) -> Result<(), String> {
 /// field of no name is and refuses no answer: the session's own
 /// refusal then says why, and a steer that was written before it is
 /// written still. A laid left with none is refused ([`laid`]).
+///
+/// Keeps too what `said` says of an answer kept and handed later
+/// ([`keep_kept`]).
 pub(super) fn keep_showing(said: &Map<String, Value>, body: &mut Map<String, Value>) {
+    keep_kept(said, body);
     let shown = matches!(
         body.get("act").and_then(Value::as_str),
         Some("answer" | LAID)
@@ -122,6 +154,56 @@ pub(super) fn keep_showing(said: &Map<String, Value>, body: &mut Map<String, Val
     if let Some(raised) = said.get(RAISED).filter(counts).filter(|_| shown) {
         body.insert(RAISED.to_owned(), raised.clone());
     }
+}
+
+/// Keeps in `body`, what is written of a steer, the `kept` that
+/// `said` names, where the steer is an answer or words and the
+/// field is shaped as this file's head says ([`kept_as_written`]).
+/// One of any other shape, or beside any other act, is passed over
+/// as a field of no name is and refuses no steer: the word grants
+/// nothing, and a refusal would lose the person the answer it dates.
+fn keep_kept(said: &Map<String, Value>, body: &mut Map<String, Value>) {
+    let carries = matches!(
+        body.get("act").and_then(Value::as_str),
+        None | Some("answer")
+    );
+    if let Some(kept) = said
+        .get(KEPT)
+        .filter(|kept| carries && kept_as_written(kept))
+    {
+        body.insert(KEPT.to_owned(), kept.clone());
+    }
+}
+
+/// Whether `kept` is an object that says when the answer was given,
+/// as a time that reads, and beside it at most the ask's `since`, one
+/// line no longer than a want's id may be, and its `hash`.
+fn kept_as_written(kept: &Value) -> bool {
+    let time =
+        |part: &Value| one_line(part, TIME_MOST).is_some_and(|at| at.parse::<Timestamp>().is_ok());
+    let hash = |part: &Value| {
+        one_line(part, HASH_DIGITS).is_some_and(|hash| {
+            hash.len() == HASH_DIGITS && hash.bytes().all(|digit| digit.is_ascii_hexdigit())
+        })
+    };
+    let Some(parts) = kept.as_object() else {
+        return false;
+    };
+    parts.get("given").is_some_and(time)
+        && parts.iter().all(|(word, part)| match word.as_str() {
+            "given" => true,
+            "since" => one_line(part, NAME_MOST).is_some(),
+            "hash" => hash(part),
+            _ => false,
+        })
+}
+
+/// The text `part` is, where it is text of one line that says
+/// something in no more than `most` characters.
+fn one_line(part: &Value, most: usize) -> Option<&str> {
+    let said = part.as_str().filter(|said| !said.is_empty())?;
+    let fits = said.chars().count() <= most && !said.chars().any(char::is_control);
+    fits.then_some(said)
 }
 
 #[cfg(test)]
