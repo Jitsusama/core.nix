@@ -634,6 +634,11 @@ fn his_done_resting_for_a_session_that_ended_goes_to_one_that_says_it_as_its_own
     let mut client = daemon.client();
     let mut held = BTreeMap::new();
     take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    // Told before its session ends: a watch that has heard nothing of
+    // the node yet holds no such to-do either.
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:passed")
+    });
     let mut ended = elsewhere(&json!([]));
     ended[0]["presence"] = json!({"session": "s-skiff", "quest": "QEST-F",
         "ended": "2026-12-17T04:00:00Z"});
