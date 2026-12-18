@@ -122,6 +122,12 @@ pub(super) fn of(record: &Value) -> Option<String> {
     }
 }
 
+/// The key the to-do `record` tells is kept under, and who says it
+/// ([`of`]): where a done of his on it would be kept.
+pub(super) fn place(record: &Value) -> Option<(&str, String)> {
+    key_of(record).zip(of(record))
+}
+
 /// What the journal is told of `done` sent no more before it was known
 /// to reach its session: on a to-do of the folder's where `home`, and
 /// else on a far one (sends.rs).

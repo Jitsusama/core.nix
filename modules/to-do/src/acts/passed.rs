@@ -140,10 +140,7 @@ impl Acts {
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let holds = self.holds.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
-            let key = record["key"]
-                .as_str()
-                .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, home::of(record)) else {
+            let Some((key, of)) = home::place(record) else {
                 continue;
             };
             let says = afar.get(key).filter(|says| says.of == of && says.gone);

@@ -262,10 +262,7 @@ impl Acts {
         let owed = sends.owed();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for record in records {
-            let key = record["key"]
-                .as_str()
-                .and_then(|key| key.strip_prefix("to-do:"));
-            let (Some(key), Some(of)) = (key, home::of(record)) else {
+            let Some((key, of)) = home::place(record) else {
                 continue;
             };
             let word = far.get(&(key.to_owned(), of.clone()));
