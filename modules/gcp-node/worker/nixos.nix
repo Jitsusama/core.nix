@@ -60,13 +60,13 @@ let
       # machine to this one's door, which starts no session.
       besideOnly ? false,
     }:
-    # Kept in Nix because each line but the last sets a store path or
-    # word the launcher reads, and the launcher itself is
-    # run-as-worker.sh.
     assert lib.assertMsg (treeAhead == "" || (session != "" && !besideOnly)) ''
       gcp-node's launcher ${name} names a treeAhead program it never
       runs: only a level that starts sessions cuts trees ahead.
     '';
+    # Kept in Nix because each line but the last sets a store path or
+    # word the launcher reads, and the launcher itself is
+    # run-as-worker.sh.
     pkgs.writeShellScript "run-as-worker-${name}" ''
       sudo=/run/wrappers/bin/sudo
       level=${lib.escapeShellArg level}
