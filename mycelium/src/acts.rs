@@ -50,6 +50,8 @@ pub mod takes;
 #[cfg(test)]
 mod takes_input;
 #[cfg(test)]
+mod takes_path;
+#[cfg(test)]
 mod takes_word;
 #[cfg(test)]
 mod told_asker;
@@ -203,7 +205,7 @@ pub fn declared(file: &Path, declarers: &[u32]) -> Result<BTreeMap<String, Act>,
 /// its node leaves out, it declares one in a row the node leaves out
 /// for a cause it says, saying that cause, the act's first word is no whole path, which would
 /// be found by where the node happens to stand, or its row names the hyphae it runs for or the
-/// hosts its word may be on and names none, or it says it is told its asker and takes a word
+/// hosts or folders of its word and names none, or it says it is told its asker and takes a word
 /// too ([`asker`]). Each that no ask mends says what would, that it is for whoever keeps
 /// `machine` to bring about, never "this machine", since its asker may stand on another, and
 /// who is told ([`TELLS`]).

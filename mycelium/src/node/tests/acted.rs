@@ -25,6 +25,7 @@ mod keyed;
 mod most_a_line;
 mod refused;
 mod takes_input;
+mod takes_path;
 mod takes_word;
 mod told_asker;
 mod typed_within;

@@ -13687,11 +13687,13 @@ again, here or on the way: an act refused or failed ran at most once.
 An act whose row says `takes` takes one word of whoever asks it,
 said as `with`, and an act whose row says none takes none: what a
 session on one machine must tell an act on another, as which page
-to read where the sign-in is. `takes` is `{"https": [hosts]}`,
-with nothing beside it but the input an act is fed (below), each
+to read where the sign-in is. `takes` is `{"https": [hosts]}`, or
+`{"path": [folders]}` (further below), with nothing beside either
+but the input an act is fed (below), each
 host a name of one to 253 small letters, digits,
 dots and dashes that opens and ends with a letter or digit and holds
-no two dots together. The word is then an https address on one of
+no two dots together. The word of a row that names hosts is
+an https address on one of
 those hosts: it opens with `https://`, in small letters, and what
 follows up to the first `/`, `?` or `#`, or to its end, is one of
 the hosts byte for byte, so an address that says an account, a port
@@ -13740,6 +13742,51 @@ asked by its name alone, and a word that crosses such a node on its
 way is lost, which the machine that declares the act refuses as an
 ask that hands it none. One asked `{"Act"}` with a word at its own
 socket refuses it as no request.
+
+An act's word may be a path in place of an address: what a session
+must tell an act that shows the person a file of the machine he
+sits at. Its `takes` is `{"path": [folders]}`, with nothing
+beside it but the input an act is fed, each folder a path from the
+root: it opens with `/`, is in a word's shape, and no part of it
+between slashes is empty, `.` or `..`, so it ends in no slash and
+is not the root alone. The word is a path from the root under
+one of those folders: it is from the root as a folder is, and one
+of the folders with a `/` after it opens it, byte for byte, so a
+folder itself is under none, and neither is a path that begins
+with one's letters or climbs out of it. The node that runs the act
+judges the text alone, as it does an address, and follows no link:
+a link under a listed folder is handed on as any name there is,
+and the act's program opens it wherever it leads, so what a listed
+folder may hold is the care of whoever declares it. A file whose
+name holds a space, a quote, a backslash or a letter outside ASCII
+is in no word's shape, so no ask names it. The word is refused as
+the address is, in its own words: as ``<machine>'s act <name>
+takes one word, a path from the root, and this ask hands it none,
+so nothing is run: ask it as `mycelium act <name> --on <machine>
+-- /FOLDER/FILE` ``; and as ``<machine>'s act <name> takes one
+path from the root under one of: <folders>. This ask's word is no
+such path, so nothing is run: ask it as `mycelium act <name> --on
+<machine> -- /FOLDER/FILE` ``, the folders the first eight as the
+row names them, `and <n> more` after them.
+A row whose `path` names no folder, or what is none, stays an act
+and runs for no ask: as ``<machine>'s act <name> names the folders
+its word may be under, and what it names is none or no folder's
+path from the root, so it is run for no ask. What mends it is its
+declaration naming each folder from the root, with no `.` or
+`..` part, no space, quote or backslash and no slash at its end, or
+leaving "takes" out, in <machine>'s configuration, which is for
+whoever keeps <machine> to bring about. No ask runs <name> there
+until then:`` and the telling. So does a row that says `https` and
+`path` both, since its program is handed one word and which kind a
+word is would be the node's to choose: as `<machine>'s act <name>
+says its word is an https address and says it is a path too, and an
+act takes one word of one kind, so it is run for no ask. What mends
+it is its declaration leaving out the "https" or the "path" of its
+"takes", in <machine>'s configuration, which is for whoever keeps
+<machine> to bring about. No ask runs <name> there until then:`
+and the telling. A node from before `path` reads such a row's
+`takes` as in no shape, and runs it for no ask in the words of a
+row that names no host.
 
 An act whose row says `"input"` in its `takes` is fed its asker's
 input, as a fed run is: what a session on one machine must hand an
