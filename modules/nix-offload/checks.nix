@@ -106,6 +106,46 @@ onLinux {
         && said named == named
       );
 
+  # A machine declared to hold sessions has the file nix-offload reads for
+  # it, naming the mark that says it holds none now and what a run turned
+  # away is told, by the names offload/src/changed/sessions.rs reads, and
+  # one that declares nothing has none: with a name moved on either side,
+  # a run would be evaluated beside the sessions again and say nothing.
+  nix-offload-holds-sessions-is-declared =
+    let
+      said =
+        settings:
+        (account (bareNixos [
+          {
+            home-manager.users.someone = {
+              imports = [ self.homeModules.nix-offload ];
+              jitsusama.nix-offload = settings;
+            };
+          }
+        ])).xdg.configFile."nix-offload/holds-sessions".text or null;
+      named = {
+        unless = "/run/kept-for-runs";
+        says = "ask the machines kept for runs";
+      };
+    in
+    holds "nix-offload-holds-sessions-is-declared"
+      (
+        "a machine declared to hold sessions has no file saying so, or the file doesn't name "
+        + "its mark and its words as `unless` and `says`, or a machine that declares nothing "
+        + "has the file."
+      )
+      (
+        said { } == null
+        &&
+          builtins.fromJSON (said {
+            holdsSessions = { };
+          }) == {
+            unless = null;
+            says = "";
+          }
+        && builtins.fromJSON (said { holdsSessions = named; }) == named
+      );
+
   # With `lines` set, root's Nix reads its builders only from the folder
   # their own account writes, the service runs as that account with its
   # settings, and the lender's account needn't be trusted; unset, root

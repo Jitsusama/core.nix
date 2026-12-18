@@ -1,0 +1,205 @@
+//! A machine that holds sessions evaluates no changed-checks run where
+//! it was asked, though it builds for itself: the run is turned away
+//! aloud, with the machine's own words of where such a run goes.
+//!
+//! A machine that builds for itself was taken to be one nobody works at
+//! (`itself.rs`). One in the cloud holds sessions all the same, each at
+//! work for a person: on 18 December a machine holding 74 of them read
+//! 0.84 of its processors busy and a load of 99.5 while two sessions'
+//! runs evaluated on it at once, at 15.8 and 19.9 processors, each
+//! saying only that the machine builds for itself. Its four turns
+//! (`turns.rs`) bound how many evaluate at once and not what one costs
+//! the sessions beside it.
+//!
+//! The machine says so itself, with a file, as one that builds for
+//! itself does. Whether it holds sessions changes while it is up, as a
+//! placer fills it or keeps it for runs alone, so the file may name a
+//! mark, a path whose being there says the machine holds none now: only
+//! the machine knows who lays that. It's read from an absolute folder
+//! alone, so no tree can hold one that says so for the machine.
+
+use std::path::Path;
+
+use crate::away::Named;
+
+/// The file under XDG's config folder whose being there says this
+/// machine holds sessions, as the home module writes it.
+pub const NAMED: &str = "nix-offload/holds-sessions";
+
+/// Where a run turned away is told to go by a machine that names
+/// nowhere.
+const ELSEWHERE: &str = "push its commit and run it on a machine that holds none";
+
+/// What a machine that holds sessions says of the runs it turns away.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    /// What a run turned away is told to do instead, in the machine's
+    /// words.
+    pub says: Option<String>,
+}
+
+/// What this machine says of holding sessions, as XDG's config folder,
+/// `config`, holds it, or nothing where it doesn't say so or the mark
+/// its file names is there, which says it holds none now. A folder that
+/// isn't absolute says nothing, as for a machine that builds for itself.
+/// A file that is there and can't be read as what the home module
+/// writes still says so, naming no mark and no words, and so does one
+/// whose mark is no whole path: a machine that said it holds sessions
+/// mustn't evaluate beside them for a file gone wrong.
+pub fn holds_sessions(config: &Path) -> Option<Held> {
+    if !config.is_absolute() {
+        return None;
+    }
+    let file = config.join(NAMED);
+    if !file.exists() {
+        return None;
+    }
+    let named = Named::of(&file);
+    let holds_none = named
+        .word("unless")
+        .map(Path::new)
+        .is_some_and(|mark| mark.is_absolute() && mark.exists());
+    (!holds_none).then(|| Held {
+        says: named.words("says"),
+    })
+}
+
+impl Held {
+    /// What a changed-checks run turned away is told: the machine, why,
+    /// and last where the run goes, in the machine's own words where it
+    /// has some.
+    pub fn turns_away(&self) -> String {
+        format!(
+            "this machine holds sessions, so no changed-checks run is evaluated on it: {}",
+            self.says.as_deref().unwrap_or(ELSEWHERE)
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    /// A config folder under `within` whose file holds `text`, where
+    /// there is some.
+    fn config_in(within: &Path, text: Option<&str>) -> tempfile::TempDir {
+        let config = tempfile::tempdir_in(within).expect("a config folder");
+        let file = config.path().join(NAMED);
+        let folder = file.parent().expect("the file's folder");
+        fs::create_dir_all(folder).expect("the file's folder is made");
+        if let Some(text) = text {
+            fs::write(&file, text).expect("the machine's file is written");
+        }
+        config
+    }
+
+    /// [`config_in`] the temporary folder.
+    fn config(text: Option<&str>) -> tempfile::TempDir {
+        config_in(&std::env::temp_dir(), text)
+    }
+
+    /// What the file says when it names `mark` as the path that says the
+    /// machine holds no session now.
+    fn unless(mark: &Path) -> String {
+        serde_json::json!({ "unless": mark, "says": "lay it by the run road" }).to_string()
+    }
+
+    #[test]
+    fn a_machine_with_no_file_holds_no_sessions() {
+        assert_eq!(holds_sessions(config(None).path()), None);
+    }
+
+    #[test]
+    fn the_machine_holds_sessions_until_its_mark_is_there() {
+        let marks = tempfile::tempdir().expect("a folder for the mark");
+        let mark = marks.path().join("runs-only");
+        let config = config(Some(&unless(&mark)));
+        assert_eq!(
+            holds_sessions(config.path()),
+            Some(Held {
+                says: Some("lay it by the run road".to_owned()),
+            }),
+            "with no mark laid, the machine didn't say it holds sessions"
+        );
+        fs::write(&mark, "").expect("the mark is laid");
+        assert_eq!(
+            holds_sessions(config.path()),
+            None,
+            "with its mark laid, the machine still said it holds sessions"
+        );
+        fs::remove_file(&mark).expect("the mark is taken away");
+        assert!(
+            holds_sessions(config.path()).is_some(),
+            "with its mark taken away, the machine held no sessions"
+        );
+    }
+
+    #[test]
+    fn a_file_that_names_nothing_still_says_so() {
+        for text in [
+            "{}",
+            r#"{"unless":null,"says":""}"#,
+            "",
+            "not what is written",
+        ] {
+            assert_eq!(
+                holds_sessions(config(Some(text)).path()),
+                Some(Held::default()),
+                "a file holding {text:?} didn't say the machine holds sessions"
+            );
+        }
+    }
+
+    #[test]
+    fn a_mark_named_by_no_whole_path_frees_nothing() {
+        // A name alone would be looked for wherever the run stands, which
+        // is a tree a commit can put the mark in.
+        let config = config(Some(r#"{"unless":"."}"#));
+        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
+    }
+
+    #[test]
+    fn a_folder_that_isnt_absolute_says_nothing() {
+        // With no home it's read from wherever the run stands, which is
+        // a tree a commit can put the file in. The folder is made under
+        // the one the tests run in, to be named from there.
+        let here = std::env::current_dir().expect("the folder the tests run in");
+        let config = config_in(&here, Some("{}"));
+        let named = config.path().strip_prefix(&here).expect("a path from here");
+        assert!(
+            named.join(NAMED).exists(),
+            "the file isn't found from the folder the tests run in"
+        );
+        assert_eq!(holds_sessions(named), None);
+        assert_eq!(holds_sessions(config.path()), Some(Held::default()));
+    }
+
+    #[test]
+    fn a_run_turned_away_is_told_the_machine_why_and_last_where_it_goes() {
+        let named = Held {
+            says: Some("lay it by the run road".to_owned()),
+        };
+        assert_eq!(
+            named.turns_away(),
+            "this machine holds sessions, so no changed-checks run is evaluated on it: lay it \
+             by the run road"
+        );
+        let unnamed = Held::default().turns_away();
+        assert!(
+            unnamed.ends_with(": push its commit and run it on a machine that holds none"),
+            "a machine that names nowhere gave a run turned away no way to take: {unnamed}"
+        );
+    }
+
+    #[test]
+    fn the_machines_words_are_said_on_one_line() {
+        // Cut as the words of a machine that sends its builds away are
+        // (`away.rs` holds the cut's own cases).
+        let config = config(Some(r#"{"says":"lay it\nby the run road"}"#));
+        assert_eq!(
+            holds_sessions(config.path()).and_then(|held| held.says),
+            Some("lay it by the run road".to_owned())
+        );
+    }
+}

@@ -36,6 +36,47 @@ pub const NAMED: &str = "nix-offload/sends-away";
 /// How many letters of the machine's words a refusal says.
 const SAID: usize = 300;
 
+/// What a machine's own file names, as the home module writes one in
+/// JSON: this file's, and the one of a machine that holds sessions
+/// (`changed/sessions.rs`).
+pub struct Named(Value);
+
+impl Named {
+    /// What `file` names, which is nothing where it can't be read as
+    /// what the home module writes: what its being there says, it still
+    /// says.
+    pub fn of(file: &Path) -> Self {
+        // A file that is there and can't be read names nothing, and the
+        // machine still is what the file's being there says.
+        let said = fs::read_to_string(file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        Self(said)
+    }
+
+    /// The word it names as `name`, or none where it names none there.
+    pub fn word(&self, name: &str) -> Option<&str> {
+        self.0
+            .get(name)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+    }
+
+    /// The machine's words it names as `name`, which are said to a
+    /// person, so they're cut to a line of what prints.
+    pub fn words(&self, name: &str) -> Option<String> {
+        self.word(name).map(|words| {
+            words
+                .chars()
+                .map(|letter| if letter.is_control() { ' ' } else { letter })
+                .take(SAID)
+                .collect()
+        })
+    }
+}
+
 /// What a machine that sends its builds away says of where they go.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Away {
@@ -63,29 +104,13 @@ pub fn sends_away(config: &Path) -> Option<Away> {
     if !file.exists() {
         return None;
     }
-    // A file that is there and can't be read names nothing, and the
-    // machine still sends its builds away, as said above.
-    let said: Value = fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    let word = |name: &str| {
-        said.get(name)
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|word| !word.is_empty())
-    };
+    let named = Named::of(&file);
     Some(Away {
-        through: word("through")
+        through: named
+            .word("through")
             .map(PathBuf::from)
             .filter(|program| program.is_absolute()),
-        says: word("says").map(|words| {
-            words
-                .chars()
-                .map(|letter| if letter.is_control() { ' ' } else { letter })
-                .take(SAID)
-                .collect()
-        }),
+        says: named.words("says"),
     })
 }
 

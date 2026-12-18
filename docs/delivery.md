@@ -232,6 +232,25 @@ filled them was runs that told nobody anything new.
   it runs there runs as the account that asked, so it goes only on a
   machine whose every session is trusted with that account, never one a
   person's things rest on.
+- A machine that holds sessions evaluates no changed-checks run. One that
+  builds for itself was taken to be one nobody works at, and a machine in
+  the cloud holds sessions all the same: on 2026-12-18 two sessions' runs
+  evaluating at once, at 15.8 and 19.9 processors, took one holding 74
+  sessions to a load of 99.5. Such a machine says so
+  (`jitsusama.nix-offload.holdsSessions`, or by hand `nix-offload/holds-sessions`
+  in XDG's config folder, JSON naming `unless` and `says`), and then every
+  `nix-offload there --changed` asked on it, a gate, a run that only names
+  and one that would wait its turn alike, ends 75 at once and is told that
+  the machine holds sessions and, last, what `says`: where the machine's
+  runs go. `changed-checks --here` is refused there with 77, and a run
+  that wasn't sent isn't told that `--here` runs it. A pass kept for the
+  commit is still said again, so one earned where the run was taken and
+  laid on the machine is read there. Whether a machine holds sessions
+  changes while it's up, so the file may name a mark (`unless`), a path
+  whose being there says the machine holds none now: while it stands the
+  machine's runs are its own again, four at once. `there --takes` says
+  `holds-sessions`, last, while the machine holds them. What it asks of
+  `there --run`, and of `nix-offload there` to build, still runs on it.
 - A gate is a command of its own. The harness's queue lets a run straight
   to the builder only when every heavy step in its command sends its work
   away, so a `git push` in the same command kept one 18 minutes at place 6
