@@ -26,6 +26,7 @@ const QUEST = "QEST-20261107-CARRY1";
 /** No pi runs or holds any session, and no host's roster keeps one. */
 const STILL = {
 	runs: () => false,
+	unseen: () => false,
 	parked: () => false,
 	hosts: () => ({ holds: new Map<string, string>(), unread: [] }),
 };
@@ -118,6 +119,7 @@ describe("what a quest has on this machine", () => {
 
 		const here = questHere(QUEST, at, {
 			runs: (one) => one.sessionId === "s-runs",
+			unseen: STILL.unseen,
 			parked: (session) => session === "s-parked",
 			hosts: STILL.hosts,
 		});
@@ -133,6 +135,34 @@ describe("what a quest has on this machine", () => {
 				title: "Resting",
 				file: join(folder, "2026-11-07T20-00-00-000Z_s-rest.jsonl"),
 			},
+		]);
+	});
+
+	// 09ALWV, 18 December: asked from one cloud room, 41 open records of
+	// pis counted in other rooms' pid namespaces read as gone, live
+	// sessions among them, and each would have been carried as resting.
+	it("names apart a session whose pi can't be asked after from here", () => {
+		const at = stores();
+		record(at, "s-rest");
+		record(at, "s-unseen");
+		record(at, "s-unseen-parked");
+		// Its own pi said it ended, so nothing of it is left to see.
+		record(at, "s-unseen-lost", {
+			closedAt: "2026-11-07T21:00:00.000Z",
+			endReason: "died",
+		});
+		record(at, "s-unseen-elsewhere", { quest: "QEST-20261107-OTHER1" });
+
+		const here = questHere(QUEST, at, {
+			...STILL,
+			unseen: (one) => one.sessionId.startsWith("s-unseen"),
+			parked: (session) => session === "s-unseen-parked",
+		});
+
+		expect(here.unseen).toEqual(["s-unseen"]);
+		expect(here.resting.map((one) => one.id)).toEqual([
+			"s-rest",
+			"s-unseen-lost",
 		]);
 	});
 
@@ -494,6 +524,7 @@ describe("what a quest has on this machine beside a host", () => {
 
 		const here = questHere(QUEST, at, {
 			runs: (one) => one.sessionId === "s-runs",
+			unseen: STILL.unseen,
 			parked: (session) => session === "s-parked",
 			hosts: () => {
 				readings += 1;

@@ -41,7 +41,7 @@ import { isParked, readParked } from "../session/park.ts";
 import { SESSION_ID } from "./asked-to-read.ts";
 import { fenceKindOf } from "./fence.ts";
 import { packParked } from "./pack-parked.ts";
-import { runsHere } from "./quest-here.ts";
+import { runsHere, unseenHere } from "./quest-here.ts";
 import type { CarryingRest } from "./rest.ts";
 
 /** What pi-carry was asked with the two words, and what that does on this machine. */
@@ -62,6 +62,12 @@ export interface ParkedAsked {
 	 * can't ask after counts as run, and is said by the pack.
 	 */
 	runs(record: SessionRecord): boolean;
+	/**
+	 * Whether a pi may run `record`'s session where this machine can't
+	 * see it, as a carry of the rest asks of each: never the one named
+	 * for its pack, whose marker says it is parked whatever is seen.
+	 */
+	mayRunApart(record: SessionRecord): boolean;
 	/**
 	 * What carries from this machine: the pack of the session named,
 	 * read from this machine's own folders in the fence this run lies
@@ -115,7 +121,11 @@ function packsHere(
 }
 
 /** What the two words ask, once they are known to be asked rightly. */
-function askedOf(session: string | undefined, hypha: boolean): ParkedAsked {
+function askedOf(
+	session: string | undefined,
+	hypha: boolean,
+	apart: Apart,
+): ParkedAsked {
 	const unseen = new Set<string>();
 	return {
 		parked: session,
@@ -129,20 +139,26 @@ function askedOf(session: string | undefined, hypha: boolean): ParkedAsked {
 			unseen.add(record.sessionId);
 			return true;
 		},
+		mayRunApart: (record) => record.sessionId !== session && apart(record),
 		packs: (rest) => packsHere(session, hypha, unseen, rest),
 	};
 }
+
+/** Whether a pi may run a record's session where this machine can't see it. */
+type Apart = (record: SessionRecord) => boolean;
 
 const PACKS = "pi-carry <hypha> --to <machine> --session <id> --parked";
 
 /**
  * What `words` ask of the form `positionals` name; `refuse` is
  * given how to ask where they are asked wrongly, and doesn't return.
+ * `apart` is this machine's own answer, which a test stands in for.
  */
 export function parkedAsked(
 	positionals: readonly string[],
 	words: ParkedWords,
 	refuse: (why: string) => never,
+	apart: Apart = (record) => unseenHere(record),
 ): ParkedAsked {
 	const { parked = false, hypha = false, session } = words;
 	const form = positionals[0];
@@ -152,10 +168,10 @@ export function parkedAsked(
 			`Only the pack of a parked session takes --hypha: ${PACKS} --hypha.`,
 		);
 	}
-	if (!parked) return askedOf(undefined, false);
+	if (!parked) return askedOf(undefined, false, apart);
 	if (!leaving) return refuse(`Only a carry takes --parked: ${PACKS}.`);
 	if (session === undefined || !SESSION_ID.test(session)) {
 		return refuse("Say which session is parked, with --session.");
 	}
-	return askedOf(session, hypha);
+	return askedOf(session, hypha, apart);
 }

@@ -19,6 +19,13 @@
  * stay with its trees. Where a roster can't be read, which sessions
  * a host keeps can't be told, and that is said for the carry to
  * leave by it each session that wrote no done file, and its trees.
+ *
+ * Nor is one whose pi can't be asked after from where the carry is
+ * asked: a cloud room's pi counts its pids in a namespace of its own,
+ * so another room's pi, or a fenced command, can't see whether it
+ * still runs (process-liveness.ts's `probeProcess`). Carried, a
+ * running session's log would be copied under it and its done file
+ * written, so it is named apart too, to stay with its trees.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -27,7 +34,9 @@ import { oneLine } from "../../mesh/one-line.ts";
 import type { QuestFrontMatter } from "../../quest/types.ts";
 import { parseQuestDoc } from "../quest/documents/quest-doc.ts";
 import {
+	countedApart,
 	localProcessDeps,
+	type ProbeProcessDeps,
 	probeProcess,
 } from "../quest/sessions/process-liveness.ts";
 import { sessionsRead } from "../quest/sessions/seat-sessions.ts";
@@ -81,6 +90,12 @@ export interface QuestHere {
 	 */
 	readonly hosted: readonly HostedSession[];
 	/**
+	 * Each session of it nobody closed whose pi can't be asked after
+	 * from here, its record naming a process counted in a pid namespace
+	 * this one can't see into: it may run, so it stays with its trees.
+	 */
+	readonly unseen: readonly string[];
+	/**
 	 * Which rosters couldn't be read, said where any couldn't: whether a
 	 * host keeps a resting session can't then be told.
 	 */
@@ -130,6 +145,12 @@ export interface Stores {
 export interface Liveness {
 	/** Whether the pi its record names runs now. */
 	readonly runs: (record: SessionRecord) => boolean;
+	/**
+	 * Whether the pi its record names can't be asked after from here,
+	 * so it may run though `runs` says it doesn't. Said by every caller,
+	 * so none carries a running session for want of having thought of it.
+	 */
+	readonly unseen: (record: SessionRecord) => boolean;
 	/** Whether it is parked for its holder to start again. */
 	readonly parked: (session: string) => boolean;
 	/** What the hosts' rosters here keep, and which couldn't be read. */
@@ -156,7 +177,7 @@ export function questHere(
 	const kept = keptByHosts(liveness.hosts);
 	const idle = (record: SessionRecord) =>
 		!liveness.runs(record) && !liveness.parked(record.sessionId);
-	const resting = records
+	const left = records
 		.filter((record) => record.quest === quest)
 		.filter((record) => !kept.holds.has(record.sessionId))
 		.filter((record) => !record.closedAt || wasLost(record))
@@ -164,7 +185,13 @@ export function questHere(
 		.filter((record) => !neverRan(files.get(record.sessionId)))
 		// Last: a pack in a fence says each it can't ask after as one
 		// that stays (pack-parked-asked.ts), and these alone would go.
-		.filter(idle)
+		.filter(idle);
+	// One that closed is over whatever can be seen of its pi.
+	const mayRun = (record: SessionRecord) =>
+		!record.closedAt && liveness.unseen(record);
+	const unseen = left.filter(mayRun).map((record) => record.sessionId);
+	const resting = left
+		.filter((record) => !mayRun(record))
 		.map((record): RestingSession => {
 			const title = titles.get(record.sessionId);
 			const file = files.get(record.sessionId);
@@ -198,6 +225,7 @@ export function questHere(
 		quest,
 		resting,
 		hosted,
+		unseen,
 		...(kept.doubt === undefined ? {} : { doubt: kept.doubt }),
 		sessions,
 		held: recordedTrees(stores.treeRecords),
@@ -262,6 +290,27 @@ export function runsHere(record: SessionRecord): boolean {
 	return (
 		record.process !== undefined &&
 		probeProcess(record.process, localProcessDeps()) === "matching"
+	);
+}
+
+/**
+ * Whether a record's pi can't be asked after from here: it names a
+ * process of this machine counted in another pid namespace than the
+ * one asked from, which that namespace can't see into. The machine's
+ * own sees every process and a room sees the fences it started, so
+ * there such a process is found or gone; from a room or a fence,
+ * another room's pi is neither, and may run.
+ */
+export function unseenHere(
+	record: SessionRecord,
+	deps: ProbeProcessDeps = localProcessDeps(),
+): boolean {
+	const named = record.process;
+	return (
+		named !== undefined &&
+		named.hostId === deps.localHostId &&
+		countedApart(named, deps) &&
+		probeProcess(named, deps) === "unknown"
 	);
 }
 

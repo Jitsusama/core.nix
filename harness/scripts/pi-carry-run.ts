@@ -768,6 +768,7 @@ const here = questHere(
 	},
 	{
 		runs: (record) => asParked.runs(record),
+		unseen: (record) => asParked.mayRunApart(record),
 		parked: (session) => asParked.held(session),
 		hosts: rostersRead,
 	},

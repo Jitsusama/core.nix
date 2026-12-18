@@ -3,7 +3,8 @@
  * machine's sessions (pack-parked-asked.ts): the named session goes
  * as one no pi runs and nothing holds parked, and any other whose
  * process is counted in another pid namespace, which a run in a
- * fence can't ask after, counts as run. That such a session is said
+ * fence can't ask after, counts as run; and the named session is
+ * never one a pi may run unseen. That such a session is said
  * by the pack is the fence's to show
  * (pack-parked-fenced.process.test.ts).
  */
@@ -122,6 +123,39 @@ describe("whether a pi runs a session, asked by a parked session's pack", () => 
 			asked.runs(recordOf(OTHER, "pid:[1]")),
 			"a carry of the rest asks this machine's processes, as it always has",
 		).toBe(false);
+	});
+});
+
+describe("whether a pi may run a session unseen, asked by a parked session's pack", () => {
+	// A pack runs in a fence, which sees no process of the room above
+	// it: left to that, the session it was asked to pack would stay.
+	const unseenByThisMachine = () => true;
+	const packing = () =>
+		parkedAsked(
+			[QUEST],
+			{ parked: true, session: NAMED },
+			refuse,
+			unseenByThisMachine,
+		);
+
+	it("never says so of the named session, which its marker says is parked", () => {
+		expect(
+			packing().mayRunApart(recordOf(NAMED, "pid:[1]")),
+			"the session being packed",
+		).toBe(false);
+	});
+
+	it("says so of another this machine can't see, and of any where no pack was asked", () => {
+		const rest = parkedAsked([QUEST], {}, refuse, unseenByThisMachine);
+
+		expect(
+			packing().mayRunApart(recordOf(OTHER, "pid:[1]")),
+			"a session beside the one being packed",
+		).toBe(true);
+		expect(
+			rest.mayRunApart(recordOf(NAMED, "pid:[1]")),
+			"a carry of the rest names no session",
+		).toBe(true);
 	});
 });
 

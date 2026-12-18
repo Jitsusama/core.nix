@@ -10,10 +10,14 @@
  * renames only where it is known that none is so.
  *
  * A pid names a process only among those counted with it, and a cloud
- * room's pi is pid 2 in a namespace of its own: asked after from the
- * machine's own, that pid is another process, which reads as gone. So
- * a process is believed gone only where its record says it was counted
- * in the namespace asked from. A record an older harness wrote says
+ * room's pi is pid 2 in a namespace of its own: asked after from
+ * another, that pid is another process. The probe asks no table of
+ * such a pid and looks for its process below the asker instead
+ * (process-liveness.ts's `probeProcess`), so it runs where it is found
+ * there; here a process is still believed gone only where its record
+ * says it was counted in the namespace asked from, whatever the probe
+ * made of the rest, since a log left costs little. A record an older
+ * harness wrote says
  * none, and on a machine that keeps namespaces reads as not known, as
  * does any record where the namespace asked from can't be read. A
  * boot's end takes every process with it, whichever namespace counted

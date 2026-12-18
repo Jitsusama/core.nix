@@ -153,6 +153,7 @@ function parkedHome(trees: readonly string[] = []) {
 		here: {
 			quest: QUEST,
 			resting: [{ id: SESSION, cwd: scratch, file }],
+			unseen: [],
 			hosted: [],
 			sessions: [SESSION],
 			held: trees.map((path) => ({ path, sessions: [SESSION] })),
