@@ -61,12 +61,15 @@
 # stopped and counts those that aren't. A mark says who labelled a VM,
 # never who made it, and whoever may label one in the project may lay
 # it. So each VM that bears it is held to a place made here for the
-# asker said: its folder stands here unreleased, keeps the id and the
-# zone Compute Engine lists and the asker that asks. One that isn't
-# fails the list whole, naming it, rather than being passed over: a
-# start by the mark would be refused it, and a machine marked by a
-# hand that this provider can't start is to show. WORD is 1 to 32 of
-# a to z, 0 to 9 and -, which any label's value takes.
+# asker said: its name is a place's, and its folder stands here
+# unreleased, keeps the id and the zone Compute Engine lists and the
+# asker that asks. One that isn't is passed over, said as no place
+# and counted by nobody who counts the answer, and named with why on
+# the error output, a line each, which whoever asked is to show: a
+# start by the mark would be refused it, and one stray label is to
+# stop no start of the places that hold. The list ends 0 all the
+# same. WORD is 1 to 32 of a to z, 0 to 9 and -, which any label's
+# value takes.
 #
 # A read that fails, runs out of
 # time, comes with a warning or an error beside it, as one short of a
@@ -82,24 +85,35 @@
   "${shapes[0]:?provider.sh sets it}" "${gib:?provider.sh sets it}" \
   "${places:?provider.sh sets it}" "${released:?provider.sh sets it}"
 
-# Fails unless the VM $1 in zone $2, which Compute Engine lists as
-# instance $3 bearing the mark $4, is a place made here for the asker
-# $5: every file read by the shell itself, a process each being
-# seconds of a list a start waits on.
+# Sets ${unmade} to why the VM $1 in zone $2, which Compute Engine
+# lists as instance $3, is no place made here for the asker $4, and to
+# nothing where it is one: which of its checks it failed, so whoever
+# reads the line acts without opening the folder. Its name is held to
+# a place's before any folder is read by it, since a name is whatever
+# Compute Engine lists; and every file is read by the shell itself, a
+# process each being seconds of a list a start waits on.
 marked_here() {
-  local name=$1 zone=$2 id=$3 mark=$4 asker=$5 dir=${places}/$1 kept stands made_for
+  local name=$1 zone=$2 id=$3 asker=$4 dir=${places}/$1 kept stands made_for
+  unmade="has a name that is no place's"
+  [[ "${name}" =~ ^${prefix}[a-z0-9]+-[0-9]+$ ]] || return 0
+  unmade="is a place released here"
+  [[ ! -e "${released}/${name}" ]] || return 0
   { kept=$(<"${dir}/id"); } 2>/dev/null || kept=
   { stands=$(<"${dir}/zone"); } 2>/dev/null || stands=
-  [[ "${name}" =~ ^${prefix}[a-z0-9]+-[0-9]+$ && ! -e "${released}/${name}" && -n "${id}" &&
-    "${id}" = "${kept}" && "${zone}" = "${stands}" ]] ||
-    fail "${name} bears the mark ${mark} and is no place made here, so no place is said"
+  unmade="is no place made here"
+  [[ -n "${kept}" && -n "${id}" ]] || return 0
+  unmade="is another instance than the place made here under its name"
+  [[ "${id}" = "${kept}" ]] || return 0
+  unmade="stands in another zone than the place made here under its name"
+  [[ "${zone}" = "${stands}" ]] || return 0
   { made_for=$(<"${dir}/asker"); } 2>/dev/null || made_for=
-  [[ "${made_for}" = "${asker}" ]] ||
-    fail "${name} bears the mark ${mark} and was made for another asker than ${asker}, so no place is said"
+  unmade="was made for another asker than ${asker}"
+  [[ "${made_for}" != "${asker}" ]] || unmade=
 }
 
 list_machines() {
   local said answer ended=0 why="" line as=() table lines mark="" asker="" name zone id bearing
+  local unmade="" over=""
   if (($# > 0)); then
     [[ $# = 2 && "$1" = --mark ]] ||
       fail "list takes no word but --mark and the mark: it says every machine rented here, or the places that bear a mark"
@@ -201,13 +215,22 @@ list_machines() {
   rm -f "${said}"
   # Each VM that bears the mark asked is held to a place made here for
   # the asker before any is said: the list read whole above, each has a
-  # name and a zone.
+  # name and a zone. One that isn't is named with why, and its line
+  # taken out of those said, by its name and zone.
   if [[ -n "${mark}" ]]; then
     bearing=$(jq -r --arg mark "${mark}" '.[] | select((.labels // {})["mycelium-mark"] == $mark)
       | [.name, (.zone | split("/") | last), (.id // "" | tostring)] | @tsv' <<<"${answer}")
     while IFS=$'\t' read -r name zone id; do
-      [[ -z "${name}" ]] || marked_here "${name}" "${zone}" "${id}" "${mark}" "${asker}"
+      [[ -n "${name}" ]] || continue
+      marked_here "${name}" "${zone}" "${id}" "${asker}"
+      [[ -n "${unmade}" ]] || continue
+      printf 'gcp-provider: %s bears the mark %s and %s, so it is passed over\n' \
+        "${name}" "${mark}" "${unmade}" >&2
+      over+="${name} ${zone}"$'\n'
     done <<<"${bearing}"
+    [[ -z "${over}" || -z "${lines}" ]] ||
+      lines=$(jq -c --arg over "${over}" '
+        select("\(.place) \(.zone)" as $at | $over | split("\n") | index($at) | not)' <<<"${lines}")
   fi
   [[ -z "${lines}" ]] || printf '%s\n' "${lines}"
 }
