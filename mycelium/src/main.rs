@@ -5709,7 +5709,7 @@ fn run_as_asked(
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
-        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token),
+        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token, Some(&from)),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
@@ -9894,7 +9894,7 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         return piped::attach_piped(realm, &id.join(" "));
     }
     if let Some(token) = back {
-        return piped::attach_back(realm, &token);
+        return piped::attach_back(realm, &token, None);
     }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {
@@ -9967,7 +9967,7 @@ fn attach_on(
         closes: Vec::new(),
         takes: rejoin::Takes::AtEachTry,
     };
-    joined_on(realm, socket, joined, waits).map(ExitCode::from)
+    piped::back_or((realm, socket), joined, waits, joined_on)
 }
 
 /// A session joined from this terminal on another machine.
