@@ -458,6 +458,14 @@ is followed by judgment, not by a regex.
   speaks of their machine, which the merge's answer says
   instead.
 
+  A fifth is gated: 🟢 a merge says what is known wrong with
+  what it lands, or the one word `none`, before anything merges
+  (`MERGE_NEEDS_WRONG` in the same file, by
+  `lib/internal/session/landing-wrong.ts`), and the mesh's note
+  of the landing says it. Not read: whether what it says is
+  true or whole, a merge handed to another, and whether the
+  session writes a landing line of its own all the same.
+
   `review-guide` is worth a note, because it looks gateable and
   is not. Its rules are about what to say rather than what to
   write: plan before publishing, pass a stack's provenance on,

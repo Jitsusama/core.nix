@@ -145,6 +145,7 @@ export async function mergeAsked(
 			{
 				action: "merge",
 				person: "The bar keeps its branch.",
+				wrong: "none",
 				change: "438",
 				repo: checkout,
 			},

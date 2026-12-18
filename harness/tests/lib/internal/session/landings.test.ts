@@ -467,6 +467,52 @@ describe("what undoes a landing", () => {
 	});
 });
 
+// The mesh's note of a landing says it once, to the repository's
+// network, in place of a line each writer wrote by hand.
+describe("what is known wrong with a landing", () => {
+	it("is carried in one line when its merge says it", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{
+				ref: "core.nix#12383",
+				what: "Say a look's kind",
+				wrong: "No machine ran it;\n  a killed daemon loses its count.",
+			},
+			noon,
+		);
+
+		expect(heard).toEqual([
+			expect.objectContaining({
+				wrong: "No machine ran it; a killed daemon loses its count",
+			}),
+		]);
+	});
+
+	it("is kept as the one word where its merge said nothing is", () => {
+		const said = sayLanded(
+			bus(),
+			{ ref: "core.nix#1", what: "x", wrong: "None." },
+			noon,
+		);
+
+		expect(said).toMatchObject({ wrong: "none" });
+	});
+
+	it("is left out where none was said, and is no landing as anything but words", () => {
+		const said = sayLanded(bus(), { ref: "core.nix#1", what: "x" }, noon);
+
+		expect(said).not.toHaveProperty("wrong");
+		expect(isLanding({ ...said, wrong: 7 }), "a number for its wrong").toBe(
+			false,
+		);
+		expect(isLanding({ ...said, wrong: "no node ran it" }), "words").toBe(true);
+	});
+});
+
 describe("a landing nobody who merged it said", () => {
 	it("is carried as untold, and only as that", () => {
 		const events = bus();
