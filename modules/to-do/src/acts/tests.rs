@@ -133,6 +133,27 @@ fn asked(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -
     answered(acts, &ask)
 }
 
+/// Asks `act` of the far to-do SKIFF says, whose row shows `shown`, in
+/// each way it is refused, and fails where one is answered otherwise:
+/// the taking back of a put-off and of a clear are refused alike.
+fn refused_each_way(acts: &Arc<Acts>, act: &str, shown: &str) {
+    let stale = saying(SKIFF, 2).shown();
+    assert_eq!(
+        [
+            asked(acts, act, "Q:far", Some((OTHER, shown))),
+            asked(acts, act, "Q:far", Some((SKIFF, stale.as_str()))),
+            asked(acts, act, "Q:far", Some(("", shown))),
+            asked(acts, act, "Q:far", Some((SKIFF, ""))),
+            asked(acts, act, "Q:gone", Some((SKIFF, shown))),
+        ]
+        .map(|(_, code)| code),
+        ["changed", "changed", "bad-ask", "bad-ask", "unknown-item"].map(Value::from),
+        "{act} is refused for another session's to-do of that key, for a row that \
+         shows another saying, for naming its sayer or its row in no words, and \
+         for a to-do not told"
+    );
+}
+
 /// Why `acts` refuses the act `act` on `item`, named as [`asked`]
 /// names it, in the refusal's own words; empty where it is taken.
 fn why(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -> String {
