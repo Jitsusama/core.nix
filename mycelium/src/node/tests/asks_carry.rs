@@ -9,6 +9,7 @@
 
 use super::*;
 
+mod failed_there;
 mod leaves;
 mod not_shown;
 mod stands;
@@ -319,10 +320,17 @@ async fn handed_to_wren(tern: &mut PlayedTern, id: u64) {
 }
 
 /// What the program's ask `id` of HARBOR's carry to wren is refused
-/// with, nothing where it isn't refused.
+/// with, nothing where it isn't refused. Where skiff first asks tern
+/// how the session stands there, tern answers that it runs.
 async fn refused_with(tern: &mut PlayedTern, id: u64) -> String {
-    tern.client.ask(carry(id, "wren", WHY)).await;
-    message(&tern.client.next().await).to_owned()
+    let answered = match failed_there::first_of(tern, id).await {
+        failed_there::Came::Answered(answered) => answered,
+        failed_there::Came::Asked(ask, _) => {
+            let runs = failed_there::stands_there(&json!({"is": "runs"}));
+            tern.answers(ask, runs).await
+        }
+    };
+    message(&answered).to_owned()
 }
 
 /// What a session says of its own carry to `to`, standing as `state`

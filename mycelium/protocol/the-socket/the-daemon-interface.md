@@ -1330,6 +1330,23 @@ less than ten minutes ago, and any session ended here where the node's
 last look couldn't read all the `end` kind needs, or while it can't
 read which sessions are parked as this is asked.
 
+Beside `runs`, `parked` and `unknown`, and beside no other, a node
+says `carry` where the newest carry of that session from its machine
+is one it kept as failed: `{"to", "failed", "at"}`, the machine the
+session was going to, the step the carry failed at and when it was
+ordered, each as the node's record of carries says it and each text
+of 1 to 128 bytes. It is said for as far back as the node reads
+that record, seven days, and no longer once it keeps a newer carry
+of the session from that machine, and is left out where the record
+can't be read. Whoever asked the carry reads there, by the
+session's id, that it failed and at which step, where the word
+alone says of a session that carry closed only `unknown`. It
+changes no word: whoever purges reads `is` alone and purges on no
+`carry`.
+A `carry` that is no object of those three, or holds a word past
+its bound, reads as none said and fails no answer, and a node from
+before this reads the word alone.
+
 What stands here is answered before what the record keeps, so a
 session that came back runs or is parked. Whoever purges what was held
 in a session's name reads this and keeps the claim on `unknown` and on
@@ -1350,11 +1367,16 @@ machine, the node answers as above. Of another it asks that machine
 once over the link that reaches it now, waiting thirty seconds, and
 passes on what came back of the ids asked alone, an id left out as
 `{"is": "unknown"}`. That is the word of the machine a link here
-reaches under that name, which chose each word of it: nothing a node
-does goes by it, and whoever purges purges on none of it. It is passed
+reaches under that name, which chose each word of it: whoever purges
+purges on none of it, and a node goes by it in one thing alone, a
+turn it lets go on a `carry` said there (a `carry` said with `why`,
+below), taking that word unproved. It is passed
 on whole or not at all, so a word longer than 128 bytes or one a log
 line would escape, an `ended` judged by more than eight rules and an
-answer to anything else each pass on nothing. The node dials nothing
+answer to anything else each pass on nothing. A `carry` that holds
+such a word is left out alone, the word it was said beside passed
+on, and a node or an end of a link from before this leaves every
+`carry` out as it passes the answer on. The node dials nothing
 for it, a machine whose link it let rest no more than one no link
 reaches, and keeps one such ask out to a machine at a time, a second
 refused while it is. Every refusal is in words that open with the
@@ -1944,10 +1966,27 @@ carry is out is `refused`, saying that the quest holds the turn, since
 when, that it is held an hour at most and when to ask again; a
 seventeenth quest's is `refused`, saying which quest holds the oldest
 turn, since when, that sixteen are a pair's most and when to ask again.
-Both open with the quest that holds the turn, are said before anything
-is waited for, and the log says that ask: at most one line for each ask
+Both open with the hypha that holds the turn, and the log says that
+ask: at most one line for each ask
 refused, fewer where the words repeat inside the 256 lines the node
-keeps. It gives no machine the quest. Where it shares quests, a
+keeps. A pair's most is said before anything is waited for. Before
+a hypha's own turn refuses its second ask, where the machine asked
+the turn's carry answered that its node carries it on, the node
+asks that machine once how the sessions it carried on stand
+(`StandsOn`, above), over the link that reaches it now and waiting
+thirty seconds at the most. A `carry` that machine says of one of
+them, to the machine the turn's carry goes to, lets the turn go:
+the log says whose word did, and the ask is made as any is. The
+word is taken unproved, and gains its sayer only that it is asked
+the carry again, which it judges by its own rules. Its node kept
+the order
+before it answered, so the `carry` it says after is of that order
+or a later one. Where that machine can't be asked, answers nothing
+in time or says no such `carry`, the refusal stands, said once that
+ask has ended; a turn whose carry that machine never answered, and
+one this node carries on itself, is let go by no such word, and
+its second ask is refused at once.
+It gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
 gifts read then, is `refused` before any worker machine is asked, since
 what a session wrote of the quest there wouldn't come here; the refusal

@@ -19,14 +19,21 @@
 //! ended before the record began or is yet to settle, and every
 //! session ended here while the park markers can't be read, one the
 //! node holds a presence of or none.
+//!
+//! Beside a session that runs here, is parked here or isn't known,
+//! the answer says its newest carry from here where this node kept
+//! that carry as failed ([`Shared::failed_from_here`]): whoever
+//! asked the carry reads there that it failed, and at which step,
+//! and the word beside it is as it was.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::super::{ENDS_SETTLE, Shared, standing, turns::Turns};
 use super::every::{self, Stood};
+use crate::carry::{kept, settle};
 use crate::record::{Session, State};
 use crate::store::Store;
-use crate::wire::Stands;
+use crate::wire::{FailedCarry, Stands, StandsSaid};
 
 /// Whether the session `session`, kept as ended having last said
 /// `at` here, still stands so among `sessions` as this is asked: no
@@ -47,6 +54,33 @@ pub(in crate::node) fn still<'a>(
 }
 
 impl<S: Store> Shared<S> {
+    /// The newest carry from this machine of each session of
+    /// `asked`, by the session's id, where this node kept that carry
+    /// as failed ([`kept::failure`]): read off its record of carries
+    /// as far back as settling looks ([`settle::LOOKED_FOR`]). A
+    /// session whose newest carry from here didn't fail has none,
+    /// whatever an older one came to, and so has one whose carry's
+    /// words are none a node says ([`FailedCarry::said`]). Where the
+    /// record can't be read none is said, which says nothing of
+    /// whether one failed.
+    fn failed_from_here(&self, asked: &[String]) -> HashMap<String, FailedCarry> {
+        let now = jiff::Timestamp::now();
+        let since = now.checked_sub(settle::LOOKED_FOR).unwrap_or(now);
+        let carries = kept::read(&self.carries, since).unwrap_or_default();
+        // Newest first, so the first of a session is its newest.
+        let mut newest: HashMap<&str, &kept::Kept> = HashMap::new();
+        for carry in (carries.iter()).filter(|carry| carry.said("from") == self.machine) {
+            newest.entry(carry.said("session")).or_insert(carry);
+        }
+        let failed = |id: &String| {
+            let carry = newest.get(id.as_str())?;
+            let said =
+                FailedCarry::said(carry.said("to"), kept::failed_at(carry)?, carry.said("at"));
+            Some((id.clone(), said?))
+        };
+        asked.iter().filter_map(failed).collect()
+    }
+
     /// How each session of `asked` stands here, by its id.
     ///
     /// # Errors
@@ -55,7 +89,7 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn stands(
         &self,
         asked: &[String],
-    ) -> Result<BTreeMap<String, Stands>, String> {
+    ) -> Result<BTreeMap<String, StandsSaid>, String> {
         if asked.len() > Stands::MOST {
             return Err(format!(
                 "how sessions stand is asked of {} at most, and this names {}",
@@ -63,8 +97,9 @@ impl<S: Store> Shared<S> {
                 asked.len()
             ));
         }
-        // Read before anything is held, since it reads folders.
+        // Read before anything is held, since each reads files.
         let parked = every::parked(&self.parked, &self.held).ok();
+        let failed = self.failed_from_here(asked);
         let now = jiff::Timestamp::now();
         let inner = self.lock();
         let sessions = inner.state.sessions();
@@ -112,6 +147,12 @@ impl<S: Store> Shared<S> {
                 Some(Stood::Left(None)) | None => Stands::Unknown,
             }
         };
-        Ok(asked.iter().map(|id| (id.clone(), one(id))).collect())
+        let said = |id: &String| {
+            let stands = one(id);
+            let beside = matches!(stands, Stands::Runs | Stands::Parked | Stands::Unknown);
+            let carry = failed.get(id).filter(|_| beside).cloned();
+            StandsSaid { stands, carry }
+        };
+        Ok(asked.iter().map(|id| (id.clone(), said(id))).collect())
     }
 }
