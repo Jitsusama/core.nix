@@ -259,6 +259,7 @@ async function fromNoCheckout(
 describe("a change named by its number alone", () => {
 	// Each tool that takes both a change and a checkout.
 	it.each([
+		{ tool: "review", action: "attach" },
 		{ tool: "review_see", action: "change" },
 		{ tool: "review_offer", action: "ready" },
 		{ tool: "review_draft", action: "open" },
