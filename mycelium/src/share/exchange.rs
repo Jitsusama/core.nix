@@ -62,6 +62,7 @@ mod ended_owed;
 mod failed_named;
 mod gifts_moved;
 mod given_kept;
+mod held_already;
 mod kept_beside;
 mod kept_word;
 mod known_there;
@@ -10329,7 +10330,7 @@ impl Exchange {
     /// here already, and returns what this end asks for of it. One
     /// stopped meanwhile is heard of nothing: this begins no share.
     fn hear_held(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<Vec<Say>> {
-        let wants = self.held(id, files.clone())?;
+        let wants = self.held_waited(id, files)?;
         let heard = self.places.ledgers().hold_shared(id).and_then(|held| {
             // Stopped since it was taken up, as another link may stop
             // it: what was heard is kept nowhere.
@@ -12772,15 +12773,11 @@ impl Exchange {
         }
         if let Some(entry) = entry {
             held.ledger.enter(key.to_owned(), entry);
-            let state = held.ledger.state_of(key);
-            // Said even when this end now holds just what was sent, so the
-            // other end knows it was taken: a wait for the quest to reach
-            // this machine counts on it.
-            says.push(Say::Holds {
-                quest: id.to_owned(),
-                files: BTreeMap::from([(key.to_owned(), state)]),
-            });
         }
+        // Said even when this end now holds just what was sent, so the
+        // other end knows it was taken: a wait for the quest to reach
+        // this machine counts on it.
+        says.extend(self.says_held((id, key), &held.ledger, entered, theirs));
         let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, entered && !stands);
         if entered || sight.is_new() || heard {
             held.keep()?;

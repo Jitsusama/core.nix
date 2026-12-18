@@ -77,6 +77,12 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `held_already.rs`: a copy the machine that made this one sends
+  or names that this end holds already, as one a worker beside it
+  brought first: said held as its body comes, and at the next look
+  where it is named again while its ask still waited, so that
+  machine, which keeps a worker as holding only what the worker
+  says, reads the file held.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,
