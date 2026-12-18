@@ -4,6 +4,9 @@
 //! already done, so it reads whole on a key or a word from later.
 //! And its fellow turned about, a pass ahead asked laid of the
 //! machine a session will land on, and what came of that.
+//! And the ask before a carry, whether it would land where it is
+//! bound: what a session puts to its node, what a link's end hands
+//! the machine it is bound for, and that machine's answer.
 
 use serde_json::json;
 
@@ -395,6 +398,66 @@ fn an_ask_to_take_a_scratch_left_with_no_machine_or_no_object_for_an_arrival_is_
     }
 }
 
+/// The trees of an ask whether a carry would land: one that says
+/// every key and one that says only what a tree must.
+fn carried_trees() -> serde_json::Value {
+    json!([
+        {"path": "~/trees/w/harbour", "origin": "git@forge.example:w/harbour.git",
+         "branch": "quay", "head": "0123456789abcdef0123456789abcdef01234567",
+         "uncommitted": true, "own": true},
+        {"path": "~/trees/w/mole", "origin": "https://forge.example/w/mole",
+         "branch": "main", "head": "89abcdef0123456789abcdef0123456789abcdef"},
+    ])
+}
+
+// A session names the machine its carry is bound for, its quest
+// and each tree, and no fence: its node says the one it runs in,
+// so a fence a session's ask says is read past, whatever its word.
+// The end of a link names the session, the fence its node reads it
+// to run in, and the machine that asks where a link proved one. A
+// key none is said for, a tree that is clean or not the session's
+// own, and no fence are each written back as no key. Between nodes
+// a fence in a word that is neither is no ask at all, so none is
+// read as an ask that names no fence.
+#[test]
+fn an_ask_whether_a_carry_would_land_is_read_and_written_as_the_protocol_writes_it() {
+    let trees = carried_trees();
+    for said in [
+        json!({"Lands": {"machine": "skiff", "quest": "QEST-20261126-SKIFF1", "trees": trees}}),
+        json!({"Lands": {"machine": "skiff", "quest": "QEST-20261126-SKIFF1", "trees": []}}),
+        json!({"LandsAsked": {"session": "s-harbour", "quest": "QEST-20261126-SKIFF1",
+                              "trees": trees}}),
+        json!({"LandsAsked": {"session": "s-harbour", "quest": "QEST-20261126-SKIFF1",
+                              "fence": "fence", "trees": trees, "from": "tern"}}),
+    ] {
+        assert_eq!(asked_back(&said), said, "wanted it written as it was read");
+    }
+    for word in [json!("strict"), json!("none"), json!("Strict"), json!(true)] {
+        let said = json!({"Lands": {"machine": "skiff", "quest": "QEST-20261126-SKIFF1",
+                                    "fence": word, "trees": []}});
+        assert_eq!(
+            asked_back(&said),
+            json!({"Lands": {"machine": "skiff", "quest": "QEST-20261126-SKIFF1", "trees": []}}),
+            "a fence a session's ask says as {word} is read past"
+        );
+    }
+    let neither = [
+        json!("none"),
+        json!("Strict"),
+        json!(""),
+        json!(true),
+        json!(null),
+    ];
+    for word in neither {
+        let said = json!({"LandsAsked": {"session": "s-harbour", "fence": word,
+                                         "quest": "QEST-20261126-SKIFF1", "trees": []}});
+        assert!(
+            serde_json::from_value::<crate::wire::Request>(said.clone()).is_err(),
+            "a fence said as {word} is neither fence, and {said} is refused whole"
+        );
+    }
+}
+
 // What the harness says of each entry right in a scratch left is
 // answered under a member of its own, beside the trees and the
 // temporary folders, in its words, a word from later among them;
@@ -481,5 +544,36 @@ fn a_link_says_under_a_word_of_its_own_that_it_carries_an_ask_to_take_a_scratch_
         bare["Carry"]["settles_landed"],
         json!(false),
         "a link that doesn't say the word carries no such ask: {bare}"
+    );
+}
+
+// The machine a carry is bound for says each thing that would
+// refuse it, in its own words, and how many trees it could tell
+// nothing of. Only an empty list that counts none says the carry
+// would land, so a count of none is written as no key and one left
+// out is read as none.
+#[test]
+fn an_answer_whether_a_carry_would_land_is_written_as_it_was_read() {
+    for said in [
+        json!({"WouldLand": {"refusals": []}}),
+        json!({"WouldLand": {"refusals": [
+            "skiff, ~/trees/w/harbour: its branch quay here has commits the carried one \
+             lacks; push them or carry from a head that holds them",
+        ]}}),
+        json!({"WouldLand": {"refusals": [], "unjudged": 2}}),
+        json!({"WouldLand": {"refusals": ["skiff, ~/trees/w/harbour: it holds work no \
+                                          commit has; commit it there"],
+                             "unjudged": 1}}),
+    ] {
+        assert_eq!(
+            answered_back(&said),
+            said,
+            "wanted it written as it was read"
+        );
+    }
+    assert_eq!(
+        answered_back(&json!({"WouldLand": {"refusals": [], "unjudged": 0}})),
+        json!({"WouldLand": {"refusals": []}}),
+        "a count of no tree is written as no key"
     );
 }
