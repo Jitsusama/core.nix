@@ -364,12 +364,7 @@ fn own(
             let on = (now, pressed);
             return Some(unreached::kept(&wants, said, answered, on, &told));
         }
-        // Words for a session this machine only hears of go nowhere:
-        // the node hands such a session a pick alone.
-        if let Some(refused) = wants::relayed::talk_refused(said, &routes) {
-            return Some(refused);
-        }
-        acts::steer_for(said, (&landings, &routes), now).map(|steer| {
+        let steered = |steer| {
             let _ = told.send(Heard::Asked);
             let answer = match &node {
                 Some(node) => acts::done_by(steer, node, pressed),
@@ -379,7 +374,9 @@ fn own(
                 let _ = told.send(Heard::Asked);
             }
             answer
-        })
+        };
+        wants::relayed::talk_refused(said, &routes)
+            .or_else(|| acts::steer_for(said, (&landings, &routes), now).map(steered))
     })
 }
 
