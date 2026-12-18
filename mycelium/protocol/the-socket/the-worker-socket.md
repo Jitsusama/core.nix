@@ -2510,7 +2510,7 @@ A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "give"?, "quest_as"?,
 "typed"?, "behind"?, "unattended"?, "fence"?, "persons_model"?,
-"kind"?}}`,
+"kind"?, "stays"?}}`,
 a lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2801,7 +2801,37 @@ kind goes with it, and among that lane's lines of why the log says
 `the kind of work it hands over goes with its seed, so its session
 is handed none`. A node from before the key refuses a sprout that
 says it and begins nothing, and `mycelium sprout --kind` then asks
-once more without it (`"Sprout"`). It
+once more without it (`"Sprout"`). It may say `stays`, why its
+session stays on the machine it starts on, in the shape a sprout at
+the node's own socket says it in (`"Sprout"`): one line of 1 to 240
+characters with a letter among them and no control character, and
+any other shape, `null` among them, is no ask of this socket, its
+reason that socket's words after `not an ask of the worker
+socket:`. The node lays it in the seed the lane's command hands its
+session, as `stays` there, whatever else the lane says, and nowhere
+else: its start has no such key, and the node keeps nothing of it.
+A lane that says it lands only on a machine a person works at, as
+the node's own socket reads one (`"Sprout"`), judged of the machine
+the lane lands on once that is named, this one or one beside it.
+Any other is refused in that socket's sentence, `MACHINE starts a
+session that says why it stays only on a machine a person works at,
+and reads THERE as none, so nothing was started: name one with
+--on, or leave `stays` out`, and the log says `ADDRESS in HOLD
+sprouted nothing:` and that sentence. One asked again under a
+name, `once`, that the node holds a start by is left to that start.
+A lane that names the `quest` it works on is handed no seed, and
+only a seed says the why, so one that says both is refused before
+its asker's hold is read, `MACHINE hands a lane that names the
+hypha it works on no seed, and only a seed says why its session
+stays, so nothing was started: leave `quest` out, its session
+making a hypha of its own, or leave `stays` out`, the log saying `a
+sprout is refused at a worker socket:` and that sentence. Where the
+seed is left out the why goes with it, and among that lane's lines
+of why the log says `why it stays goes with its seed, so its
+session is carried as any other`. A node from before the key
+refuses a sprout that says it and begins nothing, and `mycelium
+sprout --stays` asks nothing in its stead and fails in the
+words it says of the node's own socket (`"Sprout"`). It
 names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its

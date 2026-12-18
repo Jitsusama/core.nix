@@ -10125,8 +10125,8 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
-/// as it does of one from before `--give`, `--unattended` or
-/// `--tolerate`, each word going only where it is said
+/// as it does of one from before `--give`, `--stays`, `--unattended`
+/// or `--tolerate`, each word going only where it is said
 /// ([`sprouting::below_before`]).
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     let fresh = mycelium::sprout::sprout_id;

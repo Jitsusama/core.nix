@@ -113,8 +113,9 @@ impl DeskStart {
 
     /// The sprout the node asks itself: the feeding as its words, in
     /// the desk's quest, on the machine `on`, with no repository,
-    /// nobody attending and nothing said of the person or of a model
-    /// the person named, in the strict fence where `strictly`.
+    /// nobody attending and nothing said of the person, of a model
+    /// the person named or of why it stays, in the strict fence
+    /// where `strictly`.
     fn sprout(&self, on: String, strictly: bool) -> Sprout {
         Sprout {
             words: vec![self.words.clone()],
@@ -139,6 +140,7 @@ impl DeskStart {
             fence: strictly.then(|| STRICT.to_owned()),
             persons_model: PersonsModel::default(),
             kind: None,
+            stays: None,
         }
     }
 
