@@ -7321,6 +7321,25 @@ Scope {
     // Words handed over, until the frame begun after them is swapped.
     property var wordsGiven: null
 
+    // A talk's `words` to the session at `address` were refused by its node, which
+    // came to live where no words reach it between their Return and its answer
+    // (Sessions' refusedAfar): kept as its draft, or under what he has typed to it
+    // since (Drafts.js's refused), and laid back whole in the field, their caret at
+    // their end, where the field they were typed in still asks for that address
+    // and is empty. Gives whether they stand in the field again: where they don't,
+    // its asker says where they are read.
+    function refusedBack(address, words) {
+        const key = String(address).toUpperCase();
+        drafts.refused(key, words);
+        if (!open || drafting !== key || prompt.text !== "")
+            return false;
+        const text = String(words).trim();
+        prompt.text = text;
+        prompt.caretTo(text.length);
+        drafted();
+        return true;
+    }
+
     // What a talk's field is still asking for, by whom it goes to.
     readonly property string drafting: asking?.draft ?? ""
     function drafted() {

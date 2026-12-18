@@ -753,7 +753,10 @@ collection took before then is named to no start. What the node
 knows of the lay is kept beside its holds as `laid-harness.first`,
 JSON: the path laid, the path before it, and the hold that went
 first with its session, when it went and what became of it, so a
-node started again waits on the same hold. And a session names no
+node started again waits on the same hold. How the lay stands is
+said with the machine's record, as `lay` (The Socket), and on its
+sensed line (Receptors), so whoever follows a harness laid there is
+told of a lay that stopped and of its lifting. And a session names no
 harness in its node's store for itself: an `AgainOwn` whose
 `--harness-tree` is a path within the store, as named or once its
 links are followed, is refused, since a harness there is one root
@@ -1784,31 +1787,46 @@ stays that machine's to read.
 cell at that address was told, at once or waiting: `{"Ok": {"Sensed":
 [...]}}`. Who reads is told by the kernel's word and the node's own
 records, never the ask's. The asking process must run in one hold kept
-here, whatever fence that hold was started in, and be told from any
+here and be told from any
 that took its number since it connected, so one whose start the node
 couldn't read is refused; the session read is the one whose presence
 the node stamped with that hold's wake and that goes by the address
 asked. Which session a hold runs is that hold's own word, as is the
-address its presence goes by, so it reads its own
-records of units the table opens to every cell, and of senses refused,
-and none of a unit open to some fences only. Where any want of its
+address its presence goes by, but the fence the node started that
+hold in is the node's own word, sealed where no session writes, and
+the read is judged by it as the rows a lane is named are: it reads
+its own records of units the table opens to a cell so fenced, and of
+senses refused, and none of a unit shut to that fence. Where the node
+says no fence of the hold, or what says it isn't the node's word
+alone, as it never is where the node's sessions run as its own
+account, the read is judged as a strictly fenced cell's, which is
+shown what the table opens to every cell. Nothing a presence or the ask
+says of a fence is weighed. Where any want of its
 own holds a record it isn't shown, the answer ends with one line
 more, `{"held_back": N, "why"}`, saying how many such wants and why,
+the fence the read was judged at among it,
 which names no unit, want or count of theirs and carries no `want` or
 `seq`, so no reader takes it for a record or asks on past it. It is
 the same line whatever `after` is, so N moves only as a want first
 holds such a record or goes, as a table opens a unit beneath one to
-every cell or no longer does, as a sense taken turns refused, or as
+that fence or no longer does, as the node says a stricter fence of
+the hold, as a sense taken turns refused, or as
 its cell's records move under another session of the cell, and tells
 nothing of when one moved or how far the node has counted; where no
 want holds one, nothing is said. A session asking at the node's own
 socket that the node proves only by the name its process gives reads
-the same way and is told the same. A wait never ends for such a
-record, and reads once more as it ends, so it says how many it was
+as one strictly fenced does and is told the same, why saying that
+proof. A wait never ends for a record its reader isn't shown, and
+reads once more as it ends, so it says how many it was
 kept from then, and never answers none where a read would show a
-record. The node's log says that a read of a cell was proved only by
-name and how many records it was kept from, once a minute a cell at
-most, naming nothing else. Any other asker, a reader
+record. A wait is judged again as it ends: one whose hold the node
+said a stricter fence of while it stood is answered as a read asked
+at its end is. The node's log says that a read of a cell was judged
+at its hold's fence, or proved only by name, and how many records it was
+kept from, once a minute a cell at
+most, naming nothing else. A node from before this shows a lane what
+the table opens to every cell, whatever fence its hold was started
+in. Any other asker, a reader
 in no hold among them, is answered `{"Ok": {"Unheld": why}}` and
 nothing of the cell. A wait is held as the node's own socket holds
 one, four a session and an hour at most, and ends as its asker hangs
@@ -2964,8 +2982,8 @@ no repository, as one whose `folder` is the word `none` does, since
 that launcher begins a lane's command in no folder but a tree or
 one of the lane's own, and a lane that names nothing is held to no
 folder. So does one from a hold that was cut no tree and stands in
-its sessions' home, where it is not strict; a strict one is refused that
-home by its start, which says so. Each is answered `no_repository`,
+its sessions' home, a strict one too, though its fence won't let
+it write that home. Each is answered `no_repository`,
 as above. On a machine whose node runs its sessions itself, as its
 own account, each begins in its asker's hold's folder. A lane that
 names a folder begins in that folder or doesn't begin: one that

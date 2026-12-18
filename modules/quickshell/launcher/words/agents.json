@@ -471,6 +471,8 @@
         "afar": "on {machine} \u00b7 act on it there",
         "stays": "your words are kept \u00b7 {name} lives on {machine} \u00b7 Go To opens it",
         "kept": "your words are kept \u00b7 {name} lives on {machine}",
+        "held": "your words are kept \u00b7 {name} lives on {machine} \u00b7 its page holds them",
+        "marked": "words kept",
         "lives": "{name} lives on {machine}: only its choices can be picked from here",
         "away": "{machine}, out of reach",
         "unheld": "not joined \u00b7 {machine} can't hand it over",
@@ -1225,6 +1227,11 @@
       "name": "Hears"
     },
     {
+      "id": "agents:kept",
+      "in": "agents",
+      "name": "Your Words"
+    },
+    {
       "id": "agents:step",
       "in": "agents",
       "name": "Doing",
@@ -1355,6 +1362,19 @@
       "name": "Map",
       "verb": "open",
       "glyph": "web"
+    },
+    {
+      "id": "verb:agent:forget",
+      "command": "forget",
+      "in": "agents",
+      "name": "Forget Your Words",
+      "verb": "forget",
+      "glyph": "dismiss",
+      "ends": "forget",
+      "asked": "Forget Your Words for {name}",
+      "said": {
+        "done": "your words for {name} are gone"
+      }
     },
     {
       "id": "verb:agent:cell",

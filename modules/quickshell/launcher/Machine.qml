@@ -494,7 +494,7 @@ Provider {
                 given: words => HeardOf.given(words, {
                     talk: () => Sessions.talk(session.address, `${words.trim()} ${about}`),
                     went: () => {
-                        talking?.said(`${words.trim()} ${about}`);
+                        talking?.sent(`${words.trim()} ${about}`);
                         provider.talked = (talk.said?.sent ?? "").replace("{name}", session.title);
                     },
                     stayed: () => { provider.talked = agents?.keptOnFoot(session.address) ?? ""; }

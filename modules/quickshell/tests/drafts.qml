@@ -13,6 +13,7 @@ QtObject {
     Component.onCompleted: {
         try {
             cases();
+            far();
             Qt.exit(0);
         } catch (error) {
             Expect.fail(error.message ?? String(error));
@@ -21,6 +22,100 @@ QtObject {
 
     readonly property real day: 24 * 60 * 60 * 1000
     readonly property real now: 1e12
+
+    // Words kept for a session this machine only hears of (HeardOf.js): a talk's the
+    // node refused are his draft again or wait under what he typed since, nothing ages
+    // them out, and only his own key lets them go (DM2UB0's ruling, 2026-12-18).
+    function far() {
+        const none = Drafts.empty();
+        const lives = key => (key === "SKIFF" ? "kestrel" : "");
+        const sent = Drafts.sent(none, "SKIFF", "mind the reef ", now);
+        const back = Drafts.refused(sent, "SKIFF", "mind the reef", now);
+        Expect.same("a talk's words its node refused are what's being typed again, whole, "
+            + "their caret at their end, and wait on no talk",
+            [Drafts.kept(back, "SKIFF", now), back.sending],
+            [{ text: "mind the reef", caret: 13 }, {}]);
+        const typedOn = Drafts.typed(sent, "SKIFF", { text: "and the tide", caret: 3 }, now);
+        const under = Drafts.refused(typedOn, "SKIFF", "mind the reef", now);
+        Expect.same("where he has typed on they stay not delivered under what he typed, "
+            + "which is never written over",
+            [Drafts.kept(under, "SKIFF", now), under.sending.SKIFF.map(one => one.text)],
+            [{ text: "and the tide", caret: 3 }, ["mind the reef"]]);
+        Expect.same("words kept nowhere before are kept all the same: his draft, or under "
+            + "what he typed",
+            [Drafts.held(Drafts.refused(none, "SKIFF", "hold fast", now), "SKIFF"),
+                Drafts.held(Drafts.refused(Drafts.typed(none, "SKIFF",
+                    { text: "and", caret: 3 }, now), "SKIFF", "hold fast", now), "SKIFF")],
+            [["hold fast"], ["and", "hold fast"]]);
+        // Disk's talk row and Ask's keep no draft of their own: what they send is
+        // written as sent to its session at their Return, so a refusal holds it.
+        const beside = Drafts.saidBeside(typedOn, "SKIFF", " clear the hold ", now);
+        Expect.same("words sent from a row that is no field of its session's wait to be "
+            + "delivered as a field's do, and leave what is being typed to it",
+            [Drafts.kept(beside, "SKIFF", now), beside.sending.SKIFF.map(one => one.text),
+                Drafts.settled(beside, { SKIFF: [{ words: "clear the hold",
+                    stage: "delivered" }] }).sending.SKIFF.map(one => one.text)],
+            [{ text: "and the tide", caret: 3 }, ["mind the reef", "clear the hold"],
+                ["mind the reef"]]);
+        const twice = Drafts.sent(under, "SKIFF", "a third", now);
+        Expect.same("the words kept for an address are each piece whole: what's typed, "
+            + "then those not delivered, newest first",
+            [Drafts.held(Drafts.typed(twice, "SKIFF", { text: "typing", caret: 0 }, now),
+                "SKIFF"), Drafts.held(none, "SKIFF")],
+            [["typing", "a third", "mind the reef"], []]);
+
+        const marked = Drafts.livesFar(back, lives);
+        Expect.same("an address words are kept for that reads far is named with its "
+            + "machine, and no other",
+            [marked.far, Drafts.livesFar(Drafts.sent(none, "DORY", "ahoy", now), lives).far,
+                Drafts.livesFar(none, lives).far],
+            [{ SKIFF: "kestrel" }, {}, {}]);
+        Expect.expect("rows that change nothing change no state, so nothing is written",
+            Drafts.livesFar(marked, lives) === marked, "it was made anew");
+        const near = Drafts.livesFar(marked, () => "");
+        Expect.expect("it stays named though its session reads near again, or has no row",
+            near === marked, JSON.stringify(near.far));
+        Expect.same("and is named for the machine it lives on now",
+            Drafts.livesFar(marked, () => "osprey").far, { SKIFF: "osprey" });
+        const month = now + 30 * day;
+        Expect.same("nothing ages them out: a month on they open as typed, a shell started "
+            + "again reads them, and none is named as aged",
+            [Drafts.kept(marked, "SKIFF", month),
+                Drafts.kept(Drafts.read(JSON.stringify(marked), month), "SKIFF", month),
+                Drafts.read(JSON.stringify(Drafts.livesFar(under, lives)), month)
+                    .sending.SKIFF.map(one => one.text),
+                Drafts.agedOut(JSON.stringify(marked), month)],
+            [{ text: "mind the reef", caret: 13 }, { text: "mind the reef", caret: 13 },
+                ["mind the reef"], []]);
+        Expect.same("words for any other address still go at a week",
+            Drafts.read(JSON.stringify(Drafts.sent(marked, "DORY", "ahoy", now)), month)
+                .sending, {});
+
+        // A shell started between the refusal and its judging holds no judgement: the
+        // laying back is lost, never the words, which were written at their Return.
+        const started = Drafts.read(JSON.stringify(sent), now + day);
+        Expect.same("a shell started between a refusal and its judging still holds the "
+            + "words, not delivered, and names them far once its rows are heard",
+            [Drafts.held(started, "SKIFF"), started.far,
+                Drafts.kept(Drafts.livesFar(started, lives), "SKIFF", month)],
+            [["mind the reef"], {}, { text: "mind the reef", caret: 13 }]);
+
+        // They leave by being sent, or by his own key, and the name with them.
+        const gone = Drafts.letGo(Drafts.livesFar(twice, lives), "SKIFF");
+        Expect.same("his own key lets go every piece kept for it, and its name as far",
+            [Drafts.held(gone, "SKIFF"), gone.far, gone.drafts, gone.sending],
+            [[], {}, {}, {}]);
+        const resent = Drafts.sent(marked, "SKIFF", "mind the reef", now);
+        const delivered = Drafts.settled(resent,
+            { SKIFF: [{ words: "mind the reef", stage: "delivered" }] });
+        Expect.same("sent by his Return once it can be typed to, and delivered, they are "
+            + "kept no more and their address is named far no longer",
+            [Drafts.held(delivered, "SKIFF"), Drafts.livesFar(delivered, () => "").far,
+                Drafts.read(JSON.stringify(delivered), now).far], [[], {}, {}]);
+        Expect.same("another address's words are left as they were",
+            Drafts.held(Drafts.letGo(Drafts.sent(marked, "DORY", "ahoy", now), "SKIFF"),
+                "DORY"), ["ahoy"]);
+    }
 
     function cases() {
         const none = Drafts.empty();

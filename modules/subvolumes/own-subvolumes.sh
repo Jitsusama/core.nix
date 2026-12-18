@@ -318,9 +318,11 @@ running() {
 # manager busy with a login answers a moment on, and only the first says
 # why. The half minute is counted in looks and by the clock, whichever
 # ends first, since a look itself takes seconds under load and the
-# unit's time to start allows the wait thirty.
+# unit's time to start allows the wait thirty. That it waits, and for
+# which, is said once beside what it answers, so the journal shows why
+# a move that went through took the seconds it did.
 settled() {
-  local looks began=$SECONDS
+  local looks began=$SECONDS told=''
   look aloud
   for ((looks = 0; looks < 30 && SECONDS - began < 30; looks++)); do
     if [ "${#going[@]}" -gt 0 ]; then
@@ -328,6 +330,10 @@ settled() {
     fi
     if [ -z "$unsaid" ] && [ "${#passing[@]}" -eq 0 ]; then
       break
+    fi
+    if [ -z "$told" ] && [ "${#passing[@]}" -gt 0 ]; then
+      echo "this waits up to half a minute for what is mid-run to end: ${passing[*]}" >&2
+      told=yes
     fi
     # systemd has no wait for whichever of several units ends first, and
     # a look each second is one call, against a round of a second or two.

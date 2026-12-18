@@ -6,6 +6,8 @@
 //! pseudo-terminal harness, which no other test file uses: kept in
 //! `support` it would be dead code to the files that share that.
 
+#[path = "window/joined.rs"]
+mod joined;
 mod support;
 
 use std::cell::{Cell, RefCell};
@@ -1057,25 +1059,6 @@ fn a_join_that_ends_badly_under_a_cell_another_machine_runs_is_told_to_the_shell
         "",
         "the end of a join to one of this machine's cells was told"
     );
-}
-
-#[test]
-fn a_session_held_here_with_no_words_is_joined_through_the_node_it_was_read_from() {
-    let running = opened(json!({"key": "session:id-GATE01", "held": "h1", "here": true}));
-    let joined = [
-        "--socket",
-        "--realm",
-        "harbour",
-        "attach",
-        "h1",
-        "the socket it was given",
-    ];
-    running.until("the words the portal built, run", |rows| {
-        rows.iter()
-            .map(String::as_str)
-            .take(joined.len())
-            .eq(joined)
-    });
 }
 
 #[test]

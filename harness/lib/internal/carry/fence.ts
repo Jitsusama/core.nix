@@ -6,15 +6,14 @@
  * `pi-carry arrive` says it on its last line rather than judging it,
  * since the mycelium node starts the arriving pi, sets its `PI_SANDBOX`
  * and refuses a machine whose fence can't hold it (KP0L6A [35567865]);
- * a done file naming a kind no harness knows doesn't read at all.
+ * a done file naming a kind no harness knows doesn't read at all
+ * (fence-kind.ts, apart from this file so that reading a done file
+ * loads no sandbox).
  */
 
 import type { FenceKind } from "../../mesh/presence.ts";
 import { OFF } from "../fence/fence-stage.ts";
 import { SANDBOX_NAMES, STRICT, sandboxName } from "../sandbox/sandbox.ts";
-
-/** Every kind a done file may name. */
-const FENCE_KINDS: readonly FenceKind[] = ["none", "fence", "strict"];
 
 /**
  * How a session with this environment fences its commands: the sandbox
@@ -35,9 +34,4 @@ export function fenceKindOf(env: NodeJS.ProcessEnv): FenceKind {
  */
 export function sandboxAsking(kind: FenceKind): string {
 	return kind === "none" ? OFF : kind;
-}
-
-/** Whether a done file's field names a fence kind. */
-export function isFenceKind(value: unknown): value is FenceKind {
-	return FENCE_KINDS.some((kind) => kind === value);
 }

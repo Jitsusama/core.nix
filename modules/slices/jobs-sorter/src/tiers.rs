@@ -135,17 +135,23 @@ impl Read {
         }
     }
 
-    fn refresh(&mut self) {
+    /// Reads the file again if it changed since it was last read, and
+    /// says whether it was read.
+    fn refresh(&mut self) -> bool {
         let modified = std::fs::metadata(&self.path)
             .and_then(|meta| meta.modified())
             .ok();
         if modified.is_none() || modified == self.modified {
-            return;
+            return false;
         }
-        if let Ok(text) = std::fs::read_to_string(&self.path) {
-            self.modified = modified;
-            self.take(&text);
-        }
+        // One that can't be read, as while it is replaced, keeps what was
+        // last read and is tried again at the next look.
+        let Ok(text) = std::fs::read_to_string(&self.path) else {
+            return false;
+        };
+        self.modified = modified;
+        self.take(&text);
+        true
     }
 }
 
@@ -178,10 +184,11 @@ impl Tiers {
         self.parents.take(text);
     }
 
-    /// Reads either file again if it changed since it was last read.
-    pub fn refresh(&mut self) {
-        self.heads.refresh();
-        self.parents.refresh();
+    /// Reads either file again if it changed since it was last read, and
+    /// says whether either was read.
+    pub fn refresh(&mut self) -> bool {
+        let heads = self.heads.refresh();
+        self.parents.refresh() || heads
     }
 
     /// The tier `quest` is in: that of the nearest quest, itself first and

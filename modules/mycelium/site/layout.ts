@@ -105,14 +105,19 @@ function keepOf(frame: Frame): Box {
     : { x0: 0, y0: 0, x1: frame.words.right + 30, y1: frame.words.bottom + 26 };
 }
 
-/** The ground marks are held in: the window less its edges, the head on a phone and the foot. */
+/**
+ * The ground marks are held in: the window less its edges, the head on a phone and the foot,
+ * whose line takes 56 px. A phone's ground ends 44 px higher, over the band its scale of the
+ * day lies in across the window (day.css), a target's height under a finger: a desk's scale
+ * stands in the edge at its left.
+ */
 function groundOf(frame: Frame): Box {
-  const edge = frame.phone ? 12 : 30;
+  const [edge, foot] = frame.phone ? [12, 56 + 44] : [30, 56];
   return {
     x0: edge,
     y0: frame.phone ? keepOf(frame).y1 : 58,
     x1: frame.width - edge,
-    y1: frame.height - 56,
+    y1: frame.height - foot,
   };
 }
 

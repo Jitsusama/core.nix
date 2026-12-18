@@ -429,6 +429,29 @@ fn a_device_not_on_now_says_where_and_when_it_last_was() {
 }
 
 #[test]
+fn an_unknown_device_says_how_many_were_looked_among() {
+    // A failure is read in three parts (docs/commands.md, Errors), and
+    // until 18 December 2026 this one had no middle: what there is.
+    let model = model();
+    let on = model.devices.len();
+    let refused = text(
+        &View::Device("toaster".into()),
+        &model,
+        &soon(),
+        &Ink::plain(),
+        Room::Unbounded,
+    );
+    assert_eq!(
+        refused.unwrap_err(),
+        Missed::new("no device on now is called toaster")
+            .because(format!(
+                "{on} devices are on now, and none is called toaster or has that address"
+            ))
+            .try_this("eero devices")
+    );
+}
+
+#[test]
 fn as_json_a_device_not_on_now_says_eeros_own_time() {
     let refused = json(&View::Device("phone 2".into()), &model());
     assert_eq!(

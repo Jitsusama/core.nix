@@ -188,7 +188,13 @@ fi
 # room after all refuses rather than asks for a room again, and again
 # from there.
 gate=(bash "$tree/gate/scripts/merge-gate.sh" "$sha")
+# The cores the door was asked for are said to the gate too, which
+# holds the lanes it runs beside each other to them (gate-lanes.sh):
+# the door lets other runs in by what it was asked, whatever the room
+# has.
+asked=""
 if ((through)); then
+  asked=$GATE_CORES
   # The gate says that it started, in a file of this run's own, so a
   # door that ends without running it, whatever it ends with, 0 too,
   # never reads as the gate's word.
@@ -197,7 +203,7 @@ if ((through)); then
     bash -c "$starts" gate-there-started "$tree/started" "${gate[@]}")
 fi
 ended=0
-XDG_STATE_HOME="$tree/state" GATE_THERE_JUDGING=1 "${gate[@]}" || ended=$?
+XDG_STATE_HOME="$tree/state" GATE_THERE_JUDGING=1 HARNESS_GATE_CORES="$asked" "${gate[@]}" || ended=$?
 if ((through)) && [[ ! -e $tree/started ]]; then
   unjudged "$ended"
 fi

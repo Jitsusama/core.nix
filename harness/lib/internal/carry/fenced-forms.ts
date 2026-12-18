@@ -47,7 +47,6 @@ import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { spawnExec } from "../../core/exec/index.ts";
 import { tidyTree } from "../files/remove-tree.ts";
-import { carryTreeAway } from "./carry-away.ts";
 import { credentialsRead, type ReadsCredentials } from "./credential-files.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import type { Went } from "./never-added.ts";
@@ -55,6 +54,7 @@ import type { Began } from "./older-files.ts";
 import { staleFoldersGone } from "./stale-folders.ts";
 import { FENCED_PACK_MS } from "./start-fenced.ts";
 import { checkoutRead, startReads } from "./start-folder.ts";
+import { carryTreeAway } from "./tree-away.ts";
 
 /** The session a pack made here is named for: it names files only this run reads. */
 const PACKED_FOR = "packed";
