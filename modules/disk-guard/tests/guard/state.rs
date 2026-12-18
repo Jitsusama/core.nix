@@ -173,6 +173,7 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         "journal.jsonl",
         "journal.jsonl.1",
         "account.json",
+        "account-whole.json",
         "least.json",
         "written.json",
     ] {
@@ -210,6 +211,11 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
         "the disks' count, which every account reads, should too"
     );
     assert_eq!(
+        mode("account-whole.json"),
+        0o644,
+        "and a disk's last whole count, which is read beside it"
+    );
+    assert_eq!(
         mode("least.json"),
         0o644,
         "and each disk's least use by day, which the account reads beside it"
@@ -233,13 +239,23 @@ fn what_an_earlier_guard_left_readable_is_made_private_but_the_journal() {
 fn what_every_account_reads_is_made_readable_again_where_an_earlier_guard_closed_it() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
-    for name in ["account.json", "least.json", "written.json"] {
+    for name in [
+        "account.json",
+        "account-whole.json",
+        "least.json",
+        "written.json",
+    ] {
         let path = dir.path().join(name);
         fs::write(&path, "{}").unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
     }
     private(dir.path()).unwrap();
-    for name in ["account.json", "least.json", "written.json"] {
+    for name in [
+        "account.json",
+        "account-whole.json",
+        "least.json",
+        "written.json",
+    ] {
         let found = fs::metadata(dir.path().join(name)).unwrap();
         let mode = found.permissions().mode() & 0o777;
         assert_eq!(mode, 0o644, "{name} is every account's to read again");

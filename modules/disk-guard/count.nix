@@ -3,8 +3,9 @@
 # keep, so nothing on it may be cleared, collected or linked. A timer
 # asks the guard's own command for a count of each disk named, `disk-guard
 # account --count`, which keeps what it found where the machine's guard
-# would (`/var/lib/disk-guard/account.json`), for whatever reads a
-# machine's account. README.md beside this says how a count is made.
+# would (`/var/lib/disk-guard/account.json`, and a disk's last whole
+# count in `account-whole.json` beside it while the one kept isn't
+# whole), for whatever reads a machine's account. README.md beside this says how a count is made.
 #
 # The classes are the machine's to say, in jitsusama.disk-guard.settings
 # as a machine that runs the guard says them (system.nix), with the files

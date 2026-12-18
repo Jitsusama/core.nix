@@ -2410,8 +2410,16 @@ name.
   says first that it was told to end, then what it was refused as it
   says any folder it couldn't read, by class with the first and a
   root by name, and isn't whole; the command ends 130 saying so, and
-  the count takes the place of the one before, whole or not, since
-  one count is kept a disk. So a disk whose walk and rests take
+  the count takes the place of the one before in `account.json`,
+  since one count is kept a disk there. A whole count that any count
+  not whole takes the place of, a part as this or one that couldn't
+  read something, is kept as it was in `account-whole.json` beside it
+  (`keep` in `src/accounting.rs`), one a disk and any account's to
+  read, until a whole count of the disk is kept again and it goes, or
+  thirty days on: a reader has the newest whole figures of a disk,
+  with their time, and the newer part both, and a machine that ends
+  mid-count every day is never left with no whole count of a disk it
+  once counted whole. So a disk whose walk and rests take
   longer than the unit's span says each night what was read within
   it, where it kept nothing for good. The unit's script starts no
   count of a further disk once told to end. The manager's wait for a

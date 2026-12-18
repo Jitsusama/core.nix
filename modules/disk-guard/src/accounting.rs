@@ -319,9 +319,28 @@ pub fn kept(state: &Path) -> Vec<Counted> {
 /// written again, so two disks counted at once each keep theirs.
 const KEEPING: &str = "account.lock";
 
+/// The file the machine's guard keeps the last whole count of a disk
+/// in, in its state folder, while the count kept of that disk isn't
+/// whole: a count that came to its limit or went unread in part says
+/// what it read, and the figures of the whole disk stay beside it with
+/// their time.
+pub const KEPT_WHOLE: &str = "account-whole.json";
+
+/// The last whole count of each disk whose kept count isn't whole:
+/// none where there's no file or one that won't read.
+#[must_use]
+pub fn kept_whole(state: &Path) -> Vec<Counted> {
+    crate::state::load(&state.join(KEPT_WHOLE))
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+}
+
 /// Keeps `counted` in the state folder `state`, in place of the count
 /// kept of the same disk, and lets go of each count made thirty days or
-/// more before it: of a disk gone since.
+/// more before it: of a disk gone since. A whole count a count that
+/// isn't whole takes the place of is kept as the disk's last whole
+/// one, until a whole count of the disk is kept again.
 pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
     let mut keeping = fs::OpenOptions::new();
@@ -331,9 +350,34 @@ pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
     let kept_for = crate::counting::KEPT_FOR.as_secs_f64();
     let mut all = kept(state);
+    let before = kept_whole(state);
+    let last = all.iter().find(|other| other.disk == counted.disk);
+    // A count that isn't whole leaves the disk's last whole one as it
+    // is, or makes it of the whole count it takes the place of.
+    let last = last.filter(|last| last.whole && !counted.whole).cloned();
+    let stays = !counted.whole && last.is_none();
+    let mut wholes = before.clone();
+    wholes
+        .retain(|other| (stays || other.disk != counted.disk) && counted.at - other.at < kept_for);
+    wholes.extend(last);
+    let whole = counted.whole;
     all.retain(|other| other.disk != counted.disk && counted.at - other.at < kept_for);
     all.push(counted);
-    crate::state::share(&state.join(KEPT), &all)
+    // A whole count is kept before the one aside goes, and a part
+    // after the whole count it takes the place of is aside, so a
+    // machine that ends between the two has a whole count in one.
+    if whole {
+        crate::state::share(&state.join(KEPT), &all)?;
+    }
+    if wholes.is_empty() && !before.is_empty() {
+        fs::remove_file(state.join(KEPT_WHOLE))?;
+    } else if wholes != before {
+        crate::state::share(&state.join(KEPT_WHOLE), &wholes)?;
+    }
+    if !whole {
+        crate::state::share(&state.join(KEPT), &all)?;
+    }
+    Ok(())
 }
 
 /// What an account says in place of a walked count kept under its
