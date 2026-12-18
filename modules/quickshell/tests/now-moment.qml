@@ -4726,10 +4726,11 @@ ShellRoot {
             .concat(now.looks.reading).some(one => one.id === `stood:STOODR:${said}`));
         root.same("a look that asks nothing and would open only its session's window is on "
             + "neither of his lists and in no band, where one naming a page of this "
-            + "machine's sites is listed and opened as any page is",
-            [readListed(), readOnLists, pageRow?.verb, pageRow?.stays === true,
-                newsOf("read-2")?.kind],
-            [["stood:STOODR:read-2"], [false, false], "open", false, "page"]);
+            + "machine's sites is listed and opened as any page is, its foot saying "
+            + "before his Return that opening it is what ends it",
+            [readListed(), readOnLists, pageRow?.verb, pageRow?.verbSaid,
+                pageRow?.stays === true, newsOf("read-2")?.kind],
+            [["stood:STOODR:read-2"], [false, false], "open", "open, seen", false, "page"]);
         const pageOpened = newsOf("read-2") !== null && now.openLook(newsOf("read-2"));
         root.same("a page of this machine's own sites a room's look points at opens here, "
             + "its session told he saw it, and leaves his list as he opened it",
@@ -7803,9 +7804,14 @@ ShellRoot {
         openedOver(pageLook, []);
         const hisPage = now.looksSettling["w.json"]?.state ?? null;
         delete now.looksSettling["w.json"];
-        expect("a walk's Open of a page's look opens it and settles nothing; his own settles it",
-            JSON.stringify([walkedPage, hisPage]) === JSON.stringify([[1, true, null], "opened"]),
-            JSON.stringify([walkedPage, hisPage]));
+        // And its foot said so before he pressed: a thing is read only by a key
+        // whose foot said it would be.
+        const pageSaid = now.lookSeenSaid(pageLook, "verb:on:look:open").verbSaid;
+        expect("a walk's Open of a page's look opens it and settles nothing; his own settles it "
+            + "as opened, under a foot that said opening it is what ends it",
+            JSON.stringify([walkedPage, hisPage, pageSaid])
+                === JSON.stringify([[1, true, null], "opened", "open, seen"]),
+            JSON.stringify([walkedPage, hisPage, pageSaid]));
         // A want look's Open runs with the launcher still up: its foot is told and the
         // launcher asked to stay, where the Return shut it on a press that showed
         // nothing and said nothing (Y2YBTS's finding, #9446's round). One still

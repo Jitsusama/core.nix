@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,7 +26,7 @@ import launcher_on_niri
 import pytest
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from launcher_on_niri import Json, Shell
 
@@ -134,3 +135,48 @@ def test_a_menus_foot_says_in_where_an_entrys_says_open(shell: Shell, look: str)
         assert not {"dd clear", "ss later"} & set(menu), menu
     finally:
         shell.close_launcher()
+
+
+def test_a_notices_foot_names_read_only_where_return_reads_it(shell: Shell) -> None:
+    """A notice's foot says Return reads it only where the act Return does reads it.
+
+    One that opens is read as it's opened, every act on a notice marking it read, and its
+    foot says so before he presses. One with nothing to open or go to steps in among its
+    acts on Return, as any entry that steps in, under the one word stepping in has: it names
+    no reading and Return reads nothing, so Mark It Read still stands first inside it, where
+    a read one's says Mark It Unread.
+    """
+    with shell.told("shows card Dunlin"):
+        shell.as_account("notify-send --expire-time=60000 'Dunlin' 'nothing to open'")
+    with shell.told("shows card Whimbrel"):
+        opened = subprocess.Popen(
+            ["notify-send", "--expire-time=60000", "--action=default=Open", "Whimbrel", "opens"],
+            stdout=subprocess.PIPE,
+            stdin=subprocess.DEVNULL,
+            text=True,
+        )
+
+    def on_it(name: str, returns: str) -> Callable[[Json], bool]:
+        """Give the test that the cursor is on the notice named and its foot says Return so."""
+        return lambda shown: (
+            (shown["selected"] or {}).get("name") == name and hints(shown)[:1] == [returns]
+        )
+
+    try:
+        # Super+N lists the notices on screen, on the one in front, the oldest.
+        shell.take_notices()
+        shell.launcher_ready()
+        shell.launcher_until(on_it("Dunlin", "\u21b5 open"))
+        shell.send_key("j")
+        shell.launcher_until(on_it("Whimbrel", "\u21b5 open, read"))
+        shell.send_key("k")
+        shell.launcher_until(on_it("Dunlin", "\u21b5 open"))
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: shown["held"][-1:] == ["Dunlin"] and shown["rows"][:1] == ["Mark It Read"]
+        )
+    finally:
+        shell.close_launcher()
+        opened.kill()
+        shell.as_account("qs ipc call notices putAway")
+        shell.notices_gone()
