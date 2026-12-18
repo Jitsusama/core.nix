@@ -137,7 +137,9 @@ add a level every import then names.
   and the order is looked at as the last one ends.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
-  each, and which are named as stopped.
+  each, and which are named as stopped. The command that asked the
+  session's own carry is stopped with the waits and its end left in
+  words of its own; no note names it as a wait to start again.
 - `own-landed.ts`: asking hosts how the changes a hypha's own
   sessions proposed stand, a session a hypha at a time and at once
   when one of them lands, for the count on the hypha's strip. One

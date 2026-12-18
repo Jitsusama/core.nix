@@ -60,7 +60,18 @@ as that run settles. A session at rest is looked at once. A background
 command that only waits and reads, such as a loop polling a
 log, refuses nothing: the close stops it, and a note written
 into the conversation before it is carried names each one, so
-it reads on arrival what to start again. A command that is only
+it reads on arrival what to start again. A command that only
+waits and asks the session's own carry, as `sleep 75; mycelium
+carry QEST --to MACHINE --itself --why WORDS` does so that the
+session rests when its node tells it, still claims a lease, which
+refuses a carry its node chose. The carry it asked for counts
+that one claim out
+([`leases/own-ask.ts`](../leases/own-ask.ts)): on 18 December
+three of six carries sessions asked of themselves were refused
+for the command that asked them. Its close stops the command and
+leaves its end for the session's start where it lands, saying it
+asked; no note names it as a wait to start again. Any other
+command's claim, and a hand's, refuses as before. A command that is only
 a timer is neither stopped for good nor named: its jobs' keeper
 leaves it in the log as its command and first start, and the
 session's start where it lands runs it again with the sleep it

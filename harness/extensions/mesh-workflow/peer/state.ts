@@ -292,6 +292,8 @@ export function createState(
 	const takenUnowned: TakenCall[] = [];
 	// Background jobs judged waits by their whole command (leases/heavy-calls.ts).
 	const waitingCalls = new Map<string, string>();
+	// Those judged to only wait and ask this session's own carry (leases/own-ask.ts).
+	const askingCalls = new Map<string, string>();
 	const leasing = createLeasing({
 		board,
 		presences,
@@ -452,7 +454,7 @@ export function createState(
 			else if (failed) throw new Error("the session has no context to close");
 		},
 		carriedHandOver,
-		...carryJobs(pi.events, waitingCalls, sessionOf),
+		...carryJobs(pi.events, waitingCalls, sessionOf, askingCalls),
 		carry: async (to) => {
 			if (!m.ctx) throw new Error("the session isn't there to carry.");
 			// Judged by `behind` before its run was ended.
@@ -524,6 +526,7 @@ export function createState(
 					session: m.peer?.session ?? "",
 					ownCarry: orderedHold,
 					going,
+					asking: () => askingCalls.values(),
 				},
 				runEnded,
 			),
@@ -571,7 +574,7 @@ export function createState(
 		carriedHandOver,
 		...startAgainFor(() => m.ctx),
 		carryOn: (text) => pi.sendUserMessage(text),
-		...carryJobs(pi.events, waitingCalls, sessionOf),
+		...carryJobs(pi.events, waitingCalls, sessionOf, askingCalls),
 		note: carryNoteBy(pi),
 		kept: (refusal) => pi.appendEntry(REFUSAL_ENTRY, refusal),
 		stands: (carry) => m.peer?.setCarry(carry),
@@ -668,6 +671,7 @@ export function createState(
 		unowned,
 		takenUnowned,
 		waitingCalls,
+		askingCalls,
 		leasing,
 		answered,
 		left,

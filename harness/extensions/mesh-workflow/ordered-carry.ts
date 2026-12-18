@@ -15,7 +15,8 @@
  * conditions; this is the session's part of the fourth. It carries only
  * when nothing of its own would be lost: no background job out (a work
  * push moved to the background is one), no lease held by it or its
- * hands, no rebase halted part-way in a tree it holds, no tree the room
+ * hands but that of the command that asked the session's own carry
+ * (leases/own-ask.ts), no rebase halted part-way in a tree it holds, no tree the room
  * it would go to doesn't take, by its name or by the room's own word in
  * the order (lib/internal/carry/room-takes.ts), no message waiting, no
  * prompt open for the person, no ask of theirs lost where it lands,
