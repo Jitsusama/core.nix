@@ -147,8 +147,10 @@ in
   # the action that would seem to hold is refused, each action answers
   # help under its part saying what it runs, the root, each part and each
   # noun typed bare answer their help on a screen, a mistyped word is put
-  # right at each level, and a renamed noun or action answers by its old
-  # word.
+  # right at each level, a renamed noun or action answers by its old
+  # word, and a leaf's help asked as text draws the options the command
+  # it runs says are its own, asked of a stand-in here, with the page as
+  # it was where that command isn't there, hangs or answers no help/1.
   omni-routes-every-word = pkgs.callPackage ./package.nix { };
 }
 # What is built for Linux alone is checked only there: open-work, and
