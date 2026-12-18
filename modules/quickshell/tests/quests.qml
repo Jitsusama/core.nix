@@ -459,8 +459,18 @@ ShellRoot {
             expect("a subquest says its kind too", prompt.side === "ramus \u00b7 primordial", prompt.side);
             expect("a blocked one wears waiting's mark", stick.glyph === Theme.glyph.pending, stick.glyph);
             expect("an active one wears its own", laptop.glyph === Theme.glyph.active, laptop.glyph);
-            expect("one reads its summary's first paragraph",
-                laptop.reads === "What Bootstrap the laptop is about.", laptop.reads);
+            expect("one reads its summary's first paragraph, then how many parts it has",
+                laptop.reads === "What Bootstrap the laptop is about. Parts: 1.", laptop.reads);
+            // Its parts are rows of their own one step in, after what's said
+            // of itself: the ramus under it, as Hyphae lists that one.
+            const within = laptop.verbs();
+            expect("stepping in lists its parts before when it was touched", names(within)
+                === "Start Here, ID, Status, Retune the prompt, Last Touched, Folder",
+                names(within));
+            const part = within[3];
+            expect("a part is the hypha its own row is and steps into its own facts",
+                part.side === prompt.side && part.key === prompt.key
+                && names(part.verbs()).startsWith("Start Here, ID"), `${part.side} ${part.key}`);
             expect("one with no session is its own", laptop.is === "quest:QEST-20261001-LAPTOP",
                 laptop.is);
             expect("only the open ones served", theQuests.looksThrough().length === 3
@@ -835,8 +845,17 @@ ShellRoot {
             root.waiting = "its session heard";
             root.changesBefore = root.changes;
             root.linesBefore = theQuests.saidKept.worked;
+            // Its record says what its cell is for, as the node lists a
+            // mission, and its presence where it stands, as the harness writes
+            // a strip: it has waited three days and an hour, so its age reads
+            // the same whenever this runs.
+            const ago = ms => new Date(Date.now() - ms).toISOString();
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
-                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
+                mission: { purpose: "The prompt reads at a glance",
+                    end: { when: "he says it does" } },
+                presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT",
+                    strip: { now: { text: "Setting its type", at: ago(5 * 60000) },
+                        waitingOn: { text: "the theme's merge", at: ago(73 * 3600000) } } } }] });
         } catch (error) {
             fail(error.message);
         }
@@ -861,8 +880,28 @@ ShellRoot {
                 && lines < theQuests.all.length,
                 `${root.changes - root.changesBefore} told, ${lines} lines`);
             const held = theQuests.everything()[1];
-            expect("a loaded one names its session",
-                held.side === "ramus \u00b7 primordial \u00b7 WCJQSG" && held.verb === "go to", held.side);
+            expect("a loaded one says that it waits and how long, then names its session",
+                held.side === "ramus \u00b7 primordial \u00b7 waiting 3 d \u00b7 WCJQSG"
+                && held.verb === "go to", held.side);
+            // What its cell is for, then what it waits on and does now, in the
+            // strip's own names, where its summary read: nothing typed to it.
+            expect("it reads what it is for and where it stands", held.reads
+                === "The prompt reads at a glance. Waiting on: the theme's merge. "
+                + "Now: Setting its type.", held.reads);
+            const stood = held.verbs();
+            expect("stepping in says each as a fact, after its status", names(stood)
+                === "Go To Its Session, ID, Status, For, Done When, Waiting On, Now, "
+                + "Last Touched, Part Of, Folder", names(stood));
+            const [purpose, done, waits, now] = stood.slice(3, 7);
+            expect("a mission's words are its note, and Return copies them",
+                purpose.note === "The prompt reads at a glance" && purpose.side === ""
+                && purpose.copies() === purpose.note && done.note === "he says it does",
+                `${purpose.note} | ${purpose.side} | ${done.note}`);
+            expect("a line says when it was said beside its words",
+                waits.note === "the theme's merge" && waits.side !== ""
+                && waits.copies() === waits.note
+                && now.note === "Setting its type" && /\b5 min\b/.test(now.side),
+                `${waits.note} | ${waits.side} | ${now.note} | ${now.side}`);
             expect("a loaded one is its session's window", held.is === "window:7", held.is);
             held.run();
             expect("going to its session", JSON.stringify(Niri.acted) === '{"FocusWindow":{"id":7}}',

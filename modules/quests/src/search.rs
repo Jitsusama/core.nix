@@ -161,7 +161,7 @@ mod tests {
                 row("QEST-20250105-BANNER", "Tune the banner", false),
                 row("QEST-20250106-THEMES", "The themes", false),
             ],
-            said: String::new(),
+            ..Made::default()
         })
     }
 
@@ -217,7 +217,7 @@ mod tests {
                 row("QEST-20250101-TUNEDUP", "Tuned up", false),
                 row("QEST-20250102-TUNE", "Tune", false),
             ],
-            said: String::new(),
+            ..Made::default()
         });
         // "tune" only begins "Tuned", but is "Tune" whole, which ranks it.
         let answer = searched.answer(&json!({"place": "quests", "words": "tune"}));

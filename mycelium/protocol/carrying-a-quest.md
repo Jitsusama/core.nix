@@ -569,7 +569,9 @@ in order and says each step:
    those done files, waited for on the step's own wait: that machine
    takes a part only under a done file it holds. The carry waits for
    no part, since the node sends by itself and the session's harness
-   lays them once all have come. Once the sessions run it asks once
+   lays them once all have come, asked by the node of the machine
+   they landed on as the last lands, or at the session's next turn
+   (The Bulk Road). Once the sessions run it asks once
    how the parts fare and says so after how many run, each clause
    led by `; `: `the 2 parts of ADDRESS's scratch landed on TO`; `1
    of the 2 parts of ADDRESS's scratch landed on TO, and HERE's node
@@ -687,14 +689,18 @@ nothing.
 
 A made machine tells so too of a quest a sprout of its gave a made
 machine beside it on its own word, for a lane begun there (A Shared
-Quest). Once the lane's start is answered in any words but that
-nothing started, and that machine is given the quest to write, its
-node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
-as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
+Quest), as the sprout asked (The Worker Socket, a sprout's `give`).
+Once the lane's start is answered in any words but that nothing
+started, and that machine is given the quest to write, its node
+keeps a line in `carries-given.jsonl` beside `carries.jsonl`, as
+`carries-asked.jsonl` is kept and let go: `at` when it was kept,
 `sprout` the name the gift was noted under, where a carry's line
 names its `session`, the `quest`, `from` this machine, `to` the
-machine given, and `left` true. It tells the line among its carries
-for a day, the newest alone of each machine and quest. The machine
+machine given, and `left` true. It tells each line that stands in
+that file among its carries for a day from its `at`, the newest
+alone of each machine and quest, so what a session begun under
+the gift writes comes home; a line a node from before this kept,
+of its asker's own quest, is told the same. The machine
 that made both gives by it as by a carry that left its teller, under
 the same marks, and its log says a sprout of it and the sprout's
 name. Nothing that reads a carry by its session reads such a line,
@@ -795,20 +801,34 @@ minutes begin again only while a start may still come up: once each
 start not seen to run has a pi that ended there, nothing that crosses
 is waited for, and the step fails when the minutes it has left run
 out, saying it ended.
-A carry the node carries on asks before it fails so: as those minutes
-run out with a start unseen whose pi hasn't ended there, it asks the
-node of that machine whether the arrival began no session there
-(`"Unbegun"`, The Socket), by the session and the hold its start was
-answered with. Where that node's no says a hold of its own that runs
-is that arrival's or names the session, the arrival still runs: the 5
-minutes begin again, and a `doing` line of `answer` says `NAMES still
-arriving on THERE, as THERE's node says of its own holds, so the wait
-to see each run there begins again`. It is that node's reading of its
-own holds, never the arrival's words. Any other answer, a yes, a
-parked hold, a refusal, a node too old for the ask, no link or no
-answer, leaves the step to fail as it does, and so does the four
-hours' end. A node that has stopped asks none, and a command's own
-carry, which has no link to ask by, asks none.
+A carry the node carries on asks as it waits: of each start unseen
+whose pi hasn't ended there, it asks the node of that machine whether
+the arrival began no session there (`"Unbegun"`, The Socket), by the
+session and the hold its start was answered with. It asks no sooner
+than 10 seconds after those minutes began or the last such ask was
+answered, and once more as they run out. An arrival that refuses what
+it was handed ends within seconds, and its session runs on neither
+machine for as long as it is waited for. So where that node says yes
+of any, the step fails at once, whatever else still arrives. Its line
+says of each such session `NAME started on THERE, but THERE's node
+says its arrival there began no session, so this wait is over; HERE's
+node starts it on HERE again once THERE's node says so to HERE's
+node`, of each other start unseen what it says of one never seen to
+run, and
+`"where": "there"`. The carry starts nothing itself: the node asks
+that machine after the carry as it keeps that failure, by no look, and
+brings the session back on the yes that ask is given (below).
+Where, as the minutes run out, that node's no says a hold of its own
+that runs is that arrival's or names the session, the arrival still
+runs: the 5 minutes begin again, and a `doing` line of `answer` says
+`NAMES still arriving on THERE, as THERE's node says of its own holds,
+so the wait to see each run there begins again`. It is that node's
+reading of its own holds, never the arrival's words. Any other answer
+as they run out, a parked hold, a refusal, a node too old for the
+ask, no link or no answer, leaves the step to fail as it does, and so
+does the four hours' end; while the minutes go on, each of those and
+a hold that runs change nothing. A node that has stopped asks none,
+and a command's own carry, which has no link to ask by, asks none.
 Where that machine is one asked each start first, which takes the
 quest's handover only once it let an arrival of the carry, an arrival
 that still runs so may have nothing whole to begin from: the machine
@@ -1253,7 +1273,11 @@ asking is woken as the wait of such a start ends, and as a link
 takes the asks of a machine a carry was asked after with none to
 reach it: that carry is asked after then, whatever is left of its
 wait, and no other, one of a machine and four at the most as at a
-look. A refusal, a node too
+look. It is woken too as the node keeps a carry failed at `answer`
+whose line says `"where": "there"`: that carry's own wait was told
+that an arrival began no session, so it is asked after then, by the
+same bounds, or, where a look's asks are out still, as those come
+in. A refusal, a node too
 old for the ask, no link and no answer are each no yes: the session
 rests closed as it did, and the log says once an ask what came
 back. On that node's yes alone, this node marks beside the
@@ -1280,9 +1304,19 @@ can't be kept, nothing is started and the carry is asked after
 again. A node stopped between that `failed` line and the start does
 it at its next look: a `failed` line kept after the `told` line of
 an earlier one is untold. What it doesn't cure: a session that was
-present where it went, however briefly, or that the machine it
-went to carried on from there within the day, is never run again
-here by it. And an asked node from before a start in hand was read
+present where it went since its arrival's start was asked there,
+however briefly, or that the machine it went to carried on from
+there since, is never run again here by it. A session that stood
+there before, left and is carried back is no such one: what that
+machine keeps of the earlier stay was last said before the start
+was asked, and says nothing of the arrival. A carry asked after
+by its session alone, one that failed at `start`, names no start
+to read them by: whatever that machine keeps of the session's
+presence refuses it, whenever it was kept, and so does a carry on from
+there within the day. And a machine whose clock was set back
+between the start being asked and what its session next said
+takes that session for the earlier stay (The Socket). And an
+asked node from before a start in hand was read
 (The Socket) may say none began of a start it took 65 seconds or
 more before, where no hold stands of it yet: the session then
 runs on both machines.

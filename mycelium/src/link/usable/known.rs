@@ -390,6 +390,13 @@ impl Known {
             || (self.beyond.iter()).any(|(machine, shown)| off(machine) && shown.holds(&address))
     }
 
+    /// Whether a session living on this machine goes by `address`,
+    /// compared as [`Self::shown_off`] compares one.
+    #[must_use]
+    pub fn shown_here(&self, address: &str) -> bool {
+        self.here.holds(&address.to_ascii_uppercase())
+    }
+
     /// How many sessions standing go by `address`, upper case, as
     /// addresses are matched. A session the store keeps standing,
     /// living, parked this boot or woken here, goes by its own id

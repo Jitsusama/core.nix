@@ -619,8 +619,8 @@ in
   options.jitsusama.slices.workCache = lib.mkOption {
     description = ''
       The page cache, in MiB, each piece of agents' work under
-      jobs-work.slice may hold before it gives back its own: a quest's
-      slice, whole, or a scope or service in no quest's slice. jobs-sorter
+      jobs-work.slice may hold before it gives back its own: a hypha's
+      slice, whole, or a scope or service in no hypha's slice. jobs-sorter
       keeps each one's memory ceiling that far over what its programs hold
       themselves (jobs-sorter/src/cache.rs), so a burst of reading in one
       piece takes no more than this from everything beside it, and no

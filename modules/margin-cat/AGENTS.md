@@ -1365,7 +1365,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "he lands beside her a quarter of a second"
 - Held by `margin-cat-rounds.qml`: "he lands clear of her by his own width"
 - Held by `margin-cat-rounds.qml`: "he lays the pile out again in one shove"
-- Held by `margin-cat-rounds.qml`: "is held out again inside 2.2 seconds"
+- Held by `margin-cat-rounds.qml`: "is held out again inside 2.6 seconds"
 - Held by `margin-cat-follows.qml`: "he packs in one rake and stands, his bag on"
 - Held by `margin-cat-follows.qml`: "he runs after her along the tops"
 - Held by `margin-cat-follows.qml`: "never within 62 pixels of her as she walks"
@@ -1404,7 +1404,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "and it ends: read at its end it's done"
 - Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose"
 - Held by `margin-cat-letters.qml`: "the theme's slowdown stretches every drawing's hold"
-- Held by `margin-cat-rounds.qml`: "no way in is over five seconds there"
+- Held by `margin-cat-rounds.qml`: "no way in is over six seconds there"
 - Held by `margin-cat-rounds.qml`: "far off he goes at her chase's pace, further off he bolts"
 - Held by `margin-cat-rounds.qml`: "past 240 pixels he gallops, his four drawings in turn"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
@@ -1434,7 +1434,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "between two stands no stride is skipped"
 - Held by `margin-cat-letters.qml`: "coming to somebody waiting, he has that letter in his jaws"
 - Held by `margin-cat-letters.qml`: "he shrugs the bag off behind him where it lies"
-- Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.5 seconds"
+- Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.7 seconds"
 - Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
 - Owed since 2026-12-15: known wrong, run after her he halts up to two seconds after she
   sits; by the air the pile is away for her walk and two seconds more; a workspace move

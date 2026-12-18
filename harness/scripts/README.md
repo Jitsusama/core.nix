@@ -14,7 +14,9 @@ mover of the ref that names the newest main a gate judged, the
 sensors, the measure of what each cell's hours took of it
 (`cell-load.ts`), the sort of what a day's busiest cells were sent
 (`talk-sorted.ts`), the count of the hyphae that stand with no end
-(`hyphae-standing.ts`), the count of a day of the machine's own pains
+(`hyphae-standing.ts`), the count of the person's lines that ask a
+cell where it stands, what holds it or what it is for
+(`asks-of-cells.ts`), the count of a day of the machine's own pains
 (`own-pain.ts`), the count of the starts a machine's sessions
 asked for and whether each came up, for each harness laid
 (`restarts-came-up.ts`), the host rollout tools, the work-tree sweep a timer runs

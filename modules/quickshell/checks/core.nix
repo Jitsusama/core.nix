@@ -18,6 +18,7 @@
   pkgs,
   qs,
   self,
+  shellAsGiven,
   shellFolderLint,
   singleton,
   timedQml,
@@ -198,6 +199,27 @@ in
       cp ${../tests/lab-traces-test.py} lab-traces-test.py
       PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
         -p no:cacheprovider --import-mode=importlib --quiet lab-traces-test.py
+      touch $out
+    '';
+
+  # No file of the shell calls a function on a component's name, which is
+  # the script of that name only in a file importing it so
+  # (modules/quickshell/tests/components_called.py): such a call throws as
+  # it runs and qmllint passes it, so For You's Start Again did nothing until
+  # a VM test pressed it (2026-12-18). Here rather than with the shell's
+  # other lints since every place's file is read, and its own cases
+  # (components-called-test.py) show it refuses only that call.
+  quickshell-calls-no-component-as-a-script =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "quickshell-calls-no-component-as-a-script" { } ''
+      ${shellAsGiven}
+      cp ${../tests/components_called.py} components_called.py
+      cp ${../tests/components-called-test.py} components-called-test.py
+      ${python}/bin/python components_called.py qs
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet components-called-test.py
       touch $out
     '';
 
@@ -871,7 +893,9 @@ in
 
   # The shell hears the system daemon's parts, by name, as the daemon tells
   # them, and holds none once the daemon is gone, so no old judgement reads as
-  # current (modules/quickshell/tests/system-parts.qml), over a stand-in for the
+  # current, and paces its watch while the launcher's card is down, so the
+  # daemon asks its owners each pace only while the card is up
+  # (modules/quickshell/tests/system-parts.qml), over a stand-in for the
   # daemon.
   the-shell-hears-the-systems-parts =
     # Kept in Nix because each line copies a file Nix gives it beside the
@@ -882,6 +906,7 @@ in
       cp ${../../../tests/lib/Watch.js} Watch.js
       ${copied [
         "Daemon.qml"
+        "Launched.qml"
         "SystemParts.qml"
       ]}
       cp ${singleton "Report.qml" ''

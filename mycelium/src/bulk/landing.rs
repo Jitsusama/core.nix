@@ -12,7 +12,10 @@
 //! is to lie, a chunk at a time and only once the chunk's sum holds,
 //! and hashes the part whole from the disk before it moves it in.
 //! Whatever ends the stream, what is staged stays, and the next
-//! stream goes on from there.
+//! stream goes on from there. As a part comes to lie whole, and
+//! every other its done file names lies whole beside it, its ground
+//! is told ([`Ground::whole_landed`]): a session at rest has no turn
+//! of its own to lay them by.
 //!
 //! The same landing is the dialling end's where it fetched
 //! ([`super::fetching`]): the end it reached says the sender's lines
@@ -34,7 +37,7 @@ use super::lines::{
     self, Answered, Chunk, Landed, Part, Said, Sent, hex, is_name, names_a_part, sum_of,
 };
 use super::refusals::{self, hundredths};
-use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST, awaited};
+use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST, awaited, whole};
 use crate::carry::through::short_host;
 
 /// The folder of a quest's scratch its parts lie in, outside the
@@ -128,6 +131,9 @@ pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
     mut told: impl FnMut(Option<&str>, &Answered),
 ) -> io::Result<Closed> {
     let mut laying: Option<Laying> = None;
+    // The hypha and the session of the part last named: a chunk
+    // follows its part.
+    let mut of = None;
     let mut chunk = Vec::new();
     let no_line = || Answered::Refused(refusals::no_line(ground.here()));
     loop {
@@ -151,6 +157,7 @@ pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
             (Said::Refused(why), _) => return Ok(Closed::GivenUp(why)),
             (Said::Part(part), _) => {
                 let file = part.file.clone();
+                of = Some((part.quest.clone(), part.session.clone()));
                 let answer = match Laying::of(ground, from, part) {
                     Ok(Begun::Laid(landed)) => Answered::Landed(landed),
                     Ok(Begun::Staged(begun)) => begun.answered(ground, from, &mut laying),
@@ -187,7 +194,16 @@ pub(super) async fn landed<Line: DeserializeOwned + Into<Said>>(
             }
         };
         told(file.as_deref(), &answer);
-        lines::write(writing, &answer).await?;
+        let written = lines::write(writing, &answer).await;
+        // Told whether or not the answer reached the end that sent:
+        // the part lies whole either way, and a stream that ended
+        // here finds it laid at its next dial and tells again.
+        if let (Answered::Landed(_), Some((quest, session))) = (&answer, &of)
+            && whole::landed(ground.scratch(), quest, from, session).is_some()
+        {
+            ground.whole_landed(quest, session, from);
+        }
+        written?;
         if let Answered::Refused(why) = answer {
             return Ok(Closed::Refused(why));
         }

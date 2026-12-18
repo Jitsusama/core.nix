@@ -85,7 +85,9 @@
   # first ssh, and never dumping its memory; the account's gcloud registers
   # each key it writes, renews it each quarter hour by the wall clock, so a
   # night asleep doesn't leave it lapsed, bounded so none hangs, and takes
-  # it out as the proxy stops; and the machine's ssh offers it to every
+  # it out as the proxy stops, each renewal run in the background, since a
+  # unit that names no slice runs among the person's apps, where its own
+  # wait for memory reads as theirs; and the machine's ssh offers it to every
   # compute.<id> host, and its block ends so what follows reaches every
   # host. Null known hosts turns it off.
   # The registering script is run against a stand-in gcloud
@@ -128,7 +130,7 @@
       offStart = lib.head (lib.toList off.systemd.user.services.pi-agent-proxy.Service.ExecStart);
       wired =
         holds "pi-agent-proxy-reaches-os-login-machines-wired"
-          "pi's SSH agent proxy makes no OS Login key from gcloud's known hosts by default, or one with them null, isn't started with the session, its key isn't registered when written and as the desktop starts, renewed each quarter hour by the wall clock within a bound, retried on failure in growing steps without ever giving up, or removed as it stops, its renewal is ordered after the proxy, which makes a cycle at login, is registered or renewed while the proxy isn't running, may dump or swap its memory, or the machine's ssh config doesn't name it for compute.* hosts alone."
+          "pi's SSH agent proxy makes no OS Login key from gcloud's known hosts by default, or one with them null, isn't started with the session, its key isn't registered when written and as the desktop starts, renewed each quarter hour by the wall clock within a bound, retried on failure in growing steps without ever giving up, or removed as it stops, its renewal is ordered after the proxy, which makes a cycle at login, is registered or renewed while the proxy isn't running, may dump or swap its memory, its renewal runs outside background.slice, or the machine's ssh config doesn't name it for compute.* hosts alone."
           (
             lib.hasInfix "--os-login %t/pi-agent --os-login-hosts %h/.ssh/google_compute_known_hosts" start
             && lib.toList proxy.Install.WantedBy == [ "default.target" ]
@@ -154,6 +156,7 @@
             && renewing.Service.RestartMaxDelaySec == "15min"
             && renewing.Unit.StartLimitIntervalSec == 0
             && renewing.Install.WantedBy == [ "graphical-session.target" ]
+            && (renewing.Service.Slice or null) == "background.slice"
             && proxy.Service.LimitCORE == 0
             && proxy.Service.MemorySwapMax == 0
             && lib.hasInfix "Host compute.*\n  IdentityFile /run/user/%i/pi-agent/os-login.pub\nHost *\n" machine.config.programs.ssh.extraConfig

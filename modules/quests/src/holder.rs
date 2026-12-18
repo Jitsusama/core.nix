@@ -5,17 +5,23 @@
 //! before one parked, and of those alike, this machine's before another's,
 //! then the one that changed last. Never one of its `owns`, which also
 //! names its folder, its repositories and its groups (85PKB2, 2026-12-01).
+//! With it goes where that session says the quest stands (stands.rs), so
+//! a holder that says otherwise is one that moved, and its row is owed.
 
 use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-/// A session holding a quest: its address, and whether it's parked, its
-/// memory given back until it's woken.
+use crate::stands::Stands;
+
+/// A session holding a quest: its address, whether it's parked, its
+/// memory given back until it's woken, and where it says the quest
+/// stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Holder {
     pub address: String,
     pub parked: bool,
+    pub stands: Stands,
 }
 
 /// What a session holds, as its record says: the quest it has loaded,
@@ -51,6 +57,7 @@ pub fn holding(record: &Value) -> Option<Holding> {
     let holder = Holder {
         address: address.to_owned(),
         parked,
+        stands: Stands::of(record),
     };
     Some(Holding {
         quest: quest.to_owned(),
@@ -111,7 +118,8 @@ mod tests {
             by["QEST-A"],
             Holder {
                 address: "R".into(),
-                parked: false
+                parked: false,
+                stands: Stands::default()
             }
         );
         assert!(by["QEST-B"].parked, "one parked still holds its hypha");

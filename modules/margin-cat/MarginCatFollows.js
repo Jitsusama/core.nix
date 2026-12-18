@@ -248,8 +248,10 @@ function fastest(run, tick) {
 function jumps(to, steps, gaps, bears) {
     const drawn = bears ? JUMPS.both : JUMPS.bag;
     const landed = bears ? Rounds.ALOFT.both : Rounds.ALOFT.bag;
-    const [pushes, flies, lights, gathers] = bears ? Mail.DRAWN.rushes : Mail.DRAWN.gallops;
-    const calmed = pose => (pose === flies ? pushes : pose === lights ? gathers : pose);
+    const paced = Rounds.gaited(bears);
+    const [pushes, flies, lights, gathers] = paced.gallops;
+    const calmed = pose => (pose === flies || pose === paced.canters[1] ? pushes
+        : pose === lights ? gathers : pose);
     const tick = Trots.TICK * to.slow;
     let run = steps;
     for (const gap of gaps.slice().sort((one, other) => other.from - one.from)) {
@@ -271,7 +273,8 @@ function jumps(to, steps, gaps, bears) {
         // (Trots.arcs): flat, it was a thing fired along a wire. It lands
         // into its gallop's gather, no drawing held, so it never stops.
         const long = gap.to - gap.from > Rounds.LEAPS + 0.5;
-        const pace = long && run.length > 1 ? fastest(run, tick)
+        const pace = long && run.length > 1
+            ? Math.max(fastest(run, tick), Trots.FLIES * (to.glass ?? 1))
             : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
         const ground = from - land;
         const most = Math.round(2 * Math.sqrt((2 * LEAPS.rises) / LEAPS.gravity) * 60);
@@ -297,11 +300,9 @@ function jumps(to, steps, gaps, bears) {
         const down = Rounds.held(to, Rests.spread(to, Rounds.AIRS.lands, 1),
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
         // One drawing of its gallop's before and after, the one it was in.
-        const up = run.slice(0, off);
-        for (let nth = off - 1; nth >= 0 && run[nth].pose === run[off - 1].pose; nth -= 1) {
-            up[nth] = Object.assign({}, run[nth], { pose: calmed(run[nth].pose) });
-        }
-        const rest = run.slice(on);
+        const up = Trots.launched(run.slice(0, off), calmed, tick);
+        const rest = Trots.alit(run.slice(on), long ? land : null,
+            { tick, glass: to.glass ?? 1 });
         for (let nth = 0; nth < rest.length && rest[nth].pose !== calmed(rest[nth].pose);
             nth += 1) {
             rest[nth] = Object.assign({}, rest[nth], { pose: gathers });
@@ -473,8 +474,8 @@ function paces(from, her, hurried) {
 function stops(stands, at) {
     const to = Mail.script(stands, at);
     const { x, faces, pose } = to.now.puppy;
-    const gallops = Rounds.gaited(to.now.held !== null).gallops;
-    if (gallops.indexOf(pose) >= 0) {
+    const { gallops, canters } = Rounds.gaited(to.now.held !== null);
+    if (gallops.concat(canters).indexOf(pose) >= 0) {
         const gathers = gallops[gallops.length - 1];
         Mail.show(to, Trots.GALLOPS, "hails", {
             puppy: Mail.posed(gathers, x, "laden", faces),

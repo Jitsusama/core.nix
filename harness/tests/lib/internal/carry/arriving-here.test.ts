@@ -37,7 +37,7 @@ afterEach(() => removeAll(made));
 const ENDED = {
 	sessionId: SESSION,
 	instanceId: "i-here",
-	cwd: "/home/w/world/trees/app/src",
+	cwd: "/home/w/wharf/trees/app/src",
 	openedAt: "2026-01-01T00:00:00.000Z",
 	closedAt: "2026-01-02T00:00:00.000Z",
 	process: {

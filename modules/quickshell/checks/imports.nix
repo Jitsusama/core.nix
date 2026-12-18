@@ -32,6 +32,7 @@
   "Drafts.qml" = [
     "Kept.js"
     "launcher/Drafts.js"
+    "launcher/TalkSentOn.js"
   ];
   "DrawerPage.js" = [ "Search.js" ];
   "DrawerValue.js" = [
@@ -432,6 +433,7 @@
     "launcher/Showing.js"
     "launcher/Sprouting.js"
     "launcher/TalkAnswers.js"
+    "launcher/TalkSentOn.js"
     "pieces/Holding.js"
   ];
   "launcher/NowGroups.js" = [ "launcher/Order.js" ];
@@ -548,6 +550,8 @@
     "Kept.js"
     "launcher/ForYouKeys.js"
     "launcher/Openings.js"
+    "launcher/Sprouting.js"
+    "launcher/StartSaid.js"
     "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
@@ -562,7 +566,14 @@
     "launcher/Raised.js"
   ];
   "launcher/TalkOn.js" = [ "launcher/Order.js" ];
-  "launcher/TalkReceipts.js" = [ "launcher/TalkAnswers.js" ];
+  "launcher/TalkReceipts.js" = [
+    "launcher/TalkAnswers.js"
+    "launcher/TalkSentOn.js"
+  ];
+  "launcher/TalkSentOn.js" = [
+    "Told.js"
+    "launcher/TalkAnswers.js"
+  ];
   "launcher/Timers.qml" = [
     "Fuzzy.js"
     "launcher/KeysServed.js"

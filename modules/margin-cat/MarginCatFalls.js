@@ -149,6 +149,22 @@ function under(place, cols, at, scrambles) {
     return found;
 }
 
+// `at` with no row of its `cols` told across the top of the row under it: such a one ends where
+// it stands on that row instead. No row of a column lies over the next, so one told there is
+// told from before it shrank, the shell hearing the two a word apart while it wants every tile
+// (a real niri at a sixteenth, 2026-12-18: its ride to its window's row in a stack was refused
+// as through the face of the window over it, and it stood in the air where its window had
+// been and climbed down after it).
+function unlapped(at) {
+    const cut = (row, next) => {
+        const ends = next ? Routes.stands(next.top, at) : row.bottom;
+        return next && row.bottom > next.top && ends > row.top
+            ? Object.assign({}, row, { bottom: ends }) : row;
+    };
+    return Object.assign({}, at, { cols: (at.cols ?? []).map(one => Object.assign({}, one,
+        { rows: one.rows.map((row, i) => cut(row, one.rows[i + 1])) })) });
+}
+
 // Carried as niri moves the top or side it held before the windows
 // changed (`at.before`, columns() of the tiles as they were, each row
 // its window's `id`), a window grown or shrunk against it: on niri's own

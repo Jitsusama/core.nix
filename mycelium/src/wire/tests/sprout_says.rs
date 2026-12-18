@@ -1,6 +1,7 @@
 //! What a sprout says of the surface that asks it, of where its
-//! words were typed and of its session's screen, each written as
-//! it was read, and a word of a screen that is no sprout.
+//! words were typed, of its session's screen and of the gift it
+//! asks of the hypha it names, each written as it was read, and a
+//! word of a screen or of a gift that is no sprout.
 
 use serde_json::json;
 
@@ -93,5 +94,55 @@ fn a_sprout_whose_screen_is_any_word_but_none_is_refused_naming_the_one_it_takes
             "of {said}"
         );
         assert!(refused.len() < 240, "one short line: {refused}");
+    }
+}
+
+// A sprout asks that the machine its session lands on be given the
+// hypha it names by one key, a yes, which a node writes as it read
+// it. A no said aloud reads as left out and is written as nothing,
+// so a node from before the word is told it only where it is asked.
+#[test]
+fn a_sprout_asks_that_its_quest_be_given_and_writes_no_key_where_it_asks_no_gift() {
+    let named = json!({"words": ["make", "tea"], "quest": "QEST-20261207-K3STR1"});
+    let mut said = named.clone();
+    said["give"] = json!(true);
+    let read = serde_json::from_value::<Sprout>(said.clone());
+    let read = read.expect("a sprout may ask that its quest be given");
+    assert_eq!(
+        serde_json::to_value(&read).expect("a sprout writes"),
+        said,
+        "wanted the ask written back under its key"
+    );
+    said["give"] = json!(false);
+    let read = serde_json::from_value::<Sprout>(said).expect("a no is read");
+    assert_eq!(
+        serde_json::to_value(&read).expect("a sprout writes"),
+        named,
+        "wanted a no written as nothing"
+    );
+}
+
+// The word says what must happen before a start, so it is no rider
+// to drop: said as anything but a yes or a no, the sprout is refused
+// whole and never read as one that asked no gift.
+#[test]
+fn a_sprout_whose_ask_that_its_quest_be_given_is_no_yes_or_no_is_refused_whole() {
+    for other in [
+        json!("yes"),
+        json!("true"),
+        json!(1),
+        json!(null),
+        json!([true]),
+        json!({"give": true}),
+    ] {
+        let said = json!({"words": ["make", "tea"], "quest": "QEST-20261207-K3STR1",
+                          "give": other});
+        let refused = serde_json::from_value::<Sprout>(said.clone())
+            .expect_err("a gift asked as no yes or no is no sprout")
+            .to_string();
+        assert!(
+            refused.starts_with("invalid type") && refused.contains("expected a boolean"),
+            "of {said}: {refused}"
+        );
     }
 }

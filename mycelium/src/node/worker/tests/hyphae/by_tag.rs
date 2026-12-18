@@ -22,7 +22,7 @@ const KESTRL_TAG: &str = "KESTRL";
 const LATER_TAG: &str = "LATER1";
 
 /// An ask for the quest `named`, and its `document` where one is.
-fn ask(named: &str, document: Option<&str>) -> Value {
+pub(super) fn ask(named: &str, document: Option<&str>) -> Value {
     match document {
         Some(document) => json!({"Hyphae": {"quest": named, "document": document}}),
         None => json!({"Hyphae": {"quest": named}}),
@@ -42,6 +42,13 @@ fn alone(named: &str, more: &str) -> Value {
 // the index held no such hypha, though it held the quest.
 #[tokio::test]
 async fn a_quest_its_index_holds_is_read_by_its_tag_as_by_its_id() {
+    reads_as_by_id(KESTRL_TAG, "its tag").await;
+}
+
+/// Holds a machine that shares kestrel to reading it by `word`, with
+/// its plan and without, as it reads it by its whole id; `what` says
+/// what the word is.
+pub(super) async fn reads_as_by_id(word: &str, what: &str) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_sharing(dir.path(), Some("\"fence\""));
     for document in [None, Some(PLAN)] {
@@ -52,9 +59,9 @@ async fn a_quest_its_index_holds_is_read_by_its_tag_as_by_its_id() {
             "the quest is read by its id: {by_id}"
         );
         assert_eq!(
-            answered(&machine, ask(KESTRL_TAG, document)).await,
+            answered(&machine, ask(word, document)).await,
             by_id,
-            "and its tag reads what its id does, the record saying the whole id"
+            "and {what} reads what its id does, the record saying the whole id"
         );
     }
 }

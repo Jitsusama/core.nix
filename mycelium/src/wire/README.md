@@ -6,8 +6,9 @@ What `../wire.rs` keeps apart from itself for its length:
   run is between nodes.
 - `agent_machines.rs`: the machines made for agents to share, as a
   socket is asked of them and answers by the word they are to have.
-- `answer.rs`: the node's answer to a request a flow may refuse: a
-  reply's `Ok` or `Err`, or the flow's refusal.
+- `answer.rs`: the node's answer to one request, and its answer to
+  one a flow may refuse: a reply's `Ok` or `Err`, or the flow's
+  refusal.
 - `arrange.rs`: what the person arranges with an author, as a
   surface asks the node to keep it.
 - `asked.rs`: who asked a start, as the node that counted it says
@@ -21,7 +22,8 @@ What `../wire.rs` keeps apart from itself for its length:
   node to keep it.
 - `bulk.rs`: the two asks a carry puts to its node for a session's
   scratch parts, the send of them to a machine and how each fares,
-  and the one answer to both, with each bound in its note.
+  and the one answer to both, with each bound in its note; and the
+  word a landing end says to its node once the last of them landed.
 - `business.rs`: what a node has on the machines it links itself,
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's
@@ -29,6 +31,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `carried/`: what a socket and a link say of a carry, in a folder
   of its own for how many files this one holds: the starts it
   would ask, its arrival asked after, and its trees asked let go.
+- `carry.rs`: what a link says to its node as it connects to carry
+  that node's asks: the machine it reaches and each kind of ask it
+  carries, a word a kind, read and written by one table.
 - `carry_asked.rs`: a carry of a machine's one session that a
   program on the machine that made that one asks, and who asks it:
   the unit the program runs in, why, and how long its order stands.
@@ -149,6 +154,9 @@ What `../wire.rs` keeps apart from itself for its length:
   that began it, the words a link's end opens with where a
   carried session's arrival started nothing, and what a node's book
   of starts is asked to do.
+- `started_on.rs`: a hold on another machine that a cell started,
+  as the node whose book names it says it, the bounds of an ask for
+  such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
 - `tell.rs`: a steer as a socket is asked for it, which is the

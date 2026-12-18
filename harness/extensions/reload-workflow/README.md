@@ -457,6 +457,26 @@ loads the install and the install is `main`.
     then laid, and asked again for the next, since a node is laid
     again too. Any other refusal is said in the node's words, and
     asked again ten minutes later.
+  - A node paces a machine's seats under a harness it has just
+    laid: the first to ask is started again, and the rest are
+    refused until that one presents from a new program. Such a
+    refusal carries a mark beside its sentence
+    (`lib/internal/reload/lay-mark.ts`), and the seat goes by the
+    mark and never by the sentence (`its-turn.ts`). Told to wait,
+    it asks again a minute on, in no place of the spread, and keeps
+    no job's result back meanwhile: a start made again presents in
+    about half a minute, and ten minutes would bring every lay to
+    all but one seat of a machine ten minutes late. Told the lay
+    has stopped, since the first to go didn't come back, it asks no
+    more for that harness until its node's link names another, at
+    a look, a run's end, a job's result or an ask from outside,
+    and its session is told once that it follows the next harness
+    laid. A mark on a start that named a tree, a mark whose value
+    isn't known, and no mark at all are held ten minutes as
+    before; a node from before the mark says none, so nothing
+    changes under one. Known wrong: a runtime a reload made has
+    forgotten a lay stopped, and asks its node once more to hear
+    it again.
   - A seat that stays writes why, each reason once for each harness
     laid, in a `reload-waiting` entry, and its own session is told:
     which is laid, which it runs, and what keeps it. On 11 December
