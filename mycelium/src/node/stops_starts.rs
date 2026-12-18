@@ -99,6 +99,7 @@ mod left_unstarted;
 mod listing;
 mod needs;
 mod passes;
+mod released;
 mod starts;
 mod stops_itself;
 mod timed;
