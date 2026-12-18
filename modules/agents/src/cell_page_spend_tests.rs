@@ -255,11 +255,15 @@ fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
         ("absent", &absent),
         ("no book", &bookless),
     ] {
+        // TIDE01's harness says what its own calls cost today, and
+        // counts nothing over the other spans.
+        let own = [json!(["about $6.42+ today"]), json!(["about $6.42+"])];
+        let floor = [&own[0], &own[1], &unread, &unread, &unread].map(Clone::clone);
         assert_eq!(
             both(inputs),
-            (every(&unread), every(&unread)),
+            (floor.to_vec(), every(&unread)),
             "a collection {state} read no day of these cells: unread, their runs too, \
-             never none"
+             never none, but for what a cell's own harness says as a floor"
         );
     }
 }

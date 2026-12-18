@@ -202,10 +202,10 @@ fn a_quest_the_book_by_quest_leaves_out_is_read_by_its_sessions_id() {
                 contract::by_quest(realm, &[("QEST-20261203-TIDE01", json!({}))]);
             }),
         ],
-        [json!(["\u{2026}"]), json!(["\u{2026}"])],
+        [json!(["\u{2026}"]), json!(["about $6.42+"])],
         "a quest named from another session's log says nothing of a session no book \
          by session names, whose log the watch may never be brought; and a quest \
-         named with no figure is unread, never the day's book's figure of its session"
+         named with no figure says its harness's floor, never the day's book's figure"
     );
 }
 
