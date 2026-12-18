@@ -13,6 +13,39 @@ const HOLDING = ["routed", "taken", "replied"];
 // beginning; TalkThread.js's listedOf).
 const ENDING = ["let-go", "undone", "answered", "landed", "ended"];
 
+// A line's own events among all the void wrote, in the order written: `events` as the
+// list reads them (TalkLine.js's eventsOf, TalkThread.js's listedOf), sorted by line once
+// for each such list however many lines are asked of it, and again where the list has
+// grown. The node tells the void's file whole each time the void writes a line, and
+// asked a line at a time through every event, the lines he ever said each went through
+// them all, twice over: 50 ms of one turn over 565 events, a chord heard 51 ms late
+// behind it (Joel's journal, 2026-12-18), and four times that over twice the events.
+// What it gives is the list's own, so a caller reads it and changes nothing of it. The
+// last two lists asked of are kept sorted, the events as written and as listed, which
+// the line asks of in turn; held by the lists themselves, since Qt's engine fell over
+// keeping them in a WeakMap.
+const SORTED = [];
+function ownOf(events, key) {
+    if (!Array.isArray(events)) {
+        return [];
+    }
+    let sorted = SORTED.find(one => one.events === events && one.count === events.length);
+    if (sorted === undefined) {
+        sorted = { events, count: events.length, by: new Map() };
+        for (const event of events) {
+            const own = sorted.by.get(event.line);
+            if (own === undefined) {
+                sorted.by.set(event.line, [event]);
+            } else {
+                own.push(event);
+            }
+        }
+        SORTED.unshift(sorted);
+        SORTED.length = Math.min(SORTED.length, 2);
+    }
+    return sorted.by.get(key) ?? [];
+}
+
 // Where among a line's events in the order written whoever has it now was named: its last
 // routing, taking up or reply with nothing ending it since; -1 for none.
 function heldSince(own) {

@@ -8,32 +8,15 @@ use crate::placement::Work;
 /// its own. A case of the link's writes over it only what it is
 /// about (`..bare_start()`), so a word a start gains is said here once.
 pub(in crate::link) fn bare_start() -> Start {
-    Start {
-        behind: false.into(),
-        work: Work {
-            needs: Vec::new(),
-            prefers: Vec::new(),
-            tolerates: Vec::new(),
-            may_wait: false,
-            lasts: None,
-            fence: None,
-        },
-        folder: None,
-        strict: false,
-        command: Vec::new(),
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        once: None,
-        title: None,
-        owner: None,
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
-        arrival_kept: false.into(),
-        unattended: crate::wire::Unattended::Unsaid,
-    }
+    let work = Work {
+        needs: Vec::new(),
+        prefers: Vec::new(),
+        tolerates: Vec::new(),
+        may_wait: false,
+        lasts: None,
+        fence: None,
+    };
+    Start::bare(work, Vec::new())
 }
 
 /// What skiff answers a worker its node dialled that asks a start

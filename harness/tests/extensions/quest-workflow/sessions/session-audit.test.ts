@@ -1,13 +1,7 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { auditSessionMembership } from "../../../../extensions/quest-workflow/sessions/membership.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
@@ -18,31 +12,25 @@ import {
 } from "../../../../lib/quest/index.ts";
 import { at } from "../../../support/at.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { fakeCtx, homeFolder } from "../_helpers.ts";
 
-let tmpRoot: string;
+const folder = homeFolder("session-audit-");
 
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: { getSessionId: () => "sess-1" },
-	} as unknown as Parameters<typeof handle>[2];
-}
 function buildState() {
-	return createQuestState({ questsRoot: join(tmpRoot, "quests") });
+	return createQuestState({ questsRoot: join(folder.root, "quests") });
 }
 
 async function createQuest(
 	state: ReturnType<typeof buildState>,
 	title: string,
 ): Promise<{ id: string; dir: string }> {
-	const result = await handle(state, fakePi(), fakeCtx(), {
+	const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 		action: "create",
 		title,
 	});
 	if (!result.ok) throw new Error(result.guidance);
 	const { id } = result.details as { id: string };
-	return { id, dir: join(tmpRoot, "quests", id) };
+	return { id, dir: join(folder.root, "quests", id) };
 }
 
 function addActiveSession(
@@ -90,21 +78,6 @@ function addDeadProcessSession(dir: string, sessionId: string): void {
 	);
 }
 
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
-beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "session-audit-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
-});
-afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
-});
-
 describe("auditSessionMembership", () => {
 	it("reports a session active on more than one quest", async () => {
 		const state = buildState();
@@ -142,7 +115,7 @@ describe("auditSessionMembership", () => {
 		const b = await createQuest(state, "Bravo");
 		addActiveSession(a.dir, "sess-z");
 		addActiveSession(b.dir, "sess-z");
-		const result = await handle(state, fakePi(), fakeCtx(), {
+		const result = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "session-audit",
 		});
 		expect(result).toMatchObject({ ok: true });
@@ -169,13 +142,13 @@ describe("auditSessionMembership", () => {
 		);
 
 		// Dry run first: reports the plan, mutates nothing.
-		const preview = await handle(state, fakePi(), fakeCtx(), {
+		const preview = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "session-audit",
 		});
 		expect(preview).toMatchObject({ ok: true });
 		expect(auditSessionMembership(state)).toHaveLength(1);
 
-		const applied = await handle(state, fakePi(), fakeCtx(), {
+		const applied = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "session-audit",
 			force: true,
 		});
@@ -194,14 +167,14 @@ describe("auditSessionMembership", () => {
 		const q = await createQuest(state, "Alpha");
 		addDeadProcessSession(q.dir, "sess-dead");
 
-		const preview = await handle(state, fakePi(), fakeCtx(), {
+		const preview = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "session-audit",
 		});
 		expect(preview).toMatchObject({ ok: true });
 		if (!preview.ok) throw new Error("unreachable");
 		expect(preview.message).toContain("sess-dead");
 
-		const applied = await handle(state, fakePi(), fakeCtx(), {
+		const applied = await handle(state, fakePi(), fakeCtx(folder.root), {
 			action: "session-audit",
 			force: true,
 		});

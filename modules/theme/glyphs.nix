@@ -1789,6 +1789,18 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyCarryingFacing;
   };
+  # Square to him between facing one way and the other with nothing on him: stood, as
+  # the two above are, his head where puppyVeering has it either side (its top on row
+  # 11) and his tail's end by his flank. He turned through his sit square on
+  # (puppyWaiting), two rows taller and his haunches out: a bob down and up in 13 frames
+  # (Joel, 2026-12-17 23:10Z: "way less care and attention than the kitty in so many
+  # ways, timing, sizing, animation quality").
+  puppyFacing = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyFacing;
+  };
   # Setting the letter down, stopped on all four paws: its head a row lower, the
   # mouth at column 10, row 19 (A), then at row 21, where a letter's top edge is
   # when it lies on the ledge (B). Picking one up is B and then A.

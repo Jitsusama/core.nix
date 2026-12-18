@@ -18,6 +18,9 @@
   key of his reads it or it has ended, a far one staying while its machine lists nothing in
   reach, said out of reach; one whose window only had the keys for a stay is held still, keeps
   when he was there and says so at its side, still unread, and one he typed a line in since it
-  was left, by when its session says he last wrote, is read; and what's read back from its
-  file is only what's whole
+  was left, by when its session says he last wrote, is read; a row that goes with no key of
+  his on it has one journal sentence saying why, named by its feed and address, whether a key
+  of his elsewhere than the row reached its cell or its session ended, and his Return or his d
+  on the row, a line he typed and a stay have none; and what's read back from its file is only
+  what's whole
 ''

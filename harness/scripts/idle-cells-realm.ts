@@ -23,6 +23,7 @@ import { spawnSync } from "node:child_process";
 import { messageOf } from "../lib/internal/carry/message.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import type { Ran, Runs } from "../lib/internal/reload/begins-asked.ts";
+import { nodesMycelium } from "../lib/mesh/nodes-program.ts";
 import { realmsHere } from "./receptors-fed.ts";
 
 /** One machine's cells at rest, and how many of them hold no process. */
@@ -166,7 +167,7 @@ export function readRealm(
 ): RealmIdle | string {
 	try {
 		const named = realm === "" ? [] : ["--realm", realm];
-		const ran = runs("mycelium", ["sessions", "-o", "json", ...named]);
+		const ran = runs(nodesMycelium(), ["sessions", "-o", "json", ...named]);
 		if (ran.failed !== undefined || ran.status !== 0) {
 			const how = ran.failed ?? `exit ${ran.status ?? "none"}`;
 			const aside = firstLine(ran.stderr);

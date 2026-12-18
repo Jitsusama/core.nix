@@ -16,7 +16,8 @@ import {
 } from "../../../lib/mesh/own-hold.ts";
 import type { Ran, RunProgram } from "../../../lib/mesh/sprout.ts";
 
-const SOCKET = "/run/mycelium/work-worker.sock";
+// A name no machine binds: a room's own would have its node asked.
+const SOCKET = "/run/kestrel/work-worker.sock";
 const ROOM = { MYCELIUM_WORKER_SOCKET: SOCKET };
 const COMMAND = ["pi", "--session", "s-1"];
 

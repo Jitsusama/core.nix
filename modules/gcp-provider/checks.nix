@@ -214,6 +214,31 @@ let
       "clone_within=6\n"
       "ask_every=1\n"
     ] text;
+  # The provider's script with a start's wait on its boot cut to eight
+  # seconds, read each second, so the case of a boot that never says
+  # it answers sees the start give it up in seconds, and the case of a
+  # boot said late sees it read again with room to spare on a busy
+  # builder, where three seconds left it one; and with gcloud given two
+  # seconds to read the word, so the case of a read that hangs sees it
+  # cut off. Refused when any is no longer written as it is here.
+  hastyBoot =
+    script:
+    let
+      text = builtins.readFile script;
+      written = [
+        "boot_within=240\n"
+        "boot_every=7\n"
+        "boot_read_within=20\n"
+      ];
+    in
+    assert lib.assertMsg (lib.all (
+      wait: writtenIn wait text
+    ) written) "provider.sh no longer holds each boot wait the check hurries";
+    lib.replaceStrings written [
+      "boot_within=8\n"
+      "boot_every=1\n"
+      "boot_read_within=2\n"
+    ] text;
   # The provider's script with one word more in its create than the
   # API's body holds a translation of (create-body.jq), as a make
   # comes to say one before that program learns it, so the case sees
@@ -241,11 +266,12 @@ let
   '';
   # The check's commands for a start and a stop by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
-  # token program, and `spot`'s own, which names none.
+  # token program, and `spot`'s own, which names none, each with its
+  # start's wait on the boot hurried.
   starts = script: ''
     ${lib.getExe pkgs.bash} ${./a-start-reaches-the-cloud-by-its-api.sh} \
-      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
-      ${lib.getExe (provider script)}
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } (hastyBoot script))} \
+      ${lib.getExe (provider (hastyBoot script))}
   '';
   # The check's commands for a make by Compute Engine's API,
   # given the provider's script: a provider built with the stand-in
@@ -409,7 +435,14 @@ let
     dataClones = true;
     tunnelGcloud = standInGcloud;
     apiToken = standInApiToken;
+    afterMake = afterMakeStandIn;
   };
+  # A stand-in for the program a make starts after it, writing down its
+  # words and the provider's settings it was given where AFTER_MADE names.
+  afterMakeStandIn = pkgs.writeShellScriptBin "after-make-stand-in" ''
+    printf '%s\n' "words $*" "project $GCP_PROVIDER_PROJECT" "acts-as $GCP_PROVIDER_ACTS_AS" \
+      "token-program $GCP_PROVIDER_API_TOKEN" >>"$AFTER_MADE"
+  '';
   # An account given the module with every setting it takes, and the
   # realm its node is of.
   given = bareNixos [
@@ -653,10 +686,12 @@ onLinux {
 
   # A provider built with a program that says the agents' account's
   # token starts and stops a place by Compute Engine's API and starts no
-  # gcloud: one token, the VM and its boot disk read by two GETs, the
-  # start asked by one POST and its operation waited out, each guard
-  # held on what the API said, how long after the ask the cloud heard
-  # written down, a stop's label laid before its stop; where no token
+  # gcloud: one token, the VM, its boot disk and its boot's word read by
+  # three GETs, the start asked by one POST and its operation waited
+  # out, each guard held on what the API said, how long after the ask
+  # the cloud heard written down, the start said only once the new boot
+  # says it answers or its bound is past, a stop's label laid before
+  # its stop; where no token
   # is said, or the API answers a read, an ask or the wait on one with
   # anything but what it asked for, it goes by gcloud as it stood and
   # says why in `stops`; a start or stop the cloud took and ended with
@@ -731,6 +766,16 @@ onLinux {
         ${lib.getExe (providerOn false { gather = "${gatherer}"; } ./provider.sh)}
       touch $out
     '';
+
+  # A make starts the program its provider names after it, unwaited, or
+  # says it started none (modules/gcp-provider/a-make-starts-what-follows-it.sh).
+  a-make-starts-what-follows-it = pkgs.runCommandLocal "a-make-starts-what-follows-it" inputs ''
+    AFTER_MADE_BY=${lib.getExe afterMakeStandIn} \
+      ${lib.getExe pkgs.bash} ${./a-make-starts-what-follows-it.sh} \
+      ${lib.getExe (providerOn false { afterMake = afterMakeStandIn; } ./provider.sh)} \
+      ${lib.getExe (provider ./provider.sh)}
+    touch $out
+  '';
 
   # The provider's list says every machine rented here, whichever
   # machine made it: one read of Compute Engine within twenty seconds,

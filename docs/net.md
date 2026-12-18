@@ -2182,7 +2182,15 @@ main is unread since then; and "this machine asks nix again", with
 when nix answered, how long that was and how many runs ended unasked.
 The first two end on what a session can do: ask the machine's keeper
 to start its nix daemon. The time is when the net first saw a run end
-so, not when the daemon stopped. Where `nix store info` answers at
+so, not when the daemon stopped. An outage that has lasted thirty
+minutes is a finding of kind `unwatched` for the net itself as well,
+written once for the outage with when it began and how many runs
+wait, since the log alone reaches no session: the log then says
+"this outage is told as a finding", or once that the finding
+couldn't be written, and each ask after tries again. Nix answering
+again is said in the log alone, which is what ends it. The running
+net holds the outage, so one restarted inside an outage counts its
+thirty minutes from the restart. Where `nix store info` answers at
 once, the line was said of another store or the daemon is back, and
 nothing is said of an outage. A run still waiting when another run's
 ask found nix back, whose own next ask finds it away again, begins

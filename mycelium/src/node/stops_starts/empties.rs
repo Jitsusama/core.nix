@@ -22,14 +22,17 @@
 //! every session: the program asks each session's carry of this
 //! node, passes over one in a turn or one the person is at, and
 //! reads each arrival back. The node cuts no session and judges no
-//! carry.
+//! carry. Where the program says sessions stayed since their machine
+//! sent that landing its most on its own word, it is run again in
+//! the same emptying, for those sessions, onto the next ([`again`]).
 //!
-//! A program that ends well moved or passed over each session, and
-//! the machine is then judged at each look as any the node would
-//! stop, and stopped once nothing is there ([`Emptied`]): a session
-//! passed over, or a path the program says stayed there and may be
-//! needed ([`stayed`]), leaves it up, and so does a program that
-//! ends any other way. Any doubt leaves the machine up, and none of
+//! A program that ends well and leaves no such session moved or
+//! passed over each, and the machine is then judged at each look as
+//! any the node would stop, and stopped once nothing is there
+//! ([`Emptied`]): a session passed over, or a path the program says
+//! stayed there and may be needed ([`stayed`]), leaves it up, and so
+//! does a program that ends any other way, or an emptying that left
+//! such sessions. Any doubt leaves the machine up, and none of
 //! them lifts its cordon: it is emptied again while the watch holds
 //! one fewer, no sooner than twenty minutes on.
 
@@ -53,6 +56,9 @@ use super::starts::{self, Starting};
 use super::{Line, keep_as};
 use crate::balance::{Reading, moves};
 use crate::store::Store;
+
+mod again;
+pub(super) use again::Looked;
 
 /// Where the file that says how a node empties a machine lies.
 pub(super) const EMPTIES_AT: &str = "/etc/mycelium/empties";
@@ -329,6 +335,26 @@ pub(super) enum Moved {
     /// No machine a session could land on was in the look's
     /// reading.
     NoLanding,
+    /// The program ended well, and sessions stayed whose carry the
+    /// machine's own node refused for how many hyphae it sent the
+    /// landing asked on its own word ([`again`]).
+    Left {
+        /// The landing that took no more, which the kept line says
+        /// beside its end.
+        #[serde(skip)]
+        to: String,
+        /// How many sessions stayed so.
+        sessions: usize,
+        /// The words the first of them was refused in.
+        said: String,
+        /// The landing asked next, in the same emptying.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        next: Option<String>,
+        /// Why no other landing is asked, where the emptying ends
+        /// there.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        why: Option<String>,
+    },
     /// The program ended otherwise, or not at all: the code it ended
     /// with, none where it was ended, and its last words.
     Unemptied {
@@ -355,6 +381,16 @@ impl Moved {
                 "left {machine} as it is, which its look would empty: its reading holds no \
                  machine a session could land on"
             ),
+            Self::Left {
+                to,
+                sessions,
+                said,
+                next,
+                why,
+            } => {
+                let next = next.as_deref().ok_or(why.as_deref().unwrap_or_default());
+                again::said_left(machine, (to, *sessions, said), next)
+            }
             Self::Unemptied { code, said } => format!(
                 "left {machine} up, which its look would empty: the program that empties \
                  ended {}: {}",
@@ -375,19 +411,27 @@ pub(super) fn last_words(said: &str) -> String {
     said[from..].to_owned()
 }
 
-/// Runs the program of `with` over `from`'s sessions, each to land
-/// on `to`, for the node of `realm`, its state kept under `folder`:
-/// the program asks the first `mycelium` on its path, so the folder
-/// of this node's own program leads the path it is given.
+/// Runs the program of `with` over `from`'s sessions, those `only`
+/// names or every one where it names none, each to land on `to`,
+/// for the node of `realm`, its state kept under `folder`: the
+/// program asks the first `mycelium` on its path, so the folder of
+/// this node's own program leads the path it is given.
 async fn run(
     with: &With,
     realm: &str,
     (from, to): (&str, &str),
+    only: &[String],
     folder: &Path,
 ) -> Result<(), (Option<i32>, String)> {
     let mut command = tokio::process::Command::new(&with.program);
+    command.args(["--from", from, "--to", to]);
+    if only.is_empty() {
+        command.arg("--all");
+    }
+    for address in only {
+        command.args(["--only", address]);
+    }
     command
-        .args(["--from", from, "--to", to, "--all"])
         .args(["--realm", realm, "--why", WHY])
         .arg("--arrivals")
         .arg(&with.arrivals)
@@ -454,6 +498,8 @@ pub(super) struct Hands {
     pub(super) starting: Starting,
     /// Its fillings of the machines whose link is let in.
     pub(super) filling: Fills,
+    /// What its latest look left for an emptying under way to read.
+    looked: Looked,
     /// Why it empties nothing though root's file stands, as its log
     /// was last told, so it is told once as that changes.
     untaken: Option<String>,
@@ -498,8 +544,8 @@ impl Hands {
 }
 
 /// What one emptying is asked of: the machine, how root's file says
-/// to empty, and the machine its sessions land on, none where the
-/// look's reading held none.
+/// to empty, and the machine its sessions land on first, none where
+/// the look's reading held none.
 pub(super) struct Asked {
     pub(super) machine: String,
     pub(super) with: With,
@@ -514,6 +560,7 @@ impl<S: Store> Shared<S> {
     pub(super) fn acts_no_more(&self, hands: &Hands) {
         self.stops_starts.arm(false);
         self.stops_starts.empty(None);
+        hands.looked.none();
         hands.emptied.lapsed(None, Instant::now());
         for machine in self.demand.cordoned() {
             self.demand.uncordon(&machine);
@@ -549,7 +596,8 @@ impl<S: Store> Shared<S> {
     /// later look onto the first of `lands` that is another, where
     /// root's file says how, one emptying at a time
     /// ([`Self::cordons_by`]). Each is begun here and ends by itself,
-    /// its line kept in `folder`.
+    /// its line kept in `folder`; an emptying under way reads how
+    /// this look would empty and where it lands ([`Looked`]).
     pub(super) async fn acts_by(
         &self,
         line: &Line,
@@ -559,6 +607,8 @@ impl<S: Store> Shared<S> {
         folder: &Path,
     ) {
         self.stops_starts.arm(true);
+        let how = hands.how.clone().filter(|_| line.to_empty.empties);
+        hands.looked.lay(how, lands);
         let now = Instant::now();
         for machine in hands.emptied.lapsed(Some(may), now) {
             said!("asks no more to stop {machine}, which it emptied and didn't come to stop");
@@ -584,7 +634,8 @@ impl<S: Store> Shared<S> {
         let asked = (self.cordons_by(line, may, (lands, with), hands, folder)).await;
         if let Some(asked) = asked {
             let held = (hands.emptying.clone(), hands.emptied.clone());
-            tokio::spawn((self.clone()).asks_empty(asked, held, folder.to_owned()));
+            let looked = hands.looked.clone();
+            tokio::spawn((self.clone()).asks_empty(asked, held, looked, folder.to_owned()));
         }
     }
 
@@ -607,62 +658,28 @@ impl<S: Store> Shared<S> {
         self.stop_held_nothing(machine, outside).await
     }
 
-    /// Empties the machine `asked` names: judged one this node may
-    /// empty ([`Self::empties_it`]), and its sessions moved by the
-    /// program, whose state is kept under `folder`. As the program
-    /// is begun a line of the day's file there says so, since it may
-    /// run for hours and its end is kept only as it ends.
-    async fn empties(&self, asked: &Asked, folder: &Path) -> Moved {
-        let machine = asked.machine.as_str();
-        if let Err(why) = self.empties_it(machine) {
-            return Moved::NotOurs(why);
-        }
-        let Some(to) = asked.to.as_deref() else {
-            return Moved::NoLanding;
-        };
-        let at = Timestamp::now().to_string();
-        let line = serde_json::json!({
-            "at": at,
-            "machine": self.machine,
-            "word": ARMED,
-            "empty": machine,
-            "to": to,
-            "began": true,
-        });
-        kept(folder.to_owned(), at, line).await;
-        match run(&asked.with, &self.realm, (machine, to), folder).await {
-            Ok(()) => Moved::Emptied,
-            Err((code, said)) => Moved::Unemptied { code, said },
-        }
-    }
-
-    /// One emptying, begun by a look: made, its end told the node's
-    /// log and kept as a line of the day's file in `folder`, the
-    /// machine kept in `emptied` where the program ended well, and
-    /// its end laid in `emptying` so the next may begin. However it
-    /// ends, the machine's cordon stays as it was.
+    /// One emptying, begun by a look: made, onto each landing it
+    /// asks by what the latest look left in `looked`
+    /// ([`Self::empties_onto_each`]), its end told the node's log
+    /// and kept as a line of the day's file in `folder`, the machine
+    /// kept in `emptied` where the program ended well and left no
+    /// session for another landing, and its end laid in `emptying`
+    /// so the next may begin. However it ends, the machine's cordon
+    /// stays as it was.
     pub(super) async fn asks_empty(
         self,
         asked: Asked,
         (emptying, emptied): (Acting, Emptied),
+        looked: Looked,
         folder: PathBuf,
     ) {
-        let ended = self.empties(&asked, &folder).await;
+        let (to, ended) = self.empties_onto_each(&asked, &looked, &folder).await;
         emptying.end(&asked.machine, Instant::now());
         if ended == Moved::Emptied {
             emptied.add(&asked.machine, Instant::now());
         }
-        said!("{}", ended.said(&asked.machine));
-        let at = Timestamp::now().to_string();
-        let line = serde_json::json!({
-            "at": at,
-            "machine": self.machine,
-            "word": ARMED,
-            "empty": asked.machine,
-            "to": asked.to,
-            "ended": ended,
-        });
-        kept(folder, at, line).await;
+        self.keeps_end(&asked.machine, to.as_deref(), &ended, &folder)
+            .await;
     }
 
     /// One asking to stop `machine`, which the program emptied:

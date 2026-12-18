@@ -135,6 +135,18 @@ describe("createProgressiveHelpers", () => {
 			{ name: "slack_post", arguments: { channel: "x" } },
 			ctx,
 		);
-		expect(runTool).toHaveBeenCalledWith("slack_post", { channel: "x" }, ctx);
+		expect(runTool).toHaveBeenCalledWith(
+			"slack_post",
+			{ channel: "x" },
+			ctx,
+			undefined,
+		);
+	});
+
+	it("run_tool hands the tool it runs its own call's stop", async () => {
+		const { list, runTool } = helpers();
+		const stop = new AbortController();
+		await at(list, 2).run({ name: "slack_post" }, ctx, stop.signal);
+		expect(runTool).toHaveBeenCalledWith("slack_post", {}, ctx, stop.signal);
 	});
 });

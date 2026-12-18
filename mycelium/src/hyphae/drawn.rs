@@ -27,6 +27,36 @@ pub fn read_from(answer: &Value) -> Option<&str> {
     answer["from"].as_str()
 }
 
+/// Whose copy `answer` was read from, where it says it is one: read
+/// of the machine `from`, or of what this one kept, since the
+/// machine the worker hangs from gave no answer. It says when the
+/// newest of the copy changed there, or that nothing says, so nobody
+/// reads a copy as the quest whole and as it stands. None where the
+/// answer names no machine that gave no answer. Each word is a
+/// node's and is escaped.
+fn copied(answer: &Value, from: &str) -> Option<String> {
+    let asked = answer["asked"].as_str()?;
+    let as_of = answer["asOf"].as_str().unwrap_or("unknown");
+    Some(format!(
+        "{}'s copy of it (newest change there: {}), since {} gave no answer",
+        controls_escaped(from),
+        controls_escaped(as_of),
+        controls_escaped(asked)
+    ))
+}
+
+/// What is said beside the document `name` of `quest`, where a
+/// worker's node had it of another machine and not of its own index
+/// ([`read_from`]): which machine, and where it is a copy that it is
+/// one and as of when ([`copied`]), on one line, for whoever reads
+/// the document, whose text is the document's alone.
+#[must_use]
+pub fn document_read_from(answer: &Value, name: &str, quest: &str) -> Option<String> {
+    let from = read_from(answer)?;
+    let whose = copied(answer, from).unwrap_or_else(|| controls_escaped(from));
+    Some(format!("{name} of {quest} was read from {whose}"))
+}
+
 /// The words quests are listed by, in the order of a row.
 const LISTED: [&str; 4] = ["id", "status", "priority", "title"];
 
@@ -112,14 +142,15 @@ pub fn more(page: &Value) -> Option<String> {
     })
 }
 
-/// The words for why a worker's node refused a view for want of a
+/// The words for why a worker's node refused a read for want of a
 /// copy, by the word its page says each by; a why this build has no
 /// words for is said as the page gives it.
-const NO_COPY: [(&str, &str); 4] = [
+const NO_COPY: [(&str, &str); 5] = [
     ("askAgain", "told to ask again"),
     ("askedLately", "none asked again so soon"),
     ("noneAsked", "none to ask"),
     ("noneHeld", "none asked held it"),
+    ("noneKept", "none kept here"),
 ];
 
 /// The sum of `counts`, an object of a count by each name, and what
@@ -139,12 +170,14 @@ fn summed(counts: &Value, words: impl Fn(&str) -> String) -> (u64, String) {
     (sum, format!(" ({})", made_of.join(", ")))
 }
 
-/// What a `page` says its node counted since it began of the open
-/// views it read from a copy, the machine it hangs from having
-/// given no answer: how many and from which machines, and how many
-/// it refused for want of one and why, in one line. None where the
-/// page counts none, as a node from before the count says none.
-/// Each name is the node's word and is escaped.
+/// What a `page` says its node counted of what it read from a copy,
+/// the machine it hangs from having given no answer: how many and
+/// from which machines, and how many it refused for want of one and
+/// why, in one line. A node that keeps its count past its own end
+/// says since when, and counts each record, document and view; one
+/// that says no time counts open views alone, since it began. None
+/// where the page counts none, as a node from before the count says
+/// none. Each name is the node's word and is escaped.
 #[must_use]
 pub fn copies(page: &Value) -> Option<String> {
     let (read, from) = summed(&page["copies"]["read"], controls_escaped);
@@ -152,11 +185,12 @@ pub fn copies(page: &Value) -> Option<String> {
         let known = NO_COPY.iter().find(|(said, _)| *said == why);
         known.map_or_else(|| controls_escaped(why), |(_, words)| (*words).to_owned())
     });
+    let counted = page["copies"]["since"].as_str().map_or_else(
+        || "Open views since the node began".to_owned(),
+        |since| format!("Reads since {}", controls_escaped(since)),
+    );
     (read > 0 || refused > 0).then(|| {
-        format!(
-            "Open views since the node began: {read} read from a copy{from}, {refused} \
-             refused for want of one{why}"
-        )
+        format!("{counted}: {read} read from a copy{from}, {refused} refused for want of one{why}")
     })
 }
 
@@ -219,7 +253,8 @@ fn shared(record: &Value) -> Option<String> {
 /// was said, whole and nothing else; and with a view's word where a
 /// document's name would stand ([`crate::wire::OPEN`]), what the
 /// quest leaves open ([`opened`]). Where a worker's node had it of
-/// another machine ([`read_from`]), the first line says so, before
+/// another machine ([`read_from`]), the first line says so, and that
+/// it is a copy and as of when where it is one ([`copied`]), before
 /// any word of the record, which is that machine's and could say the
 /// same of another.
 ///
@@ -235,6 +270,7 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
     }
     let record = &answer["record"];
     let quest = word(&record["id"]);
+    let whose = read_from(answer).and_then(|from| copied(answer, from));
     let from = read_from(answer).map(controls_escaped);
     if let Some(name) = document {
         let name = controls_escaped(name);
@@ -263,6 +299,7 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
         );
         return Err(format!("{name} of {quest} stays on {holder}: {why}"));
     }
+    let from = whose.or(from);
     let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
     let _ = writeln!(drawn, "{quest}  {}", word(&record["title"]));
     let said: Vec<String> = ["status", "priority", "parent"]
@@ -382,18 +419,13 @@ fn opened(answer: &Value) -> Result<String, String> {
             _ => format!("the node answered {quest}{read} and nothing of its open view"),
         });
     }
-    let mut drawn = match (from, answer["asked"].as_str()) {
+    let whose = read_from(answer).and_then(|from| copied(answer, from));
+    let mut drawn = match (from, whose) {
         // A copy, read from another machine or from this one where the
         // machine the worker hangs from said nothing: said first, so
         // nobody reads it as the quest whole and as it stands now.
-        (Some(from), Some(asked)) => {
-            let as_of = answer["asOf"].as_str().unwrap_or("unknown");
-            format!(
-                "read from {from}'s copy of it (newest change there: {}), since {} gave no \
-                 answer; who works on it is said only as {from} knows\n",
-                controls_escaped(as_of),
-                controls_escaped(asked)
-            )
+        (Some(from), Some(whose)) => {
+            format!("read from {whose}; who works on it is said only as {from} knows\n")
         }
         (Some(from), None) => format!("read from {from}\n"),
         (None, _) => String::new(),

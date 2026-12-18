@@ -195,8 +195,8 @@ export interface Local {
 	readonly refused?: (id: string) => void;
 	/**
 	 * The cells a send left out, no presence holding their address, as
-	 * the records know each: told so a finding for one goes on by itself
-	 * (unheard.ts).
+	 * the records know each: told so a finding or an answer for one goes
+	 * on by itself (unheard.ts).
 	 */
 	readonly leftOut?: (cells: readonly KnownCell[]) => void;
 	/**

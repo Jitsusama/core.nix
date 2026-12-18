@@ -39,33 +39,19 @@ pub(crate) fn arriving(
     if let Some(ordered) = ordered {
         command.extend([ordered.by.clone(), ordered.why.clone()]);
     }
+    let work = Work {
+        needs: vec![Need::Machine(to.to_owned())],
+        prefers: Vec::new(),
+        tolerates: Vec::new(),
+        may_wait: false,
+        lasts: None,
+        fence: None,
+    };
+    // Who attends it is said by the node that asks the arrival, off
+    // the line it kept of the carry: nothing here knows.
     Start {
-        title: None,
-        owner: None,
-        work: Work {
-            needs: vec![Need::Machine(to.to_owned())],
-            prefers: Vec::new(),
-            tolerates: Vec::new(),
-            may_wait: false,
-            lasts: None,
-            fence: None,
-        },
-        folder: None,
-        strict: false,
-        command,
-        may_cost: false,
-        carries: false,
-        none_joined: false.into(),
-        behind: false.into(),
         once: Some(arrival_name(quest, to, one)),
-        zone: None,
-        made_by: None,
-        asked: None,
-        starter: None,
-        arrival_kept: false.into(),
-        // Said by the node that asks the arrival, off the line it
-        // kept of the carry: nothing here knows who attends it.
-        unattended: crate::wire::Unattended::Unsaid,
+        ..Start::bare(work, command)
     }
 }
 

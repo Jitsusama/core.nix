@@ -31,6 +31,7 @@ import {
 	startedFrom,
 	unreadAnswer,
 } from "./node.ts";
+import { nodesMycelium } from "./nodes-program.ts";
 import { type Ran, type RunProgram, runProgram } from "./run-program.ts";
 import { NOTHING_SHOWN, replyIn, shownLines } from "./shown-line.ts";
 import {
@@ -434,7 +435,7 @@ export async function sprout(
 	if (unasked) return { ok: false, reason: unasked, nothingAsked: true };
 	const patience = patienceFor(sprouting);
 	const asks = (asked: Sprouting) =>
-		run("mycelium", sproutArguments(asked), {
+		run(nodesMycelium(), sproutArguments(asked), {
 			cwd,
 			timeoutMs: patience,
 			...(signal ? { signal } : {}),

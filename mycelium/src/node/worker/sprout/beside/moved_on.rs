@@ -14,7 +14,10 @@
 //! ([`stands_now`]): those it hears all standing in one hold, on a
 //! machine that is neither the one the lane began on nor this one,
 //! is the lane moved, and the end is asked of the machine and the
-//! hold it is heard in. A lane heard in another hold on the machine
+//! hold it is heard in. That machine's answer is kept as the end of
+//! the hold asked there and of the lane as the book names it, by
+//! the machine it began on and the id its sprout was answered, so
+//! its cell is told the lane no more. A lane heard in another hold on the machine
 //! it began on was begun again there, and that machine's node
 //! follows it from the id asked by what it alone keeps; one heard
 //! here is ended as this node ends its own. Each of those is a presence's own word, so it only

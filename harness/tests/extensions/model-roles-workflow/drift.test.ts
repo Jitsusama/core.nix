@@ -63,8 +63,9 @@ describe("a session started on a role whose summary names building", () => {
 		},
 	);
 
-	// The table the package ships starts finding on Opus, so the move a
-	// session of it meets is from one model of a maker onto another.
+	// The table the package ships starts finding on Opus where a machine
+	// can't ask Astra, so the move a session of it meets there is from
+	// one model of a maker onto another.
 	it("is moved from Opus, where its start put it there, onto what building runs on here", async () => {
 		const { pi, moved, levels, name } = session([OPUS, FABLE], {
 			rows,

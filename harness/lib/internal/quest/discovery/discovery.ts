@@ -49,7 +49,7 @@ import { basename, dirname } from "node:path";
 import { hosted } from "../../../core/session/host.ts";
 import type { QuestDoc, QuestDocumentDoc } from "../../../quest/types.ts";
 import { cacheDir } from "../../paths.ts";
-import { isHyphaId, isId } from "../creation/id.ts";
+import { isHyphaId, isId, sameLeading } from "../creation/id.ts";
 import {
 	codeKey,
 	leaveSeed,
@@ -134,7 +134,7 @@ export function siblingRanks(
 	for (const entry of index.quests.values()) {
 		const fm = entry.doc.frontMatter;
 		if (fm.id === excludeId) continue;
-		if ((fm.parent ?? null) !== parent) continue;
+		if (!sameLeading(fm.parent ?? null, parent)) continue;
 		if (fm.priority !== priority) continue;
 		ranks.push(fm.rank);
 	}

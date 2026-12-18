@@ -121,6 +121,15 @@ describe("claiming a repo", () => {
 		expect(claimed?.key).toBe("github:Harbour/wharf");
 	});
 
+	// What stands before the @ of such an address is a host's path, and
+	// git fetches it from that host, whatever the path spells.
+	it("claims no remote on another host whose path spells one here", () => {
+		const claimed = provider.claimRepo({
+			remoteUrls: ["https://skiff.example/x@github.com/Harbour/wharf.git"],
+		});
+		expect(claimed).toBeNull();
+	});
+
 	it("keeps the checkout path and remote it was given", () => {
 		const claimed = provider.claimRepo({
 			repoRoot: "/src/wharf",

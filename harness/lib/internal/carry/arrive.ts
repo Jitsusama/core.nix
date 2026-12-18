@@ -322,8 +322,8 @@ async function arriveTimed(
 	// Those cut as worktrees of a checkout go together too, each cut
 	// alone and given its commits and files beside the others.
 	const cut = await cutTogether(arriving.exec, handover.trees, here, from);
-	const gated = madeBeside(cut);
 	const beside = besideWithAhead(cut, handover.trees, here);
+	const gated = madeBeside(cut, beside);
 	// Every arrival on the machine makes its trees among the same few.
 	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {

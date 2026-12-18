@@ -47,7 +47,10 @@ function asked(address, bytes) {
 // (launcher/Shared.js), the first of them that holds. None of them would
 // let him see it: he is gone, the lock covers it, or it would draw into a
 // call. Held notices and his keys an hour still drop none, since the sign
-// makes no sound and its session is one he wrote to minutes ago.
+// makes no sound and its session is one he wrote to minutes ago. His mark
+// and a call each read as the bell and the knock read them, so neither
+// holds until this shell has first heard of it, nor a call on a machine
+// that keeps no word of calls; a share alone drops until niri has said.
 function dropped(his) {
     if (his.away) {
         return "away";
@@ -61,17 +64,64 @@ function dropped(his) {
     return his.shared ? "shared" : "";
 }
 
+// Whether a `frame` niri says it showed is one of the sign that took the
+// line when `after` was the newest frame its window had begun, as
+// FramePresentation numbers them: only one begun later can have drawn it.
+function ownFrame(frame, after) {
+    return frame > after;
+}
+
 // What the shell answers an ask it took, by why its sign was dropped.
 function answer(why) {
     return why === "" ? "shown" : `dropped ${why}`;
 }
 
-// Words from a session's record on one line: a line end or a control in
-// them is a space, runs of space are one, and none leads or ends them.
+// A mark that shapes the character before it and draws nothing alone: one
+// of the two joiners, which a script's letters and an emoji of several
+// parts are written with, or a variation selector. Each apart, since in
+// one class they'd read as joined to the mark beside them.
+const SHAPES = /^(?:\u200c|\u200d|[\ufe00-\ufe0f])$/u;
+const SELECTOR = /^[\ufe00-\ufe0f]$/u;
+const JOINER = "\u200d";
+
+// Whether such a mark has something to shape after `before`, what was
+// drawn of the character ahead of it: a character of its own, or for the
+// joiner a selector, as an emoji of several parts is written. A run of
+// them is one mark, or a selector and the joiner, and no longer.
+function shapes(mark, before) {
+    if (before === "" || before === " ") {
+        return false;
+    }
+    return SHAPES.test(before) ? mark === JOINER && SELECTOR.test(before) : true;
+}
+
+// A character of a session's record as the sign draws it after `before`,
+// what it drew of the character ahead: a line end or a control is a space,
+// a mark that shapes stays where a character was drawn for it to shape,
+// and any other that draws as nothing or turns its line's direction
+// (Viewers.drawsNothing) is left out, so no name reverses or hides the
+// words after it, which are the shell's own, or grows a width of nothing.
+const SPACE = /^\s$/u;
+function drawn(character, before) {
+    if (Viewers.controlCharacter(character) || SPACE.test(character)) {
+        return " ";
+    }
+    if (SHAPES.test(character)) {
+        return shapes(character, before) ? character : "";
+    }
+    return Viewers.drawsNothing(character) ? "" : character;
+}
+
+// Words from a session's record on one line, each character as drawn:
+// runs of space are one, and none leads or ends them.
 function oneLine(words) {
     const text = typeof words === "string" ? words : "";
-    return Array.from(text, each => (Viewers.controlCharacter(each) ? " " : each))
-        .join("").replace(/\s+/gu, " ").trim();
+    let before = "";
+    const each = Viewers.charactersOf(text).map(character => {
+        before = drawn(character, before);
+        return before;
+    });
+    return each.join("").replace(/\s+/gu, " ").trim();
 }
 
 // The session at `address` as the sign names it: what `titleOf` says of
@@ -113,20 +163,22 @@ function copySaid(ask) {
 }
 
 // The journal's line for an ask the shell took: that the sign was shown,
-// or dropped and why.
-function said(ask, why) {
+// or dropped and why. One dropped for a share says what `sees` the screen
+// as the copies' hiding says it (Shared.why): a cast, or that niri hasn't
+// said its casts yet, which answers the same and is no share.
+function said(ask, why, sees) {
     const copied = copySaid(ask);
     if (why === "") {
         return `clipboard: showed that ${copied}`;
     }
-    const since = why === "shared" ? "since his screen is shared"
-        : SessionLines.heldSince(BELL[why]);
+    const since = why === "shared" ? `since ${sees}` : SessionLines.heldSince(BELL[why]);
     return `clipboard: dropped the sign that ${copied}, ${since}`;
 }
 
-// The journal's line for a sign whose moment was spent with no frame of
-// it seen: the act was answered that it was shown, so this is the one
-// trace that the copy it signed went unseen all the same.
+// The journal's line for a sign that went, by its moment or for another
+// copy's, with no frame of it seen: the act was answered that it was
+// shown, so this is the one trace that the copy it signed went unseen all
+// the same.
 function unseen(ask) {
     return `clipboard: the sign that ${copySaid(ask)} went unseen, no frame of it said shown`;
 }

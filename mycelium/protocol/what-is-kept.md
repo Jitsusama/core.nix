@@ -8,7 +8,7 @@ between machines:
 | Written once by id | messages | each machine holds the union of all |
 | One writer | a session's presence, what a machine is | only its own machine writes it; others hold copies |
 | Shared files | a shared quest's record | each machine holds the same, settled as below |
-| This machine's own | read markers, the queue, what is said to `#machine`, held sessions | never |
+| This machine's own | read markers, the queue, what is said to `#machine`, held sessions, what a worker's node kept of the quests it read from the machine it hangs from, its count of the reads it answered from a copy | never |
 
 Since nothing has two writers, no machine waits on another to agree, and
 a machine asleep only means its records arrive when it wakes.

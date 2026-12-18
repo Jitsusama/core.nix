@@ -18,8 +18,8 @@ to judge by, it judges nothing and ends 78.
 | `reads-back.sh` | its part that reads one carry back: where the session    |
 |                 | stands, what it says of its carry, its arrival's file,   |
 |                 | and what it keeps of the paths that file says stayed     |
-| `ends.sh`       | its part that counts what a run did and says its last    |
-|                 | lines                                                    |
+| `ends.sh`       | its part that counts what a run did, says its last lines |
+|                 | and keeps the sessions another landing machine may take  |
 | `carries.sh`    | its part that asks a carry and looks at those out at     |
 |                 | once, each beside the others, until each came in, and at |
 |                 | one refused whose order stands until it went or lapsed   |
@@ -50,7 +50,8 @@ again, `../tests/empties-a-machine-at-once.sh` to how many carries it
 has out at once, `../tests/empties-a-machine-together.sh` to how it
 moves the sessions of one hypha together,
 `../tests/empties-a-machine-refused.sh` to what it says of a carry that
-failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
+failed at a step and keeps of a session the landing machine took no
+more of, `../tests/empties-a-machine-laid-late.sh` to what
 it makes of a scratch laid late,
 `../tests/empties-a-machine-cordons.sh` to how it cordons the machine
 left, `../tests/empties-a-machine-stands.sh` to what it makes of an
@@ -174,7 +175,32 @@ fails for any other reason passes its session over. The machine left sends
 one machine only as many hyphae on its own word as a machine takes on one
 machine's, by its own record of carries, and its node refuses the carry of
 one more before the session is told: that session is counted as one the
-node refused and stays, until the run is asked with another landing machine.
+node refused and stays, until the machine is emptied to another landing
+machine.
+
+Each session that stayed so is a row of `another-landing.tsv` under the
+state folder as the run closes: when, the machine left, the landing
+machine, the session's address, its hypha and 240 characters of the
+refusal at the most, a tab between, in the order of their addresses.
+The file is one run's word, for whatever asked the run to read which
+sessions to ask onto another landing machine (`--only`): it is written
+whole, to a file made beside it and renamed, so it holds no more rows
+than the machine left had sessions; a run that closes with no such
+session takes an earlier run's file away; and a dry run leaves it as it
+is. A session is a row by how its last asking ended, so one refused so
+the first time round and otherwise the next is none. The run's end says
+how many stay: `MACHINE carries no more to MACHINE on its own word: N
+sessions stay, each a row of` and the file, `until MACHINE is emptied to
+another landing machine`. The run ends 0 all the same, as for any carry
+the node refused. It tells this refusal from the node's others by that
+node's own words in the carry's answer: ` hyphae on its own word, its
+most to one machine, ` and, after them, `: ask for another machine`.
+`../tests/empties-a-machine-refused.sh` reads the refusal from
+the node's source, so neither side is reworded alone. Known wrong: a
+run that ends before its last lines, as one that finds no session on
+the machine left or one stopped from outside, leaves an earlier run's
+file where it lies, so whatever reads the file takes it away before it
+asks a run.
 
 ## What Bars a Release
 

@@ -37,9 +37,9 @@ export function catchUpAtStart(
 	const front = m.front;
 	// Started again or ended meanwhile, this start has nothing more to say.
 	const standing = () => m.front === front && m.peer === peer;
-	// A Pause left in its inbox is taken seconds from now, so what
-	// waits there is read first: nothing caught up on meanwhile starts
-	// a run on a session its person paused.
+	// A Pause left in its inbox is taken once every extension has
+	// started, so what waits there is read first: nothing caught up on
+	// meanwhile starts a run on a session its person paused.
 	f.steer(m.paths.steer, f.readWhatWasHeld);
 	const left = f.pauseLeft();
 	// Only the days a message after `since` can rest in: listing every

@@ -23,6 +23,8 @@ USAGE = 64
 SECONDS = 180
 # How many dirtiers the file names before it sums the rest.
 NAMED = 40
+# How many folders the syncs by folder name before their rest are summed.
+FOLDERS_NAMED = 250
 
 
 def run(program: str, *asked: str) -> subprocess.CompletedProcess[str]:
@@ -369,6 +371,19 @@ def the_index_names_who_made_its_blocks_be_copied(program: str, here: Path) -> N
     assert isinstance(syncs, dict), syncs
     assert len(syncs["syncs"]["most"]) == NAMED, syncs
     assert syncs["syncs"]["rest"] == {"rows": 2, "syncs": 3}, syncs
+    # The syncs by folder name many more: a folder is known only by being named, and on a
+    # laptop forty rows left 240 of a count's 599 syncs in folders no row named.
+    apart = "".join(
+        f"@synced[{home}, {300 + place}, {agents}, pi]: {place + 1}\n"
+        for place in range(FOLDERS_NAMED + 2)
+    )
+    folders = lay(program, root, before, dirtied, apart)["index"]
+    assert isinstance(folders, dict), folders
+    assert len(folders["folders"]["most"]) == FOLDERS_NAMED, folders
+    assert folders["folders"]["most"][0] == folder(
+        "subvolume 257", 300 + FOLDERS_NAMED + 1, "pi", FOLDERS_NAMED + 2
+    ), folders
+    assert folders["folders"]["rest"] == {"rows": 2, "syncs": 3}, folders
     # One tree copied by more makers than a list names is still summed whole by tree: on
     # a laptop a fifth of the copies fell among the rows no list named.
     spread = "".join(f"@copied[2, false, {agents}, c{place:02}]: 1\n" for place in range(NAMED + 2))

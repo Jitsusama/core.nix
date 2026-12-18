@@ -65,7 +65,8 @@ fn row(realm: &Realm, carry: &Value, titles: &HashMap<&str, &str>) -> Value {
         |cell| cell_row::name(realm, cell),
     );
     let by = cell_row::carrier(realm, carry);
-    let mut row = carries::listed(carry, PLACE, &name, by, words);
+    let called = |name: &str| realm.called(name).to_owned();
+    let mut row = carries::listed(carry, (PLACE, &name), by, (words, &called));
     if let Some(role) = role(rank(carry, realm.now_ms)) {
         row["hue"] = json!(role);
     }

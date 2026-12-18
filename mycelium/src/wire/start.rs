@@ -166,6 +166,37 @@ pub struct Start {
     pub behind: Behind,
 }
 
+impl Start {
+    /// A start of `command` where `work` places it that says nothing
+    /// more: no folder, title or name of its own, and none of the
+    /// words a node lays on one. A start is written over it with
+    /// only what it is about (`..Start::bare(work, command)`), so a
+    /// word a start gains is said here once and costs no other
+    /// start a line.
+    #[must_use]
+    pub fn bare(work: Work, command: Vec<String>) -> Self {
+        Self {
+            work,
+            folder: None,
+            strict: false,
+            command,
+            may_cost: false,
+            carries: false,
+            none_joined: false.into(),
+            once: None,
+            title: None,
+            owner: None,
+            zone: None,
+            made_by: None,
+            asked: None,
+            starter: None,
+            arrival_kept: false.into(),
+            unattended: Unattended::Unsaid,
+            behind: false.into(),
+        }
+    }
+}
+
 /// The longest title a start may name, in characters, so a cell's name
 /// fits a line of the map.
 pub const TITLE_LONGEST: usize = 120;

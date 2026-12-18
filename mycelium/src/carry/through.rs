@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use self::mark_named::{controls, names_a_mark};
+use self::own_name::carrys_name;
 use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
 use super::{
@@ -37,8 +38,10 @@ mod looks;
 mod mark_named;
 pub(crate) mod may_be_given;
 mod named_in;
+mod own_name;
 mod pi_carry_said;
 mod stands;
+mod woken;
 pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
 pub use stands::Stands;
 
@@ -119,6 +122,9 @@ pub struct Through {
     until: Instant,
     /// How long the next look of the wait in hand is slept for.
     looks: looks::Looks,
+    /// The sessions these hands started, and the node's word that
+    /// ends a look's sleep as one runs where it was started.
+    woken: woken::Woken,
     /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
     /// from the first, and none until then.
     afresh_by: Option<Instant>,
@@ -186,20 +192,6 @@ enum Gave {
     Own,
 }
 
-/// A name no other carry on this machine goes by, for what one
-/// makes to be told from another's: this process, the moment, and
-/// how many it has named.
-fn carrys_name() -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NAMED: AtomicU64 = AtomicU64::new(0);
-    format!(
-        "{}-{}-{}",
-        std::process::id(),
-        jiff::Timestamp::now().as_nanosecond(),
-        NAMED.fetch_add(1, Ordering::Relaxed)
-    )
-}
-
 impl Through {
     /// Hands for carrying `quest` through the node at `socket`, with the
     /// quest's share in `shares`, waiting no longer than `patience` for
@@ -216,9 +208,10 @@ impl Through {
             asking: None,
             arriving: None,
             stopped: None,
+            looks: looks::Looks::over(&shares.scratch, &handover),
             shares,
             quest: quest.to_owned(),
-            looks: looks::Looks::over(&handover),
+            woken: woken::Woken::default(),
             handover,
             until: Instant::now() + patience,
             afresh_by: None,
@@ -1152,6 +1145,7 @@ impl Hands for Through {
     }
 
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
+        self.woken.started(&one.session, to);
         let from = self.read.get(&one.session).map(String::as_str);
         mark_started(&self.handover, &one.session, to, from)?;
         // Its mark keeps every carry from it now, so its hold goes:
@@ -1372,7 +1366,7 @@ impl Hands for Through {
         if Instant::now() >= self.until || self.stopped() {
             return false;
         }
-        self.looks.sleep();
+        self.woken.sleep(&mut self.looks);
         true
     }
 
@@ -1382,6 +1376,7 @@ impl Hands for Through {
         // that same wait going on, whose looks stay as far apart.
         if self.afresh_by.is_none() {
             self.looks.anew();
+            self.woken.lay(&self.socket);
         }
         let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
         self.until = (now + ANSWERED_WITHIN).min(most);
@@ -3320,6 +3315,7 @@ mod tests {
     mod filed_under;
     mod looks;
     mod unanswered;
+    mod woken;
     use std::collections::BTreeSet;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;

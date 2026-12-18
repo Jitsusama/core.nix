@@ -10,6 +10,11 @@
 //! window (node/line.rs): that it handed it on, or why it didn't,
 //! and never a word of his. Whoever reads a desk's journal then
 //! counts the lines he said so and the ones the node refused.
+//!
+//! And what the node made of his asking, from the window, for a
+//! session with no screen of pi's to take one (node/moved.rs), and
+//! how that move ended where the session said: it took pi's
+//! screen, or called the move off.
 
 use super::{Journal, Weight, kept};
 
@@ -37,6 +42,51 @@ impl Journal {
             }
         };
         let fields = [("PORTAL_SAID", went.to_owned()), ("PORTAL_NAME", by)];
+        self.send(weight, &message, &fields);
+    }
+
+    /// Says the node handed the session of the cell called `by`
+    /// his asking, from the window, that it take pi's screen, or
+    /// `refused` it and why.
+    pub fn screen_asked(&self, by: &str, refused: Option<&str>) {
+        let by = kept(by);
+        let asked = format!("he asked here for pi's screen for {by}'s session");
+        let (weight, went, message) = match refused.map(kept) {
+            None => (
+                Weight::Said,
+                "asked",
+                format!("{asked}, and the node handed it on"),
+            ),
+            Some(why) => (
+                Weight::Odd,
+                "refused",
+                format!("{asked}, and the node refused: {why}"),
+            ),
+        };
+        let fields = [("PORTAL_SCREEN", went.to_owned()), ("PORTAL_NAME", by)];
+        self.send(weight, &message, &fields);
+    }
+
+    /// Says how the move he asked for from the window ended for
+    /// the session of the cell called `by`, as that session said:
+    /// it took pi's screen, or called the move `off` and why.
+    pub fn screen_came(&self, by: &str, off: Option<&str>) {
+        let by = kept(by);
+        let (weight, went, message) = match off.map(kept) {
+            None => {
+                let given = format!("{by}'s session took the screen of pi's he asked for here");
+                (Weight::Said, "given", given)
+            }
+            Some(why) => {
+                let asked = format!("{by}'s session called off the move to pi's screen");
+                (
+                    Weight::Odd,
+                    "off",
+                    format!("{asked} he asked for here: {why}"),
+                )
+            }
+        };
+        let fields = [("PORTAL_SCREEN", went.to_owned()), ("PORTAL_NAME", by)];
         self.send(weight, &message, &fields);
     }
 }
@@ -76,6 +126,24 @@ mod tests {
                     this node didn't see\\u{a}his login say it\nPRIORITY=4\n\
                     SYSLOG_IDENTIFIER=portal\nPORTAL_SAID=refused\nPORTAL_NAME=Gate on a Room\n";
         assert_eq!(entry, said, "what the journal is told of a line refused");
+        gone(&folder);
+    }
+
+    #[test]
+    fn his_asking_for_pi_s_screen_is_an_entry_that_says_how_the_node_took_it() {
+        let (heard, journal, folder) = listening("screen-asked");
+        journal.screen_asked("Gate on a Room", None);
+        let entry = next(&heard).expect("an entry for an ask handed on");
+        let said = "MESSAGE=he asked here for pi's screen for Gate on a Room's session, and \
+                    the node handed it on\nPRIORITY=6\nSYSLOG_IDENTIFIER=portal\n\
+                    PORTAL_SCREEN=asked\nPORTAL_NAME=Gate on a Room\n";
+        assert_eq!(entry, said, "what the journal is told of an ask handed on");
+        journal.screen_asked("Gate on a Room", Some("no cell is held\nat GATE01"));
+        let entry = next(&heard).expect("an entry for an ask refused");
+        let said = "MESSAGE=he asked here for pi's screen for Gate on a Room's session, and \
+                    the node refused: no cell is held\\u{a}at GATE01\nPRIORITY=4\n\
+                    SYSLOG_IDENTIFIER=portal\nPORTAL_SCREEN=refused\nPORTAL_NAME=Gate on a Room\n";
+        assert_eq!(entry, said, "what the journal is told of an ask refused");
         gone(&folder);
     }
 }

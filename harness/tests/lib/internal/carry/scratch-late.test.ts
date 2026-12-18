@@ -191,7 +191,11 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 		const one = await cameOn();
 		writeFileSync(join(one.from, ARCHIVE), "x".repeat(512));
 
-		expect(one.lays(), "it says it awaits the rest").toEqual({ did: "awaits" });
+		expect(one.lays(), "it says it awaits the rest").toEqual({
+			did: "awaits",
+			stands:
+				"the file under its archive's name holds 512 bytes where its done file gives 2560, so nothing was laid; the archive is laid once it lands at that size",
+		});
 		expect(recorded(one.scratch).scratch).toEqual(one.lacking);
 	});
 

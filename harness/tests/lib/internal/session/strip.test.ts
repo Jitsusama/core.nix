@@ -3,7 +3,6 @@
  * held to its words and its time, and anything else left out.
  */
 
-import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import {
 	onStrip,
@@ -11,18 +10,7 @@ import {
 	type StripSaid,
 	sayStrip,
 } from "../../../../lib/internal/session/strip.ts";
-
-/** A bus as pi's: emit and on, with a disposer. */
-function bus() {
-	const emitter = new EventEmitter();
-	return {
-		emit: (channel: string, data: unknown) => emitter.emit(channel, data),
-		on: (channel: string, handler: (data: unknown) => void) => {
-			emitter.on(channel, handler);
-			return () => emitter.off(channel, handler);
-		},
-	};
-}
+import { bus } from "./bus.ts";
 
 const noon = Date.parse("2026-12-05T17:00:00.000Z");
 

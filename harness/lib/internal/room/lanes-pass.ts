@@ -26,6 +26,11 @@
  *   have passed and that work is kept afresh, a few a pass, its days
  *   begun again where something stands in it, and a living session
  *   that asks gets it back (`lane-aside.ts`);
+ * - a keep of that work past the days nothing takes it for is named,
+ *   and taken by a pass a day or more after, a few a pass
+ *   (`lane-aside-keep-goes.ts`), and the rows of who asked a folder
+ *   back are dropped once the folder lies nowhere
+ *   (`lane-asked-back.ts`): neither by a pass that stands down;
  * - a living session's folder is left, and that session is told so
  *   by its address, once, kept in a file beside the list: of several
  *   living sessions that began in one, the one the folder is named
@@ -79,6 +84,8 @@ import {
 	UNKEPT_CAME,
 } from "./lane-aside.ts";
 import { LINKED_WITHIN } from "./lane-aside-door.ts";
+import { type KeepsWent, keepsSaid } from "./lane-aside-keep-goes.ts";
+import { type RowsDropped, rowsSaid } from "./lane-asked-back.ts";
 import type { LaneWent } from "./lane-goes.ts";
 import {
 	type LaneJudged,
@@ -97,6 +104,15 @@ const TAKEN_A_PASS = 6;
 
 /** How long from its start a pass goes on starting takes unless told. */
 const TAKES_WITHIN_MS = 20 * 60 * 1000;
+
+/** What a pass did with what outlasts a folder set aside. */
+export interface KeptPassed {
+	/** The place keeps are made in, and what came of those in it. */
+	readonly place: string;
+	readonly keeps: KeepsWent;
+	/** The rows dropped of who asked back a folder that lies nowhere now. */
+	readonly rows: RowsDropped;
+}
 
 /** A session a folder's records name, before the node is asked of it. */
 export type SessionNamed = Omit<SessionRead, "node">;
@@ -138,6 +154,15 @@ export interface LanesPassAsk {
 		readonly keeps?: (row: AsideRow) => Promise<AsideKept>;
 		/** Takes one whose quiet days have passed, or finishes a removal begun. */
 		readonly goes: (row: AsideRow) => Promise<AsideWent>;
+		/**
+		 * Names and takes the keeps past their days and drops the rows
+		 * of folders that lie nowhere, asked only of a pass that doesn't
+		 * stand down and given how it is asked whether it does, before
+		 * each take; neither where left out.
+		 */
+		readonly kept?: (
+			standsDown: LanesPassAsk["standsDown"],
+		) => Promise<KeptPassed>;
 		readonly quietMs?: number;
 	};
 	/** Says `text` to the session at `address`; answers why it wasn't said, or nothing. */
@@ -177,6 +202,8 @@ export interface LanesPassed {
 	readonly asideUnkeptForGood: number;
 	/** Why the folders set aside couldn't be listed. */
 	readonly asideUnread?: string;
+	/** What came of the keeps and of the rows of who asked a folder back, or why neither was judged. */
+	readonly keeps?: KeptPassed | string;
 	/** The ended sessions' folders a take left, and why the first was. */
 	readonly kept: number;
 	/** The bytes those hold, and whether any holds more than were counted. */
@@ -526,6 +553,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 	let asideKeptBytes = 0;
 	let asideUnkept = 0;
 	let asideUnkeptForGood = 0;
+	let keptPassed: KeptPassed | string | undefined;
 	/** Counts a folder whose git work couldn't be kept, by why its row says. */
 	const unkept = (came: string | undefined) => {
 		asideUnkept += 1;
@@ -605,6 +633,9 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 		(await whole(ask.standsDown)) === undefined
 	) {
 		notesAloneCleared(ask.asides.place);
+		keptPassed = await whole<KeptPassed | undefined>(
+			async () => await ask.asides?.kept?.(ask.standsDown),
+		);
 	}
 	// Read in part, the records name no living session to tell, and the
 	// file of who was told stays as it is.
@@ -626,6 +657,7 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 		asideUnkept,
 		asideUnkeptForGood,
 		...(aside.unread === undefined ? {} : { asideUnread: aside.unread }),
+		...(keptPassed === undefined ? {} : { keeps: keptPassed }),
 		kept,
 		keptBytes,
 		keptOver,
@@ -640,6 +672,15 @@ export async function lanesPass(ask: LanesPassAsk): Promise<LanesPassed> {
 			? { notTaken }
 			: {}),
 	};
+}
+
+/** What a pass's line says of the keeps and the rows of who asked a folder back: nothing where neither was asked. */
+function keptLine(kept: LanesPassed["keeps"]): string[] {
+	if (kept === undefined) return [];
+	if (typeof kept === "string") {
+		return [`the keeps of their git work couldn't be judged (${kept})`];
+	}
+	return [`${keepsSaid(kept.keeps, kept.place)}; ${rowsSaid(kept.rows)}`];
 }
 
 /** The line a pass gives its runner's journal. */
@@ -662,6 +703,7 @@ export function lanesLine(passed: LanesPassed): string {
 	return [
 		`session folders: ${passed.listed} listed in ${passed.listAt}: ${passed.ended} of ended sessions (${passed.taken} taken, holding ${passed.takenBytes} bytes; ${passed.asided} set aside whole with a note, holding ${passed.asidedBytes} bytes; ${passed.kept} kept by their take${kept}; ${passed.stood} with something standing in them)`,
 		`${passed.asideStood} set aside before this pass (${passed.asideKept} with git work kept whole now, in ${passed.asideKeptBytes} bytes; ${passed.asideUnkept} whose git work couldn't be kept, ${passed.asideUnkeptForGood} of them for a tree no git reads until the folder is given back; ${passed.asideGone} gone now after their quiet days, holding ${passed.asideGoneBytes} bytes)${asideUnread}`,
+		...keptLine(passed.keeps),
 		`${passed.lives} of living sessions (${passed.told} told now)`,
 		`${passed.unknown} not known${unread}${passed.notTaken === undefined ? "" : `; took no more: ${passed.notTaken}`}${unwritten}`,
 	].join(", ");

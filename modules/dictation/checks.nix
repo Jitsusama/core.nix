@@ -34,6 +34,51 @@
 # Dictation runs on OpenVINO and its surface in Quickshell, both only on
 # Linux, so a Mac doesn't evaluate these.
 // onLinux {
+  # A switch restarts dictation's service only for what it's built from.
+  # Its unit runs the package built from its own crate
+  # (service/package.nix), that package's source holds its crate and the
+  # terminal kit and nothing else, and the unit names the crate above's
+  # package nowhere, its environment included, so a change under that
+  # crate's own files, where call-transcripts, screen-text, meaning and
+  # noise-cancelled live, moves nothing the unit says. While the unit
+  # named that crate's package each such change restarted the service,
+  # which then loads 1.3 GiB whatever memory is free. A crate added to
+  # what it's built from is named here too, so what restarts it is chosen
+  # rather than found out. It can't tell what in dictation's crate only
+  # the crate above runs (service/src/lib.rs names it): a change there
+  # still restarts the service. Nor does it read through a script the
+  # unit might come to run.
+  dictation-starts-again-for-its-own-alone =
+    let
+      # Both packages as the machine's own packages build them, so an
+      # overlay on the role moves them here as it does in the unit.
+      service = graphical.pkgs.callPackage ./service/package.nix { };
+      above = graphical.pkgs.callPackage ./package.nix { };
+      unit = (account graphical).systemd.user.services.dictation;
+      # home-manager keeps what a unit runs as a list, of one line here.
+      runs = toString unit.Service.ExecStart;
+      # What failed is said without the paths' context, or saying it would
+      # build every package the unit names first.
+      said = builtins.unsafeDiscardStringContext;
+      own = [
+        "dictation/service/"
+        "terminal-kit/"
+      ];
+      source = "${service.src}";
+      files = map (lib.removePrefix "${source}/") (lib.filesystem.listFilesRecursive source);
+      others = lib.filter (file: !lib.any (folder: lib.hasPrefix folder file) own) files;
+      runsOwn = lib.hasPrefix "${service}/bin/dictation serve " runs;
+      namesAbove = lib.hasInfix (said "${above}") (said (builtins.toJSON unit));
+    in
+    holds "dictation-starts-again-for-its-own-alone" (
+      if others != [ ] then
+        "Dictation's service is built from more than its own crate and the kit: ${said (toString others)}"
+      else if !runsOwn then
+        "Dictation's unit runs another package than its own crate's: ${said runs}"
+      else
+        "Dictation's unit names the crate above's package, whose changes then restart it: ${said "${above}"}"
+    ) (others == [ ] && runsOwn && !namesAbove);
+
   # What dictation's surface says in each state, its wave and its count
   # down, as tests/speaking.qml holds them, in Qt's own engine.
   dictation-says-what-its-doing =
@@ -69,16 +114,18 @@
   '';
 
   # dictation's tests run as it builds: its spectrogram matches the one that
-  # transcribed a clip word for word, its transform the plain sum, its
-  # vocabulary reads back into text and words into tokens, Parakeet's own
-  # gives each word its text has, and silence or a moment isn't heard.
-  dictation-works-it-out = pkgs.callPackage ./package.nix { };
+  # transcribed a clip word for word, its transform the plain sum, and its
+  # vocabulary reads back into text and words into tokens. The crate above
+  # runs its own as it builds for each check below that runs one of its
+  # programs: Parakeet's vocabulary gives each word its text has, and
+  # silence or a moment isn't heard.
+  dictation-works-it-out = pkgs.callPackage ./service/package.nix { };
 
   # The whole of dictation's Whisper, on the CPU as a machine with no NPU
   # runs it: whisper.cpp's public clip, read and typed back word for word.
   dictation-hears-the-clip =
     let
-      dictation = pkgs.callPackage ./package.nix { };
+      dictation = pkgs.callPackage ./service/package.nix { };
       model = pkgs.callPackage ./model.nix { };
       clip = "${pkgs.whisper-cpp.src}/samples/jfk.wav";
       want = lib.concatStringsSep " " [
@@ -102,7 +149,7 @@
   # reach the decoder.
   dictation-writes-the-words-it-knows =
     let
-      dictation = pkgs.callPackage ./package.nix { };
+      dictation = pkgs.callPackage ./service/package.nix { };
       model = pkgs.callPackage ./model.nix { };
       name = "Penetanguishene";
       words = pkgs.writeText "dictation-words" "${name}\n";
@@ -470,7 +517,7 @@
   # spells the 2 out, which the guard refuses, so the take is typed as said.
   dictation-tidies-a-take =
     let
-      dictation = pkgs.callPackage ./package.nix { };
+      dictation = pkgs.callPackage ./service/package.nix { };
       model = pkgs.callPackage ./tidy-model.nix { };
       takes = pkgs.writeText "dictation-takes" ''
         um so I think we should uh we should merge it tomorrow morning
@@ -492,7 +539,13 @@
       touch $out
     '';
 
-  # clippy finds nothing in dictation, its tests included.
+  # clippy finds nothing in dictation's own crate, its tests included.
+  dictation-service-passes-clippy = passesClippy "dictation-service-passes-clippy" (
+    pkgs.callPackage ./service/package.nix { }
+  );
+
+  # clippy finds nothing in the crate above it, call-transcripts,
+  # screen-text, meaning and noise-cancelled, its tests included.
   dictation-passes-clippy = passesClippy "dictation-passes-clippy" (
     pkgs.callPackage ./package.nix { }
   );

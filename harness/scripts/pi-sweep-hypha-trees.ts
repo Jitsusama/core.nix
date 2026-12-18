@@ -8,11 +8,13 @@
  * Apart from `pi-sweep.ts` since it joins two workflows, which import
  * nothing of each other: the pass and the hyphae are the hypha
  * workflow's, and what a take is paced and logged by, what stands it
- * down and the modules that give providers are the tree sweep's.
+ * down, the modules that give providers and the check a node's word
+ * is held to before it lets anything go are the tree sweep's.
  */
 
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
 import { endedTreesPass } from "../extensions/quest-workflow/sessions/ended-trees-swept.ts";
+import { freesNothingFor } from "../extensions/work-integration/node-word-frees.ts";
 import { logSweep } from "../extensions/work-integration/sweep.ts";
 import { ON_A_CALL } from "../extensions/work-integration/sweep-call.ts";
 import { callLook } from "../extensions/work-integration/sweep-passes.ts";
@@ -47,6 +49,10 @@ export interface HyphaTreesRun {
 	readonly tell: (line: string) => void;
 	/** The pause before each take but the first, as the sweep's idle takes have. */
 	readonly between: () => Promise<void>;
+	/** The store of this realm's hyphae; the machine's own by default. */
+	readonly questsRoot?: () => Promise<string>;
+	/** The pass made; the hypha workflow's own by default. */
+	readonly pass?: typeof endedTreesPass;
 }
 
 /**
@@ -59,15 +65,19 @@ export async function hyphaTreesRun({
 	loadWithinMs,
 	tell,
 	between,
+	questsRoot = questsRootNow,
+	pass = endedTreesPass,
 }: HyphaTreesRun): Promise<number> {
 	try {
 		await loadHyphaTreeProviders(env.PI_SWEEP_PROVIDERS, loadWithinMs, tell);
-		await endedTreesPass({
-			questsRoot: await questsRootNow(),
+		await pass({
+			questsRoot: await questsRoot(),
 			listOnly,
 			tell,
 			log: logSweep,
 			between,
+			// Without it the node's word lets no tree go (node-word-frees.ts).
+			frees: freesNothingFor,
 			standsDownFor: async () =>
 				armedAct(env, Date.now()) ??
 				((await callLook()) ? ON_A_CALL : undefined),

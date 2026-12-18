@@ -21,7 +21,7 @@ use crate::facts;
 use crate::node::stops_starts::acts::Acting;
 use crate::node::stops_starts::armed::May;
 use crate::node::stops_starts::empties::{
-    Asked, EMPTIED_WITHIN, Emptied, Emptying, Hands, SETTLED_AFTER, STOPPED_WITHIN, With,
+    Asked, EMPTIED_WITHIN, Emptied, Emptying, Hands, Looked, SETTLED_AFTER, STOPPED_WITHIN, With,
     emptying_as, landings, stayed,
 };
 use crate::placement::CORDONED;
@@ -364,6 +364,7 @@ async fn an_emptying_runs_the_program_over_the_sessions_of_a_machine_cordoned() 
         .asks_empty(
             asked(with.clone()),
             (emptying.clone(), emptied.clone()),
+            Looked::default(),
             folder.clone(),
         )
         .await;
@@ -458,7 +459,12 @@ async fn a_program_that_ends_badly_leaves_the_cordon_and_says_its_last_words() {
         "echo 'TERN01 was not read back whole' >&2\nexit 1",
     );
     (skiff.clone())
-        .asks_empty(asked(with), (emptying, emptied.clone()), folder.clone())
+        .asks_empty(
+            asked(with),
+            (emptying, emptied.clone()),
+            Looked::default(),
+            folder.clone(),
+        )
         .await;
     assert!(cordoned(&skiff), "the cordon stays");
     let may: May = [("osprey".to_owned(), None)].into();
@@ -489,7 +495,12 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
     let held = || (Acting::default(), Emptied::default());
     let with = program(dir.path(), "exit 0");
     (skiff.clone())
-        .asks_empty(asked(with.clone()), held(), folder.clone())
+        .asks_empty(
+            asked(with.clone()),
+            held(),
+            Looked::default(),
+            folder.clone(),
+        )
         .await;
     let line = kept_line(&folder);
     assert!(
@@ -510,7 +521,7 @@ async fn a_machine_not_the_nodes_to_stop_or_with_no_landing_is_not_emptied() {
     skiff.store.tell_copies(None);
     skiff
         .clone()
-        .asks_empty(nowhere, held(), folder.clone())
+        .asks_empty(nowhere, held(), Looked::default(), folder.clone())
         .await;
     assert_eq!(kept_line(&folder)["ended"], json!("no_landing"));
     assert_eq!(
