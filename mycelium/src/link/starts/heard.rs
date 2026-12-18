@@ -105,11 +105,11 @@ mod tests {
     const PATIENCE: Duration = Duration::from_secs(30);
 
     /// A link another process carries to the node whose asks `asks`
-    /// are, as its end says `line` to that node's socket, once the
+    /// are, as its end says `asked` to that node's socket, once the
     /// node's asks of the machine it names go through it: the link's
     /// end, which hangs up as it is dropped.
-    async fn carried_by(asks: &Asks, line: Value) -> Lines<BufReader<DuplexStream>> {
-        let said: Request = serde_json::from_value(line).expect("a link's line reads as an ask");
+    async fn carried_by(asks: &Asks, asked: Value) -> Lines<BufReader<DuplexStream>> {
+        let said: Request = serde_json::from_value(asked).expect("a link's line reads as an ask");
         let (node_end, link_end) = tokio::io::duplex(4096);
         let (reading, writing) = tokio::io::split(node_end);
         let asks = asks.clone();
