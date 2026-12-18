@@ -13781,10 +13781,8 @@ impl<S: Store> Shared<S> {
         claimed: &std::collections::BTreeSet<String>,
         now: jiff::Timestamp,
     ) -> BTreeMap<String, rests::Seen> {
-        let (out, marks) = (
-            self.carries_out(),
-            rests::Marks::read(self.shares.as_deref()),
-        );
+        let out = self.carries_out();
+        let marks = rests::Marks::read(self.shares.as_deref());
         let (held, starting) = {
             let inner = self.lock();
             let placed = |machine: &&String| inner.starts.placed_on(machine, now);
@@ -13843,6 +13841,7 @@ impl<S: Store> Shared<S> {
             Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
             Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => Ok(self.started_by(held)),
+            Request::StartedOn(asked) => self.started_on(asked),
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),

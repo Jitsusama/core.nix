@@ -149,6 +149,9 @@ What `../wire.rs` keeps apart from itself for its length:
   that began it, the words a link's end opens with where a
   carried session's arrival started nothing, and what a node's book
   of starts is asked to do.
+- `started_on.rs`: a hold on another machine that a cell started,
+  as the node whose book names it says it, the bounds of an ask for
+  such holds, and how a frame of a link says them as they move.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
 - `tell.rs`: a steer as a socket is asked for it, which is the
