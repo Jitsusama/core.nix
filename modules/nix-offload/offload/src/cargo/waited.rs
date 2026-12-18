@@ -154,21 +154,19 @@ mod tests {
     use super::*;
     use std::time::Instant;
 
-    fn shell(script: &str) -> Command {
-        let mut shell = Command::new("sh");
-        shell.args(["-c", script]);
-        shell
-    }
-
     #[test]
     fn a_program_that_ends_in_its_time_ends_as_it_did() {
-        let ended =
-            waited(&mut shell("exit 3"), Some(Duration::from_secs(60))).expect("the shell starts");
+        let ended = waited(
+            Command::new("sh").args(["-c", "exit 3"]),
+            Some(Duration::from_secs(60)),
+        )
+        .expect("the shell starts");
         assert!(
             matches!(&ended, Ended::As(status) if status.code() == Some(3)),
             "a shell that ended 3 was read as {ended:?}"
         );
-        let ended = waited(&mut shell("exit 4"), None).expect("the shell starts");
+        let ended =
+            waited(Command::new("sh").args(["-c", "exit 4"]), None).expect("the shell starts");
         assert!(
             matches!(&ended, Ended::As(status) if status.code() == Some(4)),
             "a shell waited for with no time ended as {ended:?}"
@@ -181,7 +179,7 @@ mod tests {
         // It ends at the stop, well inside the grace a deaf one is given:
         // its sleep is what the stop cuts short, never a time waited out.
         let ended = waited(
-            &mut shell("trap 'kill $!; exit 0' TERM; sleep 60 & wait"),
+            Command::new("sh").args(["-c", "trap 'kill $!; exit 0' TERM; sleep 60 & wait"]),
             Some(Duration::from_millis(300)),
         )
         .expect("the shell starts");
