@@ -132,7 +132,7 @@ pub fn asked(quest: Quest, named: impl Fn(&str) -> Option<Value>) -> Value {
 mod tests {
     use super::*;
 
-    fn quest(id: &str, rest: Value) -> Value {
+    fn quest(id: &str, rest: &Value) -> Value {
         let mut record = json!({"id": id, "status": "active"});
         let fields = rest.as_object().expect("fields");
         record
@@ -152,18 +152,18 @@ mod tests {
     #[test]
     fn a_quest_is_above_those_under_it_and_those_its_cell_asked_for() {
         let records = [
-            quest("QEST-1-ASKED0", json!({"asker": "person"})),
+            quest("QEST-1-ASKED0", &json!({"asker": "person"})),
             quest(
                 "QEST-2-RAMUS0",
-                json!({"parent": "QEST-1-ASKED0", "asker": "person"}),
+                &json!({"parent": "QEST-1-ASKED0", "asker": "person"}),
             ),
-            quest("QEST-3-SPROUT", json!({"asker": "ASKED0"})),
+            quest("QEST-3-SPROUT", &json!({"asker": "ASKED0"})),
             quest(
                 "QEST-4-SEALED",
-                json!({"asker": "ASKED0", "status": "concluded"}),
+                &json!({"asker": "ASKED0", "status": "concluded"}),
             ),
-            quest("QEST-5-FAROFF", json!({"asker": "NOBODY"})),
-            quest("QEST-6-ITSELF", json!({"asker": "ITSELF"})),
+            quest("QEST-5-FAROFF", &json!({"asker": "NOBODY"})),
+            quest("QEST-6-ITSELF", &json!({"asker": "ITSELF"})),
         ];
         let quests: Vec<Quest> = records.iter().map(Quest).collect();
         let parts = Parts::of(&quests);
@@ -172,8 +172,16 @@ mod tests {
             ["QEST-2-RAMUS0", "QEST-3-SPROUT"],
             "the open ones, in the order given; one sealed is no part to follow"
         );
-        assert_eq!(parts.above("QEST-2-RAMUS0"), Some("QEST-1-ASKED0"));
-        assert_eq!(parts.above("QEST-3-SPROUT"), Some("QEST-1-ASKED0"));
+        assert_eq!(
+            parts.above("QEST-2-RAMUS0"),
+            Some("QEST-1-ASKED0"),
+            "by its parent"
+        );
+        assert_eq!(
+            parts.above("QEST-3-SPROUT"),
+            Some("QEST-1-ASKED0"),
+            "by the cell that asked for it"
+        );
         assert_eq!(
             parts.above("QEST-4-SEALED"),
             Some("QEST-1-ASKED0"),
@@ -194,7 +202,11 @@ mod tests {
             None,
             "nor one that names itself"
         );
-        assert!(parts.under("QEST-3-SPROUT").is_empty());
+        assert_eq!(
+            parts.under("QEST-3-SPROUT"),
+            [] as [&str; 0],
+            "one nothing is under has no parts"
+        );
     }
 
     #[test]
@@ -210,16 +222,27 @@ mod tests {
             .collect();
         let held = held(&parts);
         let listed = held["parts"].as_array().expect("a list");
-        assert_eq!(listed.len(), MOST);
+        assert_eq!(listed.len(), MOST, "no more than a row lists");
         assert_eq!(listed[0], "QEST-1-PART05", "held up, so before the rest");
-        assert_eq!(listed[1], "QEST-1-PART13");
+        assert_eq!(
+            listed[1], "QEST-1-PART13",
+            "each held up, in the order given"
+        );
         assert_eq!(
             listed[2], "QEST-1-PART00",
             "then the rest as they were given"
         );
-        assert_eq!(held["more"], 2);
-        assert_eq!(reads(&parts, &words()), "Parts: 14, 2 held up.");
-        assert_eq!(reads(&parts[..3], &words()), "Parts: 3.");
+        assert_eq!(held["more"], 2, "those it leaves out are counted");
+        assert_eq!(
+            reads(&parts, &words()),
+            "Parts: 14, 2 held up.",
+            "every part counted, listed or not"
+        );
+        assert_eq!(
+            reads(&parts[..3], &words()),
+            "Parts: 3.",
+            "none held up says only how many"
+        );
         assert_eq!(
             reads(&[], &words()),
             "",
@@ -230,22 +253,34 @@ mod tests {
     #[test]
     fn a_row_says_who_asked_for_its_quest() {
         let named = |tag: &str| (tag == "ASKED0").then(|| json!({"id": "QEST-1-ASKED0"}));
-        let his = quest("QEST-1-ASKED0", json!({"asker": "person"}));
-        assert_eq!(asked(Quest(&his), named), json!({"person": true}));
-        let sprout = quest("QEST-3-SPROUT", json!({"asker": "ASKED0"}));
-        assert_eq!(asked(Quest(&sprout), named), json!({"id": "QEST-1-ASKED0"}));
+        let his = quest("QEST-1-ASKED0", &json!({"asker": "person"}));
+        assert_eq!(
+            asked(Quest(&his), named),
+            json!({"person": true}),
+            "the person, as its record says"
+        );
+        let sprout = quest("QEST-3-SPROUT", &json!({"asker": "ASKED0"}));
+        assert_eq!(
+            asked(Quest(&sprout), named),
+            json!({"id": "QEST-1-ASKED0"}),
+            "the quest of the cell that asked"
+        );
         let ramus = quest(
             "QEST-2-RAMUS0",
-            json!({"parent": "QEST-1-ASKED0", "asker": "ASKED0"}),
+            &json!({"parent": "QEST-1-ASKED0", "asker": "ASKED0"}),
         );
         assert_eq!(
             asked(Quest(&ramus), named),
             Value::Null,
             "its parent is said already"
         );
-        let unsaid = quest("QEST-7-UNSAID", json!({}));
-        assert_eq!(asked(Quest(&unsaid), named), Value::Null);
-        let far = quest("QEST-5-FAROFF", json!({"asker": "NOBODY"}));
+        let unsaid = quest("QEST-7-UNSAID", &json!({}));
+        assert_eq!(
+            asked(Quest(&unsaid), named),
+            Value::Null,
+            "a record naming nobody says nobody"
+        );
+        let far = quest("QEST-5-FAROFF", &json!({"asker": "NOBODY"}));
         assert_eq!(
             asked(Quest(&far), named),
             Value::Null,
