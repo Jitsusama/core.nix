@@ -76,14 +76,11 @@ writes src/report/cuts.rs 'pub total: f64,'
 # How long a pass stands, and where the watch writes and listens.
 reads 'stands=660'
 writes src/daemon.rs 'pub(crate) const FAILING: Duration = Duration::from_mins(2 * 5 + 1);'
-# shellcheck disable=SC2016 # Each is the script's own text, unexpanded.
-{
-	reads '$folder/socket'
-	reads 'collection=$folder/collection.json'
-	reads 'status=$folder/status.json'
-	grep -qF '"$XDG_RUNTIME_DIR/spend-watch"' "$reader" ||
-		fail "the reader's program no longer reads the watch under the runtime folder"
-}
+reads "\$folder/socket"
+reads "collection=\$folder/collection.json"
+reads "status=\$folder/status.json"
+grep -qF "\"\$XDG_RUNTIME_DIR/spend-watch\"" "$reader" ||
+	fail "the reader's program no longer reads the watch under the runtime folder"
 writes home.nix 'RuntimeDirectory = "spend-watch";'
 grep -qF '.join("socket")' "$watch/src/config.rs" ||
 	fail "spend-watch no longer listens at its runtime folder's socket"

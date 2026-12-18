@@ -118,15 +118,15 @@ in
       the account's AI use has cost, as `spend-watch` on this machine
       keeps it: `spend/WORD` for the whole account, and
       `spend/WORD/hyphae/TAG` for one hypha's spend, by its tag, the
-      last part of its id. Saying it says the `spend` source to the node, and a reader
-      then asks the home realm's node each minute what its cells sense
-      of it and hands on, of each unit wanted, `today` and `month`:
-      the dollars spent since the local day began and since the month's
-      first day, cut down to a whole number, and nothing else. The
-      account's are what the watch's last pass summed; a hypha's are a
-      floor, the watch's figure for the sessions on that hypha whose
-      logs it reads, with none of a hypha under it, and 0 for a hypha
-      it names nothing of. A figure summed more than eleven minutes ago
+      last part of its id. Saying it says the `spend` source to the
+      node, and a reader then asks the home realm's node each minute
+      what its cells sense of it and hands on, of each unit wanted,
+      `today` and `month`: the dollars spent since the local day began
+      and since the month's first day, cut down to a whole number, and
+      nothing else. The account's are what the watch's last pass
+      summed; a hypha's are a floor, the watch's figure for the
+      sessions on that hypha whose logs it reads, with nothing of a
+      ramus under it, and 0 for a hypha it names nothing of. A figure summed more than eleven minutes ago
       is unsaid, and so is every figure on an account that runs no
       `spend-watch`, where the reader says each round that it read
       nothing. None by default, and with none nothing is said or read.

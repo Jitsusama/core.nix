@@ -57,7 +57,7 @@ trap 'exit 75' ERR
 case "${1:-}" in
 -h | --help)
 	cat <<'EOF'
-mycelium-spend-counts  read what AI use has cost, in whole dollars
+mycelium-spend-counts  read the spend on AI use, in dollars
 
   Reads each unit named on its input, one JSON line a
   unit, from what spend-watch keeps in FOLDER, and says
@@ -74,7 +74,7 @@ USAGE
   mycelium-spend-counts read WORD FOLDER
 
 EXAMPLES
-  mycelium-spend-counts read kestrel /run/user/1000/spend-watch
+  mycelium-spend-counts read kestrel /run/spend-watch
 
 EXIT
   0     every unit was read

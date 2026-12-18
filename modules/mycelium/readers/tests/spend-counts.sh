@@ -212,8 +212,8 @@ holds 69 "" "a watch that has written no collection"
 # Asked as other than its usage it reads nothing.
 for words in "" "read" "read kestrel" "read Kestrel $folder" "write kestrel $folder"; do
 	ended=0
-	# shellcheck disable=SC2086 # The words are parted on purpose.
-	bash "$counts" $words </dev/null >"$work/said" 2>/dev/null || ended=$?
+	read -ra parted <<<"$words"
+	bash "$counts" "${parted[@]}" </dev/null >"$work/said" 2>/dev/null || ended=$?
 	[[ $ended == 64 && ! -s $work/said ]] || fail "asked as '$words' it ended $ended"
 done
 bash "$counts" --help | grep -q '^USAGE$' || fail "its help names no usage"
