@@ -175,8 +175,8 @@ fn walked(dir: &Path, roots: &[(&str, &Path)]) -> Counted {
     let asked = fs::File::open(dir).unwrap().into();
     let state = tempfile::tempdir().unwrap();
     let said = "this case";
-    let counted =
-        disk_guard::walked::disk(&asked, dir, &classes, &[], state.path(), said, &|| false);
+    let never: (&dyn Fn() -> bool, &dyn Fn() -> bool) = (&|| false, &|| false);
+    let counted = disk_guard::walked::disk(&asked, dir, &classes, &[], state.path(), said, never);
     counted.unwrap().unwrap()
 }
 

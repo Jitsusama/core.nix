@@ -649,8 +649,8 @@ export interface ParkAsk {
 export interface Parking {
 	readonly session: string;
 	addresses: readonly string[];
+	paused?: true;
 	quest?: string;
-	/** The file its holder wakes it on, which its presence says too. */
 	readonly wake?: string;
 	/** Its steer inboxes and which steers wake it, as the mesh says. */
 	steers?: HolderSteers;

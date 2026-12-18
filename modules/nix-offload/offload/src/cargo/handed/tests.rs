@@ -204,6 +204,15 @@ fn an_origin_is_handed_over_without_what_signs_in() {
             "ssh://git@github.com/o/r",
         ),
         ("ssh://:secret@github.com/o/r", "ssh://github.com/o/r"),
+        // A helper named before the scheme leaves it what fetches.
+        (
+            "helper::https://token@github.com/o/r",
+            "helper::https://github.com/o/r",
+        ),
+        (
+            "helper::ssh://git@github.com/o/r",
+            "helper::ssh://git@github.com/o/r",
+        ),
         // An at in the path is the path's own.
         ("https://github.com/o/r@v1", "https://github.com/o/r@v1"),
         ("git@github.com:o/r", "git@github.com:o/r"),
@@ -449,7 +458,7 @@ fn said_of(ended: Ended) -> (u8, String, String) {
 // had stopped its run, the one end where the run surely goes on.
 #[test]
 fn a_program_ended_for_not_heeding_its_stop_is_said_as_a_run_still_going() {
-    let (code, what, why) = said_of(Ended::Outlasted { heeded: false });
+    let (code, what, why) = said_of(Ended::Outlasted { heeded: None });
     assert_eq!(code, 69, "{what}");
     assert_eq!(
         (what.as_str(), why.as_str()),
@@ -468,21 +477,46 @@ fn a_program_ended_for_not_heeding_its_stop_is_said_as_a_run_still_going() {
             "hand-over was ended, so the run it started may still be going where it went"
         )
     );
-    let (code, _, why) = said_of(Ended::Outlasted { heeded: true });
+    // What it ended with is the one word on whether the run was put
+    // down, and was dropped: a 0 and a 69 read the same.
+    let (code, _, why) = said_of(Ended::Outlasted { heeded: Some(3) });
     assert_eq!(code, 69);
     assert_eq!(
-        why, "hand-over was told to stop, and the run it started is its to stop too",
-        "a program that heeded its stop was said as one that hadn't"
+        why, "hand-over was told to stop, and ended 3; the run it started is its to stop too",
+        "a program that heeded its stop was said as one that hadn't, or without its code"
     );
-    let (code, what, why) = said_of(Ended::Held);
+    let (code, what, why) = said_of(Ended::Held { outlasted: true });
     assert_eq!(code, 69, "{what}");
     assert_eq!(
         (what.as_str(), why.as_str()),
         (
-            "cargo test was handed to hand-over, which hadn't ended 10 s after it was told to \
-             stop",
-            "hand-over couldn't be ended from here and goes on, so the run it started may \
-             still be going where it went"
+            "cargo test was handed to hand-over, which hadn't ended after 1 minute and \
+             couldn't be stopped from here",
+            "hand-over goes on, no longer waited for, so the run it started may still be \
+             going where it went"
+        )
+    );
+    let (code, what, _) = said_of(Ended::Held { outlasted: false });
+    assert_eq!(
+        (code, what.as_str()),
+        (
+            69,
+            "cargo test was stopped here, and hand-over couldn't be stopped from here"
+        )
+    );
+}
+
+// Read as a program that couldn't start, one whose end couldn't be read
+// was said as a run that never was, and refused.
+#[test]
+fn a_program_whose_end_cant_be_read_is_said_as_a_run_that_may_still_be_going() {
+    let (code, what, why) = said_of(Ended::Unread(std::io::Error::other("no child")));
+    assert_eq!(code, 69, "{what}");
+    assert_eq!(
+        (what.as_str(), why.as_str()),
+        (
+            "cargo test was handed to hand-over, and how that ended couldn't be read",
+            "no child, so the run it started may still be going where it went"
         )
     );
 }

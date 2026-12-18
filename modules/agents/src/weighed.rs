@@ -11,13 +11,14 @@ use crate::turns::Weighing;
 
 /// The fields by which a session says how it does (turns.rs's
 /// `differing` names them so): its step and what it is doing, how busy
-/// its machine is, what it spent, what it holds, and whether it works
-/// or listens and since when. None decides whether a record only a
-/// whole making makes (served.rs's `WHOLE`) is there but a fold's,
-/// which is looked for (served.rs's `lacks`), or its reach, named
-/// apart (turns.rs); a field not named here may bring a row, so what
-/// it moves is made with the rows.
-pub const DOING: [&str; 18] = [
+/// its machine is, what it spent, what it holds, what it landed, and
+/// whether it works or listens and since when. None decides whether a
+/// record only a whole making makes (served.rs's `WHOLE`) is there
+/// but a fold's, which is looked for (served.rs's `lacks`), its
+/// reach, named apart (turns.rs), or a landing's, which waits for the
+/// watch's pace ([`PACED`]); a field not named here may bring a row,
+/// so what it moves is made with the rows.
+pub const DOING: [&str; 19] = [
     "step",
     "doing",
     "since",
@@ -36,6 +37,7 @@ pub const DOING: [&str; 18] = [
     "presence.since",
     "presence.state",
     "presence.busy",
+    "presence.landings",
 ];
 
 /// Those of [`DOING`] that no record told at once reads (served.rs's
@@ -54,7 +56,24 @@ pub const DOING: [&str; 18] = [
 /// watch of the sessions gave in five minutes, it alone kept 64
 /// from being taken lightly beside the 57 that were (journal,
 /// 2026-12-18).
-pub const PACED: [&str; 15] = [
+///
+/// What it landed is among them too, though a landing brings Landed
+/// a record and To Try one, which a watch is told of as it is made:
+/// only Landed's row, its day, its drawer, To Try's row and its
+/// session's own drawer read it, each made by a whole making alone.
+/// A landing seen was made whole for at once: in 41 minutes at rest
+/// the sessions moving the rows by more than their fields called for
+/// 58 makings, where 125 were whole for more than the sessions'
+/// fields moving, and landings were seen four times in three minutes
+/// of the hour after, each a new one (journal, 2026-12-18). So its
+/// records come at the watch's next telling: with the launcher shut,
+/// up to its ten seconds after the landing was heard, where the one
+/// thing that reads them then is the margin's letter for a landing
+/// to try that a deadline or a session waiting lifts (the shell's
+/// `ForYouHolds`), and open, as soon as before. Each landing is
+/// still kept as its answer is taken in, however that answer is
+/// weighed (sources.rs's `saw_landings`).
+pub const PACED: [&str; 16] = [
     "step",
     "doing",
     "since",
@@ -70,6 +89,7 @@ pub const PACED: [&str; 15] = [
     "presence.changed",
     "presence.since",
     "presence.waits",
+    "presence.landings",
 ];
 
 /// Those of [`DOING`] beyond [`PACED`] that say whether a session
@@ -137,7 +157,8 @@ pub fn stand_alone(fields: &[String]) -> bool {
 /// is in reach (ride.rs's `reached_still`), which kept to reopen
 /// ended (shut.rs's `ended`) and what the sessions ask (sources.rs's
 /// `keep_wants`). So such an answer is taken in with none of them
-/// read again ([`Spared`]).
+/// read again ([`Spared`]). What it says landed or withdrew is read
+/// of the sessions it names, however it is taken in.
 #[must_use]
 pub fn lightly(fields: &[String]) -> bool {
     fields.iter().all(|field| paced(field) || stands(field))
@@ -186,9 +207,9 @@ pub enum Moved {
     /// Nothing.
     Nothing,
     /// Only what sessions already held say that no record told at once
-    /// reads ([`PACED`]), which brings no record and moves none of
-    /// those: it is owed the whole making a watch's pace asks, and
-    /// none before it.
+    /// reads ([`PACED`]), which moves none of those and brings no
+    /// record but a landing's, left to the pace with it: it is owed
+    /// the whole making a watch's pace asks, and none before it.
     Paced,
     /// Only that and whether sessions already held work or listen
     /// ([`STANDS`]), which moves no record told at once and brings
@@ -275,10 +296,11 @@ mod tests {
             came: vec!["due"],
             ..paced.clone()
         };
-        let landed = Weighing {
+        let shut = Weighing {
             beside: true,
             ..paced.clone()
         };
+        let landed = found(&sessions, &["presence.landings", "presence.step"]);
         let of = |found: &Weighing| Moved::of(found, true);
         assert_eq!(
             [
@@ -302,7 +324,9 @@ mod tests {
                 of(&found(&[("workspaces", true), ("talks", true)], &[])),
                 of(&found(&[("sessions", true), ("windows", false)], &["step"])),
                 of(&due),
+                of(&shut),
                 of(&landed),
+                of(&found(&sessions, &["presence.landings", "new"])),
             ],
             [
                 Moved::Paced,
@@ -323,6 +347,8 @@ mod tests {
                 Moved::Paced,
                 Moved::More,
                 Moved::More,
+                Moved::Paced,
+                Moved::Rows,
             ],
             "a step, a footer and when it was told are told at a pace; a state, \
              whether it is busy and what its presence says it is, with them or \
@@ -333,8 +359,9 @@ mod tests {
              one stands and a field not known may bring a row; no field named is \
              more; a window moved with a step, and the teams and screens alone, may \
              bring a row and no more; a workspace moved with a talk is more; a \
-             window heard that moved nothing is not; a time come due and a landing \
-             seen are each more"
+             window heard that moved nothing is not; a time come due and a shut \
+             session placed are each more; a landing said by a session held is \
+             told at a pace, and said with a session begun is no more than the rows"
         );
     }
 

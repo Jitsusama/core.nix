@@ -611,7 +611,7 @@ export function nodeSessionsFrom(line: string): NodeSession[] | undefined {
 }
 
 /** Whether a row's field is words to run: a list of strings, not empty. */
-function isWords(value: unknown): value is string[] {
+export function isWords(value: unknown): value is string[] {
 	return (
 		Array.isArray(value) &&
 		value.length > 0 &&

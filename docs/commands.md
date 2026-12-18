@@ -1171,6 +1171,20 @@ only an action, `status`, or a noun that is a tool's whole command acts.
   noun and action answers a help of its own under omni's name, an
   action's saying which command it runs; that command's own options are
   in its own `--help`, which commands-agree checks where it's named.
+- **A leaf's help draws the options of the command it runs.** Asked as
+  text, the help of an action, or of a noun that is a tool's whole
+  command, asks that command for its own help's record first, `--help
+  --format json`, a second at most, and draws the flags it says are its
+  own. Where the route is the command and no more, as `net devices` is,
+  it draws that command's arguments too, and its examples typed omni's
+  way; a route with words of its own, as `launcher show now for-you`,
+  has filled some in, so it keeps omni's line for the words after it. A
+  noun run whole lists the commands under its command as well. Where
+  the command isn't on the machine or answers no `help/1`, as mycelium
+  doesn't yet, the page says which command it runs and how to ask that
+  command's own help, as it did before any was asked. The record
+  `--help --format json` gives of a leaf is the table's alone, the same
+  on every machine.
 
 ## Errors
 

@@ -37,9 +37,9 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use terminal_kit::Failure;
+use terminal_kit::{Exit, Failure};
 
-use super::waited;
+use super::waited::{self, Ended};
 use crate::ended;
 
 /// The journal of builds typed for here, under the state folder.
@@ -82,7 +82,8 @@ pub struct Noted<'a> {
     pub session: Option<&'a str>,
     /// What it took of the machine.
     pub took: Took,
-    /// How cargo ended; none where a signal ended it.
+    /// How cargo ended; none where a signal ended it, or where how it
+    /// ended is unknown here: unread, or a cargo that goes on.
     pub status: Option<i32>,
 }
 
@@ -152,9 +153,9 @@ pub fn cargo(real: &str, words: &[String], subcommand: &str) -> Result<(), Failu
     let before = waited_for();
     // No time is named, so cargo is never ended from here: it has each
     // stop passed on, and ends only as cargo does.
-    let status = waited::waited(Command::new(real).args(words))
-        .map(|ended| ended.status())
-        .map_err(|error| super::exited(&error))?;
+    let how =
+        waited::waited(Command::new(real).args(words)).map_err(|error| super::exited(&error))?;
+    let status = how.status();
     let took = Took {
         processors: waited_for().saturating_sub(before),
         wall: started.elapsed(),
@@ -174,15 +175,61 @@ pub fn cargo(real: &str, words: &[String], subcommand: &str) -> Result<(), Failu
     // Written, not printed: a caller that stopped reading would end this
     // process there, with cargo's code lost.
     let _ = writeln!(std::io::stderr(), "nix-offload: {}", took.said(&run));
-    match status.and_then(|status| status.code()) {
-        Some(code) => ended::passed(code, || format!("{run} failed on this machine")),
-        None => Err(Failure::passed(1, format!("{run} was ended here by a signal")).said_already()),
+    ends(&run, how)
+}
+
+/// How `run` ends here, by `how` the cargo waited for ended: with
+/// cargo's own code where it has one.
+fn ends(run: &str, how: Ended) -> Result<(), Failure> {
+    match (how.status().and_then(|status| status.code()), how) {
+        (Some(code), _) => ended::passed(code, || format!("{run} failed on this machine")),
+        // It ran, and was journalled: said as a cargo that couldn't
+        // start, a build that compiled in full left no line.
+        (None, Ended::Unread(error)) => Err(Failure::new(
+            Exit::Unavailable,
+            format!("{run} ran on this machine, and how it ended couldn't be read"),
+        )
+        .because(error.to_string())),
+        // A stop that couldn't be sent on to cargo: said as a signal's
+        // end, a cargo that goes on read as one that had ended.
+        (None, Ended::Held { .. }) => Err(Failure::new(
+            Exit::Unavailable,
+            format!("{run} couldn't be stopped from here, and goes on"),
+        )),
+        (None, _) => {
+            Err(Failure::passed(1, format!("{run} was ended here by a signal")).said_already())
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Each was said as cargo's own end, or as a cargo that never
+    // started, of a build that ran.
+    #[test]
+    fn a_cargo_whose_end_is_unknown_isnt_said_as_ended_by_a_signal() {
+        let unread = ends(
+            "cargo build",
+            Ended::Unread(std::io::Error::other("no child")),
+        )
+        .expect_err("an end nobody read is no pass");
+        assert_eq!(
+            (unread.code(), unread.what.as_str(), unread.why.as_deref()),
+            (
+                69,
+                "cargo build ran on this machine, and how it ended couldn't be read",
+                Some("no child")
+            )
+        );
+        let held = ends("cargo build", Ended::Held { outlasted: false })
+            .expect_err("a cargo that goes on is no pass");
+        assert_eq!(
+            (held.code(), held.what.as_str()),
+            (69, "cargo build couldn't be stopped from here, and goes on")
+        );
+    }
 
     #[test]
     fn what_it_took_is_said_in_whole_seconds() {

@@ -12,6 +12,12 @@
 //! is refused here in words and goes nowhere, the log saying which
 //! process asked a pick that wasn't seen, and never what it gave.
 //!
+//! A clearing goes as a pick does and no wider: an answer that says
+//! `cleared` in place of a choice, which ends its ask with no yes
+//! and no no and grants nothing ([`Steer::clears`]). It is held to
+//! every term of this file a pick is, and each refusal and line of
+//! the log says it by its own word ([`Passed`]).
+//!
 //! The node that passes a pick on takes it only by a surface this
 //! node proved made it. Where this node can prove no surface of any
 //! asker ([`Shared::picks_cross`]) no pick made here crosses, so
@@ -35,17 +41,20 @@ use super::super::{Shared, sessions_going_by};
 use super::stubs;
 use crate::link::starts::Asks;
 use crate::record::{Session, State};
-use crate::steer::{self, Steer};
+use crate::steer::{self, Passed, Steer};
 use crate::store::Store;
 use crate::wire::{Response, passed};
 use crate::words;
 
-/// Why `steer`, said to a stub's row of a session living on the
-/// machine `on`, goes nowhere where it is no pick of the person's:
-/// nothing but a choice shown is passed on for them.
-fn no_pick(steer: &Steer, said: &Value, on: &str) -> Option<String> {
+/// What `steer`, said to a stub's row of a session living on the
+/// machine `on`, is that goes on for the person, a pick or a
+/// clearing of theirs, or why it goes nowhere where it is neither:
+/// nothing but a choice shown, or that its ask is cleared, is
+/// passed on for them.
+fn passed_as(steer: &Steer, said: &Value, on: &str) -> Result<Passed, String> {
     let address = &steer.address;
-    (!(steer.picks() && steer::claims_the_person(said))).then(|| {
+    let passes = steer.passes().filter(|_| steer::claims_the_person(said));
+    passes.ok_or_else(|| {
         format!(
             "{address} lives on {on}, which this machine reaches through another's node \
              alone, and only the shown choices can be picked from here: say this on {on}"
@@ -53,14 +62,15 @@ fn no_pick(steer: &Steer, said: &Value, on: &str) -> Option<String> {
     })
 }
 
-/// Why a pick made on the machine `here`, for the session going by
+/// Why `what`, made on the machine `here` for the session going by
 /// `address` on the machine `on`, is handed to nobody where the
 /// node of `here` can prove no surface: the node that would pass
-/// it on takes a pick only by one.
-fn crosses_none(here: &str, address: &str, on: &str) -> String {
+/// it on takes it only by one.
+fn crosses_none(what: Passed, here: &str, address: &str, on: &str) -> String {
     format!(
-        "{here}'s node can prove no surface of the person's, so it passes no pick on to \
-         {address} on {on}: open that session's window and answer in it"
+        "{here}'s node can prove no surface of the person's, so it passes no {} on to \
+         {address} on {on}: open that session's window and answer in it",
+        what.named()
     )
 }
 
@@ -85,12 +95,10 @@ impl<S: Store> Shared<S> {
             return self.steer_seen(address, said, only, seen?, asked).await;
         };
         let mut steer = Steer::new(address, said)?;
-        if let Some(why) = no_pick(&steer, said, &row.machine) {
-            return Err(why.into());
-        }
-        let on = row.machine.as_str();
+        let what = passed_as(&steer, said, &row.machine)?;
+        let (on, named) = (row.machine.as_str(), what.named());
         let unseen = format!(
-            "this machine's node didn't see the person's own login make this pick for \
+            "this machine's node didn't see the person's own login make this {named} for \
              {}, so it is passed on to nobody: make it again here, or on {on}",
             steer.address
         );
@@ -99,17 +107,17 @@ impl<S: Store> Shared<S> {
                 .client
                 .map_or_else(|| "no process".to_owned(), |pid| pid.to_string());
             said!(
-                "a pick for {} on {on} is passed on to nobody: process {process}, which asked \
-                 it, wasn't seen to be the person's own login",
+                "a {named} for {} on {on} is passed on to nobody: process {process}, which \
+                 asked it, wasn't seen to be the person's own login",
                 steer.address
             );
             return Err(seen.err().unwrap_or(unseen).into());
         };
         if !self.picks_cross() {
-            return Err(crosses_none(&self.machine, &steer.address, on).into());
+            return Err(crosses_none(what, &self.machine, &steer.address, on).into());
         }
         steer.seen(said, true)?;
-        self.passed(steer, (&teller, &row), asked).await
+        self.passed((steer, what), (&teller, &row), asked).await
     }
 
     /// The row that goes by `address` of a stub the last judgement
@@ -124,7 +132,8 @@ impl<S: Store> Shared<S> {
         told.filter(|(_, row)| judged.iter().all(|one| one.id != row.id))
     }
 
-    /// Hands `steer`, a pick this node saw the person's own login
+    /// Hands `steer`, a pick or a clearing as `what` says, which
+    /// this node saw the person's own login
     /// make for the session `row` lists, to `teller`, the machine
     /// whose node told its stub, to pass on to the machine the row
     /// names, and answers as that node does. One that can go
@@ -133,7 +142,7 @@ impl<S: Store> Shared<S> {
     /// proved one.
     async fn passed(
         &self,
-        mut steer: Steer,
+        (mut steer, what): (Steer, Passed),
         (teller, row): (&str, &Session),
         asked: Option<String>,
     ) -> Result<Response, Unsteered> {
@@ -154,7 +163,8 @@ impl<S: Store> Shared<S> {
                 Ok(steered)
             }
             Ok(other) => Err(Unsteered::from(format!(
-                "{teller} answered {other:?}, not that the pick was passed on"
+                "{teller} answered {other:?}, not that the {} was passed on",
+                what.named()
             ))),
             Err(why) => Err(match passed::passed_nowhere(&why) {
                 Some(reach) => Unsteered::handed_nowhere(reach.to_owned()),

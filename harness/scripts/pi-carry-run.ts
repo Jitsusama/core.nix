@@ -4,12 +4,15 @@
  * is the other half). Node runs it as it stands, stripping the types,
  * and it prints one JSON line for each thing it does:
  *
- *   node scripts/pi-carry.ts <quest> --to <machine>
+ *   node scripts/pi-carry.ts <quest> --to <machine> [--session <id> --parked [--hypha]]
+ *       (one parked session packed where it lies: lib/internal/carry/pack-parked.ts)
  *   node scripts/pi-carry.ts arrive <quest> --from <machine> --session <id>
  *       [--by <address>|node@<machine> --why <reason>] [--parked]
  *   node scripts/pi-carry.ts where <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts fence <quest> --from <machine> --session <id>
  *   node scripts/pi-carry.ts settle <quest> --session <id> [--tree <path> | --landed]
+ *   node scripts/pi-carry.ts settle <quest> --retire <id>
+ *       (the park a packed session left here, retired: lib/internal/carry/park-retired.ts)
  *   node scripts/pi-carry.ts lands <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
@@ -185,14 +188,15 @@ import {
 import { carriedBy, tellCarried } from "../lib/internal/carry/ordered.ts";
 import { parkedAsked } from "../lib/internal/carry/pack-parked-asked.ts";
 import { parentLaysAsked } from "../lib/internal/carry/parent-late.ts";
+import { retireAsked } from "../lib/internal/carry/park-retired.ts";
 import { questHere, runsHere } from "../lib/internal/carry/quest-here.ts";
 import { carryRest } from "../lib/internal/carry/rest.ts";
 import { roomLeftFor } from "../lib/internal/carry/room-git.ts";
 import { aheadAsked } from "../lib/internal/carry/scratch-ahead-asked.ts";
 import { laysAsked } from "../lib/internal/carry/scratch-late.ts";
 import { layingClaimedFor } from "../lib/internal/carry/scratch-lay-claim.ts";
+import { landedAsked } from "../lib/internal/carry/settle-landed-recorded.ts";
 import { settledRecorded } from "../lib/internal/carry/settle-recorded.ts";
-import { landedAsked } from "../lib/internal/carry/settle-scratch-here.ts";
 import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
@@ -254,15 +258,18 @@ const {
 	whole: wholePass,
 	dropped,
 	landed,
-	...said
+	parked: _parked,
+	hypha: _hypha,
+	retire: _retire,
+	...told
 } = asked.values;
-const { parked: _parked, hypha: _hypha, ...told } = said;
+// First of all: a form that passed either word over would start the pi it was said to spare.
+const asParked = parkedAsked(asked.positionals, asked.values, refuse);
+retireAsked(asked.positionals, asked.values);
 const values = {
 	...told,
 	landed: typeof landed === "string" ? landed : undefined,
 };
-// First of all: a form that passed either word over would start the pi it was said to spare.
-const asParked = parkedAsked(asked.positionals, said, refuse);
 if (values.tree !== undefined && asked.positionals[0] !== "settle") {
 	refuse(
 		"Only a settle takes --tree: pi-carry settle <hypha> --session <id> --tree <path>.",

@@ -1,6 +1,7 @@
 /**
  * pi-carry settle --landed, run as a node runs it: what its landing
- * said piped in on standard input, each line one JSON object, and the
+ * said piped in on standard input, each line one JSON object, the
+ * record of the session said last where the letting-go ran, and the
  * code it ends with.
  */
 
@@ -52,7 +53,7 @@ const NOT_FROM =
 	"What elsewhere-machine said doesn't name this machine as the one the session came from, as a harness from before this doesn't.";
 
 describe("pi-carry settle --landed", () => {
-	it("judges the scratch a carry left here by what was handed, and keeps it whole where that rests nothing", {
+	it("judges the scratch a carry left here by what was handed, keeps it whole where that rests nothing, and says the session's record last", {
 		timeout: 60_000,
 	}, async () => {
 		const { cache, from } = await leavingAndArriving(made, QUEST, SESSION);
@@ -77,6 +78,15 @@ describe("pi-carry settle --landed", () => {
 				path: expect.stringMatching(/quest-workspace\/QEST-20261107-LANDED$/),
 				did: "stays",
 				why: expect.any(String),
+			},
+			{
+				kind: "record",
+				session: SESSION,
+				to: "elsewhere-machine",
+				whole: false,
+				lacks: expect.arrayContaining([
+					"No settle of its whole carry is known of on this machine, so its trees aren't known let go.",
+				]),
 			},
 		]);
 		// What was handed names no machine the session came from, which

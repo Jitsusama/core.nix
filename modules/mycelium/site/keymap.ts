@@ -1,10 +1,10 @@
 // What each key does, on the map and in the outline standing in its place.
 // The keys that walk the outline are every outline's, the kit's;
 // on the map the arrows and their letters walk its marks, Return goes in,
-// plus and minus step the view, the brackets step the day, earlier and
-// later, and Escape lets go. What each of those
-// does is the page's (site.ts), which hands it over here; this says which
-// key does it, and where.
+// plus and minus step the view and Escape lets go. The brackets step the
+// day, earlier and later, on the map and in the outline alike. What each
+// of those does is the page's (site.ts), which hands it over here; this
+// says which key does it, and where.
 
 import { type Action, type Actions, listen, type Pressed } from "../../local-sites/kit/keys.ts";
 import { type Layer, minus } from "../../local-sites/kit/walk.ts";
@@ -69,12 +69,6 @@ function keysOf(doing: Doing): Actions {
     Escape: doing.letGo,
     // The map as its marks alone, and its names back (bare.ts); the foot says which.
     m: doing.names,
-    // The day played back (playing.ts): a bracket goes ten minutes earlier or later, as
-    // Vim's go to what lies before and after, and a brace an hour.
-    "[": () => doing.play(-1),
-    "]": () => doing.play(1),
-    "{": () => doing.play(-HOUR),
-    "}": () => doing.play(HOUR),
   };
   // The keys that walk the outline are every outline's, the kit's, but minus, which shuts new
   // work's line first. On the map h and l are its left and right arrows, so they are here too.
@@ -93,6 +87,13 @@ function keysOf(doing: Doing): Actions {
       [...Object.keys(onMap), ...Object.keys(inOutline)].map((key) => [key, where(key)]),
     ),
     n: doing.nextNeeding,
+    // The day played back (playing.ts), in the map and in the outline, which lists the
+    // moment shown: a bracket goes ten minutes earlier or later, as Vim's go to what lies
+    // before and after, and a brace an hour.
+    "[": () => doing.play(-1),
+    "]": () => doing.play(1),
+    "{": () => doing.play(-HOUR),
+    "}": () => doing.play(HOUR),
     o: () => doing.way("o"),
     t: () => doing.way("t"),
     // Its window's key on a cell that is open, as the drawing has it, so here g goes to no

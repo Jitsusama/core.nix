@@ -45,7 +45,7 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
-   "unattended",
+   "unattended", "renames",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts"}}`,
@@ -197,6 +197,11 @@ The lines are:
    a session that asks as an attended one does, so an end that
    doesn't say it is asked no start and no reopening that says the
    word, and their asker is told what would mend that.
+   `renames` says it reads the word that a hypha it shares was
+   renamed (`Renamed`, A Shared Quest); an end from before it can't
+   read that word among what the share says, so it is said none,
+   and neither id of a hypha renamed. Each end says
+   `"renames": true`.
    `watched` says it takes the sessions a worker's viewers show
    (`Watched`, in 4 below) and tells each with its `footer` while it
    is named; an end older than it skips the frame, as one it can't
@@ -2216,12 +2221,21 @@ The lines are:
     where it lives as `relayedFrom`. The sending end's node lays it
     from that stub and never from an asker's word, and the steer's
     own words don't bear it. Only a pick goes so, an answer that
-    gives a `value` and no `other`, no `text` and no `typed`: what
+    gives a `value` and no `other`, no `text` and no `typed`, or a
+    clearing, an answer that says `"cleared": true` and none of
+    those four: what
     the person types stays on the machine they typed it on, and any
     other steer its node laid a machine on is answered `HERE passes
-    on only a pick, a choice an ask or a look shows, and this steer
-    for A on M is none: say it on that machine`, HERE the sending
-    machine, A the address and M the machine, and crosses no link.
+    on only a pick of a shown choice or a clearing of an ask, and
+    this steer for A on M is neither: say it on that machine`, HERE
+    the sending machine, A the address and M the machine, and
+    crosses no link. A clearing goes wherever a pick is said to go
+    here, and each line below that says a pick says `clearing` of
+    one, and `clearing again` where it says `picking again`. An end
+    from before this keeps a clearing on its machine, or refuses
+    one it hears, as no pick, in the words it had: `HERE passes on
+    only a pick, a choice an ask or a look shows, and this steer
+    for A on M is none: say it on that machine`.
     A pick goes only to an end whose hello says `steers_on`; of any
     other its asker is answered `T's mycelium is too old to pass a
     steer on`, T the other machine. The end that hears a steer

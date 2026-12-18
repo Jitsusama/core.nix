@@ -142,7 +142,10 @@ export function joinCommand(
  * attach words instead. The plain pi words carry the conversation's
  * fence, so a fenced one taken back runs its commands fenced still.
  * `openedAt` is when the host opened it, or reloaded it, as its owner's
- * start says of a pi of its own.
+ * start says of a pi of its own. `noScreen` is whether its host bound it
+ * with no screen of pi's, by the host's own word and nothing its `env`
+ * names, which its shell could set: only then does it say it draws
+ * nothing, for a window that is not pi's to show its record by.
  */
 export function hostedPresence(
 	host: string,
@@ -150,6 +153,7 @@ export function hostedPresence(
 	sessionFile: string | undefined,
 	openedAt: number,
 	env: NodeJS.ProcessEnv = {},
+	noScreen = false,
 ): NonNullable<Presence["hosted"]> {
 	return {
 		host,
@@ -158,5 +162,6 @@ export function hostedPresence(
 		...(sessionFile === undefined
 			? {}
 			: { view: viewWords(session, holderCommand(sessionFile, [], env)) }),
+		...(noScreen ? { drawsNothing: true as const } : {}),
 	};
 }

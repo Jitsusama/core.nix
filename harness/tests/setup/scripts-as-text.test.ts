@@ -18,6 +18,7 @@ import "../../scripts/gate-objects.sh";
 import "../../scripts/gate-room.sh";
 import "../../scripts/gate-there.sh";
 import "../../scripts/gate-there-run.sh";
+import "../../scripts/host-attach.sh";
 import "../../scripts/host-gate.sh";
 import "../../scripts/host-run.sh";
 import "../../scripts/host-send-runtime.sh";
@@ -28,6 +29,7 @@ import "../../scripts/lent-check-gate.sh";
 import "../../scripts/lent-check-run.sh";
 import "../../scripts/lent-check-words.sh";
 import "../../scripts/merge-gate.sh";
+import "../../scripts/related-host.sh";
 
 const folders: string[] = [];
 
@@ -410,6 +412,8 @@ describe("scriptsAsText", () => {
 			["lent-check-gate.sh", "host-gate.sh"],
 			["lent-check-gate.sh", "gate-here.sh"],
 			["host-gate.sh", "gate-here.sh"],
+			["host-gate.sh", "host-attach.sh"],
+			["related-host.sh", "host-attach.sh"],
 			["lent-check-gate.sh", "lent-check-words.sh"],
 			["lent-check.sh", "merge-gate.sh"],
 			["lent-check.sh", "gate-objects.sh"],

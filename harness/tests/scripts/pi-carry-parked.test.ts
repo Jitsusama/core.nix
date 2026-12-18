@@ -5,7 +5,9 @@
  * the two words are asked wrongly. A node reads the exit alone: 0 is
  * packed, 64 is a pi-carry that doesn't take the word or was asked
  * wrongly, 1 is refused with nothing written; on each but the first
- * it wakes the session to carry itself.
+ * it wakes the session to carry itself. And the park it leaves,
+ * retired by `pi-carry settle HYPHA --retire ID` once the session
+ * stands where it went.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -102,6 +104,50 @@ describe("pi-carry packing a parked session", () => {
 		).toBe(true);
 	});
 
+	it("retires the park it left with settle --retire, saying one line and ending well, twice over", {
+		timeout: 60_000,
+	}, async () => {
+		const one = await leaving(true);
+		const packed = await piCarry(
+			one.env,
+			QUEST,
+			"--to",
+			ELSEWHERE,
+			"--session",
+			SESSION,
+			"--parked",
+		);
+		expect(packed.code, JSON.stringify(packed.lines)).toBe(0);
+
+		const retired = await piCarry(
+			one.env,
+			"settle",
+			QUEST,
+			"--retire",
+			SESSION,
+		);
+		const again = await piCarry(one.env, "settle", QUEST, "--retire", SESSION);
+
+		expect(retired.code, JSON.stringify(retired.lines)).toBe(0);
+		expect(retired.lines, "one line, saying it is retired").toEqual([
+			{ kind: "park", session: SESSION, did: "retired" },
+		]);
+		expect(
+			existsSync(parkedPath(SESSION, parkOf(one.home))),
+			"its marker here is gone",
+		).toBe(false);
+		expect(again.code, "a second run ends well").toBe(0);
+		expect(again.lines.length, "with one line").toBe(1);
+		expect(again.lines[0], "saying nothing is left to retire").toMatchObject({
+			kind: "park",
+			did: "kept",
+		});
+		expect(
+			existsSync(join(one.home, "src", "app")),
+			"and it let go of no tree",
+		).toBe(true);
+	});
+
 	it("leaves a parked session where it lies when the word isn't said", {
 		timeout: 60_000,
 	}, async () => {
@@ -180,6 +226,16 @@ describe("pi-carry asked wrongly with --parked or --hypha", () => {
 			"--parked on takes",
 			["takes", "--parked"],
 			`Only a carry and an arrival take --parked: ${PACKS}, or pi-carry arrive <hypha> --from <machine> --session <id> --parked.`,
+		],
+		[
+			"--retire with --session beside it",
+			["settle", QUEST, "--retire", SESSION, "--session", SESSION],
+			"--retire names its session itself and takes no --session, --tree or --landed: pi-carry settle <hypha> --retire <id>.",
+		],
+		[
+			"--retire on an arrival",
+			["arrive", QUEST, "--from", ELSEWHERE, "--retire", SESSION],
+			"Only a settle takes --retire: pi-carry settle <hypha> --retire <id>.",
 		],
 	])("ends 64 on %s, saying how to ask", async (_what, words, why) => {
 		const one = machineIn(made, "wrong", folder(made, "cache"));

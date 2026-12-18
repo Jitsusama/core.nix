@@ -11,3 +11,7 @@ What `../reached.rs` keeps in files of their own:
   those a worker is never sent for their size, and those it holds
   cut to nothing from the very copy this machine holds; and which
   of the files a worker lacks no carry sends it.
+- `woken.rs`: what ends a wait's pause between two looks ahead of
+  its pace: the watch of this machine's folder of ledgers, heard
+  for the ledger of the wait's hypha and of each above it, and the
+  quarter of a second a pause runs at the longest.

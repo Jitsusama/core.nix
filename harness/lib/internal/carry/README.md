@@ -23,8 +23,10 @@ how a carry that went says what it left,
 `pack-parked.ts` for a session packed where it lies parked, by its
 node and with no pi started, so that it lands parked,
 `parked-along.ts` for what of its park goes beside its done file and
-what the done file says of it, and `pack-parked-asked.ts` for the two
+what the done file says of it, `pack-parked-asked.ts` for the two
 words that ask the pack, `--parked` and `--hypha`,
+`park-retired.ts` for the park it left here retired once it stands
+where it went, by `settle --retire`, the last program of its hold,
 `parked-here.ts` for an arrival asked `--parked`, which once whole
 parks the session it laid with no pi started, or becomes its pi
 where a step of that is refused, and keeps which in the scratch as
@@ -173,6 +175,8 @@ whole elsewhere, by name, which `pi-carry left` says of a session
 gone,
 `left-own-handover.ts` for what lies under a scratch's own
 `handover` that no carry takes, which that record names,
+`left-kept.ts` for what each ask of a carry said, kept in the
+machine's own state between them so the record is made of both,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -305,8 +309,10 @@ how its session left written as it ends, and the one line said of
 it, `settle-scratch.ts` for what the scratch a session left still
 holds, let go once its landing says it holds all of it,
 `settle-scratch-rests.ts` for what that landing's word gives a
-letting-go to rest on, and `settle-scratch-here.ts` for that asking
-by this machine's own records),
+letting-go to rest on, `settle-scratch-here.ts` for that asking
+by this machine's own records, and `settle-landed-recorded.ts` for
+that asking with the session's record written as it ends, by the
+landing's word it was handed and the archive that word names),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,
