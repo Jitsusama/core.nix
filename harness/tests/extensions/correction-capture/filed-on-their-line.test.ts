@@ -60,10 +60,13 @@ const recordFile = () => join(folder(), "filings.jsonl");
 
 /** What a JSON file holds, or nothing where it isn't there. */
 function held<T>(path: string): T[] {
-	return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as T[]) : [];
+	return existsSync(path)
+		? (JSON.parse(readFileSync(path, "utf8")) as T[])
+		: [];
 }
 
-const filed = () => held<{ id: string; text: string; source?: string }>(rulesFile());
+const filed = () =>
+	held<{ id: string; text: string; source?: string }>(rulesFile());
 const drafts = () =>
 	held<{ text: string; why: string; answered?: string; session?: string }>(
 		draftsFile(),
@@ -372,7 +375,11 @@ describe("a machine whose rules are laid from another's", () => {
 	});
 
 	it("removes none there", async () => {
-		const rule = { id: "4cb909c2", text: RULE, createdAt: "2026-07-13T16:39:04.067Z" };
+		const rule = {
+			id: "4cb909c2",
+			text: RULE,
+			createdAt: "2026-07-13T16:39:04.067Z",
+		};
 		writeFileSync(rulesFile(), JSON.stringify([rule]));
 
 		const answer = await asked({ remove: rule.id }, [
@@ -410,6 +417,8 @@ describe("the drafts kept", () => {
 	});
 
 	it("say that none is kept where none is", async () => {
-		expect((await asked({ drafts: true }, [])).text).toBe("No drafts are kept.");
+		expect((await asked({ drafts: true }, [])).text).toBe(
+			"No drafts are kept.",
+		);
 	});
 });

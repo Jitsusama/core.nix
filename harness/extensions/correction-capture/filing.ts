@@ -11,10 +11,7 @@
  * they answered, for a session at the source to file.
  */
 
-import type {
-	DraftStore,
-	NotFiled,
-} from "../../lib/core/governance/drafts.ts";
+import type { DraftStore, NotFiled } from "../../lib/core/governance/drafts.ts";
 import {
 	type Filing,
 	fedFromElsewhere,

@@ -30,13 +30,13 @@
  * again from its log trusts what the file then holds.
  */
 
+import { isRecord } from "../../lib/internal/record.ts";
 import {
 	commandLine,
 	ownLines,
 	startDoubted,
 } from "../../lib/internal/session/person-behind.ts";
 import { writtenAt } from "../../lib/internal/session/person-said-since.ts";
-import { isRecord } from "../../lib/internal/record.ts";
 
 /** The person's line that answered a reply showing a rule. */
 export interface Answered {

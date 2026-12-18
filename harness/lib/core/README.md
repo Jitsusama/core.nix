@@ -44,7 +44,9 @@ What comes next, by the fold's plan (PLAN-20261025-QR647O):
   put on a change or the edits it would make of one, with `gh`
   past the review tools.
 - `governance/`: the store of captured rules, distilling them from
-  a transcript, and the rules block the prompt carries.
+  a transcript, and the rules block the prompt carries; the drafts
+  kept unfiled beside them, the record of each rule filed or
+  removed, and whether a machine's rules are laid from another's.
 - `internal/`: what the modules here share and no barrel exports;
   its README says what each part is for.
 - `lsp/`: code intelligence behind one backend contract, with a
