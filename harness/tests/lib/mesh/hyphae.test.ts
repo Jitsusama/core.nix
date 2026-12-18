@@ -75,6 +75,21 @@ describe("reading a node's answer for a quest", () => {
 		expect(hyphaFrom(answered(unshaped), QUEST)).not.toHaveProperty("asked");
 	});
 
+	it("says how new a copy is, only where its node says a time", () => {
+		const copied = { record: record(), from: "skiff-1", asked: "home-1" };
+		const timed = { ...copied, asOf: "2026-11-30T00:53:20.5Z" };
+
+		expect(hyphaFrom(answered(timed), QUEST)).toMatchObject({
+			asOf: "2026-11-30T00:53:20.5Z",
+		});
+		for (const asOf of ["unknown", 4, "2026-11-30T00:53:20Z\nand more"]) {
+			expect(
+				hyphaFrom(answered({ ...copied, asOf }), QUEST),
+				`${String(asOf)} is no time`,
+			).not.toHaveProperty("asOf");
+		}
+	});
+
 	it("hands a document's text on whole beside its record", () => {
 		const text = "---\nid: x\n---\n# Title\n\n## Summary\n\nWords.\n";
 
