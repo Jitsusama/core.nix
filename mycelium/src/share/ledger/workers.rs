@@ -14,6 +14,13 @@
 //! held at that very count has not been changed here since. It is
 //! kept by file and by no machine, so it follows a session carried
 //! from one worker to another.
+//!
+//! A session carried from one worker to another takes the record
+//! with it over the two workers' own link, so the worker it lands on
+//! holds copies this machine never sent it and never heard it hold.
+//! What it writes on one of those is read as written on this
+//! machine's copy all the same ([`Ledger::written_on`]), by the
+//! file and its counts, where the file is only workers' writing.
 
 use std::collections::BTreeMap;
 
@@ -153,6 +160,44 @@ impl Ledger {
     #[must_use]
     pub fn built_on(&self, worker: &str, key: &str) -> Option<&str> {
         self.held_by.get(worker)?.get(key).map(String::as_str)
+    }
+
+    /// Whether `theirs`, the copy of file `key` that `worker` sends,
+    /// was written on `ours`, this machine's copy as it stands. One
+    /// written on the copy that worker last said it held is
+    /// ([`Self::built_on`]), and one of a file held by neither. So is
+    /// one of a file this machine keeps no copy of as held by that
+    /// worker, which came to it with the quest's session from the
+    /// worker it left, where three things hold. Only workers ever
+    /// changed the file on `machine`, this one
+    /// ([`Self::only_workers_changed`]), so nothing this machine or
+    /// another of the person's wrote is written over. `theirs` counts
+    /// each worker's changes that `ours` counts, so it is no copy from
+    /// before a change taken here. And it counts a change of
+    /// `worker`'s own that `ours` doesn't, so it is that worker's
+    /// writing and no other's copy passed on. What the worker says of
+    /// its version only narrows this: whatever it says, no copy is
+    /// taken of a file that this machine's own record doesn't hold as
+    /// workers' writing alone.
+    #[must_use]
+    pub fn written_on(
+        &self,
+        worker: &str,
+        key: &str,
+        (ours, theirs): (&State, &State),
+        machine: &str,
+    ) -> bool {
+        let held = self.built_on(worker, key);
+        if ours.hash.as_deref() == held {
+            return true;
+        }
+        let count = |name: &str| (ours.version.count_of(name), theirs.version.count_of(name));
+        let seen = |name: &str| name == machine || count(name).0 <= count(name).1;
+        held.is_none()
+            && theirs.hash.is_some()
+            && self.only_workers_changed(key, machine)
+            && ours.version.machines().all(seen)
+            && count(worker).0 < count(worker).1
     }
 
     /// Whether every change `machine`, this one, entered of file `key`

@@ -10,6 +10,8 @@ use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
+mod landed_record;
+
 /// What skiff's session left in skiff's own folder of the handover.
 const HANDED: &str = "handover/skiff/session.jsonl";
 
@@ -129,6 +131,14 @@ fn carried(ends: bool, works: bool) -> Carried {
         );
     }
     all.works.store(works, Ordering::SeqCst);
+    carries_on_its_word(&all);
+    all
+}
+
+/// Skiff's session leaves its handover, and the carry shares the
+/// quest with its handover, gives tern the quest to write and is
+/// let by tern on skiff's own word.
+fn carries_on_its_word(all: &Carried) {
     left_in_scratch(&all.skiff, QUEST, HANDED, b"its talk\n");
     let places = &all.skiff.places;
     let offered = places.offer(QUEST, &[HANDOVER.to_owned()]);
@@ -140,7 +150,6 @@ fn carried(ends: bool, works: bool) -> Carried {
     let marking = all.tern.places.marking("skiff", QUEST, None, true);
     let let_there = marking.on_its_word().make();
     let_there.expect("tern holds nothing of it");
-    all
 }
 
 /// Whether `machine` shares [`QUEST`].

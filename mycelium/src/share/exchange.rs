@@ -12997,10 +12997,10 @@ impl Exchange {
 
     /// How this end's file `key`, `ours`, settles against the other end's
     /// `theirs`, as [`settle`] says, but for a worker by this end's own
-    /// `ledger` alone, never the version it sends: its file is taken only
-    /// where it was built on this end's copy as it stands, the copy the
-    /// worker last said it held ([`Ledger::built_on`]), or where this end
-    /// holds none and the worker never held one of it. A copy this end
+    /// `ledger`, which the version it sends only narrows: its file is
+    /// taken only where written on this end's copy as it stands
+    /// ([`Ledger::written_on`]): the copy the worker last said it held,
+    /// one that came to it with a session, or none. A copy this end
     /// sent it, under no change of the worker's own this end hasn't
     /// seen, or the one it last said it held, coming under a version
     /// that doesn't follow this end's, is this end's own earlier copy and
@@ -13082,7 +13082,7 @@ impl Exchange {
                 && only_behind(ledger, &self.other, key, theirs))
         {
             Settled::Keep
-        } else if ours.hash.as_deref() == ledger.built_on(&self.other, key) {
+        } else if ledger.written_on(&self.other, key, (ours, theirs), &self.machine) {
             Settled::Take
         } else if ours.hash.is_none() || theirs.hash.is_none() {
             Settled::Beside

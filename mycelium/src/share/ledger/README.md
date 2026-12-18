@@ -52,9 +52,10 @@ What `../ledger.rs` keeps in files of their own:
   is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this
   machine's copies: which copy its next write is built on, and
-  which file it holds cut to nothing; and which files of the record
+  which file it holds cut to nothing; which files of the record
   only workers ever changed, kept by file so it follows a session
-  from one worker to another.
+  from one worker to another; and whether a copy a worker sends
+  was written on this machine's.
 - `stopped.rs`: what is kept of a quest as its sharing stops here,
   its README's state and every other file's of its record, what a
   quest shared again starts each from, which machine an ended
