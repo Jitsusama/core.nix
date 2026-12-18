@@ -362,6 +362,10 @@ describe("gate-there-run.sh", () => {
 			answered.out,
 			"the gate's state is the run's own, and it knows a room was asked",
 		).toContain(`state: ${dirname(where)}/state, judging: 1, runtime: none`);
+		expect(
+			answered.out,
+			"a gate that came through no door is told no cores",
+		).toContain("cores asked: none");
 		expect(answered.out, "the word a pass is known by").toContain(passed(sha));
 		expect(existsSync(dirname(where)), "its folder is gone").toBe(false);
 	});
@@ -396,6 +400,10 @@ describe("gate-there-run.sh", () => {
 			),
 			"",
 		]);
+		expect(
+			answered.out,
+			"the gate is told the cores its door was asked for, to hold its lanes to",
+		).toContain("cores asked: 16");
 		expect(answered.out).toContain(passed(sha));
 	});
 

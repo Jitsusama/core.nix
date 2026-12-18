@@ -159,7 +159,7 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_asks_or_says_otherwise() {
     tell(&acts, &afar());
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
-    acts.bear(&afar_as(asks_else()));
+    let _ = acts.bear(&afar_as(asks_else()));
     tell(&acts, &afar_as(asks_else()));
     assert_eq!(
         far(&acts, &Settled::default(), &afar()),
@@ -172,6 +172,45 @@ fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_asks_or_says_otherwise() {
         (unsent(&stood), 3),
         "its session saying the to-do anew, asking something else, is owed nothing of \
          the saying before, and the journal is told so once"
+    );
+}
+
+#[test]
+fn a_done_owed_and_late_is_not_said_owed_on_a_to_do_said_anew_or_otherwise() {
+    let stood = Stood::refusing("harbour is out of reach");
+    let acts = sending(&stood);
+    let shown = shown();
+    let skiffs = Some((SKIFF, shown.as_str()));
+    let owed_as = |afar: &Afar| {
+        let mut told = vec![told_as(&both()[0])];
+        acts.tell(&mut told, afar);
+        told.remove(0).get("owed").cloned()
+    };
+    asked(&acts, "done", "Q:far", skiffs);
+    stood.turned_after(0);
+    stood.turned_after(60);
+    assert_eq!(
+        (
+            owed_as(&afar()).is_some(),
+            owed_as(&afar_as(saying(SKIFF, 2)))
+        ),
+        (true, None),
+        "a done owed and late is said on the saying he answered, and not on the to-do \
+         its session has said anew, which he never pressed done on: said owed, that \
+         row would stay away as one done"
+    );
+    tell(&acts, &afar());
+    asked(&acts, "done", "Q:far", skiffs);
+    stood.turned_after(0);
+    stood.turned_after(60);
+    let reworded = Sayer {
+        said: r#"["Said otherwise"]"#.to_owned(),
+        ..saying(SKIFF, 1)
+    };
+    assert_eq!(
+        (owed_as(&afar()).is_some(), owed_as(&afar_as(reworded))),
+        (true, None),
+        "nor on one its session words otherwise under the same count"
     );
 }
 
@@ -248,7 +287,7 @@ fn a_done_at_rest_ends_as_any_does_and_is_never_called_back_or_sent_twice() {
         let shown = shown();
         tell(&acts, &afar_as(gone()));
         asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
-        acts.bear(&afar_as(anew.clone()));
+        let _ = acts.bear(&afar_as(anew.clone()));
         tell(&acts, &afar_as(anew.clone()));
         let told = stood.turned_after(600);
         tell(&acts, &afar());
@@ -347,7 +386,7 @@ fn past_the_most_owed_the_longest_owed_is_his_word_no_longer() {
         .map(|key| json!({"key": format!("to-do:{key}"), "item": item}));
     let told: Vec<Value> = told.collect();
     let afar: Afar = (keys.iter().cloned().map(|key| (key, saying(SKIFF, 1)))).collect();
-    acts.told(&told, &afar);
+    acts.told(&told, &afar, &afar);
     let shown = shown();
     for key in &keys {
         assert_eq!(

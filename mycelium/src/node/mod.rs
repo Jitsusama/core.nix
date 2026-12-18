@@ -11750,30 +11750,14 @@ impl<S: Store> Shared<S> {
     /// Where the carries can't be read, saying so, since which session
     /// is away can't be told then.
     fn carried_away(&self) -> Result<HashSet<String>, String> {
-        self.carried_seen(|_| true)
+        let away = self.carried_seen(|_| true)?;
+        let sessions = away.iter().map(|carry| carry.said("session").to_owned());
+        Ok(sessions.collect())
     }
 
-    /// The sessions whose end here is a carry, as
-    /// [`Self::carried_away`] judges one, but for one sight: where a
-    /// session is seen on this machine is left out. It is asked of a
-    /// worker's presence that stands past its connection's close
-    /// ([`worker::stands`]), and that presence is the sight: it is
-    /// the node's own, so it lives while the node does, and from the
-    /// moment its session's done file says it left, a carry whose
-    /// session is seen here reads as back, for as long as the
-    /// presence stood. A sight of it on another machine counts as
-    /// before. None where the carries can't be read, so what stands
-    /// then stands as it did. What it gives: a place whose session was
-    /// carried is not kept present here by the hold that keeps its window,
-    /// so the machine it went to is believed.
-    fn carried_past_close(&self) -> HashSet<String> {
-        self.carried_seen(|machine| machine != self.machine)
-            .unwrap_or_default()
-    }
-
-    /// [`Self::carried_away`], a session's sight on a machine taken
-    /// only where `counts` says so.
-    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<HashSet<String>, String> {
+    /// The carries [`Self::carried_away`] reads its sessions of, a
+    /// session's sight on a machine taken only where `counts` says so.
+    fn carried_seen(&self, counts: impl Fn(&str) -> bool) -> Result<Vec<kept::Kept>, String> {
         let carries = kept::read(&self.carries, shown_since())
             .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
         // The record read, so a later outage of it is said again, though
@@ -11791,7 +11775,7 @@ impl<S: Store> Shared<S> {
             seen.runs_on = on.filter(|on| counts(on.as_str())).cloned();
             kept::standing(carry, &seen)
         };
-        Ok(ended::carried(&carries, judge, now))
+        Ok(ended::carried_by(&carries, judge, now).cloned().collect())
     }
 
     /// The carries this node made to ease its machine that haven't landed
@@ -12024,7 +12008,7 @@ impl<S: Store> Shared<S> {
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
         let who = self.who();
-        let mut made = self.ties_named(&who, now).ties.clone();
+        let mut made = BTreeMap::clone(&self.ties_named(&who, now).ties);
         made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
         made
     }
@@ -12132,9 +12116,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
-    /// they were woven a moment ago where every cell goes by the names
-    /// it did then. The time and the names are read once the weaving is
-    /// taken, then the node, then its arrivals, as every reader takes them.
+    /// last woven, a moment ago or of the very ties, where every cell
+    /// goes by the names it did then. The time and the names are read once
+    /// the weaving is taken, then the node, then its arrivals, as every
+    /// reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
         self.woven_at(|| jiff::Timestamp::now().as_millisecond())
     }
@@ -12147,11 +12132,8 @@ impl<S: Store> Shared<S> {
     /// is told to read the one weaving that now stands. Those watching
     /// cells are told only where a cell's network moved.
     fn woven_at(&self, clock: impl Fn() -> i64) -> Arc<woven::Weave> {
-        let weave = self.weaving.woven(
-            clock,
-            || self.who(),
-            |who, now| self.ties_named(who, now).ties.clone(),
-        );
+        let ties = |who: &woven::Who, now| Arc::clone(&self.ties_named(who, now).ties);
+        let weave = self.weaving.woven(clock, || self.who(), ties);
         match self.weaving.untold() {
             woven::Moved::Nothing => {}
             moved => self.said.woven_moved(moved == woven::Moved::Cells),
@@ -12626,7 +12608,7 @@ impl<S: Store> Shared<S> {
         // Only how the node was started tells it, so it says so: a node
         // carrying a session here can't see it another way.
         here.attended = (!self.processes.is_unattended()).into();
-        here.holds = Some(hold::running(&self.held));
+        worker::holds_said(self, &mut here);
         // Which build this node is, by what that build said of itself
         // as the node started, so a person's view of the machines shows
         // which run which.
@@ -24206,6 +24188,7 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    mod weave_stands;
     // And the day's talk by ten-minute spans, folded when asked.
     mod talked;
     // And a machine shown at its maker's cost and by its maker's name.

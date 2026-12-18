@@ -1492,7 +1492,9 @@ line is sent on, so it names that machine only where it is the one
 that reads, or one its book (`made.jsonl`) says its realm's node made,
 let go since or not; any other is said as `a machine it doesn't know`.
 A line of its own timings names where its own node carried to. A line
-stamped more than a minute ahead is of no hour yet.
+stamped more than a minute ahead is of no hour yet. A carry that
+failed at `find` is an order refused before a session was told of it:
+it carried nothing, and is no move.
 
 A carry a machine told of is that machine's claim as well. It is
 taken as from the machine its file is named for and only where its
@@ -2368,6 +2370,21 @@ be kept is said in the log, and its carry reads as unwhole until a
 later settling of it is kept. What the node makes of these
 lines it says in its machine's record (The Socket,
 `carried_unwhole`).
+
+The node writes down each carry it counts as left unwhole, a line
+of `left-unwhole.jsonl` beside `carried-whole.jsonl`: `carry` and
+`session` as `settles.jsonl` says them, and `at`, when it was first
+counted. A line leaves by no age: it goes where a settling of its
+carry says whole and where a newer carry of its session is kept.
+The node reads the file once, as it first counts, and holds it
+from there on; it adds a line at the file's end as a carry is first
+counted, and makes the file aside and moves it into place as a
+line leaves, and waits for neither to reach the disk, since a line
+a stop loses is a carry counted again at the next count that finds
+it. The file keeps 256 lines at the most. A line that reads as no
+carry is passed over, and where the file can't be read or written
+the node goes by what this run of it read and wrote: the log says
+each once.
 
 On a machine where no person works, a carry's line also keeps
 `held`, the id of the hold its session runs in here (A Held

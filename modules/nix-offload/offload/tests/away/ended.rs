@@ -81,13 +81,20 @@ fn a_run_whose_end_never_came_home_isnt_said_as_not_run() {
 /// `program-is` and goes on until it is told to stop, which it writes
 /// to `program-stopped` before it ends 69.
 fn handing_one_that_goes_on() -> Machine {
+    handing_one_that_answers_a_stop_with(69)
+}
+
+/// [`handing_one_that_goes_on`], the program ending `code` once told.
+fn handing_one_that_answers_a_stop_with(code: u8) -> Machine {
     let machine = Machine::handing();
     machine.pushed();
     fs::write(
         machine.at("hand-over"),
-        "#!/bin/sh\nhere=$(dirname \"$0\")\n\
-         trap 'kill $!; echo stopped > \"$here/program-stopped\"; exit 69' TERM\n\
-         sleep 300 &\necho $$ > \"$here/program-is\"\nwait\n",
+        format!(
+            "#!/bin/sh\nhere=$(dirname \"$0\")\n\
+             trap 'kill $!; echo stopped > \"$here/program-stopped\"; exit {code}' TERM\n\
+             sleep 300 &\necho $$ > \"$here/program-is\"\nwait\n"
+        ),
     )
     .expect("a program that goes on");
     machine
@@ -112,12 +119,44 @@ fn a_program_that_outlasts_its_time_is_told_to_stop() {
         &[
             "cargo test was handed to",
             &format!("which hadn't ended after {longest} s"),
-            "was told to stop, and the run it started is its to stop too",
+            "was told to stop, and ended 69; the run it started is its to stop too",
         ],
     );
     assert!(
         exists(&machine.at("program-stopped")),
         "a program that outlasted its time was never told to stop: {said}"
+    );
+    assert_eq!(machine.cargo_ran(), None, "cargo ran here");
+}
+
+// Every stand-in ended at its stop, so the ten seconds a handed program
+// is given could go from the road cargo takes and nothing failed: a
+// program deaf to its stop then held nix-offload, and whoever asked,
+// for as long as it liked.
+#[test]
+fn a_program_deaf_to_its_times_stop_is_ended_ten_seconds_on() {
+    let machine = Machine::handing();
+    machine.pushed();
+    fs::write(
+        machine.at("hand-over"),
+        "#!/bin/sh\ntrap '' TERM\nexec sleep 300\n",
+    )
+    .expect("a program deaf to its stop");
+    let began = std::time::Instant::now();
+    let (ran, said) = machine.cargo(&["test"], &[("NIX_OFFLOAD_HANDED_LONGEST", "1")]);
+    // A program the stop simply ended is said the same way, a second
+    // in: only the time tells this one was deaf and given its ten.
+    assert!(
+        began.elapsed() >= Duration::from_secs(11),
+        "a program deaf to its stop wasn't given ten seconds past its one: {said}"
+    );
+    assert_eq!(ran.status.code(), Some(69), "{said}");
+    says(
+        &said,
+        &[
+            "which hadn't ended after 1 s",
+            "didn't heed the stop and was ended, so the run it started may still be going",
+        ],
     );
     assert_eq!(machine.cargo_ran(), None, "cargo ran here");
 }
@@ -162,6 +201,23 @@ fn a_stop_sent_here_reaches_the_machines_program() {
     assert!(
         !said.contains("never came home") && !said.contains("failed where it was handed"),
         "a run stopped as asked was said as unheard of, or as cargo's failure: {said}"
+    );
+}
+
+// A program may answer a stop with 0, and a run put down part way then
+// ended 0 with nothing said: read by `&&`, or by an agent, as cargo
+// passing.
+#[test]
+fn a_stopped_run_whose_program_ends_done_still_says_it_was_stopped() {
+    let machine = handing_one_that_answers_a_stop_with(0);
+    let (ran, said) = stopped_once_its_program_runs(&machine);
+    assert_eq!(ran.status.code(), Some(0), "{said}");
+    says(
+        &said,
+        &[
+            "cargo test was stopped here, and",
+            "told so, ended 0, its word that the run had ended done before the stop reached it",
+        ],
     );
 }
 

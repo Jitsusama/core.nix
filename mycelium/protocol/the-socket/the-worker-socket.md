@@ -96,8 +96,12 @@ presence stands, and the leases the node wrote for it (below), until
 a process below that hold presents or the hold ends or parks, since a
 parked hold runs no program to start again. Nor does it stand where
 this node's record of carries says its session was carried from
-here, read as the node reads a carried end but for the sight of
-that session on this machine, which is this very presence: a pi its
+that hold, read as the node reads a carried end but for the sight
+of that session on this machine, which is this very presence, and
+by the carries ordered since that hold began alone. A carry ordered
+before a hold began is one its session came back from, into that
+hold, so a session back from a carry stands there as any other
+does, and is kept where it parks. A pi its
 holder runs itself hands its window to the join of its carried
 session and leaves by a park woken at once, so the hold lives on
 and runs no session, and a presence standing for it would refuse
@@ -749,7 +753,10 @@ collection took before then is named to no start. What the node
 knows of the lay is kept beside its holds as `laid-harness.first`,
 JSON: the path laid, the path before it, and the hold that went
 first with its session, when it went and what became of it, so a
-node started again waits on the same hold. And a session names no
+node started again waits on the same hold. How the lay stands is
+said with the machine's record, as `lay` (The Socket), and on its
+sensed line (Receptors), so whoever follows a harness laid there is
+told of a lay that stopped and of its lifting. And a session names no
 harness in its node's store for itself: an `AgainOwn` whose
 `--harness-tree` is a path within the store, as named or once its
 links are followed, is refused, since a harness there is one root
@@ -2960,8 +2967,8 @@ no repository, as one whose `folder` is the word `none` does, since
 that launcher begins a lane's command in no folder but a tree or
 one of the lane's own, and a lane that names nothing is held to no
 folder. So does one from a hold that was cut no tree and stands in
-its sessions' home, where it is not strict; a strict one is refused that
-home by its start, which says so. Each is answered `no_repository`,
+its sessions' home, a strict one too, though its fence won't let
+it write that home. Each is answered `no_repository`,
 as above. On a machine whose node runs its sessions itself, as its
 own account, each begins in its asker's hold's folder. A lane that
 names a folder begins in that folder or doesn't begin: one that

@@ -23,7 +23,8 @@ What `../own.rs` keeps apart from itself:
   sessions, beside its holds: which one its link names, which it
   named before, held against nix's collection by a root of the
   node's own, and the hold that went first on it with what became
-  of it.
+  of it. How that stands is said with the machine's facts
+  (`lay/README.md`).
 - `marks.rs`: the person's marks at a worker socket. A line is
   said typed only on the connection that holds its session's
   presence, marked unfenced always; a steer's mark is answered

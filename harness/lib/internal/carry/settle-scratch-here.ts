@@ -3,7 +3,9 @@
  * what the scratch a carried session left here still holds, let go
  * (settle-scratch.ts) by this machine's own records, of who runs
  * here, what stands or holds a file open in it, and where its
- * handover lies, and the code the program ends with.
+ * handover lies, and the code the program ends with. The program
+ * asks it through settle-recorded.ts, which writes the session's
+ * record after it.
  *
  * The landing's node hands what that machine said home, and this
  * machine's node pipes it in on standard input as one JSON object,
@@ -39,7 +41,6 @@ import { handoverHere } from "./settle-here.ts";
 import { type LeftAsked, type LeftLine, shedLeft } from "./settle-scratch.ts";
 import { isHanded } from "./settle-scratch-rests.ts";
 import { openIn, shedsHere } from "./settle-temp.ts";
-import { answeredOut } from "./shed-ended.ts";
 
 /**
  * The most bytes that are read: what a landing said, which its node
@@ -141,7 +142,7 @@ export function opensHere(exec: Exec, proc = "/proc"): LeftAsked["openIn"] {
  * This machine's ways: its standard input, its records and its
  * processes, but the one asking, `self`.
  */
-function waysHere(self: number): LandedWays {
+export function waysHere(self: number): LandedWays {
 	return {
 		read: () => handedOn(process.stdin),
 		shed: async ({ hypha, session, handed, say }) => {
@@ -236,19 +237,4 @@ export async function landedAnswered(
 		});
 	}
 	return 1;
-}
-
-/**
- * Answers a settle asked `--landed`, as the process `self`, and exits;
- * nothing where it isn't asked so.
- */
-export async function landedAsked(
-	positionals: readonly string[],
-	values: Readonly<Record<string, string | undefined>>,
-	landed: boolean | undefined,
-	self: number,
-): Promise<void> {
-	if (landed !== true) return;
-	const ways = waysHere(self);
-	await answeredOut((say) => landedAnswered(positionals, values, say, ways));
 }

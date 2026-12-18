@@ -17,6 +17,7 @@ use crate::update;
 use crate::within;
 
 pub(crate) mod agents_slice;
+mod arrival_fence;
 mod attended;
 mod booted;
 mod built_from;
@@ -33,6 +34,7 @@ mod kept_as_said;
 mod kept_for;
 mod kit;
 mod known_here;
+pub mod lay;
 mod made_by;
 pub(crate) mod misread;
 mod own_node;
@@ -50,6 +52,7 @@ mod unplaced;
 mod waited;
 mod work_disk;
 pub use agents_slice::AgentsSlice;
+pub use arrival_fence::ArrivalFence;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
@@ -60,6 +63,7 @@ use io_full::io_full_minute;
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
+pub use lay::Lay;
 pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use runs_listed::RunsListed;
@@ -141,55 +145,6 @@ impl From<bool> for Heard {
 impl From<Heard> for bool {
     fn from(heard: Heard) -> Self {
         heard.is_this_run()
-    }
-}
-
-/// The fence a machine's node starts a carried session's arrival in,
-/// where a link its key proved relays it, as that node alone says it.
-/// It crosses as `true` or `false`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum ArrivalFence {
-    /// Strict, whatever the arrival declares, as a worker machine whose
-    /// agent fence opens something of the person's starts it, or a node
-    /// too old to say.
-    #[default]
-    Strict,
-    /// The fence the arrival declares, strict where it declares none on a
-    /// machine no person works at: a machine a person works at, or a
-    /// worker machine whose agent fence opens nothing of the person's. It
-    /// says what the node could do, not what it will: a relay may still be
-    /// raised, as one no key proved, or of a session seen strict there.
-    AsDeclared,
-}
-
-impl ArrivalFence {
-    /// Whether an arrival keeps the fence it declares there.
-    #[must_use]
-    pub fn is_as_declared(&self) -> bool {
-        *self == Self::AsDeclared
-    }
-
-    /// Whether an arrival starts strict there, as one measured does.
-    #[must_use]
-    pub fn is_strict(&self) -> bool {
-        *self == Self::Strict
-    }
-}
-
-impl From<bool> for ArrivalFence {
-    fn from(as_declared: bool) -> Self {
-        if as_declared {
-            Self::AsDeclared
-        } else {
-            Self::Strict
-        }
-    }
-}
-
-impl From<ArrivalFence> for bool {
-    fn from(fence: ArrivalFence) -> Self {
-        fence.is_as_declared()
     }
 }
 
@@ -702,6 +657,14 @@ pub struct Machine {
         deserialize_with = "built_from::starts_under"
     )]
     pub starts_under: Option<BuiltFrom>,
+    /// How its holds follow the harness laid for its sessions
+    /// ([`Lay`]): its node's word alone, none where it keeps none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lay::heard"
+    )]
+    pub lay: Option<Box<Lay>>,
     /// What its node of the realm itself takes of it ([`OwnNode`]).
     /// None from a node that keeps no counts of itself or is too old
     /// to say, and where the word is in no shape known here.
@@ -1146,6 +1109,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(sources),
+        lay: None,
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         unplaced: Unplaced::read(sources, now),
@@ -1860,6 +1824,7 @@ mod tests {
     // When a machine booted and what its network carried since.
     mod says_its_agents_slice;
     mod says_its_boot;
+    mod says_its_lay;
 
     // What a machine's node of the realm itself takes of it.
     mod says_its_node;

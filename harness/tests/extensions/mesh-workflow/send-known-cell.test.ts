@@ -12,14 +12,140 @@
  * never was, and nothing of where it went or whom to ask in its place.
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { writeParked } from "../../../lib/internal/session/park.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import { cellOn, hypha } from "./support/known-cell.ts";
-import { fixture, goneFrom, send, startSession } from "./support/mesh.ts";
+import {
+	endedFrom,
+	fixture,
+	goneFrom,
+	send,
+	startSession,
+} from "./support/mesh.ts";
 
 const written = () =>
 	folderTransport(join(fixture.paths.mesh, "messages")).ids();
+
+describe("a session parked here without a presence after a carry", () => {
+	const session = "01a28891-27a3-72e8-8f1b-3ce54df0679e";
+	const addresses = ["66PC3J", "4DF0679E"];
+	function park(boot?: string, paused = false) {
+		const wake = join(fixture.root, "wake");
+		writeParked({
+			session,
+			sessionFile: join(fixture.root, "session.jsonl"),
+			cwd: fixture.root,
+			addresses,
+			parkedAt: new Date().toISOString(),
+			pid: process.pid + 1,
+			wake,
+			...(boot ? { boot } : {}),
+			...(paused ? { paused: true as const } : {}),
+		});
+		return wake;
+	}
+
+	it.each(addresses)(
+		"writes to %s and asks its holder to wake for that question",
+		async (address) => {
+			const since = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+			goneFrom("kestrel", address, Date.parse(since), {
+				state: "carrying",
+				to: "osprey",
+				at: since,
+				since,
+			});
+			const { tools } = await startSession();
+			const wake = park();
+
+			const answer = await send(tools, address, "question", "did you land?");
+
+			expect(answer).toMatch(/^Sent as /);
+			expect(answer).not.toContain("left kestrel");
+			expect(answer).toContain("It goes to 66PC3J");
+			expect(written()).toHaveLength(1);
+			expect(JSON.parse(readFileSync(wake, "utf8"))).toMatchObject({
+				session,
+				messageId: written()[0],
+				byMessage: true,
+			});
+		},
+	);
+
+	it("refuses a sealed cell despite the marker it left", async () => {
+		hypha("QEST-20261218-66PC3J", { status: "concluded" });
+		const { tools } = await startSession();
+		const wake = park();
+
+		expect(await send(tools, "66PC3J", "question", "there?")).toContain(
+			"Not sent",
+		);
+		expect(written()).toHaveLength(0);
+		expect(existsSync(wake), "the cell ended").toBe(false);
+	});
+
+	it("takes an end after the park over its marker", async () => {
+		endedFrom("kestrel", "4DF0679E", Date.now() + 1000);
+		const { tools } = await startSession();
+		const wake = park();
+
+		expect(await send(tools, "4DF0679E", "question", "there?")).toContain(
+			"Not sent",
+		);
+		expect(written()).toHaveLength(0);
+		expect(existsSync(wake), "the session ended").toBe(false);
+	});
+
+	it("keeps a line without waking a park left before a later carry", async () => {
+		const at = Date.now() + 1000;
+		const since = new Date(at).toISOString();
+		goneFrom("kestrel", "66PC3J", at, {
+			state: "carrying",
+			to: "osprey",
+			at: since,
+			since,
+		});
+		const { tools } = await startSession();
+		const wake = park();
+
+		expect(await send(tools, "66PC3J", "question", "there?")).toContain(
+			"osprey",
+		);
+		expect(written()).toHaveLength(1);
+		expect(existsSync(wake), "the session moved on").toBe(false);
+	});
+
+	it("keeps a question but never wakes a session parked paused", async () => {
+		const { tools } = await startSession();
+		const wake = park(undefined, true);
+		expect(await send(tools, "66PC3J", "question", "awake?")).toMatch(
+			/^Sent as /,
+		);
+		expect(written()).toHaveLength(1);
+		expect(existsSync(wake), "a pause holds").toBe(false);
+	});
+
+	it("takes news for its address alone without waking it", async () => {
+		const { tools } = await startSession();
+		const wake = park();
+		expect(await send(tools, "4DF0679E", "fyi", "news")).toMatch(/^Sent as /);
+		expect(written()).toHaveLength(1);
+		expect(existsSync(wake), "news asks for no turn").toBe(false);
+	});
+
+	it("does not send to an address only another boot's marker names", async () => {
+		const { tools } = await startSession();
+		const wake = park("another-boot");
+		expect(await send(tools, "4DF0679E", "question", "awake?")).toContain(
+			"Not sent",
+		);
+		expect(written()).toHaveLength(0);
+		expect(existsSync(wake), "an old park is gone").toBe(false);
+	});
+});
 
 describe("a send to an address no presence holds that a hypha's record knows", () => {
 	it("is written and said as kept, never refused as mistyped", async () => {

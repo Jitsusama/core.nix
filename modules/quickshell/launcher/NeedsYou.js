@@ -84,12 +84,50 @@ function theirWhy(back) {
     return String(back?.turned?.why ?? "").replace(SPACES, " ").trim();
 }
 
+// The states of an item's owner its side says, each by the name of the
+// vocabulary's word for it: its session ended, its quest concluded, or,
+// of one a session on another machine says, that session out of reach
+// (the to-do daemon's `unheard`; DM2UB0, 2026-12-17), in the words the
+// launcher says that of any session in.
+const OWNERS = { ended: "ended", concluded: "concluded", unheard: "outOfReach" };
+
+// The vocabulary's word for where his done on a to-do a session on
+// another machine says stands (WaitingAfar.js's answeredOf), by that.
+const STANDS = { owed: "doneOwed", handed: "doneHanded", resting: "doneResting" };
+
+// Which state of an item's owner its side says, by the word's name; ""
+// while it's there to be got to.
+function ownerWord(each) {
+    return OWNERS[each.owner?.state] ?? "";
+}
+
+// What History's done row of a to-do says at its side: where his done
+// stands (`stands`) while it hasn't reached its session, rests for one
+// that ended or its session has said nothing of it, first, so it's the
+// last to give way, then
+// `side`, that he said it and when, as every done row says (DM2UB0 and
+// Y2YBTS, 2026-12-18). One whose session has said of it, and the folder's
+// own, say `side` alone.
+function doneSide(stands, said, side) {
+    const where = said[STANDS[stands]] ?? "";
+    return [where, side].filter(part => part !== "").join(" \u00b7 ");
+}
+
+// Whether an item is one a session out of reach says that still waits
+// on him: a done he gives is kept by the to-do daemon and sent once that
+// session is back, so it's watched, and its note says so.
+function keptFor(each) {
+    return each.owner?.state === "unheard" && each.far?.done === false;
+}
+
 // Its note (VKCF3Z, 2026-11-07): that it's back under his word and why,
 // first, so it's the last to give way; its owner's words for when, unless its
 // side already says them or they're "now" for one ready; that nobody's
-// watching it, when only Joel can say it's done and its session has gone;
+// watching it, when only Joel can say it's done and its session has gone,
+// which one out of reach hasn't;
 // how long it has waited, so it gives way early as the note is cut from
-// its end; and, last of all, a session's own why for turning his done
+// its end; that a done is kept for one out of reach (Y2YBTS, 2026-12-18);
+// and, last of all, a session's own why for turning his done
 // back, the one part with no bound he can trust, so what gives way is
 // that and never the wait (Y2YBTS, 2026-12-17). When it's for and by, and the machine it's
 // done on, are its drawer's facts, said there alone (Y2YBTS, 2026-11-08).
@@ -103,12 +141,13 @@ function note(each, said, told) {
     const parts = [
         why === "" ? "" : fill(said.back, { why }),
         when !== "" && when !== told.side && !(told.ready && when === NOW) ? when : "",
-        told.watched ? "" : said.nobody
+        told.watched || each.owner?.state === "unheard" ? "" : said.nobody
     ].filter(part => part !== "");
     const words = parts.length === 0 && each.v !== 2 && typeof each.why === "string"
         ? [each.why] : parts;
     const span = waited(each.raisedAt, told.now);
     const theirs = theirWhy(each.back);
     return words.concat(span === "" ? [] : [fill(said.waitedFor, { span })],
-        theirs === "" ? [] : [theirs]).join(" \u00b7 ");
+        keptFor(each) ? [said.doneKept ?? ""] : [],
+        theirs === "" ? [] : [theirs]).filter(part => part !== "").join(" \u00b7 ");
 }

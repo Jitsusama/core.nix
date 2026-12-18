@@ -28,7 +28,8 @@
 //! longest of those. A carry its node told of and said no time for,
 //! as a node from before tells every carry and any node one on its
 //! way, is a move whose end wasn't said, and takes no time said
-//! anywhere.
+//! anywhere. A carry that failed at `find` is an order refused
+//! before a session was told of it, and no move.
 //!
 //! How it landed is the arrival's own word and nothing softer: whole
 //! where its file says `whole`, and of a scratch it brought that it
@@ -236,6 +237,13 @@ fn sound(carry: &Carry) -> bool {
         && (record.to.as_deref()).is_some_and(|to| plain(to, NAME_MOST))
         && (record.failed.as_deref()).is_none_or(|step| plain(step, STEP_MOST))
         && (carry.sessions.iter()).all(|moved| plain(&moved.session, NAME_MOST))
+}
+
+/// Whether `carry` told a session to go. One that failed at `find`
+/// is an order refused before any session was told of it: it
+/// carried nothing, so it is no move and no arrival is its.
+fn began(carry: &Carry) -> bool {
+    carry.record.failed.as_deref() != Some("find")
 }
 
 /// The steps of `carry` for the session `moved`, whose arrival took
@@ -448,6 +456,7 @@ pub fn read(held: &Held, (since, until): (jiff::Timestamp, jiff::Timestamp)) -> 
         let at = carry.record.at.parse::<jiff::Timestamp>();
         carry.record.act == Act::Carry
             && sound(carry)
+            && began(carry)
             && at.is_ok_and(|at| since <= at && at <= ahead)
     };
     let taken = laid(held.scratch);

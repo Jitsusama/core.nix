@@ -43,7 +43,9 @@
   node by its address and sent again by itself once refused, told no longer once a minute
   unsent with its record saying it is owed, sent no more once let go and those never sent
   before those refused, kept for a session that ended until it runs again, one said twice
-  heard from the session that still runs, and gone once unsaid; and each to-do's record says
+  heard from the session that still runs, and gone once unsaid; and his done on a to-do of
+  the folder's is handed to the session that said it the same way, and stands through that
+  to-do raised again until a session took it; and each to-do's record says
   why it rose to wait on him while it does, a rising a surface says it noticed is spent, both
   are kept through a start in a file of the daemon's, what a start alone makes of a to-do is
   no rising, a watch opened before the first telling is answered only once the to-dos stand,

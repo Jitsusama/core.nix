@@ -15,15 +15,15 @@ use super::super::carried::ends_link;
 use super::*;
 
 /// The address heron's session goes by.
-const ON_HERON: &str = "HERON1";
+pub(super) const ON_HERON: &str = "HERON1";
 
 /// The want heron's session asks its person by.
-const WANT: &str = "question@2026-12-17T09:30:00.000Z";
+pub(super) const WANT: &str = "question@2026-12-17T09:30:00.000Z";
 
 /// What heron's session says of itself, as skiff's node holds it:
 /// it asks its person to pick one of two, shown for the third
 /// time, and shows them a look, for the second.
-fn asking() -> Value {
+pub(super) fn asking() -> Value {
     json!({
         "session": "h-1", "addresses": [ON_HERON], "groups": [],
         "busy": false, "state": "listening", "at": jiff::Timestamp::now().to_string(),
@@ -42,7 +42,7 @@ fn asking() -> Value {
 /// Skiff's node under `dir`, holding heron's session as `says`
 /// and reaching heron by no link yet, as it answers the end of
 /// its own link with wren.
-fn skiff_ending_wrens_link(dir: &Path, says: &Value) -> Shared<Memory> {
+pub(super) fn skiff_ending_wrens_link(dir: &Path, says: &Value) -> Shared<Memory> {
     let mut skiff = forking_skiff(dir, &[], By::Person);
     (skiff.store)
         .put_presence("h-1", "heron", says)
@@ -66,7 +66,7 @@ fn pick(value: &str) -> Value {
 /// which wren's node checked and proved its launcher made and
 /// skiff dialled wren for by name, each word of `other` said in
 /// place of what it would say.
-fn passed(steer: &Value, other: &Value) -> Value {
+pub(super) fn passed(steer: &Value, other: &Value) -> Value {
     let mut passed = json!({"from": "wren", "address": ON_HERON, "steer": steer,
                             "on": "heron", "checked": true, "dialled": true,
                             "surface": "launcher"});
@@ -78,7 +78,7 @@ fn passed(steer: &Value, other: &Value) -> Value {
 
 /// `refusal` as skiff says it of a pick made on wren for
 /// `address` on the machine `on`.
-fn worded_of(refusal: &str, address: &str, on: &str) -> String {
+pub(super) fn worded_of(refusal: &str, address: &str, on: &str) -> String {
     // THERE holds HERE's letters, so it is named first.
     let named = [
         ("THERE", on),
@@ -92,12 +92,12 @@ fn worded_of(refusal: &str, address: &str, on: &str) -> String {
 
 /// `refusal` as skiff says it of a pick made on wren for
 /// [`ON_HERON`] on heron.
-fn worded(refusal: &str) -> String {
+pub(super) fn worded(refusal: &str) -> String {
     worded_of(refusal, ON_HERON, "heron")
 }
 
 /// The steers `handed` holds, as heron's link was handed them.
-fn handed_to(handed: &Mutex<Vec<Steer>>) -> Vec<Steer> {
+pub(super) fn handed_to(handed: &Mutex<Vec<Steer>>) -> Vec<Steer> {
     handed.lock().expect("the steers handed on").clone()
 }
 
@@ -230,9 +230,23 @@ async fn a_pick_that_bears_no_proved_surface_is_turned_back_to_the_desks_row() {
 /// holds heron's asking session: each is refused in its words,
 /// nothing is sent to heron and the log says no pick vouched.
 async fn each_refused(refused: Vec<(Value, &str, &str)>) {
+    turned_back(&asking(), refused, "a pick skiff couldn't vouch").await;
+    assert_eq!(
+        crate::lines::said_holding("relayed pick vouched: "),
+        Vec::<String>::new(),
+        "wanted the log to say it vouched none"
+    );
+}
+
+/// Says each of `refused`, an ask to pass a steer on with the words
+/// it is refused in and what it is, to a skiff that ends wren's
+/// link and holds heron's session as `says`: each is refused in its
+/// words and nothing is sent to heron, of `unvouched` as a failure
+/// names it.
+pub(super) async fn turned_back(says: &Value, refused: Vec<(Value, &str, &str)>, unvouched: &str) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let dir = fs::canonicalize(dir.path()).expect("its whole path");
-    let skiff = skiff_ending_wrens_link(&dir, &asking());
+    let skiff = skiff_ending_wrens_link(&dir, says);
     let handed = skiff.asks.steering_as("heron");
     for (ask, why, what) in refused {
         let of = |word: &str| ask["SteerPassed"][word].as_str().unwrap_or_default();
@@ -242,12 +256,7 @@ async fn each_refused(refused: Vec<(Value, &str, &str)>) {
     assert_eq!(
         handed_to(&handed),
         Vec::<Steer>::new(),
-        "wanted nothing sent to heron of a pick skiff couldn't vouch"
-    );
-    assert_eq!(
-        crate::lines::said_holding("relayed pick vouched: "),
-        Vec::<String>::new(),
-        "wanted the log to say it vouched none"
+        "wanted nothing sent to heron of {unvouched}"
     );
 }
 

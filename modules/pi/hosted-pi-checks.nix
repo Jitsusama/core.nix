@@ -23,7 +23,7 @@ in
     pkgs.runCommandLocal "pi-reads-the-idle-timeout-it-is-given" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-reads-the-idle-timeout-it-is-given.mjs} ${hostedPi}/lib/node_modules/${folder} \
+          ${./tests/hosted/pi-reads-the-idle-timeout-it-is-given.mjs} ${hostedPi}/lib/node_modules/${folder} \
           ${pkgs.writeText "pi-settings.json" (builtins.toJSON (account workstation).jitsusama.pi.settings)}
         touch $out
       '';
@@ -33,7 +33,7 @@ in
   # queued show as pending until a dequeue clears them.
   pi-hosted-keeps-turns-its-own = pkgs.runCommandLocal "pi-hosted-keeps-turns-its-own" { } ''
     HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-      ${./tests/pi-hosted-keeps-turns-its-own.mjs} ${hostedPi}/lib/node_modules/${folder}
+      ${./tests/hosted/pi-hosted-keeps-turns-its-own.mjs} ${hostedPi}/lib/node_modules/${folder}
     touch $out
   '';
 
@@ -46,7 +46,7 @@ in
     pkgs.runCommandLocal "pi-hosted-builds-boundary-context-when-read" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-builds-boundary-context-when-read.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-builds-boundary-context-when-read.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -56,7 +56,17 @@ in
     pkgs.runCommandLocal "pi-hosted-freezes-context-without-a-set" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-freezes-context-without-a-set.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-freezes-context-without-a-set.mjs} ${hostedPi}/lib/node_modules/${folder}
+        touch $out
+      '';
+
+  # A hosted pi lets go of a session it switched away from though work begun
+  # there keeps its extension context, as a background command keeps it.
+  pi-hosted-lets-go-of-sessions-it-left =
+    pkgs.runCommandLocal "pi-hosted-lets-go-of-sessions-it-left" { }
+      ''
+        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings --expose-gc \
+          ${./tests/hosted/pi-hosted-lets-go-of-sessions-it-left.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -65,7 +75,7 @@ in
   pi-hosted-keeps-the-patches-it-applied =
     pkgs.runCommandLocal "pi-hosted-keeps-the-patches-it-applied" { }
       ''
-        ${lib.getExe pkgs.bash} ${./tests/pi-hosted-keeps-the-patches-it-applied.sh} \
+        ${lib.getExe pkgs.bash} ${./tests/hosted/pi-hosted-keeps-the-patches-it-applied.sh} \
           ${./host-patches} ${hostedPi} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
@@ -77,10 +87,10 @@ in
   pi-hosted-runs-its-own-turns-through-pi =
     let
       tests = lib.fileset.toSource {
-        root = ./tests;
+        root = ./tests/hosted;
         fileset = lib.fileset.unions [
-          ./tests/hosted-pi-session.mjs
-          ./tests/pi-hosted-runs-its-own-turns-through-pi.mjs
+          ./tests/hosted/hosted-pi-session.mjs
+          ./tests/hosted/pi-hosted-runs-its-own-turns-through-pi.mjs
         ];
       };
     in
@@ -94,7 +104,7 @@ in
     pkgs.runCommandLocal "pi-hosted-loads-where-a-link-points" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-loads-where-a-link-points.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-loads-where-a-link-points.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -105,7 +115,7 @@ in
     pkgs.runCommandLocal "pi-hosted-keeps-each-folders-extensions" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-keeps-each-folders-extensions.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-keeps-each-folders-extensions.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -116,7 +126,7 @@ in
     pkgs.runCommandLocal "pi-hosted-shares-only-keyed-packages" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-shares-only-keyed-packages.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-shares-only-keyed-packages.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -130,11 +140,11 @@ in
   pi-hosted-shares-keyed-modules =
     let
       tests = lib.fileset.toSource {
-        root = ./tests;
+        root = ./tests/hosted;
         fileset = lib.fileset.unions [
-          ./tests/hosted-keyed-packages.mjs
-          ./tests/pi-hosted-keyed-late-imports.mjs
-          ./tests/pi-hosted-shares-keyed-modules.mjs
+          ./tests/hosted/hosted-keyed-packages.mjs
+          ./tests/hosted/pi-hosted-keyed-late-imports.mjs
+          ./tests/hosted/pi-hosted-shares-keyed-modules.mjs
         ];
       };
     in
@@ -153,7 +163,7 @@ in
     pkgs.runCommandLocal "pi-hosted-keeps-each-conversations-keys" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-keeps-each-conversations-keys.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-keeps-each-conversations-keys.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -164,7 +174,7 @@ in
     pkgs.runCommandLocal "pi-hosted-starts-conversations-lightly" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-starts-conversations-lightly.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-starts-conversations-lightly.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -175,7 +185,7 @@ in
     pkgs.runCommandLocal "pi-hosted-loads-extensions-lightly" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-loads-extensions-lightly.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-loads-extensions-lightly.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -186,7 +196,7 @@ in
     pkgs.runCommandLocal "pi-hosted-yields-between-extensions" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-yields-between-extensions.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-yields-between-extensions.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -197,7 +207,7 @@ in
     pkgs.runCommandLocal "pi-hosted-names-handlers-that-hold" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-names-handlers-that-hold.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-names-handlers-that-hold.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -205,7 +215,7 @@ in
   # session_start that never settles leaves the window readable, not blank.
   pi-hosted-draws-before-it-binds = pkgs.runCommandLocal "pi-hosted-draws-before-it-binds" { } ''
     HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-      ${./tests/pi-hosted-draws-before-it-binds.mjs} ${hostedPi}/lib/node_modules/${folder}
+      ${./tests/hosted/pi-hosted-draws-before-it-binds.mjs} ${hostedPi}/lib/node_modules/${folder}
     touch $out
   '';
 
@@ -218,10 +228,10 @@ in
   pi-hosted-takes-a-mid-output-handoff =
     let
       tests = lib.fileset.toSource {
-        root = ./tests;
+        root = ./tests/hosted;
         fileset = lib.fileset.unions [
-          ./tests/mid-output-handoff-streams.mjs
-          ./tests/pi-hosted-takes-a-mid-output-handoff.mjs
+          ./tests/hosted/mid-output-handoff-streams.mjs
+          ./tests/hosted/pi-hosted-takes-a-mid-output-handoff.mjs
         ];
       };
     in
@@ -240,7 +250,7 @@ in
     pkgs.runCommandLocal "pi-hosted-screen-stays-in-its-session" { }
       ''
         HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-screen-stays-in-its-session.mjs} ${hostedPi}/lib/node_modules/${folder}
+          ${./tests/hosted/pi-hosted-screen-stays-in-its-session.mjs} ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
 
@@ -256,7 +266,7 @@ in
     pkgs.runCommandLocal "pi-hosted-screen-reaches-its-viewers" { }
       ''
         HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${./tests/pi-hosted-screen-reaches-its-viewers.mjs} \
+          ${./tests/hosted/pi-hosted-screen-reaches-its-viewers.mjs} \
           ${hostedPi}/lib/node_modules/${folder}
         touch $out
       '';
