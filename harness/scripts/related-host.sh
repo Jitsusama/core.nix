@@ -13,7 +13,7 @@
 # one was. The related tests
 # run with no runtime, so a host's test that reaches a path both
 # moved runs no case there, and the run left no line for a head whose
-# every other test passed. On 17 December a head beside a change
+# every other test passed. On 18 December a head beside a change
 # main made to lib/mesh/sense.ts was turned back so, 31 files of the
 # hosts' reaching it, its whole gate green forty minutes before.
 # Here those files run as host-gate.sh runs the whole of test:host on
