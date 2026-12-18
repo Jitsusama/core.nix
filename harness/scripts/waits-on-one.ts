@@ -14,7 +14,10 @@
  *
  * The measure also offers the count where a run asked from another
  * machine may read it (`counts-shared.ts`), as numbers, days, acts'
- * names and cells' addresses. A cell that owed this count "read on
+ * names and cells' addresses. On a machine that keeps a second
+ * realm's sessions it reads only the logs this realm's own record of
+ * sessions names, so what it offers is this realm's alone. A cell
+ * that owed this count "read on
  * his machines" asked a cell on that machine for it: on 17 December
  * the first such read passed through three cells.
  *
@@ -26,6 +29,7 @@
 
 import {
 	closeSync,
+	existsSync,
 	openSync,
 	readdirSync,
 	readFileSync,
@@ -50,6 +54,7 @@ import {
 	stateDir,
 	whyRealmsUnlisted,
 } from "../lib/internal/paths.ts";
+import { sessionRegistryDir } from "../lib/internal/quest/sessions/loaded.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import type { Message } from "../lib/mesh/message.ts";
 import { readMessage } from "../lib/mesh/message-file.ts";
@@ -225,6 +230,12 @@ function stampOf(line: string): number | undefined {
 	return Number.isNaN(when) ? undefined : when;
 }
 
+/** The session the log at `path` is of, as its name says it. */
+function sessionOf(path: string): string {
+	const name = basename(path, ".jsonl");
+	return name.slice(name.lastIndexOf("_") + 1);
+}
+
 /**
  * What one session's log says of its «waiting on» line: each change of
  * it, and the last moment the log holds.
@@ -234,8 +245,7 @@ export function saidIn(path: string): {
 	said: Said[];
 	ended: number;
 } {
-	const name = basename(path, ".jsonl");
-	const session = name.slice(name.lastIndexOf("_") + 1);
+	const session = sessionOf(path);
 	const said: Said[] = [];
 	let ended = 0;
 	eachLine(path, (line) => {
@@ -264,6 +274,8 @@ export interface Read extends Counted {
 	readonly machine: string;
 	readonly at: string;
 	readonly logs: number;
+	/** Logs of the span left unread as no session's of this realm. */
+	readonly logsNotOurs: number;
 	/** Sessions of the span whose log only the backup holds, which are not read. */
 	readonly logsAway: number;
 	readonly messages: number;
@@ -275,7 +287,10 @@ export interface Read extends Counted {
  * The count of the `days` UTC days up to `now`, from this machine's
  * records. A line still standing in the log of a session that is on the
  * mesh yet stands until `now`: a cell parked on its wait writes nothing
- * while it waits, and its hours are the ones this counts.
+ * while it waits, and its hours are the ones this counts. Given
+ * `ours`, only the logs of the sessions it says yes to are read: a
+ * machine keeps every realm's logs in one folder and no log says its
+ * realm.
  */
 export function count(where: {
 	readonly mesh: string;
@@ -284,6 +299,8 @@ export function count(where: {
 	readonly index: string;
 	readonly now: number;
 	readonly days: number;
+	/** Whether a session is this realm's; left out, every log is read. */
+	readonly ours?: (session: string) => boolean;
 }): Read {
 	const since = (Math.floor(where.now / DAY_MS) - (where.days - 1)) * DAY_MS;
 	const messages = messagesIn(where.mesh);
@@ -301,10 +318,12 @@ export function count(where: {
 			one.ended === undefined && one.session !== undefined ? [one.session] : [],
 		),
 	);
-	const { here: logs, away } = sessionLogs(since, {
+	const { here, away } = sessionLogs(since, {
 		sessionsDir: where.sessions,
 		indexPath: where.index,
 	});
+	const { ours } = where;
+	const logs = ours ? here.filter((log) => ours(sessionOf(log))) : here;
 	const waits = onceEach(
 		logs.flatMap((log) => {
 			const { session, said, ended } = saidIn(log);
@@ -318,6 +337,7 @@ export function count(where: {
 		machine: hostname(),
 		at: new Date(where.now).toISOString(),
 		logs: logs.length,
+		logsNotOurs: here.length - logs.length,
 		logsAway: away.length,
 		messages: messages.length,
 		...countOf({ waits, asks, messages }, where.now, where.days),
@@ -399,30 +419,71 @@ export function sharedOf(counted: Counted, day: string): Shared {
 }
 
 /**
- * Why this machine's count is of more than the work realm, or
- * undefined where it is of that realm alone. The mesh read is the
- * first realm's, which this machine's node names, but a machine keeps
- * every realm's session logs in one folder and no log says its realm,
- * so a machine that keeps a second realm's folders is one whose
- * waits can't be told apart, and its count stays where it is.
+ * Why the mesh this run reads is not the work realm's, or undefined
+ * where it is: the mesh read is the first realm's, which this
+ * machine's node names.
+ */
+function notWorksMesh(): string | undefined {
+	return nodesRealm() !== "work" || sessionRealm().kind !== "home"
+		? "this machine's mesh is not the work realm's"
+		: undefined;
+}
+
+/**
+ * Whether this machine keeps a second realm's sessions, or may: one
+ * whose realms can't all be listed is taken to keep one.
+ */
+function keepsMoreRealms(): boolean {
+	return (
+		everyRealmsDir("state", "mesh-workflow").length > 1 ||
+		whyRealmsUnlisted("state") !== undefined
+	);
+}
+
+/**
+ * Why a count that reads every session's log alike is of more than
+ * the work realm, or undefined where it is of that realm alone. A
+ * machine keeps every realm's session logs in one folder and no log
+ * says its realm, so on a machine that keeps a second realm's
+ * folders such a count can't tell its sessions apart, and stays
+ * where it is. The waits are no such count: they read only the logs
+ * this realm's record of sessions names (`oursHere`).
  */
 export function beyondWork(): string | undefined {
-	if (nodesRealm() !== "work" || sessionRealm().kind !== "home") {
-		return "this machine's mesh is not the work realm's";
-	}
-	const realms = everyRealmsDir("state", "mesh-workflow").length;
-	if (realms > 1 || whyRealmsUnlisted("state") !== undefined) {
-		return "this machine's sessions are of more than one realm";
-	}
-	return undefined;
+	return (
+		notWorksMesh() ??
+		(keepsMoreRealms()
+			? "this machine's sessions are of more than one realm"
+			: undefined)
+	);
+}
+
+/**
+ * A session's id as a log's name holds it: anything else is no
+ * session's, and is never joined to a folder's path.
+ */
+const A_SESSION = /^(?!\.\.?$)[A-Za-z0-9._-]+$/;
+
+/**
+ * Whether a session is this realm's, told by the hypha workflow's
+ * record of each, which every realm keeps in a folder of its own. A
+ * session that record doesn't name is taken to be another realm's,
+ * so a log is left unread rather than counted into the wrong realm.
+ */
+function oursHere(): (session: string) => boolean {
+	const sessions = sessionRegistryDir();
+	return (session) =>
+		A_SESSION.test(session) && existsSync(join(sessions, `${session}.json`));
 }
 
 /**
  * The count over the `days` to `now` as the daily measure takes it,
  * read from this machine's own mesh record and logs: its section,
  * and its rows offered for `day` where a run from another machine
- * reads them. The rows are offered only where the count is of the
- * work realm alone ({@link beyondWork}). A failure is said
+ * reads them. The rows are offered only where the mesh read is the
+ * work realm's, and on a machine that keeps a second realm's
+ * sessions the count is of this realm's sessions alone
+ * (`oursHere`), which its section says. A failure is said
  * in the section's place rather than costing the morning its whole
  * report, and its rows are left out in fixed words, since a
  * failure's own may name a path.
@@ -433,16 +494,21 @@ export function waitsOfSpan(
 	day: string,
 ): { readonly section: string; readonly counted: Shared | LeftOut } {
 	try {
+		const alone = keepsMoreRealms();
 		const counted = count({
 			mesh: stateDir("mesh-workflow"),
 			sessions: sessionsDir(),
 			index: backupIndexPath(),
 			now,
 			days,
+			...(alone ? { ours: oursHere() } : {}),
 		});
-		const leftOut = beyondWork();
+		const leftOut = notWorksMesh();
+		const of = alone
+			? `\nRead from the logs of this realm's sessions alone, ${counted.logs} of them: this machine keeps another realm's sessions too, and ${counted.logsNotOurs} logs this realm's record of sessions doesn't name were not read.\n`
+			: "";
 		return {
-			section: renderWaits(counted).replace(/^#/gm, "##"),
+			section: `${renderWaits(counted).replace(/^#/gm, "##")}${of}`,
 			counted:
 				leftOut === undefined
 					? sharedOf(counted, day)

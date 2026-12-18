@@ -214,6 +214,15 @@ AI Spend is spend-watch's place of that name and Landed is the daemon's `landed`
 records, both as they are; the top's rows for them are served here and
 step in to those places.
 
+A `landed` record says `quiet: true` where its line asks, its kind keeps
+it to Landed: its line asks him to try something, and its session said
+the landing is of kind none, or said no kind after the daemon first
+read that as none. Such a landing has no `try` record, so it never
+waits in To Try; one that says no `quiet` and asks him to try waits
+there once what runs here carries it. The shell reads `quiet` nowhere:
+it says why a landing that asks is not in To Try, for whoever reads
+the record.
+
 ## Rules Every Place Keeps
 
 - **Bounded.** No list holds more than 50 rows, and a page holds its parts
@@ -408,7 +417,12 @@ and its folder's name), the door finds no row of Code's.
   it for, nor for what the talk line says, which is no press in the
   launcher. No served `ask` bears it. The daemon tells the node the
   launcher pressed a steer only where the ask says so and the shell's
-  main process sent it, and passes the word to no session. Go To
+  main process sent it, and passes the word to no session. A portal says
+  the word of one press alone, an answer a key of the person's made in
+  its window, on this same socket: the daemon tells the node a portal
+  pressed it only where the sender is shown to be a portal's program in
+  a terminal window of the person's own, and any other press a portal
+  says it of names no surface. Go To
   carries its ask too, which the shell reads the address from and never
   sends. Peek, a step and the ask it answers are the shell's to do and
   carry neither. Close says what stays as `leaves`, whom it names as

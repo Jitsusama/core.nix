@@ -69,15 +69,15 @@ describe("where one of my threads stands", () => {
 		// reachable and an anchor cannot strand. Reading that as "nothing
 		// changed" would accuse an author who fixed the code, on the backend
 		// where most of this work happens.
-		const onMeteorite = thread([ME], { stale: false, resolved: true });
+		const onTideline = thread([ME], { stale: false, resolved: true });
 		const onSilentBackend = thread([ME], { resolved: true });
 
 		// Same reception, because the same amount is known either way.
-		expect(receptionOf(onMeteorite, ME)).toBe("resolved-quietly");
+		expect(receptionOf(onTideline, ME)).toBe("resolved-quietly");
 		expect(receptionOf(onSilentBackend, ME)).toBe("resolved-quietly");
 
 		// The words, not the reception, carry which one you are looking at.
-		const [elsewhere] = followUpOn([onMeteorite], ME);
+		const [elsewhere] = followUpOn([onTideline], ME);
 		const [silent] = followUpOn([onSilentBackend], ME);
 		expect(elsewhere?.because).toContain("anchor still describes");
 		expect(silent?.because).toContain("does not say whether the code moved");

@@ -30,6 +30,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         past: Vec::new(),
         lively: None,
         cordoned: None,
+        prefers_not: Vec::new(),
         refuses: None,
         refuses_by: None,
         takes_runs: Runs::Unsaid,
@@ -621,8 +622,7 @@ fn row<'a>(shown: &'a str, name: &str) -> &'a str {
         .unwrap_or_else(|| panic!("no row for {name}:\n{shown}"))
 }
 
-/// `load` as a line kept of it says it, with `why` new work is kept
-/// off it.
+/// `load` as a line kept of it says it, new work kept off it for `why`.
 fn cordoned(load: &Load, why: &str) -> Load {
     let mut said = serde_json::to_value(load).expect("a load");
     said["cordoned"] = why.into();

@@ -91,6 +91,12 @@ harness/scripts/judged-by-main.txt
 harness/scripts/both-moved-by-rules.txt
 harness/scripts/both-moved-by-tests.txt
 
+# The number main's hosts go by: host-gate.sh holds a head that
+# changes the seam between a host and its conversations to a number
+# higher than main's, so a pass made before main raised its own
+# is of a head that may now name the same one.
+harness/host/generation
+
 # The rules that count, their lists that only shrink, the rules that
 # hold the type check's settings and what the other checks run, and
 # the helper the rules import:

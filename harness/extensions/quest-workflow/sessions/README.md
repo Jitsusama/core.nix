@@ -85,6 +85,9 @@ of every session is here.
   room asks the room's node to share it, until it has heard it shared.
 - `started-on.ts`: the hypha a session's start named, kept once for
   the life of its pi, which a spawn from inside a sandbox is held to.
+  As the start is read it moves how that start was begun, fenced by
+  default or with none, from the hypha's listing to the session's
+  own (`lib/internal/fence/fence-begun.ts`).
 - `living-hyphae.ts`: when each live hypha last had a living session
   on this machine, by every realm's records, and so which of them
   somebody still works on: the one reading the two rules below and

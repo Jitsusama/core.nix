@@ -4742,6 +4742,38 @@ The placement log's judgement of such a machine carries
 from it for a machine that isn't cordoned as neither a herd nor a
 regret. A node older than the key only weighs it, so it orders only
 work placed by a node that reads it.
+A node that made a machine tells the session its make was booked
+for of each taint that machine declares of itself as `prefer_not`,
+the key `cordoned` aside: once as the machine comes to declare the
+key and once more as it stops declaring it. It tells in a finding
+from `mycelium@<machine>` to that session, one finding a session at
+each minute's look, of 20 taints at most, the rest told at a later
+look.
+It opens `A taint changed on a machine this node made for you:`,
+or with their number where there are more, and a line of it names
+the machine, the key and, of one that came, its `why`, each of the
+machine's own words on one line and between quotes, as `tern
+declares that it would rather not take work, by its taint
+"no-nix-cache": "it holds no credential"` and `tern has stopped
+declaring that it would rather not take work by its taint
+"no-nix-cache"`. What it told it keeps in
+`rather-not-told-<realm>.jsonl` beside `starts.jsonl`, a line a
+taint, `{"machine", "place", "key"}`, so a node started again tells
+of nothing that hasn't changed, and a machine made again under a
+name, at another place, is told of as its own. It reads the file
+once, as it starts, and holds what it told in memory; it writes the
+file whole as a taint it told of changes or a made machine is let
+go, and a look that finds nothing changed opens no file. A finding
+that can't be sent is sent at a later look. Where the file can't be read
+as the node starts, each taint is told of once more, and where it
+can't be written, once more after the node next starts, which the
+log says once.
+A machine's record that says nothing of what it declares changes
+nothing, and neither does a machine let go. A make booked for the
+person, or for no session the node proved, names nobody to tell: the
+log says each such taint as it changes, once, as `nobody is told
+that` and the line, with why.
+A node from before this tells of none.
 Of the machines in the first tier, heard and neither over nor
 saturated, one whose `work_disk` is past its first line goes after
 every one whose isn't, for work that doesn't tolerate
@@ -8307,7 +8339,11 @@ same before those four are read and after. Launchd is asked by
 command writes holds the login's environment, so the node reads two
 of its lines, the one that says launchd runs the job and the one that
 names the job's process, and keeps, logs and sends nothing else of
-it. That program answers for each
+it. A Mac's kernel names a file that has two names by either, so
+the declared program is also taken by the name a store keeps of it
+in the `.links` folder of a folder the program lies under, where
+that name is the same file, and by no other second name. That
+program answers for each
 surface that asks through it, and the node proves it alone. The log
 says one line of each
 sprout that says a surface, once who asks is judged, whether the
@@ -12971,7 +13007,25 @@ only from a declaration reached through folders and links root owns
 and no one else may write, each followed as written, with any part
 within the Nix store taken as the store's, and only where its first
 word is in the Nix store; a link the account owns, even one into the
-store, seals nothing. The person's run goes as the person. Once it
+store, seals nothing. The person's run goes through no launcher
+where the machine's sessions run as its node's own account, and so
+as the person. Where the node is given a worker account other than
+its own (`--worker-uid`, The Worker Socket), its own account is no
+session's, so the person's run goes through the `runs` the machine
+declares for its unfenced sessions (`fence.none`), taken as any
+fence's are, which run it as that account with no fence about it. It
+reads that account's home as an agent's `"Run"` there does, is
+refused a folder that account can't enter in the same words, and
+goes through the shell that reads no profile, as the person's run
+sent to a worker machine as an agent's does, since its sessions
+write that home. Where the machine declares no such words, or words
+that aren't taken, the run is refused, nothing run, rather than run
+as the node's account: `` tern runs the person's command only as its
+sessions' account, and declares no way to run it as its unfenced
+sessions run, so nothing ran; ask it from a session there, and say
+the lack here as a finding ``; the log says once why the words
+weren't taken. A node from before this runs it as its own account.
+Once it
 runs, the node answers `{"Running": {"machine"}}`, then a `Ran` a line:
 `{"Out": base64}` and `{"Err": base64}` as it writes them, at most 64
 KiB each, then `{"Exited": code}`, 128 and the signal where one ended
