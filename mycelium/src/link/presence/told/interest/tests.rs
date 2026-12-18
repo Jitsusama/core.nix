@@ -220,6 +220,20 @@ fn a_stub_keeps_what_its_session_wants_of_its_person_as_the_session_said_it() {
     }
 }
 
+// A session the person opened and types in says `ownWindow`, and
+// whoever puts a question to it is told by that word to send it to
+// the person. On a worker such a session is told as a stub, and a
+// stub cut of the word said nothing there: a session on a worker
+// put a question to such a window on another machine, was told
+// nothing, and waited two hours on a turn the window never takes.
+#[test]
+fn a_stub_says_its_session_is_the_persons_own_window() {
+    let own = json!({"session": "s", "ownWindow": true});
+    for reads in [Reads::Stub, Reads::StubBeside] {
+        assert_eq!(cut(&own, reads), own, "{reads:?} keeps the word");
+    }
+}
+
 #[test]
 fn a_sessions_footer_goes_to_no_worker() {
     // The status line a session says in parts for a viewer to draw
