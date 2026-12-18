@@ -8,7 +8,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Steer, turns};
+use super::{Steer, answering, turns};
 
 /// The field of a steer's line saying who asked it, as the node that
 /// wrote the line proved it: the person, by which surface, and when
@@ -247,11 +247,17 @@ impl Steer {
 /// Whether `said` says the person typed its words, or why it may
 /// not say so: only the person's bare words are typed, and only as
 /// `true`.
+///
+/// Words that say `kept` at all, in its shape or any other, are an
+/// answer the person gave earlier than this, handed now: they say
+/// typed of nothing, and are refused for nothing either, so no
+/// session reads them as a line typed as they arrive and nothing
+/// times the person's last line to it by them.
 fn says_typed(said: &Value) -> Result<bool, String> {
     let bare = claims_the_person(said) && said.get("act").is_none();
     match said.get(TYPED) {
         None => Ok(false),
-        Some(Value::Bool(true)) if bare => Ok(true),
+        Some(Value::Bool(true)) if bare => Ok(said.get(answering::KEPT).is_none()),
         Some(Value::Bool(true)) => Err(ONLY_WORDS.to_owned()),
         Some(_) => Err(ONE_WAY.to_owned()),
     }

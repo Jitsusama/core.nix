@@ -10019,9 +10019,13 @@ over as a field of no name is, and refuses no steer. It is one more
 field of a line the node writes anyway and goes with that line, so
 the node keeps nothing new between asks, and the node reads nothing
 by it: it wakes, parks and orders no session for it, and takes or
-turns back no answer by it. A node from before the word writes the
-steer without it, so its session reads the answer as given when it
-was handed.
+turns back no answer by it. A steer that says `kept` at all, in that
+shape or any other, is never written as typed: `"typed": true`
+beside it is passed over, whoever asked, and the steer is refused for
+neither word, since words typed read in their session as a line typed
+as they arrive, which an answer kept was not. A node from before the
+word writes the steer without it, so its session reads the answer as
+given when it was handed.
 Known wrong: a pick passed on for a session another machine's node
 told of (`SteerPassed`, The Person's Marks) says only what a pick
 says, so one that was kept goes without the word.

@@ -44,8 +44,9 @@ const CLEARED: &str = "cleared";
 const MOST: u64 = (1 << 53) - 1;
 
 /// The field of a steer that says its answer was kept and handed
-/// later than the person gave it.
-const KEPT: &str = "kept";
+/// later than the person gave it. Words that say it at all are
+/// never written as typed (`asked.rs`).
+pub(super) const KEPT: &str = "kept";
 
 /// The most characters of a time as it is written.
 const TIME_MOST: usize = 64;
