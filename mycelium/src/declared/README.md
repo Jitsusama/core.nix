@@ -17,7 +17,9 @@ What `../declared.rs` keeps apart from itself for its length:
   harness gives it and the words a person reads it in.
 - `launchers.rs`: the words a fence's runs go through, as the file
   declares them for each kind of run, read once and held to all a
-  launcher's words are.
+  launcher's words are; what opens the one word a launcher is told
+  a run's cores by; and the word that asks one to spare a shared
+  tree.
 - `leaves_by.rs`: the one unit whose asking carries a session off a
   machine, read by itself and left out alone where it is no unit's
   own name of 128 bytes at most.

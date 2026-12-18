@@ -43,15 +43,22 @@
  * gzipped past (log-copy.ts): such a machine's harness unzips one,
  * and a log gzips about four to one.
  *
- * The parent is read once, as it is summed and gzipped, at the
- * fastest setting: it is on the way of the session's start, where a
- * log of 48 MB gzipped to 19 MB in under a second, and what it saves
- * is the time the machine left must keep the log for, since a share
- * carries a large file slowly. Every parent goes gzipped, the longest
- * too: one past what the share takes as it stands may be within it
- * gzipped, and stays only where it isn't. Its done file says the
- * bytes and the sum of the file as it lies beside it, which is what
- * the machine it lands on can hold it to.
+ * The parent is read once, as it is gzipped and summed, at the
+ * fastest setting, and that is on the way of the session's leaving:
+ * its done file says the bytes and the sum of the file as it lies
+ * beside it, which is what the machine it lands on can hold it to,
+ * so the done file waits for the gzip. In one stream that is one
+ * thread's time for every byte, and on 18 December a log of 148 MB
+ * held a handover 7.4 seconds. So it is gzipped a stretch at a time,
+ * each a gzip of its own and a few under way at once
+ * ({@link ZIPPED_ABREAST}): gzips one after another unzip as one,
+ * and a log of 154 MB that took 2.5 seconds in one stream took 0.6
+ * so, to the same 60 MB. It still takes longer the longer the log
+ * is. What the gzip saves is the time the machine left must keep
+ * the log for, since a share carries a large file slowly. Every
+ * parent goes gzipped, the longest too: one past what the share
+ * takes as it stands may be within it gzipped, and stays only where
+ * it isn't.
  *
  * The parent's name is the log's with more after it, so it sorts
  * behind the log's: mycelium's share asks a handover's files by name
@@ -65,7 +72,6 @@
 import { createHash } from "node:crypto";
 import {
 	closeSync,
-	createReadStream,
 	createWriteStream,
 	existsSync,
 	openSync,
@@ -76,7 +82,8 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { constants, createGzip, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { constants, gzip, gzipSync } from "node:zlib";
 import { isRecord } from "../record.ts";
 import type { Rolled } from "../session/rollover.ts";
 import type { Handover } from "./handover.ts";
@@ -113,6 +120,24 @@ const LOOKED_AT_ONCE = 1024 * 1024;
 
 const NEWLINE = 0x0a;
 
+/**
+ * How much of a parent is gzipped at a time, each such stretch a
+ * gzip of its own: short enough that a few of them and their gzips
+ * are little to hold, and long enough that a gzip's own start and
+ * end are nothing beside it.
+ */
+const ZIPPED_AT_ONCE = 4 * 1024 * 1024;
+
+/**
+ * How many stretches of a parent are gzipped at a time: Node gzips
+ * each on one of the threads it keeps for such work, four of them
+ * unless its process is told otherwise.
+ */
+const ZIPPED_ABREAST = 4;
+
+/** One buffer gzipped, off the thread that asks. */
+const zipped = promisify(gzip);
+
 /** A parent as a done file names it. */
 export interface ParentSaid {
 	/** Its name beside the done file. */
@@ -148,6 +173,8 @@ export interface RollBounds {
 	readonly rolledPast?: number;
 	/** The largest file the share takes. */
 	readonly largest?: number;
+	/** How much of a parent is gzipped at a time. */
+	readonly zippedAtOnce?: number;
 	/**
 	 * The machine the log goes to, where its own word says its arrival
 	 * lays no parent: a log that has one stays.
@@ -333,8 +360,8 @@ function bytesOf(whole: Whole): number {
 
 /**
  * Stages `whole` in `stage` as the parent of the log named `name`,
- * gzipped, and summed as it is written. Thrown where gzipped it is
- * past what the share takes.
+ * gzipped a stretch at a time, and summed as it is written. Thrown
+ * where gzipped it is past what the share takes.
  */
 async function parentStaged(
 	whole: Whole,
@@ -355,8 +382,7 @@ async function parentStaged(
 		}
 	};
 	await pipeline(
-		() => readOf(whole),
-		createGzip({ level: constants.Z_BEST_SPEED }),
+		() => zippedOf(whole, bounds.zippedAtOnce ?? ZIPPED_AT_ONCE),
 		summed,
 		createWriteStream(join(stage, file), { flags: "wx" }),
 	);
@@ -368,10 +394,50 @@ async function parentStaged(
 	return { file, bytes: written, sha256: sum.digest("hex") };
 }
 
-/** Every byte of `whole`, a file after another. */
-async function* readOf(whole: Whole): AsyncGenerator<Buffer> {
+/**
+ * `whole` gzipped at the fastest setting, in the log's order: each
+ * stretch of at most `atOnce` bytes a gzip of its own, with
+ * {@link ZIPPED_ABREAST} of them under way at a time.
+ */
+async function* zippedOf(whole: Whole, atOnce: number): AsyncGenerator<Buffer> {
+	const under: Promise<Buffer>[] = [];
+	try {
+		for (const stretch of stretchesOf(whole, atOnce)) {
+			under.push(zipped(stretch, { level: constants.Z_BEST_SPEED }));
+			if (under.length < ZIPPED_ABREAST) continue;
+			const first = under.shift();
+			if (first !== undefined) yield await first;
+		}
+		for (let next = under.shift(); next !== undefined; next = under.shift()) {
+			yield await next;
+		}
+	} finally {
+		// Where it ends early, each gzip under way ends unheard, not unhandled.
+		await Promise.allSettled(under);
+	}
+}
+
+/** Every byte of `whole`, a file after another, in stretches of `atOnce` bytes and a last of what is left. */
+function* stretchesOf(whole: Whole, atOnce: number): Generator<Buffer> {
 	for (const part of whole.parts) {
-		yield* createReadStream(part.file, { start: part.from });
+		const fd = openSync(part.file, "r");
+		try {
+			for (let at = part.from; ; ) {
+				const stretch = Buffer.allocUnsafe(atOnce);
+				let held = 0;
+				while (held < atOnce) {
+					const read = readSync(fd, stretch, held, atOnce - held, at + held);
+					if (read === 0) break;
+					held += read;
+				}
+				if (held === 0) break;
+				yield stretch.subarray(0, held);
+				at += held;
+				if (held < atOnce) break;
+			}
+		} finally {
+			closeSync(fd);
+		}
 	}
 }
 

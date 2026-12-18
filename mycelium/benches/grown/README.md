@@ -197,6 +197,9 @@ may write, since a node refuses a mesh that one may.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
+- `busiest.rs`: the workers' nodes read together: what they took
+  between them, and of their busiest readings which node each was
+  and when it began.
 - `processes.rs`: the processes of a spread realm that are no node:
   which a node started, and which the machine's `sshd` started for
   a link dialled from another part's machine.

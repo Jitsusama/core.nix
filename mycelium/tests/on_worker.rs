@@ -729,20 +729,20 @@ fn a_run_asked_of_the_worker_socket_that_never_ran_ends_255_saying_why() {
     }
 }
 
-// Council 000034 (F6, F13, F28): only a run that names one room and
-// nothing else, asked of the realm its process is held in, is a
-// seat's. Any other asks the node's own socket as it did, so a
-// session where the person works, told a worker socket too, is
-// answered as before while its node is away. Checked beside the
-// seat's own run, since it holds on the code from before one too.
+// Council 000034 (F6, F13, F28): only a run that names one machine
+// and nothing else but its cores and what it tolerates, asked of the
+// realm its process is held in, is a worker machine's session's. Any
+// other asks the node's own socket as it did, so a session where the
+// person works, told a worker socket too, is answered as before
+// while its node is away. Checked beside the session's own run,
+// since it holds on the code from before one too.
 fn any_other_run_asks_the_nodes_own_socket(home: &Path, worker: &Path, asked: &Mutex<Vec<String>>) {
     for more in [
         &[][..],
         &["--need", "system=linux"],
         &["--need", "machine=tern", "--need", "machine=wren"],
-        &["--need", "machine=tern", "--need", "cores=2"],
+        &["--need", "machine=tern", "--need", "system=linux"],
         &["--need", "machine=tern", "--prefer", "system=linux"],
-        &["--need", "machine=tern", "--tolerate", "on-battery"],
         &["--need", "machine=tern", "--may-wait"],
         &["--need", "machine=tern", "--lasts", "90m"],
         &["--need", "machine=tern", "--folder", "/"],

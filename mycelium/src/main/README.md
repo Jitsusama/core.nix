@@ -10,7 +10,8 @@ command or one thing several share, and a file a part reads better
 than fewer, longer ones.
 
 - `acting.rs`: `mycelium act`, the act asked of this machine's node,
-  or of the worker socket by a session that has no node's socket.
+  or of the worker socket by a session that has no node's socket,
+  with the one word it takes where one is typed.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
@@ -95,9 +96,11 @@ than fewer, longer ones.
   commit (`--commit REPOSITORY@ID`), asked once of the one machine
   it names, a run fed its asker's input (`--input`), and a
   stranger's run (`--stranger`), asked only where a machine says
-  the words one goes through; and a run asked of a node until a
-  machine takes it, asked of another where the one placed turned it
-  away, and how `mycelium run` ends where none ran it.
+  the words one goes through; which run a session asks of its
+  worker socket, and the cores and taints it says there; and a run
+  asked of a node until a machine takes it, asked of another where
+  the one placed turned it away, and how `mycelium run` ends where
+  none ran it.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   what the node is asked to send for either, and a session's line

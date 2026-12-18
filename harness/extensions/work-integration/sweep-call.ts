@@ -16,6 +16,8 @@ import { armedAct, looksForArmed } from "../../lib/core/work/sweep-armed.ts";
 import { aloneInCgroup } from "../../lib/core/work/sweep-tally.ts";
 import { askCall, type CallTrouble } from "../../lib/internal/calls/probe.ts";
 import { type CallWatch, watchCall } from "../../lib/internal/calls/watch.ts";
+import { roomWorkFolder } from "../../lib/internal/room/place.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 
 /** What a sweep stands down for while its person is on a call. */
 export const ON_A_CALL = "a call the person is on";
@@ -157,25 +159,51 @@ export function sweepMinutes(
 const CALL_ASK_MS = 5_000;
 
 /**
+ * Whether this is a worker machine, where no person sits: one that
+ * names its node's worker socket (`lib/mesh/worker-socket.ts`), or
+ * one whose disk is a cloud machine's, its shared store and the
+ * node's trees both there, of which `work` is the work folder
+ * (`lib/internal/room/place.ts`). By the disk too, since a unit is
+ * given little of a session's environment: the sweep's unit on a
+ * cloud machine named no socket on 18 December.
+ */
+export function nobodySitsHere(
+	env: NodeJS.ProcessEnv = process.env,
+	work: string | undefined = roomWorkFolder(),
+): boolean {
+	return workerSocket(env) !== undefined || work !== undefined;
+}
+
+/**
  * A watch for a call on this machine, as its queue asks it: `--here`,
  * since a sweep here hurts only a call here. `cannotAsk` hears, on
  * each ask that meets it, why no answer came: the program can't be
  * asked at all, or it gave none in its time. A run with no answer
  * sweeps as though no call were on, so each is one its runner says.
+ *
+ * But on a worker machine, read from `env`, with no program to ask:
+ * nobody sits there to be on a call, so none is on, and `cannotAsk`
+ * hears nothing. A cloud machine's sweep said at every quarter hour's
+ * run, on 18 December, that it swept through a call nobody could be
+ * on. A program that is there and can't answer is still said.
  */
 export function sweepCallWatch(
 	cannotAsk?: (trouble: CallTrouble) => void,
+	env: NodeJS.ProcessEnv = process.env,
 ): CallWatch {
 	return watchCall(async () => {
 		let told = false;
+		let noneHere = false;
 		const onCall = await askCall({
 			args: ["--here"],
 			timeoutMs: CALL_ASK_MS,
 			cannotAsk: (trouble) => {
 				told = true;
-				cannotAsk?.(trouble);
+				noneHere = trouble.kind === "missing" && nobodySitsHere(env);
+				if (!noneHere) cannotAsk?.(trouble);
 			},
 		});
+		if (noneHere) return false;
 		if (onCall === undefined && !told) {
 			cannotAsk?.({
 				kind: "broken",

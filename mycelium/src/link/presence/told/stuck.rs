@@ -83,8 +83,9 @@ impl<S: Store> End<S> {
     /// `said`, a session's presence as it would go now, with what goes
     /// beside its body that only a node says: what its holder counts
     /// joined and what this machine's node says of its return, each
-    /// beside a hold alone, and what `reading` holds the session stuck
-    /// on, as the node that says its presence said it.
+    /// beside a hold alone, the holds on other machines that node's
+    /// book names its cell as starting, and what `reading` holds the
+    /// session stuck on, as the node that says its presence said it.
     pub(in crate::link) fn with_its_nodes_words(
         &self,
         session: &str,
@@ -96,6 +97,9 @@ impl<S: Store> End<S> {
         // What its node says of its return goes only beside a hold.
         let returned = held.and_then(|_| self.returns.of(session)).cloned();
         let stuck = reading.stuck.get(session).cloned();
+        // What its cell started elsewhere goes when it moves.
+        let started_on = self.returns.started_on.of(&said.body);
+        let said = said.started_on(started_on, self.sent.get(session));
         said.joined(joined).returned(returned).stuck(stuck)
     }
 

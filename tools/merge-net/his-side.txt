@@ -58,6 +58,7 @@ modules/quickshell/launcher/Now.qml
 modules/quickshell/launcher/AnswerIds.js
 modules/quickshell/launcher/TalkReceipts.js
 modules/quickshell/launcher/TalkAnswers.js
+modules/quickshell/launcher/TalkSentOn.js
 modules/quickshell/launcher/AnswersUngiven.js
 modules/quickshell/launcher/LookStands.js
 modules/quickshell/launcher/LookWants.js

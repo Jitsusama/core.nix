@@ -461,21 +461,13 @@ pub(super) fn taken_by(asked: Asked, address: &str, open: &Open, fence: Fence) -
         if open.opens(unit, fence.kind()) {
             match unanswered(&wanted, open) {
                 None => cell.taken.push(wanted),
-                Some(why) => cell.refused.push(Refused {
-                    id: wanted.id,
-                    why,
-                    named: None,
-                }),
+                Some(why) => cell.refused.push(Refused::of_the_sense(wanted.id, why)),
             }
             continue;
         }
         let (why, named) = shut_to(unit, open, fence);
         let waits = matches!(fence, Fence::Unshown(known) if open.opens(unit, known));
-        let refused = Refused {
-            id: wanted.id,
-            why,
-            named,
-        };
+        let refused = Refused::of_a_shut_unit(wanted.id, why, named);
         if waits {
             cell.unshown.push(refused);
         } else {
@@ -1111,11 +1103,8 @@ impl Sensing {
                     Some((unit, why)) => {
                         let at = refused.entry(unit).or_insert(fence);
                         *at = (*at).max(fence);
-                        cell.refused.push(Refused {
-                            id: wanted.id,
-                            why,
-                            named: None,
-                        });
+                        cell.refused
+                            .push(Refused::of_a_shut_unit(wanted.id, why, None));
                     }
                     None => taken.push(wanted),
                 }
@@ -1792,6 +1781,7 @@ mod tests {
     mod marked;
     mod parked;
     mod sensed_by;
+    mod shut_said;
     mod table_again;
     mod waited;
     mod waits;
@@ -2047,6 +2037,7 @@ mod tests {
                          that runs {fence} wants {SKIFF}/3"
                     ),
                     named: None,
+                    shut: true,
                 }],
                 "a unit shut to its fence is refused by its id, saying so"
             );
@@ -2545,6 +2536,7 @@ mod tests {
                      a cell whose fence can't be told wants {SKIFF}/3"
                 ),
                 named: None,
+                shut: true,
             }],
             "what the look alone shuts to a cell never looked at waits, with why it \
              would be refused"

@@ -584,7 +584,8 @@ Programs run beside the repository rather than built into the command:
   step's test programs ran so, and the step is a red, `BUILT IS
   RED`, where that home stands on the machine, nothing run, where
   no setpriv is on the path, where the kernel says a program ran
-  unbarred, and where fewer ran so than said a result. Known wrong:
+  unbarred, where one read no word of its bar in five reads, and
+  where fewer ran so than said a result. Known wrong:
   red-first's own runs of a case keep the machine's home, and a
   test program that says no line `test result:` is counted by
   nothing, nor is one that says it ran no test, as rustdoc says
@@ -721,29 +722,28 @@ Programs run beside the repository rather than built into the command:
   cores, for tests none of their files can alter. The whole gate
   runs where the head moves a Rust file, a `Cargo.toml`, a
   `Cargo.lock`, a toolchain file, a file under a `.cargo` folder, a
+  `clippy.toml` or a `rustfmt.toml`, a dot before it or none, a
   Nix file or a file of `nix/`; a file its Rust takes in by
   `include_str!`, `include_bytes!` or `include!`, or one whose name
   stands in a Rust file beside such a macro no one line names a
   path for; a file the dep-info of a build kept under the target
   folders lists; or nothing at all under the crate's folder, or
   where git can't say what it moves. Either way one line of the log
-  that opens `left:` says which and why. A head let off still has
-  red-first asked, and the test programs that read by its path a
-  file the head moves are built and run over the folder the
-  command's tests are: `sources` for a file under `src/`, `tests/`
-  or `benches/`, and `written`, `mission_written` and
-  `idle_written` for `PROTOCOL.md`, `RETRIES.md` or a file under
-  `protocol/` or `retries/`, each counted as the programs of a
-  whole run are; the pages' own cases, `protocol-pages-test.sh`,
-  fail where a test program reads a page and the leave names it
-  not. The line `left to the landed run:` above the
+  that opens `left:` says which and why. A head let off has
+  red-first asked and nothing else. The test programs that read a
+  file by its path run in a check `changed-checks` builds before
+  the merge where a file of its source moves: `sources` in
+  `mycelium-passes-clippy`, `written`, `mission_written` and
+  `idle_written` in `mycelium-says-its-pages`; the pages' cases,
+  `protocol-pages-test.sh`, fail where one reads a page and no
+  check runs it. The line `left to the landed run:` above the
   run's end, said too where the run was asked, names what was
   neither built nor run: `merge-net ready` takes it in the place of
   the library's build, the run on the main that holds the merge
   speaks for those tests, and a red there is one revert by the
-  head's writer. What it can't see: a file a test reads by a path
-  it builds as it runs, outside those folders and pages, moves
-  with no test of it run before the merge.
+  head's writer. What it can't see: a file a test of the library
+  or the command reads by a path it builds as it runs moves with
+  no test of it run before the merge.
 
   WHAT IT LEAVES. The lints, clippy, the type-check for a Mac and every
   build in nix's sandbox are checks of the flake at the checkout's top.
@@ -773,7 +773,7 @@ Programs run beside the repository rather than built into the command:
   within the gate as the rule is: it is no program of its own
 - `writers-gate-left.sh`: the writers' gate's leave of a head that
   moves nothing compiled, which says whether the tests are built
-  and run whole and runs what is left of them where they aren't,
+  and run whole and runs red-first alone where they aren't,
   read from origin's main and run within the gate as the rule is:
   it is no program of its own
 - `writers-gate-test.sh`: its cases, with stand-ins for nix,

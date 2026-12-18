@@ -7,11 +7,12 @@ use std::path::PathBuf;
 use super::super::{
     Asker, Counts, DECLINED_NOW, Judged, RELAYED_ELSEWHERE, START_WAITS_MOST, Screen, Shared,
     TAKES_MOST, WaitedBeside, WeighedBy, Whither, asks_in, began_nothing_here,
-    carried_starts_nowhere, carried_words, fence_of, fenced_out, held_here_already, held_or_run,
-    held_screen, laying, left_to_its_holder, marks_a_carry, may_cost_unasked, nowhere_now,
-    placed_as, relayed_within, start_names_a_runs_need, start_unfit, starts, told_unfenced_held,
+    carried_starts_nowhere, carried_words, fence_of, fenced_out, held_here_already, held_screen,
+    laying, left_to_its_holder, marks_a_carry, may_cost_unasked, nowhere_now, placed_as,
+    relayed_within, start_names_a_runs_need, start_unfit, starts, told_unfenced_held,
     weighed_strict_alone,
 };
+use super::screened::held_or_run;
 use super::word_alone;
 use crate::carry::ground;
 use crate::placement::{Need, Placement};
@@ -49,7 +50,8 @@ impl<S: Store> Shared<S> {
         } else {
             Counts::Always
         };
-        let started = match self.place(&asked.work, counts, fence, held_screen(fence), &admits) {
+        let screen = held_screen(fence).for_program(&asked.command, &self.agent());
+        let started = match self.place(&asked.work, counts, fence, screen, &admits) {
             // [`Self::relayed`] holds what it names already.
             Placement::Placed { machine, .. } if machine == self.machine => {
                 self.start_here(machine, asked, fence, agents).await
@@ -181,6 +183,7 @@ impl<S: Store> Shared<S> {
             said!("{}", told_unfenced_held(above, &asked));
         }
         let screen = held_or_run(unfenced.is_some(), by);
+        let screen = screen.for_program(&asked.command, &self.agent());
         let arriving = carried_words(&asked.command);
         let placed = self.placed((asked, at), fence_of(by), screen, false).await;
         if let Ok(Response::Started(started)) = &placed {
@@ -284,6 +287,7 @@ impl<S: Store> Shared<S> {
             let fence = fence_of(*by);
             let unfenced = self.unfenced_asking(*by, one.work.fence).await;
             let screen = held_or_run(unfenced.is_some(), *by);
+            let screen = screen.for_program(&one.command, &self.agent());
             answer = match self.place(&placed_as(one), Counts::Never, fence, screen, &admits) {
                 placed @ Placement::Placed { .. } => Ok(Response::Placement(placed)),
                 Placement::Pending { misses } => {

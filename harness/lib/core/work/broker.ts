@@ -126,7 +126,10 @@ export interface TreeProvider extends TreeProviderInfo, TreeStanding {
 	 * that means deleting it, leaving it, or nothing at all. One that
 	 * throws leaves a sweep's removal stopped, to be finished by this
 	 * release again before anybody has the tree, unless what it throws
-	 * says the tree stands (`saysTreeStands`, in `tree-ended.ts`).
+	 * says the tree stands (`saysTreeStands`, in `tree-ended.ts`). One
+	 * that leaves the tree for a reason says so by `treeRefused` on
+	 * what it throws (`saysTreeRefused`, there), or a sweep's unit
+	 * reads the throw as a release that failed.
 	 */
 	release(held: HeldTree, options?: TreeEndedOptions): Promise<void>;
 	/**

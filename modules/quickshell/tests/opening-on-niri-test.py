@@ -1720,6 +1720,61 @@ def test_chords_said_through_a_handover_open_it_at_once(shell: Shell) -> None:
         shells_ended(shell, handing, old.pid, new)
 
 
+def test_a_shell_handed_over_to_serves_only_once_the_old_one_has_gone(shell: Shell) -> None:
+    """A shell a switch hands over to says it serves only once the old one has gone.
+
+    What one shell alone must do, as watching the starts Joel gave that are still coming up
+    (launcher/StartsLeft.qml's watches), the new shell leaves to the old one for as long as both
+    stand, and takes up as it's released: left to a time instead, a handover that outlasted it
+    had both shells telling a start as it stood. The old launcher is held open here, which a
+    handover waits on, so both stand until it's shut. The new shell says in the journal that
+    it watches the starts kept as it takes that up, which is the line read here: never while
+    it's held, and once it's released.
+    """
+    watches = b"launcher: released, this shell watches the starts kept from here"
+    old = old_shell_alone(shell)
+    began = shell.mark()
+    systemd = SystemdSocket()
+    toggle = ["qs", "ipc", "--pid", str(old.pid), "call", "launcher", "toggle"]
+    subprocess.run(toggle, check=True)
+    handing = handing_over(shell, old, systemd)
+    new = started_by(shell, handing)
+    try:
+        assert new, f"the handover started no shell:\n{shell.tail()}"
+        deadline = time.monotonic() + HANDED_OVER.total_seconds()
+        while (held := shown_by(new)) is None or not held.get("kept"):
+            assert time.monotonic() < deadline, f"the new shell never kept home:\n{shell.tail()}"
+            time.sleep(launcher_on_niri.POLL)
+        before = shown_by(old.pid)
+        assert before is not None, f"the old shell didn't outlast its open launcher: {held}"
+        assert before["open"] or before["opening"], f"the old launcher wasn't up: {before}"
+        assert before["serves"] is True, (
+            f"the old shell, still up, said it serves nothing: {before}"
+        )
+        assert held["serves"] is False, f"a shell still held said it serves: {held}"
+        assert watches not in shell.log.read_bytes()[began:], (
+            f"a shell still held watches the starts kept:\n{shell.tail()}"
+        )
+        closed_in(old.pid)
+        assert handing.wait(timeout=HANDED_OVER.total_seconds()) == 0, (
+            f"the handover failed:\n{shell.tail()}"
+        )
+        assert not running(old.pid), "the old shell outlived the handover"
+        deadline = time.monotonic() + CHORD_OPENS.total_seconds()
+        while (after := shown_by(new)) is None or after["serves"] is not True:
+            assert time.monotonic() < deadline, f"released, the new shell serves nothing: {after}"
+            time.sleep(launcher_on_niri.POLL)
+        while (said := shell.log.read_bytes()[began:].count(watches)) != 1:
+            assert said == 0, f"the new shell took up the starts kept {said} times"
+            assert time.monotonic() < deadline, (
+                f"released, the new shell watches no start kept:\n{shell.tail()}"
+            )
+            time.sleep(launcher_on_niri.POLL)
+    finally:
+        systemd.close()
+        shells_ended(shell, handing, old.pid, new)
+
+
 def test_an_opening_as_the_shell_starts_puts_off_keeping_its_places(shell: Shell) -> None:
     """An opening before the shell has kept its places puts that off until it's shut again.
 

@@ -241,6 +241,7 @@ async fn a_patch_the_machine_that_keeps_copies_says_is_let_go_as_a_patch_and_end
         started_by: None,
         held_before: Vec::new(),
         returning: None,
+        started_on: crate::wire::StartedOnSaid::default(),
     };
     let hello = Frame::Hello(realm("kestrel").hello());
     let all = [hello, patch("MARSHY"), present("PONDIT"), patch("PONDIT")];

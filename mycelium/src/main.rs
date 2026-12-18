@@ -166,7 +166,7 @@ mod laying;
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::{glimpse::Daemon, stops_starts};
-use running::{DIDNT_RUN, Went, run_where_taken};
+use running::{DIDNT_RUN, Went, run_where_taken, sessions_machine};
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -193,7 +193,7 @@ mod held_own;
 use held_own::own_held;
 #[path = "main/held_within.rs"]
 mod held_within;
-use held_within::{Within, follows, held_through, within};
+use held_within::{Within, enter_exactly, follows, held_through, held_whole, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -1167,7 +1167,9 @@ enum Action {
     /// under a name, for what no account's run may do there, as what
     /// only root may. That machine's node runs the words declared and
     /// no others: nothing said here goes with them, no argument, no
-    /// folder, no variable and no input. What it writes comes back as
+    /// folder, no variable and no input, but the one word after `--`
+    /// where the machine says the act takes one, an https address on
+    /// a host it names. What it writes comes back as
     /// it writes it, and this ends with its exit code, or 255 when it
     /// couldn't run or its end was never heard, saying which: after
     /// the second it may have run. A name the machine doesn't declare
@@ -1182,7 +1184,7 @@ enum Action {
     /// node's to stop, and runs on to its own end while the name may
     /// be asked again.
     #[command(after_help = "Example:\n  mycelium act wake-watcher --on kestrel")]
-    Act(Acted),
+    Act(acting::Acted),
     /// Prints the entries of a session's log, as JSON lines.
     ///
     /// The lines of the log the session SESSION writes, as the reader
@@ -1376,6 +1378,13 @@ enum Action {
         /// its first start finds the echo off, as each after does.
         #[arg(long)]
         no_echo: bool,
+        /// Says the command it holds is handed to it whole on its
+        /// standard input, each word ended by a NUL byte; the words
+        /// after `--` show it without the words by which `env` sets
+        /// its session's first words (`QUEST_WORKFLOW_FIRST_TEXT`)
+        /// or seed (`QUEST_WORKFLOW_SPROUT`).
+        #[arg(long)]
+        handed: bool,
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
@@ -2690,16 +2699,6 @@ struct Shared<'a> {
     attachments: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lifted_taking_back: Option<String>,
-}
-
-#[derive(clap::Args)]
-struct Acted {
-    /// The act's name, as its machine declares it: small letters,
-    /// digits and dashes.
-    name: String,
-    /// The machine that runs it, by name.
-    #[arg(long)]
-    on: String,
 }
 
 /// What `mycelium stops` is asked to do.
@@ -4103,8 +4102,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             within_follows,
             never_joined,
             no_echo,
+            handed,
             command,
         } => {
+            let command = held_whole(handed, command)?;
             if exactly {
                 enter_exactly(&folder)?;
             }
@@ -8457,7 +8458,7 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = running::below(&machine, &asked.command, stranger);
+        let ask = running::below(&machine, &asked);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
@@ -8702,24 +8703,6 @@ fn entries_answered(
     }
 }
 
-/// The machine `asked` names where it is a run a machine's session asks of the
-/// machine beside its own: one that needs that machine and nothing else,
-/// would rather and tolerates nothing, may not wait, says no time it
-/// lasts and names no folder, which is all a node takes of a run on
-/// its worker socket.
-fn sessions_machine(asked: &Running) -> Option<String> {
-    let work = &asked.work;
-    let plain = work.prefers.is_empty()
-        && work.tolerates.is_empty()
-        && !work.may_wait
-        && work.lasts.is_none()
-        && asked.folder.is_none();
-    match work.needs.as_slice() {
-        [Need::Machine(machine)] if plain => Some(machine.clone()),
-        _ => None,
-    }
-}
-
 /// Asks the worker socket at `worker` the run `asked`, a machine and
 /// a command or an act's name, as a machine's session does of the
 /// machine beside its own: the node names the quest itself, as it
@@ -8831,24 +8814,6 @@ fn hold(
     } else {
         attach(&place::held(realm), &id, Joining::Here)
     }
-}
-
-/// Stands this holder in `folder`, so its program begins in the folder
-/// it enters now rather than finding it again by name, once the kernel
-/// says it is the folder as named: a folder judged whole, with no link in
-/// it, that a link took the place of since leads elsewhere, and is
-/// refused.
-fn enter_exactly(folder: &Path) -> io::Result<()> {
-    std::env::set_current_dir(folder)?;
-    let entered = std::env::current_dir()?;
-    if entered != folder {
-        return Err(io::Error::other(format!(
-            "{} isn't where it was judged to be, as it leads to {} now, so nothing starts there",
-            folder.display(),
-            entered.display()
-        )));
-    }
-    Ok(())
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of
