@@ -7,7 +7,8 @@
 //! for nothing, and the journal is told of each as it is listed and as
 //! it leaves; and a watch opened before the daemon's first telling is
 //! answered only once the to-dos stand, so no surface takes a start
-//! for every to-do rising.
+//! for every to-do rising; and a row back for a raising after his
+//! done, where nobody could tell its session, says so.
 
 use std::collections::BTreeMap;
 use std::ffi::CString;
@@ -15,6 +16,7 @@ use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
@@ -285,5 +287,55 @@ fn a_watch_opened_before_the_first_telling_is_answered_once_the_to_dos_stand() {
         (json!(1), Some(&json!("now"))),
         "a watch opened before the first telling was answered before the to-dos \
          stood, so it held none of them: {first}"
+    );
+}
+
+// The daemon here follows no node, so nobody can tell a session his
+// done: the to-do raised anew is back as it always was, and its
+// record and the journal say why.
+#[test]
+fn a_done_row_back_for_a_raising_says_nobody_could_tell_its_session() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    fs::create_dir_all(dir.join("waiting")).unwrap();
+    waiting(&dir, &["stood"]);
+    let daemon = served(&dir, "untold");
+    let (mut client, mut held) = watching_for(&daemon, STOOD);
+    let done = json!({"ask": "act", "act": "done", "item": "QEST-10:stood"});
+    assert_eq!(
+        asked(&mut client, &mut held, &done),
+        json!({"done": true}),
+        "his done on it"
+    );
+    told(&mut client, &mut held, |held| {
+        held[STOOD]["state"] == "done"
+    });
+    let anew = json!({"id": "stood", "title": "Do stood", "ready": true,
+        "raisedAt": "2026-12-18T10:00:00Z",
+        "owner": {"sandbox": "none", "address": "SKIFF1"}, "doneWhen": {"by": "person"}});
+    written(
+        &dir.join("waiting/QEST-10.json"),
+        &json!({"v": 2, "quest": "QEST-10", "items": [anew]}).to_string(),
+    );
+    told(&mut client, &mut held, |held| held[STOOD]["state"] == "now");
+    let (rose, his) = (&held[STOOD]["rose"], &held[STOOD]["joel"]);
+    assert_eq!(
+        (&rose["why"], &rose["untold"], &his["untold"]),
+        (&json!("again"), &json!(true), &json!(true)),
+        "back for a raising after his done, with nobody to tell its session, the row \
+         says so on his word and on its rising: {}",
+        held[STOOD]
+    );
+    let line = "the to-do stood of QEST-10 waits on the person again though the person \
+                marked it done";
+    let said = || fs::read_to_string(dir.join("journal")).unwrap_or_default();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !said().contains(line) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(
+        said().matches(line).count(),
+        1,
+        "the journal is told of that return, once: {}",
+        said()
     );
 }
