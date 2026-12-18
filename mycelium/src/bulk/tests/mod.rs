@@ -13,6 +13,7 @@ use super::ground::{Disk, Ground};
 use super::landing::land;
 use super::lines::{self, Answered, Chunk, Part, Sent, sum_of};
 
+mod ahead;
 mod dialled;
 mod fetched;
 mod gone_on;
