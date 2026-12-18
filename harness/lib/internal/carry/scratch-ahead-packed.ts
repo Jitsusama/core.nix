@@ -36,6 +36,10 @@
  * against. Where the record here doesn't know that pass as one it
  * could build on, or what changed is past one archive, there is no
  * last pass and the carry packs its scratch whole, as it always has.
+ * The last pass is held to no line of the disk: it is one archive
+ * of what changed, no more than the one a scratch packed whole
+ * writes there, which no line holds, and a full disk is what a
+ * session is moved off.
  */
 
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
@@ -504,6 +508,9 @@ export async function lastPass(
 	}
 }
 
+/** A disk read as one with room, for the last pass ({@link lastPass}). */
+const NO_LINE = async () => ({ used: 0, free: Number.MAX_SAFE_INTEGER });
+
 /** A last pass packed: what its done file says, and what is placed. */
 interface Last {
 	readonly said: InLast;
@@ -535,6 +542,7 @@ async function lastAlone(
 	const names = { folder, session, machine, part };
 	const one = {
 		...held,
+		disk: NO_LINE,
 		part: { bytes: held.one.archiveBytes, entries: held.one.entries },
 	};
 	let sends: Sending | string;

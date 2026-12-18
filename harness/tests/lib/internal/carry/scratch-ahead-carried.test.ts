@@ -540,6 +540,20 @@ describe("a carry after the passes sent ahead", () => {
 
 		expect(packed).toBeUndefined();
 	});
+
+	it("packs its last pass on a disk past the line a pass's parts are held to", async () => {
+		const at = filled();
+		await passed(at);
+		wrote(at.scratch, "notes.md", "read at the last\n");
+		const disk = async () => ({ used: 99_000_000, free: 1_000_000 });
+
+		const packed = await lastPass(at.passing, at.into, 1, {
+			...how.limits,
+			disk,
+		});
+
+		expect(packed?.said.ahead).toMatchObject({ after: 1 });
+	});
 });
 
 /** A scratch whose first pass landed, changed since, and its last pass packed. */
