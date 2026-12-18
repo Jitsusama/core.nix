@@ -22,6 +22,7 @@ import QtQuick
 import KeyTimes
 import "Asks.js" as Asks
 import "Columns.js" as Columns
+import "HeardOf.js" as HeardOf
 import "TalkColon.js" as Colon
 import "TalkLine.js" as Said
 import "TalkOver.js" as Over
@@ -451,6 +452,22 @@ Scope {
             daemon.ask(Void.asked(does, fields), answer => then(Void.became(answer)));
     }
 
+    // Words that went nowhere, as those for a session this machine only hears of do
+    // (HeardOf.js): the line said here that is `mine` says where they are said instead,
+    // under his words, and where the line he types on is empty `text` is laid back on it,
+    // whole, its caret at its end, and kept as typed. Where he has typed on since, his
+    // words stand whole in that line under the one he types, and nothing he types is
+    // written over.
+    function laidBack(mine, text, to) {
+        const why = agents()?.staysSaid(to) ?? "";
+        saidHere = saidHere.map(one => mine(one) ? Void.failed(one, why) : one);
+        if (text === "" || prompt.text !== "")
+            return;
+        prompt.text = text;
+        prompt.caretTo(text.length);
+        launcher.drafts.typed(key, text, text.length);
+    }
+
     // What became of a line said here (`kept`, as send kept it): held by the cell the
     // program sent it to, which the line then names; claimed by none, so a cell is
     // started for it, his words its seed (beginVoid); or, the program not there or
@@ -466,9 +483,14 @@ Scope {
         if (became.road === "session") {
             console.warn(`talk line: a line wasn't done by the void's program (${became.code}); `
                 + "it's said to the void's session");
-            now(Void.passed);
-            launcher.drafts.sent(kept.to.to, kept.sent);
-            agents()?.say(kept.to, kept.sent, true);
+            // A session this machine only hears of is said nothing (Agents' say): the
+            // words went nowhere, and are laid back here.
+            if (agents()?.say(kept.to, kept.sent, true) === HeardOf.STAYS) {
+                laidBack(mine, kept.text, kept.to.to);
+            } else {
+                now(Void.passed);
+                launcher.drafts.sent(kept.to.to, kept.sent);
+            }
         } else if (became.road === "none") {
             console.warn("talk line: the void's program gave no answer of a line in time");
             now(one => Void.failed(one, said.unsaid));
@@ -942,8 +964,14 @@ Scope {
             + `(${became.code ?? "unanswered"}); the void's session is told`);
         const told = Starts.told(stands, began.sent);
         const now = Date.now();
+        // A session this machine only hears of is told nothing (Agents' say). Only a
+        // start that didn't start owes him his words back: one that did took them as
+        // its seed.
+        if (agents()?.say(began.to, told, true) === HeardOf.STAYS) {
+            laidBack(mine, stands.started ? "" : began.text, began.to.to);
+            return;
+        }
         launcher.drafts.sent(began.to.to, told);
-        agents()?.say(began.to, told, true);
         saidHere = saidHere.map(one => mine(one)
             ? Said.fromServed(began.to.to, { id: `talk-${now}`, words: told }) : one);
     }

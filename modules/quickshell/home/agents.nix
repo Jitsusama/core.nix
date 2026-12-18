@@ -4,6 +4,10 @@
   "AgentSources.qml"
   "Away.qml"
   "GivingBack.js"
+  # What a session this machine only hears of is offered, where words typed for one
+  # stay and when its next ask rings, read by Sessions.qml, Launcher.qml, TalkLine.qml
+  # and the launcher's Agents and Machine.
+  "HeardOf.js"
   # How a listing of what is held here ended, read by Sessions.qml.
   "HeldListing.js"
   # Which ostiole a Go To turns to a cell, read by Sessions.qml.

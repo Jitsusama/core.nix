@@ -42,6 +42,13 @@ Scope {
         write();
     }
 
+    // Words Return sent to `key` went nowhere and stay in its field, which reads `text`
+    // with its caret at `caret`: kept as typed again, waiting on no talk.
+    function gaveBack(key, text, caret) {
+        state = Drafts.gaveBack(state, key, { text, caret }, Date.now());
+        write();
+    }
+
     // Return on the line (TalkLine.qml) sent `text` to `to`: the line empties for the next thing
     // said, and the words wait on that talk, as the session's own field's do.
     function handed(from, to, text) {

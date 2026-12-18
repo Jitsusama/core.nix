@@ -60,6 +60,7 @@
 import qs
 import Quickshell
 import QtQuick
+import "../HeardOf.js" as HeardOf
 import "Interfaces.js" as Interfaces
 // Bytes as decimal to three digits, "12.3 GB", as what's told to a session
 // says them; it's the launcher's one such reading, kept there for networks.
@@ -475,8 +476,10 @@ Provider {
         // The folder as the guard names it, "~/src/reef/target", as Joel reads it too.
         const about = (talk.said?.about ?? "").replace("{path}", holder.name || holder.path)
             .replace("{size}", HomeNetwork.bytes(holder.bytes, settings));
+        // One this machine only hears of takes no words from here, so it is given
+        // no field for them (HeardOf.js).
         for (const session of Holders.owners(Sessions.running.concat(Sessions.parked),
-            holder)) {
+            holder).filter(one => Sessions.livesOn(one.address) === "")) {
             const sided = Holders.talkSide(session.title,
                 agents?.standingOf(session.address)?.doing ?? "");
             // Its talk shows under the field as Agents' Talk shows one.
@@ -493,11 +496,18 @@ Provider {
                 heard: talking?.heard,
                 given: words => {
                     const said = `${words.trim()} ${about}`;
-                    if (words.trim() !== "" && Sessions.talk(session.address, said)) {
+                    if (words.trim() === "")
+                        return undefined;
+                    if (Sessions.talk(session.address, said)) {
                         talking?.said(said);
                         provider.talked = (talk.said?.sent ?? "")
                             .replace("{name}", session.title);
+                        return undefined;
                     }
+                    // Its session came to live where no words reach it since the field
+                    // opened: they went nowhere, and stay in the field.
+                    provider.talked = agents?.staysSaid(session.address) ?? "";
+                    return HeardOf.STAYS;
                 }
             }));
         }
