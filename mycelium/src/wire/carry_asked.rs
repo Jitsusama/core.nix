@@ -17,7 +17,16 @@ pub struct ByAProgram {
     pub standing: crate::carry::Standing,
 }
 
-/// A carry a program on this machine's maker asks ([`super::Request::CarryAsked`]).
+/// A carry a program on this machine's maker asks
+/// ([`super::Request::CarryAsked`]): carry the one session of a
+/// hypha that stands on this machine to a machine beside it. A
+/// machine takes this only from the machine that made it, over a
+/// link its key proved: the end of that link hands it to the
+/// machine's node, saying which machine asked as `from`, and the
+/// node believes that word as it believes a mark asked laid or
+/// lifted ([`super::Request::Stays`]). The node tells the session,
+/// keeps the carry as ordered by its own name and carries it on, or
+/// refuses it with the session told nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CarryAsked {
     /// The quest whose session is carried.
