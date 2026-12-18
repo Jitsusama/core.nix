@@ -1,15 +1,21 @@
 /**
  * How much of a quest's primary plan is unchecked, read from its
  * folder: the plan and its tallies where items remain, else nothing.
+ * A plan that is ended, sporulated or aborted, leaves nothing: its
+ * boxes are no work of its hypha's any more.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	primaryPlanDriftIn,
+	primaryPlanItemsIn,
 	primaryPlanLeftIn,
+	primaryPlanOpenIn,
 } from "../../../../../lib/internal/quest/documents/plan-drift.ts";
+import type { DocumentStage } from "../../../../../lib/quest/types.ts";
 import {
+	seedDocument,
 	seedQuest,
 	useQuestsRoot,
 } from "../../../../core/quest/support/quests.ts";
@@ -25,6 +31,19 @@ function questWith(plan?: string): string {
 	writeFileSync(join(dir, "plans", `${PLAN}.md`), plan);
 	return dir;
 }
+
+/**
+ * A quest's folder whose primary plan says in its front matter that
+ * it is at `stage`, and holds `work`.
+ */
+function questWithPlanAt(stage: DocumentStage, work: string): string {
+	const dir = seedQuest(questState(), "Calm Water", { primaryPlanId: PLAN });
+	seedDocument(dir, { id: PLAN, stage }, `\n# Plan\n\n## Work\n\n${work}`);
+	return dir;
+}
+
+/** The box a new plan is written with, which nobody has replaced. */
+const PLACEHOLDER = "- [ ] _first checklist item_\n";
 
 describe("what a quest's primary plan leaves unchecked", () => {
 	it("is the plan and its tallies where an item is unchecked", () => {
@@ -93,5 +112,78 @@ describe("whether what a quest's primary plan leaves unchecked is known", () => 
 		mkdirSync(join(dir, "README.md"), { recursive: true });
 
 		expect(primaryPlanLeftIn(dir)).toEqual({ known: false, unread: "readme" });
+	});
+});
+
+// On 18 December a hypha the person asked to close was held for the
+// one box of a plan already aborted: the placeholder it was made with.
+describe("what an ended primary plan leaves unchecked", () => {
+	it("is known as nothing where the plan is aborted or sporulated, whatever boxes it holds", () => {
+		expect([
+			primaryPlanLeftIn(questWithPlanAt("retired", PLACEHOLDER)),
+			primaryPlanLeftIn(questWithPlanAt("concluded", "- [ ] one\n- [x] two\n")),
+		]).toEqual(new Array(2).fill({ known: true, drift: undefined }));
+	});
+
+	it("holds no item, unchecked or ticked, for a seal to weigh", () => {
+		const dir = questWithPlanAt("retired", "- [ ] one\n- [x] two\n");
+
+		expect([primaryPlanItemsIn(dir), primaryPlanOpenIn(dir)]).toEqual([
+			{ open: [], ticked: [] },
+			undefined,
+		]);
+	});
+
+	it("is still counted where the plan is thought of, drafted or built", () => {
+		const live = (["think", "draft", "build"] as const).map((stage) =>
+			primaryPlanLeftIn(questWithPlanAt(stage, PLACEHOLDER)),
+		);
+
+		expect(live).toEqual(
+			new Array(3).fill({
+				known: true,
+				drift: { planId: PLAN, done: 0, total: 1 },
+			}),
+		);
+	});
+});
+
+describe("the first item a quest's primary plan leaves unchecked", () => {
+	it("is named by the plan, its place among the plan's items, its words and how many more there are", () => {
+		const dir = questWithPlanAt(
+			"build",
+			"- [x] Write the cases\n- [ ] Mend the count\n  at its source\n- [ ] Say the landing\n",
+		);
+
+		expect(primaryPlanOpenIn(dir)).toEqual({
+			planId: PLAN,
+			number: "2",
+			words: "Mend the count at its source",
+			more: 1,
+		});
+	});
+
+	it("is named by the number the plan itself gives it, where it numbers its items", () => {
+		const dir = questWithPlanAt(
+			"build",
+			"- [x] 3. Write the cases\n- [ ] 4b. Mend the count\n",
+		);
+
+		expect(primaryPlanOpenIn(dir)).toEqual({
+			planId: PLAN,
+			number: "4b",
+			words: "Mend the count",
+			more: 0,
+		});
+	});
+
+	it("is nothing where every item is ticked, no plan is named or the plan can't be read", () => {
+		const unnamed = seedQuest(questState(), "Still Water");
+
+		expect([
+			primaryPlanOpenIn(questWithPlanAt("build", "- [x] one\n")),
+			primaryPlanOpenIn(unnamed),
+			primaryPlanOpenIn(questWith()),
+		]).toEqual([undefined, undefined, undefined]);
 	});
 });

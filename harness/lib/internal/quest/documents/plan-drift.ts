@@ -9,12 +9,29 @@
  * is there and says nothing that parses, may hide any number of
  * items, so each is said as not known for its reader to count as
  * open.
+ *
+ * A plan that is ended leaves nothing. On 18 December 2026 a hypha
+ * the person asked to close was held for one unchecked item, the box
+ * a new plan is written with, of a plan already aborted: nobody was
+ * to work it, and the session went round by ticking it. So where the
+ * plan's own front matter says it is sporulated or aborted, none of
+ * its boxes is counted. One whose front matter says nothing that
+ * parses is counted as it was, since nothing says it is ended.
+ *
+ * What was counted is named too ({@link primaryPlanOpenIn}): the
+ * same refusal said a count and neither the plan nor the item, so
+ * its session could not tell what to tick, finish or abort.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../record.ts";
-import { parseQuestFrontMatter } from "./frontmatter.ts";
+import { isSealedStatus } from "../status.ts";
+import { itemNamed, outlineOf, splitAtBody } from "./body-edits.ts";
+import {
+	parseDocumentFrontMatter,
+	parseQuestFrontMatter,
+} from "./frontmatter.ts";
 import { checkboxItems, checkboxProgress } from "./quest-doc.ts";
 
 /** A primary plan with items still unchecked, and its tallies. */
@@ -39,7 +56,8 @@ const NOTHING_LEFT: PlanLeft = { known: true, drift: undefined };
 /**
  * What the primary plan of the quest in `questDir` leaves unchecked.
  * Nothing is left, and that is known, where the folder holds no
- * README, the README names no primary plan, the plan has no
+ * README, the README names no primary plan, the plan says it is
+ * sporulated or aborted, the plan has no
  * checkboxes, or every one is checked. It is not known where the
  * README is there and can't be read or parsed, or where the plan it
  * names is not there or can't be read.
@@ -66,7 +84,40 @@ export function primaryPlanItemsIn(
 	return read.known ? checkboxItems(read.plan?.text ?? "") : undefined;
 }
 
-/** The primary plan a quest's README names, read, or the file that could not be. */
+/** The first item a primary plan leaves unchecked, as a refusal names it. */
+export interface PlanOpen {
+	readonly planId: string;
+	/**
+	 * The number `tick` and `show` take for it; none for an unnumbered
+	 * item of a plan that numbers others, which its words name.
+	 */
+	readonly number?: string;
+	/** Its words, without that number. */
+	readonly words: string;
+	/** How many more the plan leaves unchecked after it. */
+	readonly more: number;
+}
+
+/**
+ * The first item the primary plan of the quest in `questDir` leaves
+ * unchecked, and how many more follow it: nothing where none is left
+ * or where that is not known, as {@link primaryPlanLeftIn} says it.
+ */
+export function primaryPlanOpenIn(questDir: string): PlanOpen | undefined {
+	const read = primaryPlanIn(questDir);
+	if (!read.known || read.plan === undefined) return undefined;
+	const open = outlineOf(splitAtBody(read.plan.text).body).items.filter(
+		(item) => !item.done,
+	);
+	const [first] = open;
+	if (first === undefined) return undefined;
+	return { planId: read.plan.id, ...itemNamed(first), more: open.length - 1 };
+}
+
+/**
+ * The primary plan a quest's README names, read, or the file that
+ * could not be: no plan where the one named says it is ended.
+ */
 function primaryPlanIn(
 	questDir: string,
 ):
@@ -87,6 +138,9 @@ function primaryPlanIn(
 	if (!planId) return { known: true };
 	try {
 		const text = readFileSync(join(questDir, "plans", `${planId}.md`), "utf8");
+		// A document's ended stages are kept in a hypha's two sealed words.
+		const stage = parseDocumentFrontMatter(text)?.frontMatter.stage;
+		if (isSealedStatus(stage)) return { known: true };
 		return { known: true, plan: { id: planId, text } };
 	} catch {
 		// Named and not there to count: its items are not known.

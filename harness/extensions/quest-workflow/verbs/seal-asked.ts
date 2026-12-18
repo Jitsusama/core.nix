@@ -61,6 +61,11 @@
  * session, and the seal counts in its Journey line the items among
  * them neither ticked nor still open ({@link rewordedAtSeal}).
  *
+ * A plan that is sporulated or aborted leaves no item open, and a
+ * conclude refused for a live plan's items names the first to its
+ * session, with the plan and the ways on
+ * (lib/internal/quest/documents/plan-open-named.ts).
+ *
  * What can't be read is not known, and not known is open: a README,
  * a primary plan, a folder of quests, a record of what it proposed
  * or a record of what waits on them that is there and can't be read
@@ -155,6 +160,7 @@ import {
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
+import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-open-named.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
@@ -734,6 +740,10 @@ export function sealHeld(
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
+	// Said to the session alone, never on their row: which item of
+	// which plan is unchecked, and the ways on.
+	const item = action === "conclude" ? planOpenNamed(state.questDir) : "";
+	const itemSaid = item === "" ? "" : ` ${item}`;
 	// Only a call that says why asks for their word: with no reason no
 	// row is raised, and the act is held only where a window stands for
 	// them to type a yes in, which takes it as it took a row's.
@@ -771,13 +781,13 @@ export function sealHeld(
 	}
 	if (!asks) {
 		return refuse(
-			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
+			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} No row is raised for them by this call. Close what is open and autolyse again, which needs no word of theirs. ${rowOffered(why === HELD_AS_THEIRS.start)}${reached}`,
 		);
 	}
 	const held = `The ${saidSeal(action)} is held on a row in their launcher, and you are told their answer at once: on their yes, ${saidSeal(action)} by the same call. Don't ask them another way.${fresh ? "" : " It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it."} ${takeBackDoor(key)}`;
 	return refuse(
 		action === "conclude"
-			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it. ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`
+			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't autolyse it.${itemSaid} ${held} Or close what is open and autolyse again, which needs no word of theirs.${reached}`
 			: `${theirs}, so this session's word alone doesn't regress it. ${held}`,
 	);
 }

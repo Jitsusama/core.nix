@@ -25,8 +25,10 @@
  * quests that can't be read, a record of proposed changes or a file
  * of what waits that is there and can't be read are each not known.
  * Known as none: no folder of the quest's, no README in it, no
- * primary plan named, a plan with no box or every box checked, no
- * record of changes and no file of what waits.
+ * primary plan named, a plan that is sporulated or aborted, whatever
+ * boxes it holds (lib/internal/quest/documents/plan-drift.ts), a plan
+ * with no box or every box checked, no record of changes and no file
+ * of what waits.
  */
 
 import { readdirSync } from "node:fs";
@@ -58,7 +60,7 @@ export interface OpenPlaces {
  * nothing known of one that could not be read.
  */
 export interface OpenOnQuest {
-	/** Items of its primary plan left unchecked. */
+	/** Items of its primary plan left unchecked, none where that plan is ended. */
 	readonly planUnchecked: number | undefined;
 	/** Which file left the plan's items not known, where they are not. */
 	readonly planUnread?: "readme" | "plan";

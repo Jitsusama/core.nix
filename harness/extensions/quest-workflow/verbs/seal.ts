@@ -87,8 +87,8 @@ import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
  * Returns the plan id and its checkbox tallies when items remain
  * open, so conclude can warn rather than silently sealing a quest
  * with work still on its plan. Returns undefined when there is no
- * primary plan, it is unreadable, has no checkboxes, or is fully
- * checked.
+ * primary plan, it is unreadable, is sporulated or aborted, has no
+ * checkboxes, or is fully checked.
  */
 function primaryPlanDrift(
 	state: QuestState,

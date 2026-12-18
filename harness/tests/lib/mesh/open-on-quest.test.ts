@@ -120,6 +120,22 @@ describe("what stands open on a quest", () => {
 		expect(openCount(open(dir))).toBe(3 + 2 + 2 + 1);
 	});
 
+	it("counts no item of a primary plan that is aborted or sporulated, whatever boxes it holds", () => {
+		const counted = (["retired", "concluded"] as const).map((stage) => {
+			const dir = seedQuest(questState(), "Calm Water", {
+				primaryPlanId: `PLAN-20261215-${stage.toUpperCase().slice(0, 6)}`,
+			});
+			seedDocument(
+				dir,
+				{ id: `PLAN-20261215-${stage.toUpperCase().slice(0, 6)}`, stage },
+				"\n- [ ] _first checklist item_\n- [ ] two\n",
+			);
+			return open(dir).planUnchecked;
+		});
+
+		expect(counted).toEqual([0, 0]);
+	});
+
 	it("counts no plan item where no folder of the quest's is given", () => {
 		seedQuest(questState(), "Calm Water", { id: QUEST, primaryPlanId: PLAN });
 

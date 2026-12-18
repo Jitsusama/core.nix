@@ -1484,7 +1484,15 @@ while it waits its turn leaves without running.
   changes it merged that no machine they work at yet holds
   (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
-  the act is held for their word. A conclude that gives no
+  the act is held for their word. No item of a plan that is
+  sporulated or aborted is counted, since on 18 December a
+  conclude was held for the one box an aborted plan was made
+  with, and a conclude refused for a live plan's items tells its
+  session, and never their row, the plan by its id, the first
+  unchecked item by its number and first words, how many more
+  follow and the ways on: tick it, finish it or abort the plan
+  (`lib/internal/quest/documents/plan-open-named.ts`). A
+  conclude that gives no
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was
