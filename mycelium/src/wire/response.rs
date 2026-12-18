@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     AgentMachinesNamed, Bearing, BulkFared, Business, Chemosensed, DialTurn, Forked, Hypha,
-    HyphaFrom, Keeps, KeptHold, MadeKept, Offers, OwnSessions, ReadsAs, Regrew, Rests, Returned,
-    Settled, StandsSaid, Started, TakenUp, marked, relayed_ended,
+    HyphaFrom, Keeps, KeptHold, LaidAhead, MadeKept, Offers, OwnSessions, ReadsAs, Regrew, Rests,
+    Returned, Settled, StandsSaid, Started, TakenUp, marked, relayed_ended,
 };
 use crate::facts::Machine;
 use crate::placement::Placement;
@@ -274,6 +274,9 @@ pub enum Response {
     /// What became of the trees a carry left on the machine asked
     /// to let them go ([`super::Request::SettleAsked`]).
     Settled(Settled),
+    /// What came of a pass ahead asked laid on the machine asked
+    /// ([`super::Request::LayAheadAsked`]).
+    LaidAhead(LaidAhead),
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,
     /// or none where its maker said none ([`super::Request::HereMark`]).

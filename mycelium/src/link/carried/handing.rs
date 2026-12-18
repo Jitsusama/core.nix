@@ -3,8 +3,14 @@
 
 use tokio::sync::mpsc;
 
-use super::STALLED_AFTER;
 use crate::lend::Lent;
+
+/// How many pieces of a lend's answer the node holds for a reader that
+/// has stopped taking them, before it lets the lend go. A streamed answer
+/// comes in many small pieces, a few bytes each, so a reader busy for a
+/// moment must not count as one that stopped: at most 16 KiB each, these
+/// hold 16 MiB at the very most.
+pub(super) const STALLED_AFTER: usize = 1024;
 
 /// Hands the pieces the link lends for `ask` on to `lent` as its reader
 /// takes them, telling `gone` once that reader hangs up. Answers where

@@ -39,6 +39,8 @@ pub mod chemosense;
 mod run_asked;
 mod settle;
 mod steer_asked;
+mod unsent;
+pub use unsent::Unsent;
 
 /// How long a run, a lend, a steer or a session's entries asked of
 /// another machine have to be answered.
@@ -256,6 +258,8 @@ pub(super) enum Asked {
         session: String,
         tree: Option<String>,
     },
+    /// Lay there the pass ahead of a session that runs here, or drop its landing.
+    LayAhead(crate::wire::LayAheadAsked),
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -337,6 +341,8 @@ impl Asked {
                 session: session.clone(),
                 held: held.clone(),
             }),
+            // Asked twice, it joins the run the first began there.
+            Self::LayAhead(asked) => Some(Self::LayAhead(asked.clone())),
             _ => None,
         }
     }
@@ -495,38 +501,6 @@ struct Reaches {
     /// the quests shared with it ([`Asks::keepers`]): this link's
     /// word, by the key that let it in, and never its name's.
     copies: bool,
-}
-
-/// Why a machine asked through its link answered nothing.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Unsent {
-    /// Why, in words.
-    pub why: String,
-    /// Whether the ask went to the link first, so it may still have been
-    /// done there.
-    pub sent: bool,
-}
-
-impl From<Unsent> for String {
-    fn from(unsent: Unsent) -> Self {
-        unsent.why
-    }
-}
-
-impl Unsent {
-    /// What an end that got no answer is said as: why, and where it
-    /// went to the link first, that it may still be under way there.
-    #[must_use]
-    pub fn of_an_end(self) -> String {
-        if self.sent {
-            format!(
-                "{}; it went to the link, so it may still end there",
-                self.why
-            )
-        } else {
-            self.why
-        }
-    }
 }
 
 /// What `machine` answered an ask put to its link, waited on no longer

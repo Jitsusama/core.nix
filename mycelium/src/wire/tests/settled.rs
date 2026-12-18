@@ -2,6 +2,8 @@
 //! writes each: the ask a session puts to its node, the ask a link's
 //! end hands the machine left, and the answer, which is of a thing
 //! already done, so it reads whole on a key or a word from later.
+//! And its fellow turned about, a pass ahead asked laid of the
+//! machine a session will land on, and what came of that.
 
 use serde_json::json;
 
@@ -148,4 +150,162 @@ fn a_settled_answer_in_no_word_or_one_past_64_bytes_is_more_than_a_session_is_ha
             "a folder: {none:?} is no word to hand on"
         );
     }
+}
+
+// What asks a pass laid names the hypha, the session and the
+// machine it went to; the end of a link names the hypha, the
+// session, its fence and the machine that asks where a link proved
+// one. `drop` is written only where it is asked.
+#[test]
+fn an_ask_to_lay_a_pass_ahead_is_read_and_written_as_the_protocol_writes_it() {
+    let quest = "QEST-20261115-HARBOR";
+    for said in [
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour", "to": "skiff"}}),
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour", "to": "skiff",
+                            "drop": true}}),
+        json!({"LayAheadAsked": {"quest": quest, "session": "s-harbour", "fence": "strict"}}),
+        json!({"LayAheadAsked": {"quest": quest, "session": "s-harbour", "fence": "none",
+                                 "drop": true, "from": "tern"}}),
+    ] {
+        assert_eq!(asked_back(&said), said, "wanted it written as it was read");
+    }
+    let unsaid = json!({"LayAhead": {"quest": quest, "session": "s-harbour", "to": "skiff",
+                                    "drop": false}});
+    assert_eq!(
+        asked_back(&unsaid),
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour", "to": "skiff"}}),
+        "wanted a drop that isn't asked left out"
+    );
+}
+
+// An ask says where and of which session, so one that leaves the
+// hypha, the session, the machine or, at a link's end, the fence
+// unsaid is misshapen, and is refused whole rather than read as an
+// ask of none. Each ask reads once its names are all said, so what
+// is refused is the name left out and not the ask.
+#[test]
+fn an_ask_to_lay_a_pass_ahead_that_leaves_a_name_unsaid_is_refused_whole() {
+    let quest = "QEST-20261115-HARBOR";
+    for said in [
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour", "to": "skiff"}}),
+        json!({"LayAheadAsked": {"quest": quest, "session": "s-harbour", "fence": "strict"}}),
+    ] {
+        let read = serde_json::from_value::<crate::wire::Request>(said.clone());
+        assert!(read.is_ok(), "wanted {said} read: {read:?}");
+    }
+    for said in [
+        json!({"LayAhead": {"session": "s-harbour", "to": "skiff"}}),
+        json!({"LayAhead": {"quest": quest, "to": "skiff"}}),
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour"}}),
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour", "to": 7}}),
+        // The word a settling names its machine by names none here.
+        json!({"LayAhead": {"quest": quest, "session": "s-harbour", "machine": "skiff"}}),
+        json!({"LayAheadAsked": {"quest": quest, "session": "s-harbour"}}),
+        json!({"LayAheadAsked": {"quest": quest, "session": "s-harbour", "fence": "open"}}),
+    ] {
+        let read = serde_json::from_value::<crate::wire::Request>(said.clone());
+        assert!(read.is_err(), "wanted {said} refused: {read:?}");
+    }
+}
+
+// A hypha and a session are each named as a folder is, in 128 bytes
+// at the most: one past either is no name, nor is one that would
+// read as an option or lead out of the folder it is joined to.
+#[test]
+fn a_hypha_and_a_session_are_named_as_a_folder_within_128_bytes() {
+    use crate::wire::LayAheadAsked;
+    let most = "s".repeat(128);
+    let past = "s".repeat(129);
+    for (quest, session) in [
+        (
+            "QEST-20261115-HARBOR",
+            "0f8e4a1c-6b7d-4c2e-9a3f-5d1b2c3e4f60",
+        ),
+        ("QEST_1", "s.harbour_1"),
+        (most.as_str(), most.as_str()),
+    ] {
+        assert!(
+            LayAheadAsked::named_within(quest, session),
+            "{quest:?} and {session:?} are names"
+        );
+    }
+    for (quest, session) in [
+        ("", "s-harbour"),
+        ("QEST-1", ""),
+        (past.as_str(), "s-harbour"),
+        ("QEST-1", past.as_str()),
+        ("-QEST", "s-harbour"),
+        ("QEST-1", "--dropped"),
+        ("QEST.1", "s-harbour"),
+        ("QEST-1", ".harbour"),
+        ("QEST/1", "s-harbour"),
+        ("QEST-1", "s/harbour"),
+        ("QEST-1", "s harbour"),
+        ("QEST-1", "s-h\u{e9}rbour"),
+    ] {
+        assert!(
+            !LayAheadAsked::named_within(quest, session),
+            "{quest:?} and {session:?} are not both names"
+        );
+    }
+}
+
+// The pass is laid by the time its answer is read, so the answer
+// reads whole at an asker that doesn't know one of its keys, and
+// each key is written only where it says something: a pass that
+// stands with what it held, a landing dropped, or why neither.
+#[test]
+fn what_came_of_a_pass_asked_laid_is_written_key_by_key_and_reads_whole_from_later() {
+    for said in [
+        json!({"LaidAhead": {"pass": 3, "files": 12, "bytes": 4096}}),
+        json!({"LaidAhead": {"dropped": true}}),
+        json!({"LaidAhead": {"pass": 6, "no_scratch": true, "trees": {"cut": 2}}}),
+        json!({"LaidAhead": {"why": "pass 4 needs pass 3", "whole_next": true}}),
+        json!({"LaidAhead": {}}),
+    ] {
+        assert_eq!(
+            answered_back(&said),
+            said,
+            "wanted it written as it was read"
+        );
+    }
+    let later = json!({"LaidAhead": {
+        "pass": 3, "took_ms": 1600, "dropped": false, "no_scratch": false, "trees": null,
+    }});
+    assert_eq!(
+        answered_back(&later),
+        json!({"LaidAhead": {"pass": 3}}),
+        "wanted what this build reads of it, and no key it doesn't"
+    );
+}
+
+// A why is another machine's program's words, so the machine asked
+// cuts it at 240 bytes on a character, with no control character as
+// itself, and an asker's node hands on no answer whose why is past
+// that.
+#[test]
+fn a_why_of_a_pass_not_laid_is_cut_at_240_bytes_on_a_character() {
+    use crate::wire::LaidAhead;
+    assert_eq!(
+        LaidAhead::cut("it holds\nwork"),
+        "it holds\\nwork",
+        "a newline is said as its escape, never as itself"
+    );
+    let long = format!("{}\u{e9}\u{e9}", "w".repeat(237));
+    let cut = LaidAhead::cut(&long);
+    assert_eq!(
+        cut,
+        format!("{}\u{e9}", "w".repeat(237)),
+        "239 bytes: the character that would end past 240 is left out whole"
+    );
+    let within = |why: String| {
+        let laid = LaidAhead {
+            why: Some(why),
+            ..LaidAhead::default()
+        };
+        laid.said_within()
+    };
+    assert!(within("w".repeat(240)), "a why of 240 bytes is handed on");
+    assert!(!within("w".repeat(241)), "and one past it is not");
+    assert!(LaidAhead::default().said_within(), "nor is no why too long");
 }
