@@ -17,7 +17,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { askFunctions } from "./ask-source.ts";
+import { askFunctions } from "../../extensions/review-integration/rounds/ask-source.ts";
 
 /** Where each round's prompt is made and refused when too large. */
 const MAKERS = [

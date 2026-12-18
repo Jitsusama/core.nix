@@ -7,7 +7,9 @@
  * for its id stands in the folder the node keeps its shares in, and a
  * share ended by a record's end can be made again by hand, so that
  * folder is read as the pass is planned and again under each record's
- * lock. And a session nobody closed that is still on a record holds
+ * lock. Where that folder is another account's, as on a cloud machine,
+ * the node is asked of each record at those two moments instead. And a
+ * session nobody closed that is still on a record holds
  * its folder's path, which a rename would take from under it.
  *
  * A record keeps more than its own folder: its scratch lies in a
@@ -34,6 +36,11 @@ export interface PassAsked {
 	 * realm: a record whose id names a `.json` file in one is shared.
 	 */
 	readonly shared: readonly string[];
+	/**
+	 * Whether this machine's node says it still shares a record, asked
+	 * of the node where the folders of its shares can't be read.
+	 */
+	readonly nodeShares?: (id: string) => boolean;
 	/** The long ids of the hyphae that sessions nobody closed are on. */
 	readonly sessionsOn: ReadonlySet<string>;
 	/**
@@ -58,8 +65,11 @@ export interface PassSaid {
 }
 
 /** Why a share keeps the record `id` where it is, or nothing. */
-function sharedStill(shared: readonly string[], id: string) {
-	return shared.some((folder) => existsSync(join(folder, `${id}.json`)))
+function sharedStill(asked: PassAsked, id: string) {
+	const filed = asked.shared.some((folder) =>
+		existsSync(join(folder, `${id}.json`)),
+	);
+	return filed || asked.nodeShares?.(id) === true
 		? "this machine's node shares it"
 		: undefined;
 }
@@ -82,7 +92,7 @@ export function reIdPass(asked: PassAsked): PassSaid {
 	const plan = planReId(quests, (entry) => {
 		const id = entry.doc.frontMatter.id;
 		return (
-			sharedStill(asked.shared, id) ??
+			sharedStill(asked, id) ??
 			(asked.sessionsOn.has(id) ? "a session is still on it" : undefined)
 		);
 	});
@@ -93,7 +103,7 @@ export function reIdPass(asked: PassAsked): PassSaid {
 	const stays = [...plan.stays];
 	for (const move of plan.moves) {
 		const applied = applyMove(move, moving, () =>
-			sharedStill(asked.shared, move.from),
+			sharedStill(asked, move.from),
 		);
 		if ("left" in applied) {
 			stays.push({ id: move.from, why: applied.why });

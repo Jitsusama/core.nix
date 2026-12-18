@@ -10,7 +10,7 @@ import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
 import type { CrossAnswer, Crossing } from "../../../lib/mesh/flow.ts";
 import type { GoneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
-import type { MachineStands } from "../../../lib/mesh/known-cell.ts";
+import type { KnownCell, MachineStands } from "../../../lib/mesh/known-cell.ts";
 import type { Board } from "../../../lib/mesh/lease.ts";
 import {
 	type Census,
@@ -182,6 +182,12 @@ export interface Local {
 	 * so that asking of it is not counted (lib/mesh/owed.ts).
 	 */
 	readonly refused?: (id: string) => void;
+	/**
+	 * The cells a send left out, no presence holding their address, as
+	 * the records know each: told so a finding for one goes on by itself
+	 * (unheard.ts).
+	 */
+	readonly leftOut?: (cells: readonly KnownCell[]) => void;
 	/**
 	 * Ask this session's own process to end, as mesh_end on its own
 	 * address does; its host's close or pi's own quit by default.

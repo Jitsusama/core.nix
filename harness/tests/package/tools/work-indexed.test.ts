@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { schemaActions as actionsOf } from "../schema-actions.ts";
+import { schemaActions as actionsOf } from "../../extensions/schema-actions.ts";
 
 const GUIDE = "skills/work-guide/SKILL.md";
 const TOOL = "work";

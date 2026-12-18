@@ -69,7 +69,7 @@ pub(super) fn hands(dir: &Path, requests: u64) -> crate::lend::Hands {
             }},
         }),
         key: crate::lend::Key("Bearer handed-key".to_owned()),
-        feeds: Vec::new(),
+        ..crate::lend::Hands::taken_back()
     }
 }
 

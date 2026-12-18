@@ -170,7 +170,7 @@ Voice and style rules for all written output.
 | No emdashes (`—`) | Spelling and Locale | 🟢 | `lib/prose/detect.ts` `EMDASH_REGEX` |
 | No `\u2014` literal escape | Spelling and Locale | 🟢 | `lib/prose/detect.ts` `EMDASH_ESCAPE_REGEX` |
 | No en-dash as emdash | Spelling and Locale | 🚫 | An en-dash is legitimate in numeric ranges (`pages 3–5`); a gate would false-positive. Skill-only. |
-| Canadian spelling (curated table) | Words the Gate Flags | 🟢 | `lib/prose/detect.ts` `SPELLING_PAIRS`, bound to the skill table by `tests/lib/prose/spelling-binding.test.ts` |
+| Canadian spelling (curated table) | Words the Gate Flags | 🟢 | `lib/prose/detect.ts` `SPELLING_PAIRS`, bound to the skill table by `tests/package/words/spelling-pairs-match-the-skill.test.ts` |
 | Excluded spelling pairs (`licence`, `practice`, `cheque`, `aluminum`, `meter`, `program`, `dialog`) | Words the Gate Flags | 🚫 | Meaning- or POS-dependent; flagging would mark a correct Canadian spelling wrong. Recorded in the skill. |
 | No curly quotes | Punctuation | 🟢 | `lib/prose/detect.ts` `CURLY_QUOTE_REGEX` |
 | No Unicode ellipsis (`…`) | Punctuation | 🟢 | `lib/prose/detect.ts` `ELLIPSIS_REGEX` |
@@ -194,7 +194,7 @@ PR description structure and narrative.
 | --- | --- | --- | --- |
 | Descriptive Title Case title (not conventional commit) | Title | 🟢 | core `title/detect.ts` flags the conventional-commit form; the gate runs in `pr-guardian` |
 | Title Case enforcement | Title (via `github-cli-convention`) | 🟢 | core `title/detect.ts` flags sentence case when lowercase major words number at least two and outnumber the capitalized ones; gated in `pr-guardian`, including title-only edits with no body. `review_offer` rewrites such a title with `toTitleCase` rather than refusing it, and its gate shows the result. A title made mostly of lowercase proper nouns can still false-positive, bounded by the gate relenting on the identical resubmission; over-capitalized minor words stay judgment, skill-only. |
-| Closed four-section body set (💡 TL;DR / 🧩 Problem / 🔧 Solution / 🔬 Validation) | Body Structure | 🟢 | core `sections/detect.ts` against `PR_SECTIONS`, bound to the skill by `tests/core/sections/sanctioned.test.ts`. On the tool path the sections are `review_offer` fields and the tool writes the headings, so no guard mode can let a wrong skeleton through |
+| Closed four-section body set (💡 TL;DR / 🧩 Problem / 🔧 Solution / 🔬 Validation) | Body Structure | 🟢 | core `sections/detect.ts` against `PR_SECTIONS`, bound to the skill by `tests/package/words/sanctioned-sections-match-the-skills.test.ts`. On the tool path the sections are `review_offer` fields and the tool writes the headings, so no guard mode can let a wrong skeleton through |
 | TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything), and names the counts it let through after a refusal of the body made for something else, so the rewrite does not tip one into a second refusal |
 | Problem in prose, at most 120 words and 3 code spans | Body Structure | 🟢 | Same detector, `words`, `codeSpans` and `bullets` rules |
 | Solution at most 200 words, 8 code spans and 5 bullets, and never a list of artifacts (Docs:, Tests:, Files:) | Body Structure | 🟢 | Same detector, with `artifactLists` matching a bullet labelled Docs, Tests, Files, Changelog or README. A Dependency or Config label is allowed, since that is the must-act item the skill asks for |
@@ -308,7 +308,7 @@ Command syntax for `gh` operations.
 | Quoted heredoc delimiter (`<<'EOF'`, not `<<EOF`) | Heredoc Syntax | 🟢 | core `shell/parse.ts` `hasUnquotedHeredoc`, blocked in the guardians |
 | Descriptive, not conventional commit | Title Conventions | 🟢 | core `title/detect.ts`, gated in pr-guardian and issue-guardian |
 | Title Case | Title Conventions | 🟢 | core `title/detect.ts` `detectSentenceCase` flags sentence case (lowercase major words at least two and outnumbering the capitalized ones), gated in pr-guardian and issue-guardian, including title-only edits with no body (the parser keeps a null body so the title gate still runs). A title made mostly of lowercase proper nouns can still false-positive, bounded by the gate relenting on the identical resubmission; over-capitalized minor words remain judgment. |
-| Title length ≤ 72 characters (upper bound) | Title Conventions | 🟢 | core `title/detect.ts` `MAX_TITLE_LENGTH`, gated in pr-guardian and issue-guardian; the skill text is asserted by `tests/core/title/skill-binding.test.ts` |
+| Title length ≤ 72 characters (upper bound) | Title Conventions | 🟢 | core `title/detect.ts` `MAX_TITLE_LENGTH`, gated in pr-guardian and issue-guardian; the skill text is asserted by `tests/package/words/title-gate-matches-the-skills.test.ts` |
 | Aim for 50+ characters (lower bound) | Title Conventions | ⚪ | Guidance, not enforced. A short descriptive title ("Add Dark Mode Toggle") is fine; blocking would mark legitimate prose wrong. The skill is explicit about which bound is the wall and which is the nudge. |
 | A count is said properly, never `1 tree(s)` | n/a (shared UI) | 🟢 | `tests/package/words/counts-are-said-properly.test.ts` sweeps `lib/` and `extensions/` for both spellings, telling prose from a call so `push(s)` does not trip it. `lib/ui/count.ts` is the one pluralizer; review had a private copy and the other surfaces spelled `(s)` inline in forty-five places. The second spelling was added after this row was already green: banning `(s)` selects for `${n === 1 ? "" : "s"}`, and nineteen sites across ten files had reached for it while the gate reported the rule enforced. |
 | A refusal states its corrective action, not a skill to read | n/a (enforcement) | 🟢 | `tests/package/words/refusals-are-actionable.test.ts`, plus a twin in the private package. Checks no block message hands the reader onward and that both required command forms appear literally. |
@@ -404,8 +404,8 @@ is followed by judgment, not by a regex.
   One rule in each of `review-guide` and `work-guide` is gated,
   and it is not about artifact shape at all:
   🟢 every action a tool offers is shown being called in its
-  guide, in `tests/extensions/review-integration/indexed.test.ts`
-  and `tests/extensions/work-integration/indexed.test.ts`. A
+  guide, in `tests/package/tools/review-indexed.test.ts`
+  and `tests/package/tools/work-indexed.test.ts`. A
   capability nobody
   can find does not exist, and this fails the way a real gate
   should: it has caught four actions shipping undiscoverable,
@@ -651,10 +651,10 @@ is followed by judgment, not by a regex.
   A third AGENTS-level rule is gated in the same family:
   🟢 a capability these tools offer is written down where an
   agent will look for it.
-  `tests/extensions/browser-integration/findable.test.ts`
+  `tests/package/tools/browser-findable.test.ts`
   requires a parameter's description to name every kind that
   reads it, and
-  `tests/extensions/browser-integration/indexed.test.ts`
+  `tests/package/tools/browser-indexed.test.ts`
   requires every kind in a tool's schema to appear in one of the
   browser guides as the literal an agent would search for.
   Both came from measurement rather than principle. The first
@@ -668,7 +668,7 @@ is followed by judgment, not by a regex.
   is the right way for a gate like this to be wrong.
 
   The review tools now carry the same completeness gate:
-  `tests/extensions/review-integration/indexed.test.ts` requires every
+  `tests/package/tools/review-indexed.test.ts` requires every
   action in each of the six tools' schemas to appear in
   `review-guide` as the incantation an agent would run. It was
   written loose first, matching the bare action name, and passed
@@ -679,7 +679,7 @@ is followed by judgment, not by a regex.
   something you could call. Removing one incantation fails the
   gate by name, checked rather than assumed.
 
-  `tests/extensions/review-integration/findable.test.ts` is the review
+  `tests/package/tools/review-findable.test.ts` is the review
   equivalent of the browser's parameter gate, and it earned its
   place twice on its first run. Its declaration half found
   `commit`, which `fix-done` requires and the schema never
@@ -714,7 +714,7 @@ is followed by judgment, not by a regex.
   of holding it in your head:
   🟢 no action repeats its own tool's name, and none names a
   different tool.
-  `review-integration/indexed.test.ts` checks both. It found
+  `tests/package/tools/review-indexed.test.ts` checks both. It found
   `review_offer draft`, which read as though it belonged to
   `review_draft`; it is `unready` now, which also pairs with the
   `ready` beside it.
@@ -750,8 +750,8 @@ is followed by judgment, not by a regex.
   Enforcement is the harvest reader rather than a verify tool: a
   malformed entry is dropped and warned about rather than
   refused, so a reviewer that half-follows the contract still
-  contributes what it got right. `tests/extensions/
-  review-integration/rounds/contract-skills.test.ts` checks that every round a
+  contributes what it got right.
+  `tests/package/words/review-contract-skills.test.ts` checks that every round a
   prompt cites a contract for has one on disk, since a missing
   file is silent at runtime: the subagent starts, is told to
   follow a contract it was never given, and answers

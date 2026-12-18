@@ -47,7 +47,32 @@ pub struct Hands {
     /// them unsaid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub feeds: Vec<Fed>,
+    /// The machines its lender would feed, said to a worker beside
+    /// the tokens fed it, so it passes those tokens on to a machine
+    /// beside it only where its lender would feed that machine
+    /// ([`lender::WouldFeed`]). It is read apart from the hand, so one
+    /// that can't be read passes nothing on and leaves the hand as it
+    /// is; an older lender says none, and then nothing is passed on.
+    #[serde(
+        default,
+        deserialize_with = "would_feed_said",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub would_feed: Option<serde_json::Value>,
 }
+
+/// What a hand says of the machines its lender would feed, read as
+/// the word it was written as ([`crate::heard::word`]), so one of any
+/// shape costs the hand nothing; none where it says nothing.
+fn would_feed_said<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<serde_json::Value>, D::Error> {
+    crate::heard::word(said).map(|word| (!word.is_null()).then_some(word))
+}
+
+/// The key of a hand's lend that says a machine beside passed it on
+/// ([`Hands::passed_on`]).
+pub const PASSED_ON: &str = "passed_on";
 
 /// A token fed to a worker beside its lend, standing until its own `exp`
 /// says: never in a log, an error or a debug line.
@@ -71,6 +96,7 @@ impl Hands {
             lend: serde_json::json!({"vms": [], "budgets": {}}),
             key: Key(String::new()),
             feeds: Vec::new(),
+            would_feed: None,
         }
     }
 
@@ -78,6 +104,42 @@ impl Hands {
     #[must_use]
     pub fn is_taken_back(&self) -> bool {
         self.lend["vms"].as_array().is_some_and(Vec::is_empty)
+    }
+
+    /// What a worker passes on to a machine beside it: the tokens its
+    /// own lender fed it, `feeds`, each as it was fed, and no lend. The
+    /// lend names nothing, so an end from before this reads it as a
+    /// take-back from a machine it doesn't borrow from and lets it
+    /// pass, and it bears [`PASSED_ON`], which the end that takes it
+    /// sets by what its own link proved and never by this word.
+    #[must_use]
+    pub fn passed_on(feeds: Vec<Fed>) -> Self {
+        let mut hands = Self::taken_back();
+        hands.lend[PASSED_ON] = serde_json::Value::Bool(true);
+        hands.feeds = feeds;
+        hands
+    }
+
+    /// Whether this is what a machine beside this one passed on
+    /// ([`Self::passed_on`]): a lend naming nothing that bears the
+    /// mark, with a token at the least.
+    #[must_use]
+    pub fn is_passed_on(&self) -> bool {
+        self.is_taken_back() && self.lend[PASSED_ON] == true && !self.feeds.is_empty()
+    }
+
+    /// This with the mark of a machine beside taken off or left, as
+    /// `proved` says: the end of a link sets it by whether its other
+    /// end is a machine beside this one that something proved, so the
+    /// node reads the link's judgement and never the far end's word.
+    #[must_use]
+    pub fn marked_passed_on(mut self, proved: bool) -> Self {
+        if let Some(lend) = self.lend.as_object_mut()
+            && !proved
+        {
+            lend.remove(PASSED_ON);
+        }
+        self
     }
 }
 

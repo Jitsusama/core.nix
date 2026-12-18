@@ -63,13 +63,14 @@ const CRATE: [&str; 2] = ["mycelium/", "modules/mycelium/"];
 /// rule it reads them by, the writers' gate and its parts, and the
 /// checks changed-checks leaves to the writers' gate. A head that
 /// adds a script to a gate adds it here.
-const GATES: [&str; 7] = [
+const GATES: [&str; 8] = [
     "mycelium/scripts/merge-gate.sh",
     "mycelium/nix/counts.sh",
     "mycelium/scripts/writers-gate.sh",
     "mycelium/scripts/writers-gate-address.sh",
     "mycelium/scripts/writers-gate-watched.sh",
     "mycelium/scripts/writers-gate-held.sh",
+    "mycelium/scripts/writers-gate-left.sh",
     "tools/merge-net/left-to-the-gate.txt",
 ];
 

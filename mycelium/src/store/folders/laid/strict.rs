@@ -315,8 +315,10 @@ impl Folders {
     /// a node reads at its start only what is listed: taken, a copy
     /// is kept and it is listed; left unread, it is listed by none,
     /// and a far end that holds it sends it again. One look at each
-    /// file with no copy listed. A listing that can't list the
-    /// copies holds nothing by here ([`Folder::names`]).
+    /// file with no copy listed, by the names kept of the copies
+    /// where they stand ([`Folder::copies_held`]). A listing that
+    /// can't list the copies holds nothing by here
+    /// ([`Folder::names`]).
     pub(in crate::store::folders) fn unloose(
         &self,
         messages: &Folder,
@@ -325,16 +327,24 @@ impl Folders {
         if !self.strict() || ids.is_empty() {
             return ids;
         }
-        let copies = messages.copies().unwrap_or_default();
-        let copies: BTreeSet<String> = copies.into_iter().collect();
-        ids.retain(|id| {
-            let file = format!("{id}.json");
-            let loose = || {
-                let day = moved(messages, id);
-                messages.loose(&file) || day.is_some_and(|day| day.loose(&file))
-            };
-            copies.contains(&file) || !loose() || self.taken(messages, id, &file).is_some()
-        });
+        let file = |id: &str| format!("{id}.json");
+        let loose = |id: &str| {
+            let day = moved(messages, id);
+            messages.loose(&file(id)) || day.is_some_and(|day| day.loose(&file(id)))
+        };
+        // Named before any is judged, with the copies' names given
+        // back: a file taken has its copy kept, which is told to the
+        // names kept, and names an ask still holds are copied whole.
+        let unjudged: Vec<String> = {
+            let copies = messages.copies_held().unwrap_or_default();
+            let bare = (ids.iter()).filter(|id| !copies.contains(&file(id)) && loose(id));
+            bare.cloned().collect()
+        };
+        for id in unjudged {
+            if self.taken(messages, &id, &file(&id)).is_none() {
+                ids.remove(&id);
+            }
+        }
         ids
     }
 }

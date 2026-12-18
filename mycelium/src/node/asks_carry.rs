@@ -25,6 +25,7 @@ use crate::store::Store;
 use crate::wire::{ByAProgram, Reply, Response};
 use serde_json::Value;
 
+mod failed_there;
 mod leaves;
 mod taken_back;
 
@@ -51,14 +52,17 @@ pub(super) struct Turns {
     held: Mutex<HashMap<(String, String), Vec<Turn>>>,
 }
 
-/// One quest's turn of a pair: the quest whose carry holds it, since
+/// One hypha's turn of a pair: the hypha whose carry holds it, since
 /// when as the wall clock said it and as this process counts time,
-/// and which taking of a turn it is.
+/// which taking of a turn it is, and what the machine asked that
+/// carry answered to carry on, once it answered
+/// ([`failed_there::Carried`]).
 struct Turn {
     quest: String,
     since: jiff::Timestamp,
     began: tokio::time::Instant,
     taking: u64,
+    carried: Option<failed_there::Carried>,
 }
 
 impl Turns {
@@ -113,6 +117,7 @@ impl Turns {
             since: jiff::Timestamp::now(),
             began: tokio::time::Instant::now(),
             taking,
+            carried: None,
         });
         Ok(taking)
     }
@@ -204,7 +209,11 @@ impl<S: Store> Shared<S> {
     /// sees the session where it went or again where it left, or the
     /// session says it refused the carry
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
-    /// is made once and never again by this node.
+    /// is made once and never again by this node. A turn whose carry
+    /// the machine asked answered to carry on goes as well where, as
+    /// the hypha's carry is asked again, that machine says the carry
+    /// failed ([`Self::let_go_where_failed`]): the ask is then made
+    /// as any is.
     ///
     /// `standing` says how long the order stands through its
     /// session's refusal, handed on as it is said and refused first
@@ -253,6 +262,7 @@ impl<S: Store> Shared<S> {
         }
         reason(&unit, &self.machine, why)?;
         let pair = Turns::pair(&from, to);
+        self.let_go_where_failed(&pair, quest).await;
         let taking = self.turns.take(&pair, quest).inspect_err(|held| {
             self.says_once(&format!(
                 "{} asks a carry of {} to {}, which isn't asked of {from}: {held}",
@@ -271,6 +281,10 @@ impl<S: Store> Shared<S> {
             .ask_its_machine((&unit, why, standing), (quest, &from, to), joined)
             .await;
         if under_way {
+            if answered.is_ok() {
+                let carried = failed_there::Carried::of(&sessions, (quest, &from, to));
+                self.turns.carried_on(&pair, taking, carried);
+            }
             self.turn_until_seen(pair, taking, (quest, &from, to), before);
         } else {
             self.turns.let_go(&pair, taking);

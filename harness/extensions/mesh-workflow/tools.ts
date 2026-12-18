@@ -128,6 +128,7 @@ import {
 	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
+import { sendOrOn } from "./tools/unheard.ts";
 import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
 import { sayToDos, waitAsked } from "./wait.ts";
 
@@ -249,7 +250,7 @@ export function registerTools(
 			unsentIsAnError(
 				await (params.realm?.trim()
 					? sendAcross(at, params)
-					: send(at, asAModelSaid(params))),
+					: sendOrOn(send, at, asAModelSaid(params))),
 			),
 		),
 		// Under /mesh quiet the session's own sends leave the screen too.

@@ -67,7 +67,8 @@ a folder.
   floors to agents' work shared by quest and by tier (`default.nix`, with
   its foreground program timing how late it wakes), a disk named with a
   model shared by it (`measured-disk.nix`), what the kernel answers an
-  account asking its own slices for idle cache (`asked-cache.nix`), and a
+  account asking its own slices for idle cache (`asked-cache.nix`), each
+  piece of agents' work held to a page cache of its own (`work-cache.nix`), and a
   pi host's busy command sent to jobs while a session beside it wakes on
   time, builds, jobs and agents braked through a call PipeWire hears, and
   agents' work held to one processor on battery (`hosts.nix`).

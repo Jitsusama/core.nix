@@ -421,6 +421,23 @@ describe("what a session's log says of its flow", () => {
 		).toEqual({ lastAt: Date.parse(REST), told: 1 });
 	});
 
+	// A program's line goes under its node's name, and is its program's
+	// word to the cell it is put to, as a peer's is.
+	it("takes the time of a word a node said for a program, put to its address", () => {
+		const log = [flow("2026-12-15T00:01:00.000Z"), assistant(REST)];
+		const said = heard(LATER, "mycelium@skiff", ["@OSPREY"]);
+		const [line] = said.details.messages;
+		const programs = {
+			...said,
+			details: { messages: [{ ...line, program: "cadence" }] },
+		};
+
+		expect(flowInLog([...log, programs], ["OSPREY", "AB12CD34"])).toEqual({
+			lastAt: Date.parse(LATER),
+			told: 0,
+		});
+	});
+
 	it.each<[string, string[]]>([
 		["its address beside a group at large", ["#repo/harness", "@OSPREY"]],
 		["the address of its session", ["@AB12CD34"]],

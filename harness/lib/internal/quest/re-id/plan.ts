@@ -86,7 +86,10 @@ export function planReId(
 		const from = newIdOf(id) === undefined ? basename(entry.dir) : id;
 		const to = newIdOf(from);
 		if (to === undefined || (from !== id && to !== id)) continue;
-		const why = whyLeft(entry, from === id && quests.has(to) ? to : undefined);
+		// The index answers an id for its twin's record, so only a record
+		// whose own id is the new one stands in its way.
+		const taken = from === id && quests.get(to)?.doc.frontMatter.id === to;
+		const why = whyLeft(entry, taken ? to : undefined);
 		const reason = why ?? held(entry);
 		if (reason === undefined) moving.set(from, { from, to, dir: entry.dir });
 		else stays.set(from, reason);

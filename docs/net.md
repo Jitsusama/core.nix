@@ -339,7 +339,8 @@ crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
 `mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
 `mycelium/scripts/writers-gate-address.sh`,
 `mycelium/scripts/writers-gate-watched.sh`,
-`mycelium/scripts/writers-gate-held.sh` or
+`mycelium/scripts/writers-gate-held.sh`,
+`mycelium/scripts/writers-gate-left.sh` or
 `tools/merge-net/left-to-the-gate.txt`.
 A head that adds a script to one of those gates adds it to that list.
 
@@ -483,9 +484,19 @@ where that base's list names a check, `ready` holds the pass to having built
 the library as well, by the head's own log: it says which copy of the gate
 ran, which is then main's, red where the build compiled nothing of the
 head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
-as that build ends well. The log alone is still the pass. The checks left
-are built on what merged, by the set mycelium's keeper lays at each main,
-which is where what only an optimised or a static build shows is found.
+as that build ends well. A head that moves nothing compiled under the
+crate's folder builds no library there: the gate lets it off the library's
+tests, the command's and the doc tests
+(`mycelium/scripts/writers-gate-left.sh`), and its log holds a line opening
+`left to the landed run:` in that build's place, which `ready` takes as it
+takes the build's and says with its yes. What that gives up: no test of the
+library runs on such a head before its merge, so the checks left to the
+gate first run on the main that holds the merge, where a red is one revert
+by the head's writer; and the line is taken at the log's word, as the rest
+of the log is. The log alone is still the pass. The checks left
+are built on what merged, by the set mycelium's keeper lays at the newest
+main that moved the crate, which may hold several merges and is where what
+only an optimised or a static build shows is found.
 
 A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
 by no run before a merge, whatever the change moves; the line's second name

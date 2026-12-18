@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     AgentMachinesNamed, Bearing, BulkFared, Business, Chemosensed, DialTurn, Forked, Hypha,
     HyphaFrom, Keeps, KeptHold, MadeKept, Offers, OwnSessions, ReadsAs, Regrew, Rests, Returned,
-    Settled, Stands, Started, TakenUp, marked, relayed_ended,
+    Settled, StandsSaid, Started, TakenUp, marked, relayed_ended,
 };
 use crate::facts::Machine;
 use crate::placement::Placement;
@@ -44,7 +44,7 @@ pub enum Response {
     Returns(BTreeMap<String, Returned>),
     /// How each session asked of stands here, by its id
     /// ([`super::Request::Stands`]).
-    Stands(BTreeMap<String, Stands>),
+    Stands(BTreeMap<String, StandsSaid>),
     /// What each session asked of uses, by its id; one its machine
     /// says none of is left out ([`super::Request::UsesOn`]).
     Uses(BTreeMap<String, crate::hold::uses::Uses>),

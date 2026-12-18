@@ -9,6 +9,7 @@ import {
 } from "../../../../extensions/quest-workflow/peers.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { load } from "../../../../extensions/quest-workflow/verbs/lifecycle.ts";
 import { localProcessDeps } from "../../../../lib/internal/quest/sessions/process-liveness.ts";
 import type { QuestSession } from "../../../../lib/quest/index.ts";
 import { createEnvGuard, succeeded } from "../_helpers.ts";
@@ -98,6 +99,8 @@ afterEach(() => {
 });
 
 describe("loading a quest another session is on", () => {
+	// The tool refuses it (one-live-at-the-tip.test.ts); a start that
+	// restores or joins its quest still loads it, and is told.
 	it("says so in the load result", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		const ctx = {
@@ -132,7 +135,7 @@ describe("loading a quest another session is on", () => {
 		await handle(state, pi, ctx, { action: "unload" });
 
 		const loaded = succeeded(
-			await handle(state, pi, ctx, { action: "load", id }),
+			await load(state, pi, ctx, { action: "load", id }),
 		);
 		expect(loaded.message).toContain(
 			`Another live pi session is on ${id}: session "sess-there" in "/elsewhere" (pid ${process.ppid}).`,
