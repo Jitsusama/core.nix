@@ -2085,7 +2085,7 @@ describe("saying what it wants of the person", () => {
 		]);
 	});
 
-	for (const ending of ["Waiting: #12 merging.", "Done: merged it."]) {
+	for (const ending of ["Waiting: no longer asked", "Done: no longer asked"]) {
 		it(`takes back a question when a run away ends "${ending}"`, async () => {
 			const pi = activate();
 			await pi.fire("session_start");

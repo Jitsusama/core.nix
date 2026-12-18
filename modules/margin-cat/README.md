@@ -215,13 +215,22 @@ it is on or off him"). Worn, it rides across the puppy's back, eight
 rows over its back's line and four lapping (2026-12-16 19:24Z: "the bag
 on his back doesn't look great");
 it comes down the puppy's near side as its head goes down, and
-lies over the puppy and the letter in its jaws from then on, and over
-the pile (`MarginCatRow.qml`, held by the view's case), so the lying bag
-is seen whole wherever the puppy stands and a letter tugged out comes
-from under its lip. A letter in its jaws is drawn
-over the puppy, whole: under it the end at its chest was hidden, up to
-a fifth of its ink, and it read as a smaller letter than the laid ones
-(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
+lies over the puppy from then on, and over the pile (`MarginCatRow.qml`,
+held by the view's case), so the lying bag is seen whole wherever the
+puppy stands and a letter tugged out comes from under its lip. Two
+things are drawn before the bag. One is its head, the 20 columns of it,
+in the drawings it crouches back and noses a letter in with: its head is
+over the bag's place there, and under the bag all that showed of the
+nudge was its tail (Joel, 2026-12-14: "i like the puppy nudging the
+lteters in"); its body stays behind the bag, so nothing changes side.
+The other is a letter in its jaws, drawn
+over the puppy and the bag, whole: under the puppy the end at its chest
+was hidden, up to a fifth of its ink, and it read as a smaller letter
+than the laid ones (Joel, 2026-12-16 16:33Z). Sat holding a letter out
+it sits eight pixels further out than at ease (`Posts.OFFERS`), so the
+letter is two clear pixels off the bag; on a top with less than 110
+pixels out from her middle it holds it out from its seat, the letter
+over the bag's last six columns. The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
@@ -250,9 +259,11 @@ does"). Once it's in, no laying takes over seven seconds.
 
 Then it goes to its seat in one arc: turned about, out past its seat
 a pixel a frame, each stride's drawing kept over four of them
-(`Trots.PACES`), and turned to her as it sits, square on to him for one
-drawing of each turn and never held so (Joel, 2026-12-15: "he just
-starees at me"). At two pixels a drawing held four frames, a quarter of
+(`Trots.PACES`), and turned to her as it sits, stood square on to him
+for one drawing of each turn (`puppyFacing`, `Mail.turns`) and never
+held so (Joel, 2026-12-15: "he just starees at me"). That drawing was
+its front-on sit until 18 December, so it bobbed down and up through
+each turn. At two pixels a drawing held four frames, a quarter of
 her walk's pace, it was over two seconds from the row laid to its seat,
 a third of her whole walk between two windows (E6N55C, 2026-12-18:
 "slower than she is for no reason a dog has"). It
@@ -516,8 +527,9 @@ her as her square rises 20 pixels over its top and level under 8
 (`Waits.looks`), it blinks at most of its rests, and it wags once as
 she's whole on her new top, which is its "now", gets up and goes
 (`Waits.hails`, `Leaps.goes`). It sits tall before its pack, and a
-letter in its jaws goes with them, a row lower and two pixels on as
-it sits (`Waits.SAT`'s `jaws`, typed from the drawings). Every hold
+letter in its jaws goes with them, a row lower and six pixels on as
+it sits, four of them out past its jaws so its chest and a foreleg show
+between letter and bag (`Waits.SAT`'s `jaws`). Every hold
 of its wait is one the script may stop at, and the want's key changes
 as her square is whole on her new top, so it's away within a tenth of
 a second. Where she turns back to a seat on the top it waits on, the
@@ -717,7 +729,19 @@ and a step short of her seat is set down at her seat:
 on. Put out to the right with every tile heard, as on a walk, it took
 the column she left for hers and she rode nothing: she fell to the
 floor a pixel short of her seat, the puppy afoot after her (a real
-niri, 2026-12-18). Known wrong: no real niri has played the mend.
+niri, 2026-12-18). The windows as they were are the ones her screen
+kept as her seat last moved, and taken into the stack her own window's
+word came before the window over it was told shrunk: kept across hers
+still, nothing of them held her where she stood, and she fell the
+same with that lookup mended (a real niri, the same day). `rides`
+parts such rows first, as a walk's own are (`unlapped`). And niri
+tells the put-out in four words, her window's new column number a
+word before its new place: kept from that word her window is a column
+of its own where it lay, under the one it was stacked with, the first
+column there holds no row at her top, and she fell again (the same
+niri, each word of its tiles printed). `rides` makes columns of one
+left and right the one stack they were first (`stacked`). Known
+wrong: no real niri has played this mend.
 
 Her window made another size where it stands, she sat at her seat,
 she rides its middle and the row rides with her, nothing packed (a

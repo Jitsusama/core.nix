@@ -19,7 +19,14 @@ What `../hyphae.rs` keeps apart from itself:
   machine answered whole is kept as it is answered
   (`../../hyphae/kept.rs`), and a record, a document, a view or a
   need's words are read of it, when and ahead of which machines, and
-  said as a copy with this machine's name.
+  said as a copy with this machine's name. A record or a document
+  read so is counted, and one refused with none kept and no link to
+  that machine; where the count is kept, so it outlasts the node
+  (`../../hyphae/counted.rs`), is said here. What the end of a
+  link is answered of it is here too, the record saying which
+  machine it was kept of, and how a node says such a record a
+  machine beside answered: as that machine's copy, counted under
+  its name, and kept by nobody.
 - `machines.rs`: the asks a quest's read makes of other machines
   over this node's links. The machine a node hangs from, where it
   hangs from one, and the machines beside it: in what order and for
@@ -37,7 +44,9 @@ What `../hyphae.rs` keeps apart from itself:
   socket judges any asker, and a node that hangs from none has
   the machines beside it asked by the round a worker socket's
   reader has asked; every other asker is answered by the node's own
-  store alone.
+  store alone, but the end of a link, which is answered what the
+  node kept of a quest its index holds none of, and a recall's rows
+  of what it kept with its own.
 - `view_of_a_copy.rs`: a quest's open view where the machine the
   node hangs from gives it no answer and no link says its machine
   keeps copies: read of this machine's own copy where its index

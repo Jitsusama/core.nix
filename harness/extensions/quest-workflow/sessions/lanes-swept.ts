@@ -37,8 +37,9 @@
  * repositories hold that no remote has is kept first, in a third
  * folder beside those two, while the disk has room (`lane-aside-disk.ts`
  * there), each repository held to the door before any git reads it
- * (`lane-aside-door.ts`), its own settings put aside. A living
- * session gets one back by running the sweeper with
+ * (`lane-aside-door.ts`), its own settings put aside, and a keep
+ * past its days is named and later taken (`lanes-kept-go.ts`). A
+ * living session gets one back by running the sweeper with
  * `--session-folders-back=NAME` in a command that can write the
  * room's work folder: its `PI_SESSION_ID` says who asks,
  * the node is asked whether that session lives, by the same bar as a
@@ -97,7 +98,6 @@ import {
 	readRecordsSeen,
 } from "../../../lib/internal/quest/sessions/records-seen.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
-import { isRecord } from "../../../lib/internal/record.ts";
 import { laneShaped } from "../../../lib/internal/room/lane.ts";
 import {
 	type AsideKeeping,
@@ -109,6 +109,10 @@ import {
 } from "../../../lib/internal/room/lane-aside.ts";
 import { noRoomAt } from "../../../lib/internal/room/lane-aside-disk.ts";
 import { workKept } from "../../../lib/internal/room/lane-aside-work.ts";
+import {
+	askedBackAt,
+	askedBackKept,
+} from "../../../lib/internal/room/lane-asked-back.ts";
 import { laneGoes } from "../../../lib/internal/room/lane-goes.ts";
 import type {
 	HarnessSaid,
@@ -127,11 +131,11 @@ import {
 	recordedTrees,
 	treeRecordDir,
 } from "../../../lib/internal/work-records.ts";
-import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import { storesOf, whyQuestsUnread } from "../claims.ts";
 import { questsRootNow } from "../config.ts";
 import { elseStoodIn, machineHere } from "../verbs/tree-stood-in.ts";
+import { ASKED_BACK, keptHere } from "./lanes-kept-go.ts";
 import { type NodeSight, nodeSays, sayTo } from "./lanes-node.ts";
 
 /** The argument that asks the sweeper for this pass alone, in place of a sweep. */
@@ -151,9 +155,6 @@ const OVER_ASIDE = ".lanes-aside";
 
 /** The folder, beside those two, that the git work of a folder set aside is kept in. */
 const KEPT = ".lanes-kept";
-
-/** The file that keeps which sessions asked for which folders back, beside the list. */
-const ASKED_BACK = "sweep-lanes-back.json";
 
 /** The list's file, beside the sweep's log. */
 const LIST = "sweep-lanes.txt";
@@ -236,32 +237,6 @@ export interface Named {
 	readonly records: Map<string, string>;
 	/** The hyphae that name each session. */
 	readonly hyphaeOf: Map<string, { id: string; sealed: boolean }[]>;
-}
-
-/**
- * The sessions that asked for each folder back, as the file at
- * `path` keeps them: none where no file is there, and why where one
- * is there that doesn't read, since it may name a living session of
- * any folder.
- */
-export function askedBackAt(path: string): Map<string, string[]> | string {
-	let kept: unknown;
-	try {
-		kept = JSON.parse(readFileSync(path, "utf8"));
-	} catch (error) {
-		if (isRecord(error) && error.code === "ENOENT") return new Map();
-		kept = undefined;
-	}
-	const unread = `the file of who asked for a folder back, ${path}, doesn't read, and it may name a living session of any folder; mending it lifts this`;
-	if (!isRecord(kept)) return unread;
-	const asked = new Map<string, string[]>();
-	for (const [folder, ids] of Object.entries(kept)) {
-		if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
-			return unread;
-		}
-		asked.set(folder, ids);
-	}
-	return asked;
 }
 
 /** The eight characters a session's id, or a lane's name, ends in. */
@@ -526,6 +501,7 @@ function askHere(
 			keeps: (row) => asideKept(keeping, row),
 			goes: (row) =>
 				asideGoes({ ...keeping, standsIn: stoodIn, remove: removeMarked }, row),
+			kept: keptHere(room.trees, [over, aside], join(work, KEPT)),
 		},
 		take: async (lane) => {
 			const unread = heldUnread();
@@ -726,18 +702,8 @@ export async function laneBack(
 					? `the node says it ${stands === "ended" ? "ended here" : "was carried to another machine"}`
 					: "the node doesn't say it runs or is parked";
 			},
-			asked: (session) => {
-				// A file that doesn't read may name living sessions of other
-				// folders: written anew it would forget them, so it refuses.
-				const kept = askedBackAt(backAt);
-				if (typeof kept === "string") throw new Error(kept);
-				const ids = new Set([...(kept.get(stood) ?? []), session]);
-				writeWhole(
-					backAt,
-					`${JSON.stringify(Object.fromEntries([...kept, [stood, [...ids]]]))}\n`,
-					{ durable: true },
-				);
-			},
+			// A file that doesn't read refuses: it may name other folders' living askers.
+			asked: (session) => askedBackKept(backAt, stood, session),
 			journal: asking.journal ?? appendJourneyByPath,
 		});
 		if ("why" in back) return not(back.why);

@@ -79,6 +79,7 @@ use crate::share::exchange::Places;
 use crate::store::Store;
 
 mod by_tag;
+pub(super) mod counted;
 mod elsewhere;
 pub(super) mod kept;
 mod readme;

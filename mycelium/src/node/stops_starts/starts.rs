@@ -464,7 +464,7 @@ impl<S: Store> Shared<S> {
         (asking, starting): (&Acting, &mut Starting),
         folder: &Path,
     ) {
-        let armed = (may, starting.mark.is_some());
+        let armed = (may, starting.mark.as_ref());
         self.dials_none_stopped(armed, &starting.marking, folder)
             .await;
         let wants = |would: &crate::balance::Would| would.act == Act::Start;

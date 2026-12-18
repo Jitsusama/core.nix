@@ -2470,6 +2470,15 @@ A change found while hearing the other end is said at the next look:
   and one that is a link is only unlinked. Linux's `/proc` says what
   works where, and `lsof` does on a Mac; where neither answers, the
   scratch counts as in use.
+  A scratch that holds the done file of a session carried from this
+  machine, in the quest's handover folder for it, is let be the same
+  way, with the quest shared meanwhile, and tried again a minute on,
+  while that carry's settling has no answer kept for good: the trees
+  the session left here are let go by that file alone. It is held no
+  longer than a week from the carry's order, and also where the
+  node's lines of carries or of settlings can't be read, until they
+  read (Carrying a Quest, a carry whose quest has ended).
+  An end from before this word takes such a scratch away as it did.
   An end older than `ended` names none, so a quest stays shared with
   it.
 - `{"Holds": {"quest", "files"}}`: each changed file's state. What a
@@ -2946,7 +2955,28 @@ other end's, that end holds it from then at the version the settling
 node took it at, said back, so a wait for the quest to reach it reads
 the file held, and what it changes next is a change to that one copy. A
 copy cut short on one end reads as one not yet added to, so it comes
-back whole. A copy beside from an
+back whole.
+
+A machine alone counts its own changes of a file. So a node that hears
+another node, neither having made the other, name its own count of a
+file above the one it holds has lost count of it: its ledger went back,
+or began anew over files its disk holds. The other's copy reads as
+the newer and is taken whole, over whatever this machine wrote since.
+But the journey, the log and a day's journal, whose entries are only
+ever added, are joined instead, by the node that lost count, whichever
+settles files written apart: each entry of either copy is kept once,
+newest first, a log's lines by their times and as many as the harness
+keeps. The joined file is held at a version newer than both, so the
+other node takes it, and the node's log says so each time. Where the
+two can't be joined with nothing lost (text above the first entry that
+only one holds, a copy that ends short of a line's end, or one that is
+no text), and where the other's holds every entry of this machine's,
+the other's is taken whole as any other file is. A README is
+not joined so, since a join could bring back a status or an item the
+later text took out: the other's is taken whole, which is known wrong
+where this machine's is the later.
+
+A copy beside from an
 earlier clash may be the only one of what it holds, so a later copy is
 written over it only where it begins with it, and so holds all it held;
 any other goes beside under a name of its own,

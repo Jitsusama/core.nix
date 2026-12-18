@@ -301,6 +301,8 @@ session's `seat`: prose and what is shown say machine and session.
 | tokens | what a model is sent and writes, counted as OpenTelemetry's gen_ai names them, never money | | `gen_ai.usage.*` |
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
 | rent | what the machines a cloud lends for the agents' work cost by the hour, priced by a table of rates rather than read from a bill, so every figure of it is about | machine cost | spend-watch's `rent`, `agents:spend:rent` |
+| model call | one request sent to a model and its answer, which a budget pays for; spend-watch keeps each as a turn of its session's log, so its `turns` are model calls and not the rounds of work the word turn names elsewhere | | spend-watch's `turns`, AI Spend's Model Calls |
+| All Told | a day's model calls and its machines' rent summed, what the agents' work cost that day; a floor where rent's part is one | total cost | `row:spend:all-told` |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec, or not counted yet where nothing counts it | | `agents:spec`, cadence-spec |
 | reading | what cadence read at a moment: of an axis, one figure from one source, in spec or out of spec; of the headline of Spec or of Asked For, when it was read and until when that stands, served beside a headline read so what judges by one can tell it stale | | cadence's `Reading`, cadence-spec's `read:<place>` |
