@@ -189,7 +189,10 @@ impl<S: Store> Shared<S> {
     /// connection: one pi owns one session after another. What the
     /// mark says of the session's fence and of a terminal joined is
     /// this node's own reading at the same look, never its asker's
-    /// word.
+    /// word. Where it read the session's commands as fenced away
+    /// from its pi, it keeps too that the person wrote to that
+    /// session, by the address it lists the session under
+    /// (`written.rs`): unfenced, a command could have been the pi.
     async fn typed(&self, line: TypedLine) -> Reply {
         if !within_the_clock(line.at) {
             return Err(marked::AT.to_owned());
@@ -225,6 +228,12 @@ impl<S: Store> Shared<S> {
             joined,
             fenced,
         };
+        if fenced {
+            let listed = self.lock().state.sessions();
+            if let Some(address) = self.known_address(&listed, &line.session) {
+                self.marks.wrote_to(address, &self.machine);
+            }
+        }
         (self.marks).typed(Share::Session(line.session), line.sha, mark);
         Ok(Response::Typed)
     }
