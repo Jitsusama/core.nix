@@ -208,13 +208,9 @@ key, a refusal's code and a walk's rows are quoted with reports off as on
 (`ActsSaid.js`), and bare only where the launcher's own word stands for
 none, as `row` and `no answer`.
 
-The journal says which rows For You's head counts, in lines that open `Now:
-For You's head counts` (`launcher/RowsCounted.js`): every figure with each
-row it counts once a shell's sources were first heard, then at each change
-of the counted rows what each figure gained and let go. A row is named by
-what it is and the id, address or key it is kept by, never by a word of it.
-The lines read the rows `Now.qml`'s `headRows` hands them, so a change to
-what the head counts changes those rows with it.
+The journal names the rows For You's head counts (`launcher/README.md`).
+A change to what the head counts changes `Now.qml`'s `headRows` with it; a
+row is named by its id, address or key, never by a word of it.
 
 ## Checking
 
