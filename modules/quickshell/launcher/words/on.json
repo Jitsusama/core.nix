@@ -398,7 +398,7 @@
         "known": "Known done {how}.",
         "person": "Only you can say it's done.",
         "ready-to-deal": "I'm ready to deal with \"{title}\" now, if it's still valid. Check it's still true before you ask me anything.",
-        "saved-for-later": "the person saved this for later without answering: it is no yes and no no, and it stands in the person's Later. Go on by a road that does not need it, or ask anew only if what you ask changes."
+        "saved-for-later": "The person saved this for later without answering: it is no yes and no no, and it stands in the person's Later. Go on by a road that does not need it, or ask anew only if what you ask changes."
       },
       "said": {
         "first": "{title} \u00b7 {minutes} min",

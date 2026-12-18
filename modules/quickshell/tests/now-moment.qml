@@ -10381,7 +10381,7 @@ ShellRoot {
         theLauncher.open = false;
         same("saved and the launcher closed, its session is told once, as the machine's own "
             + "line and no word of his", Sessions.steeredUnasked, [{ address: "WANTL",
-                fields: { text: "the person saved this for later without answering: it is no "
+                fields: { text: "The person saved this for later without answering: it is no "
                     + "yes and no no, and it stands in the person's Later. Go on by a road that "
                     + "does not need it, or ask anew only if what you ask changes.",
                     from: "machine" } }]);
