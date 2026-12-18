@@ -10472,8 +10472,8 @@ impl<S: Store> Shared<S> {
                 Ok(true) | Err(_) => idle::Door::ItselfUnnamed,
             }
         };
-        let told = &self.idle_told;
-        for notice in idle::notices(&sessions, &self.machine, now, told, (&waiting, door)) {
+        let (lanes, told) = (self.as_counted(&sessions), &self.idle_told);
+        for notice in idle::notices(&lanes, &self.machine, now, told, (&waiting, door)) {
             let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],
