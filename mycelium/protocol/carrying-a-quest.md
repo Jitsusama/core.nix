@@ -3594,7 +3594,7 @@ asks it.
 At each minute's look the node reads that file of each arrival it
 holds from another machine, where its own book says that machine
 relayed the arrival here with the carry kept and a link reaches
-that machine now. The file is read only as a plain file reached
+that machine. The file is read only as a plain file reached
 through no link, of 262144 bytes at the most, that is an object
 saying `whole`; any other is passed over until it is one. The file
 is a session's words, so it is handed on only where a carry of that
@@ -3611,8 +3611,8 @@ that hands its own node `{"SettleLanded": {"session", "arrival",
 on thirty minutes. An arrival is asked of once as its file turns
 whole, again at each new writing of the file, and once more as
 another link reaches the machine left. An ask that took no scratch
-is made again a minute on, then at twice the wait each time, an
-hour at the most, and sixteen times in all of one writing; one
+is made again a minute on and after that at twice the wait each
+time, an hour at the most, and sixteen times in all of one writing; one
 refused because that machine's node, its end or the link here is
 from before this word is asked again only over another link. Asks
 go one at a time, in the order of their sessions' ids. The log says
@@ -3655,12 +3655,12 @@ it is asked again`. And since the scratch is the hypha's, it sees
 no other session that says it extends the carry's hypha running or
 parked here, else `HERE sees another session of the same hypha
 running on HERE, so the scratch that carry left there is in use
-and stays; it is asked again`. A carry kept for good, and one a settling or
-another taking holds now, is refused as a settling asked is. The
-node reads nothing else in the arrival, which is a claim: the
-harness holds it against the done file this machine's own carry
-wrote. The
-log says nothing of a refusal; it says each ask it honours, `FROM's
+and stays; it is asked again`. A carry kept for good, and one a
+settling or another taking holds, is refused as a settling asked
+is. The node reads nothing else in the arrival, which is a claim:
+the harness holds it against the done file this machine's own
+carry wrote. The log says nothing of a refusal; it says each ask
+it honours, `FROM's
 node asks that the scratch ADDRESS's carry left here be taken: its
 session landed there`. KNOWN WRONG: a scratch whose session was
 carried on from `from`, or ended there, before the ask was honoured
@@ -3669,15 +3669,15 @@ is read once, before the run, and nothing holds an arrival behind a
 taking, so a session carried back here while its scratch is being
 taken lands under the run.
 
-Then the node runs `pi-carry settle <quest> --session <session>
---landed`, the hypha and the session its own record of the carry
-says, with `{"on": FROM, "arrival": ARRIVAL}` on its input. It runs
-as a session in no fence does, through the launcher the machine
-declares for one and never as the node's account: where sessions
-run as an account of their own the node's can't empty what a
-session made, and a fenced run sees none of the machine's
-processes, so it couldn't tell a folder one stands in. A machine
-that declares no such launcher takes nothing, `HERE couldn't run
+An ask it honours has the node run `pi-carry settle <quest>
+--session <session> --landed`, the hypha and the session its own
+record of the carry says, with `{"on": FROM, "arrival": ARRIVAL}`
+on its input. It runs as a session in no fence does, through the
+launcher the machine declares for one and never as the node's
+account: where sessions run as an account of their own the node's
+can't empty what a session made, and a fenced run sees none of the
+machine's processes, so it couldn't tell a folder one stands in. A
+machine that declares no such launcher takes nothing, `HERE couldn't run
 its pi-carry as its sessions' account, so nothing of that scratch
 was taken; it is asked again. It said: WHY`. No line of the day's
 settling is kept, since no tree is touched.

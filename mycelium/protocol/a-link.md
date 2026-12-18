@@ -5220,7 +5220,7 @@ The lines are:
     and by its asker again as a link next takes that machine's asks,
     since asked twice it joins the run the first began and lays
     nothing twice.
-50. `{"SettleLanded": {"ask", "session", "arrival"}}`: take now the
+50. `{"SettleLanded": {"ask", "session", "arrival"}}`: take the
     scratch a carry of the other end's machine left there of
     `session`, which landed on the sending end's machine, on
     `arrival`, that session's arrival file as the sending end's
