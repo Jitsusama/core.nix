@@ -624,8 +624,15 @@ runs on along her top to the bag's place and lays out there (a real
 niri, 2026-12-18): set down a hair off her seat it found no way along
 it, and sprang off by the screen's top.
 
-Her window made narrower than the row is no ground gone: her seat is
-level with it yet, and it goes to her along her top. Nor is her own
+Her window made another size where it stands, she sat at her seat,
+she rides its middle and the row rides with her, nothing packed (a
+real niri, 2026-12-18: his width key through a half, two thirds and a
+third beside a neighbour, she, letter and puppy 117 px a press as they
+stood; on a lone column, which niri keeps centred, nothing moves). Off
+her seat, as on a stroll, she keeps her share across it and walks the
+rest, and it packs then. Her window made narrower than the row is no
+ground gone: her seat is level with it yet, and it goes to her along
+her top. Nor is her own
 window moved from under them both, her seat said on it elsewhere and
 she not yet off with it: the row holds where she sits until she goes
 (`Grounds.reads`; a real niri at a sixteenth of its pace, 2026-12-18:
@@ -718,8 +725,9 @@ already, as it laid them the first time. Where the end on her side is
 over six seconds off, it takes the pile's. Called away mid-round, it
 stops at its next rest and packs from there, never mid-gesture.
 
-Where her seat only moves along the top it stands on, a window resized or
-moved under her, it goes nowhere: it packs, waits with its bag on until
+Where her seat only moves along the top it stands on and she walks to it,
+as off her seat with her window resized or moved under her, it goes
+nowhere: it packs, waits with its bag on until
 she sits, and walks to her along the top, turning about with its bag on
 where she's behind it, never out behind an end and in again. It sets off
 and stops over shorter steps, at her trot between, and lays out again
