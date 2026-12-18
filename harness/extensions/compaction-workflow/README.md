@@ -690,6 +690,44 @@ Measured on pi 0.87.1:
 It prices a summary as it writes one: a cache read of the context
 plus the output.
 
+### The Kind of Work It Names
+
+A session started on a role runs on the model its kind of work runs
+on (`model-roles-workflow`), and work turns: one started to find a
+cause ends up building the fix. The model writing the summary has
+just read every step of the stretch it covers, so the summary of a
+session that may be moved up is asked one thing more, as the last
+paragraph of its closing instruction: to end on a line of its own,
+`Kind of work: <kind>`, naming the kind the work since the last
+summary has mostly been, judged by where its steps went and not by
+what the session was started for, with the eight kinds worded as a
+start words them. It costs a line of output and no request.
+
+Only a session whose log says its start put it on a role other than
+`build`, that is still on the model that start left it on and has not
+been moved, is asked (`kind.ts`, by `lib/roles/drift.ts`). Every
+other summary is asked for in the same bytes as before, and its reply
+is kept whole.
+
+The line is taken off the reply before the summary is kept, whatever
+it names, so it never becomes the session's context. A line that
+names one of the kinds is kept as `details.provider.kind` of the
+compaction entry; a reply with no such last line, or one that names
+no kind, keeps none and the summary is applied all the same. Once pi
+has applied the compaction the kind is said on the session's bus
+(`KIND_NAMED`), and this extension's `session_compact` handler waits,
+for fifteen seconds at most, for what its listeners do of it:
+`model-roles-workflow` moves the session onto what building runs on
+where the kind is `build` or `study`. That wait ends before any
+extension loaded after this one hears of the compaction, so a roll
+of the log carries the model the session was moved to.
+
+The wording is the one measured: asked at 210 compaction moments
+rebuilt from one week's real sessions as the summariser saw them,
+Opus 5.5 named the move right at 185. A summary pi's own summariser writes, as when this provider
+declines, is asked no such line: that compaction names no kind and
+moves nothing, and nothing else is asked in its place.
+
 ## Contributions
 
 Another extension can add to whichever summary is written through
@@ -833,6 +871,9 @@ and keeps sessions its own way:
   a compaction.
 - `conversation.ts`: the `conversation` provider, the summary written
   from the cached conversation.
+- `kind.ts`: the kind of work a summary names for a session that may
+  be moved up: which are asked, the line read off the reply, and the
+  kind said once the compaction lands.
 - `ceiling.ts`: which sessions hold their summary to a ceiling, while
   it is on trial.
 - `context-ceiling.ts`: the context ceiling, from the environment or

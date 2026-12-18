@@ -110,7 +110,9 @@ export function movedTo(
 	if (!isRecord(data) || typeof data.model !== "string") return undefined;
 	const named = candidateFrom(data.model);
 	if (named === undefined) return undefined;
-	const level = isThinkingLevel(data.effort) ? data.effort : undefined;
+	const { effort } = data;
+	const level =
+		typeof effort === "string" && isThinkingLevel(effort) ? effort : undefined;
 	return {
 		model: { provider: named.provider, id: named.id },
 		...(level === undefined ? {} : { level }),

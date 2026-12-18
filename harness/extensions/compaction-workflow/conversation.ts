@@ -24,6 +24,10 @@
  * The last request survives a `/reload` in the process and a restart
  * of pi on disk (see `kept-request.ts`), so the first compaction after
  * either can still read the conversation back from cache.
+ *
+ * The summary of a session that may be moved up to what building runs
+ * on is asked to end on a line naming the kind its work has been, and
+ * that kind is said once the compaction lands (see `kind.ts`).
  */
 
 import type {
@@ -66,6 +70,7 @@ import {
 	sweepKeptRequests,
 	takeKeptRequest,
 } from "./kept-request.ts";
+import { kindRead, kindsToName, sayKindOf } from "./kind.ts";
 
 /** Marks a compaction entry's details as written by this provider. */
 export const CONVERSATION_PROVIDER_ID = "conversation";
@@ -178,8 +183,14 @@ export function conversationProvider(
 			await saveKeptRequest(keptDir, sessionId, sent);
 		}
 	});
-	pi.on("session_compact", async () => {
+	pi.on("session_compact", async (event, ctx) => {
 		sent = null;
+		await sayKindOf(
+			pi.events,
+			ctx,
+			event.compactionEntry,
+			CONVERSATION_PROVIDER_ID,
+		);
 	});
 	// Only the session's own requests pass through here; summaries and
 	// other direct calls do not, so this is always the conversation.
@@ -329,6 +340,7 @@ async function writeFrom(
 		ctx.sessionManager.getSessionId(),
 		process.env.PI_COMPACTION_SUMMARY_CEILING,
 	);
+	const kinds = kindsToName(request.branch, model);
 	const instruction = summaryInstruction({
 		hasPreviousSummary: request.hasPreviousSummary,
 		customInstructions: combinedFocus(request.focus),
@@ -342,6 +354,7 @@ async function writeFrom(
 					},
 				}
 			: {}),
+		...(kinds !== undefined ? { kinds } : {}),
 	});
 	const messages = convertToLlm([
 		...planned.tail,
@@ -390,7 +403,17 @@ async function writeFrom(
 		};
 	}
 	const usage: Usage = reply.usage;
-	return { ok: true, text: `${SUMMARY_SPAN}\n\n${read.text}`, usage };
+	if (kinds === undefined) {
+		return { ok: true, text: `${SUMMARY_SPAN}\n\n${read.text}`, usage };
+	}
+	const { summary, kind } = kindRead(read.text);
+	if (!summary) return { ok: false, reason: "the summary was empty" };
+	return {
+		ok: true,
+		text: `${SUMMARY_SPAN}\n\n${summary}`,
+		usage,
+		...(kind !== undefined ? { details: { kind } } : {}),
+	};
 }
 
 type Tail =
