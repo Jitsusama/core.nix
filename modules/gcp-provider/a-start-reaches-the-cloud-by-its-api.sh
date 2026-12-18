@@ -23,7 +23,10 @@
 # - A start is said, to its node and in `stops`, only once the VM's
 #   boot says another word than the one read before the start, read
 #   again until it does; a boot that says none within its bound still
-#   has its start said, and `stops` says the boot said nothing.
+#   has its start said, and `stops` says the boot said nothing. A VM
+#   that said no word before is not waited for, the word is read of
+#   gcloud where the API answers all but it, and a start a stop
+#   overtook as it waited says nothing after the stop.
 # - An answer said on many lines is read as one said on one.
 # - Each guard holds on what the API said: a VM running, one made again
 #   under the name, a boot disk of another id or detached since, and a
@@ -251,17 +254,78 @@ ${place} ${owner} started" ]] || fail "its start whose boot answered late wrote:
 rm -f "${ASKED}.node"
 
 # A boot that never says it answers holds the start no longer than its
-# bound, three seconds here: the start is said all the same, since its
+# bound, eight seconds here: the start is said all the same, since its
 # VM runs, and `stops` says the boot said nothing.
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} before a silent boot"
 afresh
 began=$(date +%s)
-BOOT_UNSAID=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+BOOT_LATE=99 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
   fail "it didn't say ${place} started though its boot said nothing"
-(($(date +%s) - began < 10)) || fail "its start held $(($(date +%s) - began)) s for a boot that said nothing, past its bound"
+held=$(($(date +%s) - began))
+((held < 20)) || fail "its start held ${held} s for a boot that said nothing, past its bound"
 (($(boot_reads) >= 3)) || fail "its start read the boot's word only $(boot_reads) times in its bound"
-[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot said nothing within 3 s of the start being asked
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot said nothing within 8 s of the start being asked
 ${place} ${owner} started" ]] || fail "its start whose boot said nothing wrote: $(wrote)"
+
+# A VM that said no boot's word before the start, as one whose disk
+# holds an image from before the word, isn't waited for: no word read
+# after could be told from the boot before's, and one that never comes
+# would hold each start to its bound.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+  fail "it didn't stop ${place} before an older image"
+afresh
+BOOT_UNSAID=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+  fail "it didn't start ${place}, whose boot says no word"
+[[ "$(boot_reads)" = 1 ]] ||
+  fail "its start read the boot's word $(boot_reads) times, not once before the start alone"
+[[ "$(wrote | tail -n 2)" = "${place} ${owner} boot not waited for, it said no word before the start
+${place} ${owner} started" ]] || fail "its start whose boot says no word wrote: $(wrote)"
+
+# Where the API answers the VM and its disk but not the boot's word,
+# the word is read of gcloud, before the start and after it.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+  fail "it didn't stop ${place} before a lost word"
+afresh
+API_UNAVAILABLE='/getGuestAttributes$' BOOT_LATE=1 MYCELIUM_ASKER=${owner} \
+  "${provider}" start "${place}" ||
+  fail "it didn't start ${place} whose boot's word the API didn't answer"
+! by_gcloud start ||
+  fail "it asked gcloud for the start where the API answered all but the boot's word"
+(($(grep -c "^compute	instances	get-guest-attributes	${place}	" "${ASKED}") >= 3)) ||
+  fail "its start didn't read the boot's word of gcloud before the start and until a new one"
+lost=$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /' | tail -n 2)
+[[ "${lost}" = "${place} ${owner} boot answered N s after the start was asked
+${place} ${owner} started" ]] || fail "its start whose boot's word the API lost wrote: $(wrote)"
+
+# A stop asked while the boot is waited for has said its own word to
+# the node, so the start, overtaken, says none after it.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+  fail "it didn't stop ${place} before an overtaken start"
+afresh
+# The count of reads the stand-in cloud begins at a start, gone until
+# this one begins it, so a read counted is one after the start.
+rm -f "${CLOUD}-beside/${place}.boot-reads"
+PATH=${work}/node:${PATH} BOOT_LATE=99 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" \
+  2>/dev/null &
+starting=$!
+for _ in {1..100}; do
+  [[ ! -s "${CLOUD}-beside/${place}.boot-reads" ]] || break
+  sleep 0.1
+done
+[[ -s "${CLOUD}-beside/${place}.boot-reads" ]] || fail "its start never began to wait for the boot"
+PATH=${work}/node:${PATH} MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+  fail "it didn't stop ${place} while its boot was waited for"
+if wait "${starting}"; then
+  fail "its start said ${place} started though a stop overtook it"
+fi
+! grep -q '^started ' "${ASKED}.node" ||
+  fail "its node heard an overtaken start: $(<"${ASKED}.node")"
+overtaken="${place} ${owner} start overtaken by a stop while its boot was waited for"
+[[ "$(wrote | tail -n 1)" = "${overtaken}" ]] ||
+  fail "its overtaken start wrote: $(wrote)"
+rm -f "${ASKED}.node"
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+  fail "it didn't start ${place} after an overtaken start"
 
 # Each refusal asks for no start, of the API or of gcloud, and is
 # written down once as $1, the start asked with the words after it.

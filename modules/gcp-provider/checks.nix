@@ -206,10 +206,11 @@ let
       "clone_within=6\n"
       "ask_every=1\n"
     ] text;
-  # The provider's script with a start's wait on its boot cut to three
+  # The provider's script with a start's wait on its boot cut to eight
   # seconds, read each second, so the case of a boot that never says
   # it answers sees the start give it up in seconds, and the case of a
-  # boot said late sees it read again. Refused when either is no longer
+  # boot said late sees it read again with room to spare on a busy
+  # builder, where three seconds left it one. Refused when either is no longer
   # written as it is here.
   hastyBoot =
     script:
@@ -224,7 +225,7 @@ let
       wait: writtenIn wait text
     ) written) "provider.sh no longer holds each wait the check hurries: boot_within and boot_every";
     lib.replaceStrings written [
-      "boot_within=3\n"
+      "boot_within=8\n"
       "boot_every=1\n"
     ] text;
   # The provider's script with one word more in its create than the

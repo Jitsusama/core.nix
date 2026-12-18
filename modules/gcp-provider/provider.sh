@@ -2039,13 +2039,19 @@ host_key() {
 # The boot's word of the VM named $1 in zone $2: the id its last boot
 # said it answers by, as gcp-node's boot-answers-said says it last at
 # each boot, or nothing where it said none, said what is no boot's id,
-# or the cloud didn't answer. Read by the API where this verb was said
-# a token and the API answers, and else by gcloud.
+# or the cloud didn't answer. Read by the API where this verb read the
+# VM by it and the API answers, and else by gcloud, which is given 20 s:
+# under its own 600 s a read could hold a start past the five minutes
+# mycelium gives one. A verb that left the API is never asked it again
+# here, so a read goes by one road and counts once against the ten a
+# minute the cloud answers.
 boot_said() {
   local name=$1 zone=$2 word
-  if ! api_open || ! word=$(api_boot_said "${name}" "${zone}"); then
-    word=$(gcloud compute instances get-guest-attributes "${name}" --project="${project}" \
-      --zone="${zone}" --query-path=room/boot --format='value(value)' 2>/dev/null) || word=
+  if ! api_open || [[ "${api_of}" != "${name}" ]] ||
+    ! word=$(api_boot_said "${name}" "${zone}"); then
+    word=$(timeout -k 2 20 gcloud compute instances get-guest-attributes "${name}" \
+      --project="${project}" --zone="${zone}" --query-path=room/boot \
+      --format='value(value)' 2>/dev/null) || word=
   fi
   [[ "${word}" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || word=
   printf '%s' "${word}"
@@ -3642,8 +3648,11 @@ stop_place() {
 # it, or once `boot_within` seconds have gone since the ask, which is
 # written down too: a node that dialled at the cloud's word met an
 # sshd that greeted it and then said nothing for 74 s as the boot went
-# on (0KURZN, 18 December). The system it comes back on is read by
-# `system`, once its node answers, not here.
+# on (0KURZN, 18 December). A VM that said no such word before the
+# start, as one whose disk holds an older image, is said started at the
+# cloud's word, as before, and `stops` says so; one stopped or released
+# while its boot is waited for isn't said started at all. The system it
+# comes back on is read by `system`, once its node answers, not here.
 # Where the cloud's API is read (api.sh), the three guards read what it
 # said of the VM and its boot disk in one curl, the start is asked by
 # one POST and its operation waited out, so the cloud hears the start
@@ -3720,7 +3729,11 @@ start_place() {
   fi
   # The boot's word before the start, which the boot it starts must say
   # another than: read with the VM where the API read it, and else
-  # here, before make's lock is taken.
+  # here, before make's lock is taken. None is read of a VM whose disk
+  # holds an image from before the word, or where the read failed, and
+  # then the boot isn't waited for: any word read after could be the
+  # boot before's, and a VM that never says one would hold every start
+  # to the end of its wait.
   was=$(api_boot_kept "${name}") || was=$(boot_said "${name}" "${zone}")
   fold=${name#"${prefix}"}
   hold_places "${now}"
@@ -3832,14 +3845,25 @@ start_place() {
   # once the boot answers, or the wait on it is over: a start whose
   # boot never said so is said all the same, since its VM runs and
   # bills, and the dial then finds it as it is.
-  if [[ -z "${failed}" ]]; then
-    if answered=$(boot_answers "${name}" "${zone}" "${was}" "${asked}"); then
-      printf '%s %s %s boot answered %s s after the start was asked%s\n' "${at}" "${name}" \
-        "${asker}" "${answered}" "${as}" >>"${stops}"
-    else
-      printf '%s %s %s boot said nothing within %s s of the start being asked%s\n' "${at}" \
-        "${name}" "${asker}" "${boot_within}" "${as}" >>"${stops}"
-    fi
+  if [[ -n "${failed}" ]]; then
+    :
+  elif [[ -z "${was}" ]]; then
+    printf '%s %s %s boot not waited for, it said no word before the start%s\n' "${at}" \
+      "${name}" "${asker}" "${as}" >>"${stops}"
+  elif answered=$(boot_answers "${name}" "${zone}" "${was}" "${asked}"); then
+    printf '%s %s %s boot answered %s s after the start was asked%s\n' "${at}" "${name}" \
+      "${asker}" "${answered}" "${as}" >>"${stops}"
+  else
+    printf '%s %s %s boot said nothing within %s s of the start being asked%s\n' "${at}" \
+      "${name}" "${asker}" "${boot_within}" "${as}" >>"${stops}"
+  fi
+  # A stop or a release asked while the boot was waited for has said its
+  # own word to the node by now, and a start said after it would have
+  # the node dial a VM that is stopped or gone.
+  if [[ ! -d "${dir}" || -e "${dir}/stopped" ]]; then
+    printf '%s %s %s start overtaken by a stop while its boot was waited for%s\n' "${at}" \
+      "${name}" "${asker}" "${as}" >>"${stops}"
+    fail "${name} was stopped or released while its boot was waited for, so its start isn't said"
   fi
   # Said of a start the cloud failed too, since it is kept as one
   # that went: the node dials the place once and hears how it is.
