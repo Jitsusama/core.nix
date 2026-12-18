@@ -156,11 +156,8 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { planOpenNamed } from "../../../lib/internal/quest/documents/plan-at-close.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
+import { sealYes } from "../../../lib/internal/quest/seal-yes.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
-import {
-	rehearsalGate,
-	rehearsalHere,
-} from "../../../lib/internal/session/rehearsal.ts";
 import { type Wants, wantsShown } from "../../../lib/internal/session/wants.ts";
 import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
@@ -691,14 +688,9 @@ export function sealHeld(
 				: HELD_AS_THEIRS[judged.by];
 	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
-	// What their yes would be a yes to, apart from why the session asks.
-	const asked =
-		action === "conclude"
-			? `autolysing ${named}, with ${with_("you")}`
-			: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}`;
-	// A close is a release, which no rehearsal's hand gives: refused as
-	// an approval is there, with no row and no yes taken.
-	if (rehearsalHere()) return refuse(rehearsalGate(asked));
+	// What their yes would be a yes to, and a rehearsal's refusal of it.
+	const { asked, rehearsal } = sealYes(action, named, with_("you"), closing);
+	if (rehearsal) return refuse(rehearsal);
 	// A yes they gave on a row that came back is for what it showed.
 	yesForWhatItShowed(state, session, key, asked);
 	const yes = yesTo(session, key, Date.now());
