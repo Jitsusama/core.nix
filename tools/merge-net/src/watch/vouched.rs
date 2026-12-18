@@ -14,7 +14,8 @@
 //! branch it pushed, made on the main it names. It is written on one
 //! commit alone, the one a [`Made`] names, which `land` (`world.rs`)
 //! made and pushed in the same land, and the merge is then asked for
-//! that commit by name. No commit handed to the net is written on.
+//! that commit by name. No commit handed to the net is written on:
+//! a `Made` is kept beside `land`, which alone can make one.
 //!
 //! What this lets by the rule is a head no `ready` weighed. What stands
 //! behind the net's yes is what `land` did: the change's checks passed
@@ -30,18 +31,30 @@
 
 use crate::ready::stamped::CONTEXT;
 use crate::state::short;
+use crate::world::Made;
 
 /// The most letters GitHub keeps of a status's description.
 const DESCRIBED: usize = 140;
 
-/// A head the net made in the land that merges it.
-pub struct Made {
-    /// The branch `land` cut and pushed.
-    pub branch: String,
-    /// The commit `land` left that branch at, by its whole name.
-    pub sha: String,
-    /// Main's head that commit holds, by its whole name.
-    pub main: String,
+/// How the words of the net's own yes open, as no yes of `ready`'s does.
+const WHOSE: &str = "the net's own: ";
+
+/// Whether the newest status under [`CONTEXT`] in `listed`, GitHub's
+/// list of a commit's statuses, newest first, is a yes in the net's
+/// own words, so a `ready` asked of that head says whose yes it found
+/// (`ready/stamped.rs`). A list that doesn't read holds none.
+pub fn own(listed: &str) -> bool {
+    let Ok(statuses) = serde_json::from_str::<serde_json::Value>(listed) else {
+        return false;
+    };
+    let named = |status: &&serde_json::Value| status["context"] == CONTEXT;
+    statuses
+        .as_array()
+        .and_then(|all| all.iter().find(named))
+        .is_some_and(|newest| {
+            let words = newest["description"].as_str().unwrap_or_default();
+            newest["state"] == "success" && words.starts_with(WHOSE)
+        })
 }
 
 /// What `gh` is asked, to write the net's own yes on the commit `made`
@@ -49,15 +62,15 @@ pub struct Made {
 /// writes, saying it is the net's, for which branch and on which main.
 /// A branch's name too long for GitHub's description loses its end.
 fn asked(slug: &str, made: &Made) -> Vec<String> {
-    let whose = "the net's own: ";
-    let main = format!(", made on main {}", short(&made.main));
+    let whose = WHOSE;
+    let main = format!(", made on main {}", short(made.main()));
     let room = DESCRIBED.saturating_sub(whose.chars().count() + main.chars().count());
-    let branch: String = made.branch.chars().take(room).collect();
+    let branch: String = made.branch().chars().take(room).collect();
     [
         "api",
         "--method",
         "POST",
-        &format!("repos/{slug}/statuses/{}", made.sha),
+        &format!("repos/{slug}/statuses/{}", made.sha()),
         "-f",
         "state=success",
         "-f",
@@ -101,7 +114,7 @@ pub fn merged(
             slug,
             "--merge",
             "--match-head-commit",
-            &made.sha,
+            made.sha(),
         ])
     };
     let mut merging = merge();
@@ -119,7 +132,7 @@ pub fn merged(
         Some(unwritten) => format!(
             "{why}; and the net's own yes wasn't written on {} as the commit status \
              {CONTEXT}, which a rule on main may ask for: {unwritten}",
-            short(&made.sha)
+            short(made.sha())
         ),
     })
 }
@@ -137,11 +150,7 @@ mod tests {
                         status check \"merge-net/ready\" is expected. (mergePullRequest)";
 
     fn made(branch: &str) -> Made {
-        Made {
-            branch: branch.to_owned(),
-            sha: SHA.to_owned(),
-            main: MAIN.to_owned(),
-        }
+        Made::in_a_case(branch, SHA, MAIN)
     }
 
     /// What `merged` came to and each thing GitHub was asked on the way,

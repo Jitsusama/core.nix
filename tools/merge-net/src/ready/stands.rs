@@ -124,7 +124,7 @@ pub fn asked(
         let say = |line: &str| eprintln!("merge-net: {line}");
         STOOD.set(None);
         let refused = |main: &str| {
-            let yes = STOOD.with_borrow(|was| matches!(was, Some(super::stamped::Stood::Yes(_))));
+            let yes = STOOD.with_borrow(|was| was.as_ref().is_some_and(super::stamped::Stood::yes));
             let holds = |now: &str| git(&["merge-base", "--is-ancestor", &commit, now]).is_ok();
             let write = || super::stamped::refused(&commit, Some(main));
             let left = super::stamped::left_standing(&commit, yes, &mains_head, &holds, &write);

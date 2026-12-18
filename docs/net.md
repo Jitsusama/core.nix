@@ -334,7 +334,8 @@ A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
 fails. Since 12 December 2026 a rule on main lets GitHub merge only a head
 that bears the status. Each ask reads the head's statuses
-before it weighs the head, and says a yes it finds there. Where it then
+before it weighs the head, and says a yes it finds there and whose it is,
+`ready`'s or the net's own on a head the net landed. Where it then
 refuses the head, at a main that doesn't hold it, it writes a failure over
 that yes, so a head `ready` has since refused doesn't keep its yes; a head
 with no yes written gains no mark. A no that learnt nothing of the head
@@ -2156,7 +2157,9 @@ of, so it writes the `merge-net/ready` status the rule on main asks for
 itself, before it asks GitHub for the merge. The status says the yes is the
 net's own, for the branch it pushed and the main that branch was made on,
 and it is written on one commit alone: the one the net cut, checked and
-pushed in that land, which the merge is then asked for by name. From
+pushed in that land, which the merge is then asked for by name. No other
+code can name a commit for it: what names one is made only by the land
+that pushed it (`tools/merge-net/src/world.rs`). From
 12 December, when the rule came, until the net wrote it, GitHub refused
 each of the net's merges and three listings stood open and unmerged. What
 stands behind the net's yes is less than `ready` weighs: the listing's
@@ -2179,6 +2182,26 @@ one excusing everything. `run-subtests --there`,
 way, from the failed tests their build's log names, so a failure whose log
 names none still blocks under entries naming subtests, and each says the
 owner of every subtest a failure it excuses was in.
+
+Each listing lands from a branch of the net's own, `merge-net/quarantine-`
+and the test's name, which GitHub takes away once its change merges. The
+net ends the ones that don't. A land that stops after its push with nothing
+to merge, its checks failed or unrun, main's newest head not joined, or no
+change opened, takes the branch from origin there and says so in what it
+failed with; a change an earlier try left open on that branch closes with
+it, as GitHub closes any whose branch goes, and the next try cuts both
+anew. A change GitHub refused to merge stays open with its branch, to be
+read. Before each land the net asks GitHub of every other branch on origin
+under `merge-net/`, and takes each whose change closed unmerged with the
+branch's commit as its head and no change of that branch open, by a push
+that goes through only while the branch still stands at that commit, so one
+pushed to since stays; what it took, and what it couldn't, is said in that
+land's log, and stops no land. A branch with no change at all is left: a
+land between its push and its change looks no other way, so one a net that
+died mid-land left stands until a hand takes it. Until the net did this
+nothing ended such a branch: the listings of 13 and 14 December stood on
+origin until a hand closed their changes on the 18th
+(`tools/merge-net/src/world.rs`, `tools/merge-net/src/pulls.rs`).
 
 ## Stalls and Runs That Ran Nothing
 
