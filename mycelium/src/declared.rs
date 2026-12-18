@@ -49,7 +49,7 @@ pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub use kind::Kind;
-pub use launchers::{Opens, launcher_beside, launcher_stranger, sparing};
+pub use launchers::{Opens, launcher_and_tree, launcher_beside, launcher_stranger, sparing};
 use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
@@ -57,8 +57,8 @@ pub use starts_carried::StartsCarried;
 pub use surfaces::{ProvesKeys, ProvesSurfaces};
 use surfaces::{keys_or_none, proves_or_none};
 pub use takes_bulk::{TakesBulk, takes_bulk};
-pub use trees::Trees;
 use trees::trees_or_none;
+pub use trees::{TreeProgram, Trees};
 
 /// Whether a machine is kept: never software's to drain or stop. Said
 /// as `true`; nothing is said of one that isn't.

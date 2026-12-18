@@ -3219,9 +3219,7 @@ holds one to, and starts the program within it in place of the words
 its hold was begun with. So a machine laid anew is one whose held
 sessions start within its launcher from their next start on, and with
 it whatever that launcher names, the pi and the tools among them,
-with no hold ended. The words after the launcher's, which cut or
-enter the session's tree, and its login shell stay as the hold was
-begun with them. The node's log says a start within another launcher
+with no hold ended. The node's log says a start within another launcher
 than the last: `` hold 1a2b3c4d starts its program within the
 launcher ``, the file, `` declares now, ``, that launcher's words,
 `` , where its last start ran within `` or `` , where its node began
@@ -3235,6 +3233,48 @@ terminal, run within no launcher a machine declares and are told
 nothing to follow. A holder is the build that began its hold, so a
 hold that a node from before this began keeps the launcher it began
 within until that hold ends.
+
+Where the words after the launcher's cut the session's tree, or make
+a folder of its own, they name the program the machine declares for
+that, and a launcher takes them for a session's start only where the
+program is the one it declares itself. So the holder is told that
+word too, as `tree` beside the rest: `{"word": 9, "key": "cut"}`,
+`word` the program's place among the words the hold runs within,
+counted from 0, and `key` the key of `trees` it is declared under,
+`cut`, `repository` or `own`. As each start begins the holder takes
+the program declared under that key from the reading it takes the
+launcher from, and starts with it in the place of that word, so no
+start pairs the launcher of one laying of the machine with the
+program of another. The log says a start with another program than
+the last as it says one within another launcher, `` with the
+`trees.cut` program `` standing for `` within the launcher `` and
+`` with `` for each `` within `` after it. Where the launcher can't
+be read, the program its last start ran with stays beside the
+launcher that does, and the log says so of each. Where the launcher
+is read and the file's `trees` name no program under that key by a
+whole path, the start runs within that launcher with the program its
+last start ran with, or the one its node began it with before any;
+nothing is parked or ended for it, each start asks again, and the
+log says so once until one is read, ending `` its `trees.cut` names
+no program by a whole path ``. Such a start is the launcher's to
+take: one that takes the words only where they name the program it
+declares itself runs them as a plain command. The log says an unread
+program once more where why it isn't read becomes another, the
+launcher unread or the program alone.
+
+The holder puts a program only in the place of a word that, as the
+hold was begun, stands after the launcher's words and is a whole
+path. Told of any other, it changes no word after the launcher's,
+and the log says so once: `` hold 1a2b3c4d is told word 8 of those
+it runs within is its `trees.cut` program, and no whole path stands
+there after its launcher's words, so every word after them stays as
+its node began it ``. A `tree` in a shape a holder doesn't read, a
+key it doesn't know among them, is read past, and that holder
+follows its launcher alone, as does one a node from before this
+began, which keeps the program it began with until its hold ends.
+Every other word after the launcher's, the tree's name and what it
+is cut of among them, and the login shell stay as the hold was begun
+with them.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,

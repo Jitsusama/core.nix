@@ -1,9 +1,11 @@
 //! How a machine's starts cut trees of their own and how one is
 //! taken down, as it declares it: the programs it names, each read
 //! by itself beside the cut, so one a build can't run spoils no
-//! other.
+//! other; and which of them a start's words name after its launcher's
+//! ([`TreeProgram`]), each by the key it is declared under.
 
-use std::path::PathBuf;
+use std::fmt;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +70,43 @@ pub struct Trees {
         deserialize_with = "whole_or_none"
     )]
     pub repository: Option<PathBuf>,
+}
+
+/// A program of [`Trees`] that a start's words name after its
+/// launcher's, so the launcher takes them for a session's start: by
+/// the key it is declared under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TreeProgram {
+    /// The one that cuts a zone's tree ([`Trees::cut`]).
+    Cut,
+    /// The one that cuts a repository's tree ([`Trees::repository`]).
+    Repository,
+    /// The one that makes a sprout's own folder ([`Trees::own`]).
+    Own,
+}
+
+impl fmt::Display for TreeProgram {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Cut => "cut",
+            Self::Repository => "repository",
+            Self::Own => "own",
+        })
+    }
+}
+
+impl Trees {
+    /// The program declared under `key`, or none where the machine
+    /// declares none there.
+    #[must_use]
+    pub fn program(&self, key: TreeProgram) -> Option<&Path> {
+        match key {
+            TreeProgram::Cut => Some(self.cut.as_path()),
+            TreeProgram::Repository => self.repository.as_deref(),
+            TreeProgram::Own => self.own.as_deref(),
+        }
+    }
 }
 
 #[cfg(test)]

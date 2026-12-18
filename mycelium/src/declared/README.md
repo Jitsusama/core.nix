@@ -18,8 +18,9 @@ What `../declared.rs` keeps apart from itself for its length:
 - `launchers.rs`: the words a fence's runs go through, as the file
   declares them for each kind of run, read once and held to all a
   launcher's words are; what opens the one word a launcher is told
-  a run's cores by; and the word that asks one to spare a shared
-  tree.
+  a run's cores by; the word that asks one to spare a shared
+  tree; and a launcher with the program the same reading declares
+  for a session's tree, for a holder that reads the two as one.
 - `leaves_by.rs`: the one unit whose asking carries a session off a
   machine, read by itself and left out alone where it is no unit's
   own name of 128 bytes at most.
@@ -53,5 +54,7 @@ What `../declared.rs` keeps apart from itself for its length:
   read by itself as said only by `true`, and the one question a node
   asks of the machine it would carry a session to.
 - `trees.rs`: how a machine's starts cut trees of their own, the
-  programs it names for that, each read by itself beside the cut.
+  programs it names for that, each read by itself beside the cut,
+  and which of them a start's words name after its launcher's,
+  each by the key it is declared under.
 - `tests/`: cases of its own, each in a file of its own.
