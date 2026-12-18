@@ -2619,7 +2619,14 @@ over all the links it keeps earns them. A link another machine
 dialled in is served by a process of its own, which is given no pace
 and sends unpaced. On a paced link a file asked for with no `at`
 still goes whole, and the bytes said before a `Start` or a `Carry`
-still go with it at once (see `Want`). FILE is JSON,
+still go with it at once (see `Want`). The bytes of a file of a
+hypha's handover that go to a worker take the allowance first: a
+worker is sent a carry's files only where the carry goes to it,
+and a session started there waits on them. A file's bytes on any
+other link the node keeps wait while such bytes are due to go or
+went within the last two seconds. One byte of theirs goes for
+every fifteen of the handover's, so none waits for good. FILE is
+JSON,
 `{"bytesPerMinute", "awayBytesPerMinute", "afterSeconds", "mark",
 "seen", "call"}`, and only `bytesPerMinute` must be there: the rate
 while the person is at the machine, then the rate while they are

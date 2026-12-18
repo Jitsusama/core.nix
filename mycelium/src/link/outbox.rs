@@ -82,6 +82,10 @@
 //! its bytes still wait is kept once, so what waits never grows past
 //! the parts the other end has asked for, nor past [`MOST_ASKED`], nor
 //! do the names those asks carry past [`MOST_ASKED_BYTES`].
+//!
+//! A file's bytes ask the pace only once the bytes of a carry's
+//! handover going to a worker have had their turn, on whichever link
+//! of the node those go ([`yields`]).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
@@ -93,6 +97,7 @@ use tokio::time::Instant;
 
 use crate::link::Frame;
 use crate::link::sending::let_go::LetGo;
+use crate::link::sending::yields;
 use crate::link::share_pace::{self, Pace};
 
 /// How many files asked of an end it keeps still to read. An end keeps a
@@ -215,6 +220,10 @@ pub(super) struct Outbox {
     /// as the frame was made, so what it waited here is taken off
     /// as it goes ([`Self::as_it_goes`]).
     waited_since: HashMap<u64, Instant>,
+    /// Whether the link is a worker's, whose bytes of a quest's
+    /// handover the files of every other link wait on at the pace
+    /// ([`yields`]).
+    worker: bool,
 }
 
 /// An ask of the pace how long a file's bytes wait, made away from the
@@ -311,7 +320,16 @@ impl Outbox {
             unheard: Vec::new(),
             first: First::Unasked,
             waited_since: HashMap::new(),
+            worker: false,
         }
+    }
+
+    /// This outbox as that of a worker's link when `worker`: a worker
+    /// is sent a carry's files only where the carry goes to it.
+    #[must_use]
+    pub(super) fn of_a_worker(mut self, worker: bool) -> Self {
+        self.worker = worker;
+        self
     }
 
     /// Whether files' bytes go at a pace here, so a file asked for is
@@ -489,11 +507,16 @@ impl Outbox {
                 return Ok(Next::Read(wanted));
             };
             let bytes = carried(first);
+            let carrys = self.worker && handed_over(first);
             match &mut self.first {
                 First::Unasked => {
                     let Some(pace) = self.pace.clone().filter(|_| bytes > 0) else {
                         break;
                     };
+                    if let Some(wait) = pace.yields.waits(&self.other, bytes, carrys) {
+                        tokio::time::sleep(wait).await;
+                        continue;
+                    }
                     self.first = First::Asking(asked_of(pace, bytes));
                 }
                 First::Asking(ask) => {
@@ -510,7 +533,11 @@ impl Outbox {
                         Some(owed) => owed.map_err(io::Error::other)?,
                         None => self.given_up(bytes, told),
                     };
-                    self.first = First::Goes(Instant::now() + owed);
+                    let at = Instant::now() + owed;
+                    if let Some(pace) = self.pace.as_ref().filter(|_| carrys) {
+                        pace.yields.carried(&self.other, bytes, at);
+                    }
+                    self.first = First::Goes(at);
                 }
                 First::Goes(at) => {
                     tokio::time::sleep_until(*at).await;
@@ -773,6 +800,11 @@ fn carried(frame: &Frame) -> u64 {
         Frame::Share(say) => share_pace::carried(say),
         _ => 0,
     }
+}
+
+/// Whether `frame` carries bytes of a file of a quest's handover.
+fn handed_over(frame: &Frame) -> bool {
+    matches!(frame, Frame::Share(say) if yields::of_a_handover(say))
 }
 
 #[cfg(test)]

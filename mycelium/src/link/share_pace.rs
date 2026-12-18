@@ -173,6 +173,7 @@ use serde::Deserialize;
 use crate::share::exchange::Say;
 
 pub use crate::link::sending::allowance::Allowance;
+use crate::link::sending::yields::Yields;
 
 /// How often the pace asks whether the person is at the machine.
 pub const ASKED_EVERY: Duration = Duration::from_secs(1);
@@ -545,6 +546,9 @@ pub struct Pace {
     /// change of it.
     presence: Mutex<Way>,
     state: Mutex<State>,
+    /// The bytes of carries that the files of other links wait on
+    /// before they ask this pace.
+    pub(in crate::link) yields: Yields,
 }
 
 /// A way the person is asked after, held by the pace and by each link
@@ -590,6 +594,7 @@ impl Pace {
     pub fn new(rates: Rates, presence: Box<dyn Presence>) -> Self {
         Self {
             began: Instant::now(),
+            yields: Yields::default(),
             presence: Mutex::new(Arc::new(Mutex::new(presence))),
             // The person is taken as there until first told, so the line
             // stays theirs while a call program can't yet say.

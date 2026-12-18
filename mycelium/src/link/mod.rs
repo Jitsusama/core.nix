@@ -1470,7 +1470,7 @@ async fn run_paced<S: Store>(
         next_ask: 0,
         exchange,
         gates,
-        outbox: outbox::Outbox::new(pace, &other.machine),
+        outbox: outbox::Outbox::new(pace, &other.machine).of_a_worker(worker),
         other: other.machine.clone(),
         said: other,
         reach,

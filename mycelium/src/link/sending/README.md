@@ -14,6 +14,10 @@ all it holds.
 - `share.rs`: the exchange an end is given, the act of the share an
   end waits on and says each minute of, and the quests the other
   end's machine holds a living session of.
+- `yields.rs`: which files' bytes wait at the pace while a carry's
+  bytes cross. The bytes of a handover that go to a worker go first,
+  the files of every other link of the node wait on them, and those
+  that wait keep a sixteenth of the pace meanwhile.
 
 The outbox and the pace of a share move in by the map in the folder
 above.
