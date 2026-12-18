@@ -18,6 +18,8 @@ mod acts;
 mod armed;
 // And how it cordons a machine before it empties it.
 mod cordons;
+// And how it has a machine it started dialled at once.
+mod dials;
 // And which node a machine takes as the one that empties it.
 mod emptied_by;
 // And how it empties a machine before it stops it.
