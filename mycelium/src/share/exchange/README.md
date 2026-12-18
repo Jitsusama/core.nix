@@ -11,7 +11,13 @@ in its own `tests`, under `tests/`, and:
   as the gift is made and again as the worker writes the quest's
   README; and those of them shared for that README alone. That a
   README said it is the realm's is kept by its stamp between looks,
-  and it is read again where it or its folder is another.
+  and it is read again where it or its folder is another. Which
+  hypha a README names above its own is kept beside it the same
+  way (`above_kept/words.rs`), for every walk up the READMEs: the
+  one that tells whether a hypha shared only for those under it
+  is spent read each README once for every hypha under it, at
+  every ask. What is kept is the README's own word, and which
+  record it stands for is asked of the disk at each ask.
 - `asked_apart.rs`: the order one link asks a quest's files in, one
   of its own: by a hash of the other end's name, the quest's id and
   the file's key, least first, so that several ends naming one

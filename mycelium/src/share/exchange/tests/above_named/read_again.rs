@@ -15,7 +15,7 @@ use crate::store::folders::rows::tests::{aged, asked, settled};
 const OF_NONE: &str = "---\nparent: null\n---\n# Top, since\n";
 
 /// Where `skiff` keeps the README of hypha `id`.
-fn readme_of(skiff: &Machine, id: &str) -> PathBuf {
+pub(super) fn readme_of(skiff: &Machine, id: &str) -> PathBuf {
     skiff.places.quests.join(id).join("README.md")
 }
 
@@ -23,7 +23,7 @@ fn readme_of(skiff: &Machine, id: &str) -> PathBuf {
 /// hour ago, and this thread's asks come later than the clock says,
 /// so each reads as written long since and its next write moves its
 /// times.
-fn long_written(skiff: &Machine, ids: &[&str]) {
+pub(super) fn long_written(skiff: &Machine, ids: &[&str]) {
     for id in ids {
         aged(&readme_of(skiff, id));
     }
