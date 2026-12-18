@@ -8,17 +8,20 @@
   seconds than the make has left, the insert written in the place's folder and the VM's id the
   one it says, asked of gcloud where it says none; an insert the cloud ends with an error is its
   refusal in the cloud's words, and one it never ends fails the make at its own end, its VM
-  deleted; a create the API refuses outright is asked of gcloud, one it answers nothing to or
-  with a fault of its own is asked after by gcloud first, the VM the make's where its insert ends
-  done, the create's refusal where it ends with an error, read of that zone's answer alone, and
-  created by gcloud where there is none, a wait the API refuses is waited out by gcloud, and
+  deleted; a create the API refuses outright is asked of gcloud, one it answers nothing to, with
+  a fault of its own or that it gave up reading is asked after by gcloud first, the VM the make's
+  where its insert ends done, the create's refusal where it ends with an error, read of that
+  zone's answer and insert alone, and created by gcloud where there is none, the VM asked after
+  once more where that create is refused for its name; a wait the API refuses is waited out by
+  gcloud, the make's refusal saying that wait where gcloud finds no VM either, and
   words the body holds no translation of are gcloud's to ask, each said in `stops`; the person's
   machine and a room are made so too; the list is a fresh one always, kept for a start's count,
   and a make at the most is refused or made by it; an image or snapshot of another id, an image
   larger than the boot disk, and a boot or data disk made of another are refused as they are by
-  gcloud's answers; where no token is said the make goes by gcloud as it stood, and what the API doesn't
-  answer for, an image, a snapshot, a list or a disk, is gcloud's, each said in `stops`, where how
-  long the make took to ask its create and to end is written; it reads in that first curl the disks
+  gcloud's answers; where no token is said the make goes by gcloud as it stood, and what the API
+  doesn't answer for, an image, a snapshot, a list or a disk, is gcloud's, each said in `stops`,
+  where how long the make took to ask its create and to end is written; it reads in that first
+  curl the disks
   each zone keeps filled for clones and, told to clone, clones the one its zone has ready, named
   for the snapshot's id and saying that id, the data disk's kind and no larger size, that no VM
   holds or held, has its create attach the clone and checks after that the data disk is a clone of
