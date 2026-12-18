@@ -502,13 +502,15 @@ in
       # Kept in Nix because it only stands in for what StartsLeft.qml reads
       # of the sessions: who runs and who is parked, that they were heard,
       # and the cell the window with the keys shows, as a case says it.
+      # It asks of the window alone (windowShows), since the launcher's
+      # own layer holds his keys as it asks.
       sessions = singleton "Sessions.qml" ''
         property var running: []
         property var parked: []
         property bool heard: true
         property string shown: ""
         function focusCell() { return shown; }
-        function focusShows(session, cell) { return cell !== "" && session.address === cell; }
+        function windowShows(session, cell) { return cell !== "" && session.address === cell; }
       '';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
