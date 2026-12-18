@@ -22,7 +22,7 @@
 import { type Fields, text } from "../../local-sites/kit/records.ts";
 import type { Landing } from "./landed.ts";
 import type { Now } from "./model.ts";
-import { livedOf, type Span, spokeAt, tiesAt, waitsAt } from "./talked.ts";
+import { type Lived, livedOf, type Span, spokeAt, tiesAt, waitsAt } from "./talked.ts";
 
 /** What a cell's record says of how it stands now, which a past reading says none of. */
 const OF_NOW = [
@@ -111,16 +111,27 @@ function pastOf(now: Now, day: Day, at: number): Now {
 }
 
 /**
+ * When each cell that has ended since `now` stood in the day `spans` tell: from its first
+ * talk to its last, as `cellsAt` draws it. Two of them that never stood at one moment are
+ * never drawn together, so the page may lend both the same ground (lent.ts).
+ */
+function endedOf(now: Pick<Now, "cells">, spans: readonly Span[]): Map<string, Lived> {
+  const living = new Set(now.cells.map((cell) => text(cell, "name")));
+  return new Map([...livedOf(spans)].filter(([name]) => !living.has(name) && ADDRESS.test(name)));
+}
+
+/**
  * Every cell the day's playing may draw, in one reading: each cell of `now`
  * and each that has ended since and talked in the day told, with the ties
  * of the whole day. It is drawn at no moment: the page settles a place for
  * each of its marks once, so none moves as the day is played.
  */
 function wholeDayOf(now: Now, day: Day): Now {
-  const living = new Set(now.cells.map((cell) => text(cell, "name")));
-  const ended = [...livedOf(day.spans).keys()]
-    .filter((name) => !living.has(name) && ADDRESS.test(name))
-    .map((name) => ({ kind: "cell", type: "session", name }));
+  const ended = [...endedOf(now, day.spans).keys()].map((name) => ({
+    kind: "cell",
+    type: "session",
+    name,
+  }));
   return {
     ...now,
     cells: [...now.cells, ...ended],
@@ -130,4 +141,4 @@ function wholeDayOf(now: Now, day: Day): Now {
 }
 
 export type { Day };
-export { cellsAt, pastOf, wholeDayOf };
+export { cellsAt, endedOf, pastOf, wholeDayOf };
