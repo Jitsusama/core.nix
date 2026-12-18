@@ -2,6 +2,11 @@
 //! machine, as the harness names what each machine's sessions write:
 //! `attachments/journey/2026-12-18-from-tern.md` is tern's day of
 //! the journey. Skiff is this machine in each case.
+//!
+//! One named for another machine, which the ledger counts a change
+//! of, that the look finds other than the ledger holds it is no
+//! change of this machine's: nothing is said of it and its entry
+//! stands. Every other file is said as any file changed is.
 
 use super::*;
 use crate::share::tree::content;
@@ -67,6 +72,124 @@ fn said_of(path: &str, counted: &[&str], found: &str) -> (Vec<String>, bool) {
         version: changed_by(counted).changed_on("skiff"),
     };
     (changed, held == Some(wanted))
+}
+
+/// What skiff's look says changed, and what its ledger holds after
+/// it, of tern's day taken here as [`WHOLE`] and found as `found`
+/// on the disk; with what the ledger held of it before the look.
+fn terns_found_as(found: &str) -> ((Vec<String>, Option<State>), Option<State>) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let quest = quest(dir.path());
+    let mut ledger = holding(&quest, TERNS, &["tern", "skiff"]);
+    let held = ledger.files.get(&key(TERNS)).map(Entry::state);
+    write(&quest, TERNS, found);
+    (looked(&mut ledger, &quest, TERNS), held)
+}
+
+// A machine stopped dead between the laying of a taken file and the
+// writing of its bytes comes back holding the name with none of
+// them. Said as skiff's change, the empty file is newer than tern's
+// own on every machine, tern among them, and nothing brings the
+// day's lines back.
+#[test]
+fn another_machines_file_found_empty_is_no_change_of_this_machines() {
+    let (looked, held) = terns_found_as("");
+    assert_eq!(
+        looked,
+        (Vec::new(), held),
+        "wanted nothing said changed and the entry as it was held, of a file named for \
+         tern that skiff finds empty"
+    );
+}
+
+// The same stop, some of the bytes written.
+#[test]
+fn another_machines_file_found_cut_short_is_no_change_of_this_machines() {
+    let (looked, held) = terns_found_as("- 09:14 a line of th");
+    assert_eq!(
+        looked,
+        (Vec::new(), held),
+        "wanted nothing said changed and the entry as it was held, of a file named for \
+         tern that skiff finds cut short"
+    );
+}
+
+// A machine stopped dead after a taken file was laid whole and
+// before the ledger's line of it was written comes back holding
+// tern's newer copy under the entry of the older. Said as skiff's
+// change, it stands apart from what tern writes next.
+#[test]
+fn another_machines_file_found_whole_and_newer_is_no_change_of_this_machines() {
+    let (looked, held) = terns_found_as(&format!("{WHOLE}- 09:31 and a third\n"));
+    assert_eq!(
+        looked,
+        (Vec::new(), held),
+        "wanted nothing said changed and the entry as it was held, of a file named for \
+         tern that skiff finds holding more than it took"
+    );
+}
+
+// Judged by the hash the ledger holds, not by the length: bytes of
+// the length held that are not the bytes held are no change either.
+#[test]
+fn another_machines_file_found_at_its_length_with_other_bytes_is_no_change() {
+    let other = WHOLE.replace("09:20", "09:21");
+    assert_eq!(
+        other.len(),
+        WHOLE.len(),
+        "wanted the other bytes as long as those held, for the case to mean anything"
+    );
+    let (looked, held) = terns_found_as(&other);
+    assert_eq!(
+        looked,
+        (Vec::new(), held),
+        "wanted nothing said changed and the entry as it was held, of a file named for \
+         tern that skiff finds at its length with other bytes"
+    );
+}
+
+// A file standing where the ledger holds tern's deleted was written
+// by no change of skiff's either: said, it would be a file skiff
+// wrote over tern's deletion.
+#[test]
+fn another_machines_file_standing_where_it_is_held_deleted_is_no_change() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let quest = quest(dir.path());
+    let mut ledger = holding(&quest, TERNS, &["tern", "skiff"]);
+    let deleted = Entry {
+        hash: None,
+        ..ledger.files.get(&key(TERNS)).cloned().unwrap_or_default()
+    };
+    ledger.files.insert(key(TERNS), deleted.clone());
+    assert_eq!(
+        looked(&mut ledger, &quest, TERNS),
+        (Vec::new(), Some(deleted.state())),
+        "wanted nothing said changed and the file held deleted as before, of a file \
+         named for tern standing where skiff holds it deleted"
+    );
+}
+
+// What stands is left as it is and read as no change at each look,
+// however many: the entry never moves to what the disk holds.
+#[test]
+fn another_machines_file_found_empty_is_no_change_at_the_next_look_either() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let quest = quest(dir.path());
+    let mut ledger = holding(&quest, TERNS, &["tern", "skiff"]);
+    let held = ledger.files.get(&key(TERNS)).map(Entry::state);
+    write(&quest, TERNS, "");
+    let first = looked(&mut ledger, &quest, TERNS);
+    let second = looked(&mut ledger, &quest, TERNS);
+    assert_eq!(
+        (first, second),
+        ((Vec::new(), held.clone()), (Vec::new(), held)),
+        "wanted nothing said changed at either look and the entry as it was held"
+    );
+    let stands = fs::read_to_string(quest.record.join(TERNS)).expect("the file read");
+    assert_eq!(
+        stands, "",
+        "wanted the file left on the disk as the looks found it"
+    );
 }
 
 // What skiff's own sessions write is skiff's change, whatever stood
