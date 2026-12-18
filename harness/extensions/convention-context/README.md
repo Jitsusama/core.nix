@@ -197,6 +197,14 @@ Only some replies are read again:
   when it starts within ten seconds of their line;
 - one of 60 words or more, about four lines, since on a short
   answer a second pass costs more than it mends;
+- one that closes on no line a harness reads, `Needs you:`,
+  `Done:`, `Blocked:` or `Waiting:`, looked for in its last six
+  paragraphs. What such a line says is acted on, so a second
+  reply may not be the one to change it, and the ask's words did
+  not hold it: on 18 December a draft that closed `Needs you:`
+  came back closing `Done:`. On the replays 26 of the 140 drafts
+  closed so, and held 3 of the 15 complaints the second replies
+  headed off beyond their drafts;
 - one the run would end on: not words said before a tool call,
   not a reply cut short, not one written while another line of
   the person's waits, and not where the run goes on for another
@@ -217,6 +225,15 @@ the draft above the reply that took its place, so what a draft
 said and its second reply left out can still be read. The log
 and the model keep both replies: nothing a request has sent is
 taken back.
+
+Until the second reply is written no tool runs: each call is
+refused with a line saying the turn is for writing the reply
+again. An ask nobody wrote may change words and nothing else,
+and on 18 December one session, asked to write its reply again,
+went back to work, nine tool calls and a session started among
+them, before any reply. A line of the person's or a peer's
+message that reaches the session meanwhile makes the run theirs
+to answer, and its tools run again.
 
 A second reply takes its draft's place when it has at least half
 the draft's words; on the replays none had under nine tenths. A
