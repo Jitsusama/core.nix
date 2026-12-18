@@ -94,6 +94,17 @@ export interface Want {
 	 */
 	readonly answer?: true;
 	/**
+	 * Set where the panel this want stood for went unanswered and was
+	 * taken back: it marks the session and asks nothing new, so a
+	 * reader lists its session as wanting the person and rings nothing
+	 * for it. It bears the start the panel's ask was said under and no
+	 * count, and is read only of an approval that offers no ask: one
+	 * that offers a choice is the ask it is, whatever it says of
+	 * itself. Absent from older harnesses, whose mark reads as any
+	 * approval.
+	 */
+	readonly unanswered?: true;
+	/**
 	 * When its ask first stood, as an ISO time earlier than `since`,
 	 * where the person's words ended it and it was asked again: `since`
 	 * is then that asking's start, by which the want is known, and this
@@ -175,6 +186,9 @@ export function wantFrom(value: unknown): Want | undefined {
 	const writtenTo = stands ? timeOf(one.writtenTo) : undefined;
 	const changed =
 		one.kind === "question" ? timeOf(one.changedAfterPersonsWord) : undefined;
+	// A panel's mark offers nothing: beside an ask the word is not read.
+	const unanswered =
+		one.kind === "approval" && ask === undefined && one.unanswered === true;
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
@@ -185,6 +199,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		...(panel ? { panel } : {}),
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),
+		...(unanswered ? { unanswered: true as const } : {}),
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
 		...(writtenTo === undefined ? {} : { writtenTo }),

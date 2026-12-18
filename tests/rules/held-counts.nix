@@ -630,6 +630,13 @@
 # the 121 of tests/vm/disks/disk-count-vm-test.py and 3 in
 # disk-account-vm-test.py, where a read-only disk's count is read from
 # the file it kept, and no more, so the room main had stays what it was.
+# On 18 December 83 crates' packages, which said each its own source
+# cut, took it from one builder, modules/crate-source, and a fleet's
+# activity phrases went to the one place that says them, so main counted
+# 36339 repeated lines under a figure of 36943, and 145 came back within
+# the hour. Repeated lines are held at 36600 from that day: under what
+# main was held at, and with room over what it counts, since a yes
+# weighed before a figure lands can still merge without counting again.
 # For You's Later is a menu of its own, and ss saves an entry into it.
 # That a to-do saved for later stands in Later alone, that ss on it
 # there has the to-do daemon let its put-off go, that Space ? lists ss
@@ -655,7 +662,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 36943;
+    duplicated-lines = 36600;
     suppressions = 715;
     vm-test-lines = 52217;
   };

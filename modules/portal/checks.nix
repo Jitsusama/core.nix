@@ -7,6 +7,7 @@
   graphical,
   holds,
   lib,
+  macWorkstation,
   onLinux,
   passesClippy,
   pkgs,
@@ -74,15 +75,20 @@ onLinux {
   # The machine's node takes the portal's word that Joel's keys went to a
   # cell by the link only root writes to the portal among the account's
   # packages (home.nix), which leads to the portal only where those
-  # packages hold it. A home that no system holds knows no such link and
-  # names none. What a machine then declares of it is mycelium's to prove
+  # packages hold it, on a Mac as on Linux, since nix-darwin keeps the
+  # same link. A home that no system holds knows no such link and names
+  # none. What a machine then declares of it is mycelium's to prove
   # (mycelium-declares-what-says-where-keys-go).
   portal-is-named-as-saying-where-his-keys-go =
     let
       working = modules: account (bareNixos ([ self.nixosModules.workstation ] ++ modules));
       told = working [ ];
       named = told.jitsusama.mycelium.provesKeys;
-      held = lib.any (one: (one.meta.mainProgram or null) == "portal") told.home.packages;
+      holdsIt = home: lib.any (one: (one.meta.mainProgram or null) == "portal") home.home.packages;
+      # The same account on a Mac.
+      onAMac = account macWorkstation;
+      # The link a system keeps to the portal for that account.
+      link = "/etc/profiles/per-user/someone/bin/portal";
       # An account told nothing of how its system links packages.
       untold = working [
         (
@@ -96,12 +102,15 @@ onLinux {
     holds "portal-is-named-as-saying-where-his-keys-go"
       (
         "A workstation's account should name the portal to mycelium as the program that says "
-        + "where his keys go, by the per-user profile's link, hold the portal among its "
-        + "packages, and name none where no system holds the home."
+        + "where his keys go, by the per-user profile's link, on Linux and on a Mac, hold "
+        + "the portal among its packages on both, and name none where no system holds the "
+        + "home."
       )
       (
-        named.program or null == "/etc/profiles/per-user/someone/bin/portal"
-        && held
+        named.program or null == link
+        && holdsIt told
+        && onAMac.jitsusama.mycelium.provesKeys.program or null == link
+        && holdsIt onAMac
         && untold.jitsusama.mycelium.provesKeys == null
       );
   # The completion an account installs for the portal is the terminal
