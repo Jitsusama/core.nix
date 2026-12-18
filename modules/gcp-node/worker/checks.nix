@@ -16,12 +16,22 @@ let
   # A string as its words alone, so one naming a store path is read
   # for what it says and builds nothing.
   plain = builtins.unsafeDiscardStringContext;
+  # The same machine, saying its session's program lands a parked
+  # arrival.
+  landing = shared.node.extendModules {
+    modules = [ { jitsusama.gcp-node.worker.landsParked = true; } ];
+  };
+  # What a machine declares, as its node reads it.
+  declares =
+    machine: builtins.fromJSON machine.config.environment.etc."mycelium/declared.json".text;
   # A launcher's words, built as a machine's repository builds one:
-  # a level's five programs and what else is given.
-  laid =
-    given:
+  # a level's five programs and what else is given; and such a
+  # launcher built by another machine's module.
+  laid = laidBy worker;
+  laidBy =
+    built: given:
     plain
-      (worker.launcher (
+      (built.launcher (
         {
           name = "made";
           level = "/made/level";
@@ -72,6 +82,9 @@ onLinux {
   # starts; the node's pass that lays a scratch ahead has the level's
   # program that cuts trees ahead run first, as worker, and no other
   # run has; and a launcher never told that folder starts no session
+  # A carried session's arrival goes to the session's program too,
+  # and a session at rest's parked arrival, mycelium's nine words and
+  # no others, only from a launcher told that program lands one
   # (a-launcher-starts-a-session-at-its-level.sh).
   a-launcher-starts-a-session-at-its-level =
     pkgs.runCommandLocal "a-launcher-starts-a-session-at-its-level" { }
@@ -90,7 +103,9 @@ onLinux {
   # A word given with a space or a quote in it is laid as one word, a
   # trees' folder not spelt as the kernel would name it is refused as
   # the machine is built, and so is a program to cut trees ahead
-  # given to a launcher that would never run it. And each level's opening asks
+  # given to a launcher that would never run it. Each says whether the
+  # machine's session program lands a parked arrival, as the machine's
+  # one setting says it. And each level's opening asks
   # where it is by coreutils' own pwd.
   a-made-machines-launcher-says-what-its-level-was-given =
     let
@@ -129,6 +144,7 @@ onLinux {
             "session=''"
             "sessionLevel=''"
             "besideOnly=0"
+            "landsParked=0"
             "stops=/var/lib/pineapple/stops"
             "trees=/srv/trees"
             "jq=${plain (lib.getExe pkgs.jq)}"
@@ -165,6 +181,11 @@ onLinux {
         && says starts "session=/made/session"
         && says starts "sessionLevel=strict"
         && says beside "besideOnly=1"
+        && lib.all (words: says words "landsParked=0") [
+          starts
+          beside
+        ]
+        && says (laidBy landing.config.jitsusama.gcp-node.worker { }) "landsParked=1"
         && lib.all (given: !(builtins.tryEval (laid given)).success) [
           { treeAhead = "/made/tree-ahead"; }
           {
@@ -174,5 +195,33 @@ onLinux {
         ]
         && lib.hasPrefix "pwd=${plain "${pkgs.coreutils}"}/bin/pwd\n" (plain worker.entered)
         && lib.hasInfix (builtins.readFile ./worker-enters.sh) worker.entered
+      );
+
+  # A machine declares to its realm that it lands a session parked,
+  # as `lands_parked` and `true`, only where its one setting says its
+  # session program lands a parked arrival, the setting each of its
+  # launchers takes mycelium's nine words by: a machine that doesn't
+  # set it declares what it was given and no such key, and one whose
+  # repository writes the key into the declaration itself is refused
+  # as the machine is built, so none says it of a launcher that hands
+  # a parked arrival to nothing.
+  a-made-machine-declares-that-it-lands-a-session-parked =
+    let
+      written =
+        said:
+        (shared.node.extendModules {
+          modules = [ { jitsusama.gcp-node.declared.lands_parked = said; } ];
+        }).config.environment.etc."mycelium/declared.json".text;
+    in
+    holds "a-made-machine-declares-that-it-lands-a-session-parked"
+      "A machine given gcp-node declares that it lands a session parked where its launchers take no parked arrival, doesn't declare it where they take one, declares it in another shape than true, or takes the key from the declaration its repository gave."
+      (
+        declares shared.node == shared.declared
+        && !(declares shared.node ? lands_parked)
+        && declares landing == shared.declared // { lands_parked = true; }
+        && lib.all (said: !(builtins.tryEval (written said)).success) [
+          true
+          false
+        ]
       );
 }
