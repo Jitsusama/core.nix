@@ -176,9 +176,19 @@ pub fn tried(address: &str, code: &Code, to: Option<Bolt>) -> (Lock, Option<Fail
     // One that can't be held is tried anyway: a lock busy elsewhere says
     // so itself, as a connection refused.
     let _held = heard::hold(address).ok();
-    let tried = match to {
+    let once = || match to {
         None => read(address, code),
         Some(to) => turn(address, code, to),
+    };
+    // A connection the lock's radio broke off before it was made is
+    // tried once more, since nothing was asked of it yet: it breaks off
+    // a few in each dozen, as its bridge holds the radio between.
+    let tried = match once() {
+        Err(Failed::Unreached(Unreached::Refused(_))) => {
+            std::thread::sleep(SETTLING);
+            once()
+        }
+        tried => tried,
     };
     let lock = heard::of(address, &tried, heard::last(address), crate::time::now());
     if let Err(error) = heard::keep(address, &lock) {

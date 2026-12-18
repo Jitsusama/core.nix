@@ -100,7 +100,7 @@ pub fn line(place: &Place, lock: &Lock, now: u64) -> Vec<String> {
         place.name.to_owned(),
         place.kind.word().to_owned(),
         now_said(lock),
-        lock.mode.clone().unwrap_or_default(),
+        String::new(),
         read(place, now),
     ]
 }
@@ -252,7 +252,7 @@ fn coded(context: &Context, address: &str) -> Result<(), Failure> {
     let (after, failed) = locks::tried(address, &code, None);
     if matches!(failed, Some(Failed::CodeRefused)) {
         if let Some(waiting) = waiting {
-            let _ = waiting.failed(&format!("{} refused it", after.name));
+            let _ = waiting.failed(&format!("{} said no", after.name));
         }
         return Err(Failure::new(Exit::Refused, "the code wasn't kept")
             .because(format!("{} refused it", after.name)));
@@ -264,16 +264,19 @@ fn coded(context: &Context, address: &str) -> Result<(), Failure> {
         None => format!(
             "The code is kept, and {} is {}.",
             after.name,
-            after.bolt.as_deref().unwrap_or("read")
+            after.bolt.as_deref().unwrap_or("where it didn't say")
         ),
         Some(failed) => format!(
-            "The code is kept; {} wasn't reached, as {}, and is asked again each quarter hour.",
+            "The code is kept, but {} wasn't reached: {}. It's tried again each quarter hour.",
             after.name,
             heard::why(failed)
         ),
     };
     if let Some(waiting) = waiting {
-        let _ = waiting.done(&said);
+        let _ = match failed {
+            None => waiting.done(&format!("{} answered", after.name)),
+            Some(_) => waiting.failed(&format!("{} didn't answer", after.name)),
+        };
     }
     written(if context.format().is_json() {
         context.answer(&json!({"schema": "net.lock/1", "lock": after}))
@@ -352,16 +355,25 @@ fn acted(context: &Context, lock: &Lock, to: Option<Bolt>) -> Result<(), Failure
     if let Some(failed) = failed {
         let why = heard::why(&failed);
         if let Some(waiting) = waiting {
-            let _ = waiting.failed(&format!("{} wasn't reached", lock.name));
+            let _ = waiting.failed(&format!("{} didn't answer", lock.name));
         }
-        let failure = Failure::new(Exit::Unavailable, format!("{} wasn't reached", lock.name));
+        let exit = match failed {
+            Failed::CodeRefused => Exit::Refused,
+            _ => Exit::Unavailable,
+        };
+        let done = match to {
+            None => "read",
+            Some(Bolt::Locked) => "locked",
+            Some(_) => "unlocked",
+        };
+        let failure = Failure::new(exit, format!("{} wasn't {done}", lock.name));
         return Err(failure
             .because(why)
             .try_this(format!("home devices {}", word(lock))));
     }
     let bolt = after.bolt.as_deref().unwrap_or("where it didn't say");
     if let Some(waiting) = waiting {
-        let _ = waiting.done(&format!("{} is {bolt}", after.name));
+        let _ = waiting.done(&format!("{} answered", after.name));
     }
     let wanted = to.and_then(heard::bolt);
     if wanted.is_some() && wanted != after.bolt.as_deref() {
