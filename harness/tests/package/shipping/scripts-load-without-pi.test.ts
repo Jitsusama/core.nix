@@ -89,6 +89,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
 	"scripts/overlaps-day.ts": () => import("../../../scripts/overlaps-day.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
+	"scripts/pi-review-said-at-node.ts": () =>
+		import("../../../scripts/pi-review-said-at-node.ts"),
 	"scripts/pi-branch-push-at-home.ts": () =>
 		import("../../../scripts/pi-branch-push-at-home.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
