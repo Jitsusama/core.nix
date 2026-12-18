@@ -143,6 +143,7 @@ mod bidding;
 mod bulk_sent;
 mod entries_shape;
 mod own_file;
+mod passed_on;
 mod passes;
 use passes::accept_passes;
 mod feeding;
@@ -238,7 +239,7 @@ mod starts_of;
 mod stopping;
 use stopping::Stops;
 mod stops;
-mod stops_starts;
+pub mod stops_starts;
 mod stuck;
 mod team;
 mod teams_made;
@@ -14017,52 +14018,6 @@ impl<S: Store> Shared<S> {
         self.take_hands(from, hands)
     }
 
-    /// Lends this machine's own sessions from now on as `hands` says, as
-    /// the link reaching `from` carried it, where `from` is the machine
-    /// this one borrows from; refused from any other. Only a link's end
-    /// asks it ([`Self::take_hands_asked`]): a key and the budget it came
-    /// with are taken together, and never said back. The tokens fed with
-    /// them are written where this node is told to, and held nowhere.
-    fn take_hands(&self, from: &str, mut hands: crate::lend::Hands) -> Result<Response, String> {
-        use crate::lend::lender::Heard;
-
-        if self.lends_from.as_deref() != Some(from) {
-            // A machine that hands nothing here takes nothing back, so its
-            // lender's end saying so as a link comes up is let pass unsaid.
-            if hands.is_taken_back() {
-                return Ok(Response::Handed);
-            }
-            return Err(format!(
-                "{from} isn't the machine this one borrows from, so it hands nothing here"
-            ));
-        }
-        // A hand carried for a link the other machine dialled can come
-        // before any link of this node's starts, and a lender not told
-        // how its hander is seen ends nothing and says no lapse.
-        self.sees_its_lender();
-        let fed = std::mem::take(&mut hands.feeds);
-        // A take-back to a machine a lend names carries its tokens, as
-        // a budget does: only one that carries none, as a cut
-        // machine's does, ends each token fed before it.
-        let hand = if hands.is_taken_back() && fed.is_empty() {
-            crate::lend::lender::feeds::Hand::TakenBack
-        } else {
-            crate::lend::lender::feeds::Hand::Feeds(&fed)
-        };
-        // The lender says what the hand changed in the log itself, in
-        // its turn, so two hands that come together are said in the
-        // order they were taken; the tokens fed with a hand are taken
-        // within that turn, so they are the ones that came with the
-        // lend that stands.
-        let feeds = || {
-            self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
-        };
-        match self.handed.heard_after(hands, feeds) {
-            Heard::NoLend { why, .. } => Err(why),
-            _ => Ok(Response::Handed),
-        }
-    }
-
     /// What a link over `dial` carries starts with: this node's `node`
     /// socket, its held sessions and steer inboxes, and the way to ask its
     /// machine's node to start one there.
@@ -24436,6 +24391,8 @@ mod tests {
     mod stop_let_go;
     // And where the limits paced the start that brings its session back.
     mod paced_asked_again;
+    // And what a machine beside this one passes on of what it was fed.
+    mod passed_on;
     // And where a session still listed comes back after its carry failed.
     mod back_listed;
     // And what a node says of its record of carries as it starts.
@@ -45377,6 +45334,7 @@ exec sleep 30 >/dev/null 2>&1
                 token: crate::lend::Key(token.to_owned()),
                 until: i64::MAX,
             }],
+            would_feed: None,
         };
         let written = || fs::read_to_string(folder.path().join("forge")).ok();
         let other = || fs::read_to_string(folder.path().join("other")).ok();
@@ -45475,6 +45433,7 @@ exec sleep 30 >/dev/null 2>&1
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
             feeds,
+            would_feed: None,
         };
         let planted = taken_back(vec![fed("forge", "planted")]);
         assert_eq!(shared.take_hands("kestrel", planted), Ok(Response::Handed));
@@ -45556,7 +45515,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let refused = shared.take_hands("kestrel", hands());
         assert!(
@@ -45626,7 +45585,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let take = |hands| {
             assert_eq!(shared.take_hands("osprey", hands), Ok(Response::Handed));
@@ -45692,7 +45651,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key(key.to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let said = |words: &str| {
             crate::lines::said()
@@ -45757,7 +45716,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer chosen-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         for client in [None, Some(1)] {
             shared.client = client;
@@ -45798,7 +45757,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer planted-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         let own = i32::try_from(std::process::id()).ok();
         for (processes, client, taken) in [
@@ -46059,7 +46018,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         shared.handed.hand(hands).expect("the lend is taken");
         let lend = |budget: Option<&str>| Lend {
@@ -46120,7 +46079,7 @@ exec sleep 30 >/dev/null 2>&1
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
-            feeds: Vec::new(),
+            ..crate::lend::Hands::taken_back()
         };
         shared.handed.hand(hands).expect("the lend is taken");
         let lend = Lend {

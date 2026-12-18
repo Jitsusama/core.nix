@@ -510,7 +510,8 @@ impl Folders {
     /// some copy is stamped within the week before `now`: with none,
     /// nothing was put since or `now` is ahead, as a tidy holds
     /// itself. One that can't be let go is left for the next time, and
-    /// the first is said.
+    /// the first is said. Each that goes is told to the names kept of
+    /// the copies, which this opening of their folder tells nothing.
     pub(in crate::store::folders) fn expire_copies(&self, now: i64) {
         let Ok(own) = Folder::open(&self.claims, &["messages-own"]) else {
             return;
@@ -550,7 +551,8 @@ impl Folders {
         for (name, kind) in names {
             if kind == Kind::File
                 && old(&name)
-                && let Err(error) = own.remove(&name)
+                && let Err(error) =
+                    (own.remove(&name)).inspect(|()| self.listing.copies().tells(&name, || false))
             {
                 let first = kept.get_or_insert_with(|| (0, format!("{name}: {error}")));
                 first.0 += 1;

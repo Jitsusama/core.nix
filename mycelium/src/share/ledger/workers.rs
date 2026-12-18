@@ -58,15 +58,11 @@ impl Ledger {
             match ours {
                 Some((hash, ours)) if Some(&hash) == state.hash.as_ref() => {
                     if self.built_on(worker, &key) != Some(hash.as_str()) {
-                        let held_by = self.held_by.entry(worker.to_owned()).or_default();
-                        held_by.insert(key.clone(), hash);
+                        self.held_by.hold(worker, key.clone(), hash);
                     }
                     changed |= self.uncut(worker, &key);
                     if self.read.get(worker).and_then(|read| read.get(&key)) != Some(&ours) {
-                        self.read
-                            .entry(worker.to_owned())
-                            .or_default()
-                            .insert(key, ours);
+                        self.read.hold(worker, key, ours);
                         changed = true;
                     }
                 }

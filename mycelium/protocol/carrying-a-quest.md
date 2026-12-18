@@ -698,9 +698,10 @@ it drops a carry told.
 
 So the word of a made machine that carries is kept where its session
 went, for the machine that made the two to hear though the one that
-carried is gone. That machine says each machine it made a key that
-only the two of them hold (`SwearBy`, A Link). A made machine that
-carries a session to one beside it swears that machine a line of the
+carried is gone. To each machine it held to its name before that
+machine said one, it says a key that only the two of them hold
+(`SwearBy`, A Link). A made machine that carries
+a session to one beside it swears that machine a line of the
 carry under its key: the two machines, the quest, the session and
 the time, and their hash (`Sworn`). The machine the session went to
 keeps the line and tells it to the machine that made it, over its
@@ -712,16 +713,30 @@ It gives only where the hash holds under the key of the machine the
 line names as left, and the machine the line names as gone to is the
 one that told it, a worker by its own link. That key is of the
 machine's name and of the way the newest make of that name in this
-node's book booked it over, released or not. So a made
-machine's bare claim that a session came to it gives nothing, nor
+node's book booked it over, released or not. Where the book keeps no
+make of that name, it is the key of the name alone, which that node
+says a machine its own dial reached at a place that is the name. A
+line is judged under one key and never under both, so a make that
+books a name ends what a machine at a place that is that name swore
+before it. So a made machine's
+bare claim that a session came to it gives nothing, nor
 does a line sworn of a carry to another machine or of another quest,
 nor one under a key that node never said. A line told again gives
 nothing more: a gift that stands is left, and a quest a person took
 back from the machine the session went to stays taken back. The
 machine the session left need answer no longer, since that node's
 marks say what it was given, and a quest taken back from it gives
-nothing by what it swore. KNOWN WRONG: a line is held by those marks
-and by no time, so one sworn long ago gives for as long as the marks
+nothing by what it swore. KNOWN WRONG: a machine that takes again a
+name no make booked, at a place that is the name, is said the key of
+the one before it, so what that one swore gives still, until the
+quest is taken back from that name or a make books it, and under a
+provider that gives no name twice it never comes about; a name the
+book keeps a make of, reached later by a dial no make booked at a
+place that is the name, is said the key of its name alone while its
+lines are judged under the make's, so what it swears gives nothing
+and what it tells of its own carries over its link gives still; a
+line is held by those marks and
+by no time, so one sworn long ago gives for as long as the marks
 of the machine that swore it stand; whoever reads a made machine's
 state as its account, a session with root there among them, holds
 its key and can swear its lines; a made machine that was said no
@@ -734,8 +749,9 @@ under a name by the same program at the same place is said the key
 of the one before it, so what that one swore gives still; a make
 whose line the book cut short is read past, so a sworn line gives
 under the key of the make of that name before it; a line sworn under
-a key of a name alone, as a node from before this said one, gives
-nothing; and a made machine beside another, which a pinned key
+the key that a node from before a make's key took in its way said
+for a name alone gives nothing, and no node says that key;
+and a made machine beside another, which a pinned key
 proved, can fill 32 of the 64 lines that other keeps for as long as
 it says them again, and two can fill all 64, so the lines of a third
 are dropped.

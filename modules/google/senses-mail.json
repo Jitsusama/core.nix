@@ -1,5 +1,5 @@
 {
-  "units": [[["inbox"]], [["threads"], "id"]],
+  "units": [[["inbox"]], [["inbox"], ["direct", "list", "notice", "summary"]], [["threads"], "id"]],
   "fields": {
     "from": ["him", "other"],
     "latest": "time",

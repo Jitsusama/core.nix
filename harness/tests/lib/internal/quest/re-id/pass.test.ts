@@ -153,6 +153,47 @@ it("leaves a record shared again between the plan and its lock", () => {
 	expect(existsSync(join(root, ENDED)), "the old folder").toBeTruthy();
 });
 
+it("leaves what the node says it shares, where no folder of its shares is read", () => {
+	const said = reIdPass({
+		root,
+		shared: [],
+		nodeShares: (id) => id === SHARED,
+		sessionsOn: new Set([SAT_ON]),
+		write: true,
+	});
+
+	expect(said.moves.map((move) => move.to)).toEqual([ENDED_NEW]);
+	expect(said.stays).toContainEqual({
+		id: SHARED,
+		why: "this machine's node shares it",
+	});
+	expect(existsSync(join(root, SHARED)), "the shared record").toBeTruthy();
+});
+
+it("leaves a record the node says it shares again under its lock", () => {
+	// The plan asks the node once of each of the three ended records,
+	// so the fourth ask is the one under the first record's lock.
+	let asks = 0;
+	const said = reIdPass({
+		root,
+		shared: [],
+		nodeShares: () => {
+			asks += 1;
+			return asks > 3;
+		},
+		sessionsOn: new Set(),
+		write: true,
+	});
+
+	expect(said.moves).toEqual([]);
+	expect(said.stays.filter((stay) => stay.id !== GROWING)).toEqual(
+		[ENDED, SHARED, SAT_ON].map((id) => ({
+			id,
+			why: "this machine's node shares it",
+		})),
+	);
+});
+
 it("counts together the records another hypha's naming holds back", () => {
 	const said = formatPass(root, {
 		write: false,

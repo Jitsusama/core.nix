@@ -40,6 +40,8 @@ What `../ledger.rs` keeps in files of their own:
   each shared by the copies of a ledger until one changes a key
   of it, so a change of one file among thousands copies one
   stretch and a compare of two copies passes by what both hold.
+  `stretches/` holds a stretch's key, and what the maps of one
+  ledger hold alike, held once in memory as the ledger is read.
 - `tried.rs`: when a ledger held back because its write failed
   is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this

@@ -304,6 +304,7 @@ fn an_ask_a_served_row_names_sent_back_whole_is_taken_as_its_act() {
         cc: String::new(),
         others: vec![],
         subject: "Notes".into(),
+        sort: google::sorted::Sort::Direct,
         invitation: None,
         sent: false,
         went: vec![],

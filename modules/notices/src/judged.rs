@@ -306,6 +306,14 @@ impl Judge {
         chat && addressed::conversation(&notice.summary)
     }
 
+    /// Whether a notice is a chat program's in a shape the machine
+    /// doesn't know, which is taken as to him and said in the journal,
+    /// so the next kind its program sends is found there.
+    pub fn of_no_shape_known(&self, notice: &Notice) -> bool {
+        let chat = self.addressed.contains_key(&notice.app.to_lowercase());
+        chat && addressed::unknown(&notice.summary)
+    }
+
     /// Whether a notice is a direct message from a bot, which its
     /// sender's notices are counted for with no sound.
     pub fn from_a_bot(&self, notice: &Notice) -> bool {

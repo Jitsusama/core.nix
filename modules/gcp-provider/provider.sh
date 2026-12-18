@@ -598,13 +598,17 @@ takes_list() {
 
 # Takes the kept list for the count where it was asked within the last
 # $list_keeps seconds. Fails where none is kept, or one older, torn or
-# of a second yet to come.
+# of a second yet to come, which it takes away.
 reads_kept_list() {
   local had now age
   { had=$(<"${kept_list}"); } 2>/dev/null || return 1
   [[ "${had%%$'\n'*}" =~ ^[1-9][0-9]{0,17}$ ]] || return 1
   printf -v now '%(%s)T' -1
   age=$((now - ${had%%$'\n'*}))
+  # One of a second yet to come, as a clock set back leaves, goes:
+  # left, it would be read as young once the clock reached it, where
+  # no verb had a list of the API to keep over it meanwhile.
+  ((age >= 0)) || rm -f "${kept_list}"
   ((age >= 0 && age <= list_keeps)) || return 1
   takes_list "${had}"
   unasked=

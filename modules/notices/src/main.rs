@@ -24,7 +24,7 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use notices::addressed::{Asked, Set};
 use notices::bus::{self, Server, now_ms};
-use notices::daemon::{Ruled, State};
+use notices::daemon::{Marked, Ruled, State};
 use notices::front;
 use notices::held::Holding;
 use notices::judged::Judge;
@@ -422,7 +422,9 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
         Box::new(move |said| {
             let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
             let (answer, moved) = held.ask(said, now_ms());
-            if moved || !held.owed.is_empty() {
+            // A word of a knock that marked nothing is owed the journal
+            // too, which the loop below says.
+            if moved || !held.owed.is_empty() || !held.marked.is_empty() {
                 let _ = changed.send(());
             }
             Some(answer)
@@ -493,17 +495,17 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     // notice the shell has been told of is already kept.
     while let Ok(()) = heard.recv() {
         let _ = heard.try_iter().count();
-        let (told, owed, asking, silent) = {
+        let (told, owed, asking, journal) = {
             let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
             if let Err(why) = store::write(&kept, &held.holding) {
                 eprintln!("notices: can't write {}: {why}", kept.display());
             }
             let owed = std::mem::take(&mut held.owed);
             let asking = std::mem::take(&mut held.asking);
-            let silent = held.silent();
-            (records(&mut held), owed, asking, silent)
+            let journal = (held.silent(), held.unforeseen(), held.marks());
+            (records(&mut held), owed, asking, journal)
         };
-        counted(&silent.0, &silent.1);
+        journalled(&journal.0, &journal.1, &journal.2);
         shared.change(told, json!({}));
         for (id, asked, at) in asking {
             ask(Arc::clone(&state), asker.clone(), id, asked, at);
@@ -515,6 +517,15 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// Says in the journal what the loop took of the notices judged since it
+/// last did: those that made no sound, those of a shape not known, and
+/// what the shell's word of each knock marked.
+fn journalled(silent: &(Vec<u32>, Vec<(u32, Ruled)>), unknown: &[u32], marks: &[(u32, Marked)]) {
+    counted(&silent.0, &silent.1);
+    found(unknown);
+    marked(marks);
 }
 
 /// Says each direct message from a bot in the journal, so a day's shows
@@ -552,6 +563,43 @@ fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
                 "notices: notice {id} made no sound, since its sender knocked that the machine \
                  is about to stop {} minutes before",
                 since / MINUTE
+            ),
+        }
+    }
+}
+
+/// Says each of a chat program's notices that came in a shape not known
+/// in the journal, heard or held, so a kind its program begins to send
+/// is counted there and no one reads a title to find it: by its
+/// notice's id, as the journal holds no word of a sender's.
+fn found(unknown: &[u32]) {
+    for id in unknown {
+        eprintln!(
+            "notices: notice {id} is a chat program's in a shape this doesn't know, so it's \
+             taken as to Joel"
+        );
+    }
+}
+
+/// Says in the journal what the shell's word that a knock sounded
+/// marked, for each notice it named: a mark goes as its notice is read
+/// and may lie on another than the one named, so the notices kept can't
+/// show afterwards whether the word came (2026-12-17: a day's knocks
+/// left it unproven until a mark was caught unread).
+fn marked(marks: &[(u32, Marked)]) {
+    for (id, made) in marks {
+        let said = format!("notices: the shell said a knock sounded for notice {id}");
+        match made {
+            Marked::On(on) if on == id => {
+                eprintln!("{said}, so its conversation is marked as having knocked");
+            }
+            Marked::On(on) => eprintln!(
+                "{said}, so its conversation is marked as having knocked, on notice {on}, \
+                 which took its place"
+            ),
+            Marked::Apart => eprintln!("{said}, which marks nothing: it's of no conversation"),
+            Marked::Gone => eprintln!(
+                "{said}, which marks nothing: none of its conversation lies open and unread"
             ),
         }
     }

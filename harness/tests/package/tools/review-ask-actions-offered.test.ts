@@ -13,11 +13,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { askFunctions, askSource } from "./ask-source.ts";
+import {
+	askFunctions,
+	askSource,
+} from "../../extensions/review-integration/rounds/ask-source.ts";
 
 const TOOLS = join(
 	import.meta.dirname,
-	"..",
 	"..",
 	"..",
 	"..",

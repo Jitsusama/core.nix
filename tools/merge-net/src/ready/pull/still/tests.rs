@@ -404,7 +404,11 @@ fn a_kept_yes_stands_past_a_rule_main_moved_and_a_file_beside_one_of_its_lists()
 /// the checks left to the writers' gate.
 fn gates_parts() -> Vec<String> {
     let scripts = ["merge-gate", "writers-gate", "writers-gate-address"];
-    let rest = ["writers-gate-watched", "writers-gate-held"];
+    let rest = [
+        "writers-gate-watched",
+        "writers-gate-held",
+        "writers-gate-left",
+    ];
     let kept = |name: &&str| format!("mycelium/scripts/{name}.sh");
     let mut made_of: Vec<String> = scripts.iter().chain(&rest).map(kept).collect();
     made_of.push("mycelium/nix/counts.sh".to_owned());
@@ -418,8 +422,8 @@ fn a_kept_yes_of_a_mycelium_head_is_let_go_where_main_moved_what_its_gates_are_m
     let made_of = gates_parts();
     assert_eq!(
         made_of.len(),
-        7,
-        "the gates' parts aren't the seven the tree keeps"
+        8,
+        "the gates' parts aren't the eight the tree keeps"
     );
     for (nth, file) in made_of.iter().map(String::as_str).enumerate() {
         let on_head = heads[nth % heads.len()];

@@ -2518,13 +2518,13 @@ build, or a folder above one of them.
 
 Its `unlike` is what its node of the realm refused sessions because
 they run on a worker machine, that a session on a machine made for
-the person is given, counted as each was refused: `day`, the UTC day counted, as
-`2026-12-16`; `since`, the second that day's first was counted, absent
-of a day with none; `bar`, how many of one kind in a day is a strain,
-3; `kinds`, each kind refused that day under its name, absent where
-none was; and `before`, the `day` and `kinds` of the day before,
-absent where no count was kept then. It counts too each take of a
-harness or of pi that the machine's own unit refused its node, as
+the person is given, counted as each was refused: `day`, the UTC day
+counted, as `2026-12-16`; `since`, the second that day's first was
+counted, absent of a day with none; `bar`, how many of one kind in a day
+is a strain, 3; `kinds`, each kind refused that day under its name,
+absent where none was; and `before`, the `day` and `kinds` of the day
+before, absent where no count was kept then. It counts too each take of
+a harness or of pi that the machine's own unit refused its node, as
 `take:harness` and `take:pi`. A kind's name says where it is
 refused and what, as `link:start`, `lend:model` or
 `socket:say-to-machine`: lower-case letters, digits and `:._-`, 64
@@ -2558,9 +2558,9 @@ out, so the count is a floor. The refusal that makes a kind's count of
 the day 3 is said in the log, once that day: `mycelium: NAME was
 refused 3 times this UTC day on this machine, the bar at which a
 refusal counts as a pain of the machine`, with the kind's name, in
-words that stay as they are for whatever follows the log. `unlike` is absent
-from a node built before the word, from a measure that stands in for
-another machine, where mycelium's folder doesn't stand, and where a
+words that stay as they are for whatever follows the log. `unlike` is
+absent from a node built before the word, from a measure that stands in
+for another machine, where mycelium's folder doesn't stand, and where a
 node hears a count in a shape it doesn't know, under a name no kind
 is counted by, or of more than 64 kinds. A reader takes its absence
 as not counted, never as none refused.
@@ -2608,8 +2608,8 @@ memory that wait still. A node counts a run asked of it by a client
 of its own, never one a link handed it, and naming no machine, since
 one that names its machine waits for that one alone, which a
 machine more wouldn't mend; and of those each that it sent nowhere
-either in words that open by saying the cores it needs are taken now or the
-memory it needs is held now, which `mycelium run` reads to end 75,
+either in words that open by saying the cores it needs are taken now or
+the memory it needs is held now, which `mycelium run` reads to end 75,
 or needing another machine than one, as that command asks anew a run
 a machine's queue turned away. `runs` is how many wait; `cores`, the
 cores they named, summed, a run that names none adding none;
@@ -3700,7 +3700,8 @@ a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
 "background.slice/agents.service", "program":
 "/etc/profiles/per-user/wren/bin/agents"}`. `unit` is the unit the
 one program whose word of a surface is taken runs in, as the path
-below the person's service manager, whole. `program` is that
+below the person's service manager, whole. On a Mac it is the label
+launchd starts the program under. `program` is that
 program, a whole path, which may be a link only the system writes:
 the node reads where it leads at each proof, so a switch that moves
 the program moves nothing declared. Said in any other shape, with a
@@ -3969,8 +3970,8 @@ every system. The keys are
 `reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`,
 `takes_hyph`, `talked`,
-`unlike`, `unplaced`, `updated`, `waited` and `work_disk`: each where its word says
-something and
+`unlike`, `unplaced`, `updated`, `waited` and `work_disk`: each where
+its word says something and
 is in a shape the node doesn't read or is past reading;
 `accelerators` and `reached` where a part is left out too,
 `declared` where a rule of its `needs_in` or `prefers_in` is, and
@@ -7264,8 +7265,8 @@ A machine declaring `trees` begins a start carrying one in a tree cut
 for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
 opening with `-`, spelled as its parts are: no `.` or `..` part, no
-doubled `/` and none ending it; any other, or a start no launcher runs, starts as
-before. In `zone`'s place a start may carry a repository, as
+doubled `/` and none ending it; any other, or a start no launcher runs,
+starts as before. In `zone`'s place a start may carry a repository, as
 `example.com:owner/skiff`: a host, a colon, and an owner and a name
 of plain parts, the host whole, so `github.com` and never `github`,
 opening with a letter or a digit, and every letter small, as the
@@ -8014,8 +8015,13 @@ the kernel's control group of the process at its connection ends,
 below the person's service manager, in the unit declared, whole; the
 kernel names as that process's program the file the declared path
 leads to, read at each proof; and the process is still the one that
-connected. That program answers for each surface that asks through
-it, and the node proves it alone. The log says one line of each
+connected. On a Mac, whose kernel keeps no control groups, the unit
+declared is a label of launchd's: the process runs the declared
+program, its own memory holds that label, launchd itself started it,
+and the kernel's own number for the process is the same before
+those three are read and after. That program answers for each
+surface that asks through it, and the node proves it alone. The log
+says one line of each
 sprout that says a surface, once who asks is judged, whether the
 sprout then starts or is refused: `a sprout is asked by the surface
 launcher: its asker runs in the unit background.slice/agents.service
@@ -8025,8 +8031,7 @@ WHY; it goes on as one that named no surface`. WHY is the first of
 these that holds: `its asker is an agent's process`; `what this
 machine declares gave no answer as it was read`; `this machine
 declares nothing as proving its surfaces`; `this machine's kernel
-names no unit of a process`, as on a Mac, whose node proves no
-surface but the command's, below; `nothing names the process that
+names no unit of a process`; `nothing names the process that
 asks it`; `the unit its asker runs in couldn't be read: ERROR`; `its
 asker runs in the unit
 FOUND, not in DECLARED, which this machine declares as proving its
@@ -8037,8 +8042,21 @@ its surfaces, leads nowhere: ERROR`; `the program its asker runs
 couldn't be read: ERROR`; `its asker runs the program FOUND, not
 LED, where DECLARED leads, which this machine declares as proving
 its surfaces`; `the process that asked can't be told from one that
-took its number since`. FOUND and LED are written with each line
-break and each letter that draws nothing as its escape, such as
+took its number since`. On a Mac the four that name a unit give
+way to these, in the order the node reads them: `this
+machine's kernel tells nothing of its asker, as it tells nothing of
+a process that has ended`, first and once more as the last; `the
+program its asker runs couldn't be read: this machine's kernel
+tells nothing of it`; after the program is the one declared, `its
+asker holds launchd's label FOUND, not DECLARED, which this machine
+declares as proving its surfaces`, or `its asker holds no label of
+launchd's, not DECLARED, which this machine declares as proving its
+surfaces`; `this machine's kernel tells nothing of launchd, which
+would have started its asker`; `its asker holds launchd's label
+DECLARED, which this machine declares as proving its surfaces, but
+launchd didn't start it itself`. FOUND and LED are written with
+each line break and each letter that draws nothing as its escape,
+such as
 `\n`: a process names the unit it runs in and the path of its
 program, and one said as it is would begin a line of its own in the
 log. What is said for a surface in any other
@@ -8458,13 +8476,13 @@ before the id sends a seed with none, so a harness takes a seed with
 no `id` as it would one whose id it never saw. The id is a hint, never
 proof: any agent on the account can read a live sprout's id in its
 holder's `command` and start pi with it, so a harness that finds its
-quest by the id gives that session nothing an agent couldn't take with the quest
-tool, and must grant nothing on the id alone. The same holds the
-other way: an agent that reads the id before the session makes its
+quest by the id gives that session nothing an agent couldn't take with
+the quest tool, and must grant nothing on the id alone. The same holds
+the other way: an agent that reads the id before the session makes its
 quest can make one under it first, which the session then takes up.
 `from` is the asker's word, tied as said with no model in between: the
-same trust the first words give it, naming a cell the asker could name there.
-The seed, its id with it, is left out where the link or words run
+same trust the first words give it, naming a cell the asker could name
+there. The seed, its id with it, is left out where the link or words run
 past 16384 UTF-16 units, the most a session reads, and the first words
 alone stand, so a session of it started again can't tell it made its
 quest. That most is twice the bytes a worker socket takes of a
@@ -9329,10 +9347,10 @@ It regrows none, saying why, where:
   the session twice or end the hold the first just began, so it is
   refused until the first has answered;
 - the person stopped agents' starts and it ran in a fence, or a cell
-  or another machine's node asks, since each is an agent's start, or its line's tree or
-  fence isn't believed, each read before any hold is ended. The
-  person's own regrow of a session that ran in no fence is held by
-  no stop, as a boot's return of one isn't;
+  or another machine's node asks, since each is an agent's start, or its
+  line's tree or fence isn't believed, each read before any hold is
+  ended. The person's own regrow of a session that ran in no fence is
+  held by no stop, as a boot's return of one isn't;
 - this node set out to regrow it three times within the hour, which
   the refusal says with the time the next may be asked. A regrow
   that ended no hold and whose start began none is none of the
@@ -9376,8 +9394,8 @@ its line keeps, so the harness that starts in that hold finds the
 word there, and again once it is present where it presents under
 another address: a steer from the machine whose `act` is `regrown`,
 saying that it was regrown, when, at whose asking, into which hold,
-and of the hold that was ended; what it had under way in the old hold, its
-commands and what it sensed, went with that hold and is its
+and of the hold that was ended; what it had under way in the old hold,
+its commands and what it sensed, went with that hold and is its
 harness's to say and lay again. Where a regrow ended a hold and the
 begin after it was refused, the line of that hold is kept as of an
 end nobody asked (A Held Session), so a regrow asked again goes by
@@ -9488,8 +9506,8 @@ A `laid` tells a session that an ask it raised for the person lies at
 the person's side, said once by whatever lays it there. It names that
 ask as its `want` and which showing of it as `raised`; it answers
 nothing, so one naming no `want`, no `raised` that is a count, or a
-`look`, a `value` or `other`, is refused in words of its own. The node only
-delivers it. It asks nothing of its session, so a node wakes no
+`look`, a `value` or `other`, is refused in words of its own. The node
+only delivers it. It asks nothing of its session, so a node wakes no
 parked session for one and counts it as no steer that waits; but it
 tells the session what it doesn't hold, so it is written to the inbox
 of a session that rests parked, which reads it as it next wakes. A
@@ -10412,8 +10430,8 @@ asks it.
 
 A session on a worker machine has no node's socket of its own
 account, and that machine's node starts every session in a fence, so
-none there is shown unfenced. It asks at its node's worker socket ([The Worker
-Socket](the-socket/the-worker-socket.md#the-worker-socket)), and
+none there is shown unfenced. It asks at its node's worker socket ([The
+Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)), and
 that node asks the machine that made it, for a hold it says it
 started looser than strict. That machine's end of the link hands the
 ask to its node with the worker's name as `from`, for a worker it
@@ -12287,9 +12305,9 @@ own run, one another machine asked, one that names an act and any
 run on a machine made to work are asked nothing; so the judge is
 asked of no run a worker machine's session asks through the machine
 that made it, nor of what an act's asker says with it.
-An agent's run naming no machine that every machine refuses, this one for its
-launcher, is told this one's reason and then every other's; one a
-link carried here is told this machine by name, not as here. Each
+An agent's run naming no machine that every machine refuses, this one
+for its launcher, is told this one's reason and then every other's; one
+a link carried here is told this machine by name, not as here. Each
 machine so refused still counts for what the person's lasting machines
 reach, and a placement's record keeps it as `refused`, so a replay
 refuses it too. There it runs as its fence's declared `runs`, then the

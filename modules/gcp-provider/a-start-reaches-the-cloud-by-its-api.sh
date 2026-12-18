@@ -22,8 +22,9 @@
 #   refused once attached again; at the most nothing is started.
 # - Where the places alone reach the most, the list a start counts by
 #   is asked of the API beside its two reads, in the one curl, of its
-#   own zone and each a place short of its end keeps and of gcloud not
-#   at all, and kept; one place short of the most none is asked. A start within ten
+#   own zone, though no place short of its end keeps it, and each one
+#   does, of gcloud not at all, with make's lock let go, and kept; one
+#   place short of the most none is asked. A start within ten
 #   minutes of a kept list counts by it and asks none before its
 #   start, says how old it was, and asks a fresh one behind its wait,
 #   its place's mark closed to the asking, what a verb cut off left
@@ -35,7 +36,8 @@
 #   is judged after such a recount, so a place another asker made in
 #   it meanwhile refuses the start. A list
 #   older than ten minutes, torn or of a second to come is read by no
-#   start, and is replaced. A list the API gives in part, of one zone
+#   start, and is replaced, one of a second to come going as it is
+#   read. A list the API gives in part, of one zone
 #   of two, with no body, without the VM the start read or not at all
 #   is gcloud's, before the count or at the recount, a line in `stops`
 #   saying why and the line of how long the cloud took to hear saying
@@ -339,6 +341,18 @@ cp "${places}/made-gcp-machine-full-2/zone" "${places}/made-gcp-machine-full-2/e
   "${places}/made-gcp-machine-full-2/asker" "${places}/made-gcp-machine-full-45/"
 refused "at the most"
 ! grep -qxF -- "${other_list}" "${ASKED}" || fail "it listed a zone only a place past its end keeps"
+# The start's own zone is listed though no place short of its end
+# keeps it: its place past its end, and every other in another zone.
+for each in "${places}"/made-gcp-machine-full-*; do
+  printf 'made-up-zone-b\n' >"${each}/zone"
+done
+ends_kept=$(<"${places}/${place}/ends")
+printf '%s\n' "$(($(date +%s) - 5))" >"${places}/${place}/ends"
+rm -f "${kept_list}"
+refused "at the most"
+grep -qxF -- "${list_read}" "${ASKED}" ||
+  fail "its refusal past its place's end didn't list its own zone, which no place short of its end keeps"
+printf '%s\n' "${ends_kept}" >"${places}/${place}/ends"
 rm -rf "${places}"/made-gcp-machine-full-*
 
 # At exactly the most the list is asked and read, and one short of it
@@ -356,8 +370,14 @@ curl GET" ]] || fail "its start at exactly the most asked no list beside its rea
 past "${places}/${place}/started"
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} at exactly the most"
 rm -rf "${places}/made-gcp-machine-full-43"
+# What a verb cut off left two hours ago goes here too, where no list
+# is asked.
+mkdir "${places}/.asked.old"
+touch -d '2 hours ago' "${places}/.asked.old"
 afresh
 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} one short of the most"
+[[ ! -e "${places}/.asked.old" ]] ||
+  fail "its start one short of the most left what a verb cut off two hours ago"
 [[ "$(before_the_start)" = "token auth
 curl GET
 curl GET" ]] || fail "its start one short of the most asked a list: $(before_the_start | tr '\n' ',')"
@@ -513,6 +533,13 @@ curl GET" ]] || fail "its refusal with a kept list of ${stale} asked no fresh li
   [[ "${kept_at}" =~ ^[1-9][0-9]+$ && "${kept_at}" != "${stale}" && "${kept_at}" -le "$(date +%s)" ]] ||
     fail "a kept list of ${stale} wasn't replaced by the fresh one: $(tr '\n' ' ' <"${kept_list}")"
 done
+# A kept list of a second to come goes as a start reads it, though
+# that start has no list of the API to keep in its place.
+printf '%s\n%s\tTERMINATED\t%s\n' "$(($(date +%s) + 60))" "${second}" "${second_id}" >"${kept_list}"
+if API_UNAVAILABLE='^GET instances$' MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null; then
+  fail "it started ${place} past the most by a kept list of a second to come"
+fi
+[[ ! -e "${kept_list}" ]] || fail "a kept list of a second to come stayed where no list of the API replaced it"
 MYCELIUM_ASKER=${owner} "${provider}" stop "${second}" || fail "it didn't stop ${second}"
 
 # A list the API gives in part, or not at all, is gcloud's to give, and
@@ -556,6 +583,11 @@ rm -rf "${places}"/made-gcp-machine-full-*
 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
 MYCELIUM_ASKER=${owner} "${provider}" release "${second}" >/dev/null || fail "it didn't release ${second}"
 rm -f "${kept_list}"
+
+# No list was asked of the cloud with make's lock held, at a count or
+# at a recount: every make and start would wait on its answer.
+[[ ! -e "${CLOUD}-beside/list-asked-under-the-lock" ]] ||
+  fail "a list was asked of the cloud's API with make's lock held"
 
 # Each start that leaves the API road goes by gcloud as it stood, and
 # says why in one line before its asking: $1 is why, the rest the words
