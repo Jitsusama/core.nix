@@ -56,7 +56,8 @@ pub struct Found<D> {
 
 /// How a found machine is named still: for good, as one named up front
 /// is, or by a file, which may take it out, ending its link, or change
-/// its text, which names again a machine its provider said is stopped.
+/// the note under its line, or its text where the line has none, which
+/// names again a machine its provider said is stopped.
 #[derive(Debug, Clone)]
 pub struct Named(Option<watch::Receiver<Option<u64>>>);
 
@@ -112,7 +113,7 @@ impl Named {
     #[must_use]
     pub fn afresh_by(&self) -> &'static str {
         if self.0.is_some() {
-            "the text of the file that names it changes"
+            "the note under its line changes, or its file's text where the line has none"
         } else {
             "the node starts again"
         }
@@ -658,6 +659,12 @@ impl Followed {
         let still = taken.lines.iter().map(String::as_str);
         let still = still.chain(taken.unended.as_deref());
         self.named = still.filter_map(|line| reading.described(line)).collect();
+        // Only a file of `--via` lines has notes: the line under one of
+        // a file of SSH links may name its machine, and is no note.
+        if matches!(reading, Reading::Programs) {
+            self.filed
+                .noted(&taken.said, |line| reading.described(line));
+        }
         self.said.clone_from(&taken.said);
     }
 

@@ -85,8 +85,10 @@ it to its sshd inside about two seconds.
    three at home; a fifth waits as any way does. A way a file's first
    read names has no such minute, so a node's start hurries nobody. A
    way the node keeps anew as its machine's rest ends has such a minute
-   too, but only where the text of the file that names it changed since
-   the node started: it is a machine being woken, and no other rest's
+   too, but only where the file that names it named it afresh since
+   the node started, by the note under its line changing or, where its
+   line has none, by any change to the file's text: it is a machine
+   being woken, and no other rest's
    end has one. A way no links file names has none, as the way to a
    machine the node made itself, and neither has a way named by the
    first read of a file that was not there as the node began, though the
