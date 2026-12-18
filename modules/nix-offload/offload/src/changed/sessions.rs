@@ -1,6 +1,8 @@
 //! A machine that holds sessions evaluates no changed-checks run where
 //! it was asked, though it builds for itself: the run is turned away
-//! aloud, with the machine's own words of where such a run goes.
+//! aloud, with the machine's own words of where such a run goes. One
+//! that sends its runs away says the same words to a run no builder
+//! took, and either refuses changed-checks `--here`.
 //!
 //! A machine that builds for itself was taken to be one nobody works at
 //! (`itself.rs`). One in the cloud holds sessions all the same, each at

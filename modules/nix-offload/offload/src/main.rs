@@ -1396,10 +1396,12 @@ fn says_what_it_takes() {
         println!("{}", there::BUILDS_ITSELF);
     }
     // Nor a thing it takes: where it evaluates no changed-checks run at
-    // all, so changed-checks runs none there for `--here`. Only a
-    // machine that builds for itself is asked: one that sends its runs
-    // away turns none back, and would say here what it never acts on.
-    if builds_itself() && holds_sessions().is_some() {
+    // all, so changed-checks runs none there for `--here`. Said whether
+    // or not the machine builds for itself: kept to one that does, the
+    // word left `--here` to evaluate beside the sessions of every
+    // machine that sends its runs away, and of one whose own files had
+    // gone wrong together.
+    if holds_sessions().is_some() {
         println!("{}", there::HOLDS_SESSIONS);
     }
 }
@@ -2512,6 +2514,25 @@ fn none_answered(lending: bool) -> Failure {
     unsent("no builder or evaluator answered")
 }
 
+/// How a changed-checks run no builder or evaluator answered ends on a
+/// machine that sends its runs away and holds sessions, `held`: as
+/// [`none_answered`] ends it, told where the machine's runs go and
+/// not that changed-checks runs it there, which it refuses to.
+fn none_answered_beside_sessions(held: &changed::sessions::Held, lending: bool) -> Failure {
+    let exit = if lending || there::lent_only() {
+        left_unbuilt()
+    } else {
+        taken_nowhere()
+    };
+    ended::backs_off(
+        exit,
+        format!(
+            "no builder or evaluator answered, and {}",
+            held.turns_away()
+        ),
+    )
+}
+
 /// How a changed-checks run ends that a machine that builds for itself
 /// didn't run, its shell not started or its turns all held: as one
 /// nothing took, kept to the lent builders or not, since no builder was
@@ -2705,7 +2726,11 @@ fn changed_there(
         if builds_itself() {
             return Err(unrun_here());
         }
-        return Err(none_answered(there::lends(&dir) || there::lends(&more_dir)));
+        let lending = there::lends(&dir) || there::lends(&more_dir);
+        return Err(match holds_sessions() {
+            Some(held) => none_answered_beside_sessions(&held, lending),
+            None => none_answered(lending),
+        });
     };
     if let Err(code) = kept_after_a_mac(
         &passed,
@@ -3560,7 +3585,8 @@ impl Sent<'_> {
     /// (`changed/itself.rs`), and else away, as `away` has it. Such a
     /// machine that holds sessions runs it nowhere, saying where the
     /// machine sends it (`changed/sessions.rs`): it sends nothing
-    /// away, and evaluates nothing beside them.
+    /// away, and evaluates nothing beside them. One that sends its runs
+    /// away sends this one as ever, sessions or none.
     fn somewhere(
         &self,
         arguments: &[String],

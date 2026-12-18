@@ -238,12 +238,15 @@ filled them was runs that told nobody anything new.
   evaluating at once, at 15.8 and 19.9 processors, took one holding 74
   sessions to a load of 99.5. Such a machine says so
   (`jitsusama.nix-offload.holdsSessions`, or by hand `nix-offload/holds-sessions`
-  in XDG's config folder, JSON naming `unless` and `says`), and then every
-  `nix-offload there --changed` asked on it, a gate, a run that only names
-  and one that would wait its turn alike, ends 75 at once and is told that
-  the machine holds sessions and, last, what `says`: where the machine's
-  runs go. `changed-checks --here` is refused there with 77, and a run
-  that wasn't sent isn't told that `--here` runs it. A pass kept for the
+  in XDG's config folder, JSON naming `unless` and `says`), and then, where
+  it builds for itself, every `nix-offload there --changed` asked on it, a
+  gate, a run that only names and one that would wait its turn alike, ends
+  75 at once and is told that the machine holds sessions and, last, what
+  `says`: where the machine's runs go. One that sends its runs away sends
+  them as ever, and a run no builder took is told the same words, not
+  that changed-checks runs it there. On either `changed-checks --here` is
+  refused with 77, and a run that wasn't sent isn't told that `--here`
+  runs it. A pass kept for the
   commit is still said again, so one earned where the run was taken and
   laid on the machine is read there. Whether a machine holds sessions
   changes while it's up, so the file may name marks (`unless`), each a
@@ -252,12 +255,17 @@ filled them was runs that told nobody anything new.
   the machine's runs are its own again, four at once. A run that waited
   for one of the four is asked again as it gets its turn, so one that
   came while a mark stood isn't evaluated beside sessions laid since. A
-  mark belongs where only whoever fills the machine can write: one the
-  sessions' account can lay frees the machine for any session. `there
-  --takes` says `holds-sessions`, last, while a machine that builds for
-  itself holds them; on one that sends its runs away the file changes
-  nothing. What it asks of `there --run`, and of `nix-offload there` to
-  build, still runs on it, and three things there are not as elsewhere:
+  mark belongs where only whoever fills the machine can write and the
+  sessions' account can still see: one that account can lay frees the
+  machine for any session, and one it can't reach frees nothing. Whoever
+  moves a machine from one mark to another lays the new before taking
+  the old away, since with neither there a run that waited an hour for
+  its turn is turned away. `there --takes` says `holds-sessions`, last,
+  while the machine holds them, whether or not it builds for itself. The
+  file binds a session that goes by it, and is no fence against one that
+  doesn't: the config folder is the account's own to name. What it asks
+  of `there --run`, and of `nix-offload there` to build, still runs on
+  it, and three things there are not as elsewhere:
   `merge-net needs` can't compare, so until a pass for the head is laid
   there it names every VM test the change's areas name, where `merge-net
   needs --touched` evaluates nothing; the run `merge-net ready` starts

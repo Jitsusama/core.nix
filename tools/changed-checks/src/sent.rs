@@ -290,16 +290,34 @@ fn offered(
     let status = offload
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
-    Ok(match status.code() {
-        Some(NOT_TAKEN) if held => Went::Held(turned_away(true)),
-        Some(NOT_TAKEN) if itself => Went::TurnedAway(turned_away(false)),
+    Ok(went(status.code(), itself, || {
+        takes().is_some_and(|takes| takes.lines().any(|line| line == HOLDS_SESSIONS))
+    }))
+}
+
+/// Where a run went that nix-offload ended with `code`, on a machine
+/// that builds for itself where `itself`. One such a machine turned
+/// away is sorted by whether it holds sessions now, `held`, asked only
+/// then: the run may have waited an hour for its turn, on a machine
+/// whose sessions come and go, so what the machine said before the run
+/// was sent told a keep turned away for sessions that it got no turn,
+/// and one turned away for the turns that sessions held it.
+fn went(code: Option<i32>, itself: bool, held: impl FnOnce() -> bool) -> Went {
+    match code {
+        Some(NOT_TAKEN) if itself => {
+            if held() {
+                Went::Held(turned_away(true))
+            } else {
+                Went::TurnedAway(turned_away(false))
+            }
+        }
         Some(NOT_TAKEN) => {
             eprintln!("changed-checks: no builder took the run");
             Went::Nowhere
         }
         Some(code) => Went::Ended(u8::try_from(code).unwrap_or(1)),
         None => Went::Ended(1),
-    })
+    }
 }
 
 /// How the run is told to wait for a turn where it runs, or none where
@@ -417,5 +435,25 @@ mod tests {
             Ok(false),
             "a keep turned away for the turns isn't sent again in minutes"
         );
+    }
+
+    #[test]
+    fn a_run_turned_away_is_sorted_by_what_the_machine_holds_after_it() {
+        // What a keep that went so is told, which is all a keeper reads
+        // of it: sent again in minutes, or why it waits as a failure.
+        let soon = Ok(false);
+        let sessions = Err("this machine holds sessions, so no head is kept on it".to_owned());
+        let unsent = Err("it wasn't sent to a builder".to_owned());
+        let failed = Err("the far side's run failed".to_owned());
+        let unasked = || -> bool { panic!("the machine was asked what it holds") };
+        assert_eq!(went(Some(75), true, || true).kept(), sessions);
+        assert_eq!(went(Some(75), true, || false).kept(), soon);
+        // Only a machine that builds for itself turns a run away, and
+        // only a run turned away is worth a second ask.
+        assert_eq!(went(Some(75), false, unasked).kept(), unsent);
+        assert_eq!(went(Some(0), true, unasked).kept(), Ok(true));
+        assert_eq!(went(Some(69), true, unasked).kept(), soon);
+        assert_eq!(went(Some(1), true, unasked).kept(), failed);
+        assert_eq!(went(None, true, unasked).kept(), failed);
     }
 }
