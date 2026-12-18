@@ -9,8 +9,10 @@
 //! telling: it reads the done file this machine holds and the folder
 //! its parts lie in itself ([`whole::landed`]), and only then asks
 //! the harness's own lay of that session, as a laid run
-//! ([`crate::run::laid`]) in the fence the session runs in here,
-//! told that session and bounded by a life. Nothing looks on a
+//! ([`crate::run::laid`]) in the fence the session's arrival was
+//! vouched in here ([`Shared::lays_in`]), told that session and
+//! bounded by a life. A strictly fenced run writes no scratch, so
+//! where the lay would be one, none is asked. Nothing looks on a
 //! clock: a word that never came, to a node down or one from before
 //! it, costs nothing, since the session's own turn lays what no run
 //! did, and the harness keeps the two apart.
@@ -177,13 +179,71 @@ impl<S: Store> Shared<S> {
         said!("{}", unlaid::ended(&session, &name, end, last.as_deref()));
     }
 
+    /// The fence this node's book says the arrival of `asked`'s
+    /// session was vouched in here: the strictest an agent's start
+    /// it keeps began a hold in that stands here and whose command
+    /// is that session's arrival from the machine `asked` names.
+    /// The book names no session on an arrival's line until one
+    /// listed here names its hold, and a scratch of one part lands
+    /// before that, so the start is found by its hold. None where
+    /// no such hold stands or the book keeps no agent's start of
+    /// it: a start kept as the person's says no fence it began in.
+    fn arrival_vouched_in(&self, asked: &BulkLanded) -> Option<Kind> {
+        let arrives = |one: &&crate::hold::Held| {
+            crate::carry::arrives(&one.command)
+                .is_some_and(|its| its.session == asked.session && its.from == asked.from)
+        };
+        let vouched = |line: super::super::starts::Kept| match line.by {
+            By::Agent(kind) => {
+                Some((line.declared).map_or(kind, |declared| kind.max(declared.kind.into())))
+            }
+            By::Person => None,
+        };
+        let held = crate::hold::kept::held(&self.held);
+        (held.iter().filter(arrives))
+            .filter_map(|one| self.starts.started(&one.id, &self.machine))
+            .filter_map(vouched)
+            .max()
+    }
+
+    /// The fence the lay of `asked`'s scratch runs in, never looser
+    /// than the agent fence, and whether the book's start of the
+    /// session's arrival said one ([`Self::arrival_vouched_in`]).
+    /// Where it did, that fence is the least, and what the session
+    /// claims once it is listed here and the strictest it was seen
+    /// in each raise it only where it can be read: a session listed
+    /// claims none for a moment, and is looked at only now and
+    /// then. Where it didn't, it is the fence a session here is
+    /// carried in ([`Self::carried_in`]): strict for one not listed
+    /// and where a claim or what was seen can't be read.
+    fn lays_in(&self, asked: &BulkLanded) -> (Kind, bool) {
+        let sessions = self.lock().state.sessions();
+        let here = (sessions.iter())
+            .find(|one| one.machine == self.machine && easing::id(one) == asked.session);
+        let Some(vouched) = self.arrival_vouched_in(asked) else {
+            return (self.carried_in(here).max(Kind::Fence), false);
+        };
+        let claims = here
+            .and_then(|one| one.presence.get("fence").cloned())
+            .and_then(|said| serde_json::from_value::<Kind>(said).ok());
+        let seen = self.fences.strictest(&asked.session).ok();
+        let raised = [claims, seen].into_iter().flatten().fold(vouched, Kind::max);
+        (raised.max(Kind::Fence), true)
+    }
+
     /// Lays the run that lays `asked`'s scratch and answers its name:
     /// asked as the node, vouching the session whose scratch it is,
-    /// in the fence that session runs in here and strictly where it
-    /// can't be read or the session isn't listed here, so through
-    /// that fence's launcher as any agent's run, pinned to this
-    /// machine, for the hypha `asked` names. A run laid before for
-    /// the same parts is answered in the new one's place.
+    /// in the fence that session's arrival was vouched in here
+    /// ([`Self::lays_in`]), so through that fence's launcher as any
+    /// agent's run, pinned to this machine, for the hypha `asked`
+    /// names. A run laid before for the same parts is answered in
+    /// the new one's place.
+    ///
+    /// # Errors
+    ///
+    /// Where the lay would run strictly fenced, which writes no
+    /// scratch, so none is asked ([`unlaid::strict`]); and where the
+    /// run wasn't laid, as its laying says.
     async fn scratch_lay_asked(
         &self,
         asked: &BulkLanded,
@@ -191,12 +251,10 @@ impl<S: Store> Shared<S> {
         whole: &Whole,
         life: u64,
     ) -> Result<String, String> {
-        let fence = {
-            let sessions = self.lock().state.sessions();
-            let here = (sessions.iter())
-                .find(|one| one.machine == self.machine && easing::id(one) == asked.session);
-            self.carried_in(here).max(Kind::Fence)
-        };
+        let (fence, vouched) = self.lays_in(asked);
+        if fence == Kind::Strict {
+            return Err(unlaid::strict(&self.machine, vouched));
+        }
         let worker = (self.starter.as_ref()).and_then(|starter| starter.worker_socket.as_deref());
         let work = Work {
             needs: vec![Need::Machine(self.machine.clone())],

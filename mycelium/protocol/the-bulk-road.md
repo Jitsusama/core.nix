@@ -567,15 +567,33 @@ it reads every part whole itself. What it asks is the harness's own
 lay of that session, `pi-carry lays --session ID`, as a laid run on
 its own machine ([A Laid Run](the-socket/a-laid-run.md#a-laid-run)):
 for the session's hypha and vouched as that session; in the fence
-the session runs in there, and strictly fenced where the node lists
-no such session or can't read its fence; told where the hyphae's
-scratch lies (`PI_QUEST_WORKSPACES`) and the worker socket its
-sessions speak through (`MYCELIUM_WORKER_SOCKET`); and given a life
-of 600 s and 120 s more for each GiB of its parts, begun or whole,
-14400 s at the most. The run is laid under a word made of the parts
-the done file names, so a second telling of one landing lays no
-second run while the first's record is kept, and is answered
-`"Noted"` too.
+the session's arrival was vouched in there, never looser than the
+agent fence; told where the hyphae's scratch lies
+(`PI_QUEST_WORKSPACES`) and the worker socket its sessions speak
+through (`MYCELIUM_WORKER_SOCKET`); and given a life of 600 s and
+120 s more for each GiB of its parts, begun or whole, 14400 s at the
+most. The run is laid under a word made of the parts the done file
+names, so a second telling of one landing lays no second run while
+the first's record is kept, and is answered `"Noted"` too.
+
+The fence is read from the node's own book of starts and not from
+its list of sessions, since a scratch of one part lands before its
+session is listed, and a session that rests is listed late or never.
+The node finds the hold on its machine whose command is that
+session's arrival from `from`, and takes the fence the book says an
+agent's start began that hold in: the one the machine the session
+left vouched it in, which the launcher the hold went through doesn't
+say, since an arrival's hold raises itself to strict past the agent
+fence's launcher. What the session claims where the node lists it,
+and the strictest fence it was seen in, each raise that fence where
+it can be read and say nothing where it can't. Where no such hold
+stands, or the book keeps its start as the person's, which says no
+fence, the fence is the stricter of what a session listed there
+claims and was seen in, and strict where it isn't listed or either
+can't be read. A strictly fenced run writes no hypha's scratch, so
+where the fence comes to strict the node asks no run: its log says
+that the lay wasn't asked and which of the two readings made it
+strict, and the session's own turn lays the scratch.
 
 The node's log says what it read and that it asks the lay, then the
 laid run's name, then how that run ended and the last line it said.
