@@ -336,7 +336,13 @@ Errors outside any test, which vitest's report doesn't hold, are
 counted in the first run with the test files vitest says they came
 from, and one that raised any runs those files again alone (every test,
 where vitest names no file) and fails if they come again, unless the
-same run at the base raises them as well. Then it runs `scripts/host-gate.sh`: a change that touches nothing a host runs
+same run at the base raises them as well. Then it runs `scripts/host-gate.sh`, which first refuses a change to the seam
+between a host and the conversations it holds (`lib/core/session/host.ts`
+and the host service's `protocol.ts`, `child-requests.ts` and
+`child-watch.ts`) until `host/generation` names a number higher than
+main's, since a host keeps its own code for hours while its
+conversations follow the install and only that number makes a swap
+wait for the host. After that, a change that touches nothing a host runs
 (`host/`, `lib/ui/`, `lib/core/session/`, `lib/core/viewer/`,
 `tests/host/`, the host scripts, `package.json`, the lockfile and the
 vitest config, every extension, since a host loads every one and its

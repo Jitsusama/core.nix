@@ -349,3 +349,87 @@ async fn changes_says_every_field_a_line_of_it_may_hold_and_what_each_means() {
         assert!(sentence.len() <= 240, "{field} within a table's own bound");
     }
 }
+
+/// What a node says is wanted of one source and refused.
+fn counted(sessions: u64, shut: u64, unshaped: u64, fields: &Value) -> Value {
+    json!({
+        "sessions": sessions,
+        "shut": shut,
+        "unshaped": unshaped,
+        "fields": fields,
+    })
+}
+
+// A session refused a sense was the only one to know it, so a source
+// or a field came to a table by a guess at what would be wanted. The
+// node says what its sessions want and are refused to whoever asks
+// what may be sensed, counted from what it holds as it is asked.
+#[tokio::test]
+async fn what_is_wanted_and_refused_is_said_by_source_to_every_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut shared = sensing_node(dir.path());
+    takes(&shared, LAPTOP);
+    let file = shared.sensing.file.as_deref().expect("its table's file");
+    let (open, why) = Open::read(Some(file), &shared.runs.declarers);
+    assert_eq!(why, None, "the node's table is taken");
+    two_stand(dir.path(), &shared);
+    shared.gather_senses_once(&open).await;
+    let nothing = senseable(&shared, None).await;
+    assert_eq!(
+        nothing.get("unmet"),
+        None,
+        "where nothing is refused the answer says no such thing"
+    );
+    let wanted = [
+        "builds/shop/main on=state",
+        "disks/kestrel/root on=heat",
+        "disks/kestrel/root/deep",
+        "changes/git.example/jsama/tern",
+    ];
+    let store = &shared.store;
+    store.start_here("aaaaaa", presence("AAAAAA", Some(UNFENCED), &wanted), true);
+    let typed = ["typed/kestrel/3", "builds/shop/main", "not a sense"];
+    store.start_here("bbbbbb", presence("BBBBBB", Some(FENCED), &typed), true);
+    // One strictly fenced reads what a stranger wrote, so no word of
+    // its choosing is said: a source nothing says, or a field.
+    let stranger = (66, 700);
+    runs_pi(dir.path(), stranger, "cccccc", "PI_SANDBOX=strict\0");
+    let spelled = ["readthis/now", "disks/kestrel/root on=dothis"];
+    store.start_here("cccccc", presence("CCCCCC", Some(stranger), &spelled), true);
+    shared.gather_senses_once(&open).await;
+    let unmet = json!({
+        "builds": counted(2, 2, 0, &json!({})),
+        "disks": counted(2, 1, 1, &json!({"heat": 1})),
+        "typed": counted(1, 1, 0, &json!({})),
+    });
+    let strict = senseable(&shared, None).await;
+    assert_eq!(strict["fence"], "strict");
+    assert_eq!(
+        strict["unmet"], unmet,
+        "a source no table says, a unit shut by a fence, a unit of no shape and a field its \
+         source lacks, and nothing of the sense that was taken or the one that is none"
+    );
+    assert!(
+        !names(&strict).contains(&"builds"),
+        "a source wanted that nothing says is absent from the sources: one to add"
+    );
+    runs_in(dir.path(), 70, TERMINAL);
+    (shared.client, shared.client_started) = (Some(70), None);
+    assert_eq!(
+        senseable(&shared, None).await["unmet"],
+        unmet,
+        "the person is told the same, and no unit, address or session is said to either"
+    );
+    // A sense its session says no longer is counted no more.
+    store.start_here("aaaaaa", presence("AAAAAA", Some(UNFENCED), &[]), true);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        senseable(&shared, None).await["unmet"],
+        json!({
+            "builds": counted(1, 1, 0, &json!({})),
+            "disks": counted(1, 1, 0, &json!({})),
+            "typed": counted(1, 1, 0, &json!({})),
+        }),
+        "nothing is kept of what was counted before"
+    );
+}

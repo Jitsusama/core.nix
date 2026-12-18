@@ -1660,6 +1660,52 @@ name to the same asker. A node from before the ask refuses it as no
 request it knows, and the command ends 69, as it does where no node
 answers.
 
+Beside `fence` and `sources` the answer holds `unmet` where a session
+standing on the machine has a sense that stands refused: what is
+wanted there and can't be had, so a source or a field is added by
+count and not by a guess.
+
+```json
+{"unmet": {
+   "builds": {"sessions": 2, "shut": 3, "unshaped": 0, "fields": {}},
+   "disks": {"sessions": 1, "shut": 0, "unshaped": 1,
+             "fields": {"heat": 1}}}}
+```
+
+Each name is a source a refused sense is of, as its unit opens,
+whether or not anything says that source: one absent from `sources`
+is a source no table of the machine says. `sessions` is how many
+sessions hold a refused sense of it. `shut` is how many of those
+senses are refused since their unit is shut to their session, as the
+sense's own record says `shut`. `unshaped` is how many are of a unit
+the source can never answer, one of none of its shapes; a sense
+counted as `shut` is never counted here. `fields` holds each field a
+refused sense names that the source has none of, with how many senses
+name it, counted only of a source the node or its table says. A sense
+refused for any other reason adds to `sessions` alone, and one that
+can't be read as a sense names no source and is left out.
+
+The counts are made as the ask is answered, from the refused senses
+the node holds and what each session's presence says of them, and
+nothing is kept between asks: a sense its session doesn't say isn't
+counted. Every asker is told the same. A source's name and a field's
+are words a session chose, said back to every asker, a strictly
+fenced one too, so each is held to the grammar a sense is read by, 1
+to 16 lowercase letters, and at most 16 sources are said, those most
+sessions want and then as their names sort, with at most 16 fields of
+each, those most senses name. No unit, value, address or session is
+said.
+
+No word a strictly fenced session chose is said, since it reads what
+a stranger wrote: its refused sense is counted only where the node or
+its table says the source, adds no field, and is left out where
+nothing says its source. A session is strictly fenced here by the
+strictest of what its presence claims and what it was ever seen in,
+and a session neither tells of is read as strictly fenced.
+
+Known wrong: a node from before `unmet` says none, which reads as
+nothing refused.
+
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
 field the source has holds what its kind may. A field the source has

@@ -216,7 +216,11 @@ would miss what another binds over it.
   by `lib/mesh/fence-lowering.ts`). A hypha's listing speaks only for the start it
   was written for, within minutes of it, and the next start there
   that says no none takes it off, so a none said once lifts no fence
-  declared later.
+  declared later. The session's own start moves its listing under
+  its id, by the hypha it was handed to load
+  (`extensions/quest-workflow/lifecycle.ts`), which a host's
+  conversation has as a hint and never in its environment; a refusal
+  reads its way back by the session's id as it is said.
 - **`fence-begun-again.ts`**: what a start that begins an ended
   session again with none does about the fence its node kept for it:
   the listings read first and put back where the node refuses to

@@ -77,8 +77,8 @@ const postsOn = (
 	posted: Record<string, unknown>,
 ) => ({
 	at: expect.any(String),
-	ref: `Harbour/world#${pull} posts`,
-	what: `${what} Harbour/world#${pull}`,
+	ref: `Harbour/wharf#${pull} posts`,
+	what: `${what} Harbour/wharf#${pull}`,
 	posted: { change: link(pull), author: "morgan", ...posted },
 });
 
@@ -165,7 +165,7 @@ describe("a post a session makes in the person's name", () => {
 	it("says a remark, and no verdict, where the review's host refused the review and took a remark sent beside it", async () => {
 		const ctx = windowHolding(`review ${link(3310)}`);
 		const { call, reviewsAs, said } = over(3310, ctx, {
-			"--method POST repos/Harbour/world/pulls/3310/reviews": {
+			"--method POST repos/Harbour/wharf/pulls/3310/reviews": {
 				code: 1,
 				stderr: "HTTP 502: Bad Gateway",
 			},
@@ -247,7 +247,7 @@ describe("a post a session makes in the person's name", () => {
 			3307,
 			windowHolding(`review ${link(3307)}`),
 			{
-				"--method POST repos/Harbour/world/pulls/3307/reviews": {
+				"--method POST repos/Harbour/wharf/pulls/3307/reviews": {
 					code: 1,
 					stderr: "HTTP 502: Bad Gateway",
 				},

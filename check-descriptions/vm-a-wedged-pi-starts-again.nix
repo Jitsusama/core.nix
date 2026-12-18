@@ -8,5 +8,8 @@
   crashes
   at every start is started three times, then left failed with start-limit-hit, and one that
   refuses what it was given is left down at once, each saying which host is down and why, and
-  one whose command the kernel kills for memory stays up, unrestarted
+  one whose command the kernel kills for memory stays up, unrestarted; and the reading a swap
+  of the harness is given over those hosts keeps a swap whose hosts were restarted by hand,
+  systemd's count of its own restarts put back to nothing by that start, and turns back one
+  whose host systemd started again since
 ''

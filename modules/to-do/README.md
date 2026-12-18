@@ -57,11 +57,14 @@ His done on a to-do a session elsewhere said is kept beside it in that
 file, as `done`: `of`, who said the to-do; `raised` and `said`, the
 saying he answered; `at`, when he gave it, in milliseconds; `owed`,
 whether it is still to be handed to its session; `rests`, whether
-it waits for a session that has ended; and `id`, the name its send
+it waits for a session that has ended; `id`, the name its send
 bore, while it is handed over and its session has said nothing of it
-([Taken or Turned Back](#taken-or-turned-back)). It is his word again
-as the daemon starts, so a row he answered stays answered through every
-start. That a session turned his done back is kept beside the to-do
+([Taken or Turned Back](#taken-or-turned-back)); `known`, how its
+to-do was known done as he gave it, where it said; and `borne`, there
+and true where it was borne on to that saying
+([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
+It is his word again as the daemon starts, so a row he answered stays
+answered through every start. That a session turned his done back is kept beside the to-do
 too, as `turned`: `of`; `raised`, when its session raised it; `asked`,
 what it asked of him then; `at` and `last`, when it was first and last
 turned back, in milliseconds; `why`, the session's own; and `times`.
@@ -147,7 +150,9 @@ of the launcher's words, so it is there with or without `acts`.
 reached the session that says it for a minute ([Retries](#retries)):
 `since`, when he gave it, and `machine`, where that session runs, left
 out where the node names none. The to-do waits on him again meanwhile,
-and its `done` act sends the done anew.
+and its `done` act sends the done anew. One whose done was borne on
+to a saying he never pressed bears `owed` too and stays done
+([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
 
 `turnedBack` is on the record of such a to-do once its session turned
 a done of his back, for as long as the to-do is raised as it was then
@@ -173,7 +178,10 @@ error ([`src/acts.rs`][acts]).
   beside the to-do in the file `--far` names, where one is given. Each
   is told only of that one's to-do and only of that saying of it: its session
   counts each time it says the to-do anew (`item.said`), and one said
-  anew waits on him again. A session that gives no count says 0 each
+  anew waits on him again, but for one whose done no session is known
+  to have taken
+  ([A Done Stands Through a Saying](#a-done-stands-through-a-saying)).
+  A session that gives no count says 0 each
   time, so one it says anew in the same words reads as the saying
   before. A done is told only while the to-do still says the words it
   was given on, ready or not. A done is handed to its session through
@@ -361,7 +369,9 @@ the daemon sends again by itself:
 The sending ends once it is handed over, from when its session's word
 on it is awaited ([Taken or Turned Back](#taken-or-turned-back)), once
 he puts the to-do off, once that session
-says that saying of the to-do no longer or words it otherwise, or, where
+says that saying of the to-do no longer or words it otherwise (one said
+again asking the same is sent the done for that saying,
+[A Done Stands Through a Saying](#a-done-stands-through-a-saying)), or, where
 no file is given to keep it in (`--far`), as the daemon starts again.
 One that ends by what its
 session says is his word no longer, and the journal is told: where its
@@ -395,8 +405,8 @@ What it does not do:
 - A done on a to-do whose session has ended is sent nowhere until that
   session runs again or another has its hypha loaded, never to one
   whose presence says no `toDosHeld`, and never where
-  its own then says the to-do anew or words it otherwise, which ends
-  it as it ends any.
+  its own then says the to-do anew asking otherwise or words it
+  otherwise, which ends it as it ends any.
 - A session that says another's hypha as the one it has loaded is sent
   his done on that hypha's to-do: its harness tells it of a to-do it
   doesn't hold, and nothing is settled there.
@@ -411,6 +421,54 @@ What it does not do:
   that saying. A session that says another's address has his done put
   in that other's inbox, where it changes nothing unless that other owns
   a to-do of the key at that count.
+
+## A Done Stands Through a Saying
+
+A done of his is not undone by a raising alone (DM2UB0, 2026-12-18).
+His done is given on one saying of a far to-do, and a later saying of
+it brought its row back whatever had become of the done: a session
+that never heard it had only to say its to-do again. So while no
+session is known to have taken his done, a to-do said again asking the
+same of him stays done ([`src/acts/borne.rs`][borne]): the done is his
+word on the saying said now and is sent anew for it, and the journal
+is told one line of it, which opens `the done given on "<quest>:<id>"`
+and says that it `stands though` a session says that to-do.
+
+- Not known taken: still owed, resting, or handed over with no word
+  of its session's yet. One handed over is borne on only while the
+  to-do says it waits since when it did as he answered (`raisedAt`,
+  which a to-do keeps while it stands in its session's list): one
+  that left the list and was raised again waits on him, since its
+  session may have taken his done in between.
+- Asking the same: its title, its steps, the time it is for, its
+  deadline and how it is known done. Why it waits, how long it takes
+  and whether it is ready may read otherwise. One that asks otherwise
+  waits on him again, his done ended as before.
+- By whom: the session that said it, under another count; or another
+  session that says the to-do next, which is then sent the done by its
+  own address, unless a word of his already stands on that session's
+  to-do or it gives no address and name.
+- A done borne on never brings its row back, however long it is
+  unsent: he pressed nothing for that saying, so nothing of it comes
+  back to him for being untold. Its record bears `owed` once it is a
+  minute unsent, as any done's does, with the to-do still `done`, so a
+  done that reached no session is never read as plain done. It is sent
+  on with the waits any done has.
+- One its session took, or that was handed over before a send bore an
+  id, is not borne on: said again after that, the to-do is a new ask
+  and its row waits on him.
+
+What it does not do:
+
+- A to-do of the folder's is unchanged: marked done, it waits on him
+  again once its `raisedAt` is another, since nothing tells its session
+  his done.
+- A done its session turned back stands turned back, also where it
+  was turned back for crossing the saying said now on its way and that
+  word was heard before the saying.
+- When a to-do was raised is not kept through a start of the daemon,
+  so a done handed over before the start is not borne on after it.
+- The row that returns says nothing of why.
 
 ## Taken or Turned Back
 
@@ -465,6 +523,7 @@ What it does not do:
 
 [daemons]: ../../docs/daemons.md
 [turned]: src/acts/turned.rs
+[borne]: src/acts/borne.rs
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs

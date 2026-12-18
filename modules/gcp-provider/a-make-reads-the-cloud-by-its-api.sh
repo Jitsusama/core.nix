@@ -2,9 +2,10 @@
 # shellcheck disable=SC2310,SC2312 # each is a test: a command that fails gives what fails its comparison.
 # The check a-make-reads-the-cloud-by-its-api: a gcp-provider built
 # with a program that says the agents' account's token reads what a
-# make asks of the cloud around its create by Compute Engine's API,
-# through stand-in-curl.sh and stand-in-api-token.sh, and asks gcloud
-# for the create alone; stand-in-gcloud.sh is the cloud behind both.
+# make asks of the cloud by Compute Engine's API, its create and
+# the wait on it too, through stand-in-curl.sh and
+# stand-in-api-token.sh, and asks gcloud for nothing the API
+# answers; stand-in-gcloud.sh is the cloud behind both.
 #
 # Long because each make here is judged against the cloud the makes
 # before it left, the disks kept filled, the places made and the
@@ -12,8 +13,26 @@
 # with the same helpers.
 #
 # - A make asks for one token and reads the image it boots by one GET
-#   before its create, and the boot disk it made by one after: gcloud
-#   is asked for the create and nothing else. With a data snapshot
+#   before its create, and the boot disk it made by one after. The
+#   create is one POST of the body its words translate to, given
+#   thirty seconds at the most and no more than the make has left,
+#   and holding a startup script larger than one word of a command
+#   whole, and one wait the cloud holds until the insert ends, given
+#   no more than the make has left either; the insert is written in
+#   the place's folder and the VM's id is the one it says, asked of
+#   gcloud where it says none. An insert the cloud ends with an
+#   error is its refusal, in the cloud's words, a zone out of stock
+#   among them, and one it never ends fails the make at its own end,
+#   its VM deleted. A create the API refuses outright is asked of
+#   gcloud; one it answers nothing to, or with a fault of its own,
+#   may have been taken, so gcloud is asked after the VM first,
+#   which is the make's where its insert ends done and the create's
+#   refusal where it ends with an error, read of that zone's answer
+#   alone, and for the create where there is none; a wait the API
+#   refuses is waited out by gcloud; and words the body holds no
+#   translation of are gcloud's to ask, the word said: a line in
+#   `stops` says each. The person's machine and a room are made so
+#   too, each as its words say it. With a data snapshot
 #   kept, the snapshot rides the image's curl and the data disk the
 #   boot disk's. How long the make took to ask its create, and to end,
 #   is written in `stops`.
@@ -78,13 +97,16 @@
 # - The token is written nowhere under the folders the provider and
 #   the stand-ins write in.
 #
-#   bash a-make-reads-the-cloud-by-its-api.sh PROVIDER PLAIN-PROVIDER FILLING-PROVIDER HASTY-PROVIDER
+#   bash a-make-reads-the-cloud-by-its-api.sh PROVIDER PLAIN-PROVIDER FILLING-PROVIDER \
+#     HASTY-PROVIDER HURRIED-PROVIDER WORDY-PROVIDER
 set -euo pipefail
 
 provider=$1
 plain=$2
 filling=$3
 hasty=$4
+hurried=$5
+wordy=$6
 # The provider `made` asks, the first but where a case says another.
 maker=${provider}
 work=$(mktemp -d)
@@ -139,6 +161,13 @@ kinds() {
   grep -E '^(token|curl|compute)	' "${ASKED}" | cut -f 1-3 | sed -E -e 's/^(token|curl)	([^	]*)	.*/\1 \2/' -e 's/	/ /g'
 }
 
+# The creates the stand-in cloud was asked for, each in the words
+# gcloud's is given: those the API's create came to, read back from
+# its body by stand-in-curl.sh, then gcloud's own.
+creates() {
+  grep -h '^compute	instances	create	' "${ASKED}.cloud" "${ASKED}" || true
+}
+
 # Waits until the clock is past the second the last make here ended
 # in, kept in a file since a make is asked in a shell of its own: a
 # place is named for its asker and the second it was asked in, and a
@@ -177,7 +206,7 @@ refused() {
   fi
   date +%s >"${last_make}"
   [[ "${said}" = *"${why}"* ]] || fail "a make it refuses said ${said}, not: ${why}"
-  ! grep -q '^compute	instances	create	' "${ASKED}" || fail "it asked for a create though it refuses: ${why}"
+  [[ -z "$(creates)" ]] || fail "it asked for a create though it refuses: ${why}"
   after=$(find "${places}" -mindepth 1 -maxdepth 1 -name 'made-gcp-machine-*' | sort)
   [[ "${before}" = "${after}" ]] || fail "a make it refuses left a place: ${why}"
 }
@@ -188,17 +217,37 @@ token_asked="token	auth	print-access-token	--impersonate-service-account=${accou
 image_read="curl	GET	${api}/global/images/${image}?prettyPrint=false&fields=id,diskSizeGb"
 snapshot_read="curl	GET	${api}/global/snapshots/data-standin?prettyPrint=false&fields=id,diskSizeGb"
 
-# A make by the API's reads: one token, the image and each of the
-# four zones' filled disks in one curl, gcloud's create and the boot
-# disk made, and nothing else.
+# A make by the API: one token, the image and each of the four
+# zones' filled disks in one curl, the create and the wait on its
+# insert, the boot disk made, and nothing else: no gcloud at all.
 afresh
 place=$(made) || fail "it made no place"
 zone=$(<"${places}/${place}/zone")
 at=${api}/zones/${zone}
+create_asked="curl	POST	${at}/instances?prettyPrint=false"
 [[ "$(kinds)" = "token auth$(printf '\ncurl GET%.0s' image a b c f)
-compute instances create
-curl GET" && "$(tr '\n' ' ' <"${ASKED}.calls")" = "5 1 " ]] ||
-  fail "its make asked for more, or less, than a token, the image and the zones' filled disks, the create and the boot disk: $(kinds | tr '\n' ',')"
+curl POST
+curl POST
+curl GET" && "$(tr '\n' ' ' <"${ASKED}.calls")" = "5 1 1 1 " ]] ||
+  fail "its make asked for more, or less, than a token, the image and the zones' filled disks, the create, its wait and the boot disk: $(kinds | tr '\n' ',')"
+[[ "$(sed -n 7,8p "${ASKED}")" = "${create_asked}
+curl	POST	${at}/operations/operation-insert-"*"/wait?prettyPrint=false" ]] ||
+  fail "its make didn't ask its create of the API and wait its insert out: $(sed -n 7,8p "${ASKED}")"
+# The create's ask has thirty seconds at the most, and the wait on
+# its insert no more than the make has for the cloud.
+grep -qxE 'POST instances ([1-9]|[12][0-9]|30)' "${ASKED}.within" ||
+  fail "its create's ask was given for its answer: $(<"${ASKED}.within")"
+grep -qxE 'POST operations/operation-insert-[0-9]+/wait ([1-9]|[1-9][0-9]|1[0-2][0-9]|130)' "${ASKED}.within" ||
+  fail "its wait on its create was given: $(<"${ASKED}.within")"
+# Its startup script, larger than one word of a command may be, is
+# in the body whole.
+[[ "$(jq -r '.[] | select(.key == "startup-script") | .value | length' "${CLOUD}-beside/${place}.metadata")" = 206250 ]] ||
+  fail "its create's body didn't hold its startup script of 206,250 bytes whole"
+[[ "$(jq -r '.[] | select(.key == "mycelium-link-key") | .value' "${CLOUD}-beside/${place}.metadata")" = "$(<"${places}/${place}/key.pub")" ]] ||
+  fail "its create's body didn't hold its link key as the place keeps it"
+# The VM's id is the one the cloud's insert said it made.
+[[ "$(<"${places}/${place}/id")" = "$(jq -r .targetId "${CLOUD}-beside/operations"/operation-insert-*)" ]] ||
+  fail "its make kept $(<"${places}/${place}/id") for its VM's id, not the one its insert said"
 [[ "$(sed -n 1,2p "${ASKED}")" = "${token_asked}
 ${image_read}" ]] || fail "its make didn't open with one token and the image's read"
 [[ "$(tail -n 1 "${ASKED}")" = "curl	GET	${at}/disks/${place}?prettyPrint=false&fields=sourceImageId,id" ]] ||
@@ -223,7 +272,7 @@ clones="--disk=name=%s-data,device-name=data,auto-delete=yes"
 # name put where they say %s.
 created_with() {
   local words=${1//%s/$2} last
-  last=$(grep '^compute	instances	create	' "${ASKED}" | tail -n 1)
+  last=$(creates | tail -n 1)
   [[ "${last}	" = *"	${words}	"* ]]
 }
 printf 'data-standin %s\n' "${snapshot_id}" >"${state}/data-snapshot"
@@ -233,7 +282,8 @@ reads="token auth$(printf '\ncurl GET%.0s' image snapshot a b c f)"
 afresh
 filled=$(made FILL_RUNS=1) || fail "it made no place with a data snapshot kept"
 [[ "$(kinds)" = "${reads}
-compute instances create
+curl POST
+curl POST
 curl GET
 curl GET
 curl POST" ]] || fail "its make with a data snapshot asked: $(kinds | tr '\n' ',')"
@@ -243,12 +293,12 @@ for each in a b c f; do
   grep -qxF -- "curl	GET	${api}/zones/us-central1-${each}/disks?prettyPrint=false&maxResults=500&filter=name%20eq%20made-gcp-machine-data-filled-.*&fields=items(name,id,status,sourceSnapshotId,sizeGb,type,users,lastAttachTimestamp),nextPageToken" \
     <(sed -n 4,7p "${ASKED}") || fail "its make with a data snapshot didn't ask us-central1-${each} for its filled disks"
 done
-[[ "$(sed -n 9,10p "${ASKED}")" = "curl	GET	${at}/disks/${filled}?prettyPrint=false&fields=sourceImageId,id
+[[ "$(sed -n 10,11p "${ASKED}")" = "curl	GET	${at}/disks/${filled}?prettyPrint=false&fields=sourceImageId,id
 curl	GET	${at}/disks/${filled}-data?prettyPrint=false&fields=sourceSnapshotId,sourceDiskId" ]] ||
   fail "its make with a data snapshot didn't read the two disks it made"
 # The filled disk is asked for once the VM is made, so no make waits
 # on that ask for its create.
-[[ "$(tr '\n' ' ' <"${ASKED}.calls")" = "6 2 1 " ]] ||
+[[ "$(tr '\n' ' ' <"${ASKED}.calls")" = "6 1 1 2 1 " ]] ||
   fail "its make with a data snapshot asked its reads in more than one curl before the create and one after, or asked for the filled disk before them: $(tr '\n' ' ' <"${ASKED}.calls")"
 # And that ask is given five seconds at the most, so a cloud slow to
 # answer it holds the made machine's answer no longer.
@@ -272,7 +322,7 @@ jq -e --arg from projects/made-up-project/global/snapshots/data-standin \
 afresh
 waiting=$(made) || fail "it made no place while the zone's filled disk was being made"
 created_with "${fills}" "${waiting}" || fail "it didn't fill a data disk of the snapshot while the filled disk was being made"
-! grep -q '^curl	POST	' "${ASKED}" || fail "it asked for a clone, or a second filled disk, while one was being made"
+! grep -q '^curl	POST	.*/disks[?]' "${ASKED}" || fail "it asked for a clone, or a second filled disk, while one was being made"
 [[ "$(wrote | sed -n 1p)" = "${waiting} ${owner} make fills its data disk of the snapshot, ${zone} keeps no disk ready that is filled of snapshot ${snapshot_id}" ]] ||
   fail "its make while the filled disk was being made wrote: $(wrote)"
 # Nor is one the cloud is making still deleted for what the cloud
@@ -282,7 +332,7 @@ jq -c '{name, id, status}' "${work}/being-made" >"${CLOUD}-beside/filled/${zone}
 afresh
 waiting=$(made) || fail "it made no place while the cloud said little of the filled disk it was making"
 created_with "${fills}" "${waiting}" || fail "it didn't fill a data disk of the snapshot while the cloud said little of the filled disk"
-! grep -qE '^curl	(POST|DELETE)	' "${ASKED}" ||
+! grep -qE '^curl	(POST|DELETE)	.*/disks[/?]' "${ASKED}" ||
   fail "it deleted, cloned or asked again for a filled disk the cloud was making still"
 cp "${work}/being-made" "${CLOUD}-beside/filled/${zone}/${kept_filled}"
 
@@ -328,7 +378,8 @@ grep -qxF -- "${cloned}-data ${zone} clone" "${work}/asked-seen" ||
 [[ "$(kinds)" = "${reads}
 curl POST
 curl POST
-compute instances create
+curl POST
+curl POST
 curl GET
 curl GET" ]] || fail "its make of a clone asked: $(kinds | tr '\n' ',')"
 [[ "$(sed -n 8,9p "${ASKED}")" = "curl	POST	${at}/disks?prettyPrint=false
@@ -341,7 +392,7 @@ grep -qxE 'POST disks ([1-9]|10)' "${ASKED}.within" ||
 grep -qxE 'POST operations/operation-clone-[0-9]+/wait ([1-9]|1[0-9]|2[0-5])' "${ASKED}.within" ||
   fail "its wait on a clone was given: $(<"${ASKED}.within")"
 created_with "${clones}" "${cloned}" || fail "its create didn't attach the clone made for it"
-! grep -q '^compute	instances	create	.*--create-disk=' "${ASKED}" || fail "its create of a clone filled a data disk too"
+[[ "$(creates)" != *--create-disk=* ]] || fail "its create of a clone filled a data disk too"
 [[ "$(wrote)" = "${cloned} ${owner} make asked its create in ${zone} N s after it was asked, data cloned
 ${cloned} ${owner} made in ${zone} N s after it was asked" ]] || fail "its make of a clone wrote: $(wrote)"
 [[ "$(<"${places}/${cloned}/data")" = "clone ${kept_filled} ${filled_id}" ]] ||
@@ -382,7 +433,7 @@ filled_for "${rated:0:200}" CLONE_RATED=1
   fail "it asked again for a clone the cloud ended as asked too soon after another"
 filled_for "the cloud failed the clone of ${kept_filled}: STAND_IN_REFUSAL: stand-in failure of a clone" CLONE_FAILS=1
 deleted_at=$(grep -n "^curl	DELETE	${at}/disks/${left}-data?prettyPrint=false$" "${ASKED}" | cut -d : -f 1)
-created_at=$(grep -n '^compute	instances	create	' "${ASKED}" | cut -d : -f 1)
+created_at=$(grep -nxF -- "${create_asked}" "${ASKED}" | cut -d : -f 1)
 [[ -n "${deleted_at}" && "${deleted_at}" -lt "${created_at}" ]] ||
   fail "a clone the cloud failed wasn't deleted before the fill was asked under its name"
 [[ "$(grep -cxF -- "${clone_asked}" "${ASKED}")" = 1 ]] || fail "it asked again for a clone the cloud failed"
@@ -416,7 +467,7 @@ date +%s >"${last_make}"
 left=$(jq -r .place "${work}/said")
 next=$(<"${places}/${left}/zone")
 [[ "${next}" != "${zone}" ]] || fail "it made a place in the zone its clone may still stand in"
-! grep -q "^compute	instances	create	.*--zone=${zone}	" "${ASKED}" ||
+! creates | grep -q -- "	--zone=${zone}	" ||
   fail "it asked a create of the zone its clone may still stand in"
 unheard="${left}-data in ${zone}, a clone no VM holds: the cloud's API answered 503 to the delete of ${left}'s clone"
 [[ "$(wrote | sed -n 1p)" = "${left} ${owner} make may have left ${unheard}"* ]] ||
@@ -446,7 +497,7 @@ left=$(made CLONE_UNSAID=1 CLONE_DELETE_LATER=1 2>/dev/null) ||
   fail "it made no place past a zone whose clone, its answer lost, wasn't ready to delete"
 next=$(<"${places}/${left}/zone")
 [[ "${next}" != "${zone}" ]] || fail "it filled over a clone the cloud had answered for as standing"
-! grep -q "^compute	instances	create	.*--zone=${zone}	" "${ASKED}" ||
+! creates | grep -q -- "	--zone=${zone}	" ||
   fail "it asked a create of the zone a clone, its answer lost, may still stand in"
 [[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "it left a clone, its answer lost, that a second ask would have deleted"
 rm -f "${CLOUD}-beside/delete-refused"
@@ -471,7 +522,7 @@ created_with "${fills}" "${left}" || fail "it didn't fill a data disk in the zon
 # Its last delete of the clone comes before the create that fills a
 # disk of that name: none is asked of the data disk its VM holds.
 deleted_at=$(grep -n "^curl	DELETE	${at}/disks/${left}-data?prettyPrint=false$" "${ASKED}" | tail -n 1 | cut -d : -f 1)
-created_at=$(grep -n "^compute	instances	create	.*--zone=${zone}	" "${ASKED}" | cut -d : -f 1)
+created_at=$(grep -nxF -- "${create_asked}" "${ASKED}" | cut -d : -f 1)
 [[ -n "${deleted_at}" && -n "${created_at}" && "${deleted_at}" -lt "${created_at}" ]] ||
   fail "it asked the delete of the data disk of the VM it made in the zone it came back to"
 [[ "$(wrote | sed -n '2,6p')" = "${left} ${owner} make fills its data disk of the snapshot, the clone this make asked for wasn't had
@@ -511,7 +562,8 @@ ${left} ${owner} make fills its data disk of the snapshot, the cloud's API answe
 # A zone whose filled disks the API didn't list is cloned by no make,
 # and asked for nothing.
 filled_for "the zone's filled disks weren't read" "FILLED_UNANSWERED_IN=${zone}"
-! grep -qE '^curl	(POST|DELETE)	' "${ASKED}" || fail "it asked for a filled disk, or deleted one, in a zone it couldn't read"
+! grep -qE '^curl	(POST|DELETE)	.*/disks[/?]' "${ASKED}" ||
+  fail "it asked for a filled disk, or deleted one, in a zone it couldn't read"
 # Nor is a disk of the kept snapshot's name that isn't what a make
 # here asks for: one that says another snapshot, another kind or a
 # larger size, whose fill the cloud failed, or that a VM holds or
@@ -529,7 +581,7 @@ for each in '.sourceSnapshotId = "1"' '.type |= sub("pd-balanced$"; "pd-ssd")' '
 ${left} ${owner} ${deletes}, ${kept_filled} in ${zone}
 ${left} ${owner} made in ${zone} N s after it was asked" ]] ||
     fail "its make beside a filled disk with ${each} wrote: $(wrote)"
-  ! grep -q '^curl	POST	' "${ASKED}" || fail "it cloned, or asked again for, a filled disk with ${each}"
+  ! grep -q '^curl	POST	.*/disks[?]' "${ASKED}" || fail "it cloned, or asked again for, a filled disk with ${each}"
   [[ ! -e "${CLOUD}-beside/filled/${zone}/${kept_filled}" ]] || fail "it left in the zone a filled disk with ${each}"
 done
 cp "${work}/right" "${CLOUD}-beside/filled/${zone}/${kept_filled}"
@@ -639,7 +691,7 @@ taken() {
 taken 0
 filled_for "a make here took ${zone}'s filled disk inside the last 40 s"
 landed "${left}" "${zone}" "${fills}" || fail "its make with every zone taken left the first zone"
-! grep -q '^curl	POST	' "${ASKED}" || fail "its make with every zone taken asked for a clone"
+! grep -q '^curl	POST	.*/disks[?]' "${ASKED}" || fail "its make with every zone taken asked for a clone"
 # A turn forty seconds old is none, nor is one of a second yet to
 # come, as a clock set back leaves: the first zone is cloned in.
 for each in -41 1000; do
@@ -711,7 +763,7 @@ if REFUSED=${zone} MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasti
   fail "it made a place in a zone that refused its create"
 fi
 date +%s >"${last_make}"
-left=$(grep '^compute	instances	create	' "${ASKED}" | tail -n 1 | cut -f 4)
+left=$(creates | tail -n 1 | cut -f 4)
 listed_at=$(grep -n '^compute	instances	list	' "${ASKED}" | head -n 1 | cut -d : -f 1)
 deleted_at=$(grep -n "^curl	DELETE	${at}/disks/${left}-data?prettyPrint=false$" "${ASKED}" | cut -d : -f 1)
 [[ -n "${listed_at}" && -n "${deleted_at}" && "${listed_at}" -lt "${deleted_at}" ]] ||
@@ -719,6 +771,11 @@ deleted_at=$(grep -n "^curl	DELETE	${at}/disks/${left}-data?prettyPrint=false$" 
 [[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "the cloud still holds the clone of a make whose create was refused"
 [[ "$(wrote)" != *"may have left"* && "$(<"${work}/erred")" != *"may still stand"* ]] ||
   fail "a make whose create was refused said its clone may be left: $(wrote)"
+# The insert the cloud ended with an error is its refusal, said in
+# the cloud's words, and gcloud is asked for no create.
+grep -qF -- "${zone}: the cloud failed the create of ${left}: STAND_IN_REFUSAL: Quota 'C3_CPUS' exceeded in ${zone}" \
+  "${work}/erred" || fail "a make whose insert the cloud ended with an error said: $(<"${work}/erred")"
+! grep -q '^compute	instances	create	' "${ASKED}" || fail "it asked gcloud for a create the cloud had refused by its insert"
 # And where the make can't list its VM after the delete, so ends
 # saying the VM may still run, the clone is asked after all the same.
 afresh
@@ -727,7 +784,7 @@ if REFUSED=${zone} LIST_REFUSED=1 MYCELIUM_ASKER=${owner} "${provider}" make "${
   fail "it made a place in a zone that refused its create, its VM unlisted"
 fi
 date +%s >"${last_make}"
-left=$(grep '^compute	instances	create	' "${ASKED}" | tail -n 1 | cut -f 4)
+left=$(creates | tail -n 1 | cut -f 4)
 grep -qF -- "can't be listed after its delete" "${work}/erred" ||
   fail "a make that couldn't list its VM after the delete said: $(<"${work}/erred")"
 grep -qxF -- "curl	DELETE	${at}/disks/${left}-data?prettyPrint=false" "${ASKED}" ||
@@ -735,16 +792,170 @@ grep -qxF -- "curl	DELETE	${at}/disks/${left}-data?prettyPrint=false" "${ASKED}"
 [[ ! -e "${CLOUD}-beside/clones/${left}-data" ]] || fail "the cloud still holds the clone of a make that couldn't list its VM"
 # Its folder is kept, as of any make whose VM may still run.
 [[ -d "${places}/${left}" ]] || fail "a make that couldn't list its VM after the delete kept no folder of the place"
+# And the insert is written there, with the VM's name and zone, for a
+# hand to find.
+grep -qxE -- "${left} ${zone} operation-insert-[0-9]+" "${places}/${left}/asked" ||
+  fail "a make whose folder is kept wrote of its insert: $(<"${places}/${left}/asked")"
 rm -rf "${places:?}/${left}"
+
+# Releases each place made here but the first two, which the count
+# further down is of, so the places made since don't reach the most.
+lets_go() {
+  local each
+  for each in "${places}"/made-gcp-machine-owner1-*; do
+    each=${each##*/}
+    [[ "${each}" = "${place}" || "${each}" = "${filled}" ]] ||
+      MYCELIUM_ASKER=${owner} "${provider}" release "${each}" >/dev/null ||
+      fail "it didn't release ${each}"
+  done
+}
+lets_go
+
+# A create the API refuses outright is asked of gcloud, which makes
+# the VM as it always did, and why is said.
+by_gcloud="make asks its create by gcloud, the cloud's API answered"
+afresh
+left=$(made 'API_REFUSES=^POST instances$') || fail "it made no place where the API refused its create"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances create," ]] ||
+  fail "its make where the API refused its create outright asked gcloud: $(kinds | tr '\n' ',')"
+[[ "$(wrote | sed -n 2p)" = "${left} ${owner} ${by_gcloud} 400 to the create of ${left}: stand-in refusal" ]] ||
+  fail "its make where the API refused its create wrote: $(wrote)"
+# One the API answers nothing to may have been taken all the same:
+# gcloud is asked after the VM first, and for the create where there
+# is none.
+afresh
+left=$(made 'API_SILENT=^POST instances$') || fail "it made no place where the API answered nothing to its create"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe,compute instances create," ]] ||
+  fail "its make where the API answered nothing to its create asked gcloud: $(kinds | tr '\n' ',')"
+unsaid="000 to the create of ${left} (curl: (28) Operation timed out)"
+[[ "$(wrote | sed -n 2,3p)" = "${left} ${owner} make asks after its create by gcloud, the cloud's API answered ${unsaid}
+${left} ${owner} ${by_gcloud} ${unsaid}" ]] || fail "its make where the API answered nothing to its create wrote: $(wrote)"
+# So may one the cloud answers with a fault of its own, where a
+# plain refusal made nothing.
+afresh
+left=$(made 'API_UNAVAILABLE=^POST instances$') || fail "it made no place where the API answered its create with a fault"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe,compute instances create," ]] ||
+  fail "its make where the API answered its create with a fault asked gcloud: $(kinds | tr '\n' ',')"
+# And where the cloud took that create, the VM it made is the
+# make's: its insert is waited out by gcloud, and no second create
+# is asked, which the cloud would refuse for the name.
+afresh
+left=$(made "TAKEN=${zone}") || fail "it made no place where the cloud took a create and its answer was lost"
+! grep -q '^compute	instances	create	' "${ASKED}" ||
+  fail "it asked a second create of a VM the cloud had made, its answer lost"
+[[ "$(creates | wc -l)" = 1 ]] || fail "the cloud was asked more than one create where its answer was lost"
+[[ "$(<"${places}/${left}/zone")" = "${zone}" && "$(<"${places}/${left}/id")" =~ ^[0-9]+$ ]] ||
+  fail "it kept no place of the VM the cloud made, its answer lost"
+# One the cloud took and then ended with an error is the create's
+# refusal, said so, and asked for no second time.
+afresh
+later
+if TAKEN=${zone} LATE_ERRED=${zone} MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600 \
+  >/dev/null 2>"${work}/erred"; then
+  fail "it made a place of a create the cloud took, its answer lost, and ended with an error"
+fi
+date +%s >"${last_make}"
+grep -q 'last said DONE.*QUOTA_EXCEEDED' "${work}/erred" ||
+  fail "a make whose create the cloud took and ended with an error said: $(<"${work}/erred")"
+! grep -q '^compute	instances	create	' "${ASKED}" ||
+  fail "it asked a second create of one the cloud took and ended with an error"
+# In a second zone too: the first zone's answer, out of stock, is
+# not read again as this one's, which would send the make on to a
+# third.
+afresh
+later
+if OUT_OF=${zone} TAKEN=${elsewhere} LATE_ERRED=${elsewhere} MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" \
+  --lasting 600 >/dev/null 2>"${work}/erred"; then
+  fail "it made a place past a second zone whose create the cloud took and ended with an error"
+fi
+date +%s >"${last_make}"
+grep -q 'last said DONE.*QUOTA_EXCEEDED' "${work}/erred" ||
+  fail "a make whose create a second zone took and ended with an error said: $(<"${work}/erred")"
+! creates | grep -q -- "	--zone=us-central1-c	" ||
+  fail "it read the first zone's answer as the second's, and asked a third for a create"
+# An insert that says no id of the VM it made is asked for it, not
+# read as no VM.
+afresh
+left=$(made INSERT_UNTARGETED=1) || fail "it made no place where the insert said no id of its VM"
+[[ "$(kinds | grep '^compute' | tr '\n' ',')" = "compute instances describe," && "$(<"${places}/${left}/id")" =~ ^[0-9]+$ ]] ||
+  fail "its make whose insert said no id kept $(<"${places}/${left}/id"), asking gcloud: $(kinds | tr '\n' ',')"
+# A wait the API refuses is gcloud's too, with the insert already
+# asked: no create is asked again.
+afresh
+left=$(made 'API_REFUSES=^POST operations/operation-insert-') ||
+  fail "it made no place where the API refused the wait on its create"
+! grep -q '^compute	instances	create	' "${ASKED}" ||
+  fail "it asked a second create where the API refused the wait on its first"
+[[ "$(creates | wc -l)" = 1 ]] || fail "the cloud was asked more than one create where the wait was refused"
+[[ "$(wrote | sed -n 2p)" = "${left} ${owner} make waits its create out by gcloud, the cloud's API answered 400 to the wait on the create of ${left}" ]] ||
+  fail "its make where the API refused the wait on its create wrote: $(wrote)"
+# An insert the cloud doesn't end is waited on to the make's own
+# end and no longer, by a provider whose makes have ten seconds for
+# the cloud: the create's ask and each wait are given no more than
+# is left of them, the make fails saying the insert was not read,
+# and its VM is deleted.
+afresh
+later
+began=${SECONDS}
+if INSERT_RUNS=1 MYCELIUM_ASKER=${owner} "${hurried}" make "${shape}" --lasting 600 >/dev/null 2>"${work}/erred"; then
+  fail "it made a place of an insert the cloud never ended"
+fi
+date +%s >"${last_make}"
+((SECONDS - began < 90)) || fail "it waited $((SECONDS - began)) s on an insert its make has ten for"
+left=$(creates | tail -n 1 | cut -f 4)
+grep -qE -- "${left}'s insert operation-insert-[0-9]+ was last said unread: the cloud's API said no end of the create of ${left}" \
+  "${work}/erred" || fail "a make whose insert never ended said: $(<"${work}/erred")"
+grep -qxE 'POST instances ([1-9]|10)' "${ASKED}.within" ||
+  fail "its create's ask was given more than the ten seconds its make has: $(<"${ASKED}.within")"
+! grep '^POST operations/operation-insert-' "${ASKED}.within" | grep -qvE ' ([1-9]|10)$' ||
+  fail "a wait on its insert was given more than the ten seconds its make has: $(<"${ASKED}.within")"
+[[ ! -e "${CLOUD}/${left}" ]] || fail "a make whose insert never ended left its VM"
+# Words the API's create holds no translation of are gcloud's to
+# ask: a provider whose make says one more is made by gcloud, and
+# which word is said.
+afresh
+maker=${wordy}
+left=$(made) || fail "it made no place of words the API's create isn't made of"
+maker=${provider}
+! grep -qxF -- "${create_asked}" "${ASKED}" || fail "it asked the API for a create of words it holds no translation of"
+[[ "$(wrote | grep 'by gcloud')" = "${left} ${owner} make asks its create by gcloud, the API's create isn't made of its words (no translation of can-ip-forward)" ]] ||
+  fail "its make of words the API's create isn't made of wrote: $(wrote)"
+created_with --can-ip-forward "${left}" || fail "gcloud wasn't asked for the create with the word the API's isn't made of"
+# The person's machine and a room are made by the API as an agent's
+# is, each as its words say it: standard, labelled whose it is, with
+# its words in its metadata.
+afresh
+later
+said=$(MYCELIUM_ASKER=person "${provider}" make c3-standard-22 --lasting 600) ||
+  fail "it made nothing for the person by the API"
+date +%s >"${last_make}"
+owned=$(jq -r .place <<<"${said}")
+! grep -q '^compute	instances	create	' "${ASKED}" || fail "it asked gcloud for the create of the person's machine"
+created_with --provisioning-model=STANDARD "${owned}" || fail "the person's machine wasn't made standard by the API"
+created_with --labels=owner=somebody,cell=gcp-provider,mycelium-machine=joel "${owned}" ||
+  fail "the person's machine wasn't labelled his by the API"
+jq -e 'map({(.key): .value}) | add | .["room-kept"] == "the-persons-own"' "${CLOUD}-beside/${owned}.metadata" >/dev/null ||
+  fail "the person's machine wasn't said kept in its metadata: $(<"${CLOUD}-beside/${owned}.metadata")"
+MYCELIUM_ASKER=person "${provider}" release "${owned}" >/dev/null || fail "it didn't release the person's machine"
+afresh
+later
+mkdir -p "${XDG_STATE_HOME}/mycelium"
+said=$(MYCELIUM_ASKER=Roomy "${provider}" make c3-standard-22-room --lasting 259200 --no-seats spare --builder) ||
+  fail "it made no room by the API"
+date +%s >"${last_make}"
+room=$(jq -r .place <<<"${said}")
+! grep -q '^compute	instances	create	' "${ASKED}" || fail "it asked gcloud for the create of a room"
+created_with --labels=owner=somebody,cell=gcp-provider,mycelium-machine=room "${room}" ||
+  fail "the room wasn't labelled a room by the API"
+jq -e 'map({(.key): .value}) | add
+  | .["room-wake"] == "off" and .["room-no-seats"] == "spare" and .["room-builder"] == "yes"' \
+  "${CLOUD}-beside/${room}.metadata" >/dev/null ||
+  fail "the room's words weren't in its metadata: $(<"${CLOUD}-beside/${room}.metadata")"
+MYCELIUM_ASKER=Roomy "${provider}" release "${room}" >/dev/null || fail "it didn't release the room"
 
 # The count below is of the first two places made, so each made since
 # is released.
-for each in "${places}"/made-gcp-machine-owner1-*; do
-  each=${each##*/}
-  [[ "${each}" = "${place}" || "${each}" = "${filled}" ]] ||
-    MYCELIUM_ASKER=${owner} "${provider}" release "${each}" >/dev/null ||
-    fail "it didn't release ${each}"
-done
+lets_go
 
 # Where the places alone reach the most, the list the make counts by
 # rides the image's curl, with the snapshot and the zones' filled
@@ -880,7 +1091,7 @@ afresh
 maker=${filling}
 left=$(made) || fail "a provider not told to clone made no place"
 maker=${provider}
-! grep -q '^curl	POST	' "${ASKED}" || fail "a provider not told to clone asked for a clone, or a filled disk"
+! grep -q '^curl	POST	.*/disks[?]' "${ASKED}" || fail "a provider not told to clone asked for a clone, or a filled disk"
 created_with "${fills}" "${left}" || fail "a provider not told to clone didn't fill its data disk of the snapshot"
 [[ ! -e "${CLOUD}-beside/filled/${zone}/${kept_filled}" ]] || fail "a provider not told to clone left a filled disk it read"
 [[ "$(wrote)" = "${left} ${owner} make asked its create in ${zone} N s after it was asked

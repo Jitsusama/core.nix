@@ -140,6 +140,23 @@ describe("the parts of a carried scratch, made sure of on the disk", () => {
 		expect(flushes(), "the files flushed").toEqual([]);
 	});
 
+	it("are neither synced a part nor flushed a file where they are laid into a folder of a pass ahead's own, which whoever lays it flushes once", () => {
+		const at = landing();
+		const parts = two(at.from);
+		const into = folder(made, "sure-ahead");
+		let asked = 0;
+		const synced = () => {
+			asked += 1;
+			return true;
+		};
+
+		const said = layParts({ ...at, into, parts, now: NOW, synced });
+
+		expect([said, asked]).toEqual([whole, 0]);
+		expect(readdirSync(into).sort()).toEqual(["a.md", "b.md"]);
+		expect(flushes(), "the files flushed").toEqual([]);
+	});
+
 	it("are laid a file at a time, each flushed before it takes its name, where their disk syncs no way", () => {
 		const at = landing();
 		const parts = two(at.from);

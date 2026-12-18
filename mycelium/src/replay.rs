@@ -303,6 +303,7 @@ mod tests {
                     past: Vec::new(),
                     lively: None,
                     cordoned: None,
+                    prefers_not: Vec::new(),
                     refuses: None,
                     refuses_by: None,
                     takes_runs: crate::balance::Runs::Unsaid,
