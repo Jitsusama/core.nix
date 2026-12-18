@@ -1,5 +1,21 @@
 use super::*;
 
+mod runs;
+
+/// The failed units of `lines` where systemd-run started none of them,
+/// with the boots `ended`.
+fn units(lines: &str, ended: &Boots) -> BTreeMap<String, u32> {
+    let none = holders::Standing::default();
+    failed_units(
+        lines,
+        &holders::Runs::new(),
+        &none,
+        &|_| HeldBy::Nobody,
+        ended,
+    )
+    .named
+}
+
 #[test]
 fn a_repositorys_figure_is_about_its_measures_axis() {
     assert_eq!(
@@ -148,7 +164,7 @@ fn a_scopes_pid_is_left_out_of_its_name() {
         r#"{"USER_UNIT":"zone-check-2af2dh.service"}"#,
         "\nnot json\n"
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
+    let named = units(lines, &Boots::new());
     assert_eq!(
         named.get("work-*-*.scope"),
         Some(&2),
@@ -177,7 +193,7 @@ fn a_connections_service_is_one_name_whatever_numbers_it_carries() {
         "\n",
         r#"{"UNIT":"keeps_its_name-_-a_1.service"}"#,
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
+    let named = units(lines, &Boots::new());
     assert_eq!(
         named.get("offload-agents@*-*-*-*.service"),
         Some(&2),
@@ -215,9 +231,7 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         let line = format!(
             r#"{{{unit},"UNIT_RESULT":"{result}","_BOOT_ID":"{boot}","__REALTIME_TIMESTAMP":"{at}"}}"#
         );
-        failed_units(&line, &holders::Runs::new(), &|_| false, &ended)
-            .into_values()
-            .sum::<u32>()
+        units(&line, &ended).into_values().sum::<u32>()
     };
     let (old, running) = (
         "808eb15ed5f94ca089cb2f84a8f98bbb",
@@ -275,10 +289,8 @@ fn the_accounts_manager_ended_by_its_stop_limit_as_a_boot_ends_isnt_a_failed_uni
         1,
         "a unit of the account's own by that name went uncounted"
     );
-    let none = failed_units(
+    let none = units(
         r#"{"UNIT":"user@1000.service","UNIT_RESULT":"timeout"}"#,
-        &holders::Runs::new(),
-        &|_| false,
         &ended,
     );
     assert_eq!(
@@ -333,7 +345,7 @@ fn a_run_its_starter_reads_isnt_a_failed_unit() {
         "\n",
         r#"{"USER_UNIT":"camera.service"}"#,
     );
-    let named = failed_units(lines, &holders::Runs::new(), &|_| false, &Boots::new());
+    let named = units(lines, &Boots::new());
     assert_eq!(
         named.keys().collect::<Vec<_>>(),
         ["camera.service"],
@@ -371,11 +383,33 @@ fn a_run_systemd_run_started_that_nobody_holds_isnt_a_failed_unit() {
         "\n",
         r#"{"USER_UNIT":"camera.service"}"#,
     );
-    let held = |unit: &str| unit.starts_with("y2ybts-");
+    // Its session holds a run by its name, and the journal was asked of
+    // none, so none is taken for a one-off.
+    let held = |unit: &str| {
+        if unit.starts_with("y2ybts-") {
+            HeldBy::ItsName
+        } else {
+            HeldBy::Nobody
+        }
+    };
+    let read = failed_units(
+        failed,
+        &runs,
+        &holders::Standing::default(),
+        &held,
+        &Boots::new(),
+    );
     assert_eq!(
-        failed_units(failed, &runs, &held, &Boots::new())
-            .into_iter()
-            .collect::<Vec<_>>(),
+        read.left.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "relay-guard-*.service",
+            "spent-check1.service",
+            "y2ybts-first-red2-*.service"
+        ],
+        "the runs left out weren't kept by the names they would have been filed under"
+    );
+    assert_eq!(
+        read.named.into_iter().collect::<Vec<_>>(),
         [
             ("camera.service".to_owned(), 1),
             ("red-light.service".to_owned(), 1),

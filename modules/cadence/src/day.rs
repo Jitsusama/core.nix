@@ -2,10 +2,11 @@
 //! parsed from the text its source writes, so the parsing is tested
 //! without the machine. judge.rs holds a day against the ones before it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::holders::HeldBy;
 use crate::{builders, gate, health, holders, machine};
 
 pub mod passed;
@@ -483,27 +484,35 @@ pub fn crashes(json: &str) -> BTreeMap<String, u32> {
     named
 }
 
-/// Each unit that failed, from `journalctl -o json` of systemd's message
-/// for a unit that failed, a system's and the account's alike, but for
-/// runs: those `holders::a_run` names, and a start of systemd-run's in
-/// `runs` that nobody `held`, since a session that names a run for itself
-/// or holds it by an owner line is told, unless the run is a red one,
-/// which has to fail (`holders::red`). A part of its name that's only
-/// digits, a scope's pid, is put as `*`, so the agents' many work scopes
-/// are one name. Nor is the account's manager one when its stop ran out
-/// of time as its boot ended: it is given five seconds so a restart is
-/// quick, and systemd says a manager still stopping its units then as
-/// failed by `timeout`. The message doesn't say a stop from a start, so
-/// only a timeout within [`AT_ITS_END`] of the last entry of a boot in
-/// `ended` is taken for that limit; one at any other time, or in the
-/// boot still running, is counted.
-#[must_use]
-pub fn failed_units(
-    json_lines: &str,
-    runs: &holders::Runs,
-    held: &dyn Fn(&str) -> bool,
-    ended: &Boots,
-) -> BTreeMap<String, u32> {
+/// What a day's failures read as.
+#[derive(Debug, Default, PartialEq)]
+pub struct Failures {
+    /// Each unit that failed, with how often: what the day files.
+    pub named: BTreeMap<String, u32>,
+    /// Each start of systemd-run's that failed and is left out, by the
+    /// name it would have been filed under, so a line the ledger opened
+    /// for one before is closed (findings/one_off.rs).
+    pub left: BTreeSet<String>,
+}
+
+/// One failure the journal says: its unit, the start it was of, and the
+/// boot and the time it failed in, in microseconds since 1970.
+struct Failure {
+    unit: String,
+    invocation: Option<String>,
+    boot: Option<String>,
+    at: Option<i64>,
+}
+
+/// Each failure `journalctl -o json` says, a system's and the account's
+/// alike. The account's manager is none when its stop ran out of time
+/// as its boot ended: it is given five seconds so a restart is quick,
+/// and systemd says a manager still stopping its units then as failed
+/// by `timeout`. The message doesn't say a stop from a start, so only a
+/// timeout within [`AT_ITS_END`] of the last entry of a boot in `ended`
+/// is taken for that limit; one at any other time, or in the boot still
+/// running, is counted.
+fn failures<'a>(json_lines: &'a str, ended: &'a Boots) -> impl Iterator<Item = Failure> + 'a {
     #[derive(Deserialize)]
     struct Entry {
         #[serde(rename = "UNIT")]
@@ -521,11 +530,8 @@ pub fn failed_units(
         #[serde(rename = "__REALTIME_TIMESTAMP")]
         at: Option<String>,
     }
-    let mut named = BTreeMap::new();
-    for line in json_lines.lines() {
-        let Ok(entry) = serde_json::from_str::<Entry>(line) else {
-            continue;
-        };
+    json_lines.lines().filter_map(|line| {
+        let entry = serde_json::from_str::<Entry>(line).ok()?;
         let last = entry.boot.as_ref().and_then(|boot| ended.get(boot));
         let at = entry.at.as_ref().and_then(|at| at.parse::<i64>().ok());
         let limit = entry.result.as_deref() == Some("timeout")
@@ -534,18 +540,105 @@ pub fn failed_units(
                 .is_some_and(|(last, at)| at <= *last && last - at <= AT_ITS_END);
         let manager = |unit: &String| unit.starts_with("user@") && unit.ends_with(".service");
         let unit = entry.unit.filter(|unit| !(limit && manager(unit)));
-        let Some(unit) = entry.user_unit.or(unit) else {
-            continue;
-        };
-        let invocation = entry.user_invocation.or(entry.invocation);
-        let a_run = invocation.is_some_and(|id| runs.contains_key(&id))
-            && (!held(&unit) || holders::red(&unit));
-        if holders::a_run(&unit) || a_run {
+        Some(Failure {
+            unit: entry.user_unit.or(unit)?,
+            invocation: entry.user_invocation.or(entry.invocation),
+            boot: entry.boot,
+            at,
+        })
+    })
+}
+
+/// The most runs, or starts, the journal is asked of in one read: each
+/// is a few words of one command.
+const MOST_ASKED: usize = 256;
+
+/// The most starts of one name the journal is asked of, so a unit that
+/// fails all day takes no other's place among [`MOST_ASKED`].
+const MOST_OF_A_NAME: usize = 16;
+
+/// The runs among the failures of `json_lines` to ask the journal of,
+/// whether each is meant to stay up (`holders::Standing`): each start
+/// of systemd-run's in `runs` held only by the session its name
+/// carries, [`MOST_ASKED`] at the most, since one not asked of is told.
+#[must_use]
+pub fn runs_to_ask(
+    json_lines: &str,
+    runs: &holders::Runs,
+    held: &dyn Fn(&str) -> HeldBy,
+) -> BTreeSet<String> {
+    let started = |id: &String| runs.contains_key(id);
+    failures(json_lines, &Boots::new())
+        .filter(|failure| failure.invocation.as_ref().is_some_and(started))
+        .map(|failure| failure.unit)
+        .filter(|unit| held(unit) == HeldBy::ItsName)
+        .take(MOST_ASKED)
+        .collect()
+}
+
+/// The starts the failures of `json_lines` were of that aren't among
+/// `runs`, to ask the journal of each by itself, whether systemd-run
+/// made it: `runs` is read over two days, and a run begun before them
+/// is a run all the same. [`MOST_OF_A_NAME`] of each name the day would
+/// file, and [`MOST_ASKED`] in all, at the most.
+#[must_use]
+pub fn starts_unread(json_lines: &str, runs: &holders::Runs) -> BTreeSet<String> {
+    let mut of_a_name: BTreeMap<String, usize> = BTreeMap::new();
+    failures(json_lines, &Boots::new())
+        .filter(|failure| !holders::a_run(&failure.unit))
+        .filter_map(|failure| Some((without_pids(&failure.unit), failure.invocation?)))
+        .filter(|(_, id)| !runs.contains_key(id))
+        .filter(|(name, _)| {
+            let asked = of_a_name.entry(name.clone()).or_default();
+            *asked += 1;
+            *asked <= MOST_OF_A_NAME
+        })
+        .map(|(_, id)| id)
+        .take(MOST_ASKED)
+        .collect()
+}
+
+/// Each unit that failed, from `journalctl -o json` of systemd's message
+/// for a unit that failed ([`failures`]), but for runs, each read at its
+/// own end by whoever started it: those `holders::a_run` names, and a
+/// start of systemd-run's in `runs` that nobody `held`, that only the
+/// session its name carries holds and `standing` says is a one-off, or
+/// that is a red one, which has to fail (`holders::red`). So a session
+/// is told of a program it meant to stay up, one a restart was scheduled
+/// for or a timer's turn, and of any run an owner line holds, whatever
+/// it is. A part of a name that's only digits, a scope's pid, is put as
+/// `*`, so the agents' many work scopes are one name.
+#[must_use]
+pub fn failed_units(
+    json_lines: &str,
+    runs: &holders::Runs,
+    standing: &holders::Standing,
+    held: &dyn Fn(&str) -> HeldBy,
+    ended: &Boots,
+) -> Failures {
+    let mut failed = Failures::default();
+    for failure in failures(json_lines, ended) {
+        let unit = &failure.unit;
+        if holders::a_run(unit) {
             continue;
         }
-        *named.entry(without_pids(&unit)).or_insert(0) += 1;
+        let started = |id: &String| runs.contains_key(id);
+        let left = failure.invocation.as_ref().is_some_and(started)
+            && match held(unit) {
+                HeldBy::Nobody => true,
+                HeldBy::ItsName => {
+                    holders::red(unit)
+                        || standing.one_off(unit, failure.boot.as_deref(), failure.at)
+                }
+                HeldBy::ALine => holders::red(unit),
+            };
+        if left {
+            failed.left.insert(without_pids(unit));
+        } else {
+            *failed.named.entry(without_pids(unit)).or_insert(0) += 1;
+        }
     }
-    named
+    failed
 }
 
 /// Each boot that has ended, by its id, with when its last entry was

@@ -66,6 +66,13 @@
 # with no fix said, and once it's open with its owner not on it, to each holder
 # of its subject's hub in turn, kept as a need, then to the orchestrator
 # once no holder is left to give it to.
+# A failed unit that systemd-run started is none of the day's findings
+# where nobody holds it, or where only the session its name carries does
+# and the journal keeps no restart scheduled for it and no timer of its
+# name: a one-off, read at its own end by whoever started it. A program
+# meant to stay up is started with a restart policy or by a timer, or
+# held by an owner line, and is told. The day closes the lines it filed
+# for such runs before, saying why.
 #
 # The owners are also written to ~/.config/cadence/owners.txt, one
 # `prefix=ADDRESS` a line, the very lines the tick takes as `--owner`, so

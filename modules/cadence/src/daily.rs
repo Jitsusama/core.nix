@@ -8,7 +8,7 @@
 //! Long because the day's run and the rerun's hours since, which decide
 //! together what the ledger takes, are read and tested as one.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io;
@@ -25,7 +25,7 @@ use crate::findings::order::{self, Rank};
 use crate::findings::{gone, hubs, seats};
 use crate::gate;
 use crate::health;
-use crate::holders;
+use crate::holders::{self, HeldBy};
 use crate::hour::measures;
 use crate::hour::measures::cited::agent_folder;
 use crate::judge;
@@ -55,7 +55,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         root: state_home.join("pi/agentic-harness.pi"),
     };
     let known = mesh.known();
-    let held = |unit: &str| holders::owner(unit, &told.owners, &known).is_some();
+    let held = |unit: &str| holders::held(unit, &told.owners, &known);
     let today = read(state_home, now - DAY, now, &held);
     let before = kept(&days, now);
     let mut judged = judge::judge(&today, &before);
@@ -80,6 +80,16 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         .into_iter()
         .map(|from| (from, found_again(from, now, &held)))
         .collect();
+    // The days that last found an open failure are read again ahead of
+    // the lock too, to close the lines filed for runs the day now leaves
+    // out. A mesh that names no session read as none known would have
+    // every run its name's session holds read as nobody's, so then no
+    // day is read again and nothing closes.
+    let left = if known.is_empty() {
+        BTreeMap::new()
+    } else {
+        read_again(&findings::one_off::days(&peeked, now), &held)
+    };
     // What the session logs hold is read ahead of the lock too: a log
     // with no work near its end is read far back, which shouldn't hold
     // back the hour. A typed run tells nobody, so it marks nobody told
@@ -98,6 +108,15 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let resuming = resuming_here(afresh());
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
+    let closed = findings::one_off::close(&mut ledger, &left);
+    if !closed.is_empty() {
+        eprintln!(
+            "cadence day: closed {} of the ledger's lines, each filed for a run the day \
+             now leaves out, read at its own end by whoever started it: {}",
+            closed.len(),
+            closed.join(" ")
+        );
+    }
     // The note and the day's record keep every finding found; only the
     // ledger's lines are held to the hours since (#6959's sixth round,
     // F137).
@@ -514,7 +533,8 @@ fn gates(day: &mut Day, state_home: &Path) {
 
 /// The runs systemd-run started from a day before `from`, so a run begun
 /// the day before that failed in this one is known too; one begun before
-/// that is told when it fails, as is every failure when none can be read.
+/// that is asked of by its own start when it fails ([`runs_among`]), and
+/// every failure is told when none can be read.
 fn systemd_runs(from: i64, until: &str) -> holders::Runs {
     let started = command(
         "journalctl",
@@ -530,19 +550,72 @@ fn systemd_runs(from: i64, until: &str) -> holders::Runs {
             "--grep=\\[systemd-run\\] ",
         ],
     );
-    let uid = fs::metadata("/proc/self").map_or(u32::MAX, |m| m.uid());
-    holders::systemd_runs(&started.unwrap_or_default(), uid)
+    holders::systemd_runs(&started.unwrap_or_default(), uid())
 }
 
-/// Each unit that failed between `since` and `until`, from systemd's
-/// message for a unit that failed, the account's units too, but for runs.
-fn failed(
-    since: &str,
-    until: &str,
-    runs: &holders::Runs,
-    held: &dyn Fn(&str) -> bool,
-) -> io::Result<BTreeMap<String, u32>> {
-    let failed = command(
+/// The account cadence runs as, whose manager's starts are believed.
+fn uid() -> u32 {
+    fs::metadata("/proc/self").map_or(u32::MAX, |m| m.uid())
+}
+
+/// The runs systemd-run started among the starts `invocations` names,
+/// asked of the journal by start rather than by time, which finds one
+/// however long before it began, and reads a few lines for a day read
+/// again where a day's starts are tens of thousands.
+/// None where the journal can't be read, said why: no failure is then a
+/// run's, so each is told.
+fn runs_among(invocations: &BTreeSet<String>) -> holders::Runs {
+    if invocations.is_empty() {
+        return holders::Runs::new();
+    }
+    let mut args: Vec<String> = ["-o", "json", "--no-pager"].map(str::to_owned).into();
+    for field in ["USER_INVOCATION_ID", "INVOCATION_ID"] {
+        if field == "INVOCATION_ID" {
+            args.push("+".to_owned());
+        }
+        args.push(format!("MESSAGE_ID={}", holders::STARTED));
+        args.extend(invocations.iter().map(|id| format!("{field}={id}")));
+    }
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let started = command("journalctl", &args).unwrap_or_else(|err| {
+        eprintln!("cadence: the starts of the units that failed are unread: {err}");
+        String::new()
+    });
+    holders::systemd_runs(&started, uid())
+}
+
+/// What the journal keeps up to `until` of whether each of `asked` is
+/// meant to stay up. Unread, said why, it is asked of none, so no run
+/// is taken for a one-off and each failure is told as before.
+fn standing(asked: BTreeSet<String>, until: &str) -> holders::Standing {
+    if asked.is_empty() {
+        return holders::Standing::default();
+    }
+    let matches = holders::Standing::matches(&asked);
+    let mut args = vec![
+        "-o",
+        "json",
+        "--output-fields=MESSAGE_ID,UNIT,USER_UNIT",
+        "--no-pager",
+        until,
+    ];
+    args.extend(matches.iter().map(String::as_str));
+    match command("journalctl", &args) {
+        Ok(kept) => holders::Standing::read(asked, &kept),
+        Err(err) => {
+            eprintln!(
+                "cadence: whether the runs that failed are meant to stay up is unread, so \
+                 each one a session's name holds is told as a failed unit: {err}"
+            );
+            holders::Standing::default()
+        }
+    }
+}
+
+/// systemd's message for each unit that failed between `since` and
+/// `until`, the account's units too, as `journalctl -o json` says them.
+fn failures(since: &str, until: &str) -> io::Result<String> {
+    command(
         "journalctl",
         &[
             "-o",
@@ -552,8 +625,55 @@ fn failed(
             until,
             "MESSAGE_ID=d9b373ed55a64feb8242e02dbe79a49c",
         ],
-    )?;
-    Ok(day::failed_units(&failed, runs, held, boots_ended()))
+    )
+}
+
+/// Each unit that failed between `since` and `until`, but for runs, and
+/// the runs left out.
+fn failed(
+    since: &str,
+    until: &str,
+    runs: &holders::Runs,
+    held: &dyn Fn(&str) -> HeldBy,
+) -> io::Result<day::Failures> {
+    Ok(judged(&failures(since, until)?, runs, until, held))
+}
+
+/// What the failures the journal said, `failed`, read as: `runs` and
+/// each run begun before the days those were read over, asked of by
+/// its own start, then whether each one a name alone holds is meant
+/// to stay up, as the journal keeps it up to `until`.
+fn judged(
+    failed: &str,
+    runs: &holders::Runs,
+    until: &str,
+    held: &dyn Fn(&str) -> HeldBy,
+) -> day::Failures {
+    let mut runs = runs.clone();
+    runs.extend(runs_among(&day::starts_unread(failed, &runs)));
+    let standing = standing(day::runs_to_ask(failed, &runs, held), until);
+    day::failed_units(failed, &runs, &standing, held, boots_ended())
+}
+
+/// What each day that ended at one of `days` reads as by the rule as
+/// it is now, by when it ended: its failed units, and the runs left
+/// out. A day whose journal can't be read is left unread, said why,
+/// and closes nothing.
+fn read_again(days: &BTreeSet<i64>, held: &dyn Fn(&str) -> HeldBy) -> BTreeMap<i64, day::Failures> {
+    let mut again = BTreeMap::new();
+    for to in days {
+        let until = format!("--until=@{to}");
+        match failures(&format!("--since=@{}", to - DAY), &until) {
+            Ok(failed) => {
+                let read = judged(&failed, &holders::Runs::new(), &until, held);
+                again.insert(*to, read);
+            }
+            Err(err) => {
+                eprintln!("cadence: the failed units of a day read again are unread: {err}");
+            }
+        }
+    }
+    again
 }
 
 /// How long journalctl may take to list the boots, a read of its files'
@@ -607,7 +727,7 @@ fn crashes_read(dumps: io::Result<String>) -> Option<BTreeMap<String, u32>> {
 /// finding read again is judged by, and nothing else, as they're read
 /// before the ledger is held. A kind that couldn't be read is left out and
 /// said why, so its findings stay found rather than read as none.
-fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
+fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> HeldBy) -> Day {
     let since = format!("--since=@{from}");
     let until = format!("--until=@{to}");
     let mut day = Day {
@@ -626,14 +746,14 @@ fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
     let runs = systemd_runs(from, &until);
     match failed(&since, &until, &runs, held) {
         Ok(units) => {
-            day.named.insert("failed".to_owned(), units);
+            day.named.insert("failed".to_owned(), units.named);
         }
         Err(err) => eprintln!("cadence: the failed units since the last read are unread: {err}"),
     }
     day
 }
 
-fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
+fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> HeldBy) -> Day {
     let since = format!("--since=@{from}");
     let until = format!("--until=@{to}");
     let mut day = Day {
@@ -655,7 +775,9 @@ fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> D
     let runs = systemd_runs(from, &until);
     day.named.insert(
         "failed".to_owned(),
-        failed(&since, &until, &runs, held).unwrap_or_default(),
+        failed(&since, &until, &runs, held)
+            .unwrap_or_default()
+            .named,
     );
 
     let kernel = command(
@@ -736,7 +858,7 @@ fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> D
         day.figures.extend(machine::figures(&json));
         day.named.insert(
             "unstamped".to_owned(),
-            machine::unstamped(&json, &runs, held),
+            machine::unstamped(&json, &runs, &|unit| held(unit) != HeldBy::Nobody),
         );
     }
     day

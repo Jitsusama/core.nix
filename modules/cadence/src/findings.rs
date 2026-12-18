@@ -29,6 +29,7 @@ use crate::{DAY, holders, write_whole};
 
 pub mod gone;
 pub mod hubs;
+pub mod one_off;
 pub mod order;
 pub mod seats;
 pub mod shown;
