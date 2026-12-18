@@ -253,27 +253,33 @@ describe("a finding for a cell no presence holds", () => {
 });
 
 describe("an answer written to a cell no presence holds, which a record says ended", () => {
-	/** A question a live peer put this session, which the answer names. */
-	const putHere = () =>
-		fromElsewhere({
+	/**
+	 * A session here answering, as an `intent` message written to
+	 * ZQ7K2M, what a live peer put it: that message's id, the tool's
+	 * answer and its words.
+	 */
+	async function answering(intent: string) {
+		const { tools } = await startSession();
+		const put = fromElsewhere({
 			from: "WCJQSG",
 			to: ["@7M6JKG"],
 			intent: "finding",
 			text: "send it where the claim went",
 		});
+		const answer = await tools.get("mesh_send")?.execute("call-1", {
+			to: "zq7k2m",
+			intent,
+			text: "the claim is closed",
+			re: put.id,
+		});
+		return { re: put.id, answer, said: answer?.content[0]?.text ?? "" };
+	}
 
 	it("goes to the live cell on its hypha, still answering what it names", async () => {
 		hypha(ENDED, { status: "concluded", asker: "P9R1KI" });
 		cellOn(ENDED, "XP2B6K");
-		const { tools } = await startSession();
-		const asked = putHere();
 
-		const said = await sending(tools, {
-			to: "zq7k2m",
-			intent: "fyi",
-			text: "the claim is closed",
-			re: asked.id,
-		});
+		const { re, said } = await answering("fyi");
 
 		expect(said).toContain(
 			"Not written to ZQ7K2M: no session goes by ZQ7K2M: its cell ended. This fyi went on by itself to XP2B6K, which shows a presence on its hypha QEST-20261217-ZQ7K2M «Count the Sends Refused». Sent as",
@@ -282,7 +288,7 @@ describe("an answer written to a cell no presence holds, which a record says end
 			{
 				to: ["@XP2B6K"],
 				intent: "fyi",
-				re: asked.id,
+				re,
 				text: "The mesh sent this fyi on: it was addressed to ZQ7K2M, which no session goes by now, and its hypha is QEST-20261217-ZQ7K2M. the claim is closed",
 			},
 		]);
@@ -291,22 +297,15 @@ describe("an answer written to a cell no presence holds, which a record says end
 	it("goes to the cell its record names as asking for it where no live cell is on its hypha", async () => {
 		hypha(ENDED, { status: "concluded", asker: "P9R1KI" });
 		cellOn("QEST-20261021-5GV2AH", "P9R1KI");
-		const { tools } = await startSession();
-		const asked = putHere();
 
-		const answer = await tools.get("mesh_send")?.execute("call-1", {
-			to: "zq7k2m",
-			intent: "finding",
-			text: "the claim is closed",
-			re: asked.id,
-		});
+		const { re, answer, said } = await answering("finding");
 
-		expect(answer?.content[0]?.text).toContain(
+		expect(said).toContain(
 			"Not written to ZQ7K2M: no session goes by ZQ7K2M: its cell ended. This finding went on by itself to P9R1KI, which its hypha's record names as the cell that asked for it. Sent as",
 		);
 		expect(answer).not.toHaveProperty("isError");
 		expect(sentOut()).toMatchObject([
-			{ to: ["@P9R1KI"], intent: "finding", re: asked.id },
+			{ to: ["@P9R1KI"], intent: "finding", re },
 		]);
 	});
 
@@ -316,19 +315,12 @@ describe("an answer written to a cell no presence holds, which a record says end
 			startedByAs: "P9R1KI",
 		});
 		cellOn("QEST-20261021-5GV2AH", "P9R1KI");
-		const { tools } = await startSession();
-		const asked = putHere();
 
-		const said = await sending(tools, {
-			to: "zq7k2m",
-			intent: "fyi",
-			text: "the claim is closed",
-			re: asked.id,
-		});
+		const { re, said } = await answering("fyi");
 
 		expect(said).toContain(
 			"that its session ended: its cell ended. This fyi went on by itself to P9R1KI, which its machine's node names as the cell that started it. Sent as",
 		);
-		expect(sentOut()).toMatchObject([{ to: ["@P9R1KI"], re: asked.id }]);
+		expect(sentOut()).toMatchObject([{ to: ["@P9R1KI"], re }]);
 	});
 });
