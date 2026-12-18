@@ -25,6 +25,7 @@ use crate::row::{self, Place, Row};
 use crate::session::{self, Session};
 use crate::spoken::Spoken;
 use crate::standing::{self, Standing, Stands, Stuck};
+use crate::wants::relayed;
 
 /// Every act a cell's row may offer, in the order every kind keeps: its
 /// ask, then what leaves it as it is, what marks it, what holds it, and
@@ -450,12 +451,18 @@ fn act(id: &str, old: &Row, address: &str, starred: bool) -> Value {
 /// the favourites always, so it has no star to give or take; and one
 /// ended is only read. One standing at the top is there to be spoken
 /// to, so its Talk comes ahead of its Go To and Return on it talks
-/// (B3QV1X's ruling, 2026-12-14).
+/// (B3QV1X's ruling, 2026-12-14). One this machine only hears of
+/// (wants/relayed.rs) is offered no Answer and no Park, as its session's
+/// row offers no act that steers it (`standing::acts_afar`): its
+/// Answer opened a field for words the node passes on to nobody, and
+/// what it asks is picked from on its row in For You.
 fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
     let address = cell.session.address();
+    let afar = relayed::on(cell.session.presence()).is_some();
     let offered = |id: &str| match (cell.stands, id) {
         (Standing::Ended, _) => matches!(id, "details" | "more"),
         (Standing::Unreachable, _) if REACH.contains(&id) => false,
+        (_, "answer" | "park") if afar => false,
         (_, "favourite") => cell.session.at_top().is_none(),
         // Offered only where it would park now and nothing in sight
         // refuses it: one busy parks only once its turn ends, one

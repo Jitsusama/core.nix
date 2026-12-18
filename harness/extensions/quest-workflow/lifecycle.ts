@@ -55,7 +55,7 @@ import { firstPromptPending } from "../../lib/internal/session/first-prompt.ts";
 import { getLastEntry } from "../../lib/internal/session/state.ts";
 import { questSessionName } from "./render.ts";
 import { readRecord } from "./sessions/records.ts";
-import { noteStartedOn } from "./sessions/started-on.ts";
+import { noteStartedOn, settleHowBegun } from "./sessions/started-on.ts";
 import type { QuestState } from "./state.ts";
 
 export {
@@ -556,6 +556,7 @@ export function resolveStartup(
 	state.lastPersistedKey = undefined;
 	pendingWords(ctx).hints = hints;
 	const autoloadId = hints.questId;
+	settleHowBegun(autoloadId, ctx);
 	const startsOn =
 		autoloadId && loadQuest(state, pi, autoloadId).ok ? autoloadId : undefined;
 	// Kept once: what a spawn from inside a sandbox is held to.
@@ -586,8 +587,7 @@ export function resolveStartup(
 	if (restore(state, pi, ctx, behind)) {
 		return { source: "persisted", questId: state.questId };
 	}
-	// A log that names a quest has said; the record answers only one
-	// that never did.
+	// A log naming a quest has said; the record answers only one that didn't.
 	if (!state.pendingQuest && restoreFromRecord(state, pi, ctx)) {
 		return { source: "record", questId: state.questId };
 	}

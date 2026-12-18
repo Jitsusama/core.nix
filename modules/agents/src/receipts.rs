@@ -38,6 +38,11 @@
 //! sent none of those either, so none is served to one: three dones
 //! handed a session would else take the place of how an answer of
 //! his to an ask of it went.
+//!
+//! A portal names the talk of an approval's answer its key gave by
+//! the same shape, counted from two to the fortieth by its process
+//! (modules/portal's src/looks/answer/keyed.rs), and follows that
+//! talk itself from the node; it is served to no shell either.
 
 use std::collections::HashMap;
 

@@ -3036,8 +3036,11 @@ where it reads none so, keeps no record of that machine or was said
 none: it is not known, never a word that the person is away. The
 answer stands as last heard after the link has gone, so
 `heard` says how old it is. It asks no other machine and changes
-nothing. It is the machine's own word, as all it says of itself
-is, and opens nothing.
+nothing. The node told the file reads it once more, by one look
+that waits on nothing, as an act its machine holds to the person's
+line is asked, and runs none for a line no newer than an away word
+(`typed_within_s`, The Socket). It is the machine's own word, as all
+it says of itself is, and opens nothing.
 
 Its `talked` says how much each cell of its own that declares a
 subject talked lately, by the address the cell is reached at, in
@@ -4742,6 +4745,38 @@ The placement log's judgement of such a machine carries
 from it for a machine that isn't cordoned as neither a herd nor a
 regret. A node older than the key only weighs it, so it orders only
 work placed by a node that reads it.
+A node that made a machine tells the session its make was booked
+for of each taint that machine declares of itself as `prefer_not`,
+the key `cordoned` aside: once as the machine comes to declare the
+key and once more as it stops declaring it. It tells in a finding
+from `mycelium@<machine>` to that session, one finding a session at
+each minute's look, of 20 taints at most, the rest told at a later
+look.
+It opens `A taint changed on a machine this node made for you:`,
+or with their number where there are more, and a line of it names
+the machine, the key and, of one that came, its `why`, each of the
+machine's own words on one line and between quotes, as `tern
+declares that it would rather not take work, by its taint
+"no-nix-cache": "it holds no credential"` and `tern has stopped
+declaring that it would rather not take work by its taint
+"no-nix-cache"`. What it told it keeps in
+`rather-not-told-<realm>.jsonl` beside `starts.jsonl`, a line a
+taint, `{"machine", "place", "key"}`, so a node started again tells
+of nothing that hasn't changed, and a machine made again under a
+name, at another place, is told of as its own. It reads the file
+once, as it starts, and holds what it told in memory; it writes the
+file whole as a taint it told of changes or a made machine is let
+go, and a look that finds nothing changed opens no file. A finding
+that can't be sent is sent at a later look. Where the file can't be read
+as the node starts, each taint is told of once more, and where it
+can't be written, once more after the node next starts, which the
+log says once.
+A machine's record that says nothing of what it declares changes
+nothing, and neither does a machine let go. A make booked for the
+person, or for no session the node proved, names nobody to tell: the
+log says each such taint as it changes, once, as `nobody is told
+that` and the line, with why.
+A node from before this tells of none.
 Of the machines in the first tier, heard and neither over nor
 saturated, one whose `work_disk` is past its first line goes after
 every one whose isn't, for work that doesn't tolerate
@@ -13727,9 +13762,29 @@ apart says one; and one whose newest line is older, as `<machine>
 runs <name> only within <seconds> s of the person's line to <address>
 from there, and the newest its node saw was <seconds> s ago. Tell
 the person's steward what it would do, or ask again once the person
-writes to <address> from there`. Neither names a command
+writes to <address> from there`. The seconds end early as the person
+goes away, where the node is told the file that says whether they
+are at its machine (`mycelium node --here-mark FILE`). It reads that
+file as each such act is asked, by one look that waits on nothing,
+and while the file says `away` a session whose newest line the node
+saw no later than the file was last written, to the millisecond, is
+refused as `<machine> runs <name> only while the person is at it:
+they went away <seconds> s ago. Nothing is run, now or at their
+return: say so in your reply, and ask again once they write
+to <address> from there`, the seconds counted from that write. So the
+line that sends the person away lets no such act run once its away
+word is laid, and since a refused act is kept nowhere, nothing runs
+at their return. A line the node saw after that write lets its
+session ask: the word is the whole machine's, and a person writing
+to one session is at it. The file only narrows. A node told none, as
+one on a machine the person never sits at, and a file that isn't
+there, can't be read, reads empty or holds any other word leave the
+act held by its seconds alone, and what a made machine keeps of its
+maker's word is not read. None of the three names a command
 for the person: a session can't make them write. What it doesn't
-hold. A key the person types in a window joined to a session on
+hold. Once the file says `here` again, a line from before the person
+went away lets its session ask for what is left of its seconds. A
+key the person types in a window joined to a session on
 another machine passes one program of this machine's alone, the
 one that hands it on, so it lets an act run only where that program
 says `Keyed` and the machine declares it as `proves_keys`: where

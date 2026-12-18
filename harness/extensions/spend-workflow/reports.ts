@@ -16,6 +16,7 @@ import { citeListing } from "../../lib/core/result/listing.ts";
 import type { openSessionStore } from "../../lib/core/result/location.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
+import { hyphaeAbove } from "../../lib/internal/spend/missions-under.ts";
 import { ledgerScope, toldLedgerTools } from "../../lib/ledger/index.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
@@ -25,7 +26,7 @@ import { formatAudit } from "./audit.ts";
 import { gatherAudit } from "./audit-input.ts";
 import { sessionsDir } from "./indexer.ts";
 import { formatMissions, missionsOrdered } from "./missions.ts";
-import { gatherMissions } from "./missions-input.ts";
+import { gatherMissions, type MissionsSources } from "./missions-input.ts";
 import {
 	formatPaybackReplay,
 	formatQueryAnswer,
@@ -95,18 +96,24 @@ export interface ReportSources {
 }
 
 /**
- * The title of each quest this machine holds, by its id; none where
- * the quests can't be read, since a row without its title still reads.
+ * What the hyphae this machine holds under `root` say for the
+ * missions' rows: the title of each by its id, and who each is under;
+ * none where they can't be read, since a row without them still reads.
  */
-export function questTitles(): (quest: string) => string | undefined {
+export function hyphaeSaid(
+	root: string = questsDir(),
+): Pick<MissionsSources, "titleOf" | "above"> {
 	let index: ReturnType<typeof questsListed>;
 	try {
-		index = questsListed(questsDir());
+		index = questsListed(root);
 	} catch {
-		// Quests that can't be read title no row.
+		// Hyphae that can't be read title no row and put none under another.
 		index = undefined;
 	}
-	return (quest) => index?.quests.get(quest)?.doc.title ?? undefined;
+	return {
+		titleOf: (quest) => index?.quests.get(quest)?.doc.title ?? undefined,
+		...(index === undefined ? {} : { above: hyphaeAbove(index) }),
+	};
 }
 
 /**
@@ -216,7 +223,7 @@ async function missionsReport(
 			trunkHeld: trunkHeldDir(),
 			built: await from.built(),
 			gh: from.gh,
-			titleOf: questTitles(),
+			...hyphaeSaid(),
 			shared: { quests: questsDir(), machine: thisMachine() },
 		},
 	);
