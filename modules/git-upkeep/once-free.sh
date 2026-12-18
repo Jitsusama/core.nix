@@ -23,7 +23,8 @@
 # leaves the same way. So does a start before DUE, which is a hand's.
 #
 # It opens with the day and the time, since the log launchd keeps for
-# it holds no other.
+# it holds no other, and before it refuses anything, since that line
+# is what makes a night of a start for the reader of that log.
 #
 # Usage: git-upkeep-once-free DUE TRIES EVERY BAR... --then COMMAND...
 # Becomes COMMAND once no BAR bars it, so it exits as COMMAND does;
@@ -64,6 +65,13 @@ wrongly() {
 	exit 64
 }
 
+# The night's opening, before anything is refused: a start that goes
+# wrong is then a night its reader counts as one that didn't finish
+# (unkept.sh), and not one that never was.
+date=${UPKEEP_DATE:-date}
+now=$("${date}" '+%F %T')
+say "${now}: asks whether it may start"
+
 (($# >= 3)) || wrongly "give it DUE, TRIES, EVERY, each BAR, --then and a command"
 due_at=$1
 tries=$2
@@ -83,7 +91,6 @@ wait=${UPKEEP_BAR_WAIT:-30}
 [[ ${wait} =~ ^[0-9]+$ ]] || wrongly "UPKEEP_BAR_WAIT is a whole number, not ${wait@Q}"
 apart=${UPKEEP_ASKS_APART:-5}
 [[ ${apart} =~ ^[0-9]+$ ]] || wrongly "UPKEEP_ASKS_APART is a whole number, not ${apart@Q}"
-date=${UPKEEP_DATE:-date}
 for bar in "${bars[@]}"; do
 	[[ ! -x ${bar} ]] || continue
 	echo "git-upkeep-once-free: ${bar} isn't a program, so nothing was run" >&2
@@ -109,8 +116,6 @@ asks_the_bars() {
 	done
 }
 
-now=$("${date}" '+%F %T')
-say "${now}: asks whether it may start"
 due=$("${date}" -d "${due_at}" +%s)
 # The longest a try may take past the wait before it: each BAR asked
 # twice, and the seconds between the two asks.

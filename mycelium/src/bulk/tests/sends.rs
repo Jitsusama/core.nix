@@ -22,6 +22,8 @@ use super::{QUEST, SESSION, Tern, bytes};
 use crate::hold::in_hand;
 use crate::share::tree::content;
 
+mod handed;
+
 /// Kestrel, which sends: its scratch and its folder of holds under
 /// a temporary folder, the machines it sends to, and what its dials
 /// came to.

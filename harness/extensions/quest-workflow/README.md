@@ -906,7 +906,10 @@ while it waits its turn leaves without running.
   `quest-temp/<ID>/` in the cache folder instead: a folder of the
   account's alone that no group can write, nor any folder above it,
   which conclude and retire remove with the scratch and a carry
-  takes nothing of. `GOCACHE` and
+  takes nothing of. What the scratch folder's `tmp/` still holds
+  from before the link led there is moved into it as a command starts:
+  what the account made itself, no link, and never over a name that
+  stands there. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
@@ -1039,7 +1042,13 @@ while it waits its turn leaves without running.
   or more files than are asked for, the answer counts what
   was not read and names `mesh_recall` with the words sought,
   and says only of the part that was read that it holds
-  nothing. A
+  nothing. `show` also takes such a hypha with what is read
+  beneath it after a slash: a document's id, read in one call
+  with its hypha never shown; `attachments`, which lists what
+  the hypha attaches; or one of those by the name the list
+  gives, said whole where it is short and outlined as a
+  document is where it is long
+  (`lib/internal/quest/documents/far-attached.ts`). A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
   list or a `find` is still the room's own files alone. A

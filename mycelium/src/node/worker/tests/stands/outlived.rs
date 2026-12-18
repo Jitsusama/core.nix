@@ -1,16 +1,15 @@
-//! A hold that outlives the session it was for, on a room: the end
-//! of such a hold is no word of a session later than that session
-//! itself last said anything in its seat. The node keeps a seat's
-//! presence standing after its program went, past a hang-up while
-//! the hold lives and as parked where its last word was that it
-//! parked, so each case here leaves its seat as the worker socket
-//! does: one carried away whose hold ended hours after is kept as
-//! having left, by the node that saw it and by one started since,
-//! and one that spoke on past its leaving is ended by its hold's end
-//! all the same.
+//! A hold that outlives the session it was for, on a worker: the end of
+//! such a hold is no word of a session later than that session itself last
+//! said anything in its place. The node keeps a session's presence standing
+//! after its program went, past a hang-up while the hold lives and as
+//! parked where its last word was that it parked, so each case here leaves
+//! its session as the worker socket does: one carried away whose hold ended
+//! hours after is kept as having left, by the node that saw it and by one
+//! started since, and one that spoke on past its leaving is ended by its
+//! hold's end all the same.
 //!
-//! Long because each case stands a room, a seat and a hold of its
-//! own with the same few helpers, which a second file would repeat.
+//! Long because each case stands a worker, a session and a hold of its own
+//! with the same few helpers, which a second file would repeat.
 
 use std::fs;
 use std::path::Path;
@@ -72,7 +71,7 @@ fn over(node: &Shared<Memory>, holdings: &Holdings, hold: &str, ago: jiff::Signe
     holdings.let_go_ended(node);
 }
 
-/// The line the file of seats in `dir` keeps of `session`, if any.
+/// The line the file of places in `dir` keeps of `session`, if any.
 fn held_of(dir: &Path, session: &str) -> Option<Value> {
     let kept = fs::read_to_string(dir.join("seats-work.jsonl")).ok()?;
     (kept.lines())
@@ -114,11 +113,11 @@ async fn a_hold_that_outlives_a_session_that_hung_up_and_left_ends_no_such_sessi
     assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
 }
 
-// The same of a seat that left as a room's session leaves on a
-// carry: it says it parked and marks its own hold parked, so the
-// node keeps it there, to be woken, until the other machine holds
-// it. Where that hold is ended later than one leaving could still
-// speak here, its end is no end of that seat.
+// The same of a session that left as a worker's session leaves on a carry:
+// it says it parked and marks its own hold parked, so the node keeps it
+// there, to be woken, until the other machine holds it. Where that hold is
+// ended later than one leaving could still speak here, its end is no end of
+// that session.
 #[tokio::test]
 async fn a_hold_a_carried_session_left_parked_ends_no_such_session_hours_after() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -143,10 +142,10 @@ async fn a_hold_a_carried_session_left_parked_ends_no_such_session_hours_after()
     assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
 }
 
-// What a seat last said is kept past the node's life once its
-// presence is seen there no more, and a node started after reads
-// it: of a seat kept before any node kept that, when it was taken
-// as the hold's. Neither node saw a presence of either since.
+// What a session last said is kept past the node's life once its presence
+// is seen there no more, and a node started after reads it: of a session
+// kept before any node kept that, when it was taken as the hold's. Neither
+// node saw a presence of either since.
 #[tokio::test]
 async fn a_node_started_since_knows_what_a_session_last_said_as_the_one_before_kept_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -171,8 +170,8 @@ async fn a_node_started_since_knows_what_a_session_last_said_as_the_one_before_k
     }
 }
 
-// What the node started after reads is written as a seat's presence
-// is first seen there no more: what it last said, as it said it.
+// What the node started after reads is written as a session's presence is
+// first seen there no more: what it last said, as it said it.
 #[tokio::test]
 async fn what_a_session_last_said_is_kept_once_its_presence_is_gone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -249,8 +248,8 @@ async fn an_end_a_machine_notes_keeps_the_rules_it_was_judged_by() {
     );
 }
 
-// A seat that spoke on past the hour its carry is taken for never
-// left by it: its hold's end is its end, as it was.
+// A session that spoke on past the hour its carry is taken for never left
+// by it: its hold's end is its end, as it was.
 #[tokio::test]
 async fn a_session_that_spoke_on_past_its_carrys_hour_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -296,9 +295,9 @@ async fn a_session_with_no_word_of_leaving_is_ended_as_its_hold_ended() {
     );
 }
 
-// A hold's end stays the latest its seat is taken to have spoken:
-// one whose presence says a later time than its hold ended, with a
-// carry that hold's end falls within, left by it as it did.
+// A hold's end stays the latest its session is taken to have spoken: one
+// whose presence says a later time than its hold ended, with a carry that
+// hold's end falls within, left by it as it did.
 #[tokio::test]
 async fn a_session_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -316,9 +315,9 @@ async fn a_session_is_taken_to_have_spoken_no_later_than_its_hold_ended() {
     assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
 }
 
-// A node started since takes what a seat last said as the one
-// before kept it, over when the seat was taken: one kept as having
-// spoken past its carry's hour is ended by its hold's end.
+// A node started since takes what a session last said as the one before
+// kept it, over when the session was taken: one kept as having spoken past
+// its carry's hour is ended by its hold's end.
 #[tokio::test]
 async fn what_was_kept_of_a_sessions_last_word_is_read_over_when_it_was_taken() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -350,8 +349,8 @@ async fn a_claimed_session_with_an_ended_presence_in_its_session_stands_by_one_r
     carried(&node, &id, mins(180));
     let command = json!(["pi", "--session", id]);
     records(&node.held.join(format!("{HOLD}.json")), "command", command);
-    // Its presence is left in its seat, ended, as one a node before
-    // this put is, and that seat's hold is over.
+    // Its presence is left in its place, ended, as one a node before this
+    // put is, and that place's hold is over.
     let body = (node.store.presences().into_iter())
         .find(|kept| kept.session == id)
         .expect("its presence");
@@ -394,7 +393,7 @@ async fn an_end_a_node_before_noted_keeps_the_rules_it_was_noted_by() {
         let began = json!({"began": back(mins(9 * 24 * 60)).to_string()});
         fs::write(&file, format!("{began}\n{noted}\n")).expect("the ends are laid");
         machine.ends = Arc::new(every::kept_in(&file));
-        // Its seat's hold ended as asked, which its end is told once,
+        // Its session's hold ended as asked, which its end is told once,
         // the rest as it was noted.
         let mut told = noted.clone();
         told["how"] = json!("asked");
@@ -476,9 +475,9 @@ async fn a_leaving_seen_while_a_session_stood_is_kept_once_what_said_it_is_gone(
     assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
 }
 
-// The same of a seat that left parked, as a room's session leaves
-// on a carry, and of a node started after the one that saw it
-// leave: the leaving is kept with the seat, in its file.
+// The same of a session that left parked, as a worker's session leaves on a
+// carry, and of a node started after the one that saw it leave: the leaving
+// is kept with its place, in its file.
 #[tokio::test]
 async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -498,8 +497,8 @@ async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() 
     assert!(stands(&machine.store, &id), "the node keeps its park");
     looks(&machine);
     fs::remove_dir_all(dir.path().join("scratch")).expect("its scratch is cleared");
-    // A node started since reads the seats that one kept, and sees
-    // the hold end.
+    // A node started since reads the places that one kept, and sees the
+    // hold end.
     let since = tempfile::tempdir().expect("a temporary folder");
     let sessions = "seats-work.jsonl";
     fs::copy(dir.path().join(sessions), since.path().join(sessions)).expect("the seats it kept");
@@ -510,10 +509,10 @@ async fn a_leaving_kept_with_a_parked_session_is_read_by_a_node_started_since() 
     assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
 }
 
-// What is kept of a seat's leaving is kept once: what says it left
-// may say so later at each look, as another machine's word of it
-// does each minute, and is no cause to write while what is kept
-// covers what the seat last said.
+// What is kept of a session's leaving is kept once: what says it left may
+// say so later at each look, as another machine's word of it does each
+// minute, and is no cause to write while what is kept covers what the
+// session last said.
 #[tokio::test]
 async fn a_leaving_kept_of_a_session_is_kept_once_though_what_says_it_moves() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -534,10 +533,9 @@ async fn a_leaving_kept_of_a_session_is_kept_once_though_what_says_it_moves() {
     assert_eq!(kept["left"], first, "what was kept covers it still");
 }
 
-// What says a seat left is a file any program of the room's
-// account can lay, timed as it likes. What the node keeps of one
-// says no later than such a sign seen at that look could: a quarter
-// of an hour on.
+// What says a session left is a file any program of the machine's account
+// can lay, timed as it likes. What the node keeps of one says no later than
+// such a sign seen at that look could: a quarter of an hour on.
 #[tokio::test]
 async fn a_leaving_kept_says_no_later_than_a_quarter_hour_past_its_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -591,9 +589,9 @@ async fn a_leaving_a_done_file_said_outlives_the_refusal_of_a_carry() {
     assert!(left(kept.as_ref()), "it is kept as having left: {kept:?}");
 }
 
-// A seat that came back, spoke, and left again is kept by its
-// later leaving: one kept that no longer covers what the seat last
-// said gives way to one seen that does.
+// A session that came back, spoke, and left again is kept by its later
+// leaving: one kept that no longer covers what the session last said gives
+// way to one seen that does.
 #[tokio::test]
 async fn a_leaving_seen_after_a_session_spoke_past_the_one_kept_takes_its_place() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -650,8 +648,8 @@ async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines
         "for the machine its mark named"
     );
 
-    // A mark is a file any program of the seat's account writes: a
-    // word of it that is no machine's name is kept with no seat.
+    // A mark is a file any program of the session's account writes: a word
+    // of it that is no machine's name is kept with no place.
     let beside = tempfile::tempdir().expect("a temporary folder");
     let (mut machine, _file) = worker_machine_keeping(beside.path(), Some(P4242), &[]);
     let handover = handing(&mut machine, beside.path());
@@ -670,9 +668,8 @@ async fn the_machine_a_session_started_on_is_kept_with_it_where_it_is_a_machines
     );
 }
 
-// A seat that spoke on past the leaving kept of it never left by
-// it: its hold's end is its end, what said it left cleared away or
-// not.
+// A session that spoke on past the leaving kept of it never left by it: its
+// hold's end is its end, what said it left cleared away or not.
 #[tokio::test]
 async fn a_session_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -697,9 +694,9 @@ async fn a_session_that_spoke_on_past_what_said_it_left_is_ended_by_its_holds_en
     assert_eq!(kept["why"], "ended", "it spoke on, and ended here: {kept}");
 }
 
-// A seat that refused its carry and ended before the node looked
-// again is ended: the carry it refused says no leaving, whatever a
-// look before the refusal saw of it.
+// A session that refused its carry and ended before the node looked again
+// is ended: the carry it refused says no leaving, whatever a look before
+// the refusal saw of it.
 #[tokio::test]
 async fn a_session_that_refused_its_carry_and_ended_within_a_look_is_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -720,8 +717,8 @@ async fn a_session_that_refused_its_carry_and_ended_within_a_look_is_ended() {
     assert_eq!(kept["why"], "ended", "having refused: {kept}");
 }
 
-// A seat that runs on while a carry of it is in its hour stands:
-// what is seen of a leaving unseats none that speaks.
+// A session that runs on while a carry of it is in its hour stands: what is
+// seen of a leaving unseats none that speaks.
 #[tokio::test]
 async fn a_session_that_runs_on_through_its_carrys_hour_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -769,9 +766,9 @@ async fn a_session_that_refused_a_later_carry_than_the_one_kept_of_it_is_ended()
     assert_eq!(kept["why"], "ended", "having refused the later: {kept}");
 }
 
-// A seat a carry was ordered of that left later by a done file
-// left by the later of the two, as its ends line says until when:
-// what one sign says never hides what a later one does.
+// A session a carry was ordered of that left later by a done file left by
+// the later of the two, as its ends line says until when: what one sign
+// says never hides what a later one does.
 #[tokio::test]
 async fn a_session_that_left_later_than_the_leaving_kept_of_it_left_by_the_later() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -879,8 +876,8 @@ async fn a_session_whose_kept_leaving_doesnt_read_is_a_session_still() {
     looks(&machine);
     present.leave();
     looks(&machine);
-    // A node started since reads the seats that one kept, one of
-    // them saying of its leaving what no node wrote.
+    // A node started since reads the places that one kept, one of them
+    // saying of its leaving what no node wrote.
     let since = tempfile::tempdir().expect("a temporary folder");
     let sessions = "seats-work.jsonl";
     let kept = fs::read_to_string(dir.path().join(sessions)).expect("the seats it kept");

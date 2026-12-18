@@ -793,9 +793,10 @@ the change's head. The plan is compiled here without the diff,
 as one review of a verdict, a summary and line remarks, and is
 held to the same prose and workings gates and the same publish
 gate. The session's node is then asked for the act
-`review-post` on the machine that made this one, with the
-change's page as the act's one word and the draft, as JSON, on
-its standard input. A strict session asks no act: it is told to
+`review-post` on the machine that made this one
+(`mycelium act review-post --on HOME --input -- PAGE`), with
+the change's page as the act's one word and the draft, as JSON,
+on its standard input. A strict session asks no act: it is told to
 hand its review to the session that asked for the work.
 
 Whether the review is posted is judged on the person's machine,
@@ -807,14 +808,31 @@ and still at that commit, and its author is on that machine's
 `review.posting.authors` list, within the entry's repositories
 and paths and, for an entry with `whenAsked`, while the host
 says the person is asked to review it; or the person's
-arrangement with the author says post. Their bidding to be
+arrangement with the author says post. A row that names
+repositories (`--repo OWNER/NAME`, or `OWNER/*`) holds the review,
+and the branch update, to them, as it holds the push. Their bidding to be
 shown a review first, or declining one, holds it. One review
 goes on a change at a head by this road, and where this road
 approved a change, a later approval or request for changes is
 posted only where the host says the person is asked again. A
 remark whose line is not in the diff goes into the summary
-there. What was posted is a line in that machine's own record
-(`posted-for-machines.jsonl`, in the review state folder).
+there. What is posted is a line in that machine's own record
+(`posted-for-machines.jsonl`, in the review state folder),
+written before the post: where the line can't be written nothing
+is posted, and where the host then takes no review the line is
+taken back.
+
+Run in a fence, that program is given no socket of the node's to
+read the person's biddings and arrangements from. The act's row
+then names a reader its node runs before the fence, once for each
+(`scripts/pi-review-said-at-node.ts bidding` and `arrangement`, with
+`--realm NAME` where the machine holds more than one), and lays
+what each prints as a read-only file the program finds in
+`PI_REVIEW_BIDDINGS` and `PI_REVIEW_ARRANGEMENTS`
+(`lib/mesh/biddings-told.ts`). Both are named or neither: with one,
+or a file that doesn't read, nothing is posted. The reader ends
+without a line where no node lists the kind, so no post is made on
+a guess of what the person said.
 
 A review that is not posted leaves the draft whole, and its
 refusal says the machine, the cause and a way on. One held
@@ -824,6 +842,33 @@ host answers; no row is laid for the person and no word is
 asked of them. Only the review goes by this road: a reply, a
 resolution, a reaction and every read of the change still ask
 the host from the refused machine, and are refused there.
+
+## A Pull's Branch Brought Up From Its Base
+
+No tool here brought a pull's branch up from its base, so a
+session ran the host's CLI for it in its shell. On 17 December
+one did so on a machine the host refuses by its address, was
+refused, and the person's steward ran it by hand from another
+machine.
+
+`review_offer update` asks the host for it
+(`tools/offer-update.ts`, `lib/core/review/posting/home/update.ts`),
+at the head the host was just read to hold, so a branch that
+moved meanwhile is refused. It is held to the person's own work:
+the host says the pull is open and its author is the account
+signed in, or the host is asked for nothing. Where the host
+refuses this machine, the session's node is asked for the act
+`pull-update` on the machine that made this one, with the pull's
+page as its one word, and the program that act runs
+(`scripts/pi-pull-update-at-home.ts`) judges the same way there.
+A strict session asks no act and is told so. Each pass and
+refusal is a line of `written-for-machines.jsonl` in the review
+state folder of the machine that asked the host.
+
+The answer says the commit the branch stood at. Its new head is
+the host's to say, and a checkout on a machine the host refuses
+can't fetch it: a push from that checkout afterwards names a head
+the host no longer holds, and is refused as moved.
 
 ## A Round While It Runs
 
@@ -1369,9 +1414,47 @@ paths.
 Proposing or merging waits for a council of ours. A round run on
 another machine counts once its ledger is mirrored here, in the
 review state's `runs-from/<node>/*.json`: the files of that
-machine's `review/runs`, on local disk. The harness only reads it,
-and only when this machine's ledger has no council for the change;
-a unit outside the harness fills it. A refusal names the mirrors it
+machine's `review/runs`, on local disk. It is read only when this
+machine's ledger has no council for the change.
+
+Two things fill it. Whatever outside the harness copies a machine's
+ledger there is one. The other is the gate itself: before it reads
+the mirrors for a hosted change, it asks each machine the settings
+name for the rounds that machine holds on it, and lays each answer in
+that machine's mirror (`rounds-asked.ts`), so a round ended on
+another machine counts at the next ask and no timer stands between.
+The machines are named in the `review` section:
+
+```json
+{ "review": { "roundsFrom": ["kestrel", "*"] } }
+```
+
+A name is one machine, and `*` is every machine the node lists, since
+a machine made for a day has a name no setting can hold. They are
+asked at once, each given 20 seconds, and a refusal that asked more
+than three counts them rather than naming each.
+
+Each is asked through this machine's node, as `mycelium act
+council-rounds --on kestrel -- PAGE/commits/HEAD`: the change's own
+page, its head commit under it. A machine answers only where its
+configuration declares that act, running `scripts/pi-rounds-here.ts`
+as the account that holds the ledger, taking one https address on the
+hosts changes live on. Where one ledger folder serves more than one
+realm, the act's own words hold it to the repositories it answers
+for: `pi-rounds-here.ts --of github:example/ PAGE` hands back only a
+ledger of a repository named, whatever the page asked, and with none
+named, any. A repository is named by its key as a ledger spells it,
+whole and in its exact case, or by a start of one that ends in `/` or
+`:`. It hands back the ledger of the change the page
+names and each ledger with a round that read the commit, which is how
+a council held on a range before it was put up crosses too. An answer
+is laid only where it is a ledger of the change asked of, or of a
+round at its head; a refusal says what each machine answered (`kestrel
+holds none`, `osprey couldn't be asked ("...")`). A range no host
+holds has no page and is asked of no machine, and a strict session
+asks none, since its node refuses the word.
+
+A refusal names the mirrors it
 asked, each with the age of its newest file (`kestrel (newest file
 9 min old)`, or `no file`), and any it couldn't read
 (`mirrored-ledgers.ts`). Where it names a council as missing it
@@ -1384,7 +1467,8 @@ head, and nothing in the refusal said the mirror was behind. The age
 is the file's time of writing as this machine's disk has it: the
 other machine's where the copy keeps times, the copy's where it
 doesn't. Whatever fills the folder is trusted as this machine's own
-ledger is.
+ledger is: a machine named in `roundsFrom`, anything there that can
+write its ledger, and the nodes between are trusted so.
 
 ### A Change the Checkout Doesn't Hold
 

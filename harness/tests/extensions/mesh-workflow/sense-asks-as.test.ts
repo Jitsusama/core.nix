@@ -112,6 +112,7 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 		"changes/HOST/OWNER/NAME/NUMBER",
 		"changes/HOST/OWNER/NAME",
 		"changes/HOST/OWNER/NAME/12 on=checks,state checks=passing,failing",
+		"changes/HOST/OWNER/NAME/12 on=state,queue",
 		"changes/delta/shop/world/NUMBER",
 		"slack/WORKSPACE/channels/CHANNEL/THREAD",
 		"slack/WORKSPACE/channels/CHANNEL",

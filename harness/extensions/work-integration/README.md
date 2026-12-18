@@ -505,6 +505,84 @@ carries, and no other checkout's push hears of it. A sentence
 belongs to the entry it was written in, so a folder spelled twice
 says only what the entry that is its road holds.
 
+## A Push the Host Refuses This Machine
+
+A host can refuse a machine by its address, as an owner that lists
+the addresses its repositories answer does a cloud machine. Git's
+push is then refused with the right sign-in, and until 17 December
+the person's steward pushed such a branch by hand from another
+machine.
+
+Where git's own push ends with that refusal
+(`lib/core/exec/machine-refused.ts`), `work push` asks the session's
+node for the act `branch-push` on the machine that made this one
+(`lib/core/review/posting/home/push.ts`). No sign-in crosses. The
+act's one word is the branch's page on its host, and its standard
+input is one line (the head this tree last saw the remote hold, the
+commit pushed, whether it replaces) and then a thin git bundle of
+what the remote lacks, of at most 16,777,216 bytes.
+
+That machine judges the push from what the host says
+(`push-at-home.ts`, run by `scripts/pi-branch-push-at-home.ts`). It
+pushes only to the head branch of the one open pull the account
+signed in there wrote from that same repository: never to a default
+branch, a branch with no open pull, another's pull or a fork's
+branch. A pull the host says is set to merge itself, or stands in a
+merge queue, is refused too: commits pushed to it could reach the
+default branch with nobody reading them. A row that names
+repositories (`--repo OWNER/NAME`, or `OWNER/*`) holds the push to
+them. A replace goes only where the host's head is the one the
+push named, and git's own lease holds it again at the push. The
+bundle is unpacked in a folder of its own, beside the commits it
+leans on, and no checkout of the person's is touched. Each pass and
+refusal is a line of that machine's `written-for-machines.jsonl`.
+
+The answer says the push went from the person's own machine, and
+the upstream and tracking ref are written as after a push of git's.
+A refusal says the machine, the cause and a way on. A strict
+session asks no act and is told whom to tell. A push asked twice is
+safe: the host holds the commit, and that machine says so. A
+configured road is tried first, as before, and a refusal of any
+other kind stays git's.
+
+## A Snapshot the Host Refuses This Machine
+
+A snapshot is cut from a checkout this machine keeps, and a commit
+the checkout lacks is fetched. Where the repository's host refuses
+the machine by its address the fetch is refused with the right
+sign-in, so until 18 December no session on such a machine could
+read a commit of that repository.
+
+Where a snapshot's cut fails, the host is asked once with
+`git ls-remote`. Only where it answers with that refusal
+(`lib/core/exec/machine-refused.ts`) is the session's node asked for
+the act `commit-carry` on the machine that made this one, with the
+commit's page as its one word (`tools/snapshot-home.ts`,
+`lib/core/work/snapshot-home.ts`). Any other failure stands as it
+was. No sign-in crosses.
+
+That machine's program (`scripts/pi-commit-carry-at-home.ts`) is held
+to the hosts its row lists and, where the row names any, to its
+repositories. It fetches the one commit at depth one and leaves its
+bundle in the folder its node gave the run; the node sends that file
+to the machine the ask came from. It lands in the asking session's
+hypha's scratch, at `bulk/HOME/COMMIT.bundle.handed`, only because
+the work tool wrote `awaited/HOME/COMMIT.bundle` there before it
+asked. A session that extends no hypha is told to extend one.
+
+What lands is checked against the bytes and the SHA-256 the act
+answered, then laid in a bare store of the work tool's own, under
+`from-home/` in the work state folder, and the snapshot is cut from that
+store. The store is shallow at each commit laid: it holds trees to
+read and no history, so a worktree to work in is not cut from it. A
+commit the store holds already asks nothing. Git runs in that store
+outside every fence, so it runs none of the store's hooks, and a
+store that holds a hook or a setting the work tool never wrote is
+refused, with the folder to remove. Where the file does not
+land in its time, or is not what was said, nothing is laid and the
+refusal says to ask again, which is safe: one commit is one file
+name. A strict session asks no act and is told whom to tell.
+
 ## A Call That Names No Tree
 
 Every action past `tree`, `snapshot`, `trees`, `tidy` and `reclaim`

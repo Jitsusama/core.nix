@@ -150,9 +150,20 @@ pub fn listed(page: &Value, after: Option<&str>) -> String {
     drawn
 }
 
+/// What a `record` says of whether its node still shares the quest,
+/// as a person reads it: `shared yes` where the node keeps a ledger
+/// of it and `shared no` where it keeps none. Nothing where the
+/// record says neither, as a node from before the word answers, and
+/// one whose look couldn't list its ledgers.
+fn shared(record: &Value) -> Option<String> {
+    let shared = record["shared"].as_bool()?;
+    Some(format!("shared {}", if shared { "yes" } else { "no" }))
+}
+
 /// A quest as its node answered for it ([`super::show`]), as a person reads
 /// it: with no `document` named, its id and title, its status,
-/// priority and parent where it says them, and each document its
+/// priority and parent where it says them, whether its node still
+/// shares it where it says that ([`shared`]), and each document its
 /// record names with its size; with one named, that document as it
 /// was said, whole and nothing else; and with a view's word where a
 /// document's name would stand ([`crate::wire::OPEN`]), what the
@@ -209,6 +220,7 @@ pub fn shown(answer: &Value, document: Option<&str>) -> Result<String, String> {
             let value = record[*field].as_str()?;
             Some(format!("{field} {}", controls_escaped(value)))
         })
+        .chain(shared(record))
         .collect();
     if !said.is_empty() {
         let _ = writeln!(drawn, "{}", said.join("  "));

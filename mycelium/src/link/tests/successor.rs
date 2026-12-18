@@ -1,16 +1,15 @@
 //! A link its node keeps, handed on to a successor before the way
 //! under it grows old.
 //!
-//! A way into a room in a cloud runs through a tunnel its provider
-//! ends at the tunnel's twelfth hour, and the link ended with it:
-//! every room of a node whose links began together dropped
-//! together, and each was dialled again as a drop. These hold a
-//! node to dialling such a way a second time once its link is ten
-//! hours old, and to going on with the newer link as the older lets
-//! go, with no mark of a drop at either machine; to leaving the
-//! older link standing, unmarked, where the newer one can't be made
-//! or never says hello, and making another; to going on with the
-//! newer link, no drop marked at the node, where the older ends of
+//! A way into a machine in a cloud runs through a tunnel its provider ends
+//! at the tunnel's twelfth hour, and the link ended with it: every machine
+//! of a node whose links began together dropped together, and each was
+//! dialled again as a drop. These hold a node to dialling such a way a
+//! second time once its link is ten hours old, and to going on with the
+//! newer link as the older lets go, with no mark of a drop at either
+//! machine; to leaving the older link standing, unmarked, where the newer
+//! one can't be made or never says hello, and making another; to going on
+//! with the newer link, no drop marked at the node, where the older ends of
 //! itself as the newer is made, and to hearing that end where the
 //! newer then never stands, its log saying why it didn't; to
 //! hearing the takeover of an older link that a link other than the

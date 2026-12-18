@@ -5,25 +5,48 @@ use super::starts::{Ended, Stood};
 use super::{First, Shared, claims, stood};
 use crate::declared::Kind;
 use crate::hold::{self, start::Ends};
+use crate::record::Session;
 use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
 pub(super) mod relayed;
 
 impl<S: Store> Shared<S> {
-    /// The cell this node's book says started each session held here
-    /// under one of `held` ([`crate::wire::Request::StartedBy`]),
-    /// shared starts left to whoever claims them; a hold it says no
+    /// The cell this node says started each session held here under
+    /// one of `held` ([`crate::wire::Request::StartedBy`]): the one
+    /// its book names, else the one its line keeps as asking a
+    /// start relayed here ([`super::starts::Starts::said`]), shared
+    /// starts left to whoever claims them; a hold it says no
     /// starter of is left out.
     pub(super) fn started_by(&self, held: Vec<String>) -> Response {
         let sessions = self.lock().state.shared_sessions();
         let claimed = claims(sessions.iter().map(AsRef::as_ref));
-        let starters = self.starts.starters().but_shared(claimed);
+        let starters = self.starts.said().but_shared(claimed);
         let by = |held: String| {
             let by = starters.of(&self.machine, &held)?.to_owned();
             Some((held, by))
         };
         Response::StartedBy(held.into_iter().filter_map(by).collect())
+    }
+
+    /// `sessions` as this node tells cells of them: each as it was
+    /// judged, but one held here names the starter this node's book
+    /// counted its start toward ([`super::starts::Starts::starters`]),
+    /// and none where the book names none. A judged session names
+    /// the cell a line only keeps as asking a relayed start too
+    /// ([`Self::started_by`]), and the book grants that cell no end
+    /// of the hold, so a notice that went by it would offer the cell
+    /// an end this node refuses.
+    pub(super) fn as_counted(&self, sessions: &[Session]) -> Vec<Session> {
+        let starters = self.starts.starters().but_shared(claims(sessions));
+        let counted = |one: &Session| {
+            let mut one = one.clone();
+            if let Some(held) = one.held.as_deref().filter(|_| one.machine == self.machine) {
+                one.started_by = starters.of(&self.machine, held).map(str::to_owned);
+            }
+            one
+        };
+        sessions.iter().map(counted).collect()
     }
 
     /// Tells the book what a judgement found: each session the node

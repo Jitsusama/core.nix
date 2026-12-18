@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use super::*;
 
 /// A day whose every figure stands on the count beside it.
-fn counted(figures: &[(&str, f64, u32)]) -> Day {
+pub(super) fn counted(figures: &[(&str, f64, u32)]) -> Day {
     let figure = |(key, figure, _): &(&str, f64, u32)| ((*key).to_owned(), *figure);
     let count = |(key, _, count): &(&str, f64, u32)| ((*key).to_owned(), *count);
     Day {
@@ -201,25 +201,18 @@ fn a_day_kept_with_no_counts_is_judged_as_it_was() {
 }
 
 #[test]
-fn a_screens_keys_on_too_few_are_not_judged_and_its_changes_are() {
+fn a_screens_keys_on_too_few_are_not_judged() {
     // On 17 December the monitor's 26 keys read 31% past the bar against
     // days near 21%, and the panel's 138 read 8% against 2.5%.
     let late = "launcher.keys.late.on.DP-4@60Hz";
     let timed = "launcher.keys.presented.on.DP-4@60Hz";
-    let changed = "launcher.changes.presented.on.DP-4@60Hz";
-    let usual = [(late, 21.0, 300), (timed, 40.0, 300), (changed, 22.0, 300)];
+    let usual = [(late, 21.0, 300), (timed, 40.0, 300)];
     let before: Vec<Day> = (0..3).map(|_| counted(&usual)).collect();
-    let few = [(late, 31.0, 26), (timed, 18.5, 26), (changed, 31.0, 48)];
+    let few = [(late, 31.0, 26), (timed, 18.5, 26)];
     let judged = judge(&counted(&few), &before);
-    let found: Vec<&str> = judged.worse.iter().map(|f| f.key.as_str()).collect();
-    assert_eq!(
-        found,
-        [changed],
-        "a screen's 26 keys were judged, or its changes, which have no least, weren't"
-    );
     assert!(
-        judged.better.is_empty(),
-        "26 keys quicker than the screen's days were said better: {judged:?}"
+        judged.worse.is_empty() && judged.better.is_empty(),
+        "a screen's 26 keys were judged against that screen's days: {judged:?}"
     );
     let enough = counted(&[(late, 31.0, 150), (timed, 50.0, 150)]);
     assert_eq!(

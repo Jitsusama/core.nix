@@ -142,7 +142,7 @@ describe("joining and leaving on a busy mesh", () => {
 			"is one of this peer's scopes",
 		);
 		expect(text, "and where this peer stands").toContain(
-			"is in #quest/5gv2ah/7m6jkg by its work",
+			"is in #hypha/5gv2ah/7m6jkg by its work",
 		);
 		expect(text, "it points at the full listing").toContain("mesh_groups");
 		expect(text, "it lists no other peer's group").not.toContain("#work-");

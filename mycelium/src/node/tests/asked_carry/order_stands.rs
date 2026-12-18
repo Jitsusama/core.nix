@@ -13,18 +13,6 @@ use crate::carry::Hands;
 use crate::carry::through::{Stands, Through};
 use crate::share::exchange::Places;
 
-/// The carry of skiff's session to tern that [`UNIT`] on kestrel
-/// asks for [`WHY`], said with `more` beside its words: how long its
-/// order stands, or that it is taken back.
-fn asks_with(why: &str, more: &Value) -> Request {
-    let mut said =
-        json!({"quest": QUEST, "to": "tern", "from": "kestrel", "unit": UNIT, "why": why});
-    for (word, value) in more.as_object().expect("words beside the ask's own") {
-        said[word.as_str()] = value.clone();
-    }
-    serde_json::from_value(json!({"CarryAsked": said})).expect("a node of this build reads it")
-}
-
 /// Skiff, all it keeps being in `dir`, with its session told a carry
 /// to tern whose order stands twenty minutes, and its end of the
 /// link that carry was asked over. It is stopped, and the case

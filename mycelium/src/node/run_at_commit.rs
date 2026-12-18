@@ -146,7 +146,7 @@ fn last_line(said: &[u8]) -> String {
 /// [`at_commit::unlaid`] says it after "what it declares to lay one".
 async fn lay(words: Vec<String>) -> Result<(), String> {
     let (ran, mut said) = mpsc::channel(run::BACKLOG);
-    tokio::spawn(run::declared(words, ran));
+    tokio::spawn(run::declared(words, None, ran));
     let mut last = Vec::new();
     let ending = async {
         loop {

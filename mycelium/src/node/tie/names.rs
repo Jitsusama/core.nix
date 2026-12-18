@@ -63,13 +63,13 @@ impl<S: Store> Shared<S> {
     /// subject takes the own address of a holder elsewhere, which
     /// stands among a subject's fits all the same and would read as
     /// never heard; and none elsewhere that holds no subject takes a
-    /// name a session here lists, where the hubs seat neither. A
-    /// session that arrived is not named the cell it brought where
-    /// another holder here goes by the address it runs under, whatever
-    /// it holds itself, nor, holding no subject, where a holder
-    /// elsewhere does: that holder is the fit, counted by the address,
-    /// and a subject is free to say. The cell names itself all the
-    /// same, so none that lists its name takes it.
+    /// name a session here lists, where the hubs place neither. A session
+    /// that arrived is not named the cell it brought where another holder
+    /// here goes by the address it runs under, whatever it holds itself,
+    /// nor, holding no subject, where a holder elsewhere does: that holder
+    /// is the fit, counted by the address, and a subject is free to say.
+    /// The cell names itself all the same, so none that lists its name
+    /// takes it.
     fn names_made<'s>(&self, sessions: impl Iterator<Item = &'s Session>) -> woven::Who {
         type Two<'a> = (Vec<&'a Session>, Vec<&'a Session>);
         let here = |session: &&Session| session.machine == self.machine;

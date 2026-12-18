@@ -10,7 +10,7 @@ use std::io;
 use std::path::PathBuf;
 
 use mycelium::placement::Need;
-use mycelium::wire::{Answer, NO_SUCH_ASK, PersonsModel, Sprout};
+use mycelium::wire::{Answer, KindOfWork, NO_SUCH_ASK, PersonsModel, Sprout};
 
 use super::{Output, model, need};
 
@@ -155,6 +155,18 @@ pub(super) struct Sprouting {
     /// all the same. Any other shape is refused and nothing asked.
     #[arg(long, value_name = "JSON", hide_short_help = true)]
     pub(super) persons_model: Option<PersonsModel>,
+    /// The kind of work it hands over: one word, 1 to 32 of a-z, 0-9 and -, a letter first.
+    ///
+    /// From a cell's session: the kind of work it hands over, in
+    /// a word of that session's own, such as `build`. The lane's
+    /// session is handed it in its seed, and its harness may
+    /// choose the model it runs on by it; beside `--model` that
+    /// model stands, and the seed says no kind. A node from before
+    /// the word is asked once more without it, its session handed
+    /// none, and this command says so. Any other shape is refused
+    /// and nothing asked.
+    #[arg(long, value_name = "WORD", hide_short_help = true)]
+    pub(super) kind: Option<KindOfWork>,
     /// The hypha its session works, where one is made.
     ///
     /// The hypha its session works, by that hypha's id, where one is
@@ -259,6 +271,7 @@ impl Sprouting {
             screen: self.screen.unwrap_or_default(),
             quest_as: self.quest_as.clone(),
             persons_model: self.persons_model.clone().unwrap_or_default(),
+            kind: self.kind.clone(),
         }
     }
 }
@@ -537,7 +550,8 @@ pub(super) fn waits_on(once: Option<&str>) -> String {
 /// begins, as the worker socket takes each: the name it goes under,
 /// `once`, its model, what its machine must be and what it tolerates
 /// of it, the cell it comes from, the quest its session works and
-/// the id it makes one under, and the fence it asks for,
+/// the id it makes one under, the fence it asks for and the kind
+/// of work it hands over,
 /// each only where it is named, so a node from before it took
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
@@ -582,6 +596,9 @@ pub(super) fn named_too(
     if let Some(named) = &asked.persons_model {
         more.insert(PersonsModel::KEY.to_owned(), named.seeded());
     }
+    if let Some(kind) = &asked.kind {
+        more.insert(KindOfWork::KEY.to_owned(), kind.as_str().into());
+    }
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {
             more.insert("typed".to_owned(), typed);
@@ -623,10 +640,11 @@ pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed>
 }
 
 /// The words a sprout is asked once more without, of a node from
-/// before one: those of the person its asker says, and the id its
-/// hypha is made under. Each by its key on the ask, how a line says
-/// a sprout said it, and what comes of a sprout asked without it.
-const ASKED_WITHOUT: [(&str, &str, &str); 6] = [
+/// before one: those of the person its asker says, the id its
+/// hypha is made under and the kind of work it hands over. Each by
+/// its key on the ask, how a line says a sprout said it, and what
+/// comes of a sprout asked without it.
+const ASKED_WITHOUT: [(&str, &str, &str); 7] = [
     (
         "typed",
         "what was typed",
@@ -656,6 +674,11 @@ const ASKED_WITHOUT: [(&str, &str, &str); 6] = [
         PersonsModel::KEY,
         "which models the person named",
         "its session is told of none",
+    ),
+    (
+        KindOfWork::KEY,
+        "its kind of work",
+        "its session is handed none",
     ),
 ];
 
@@ -722,6 +745,7 @@ pub(super) fn before_word(asked: &mut Sprout, answer: &Answer) -> Option<String>
         "typed_here" => std::mem::take(&mut asked.typed_here),
         "quest_as" => asked.quest_as.take().is_some(),
         PersonsModel::KEY => !std::mem::take(&mut asked.persons_model).unsaid(),
+        KindOfWork::KEY => asked.kind.take().is_some(),
         _ => std::mem::take(&mut asked.behind),
     };
     said.then_some(without)

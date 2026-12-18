@@ -224,7 +224,7 @@ export function postingHome(road: HomeRoad): PostsHome {
 				`The host refuses this machine by its address, and no machine made this one, so it has no machine of the person's to post the review of ${page} from. Nothing was posted. Publish it from a machine the host answers: where this is the person's own machine, that is this machine once it is on a network the host lists.`,
 			);
 		}
-		const words = ["act", HOME_ACT, "--on", home, "--", page];
+		const words = ["act", HOME_ACT, "--on", home, "--input", "--", page];
 		const input = draftWritten(draft);
 		for (let asks = 1; ; asks++) {
 			const ran = await road.acts(words, signal, input);

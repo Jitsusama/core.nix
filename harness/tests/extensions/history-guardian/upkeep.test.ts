@@ -7,12 +7,22 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 import {
 	restoreSessionModes,
 	setSessionMode,
 } from "../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { offerShellEnvironment } from "../../../lib/internal/shell/environment.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import { reportsFromHere, shippedGuards } from "./guarded.ts";
 
@@ -229,8 +239,111 @@ describe("where git is pointed", () => {
 			expect(said, command).toContain(
 				"where this would run can't be read from the line, so it is held as one",
 			);
-			expect(said, command).toContain("(`git -C PATH gc`)");
+			expect(said, command).toContain(
+				"write its folder out to git on a step of its own, with no variable or substitution in the path (`git -C /its/folder gc`), and it runs.",
+			);
 		}
+	});
+});
+
+// A session is told to keep its scratch under $TMPDIR, so a lab's
+// clone there is named that way: five refusals in two sessions in
+// the guard's first half hour, each of a throwaway repository.
+describe("a folder named from the session's temporary folder or home", () => {
+	beforeEach(() => {
+		vi.stubEnv("PI_SANDBOX", "off");
+		vi.stubEnv("TMPDIR", dirname(lone));
+	});
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		offerShellEnvironment("upkeep-cases", undefined);
+	});
+
+	it("lets one by in a clone keeping no linked trees that $TMPDIR leads to", async () => {
+		const name = basename(lone);
+
+		for (const command of [
+			`git -C $TMPDIR/${name} repack -q -d`,
+			`git -C "$TMPDIR/${name}" gc`,
+			`git -C \${TMPDIR}/${name} prune`,
+			`cd $TMPDIR/${name} && git gc`,
+			`git status && git -C $TMPDIR/${name} repack -q -d`,
+		]) {
+			expect(await refused(command, tree), command).toBeUndefined();
+		}
+	});
+
+	it("reads $HOME the same way", async () => {
+		vi.stubEnv("HOME", dirname(lone));
+
+		expect(
+			await refused(`git -C "$HOME/${basename(lone)}" gc`, tree),
+		).toBeUndefined();
+	});
+
+	it("refuses one in a shared store that $TMPDIR leads to, as in any other", async () => {
+		vi.stubEnv("TMPDIR", dirname(store));
+
+		const said = await refused(`git -C $TMPDIR/${basename(store)} gc`, lone);
+
+		expect(said).toContain(
+			"the repository this would run in keeps linked trees or is one",
+		);
+	});
+
+	it("reads the value a command of the session starts with, over pi's own", async () => {
+		vi.stubEnv("TMPDIR", dirname(lone));
+		offerShellEnvironment("upkeep-cases", () => ({ TMPDIR: dirname(store) }));
+
+		expect(
+			await refused(`git -C $TMPDIR/${basename(store)} gc`, lone),
+		).toContain("keeps linked trees or is one");
+	});
+
+	it("holds one as unread where the shell may hand git another folder than the variable's", async () => {
+		const name = basename(lone);
+
+		for (const command of [
+			`TMPDIR=${dirname(store)}; git -C $TMPDIR/${name} gc`,
+			`export TMPDIR=${dirname(store)} && git -C $TMPDIR/${name} gc`,
+			`unset TMPDIR; git -C $TMPDIR/${name} gc`,
+			`git -C \${TMPDIR:-/tmp}/${name} gc`,
+			`git -C $TMPDIRS/${name} gc`,
+			"git -C $TMPDIR/$name gc",
+			`git -C $TMPDIR/${name}* gc`,
+			`git -C '$TMPDIR/${name}' gc`,
+			`git -C $XDG_RUNTIME_DIR/${name} gc`,
+		]) {
+			expect(await refused(command, lone), command).toContain(
+				"can't be read from the line",
+			);
+		}
+	});
+
+	it("holds one as unread where the variable is unset, or its value would be split by the shell", async () => {
+		vi.stubEnv("TMPDIR", "/a folder/with spaces");
+		expect(await refused("git -C $TMPDIR/lab gc", lone)).toContain(
+			"can't be read from the line",
+		);
+
+		vi.stubEnv("TMPDIR", undefined);
+		expect(await refused("git -C $TMPDIR/lab gc", lone)).toContain(
+			"can't be read from the line",
+		);
+	});
+
+	it("holds one as unread in a sandbox, which hands its commands folders of its own", async () => {
+		const command = `git -C $TMPDIR/${basename(lone)} gc`;
+
+		vi.stubEnv("PI_SANDBOX", "strict");
+		expect(await refused(command, lone), "strict").toContain(
+			"can't be read from the line",
+		);
+
+		vi.stubEnv("PI_SANDBOX", "fence");
+		expect(await refused(command, lone), "fence").toContain(
+			"can't be read from the line",
+		);
 	});
 });
 

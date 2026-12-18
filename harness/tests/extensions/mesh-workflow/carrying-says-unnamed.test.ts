@@ -107,30 +107,6 @@ describe("what a carry says of the repositories it names nowhere", () => {
 		expect(noted[0]?.text, "the tree it takes isn't named").not.toContain(tree);
 	});
 
-	it("tells whoever ordered it the lines the session is told", async () => {
-		const home = folder(made, "home");
-		const { file } = await holdingTree(made, QUEST, "u-order", home);
-		const work = folder(made, "work");
-		const side = await madeByHand(join(work, "side"));
-		const noted: string[] = [];
-		const ordered: string[] = [];
-
-		await carryThisSession(session("u-order", work, file), "skiff", {
-			...quiet,
-			home,
-			note: (text) => {
-				noted.push(text);
-			},
-			orderer: (text) => {
-				ordered.push(text);
-			},
-		});
-
-		expect(ordered).toHaveLength(1);
-		expect(ordered[0]).toContain(lineOf(side));
-		expect(ordered).toEqual(ofUnnamed(noted));
-	});
-
 	it("names one in its quest's scratch", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "u-scratch", home);
@@ -192,7 +168,6 @@ describe("what a carry says of the repositories it names nowhere", () => {
 			join(work, "app"),
 		);
 		const noted: string[] = [];
-		const ordered: string[] = [];
 
 		await carryThisSession(session("u-held", work, file), "skiff", {
 			...quiet,
@@ -200,13 +175,9 @@ describe("what a carry says of the repositories it names nowhere", () => {
 			note: (text) => {
 				noted.push(text);
 			},
-			orderer: (text) => {
-				ordered.push(text);
-			},
 		});
 
 		expect(ofUnnamed(noted)).toEqual([]);
-		expect(ordered).toEqual([]);
 	});
 
 	// Its record names it, so the carry says itself that it stays. The
@@ -234,12 +205,12 @@ describe("what a carry says of the repositories it names nowhere", () => {
 	});
 
 	// A carry never stops for what it says: its work is what matters.
-	it("carries all the same where whoever ordered it can't be told, the session still told", async () => {
+	it("carries all the same where the session can't be told of them", async () => {
 		const home = folder(made, "home");
 		const { file } = await holdingTree(made, QUEST, "u-thrown", home);
 		const work = folder(made, "work");
 		await madeByHand(join(work, "side"));
-		const noted: string[] = [];
+		const asked: string[] = [];
 
 		const done = await carryThisSession(
 			session("u-thrown", work, file),
@@ -248,15 +219,15 @@ describe("what a carry says of the repositories it names nowhere", () => {
 				...quiet,
 				home,
 				note: (text) => {
-					noted.push(text);
-				},
-				orderer: () => {
-					throw new Error("the node refused it");
+					asked.push(text);
+					if (ofUnnamed([text]).length > 0) {
+						throw new Error("the conversation is closed");
+					}
 				},
 			},
 		);
 
 		expect(existsSync(done), "its done file is written").toBe(true);
-		expect(ofUnnamed(noted)).toHaveLength(1);
+		expect(ofUnnamed(asked)).toHaveLength(1);
 	});
 });

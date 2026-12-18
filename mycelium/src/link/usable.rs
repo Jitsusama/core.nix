@@ -30,7 +30,7 @@
 //! may list one, so none is ever named there, and a message for one
 //! is judged as one for that peer's address is. Sent to every
 //! worker, a message for such a peer was of use to none: each time a
-//! peer ended, or its presence was gone for a moment, every room was
+//! peer ended, or its presence was gone for a moment, every machine was
 //! sent its last hour of messages. Presences cross a single
 //! link, so any other far end may pass a message on to members this end
 //! never heard of, as a node does for the machines linked only to it; a

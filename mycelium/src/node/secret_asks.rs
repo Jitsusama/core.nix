@@ -1,11 +1,11 @@
-//! A secret a room's session asks for, run at home.
+//! A secret an agents' machine's session asks for, run at home.
 //!
-//! A session on a room can't reach the person's own login, which holds
-//! the secrets, so it says what it wants as a standing want of kind
-//! [`KIND`] in its presence's `wanting`, its whole ask as the want's
+//! A session on an agents' machine can't reach the person's own login,
+//! which holds the secrets, so it says what it wants as a standing want of
+//! kind [`KIND`] in its presence's `wanting`, its whole ask as the want's
 //! `asked`. A node given a command for these (`--secret-asks-with`) sees
-//! that want in the presence its link carries and runs the command once
-//! for it: the ask byte for byte on its standard input, the room, the
+//! that want in the presence its link carries and runs the command once for
+//! it: the ask byte for byte on its standard input, the machine, the
 //! session and its quest named after the command's own words. The
 //! command shows the person the ask and waits for their yes, so this node
 //! judges nothing of what is asked. The first line it prints goes back to
@@ -31,10 +31,10 @@
 //! stands, or the session's end. Each want is run once for the node's
 //! life under each address and machine its session asks from, however
 //! often its presence is said again, but for one taken back with its
-//! room, below: a want is named by when it began, so a session asking
+//! machine, below: a want is named by when it began, so a session asking
 //! again asks with a new one. That record grows by one key a want and
-//! empties when the node starts again. A room names its own sessions
-//! and wants, so the asks before the person at once are bounded
+//! empties when the node starts again. An agents' machine names its own
+//! sessions and wants, so the asks before the person at once are bounded
 //! ([`EACH_SESSION`], [`EACH_MACHINE`]): a want past either isn't put,
 //! and its session is answered so ([`Asking::refused`]).
 //!
@@ -44,7 +44,7 @@
 //! session a carry took to another machine, by what this node or the
 //! node of the machine it left told of that carry, has been left, and
 //! is taken back as a lowered one is ([`Asked::stops`]), though no link reach
-//! the machine it asked from to say the session went, as when that room
+//! the machine it asked from to say the session went, as when that machine
 //! was let go: its answer goes only where it was asked from, so the
 //! want is asked for from where its session is now, and the person is
 //! left with one ask for it, not two. While the machine it left is only
@@ -225,8 +225,8 @@ impl Asked {
     /// Why `ran`, standing no more, stops, if it does. `read_since`
     /// says whether the machines were read since its session was said
     /// no more, and only then do they say it ended. One begun after its
-    /// machine was said to have left is of a room alive, as one whose
-    /// release failed is, so it isn't stopped for that.
+    /// machine was said to have left is of an agents' machine alive, as one
+    /// whose release failed is, so it isn't stopped for that.
     ///
     /// A session said on another machine has moved there only where
     /// `carried` says the newest carry of it took it there from where
@@ -381,11 +381,10 @@ pub(super) fn unwritten(error: &str) -> bool {
 /// reach. Each is a session by its machine's own presence: a stub
 /// another node relayed is read as none, so none comes here. A word that
 /// could be read as one of the command's own flags is never passed to
-/// it: an ask from a room or address so named is left, and a quest so
-/// named isn't said.
-/// So is one from a session going by its id alone, as a link keeps one
-/// without each name another session holds: no steer takes an id, so
-/// its answer would reach nobody.
+/// it: an ask from an agents' machine or address so named is left, and a
+/// quest so named isn't said. So is one from a session going by its id
+/// alone, as a link keeps one without each name another session holds: no
+/// steer takes an id, so its answer would reach nobody.
 pub(super) fn asked(sessions: &[Session], here: &str) -> Asked {
     let mut said = Asked {
         here: here.to_owned(),
@@ -553,7 +552,7 @@ struct Runs {
 
 /// The refusals said for a machine within [`REFUSALS_WITHIN`] of the first:
 /// when that one was said, how many were since, and whether the rest
-/// were told of. A room names its sessions' wants, and each one
+/// were told of. An agents' machine names its sessions' wants, and each one
 /// refused costs this node a line of its log and a steer, so no more
 /// than [`REFUSALS_EACH`] are said for a machine in that time.
 struct Pace {
@@ -710,10 +709,10 @@ impl Asking {
 
     /// A place among the answers kept for `machine`, held until what
     /// is returned is dropped. No more are kept for a machine at once
-    /// than it may have asks before the person ([`EACH_MACHINE`]): a
-    /// room's sessions say their own wants, and each answer kept is
-    /// steered again at every word of the sessions, so the count can't
-    /// be the room's to choose.
+    /// than it may have asks before the person ([`EACH_MACHINE`]): an
+    /// agents' machine's sessions say their own wants, and each answer kept
+    /// is steered again at every word of the sessions, so the count can't
+    /// be the machine's to choose.
     ///
     /// # Errors
     ///
@@ -823,9 +822,9 @@ impl Asking {
     }
 
     /// Lets go of what stops `ask`, told to stop before it answered,
-    /// and says why. One stopped for its room let go is forgotten, so a
-    /// session heard wanting from a room of that name again, as one
-    /// whose release failed is, is asked for anew; any other is kept,
+    /// and says why. One stopped for its machine let go is forgotten, so a
+    /// session heard wanting from an agents' machine of that name again, as
+    /// one whose release failed is, is asked for anew; any other is kept,
     /// so it is never run again.
     pub(super) fn taken_back(&self, ask: &Ask) -> Stopped {
         let mut runs = self.runs();
@@ -897,7 +896,7 @@ impl Asking {
         runs.stop_lowered();
     }
 
-    /// The words run for `ask`: the command's own, then the room, the
+    /// The words run for `ask`: the command's own, then the machine, the
     /// session and the quest it works on, where it says one.
     pub(super) fn words(&self, ask: &Ask) -> Vec<String> {
         let mut words = self.command.clone();
@@ -3140,8 +3139,9 @@ mod tests {
             "the secret ask from BBBBBB on wren was taken back, its room let go",
         );
         assert!(!asking.unsettled(), "and nothing more is read for it");
-        // A session heard on wren after that is of a room alive, as one
-        // whose release failed is: its ask stands, and is answered.
+        // A session heard on wren after that is of an agents' machine
+        // alive, as one whose release failed is: its ask stands, and is
+        // answered.
         let later = wanting("DDDDDD", "wren", KIND, Some("{}"));
         look(vec![later]);
         line_saying("from DDDDDD on wren (").await;
@@ -3160,7 +3160,7 @@ mod tests {
         look(Vec::new());
         read_through(&shared).await;
         assert!(asking.unsettled(), "never said left, its ask stands");
-        // One taken back with its room is asked for anew once its
+        // One taken back with its machine is asked for anew once its
         // session is heard wanting again.
         look(vec![one]);
         let put = |line: &String| line.contains("from BBBBBB on wren (");
@@ -3172,8 +3172,8 @@ mod tests {
             }
         });
         again.await.expect("it is put to the person a second time");
-        // Only one taken back with its room is: one lowered is never
-        // put again, though its want is said again.
+        // Only one taken back with its machine is: one lowered is never put
+        // again, though its want is said again.
         let lowered = wanting("EEEEEE", "kestrel", KIND, Some("{}"));
         look(vec![lowered.clone()]);
         line_saying("from EEEEEE on kestrel (").await;

@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_MS",
+	"where": "lib/core/work/snapshot-home.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long a snapshot waits between looks for the file the person's own machine handed over, once that machine's act has answered. The file is sent as the act ends and lands by a road of its own, so it is there at the first look or within a few; a look is one stat of one path, and two seconds keeps a small commit's snapshot from waiting on the clock."
+}

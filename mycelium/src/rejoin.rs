@@ -228,7 +228,7 @@ pub struct Waits {
     /// otherwise than as a dropped way does, before its window stays: a
     /// session's end reaches the node here after its join has ended.
     /// And how long a window that stays waits before each time it asks
-    /// the node again, since a home node holds a room's word of an end
+    /// the node again, since a home node holds a worker's word of an end
     /// for longer than this before carrying it out.
     pub settles: Duration,
 }

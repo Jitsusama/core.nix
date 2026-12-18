@@ -3,6 +3,7 @@ import {
 	kindOfDecision,
 	saysNotHisToAnswer,
 	whatHeDid,
+	whyTakenBack,
 } from "../../scripts/ask-words.ts";
 
 describe("whatHeDid", () => {
@@ -50,6 +51,37 @@ describe("whatHeDid", () => {
 
 	it("leaves a request for help as it is", () => {
 		expect(whatHeDid("help me figure this out")).toBe("answered");
+	});
+});
+
+describe("whyTakenBack", () => {
+	it("reads an ask carried to be asked again elsewhere as carried", () => {
+		expect(
+			whyTakenBack(
+				"Needs you: nothing, carried to another machine and asked again there",
+			),
+		).toBe("carried");
+	});
+
+	it("reads an ask he answered in another place as answered", () => {
+		for (const line of [
+			"Needs you: nothing, the write was approved and the draft is open.",
+			"Needs you: nothing, you picked the second on the row.",
+			"Needs you: nothing, your yes came through the gate.",
+		]) {
+			expect(whyTakenBack(line), line).toBe("answered");
+		}
+	});
+
+	it("leaves an ask ended any other way as taken back", () => {
+		for (const line of [
+			"Needs you: nothing",
+			"Needs you: nothing, a peer answered it.",
+			"Needs you: nothing, I carried on without it and the tests pass.",
+			"Needs you: nothing, the look row carries the question.",
+		]) {
+			expect(whyTakenBack(line), line).toBe("taken-back");
+		}
 	});
 });
 

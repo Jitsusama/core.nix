@@ -18,7 +18,9 @@
 //! that account's own: to peers and groups and not to the whole
 //! machine, and as no hold or pivot, since a line under a node's
 //! name that stops sessions is the node's account's alone to have
-//! said. A session's line is said as that session by either road.
+//! said; and a question to peers by address alone, since one said
+//! to a group asks an answer of every session in it at once. A
+//! session's line is said as that session by either road.
 //!
 //! Nobody answers to a node's name, so an answer by address to such
 //! a line reaches nobody. An answer that names the line in `re` is
@@ -81,8 +83,8 @@ impl<S: Store> Shared<S> {
     /// Refused, with nothing kept, where it names no label or one
     /// the machine's declaration doesn't give `account`
     /// ([`Self::label_of`]), where the draft names a sender or
-    /// another realm, and where it is a hold, a pivot or for the
-    /// whole machine.
+    /// another realm, where it is a hold, a pivot or for the whole
+    /// machine, and where it is a question that names a group.
     pub(in crate::node) fn said_for_an_account(
         &self,
         account: u32,
@@ -182,18 +184,29 @@ impl<S: Store> Shared<S> {
     }
 
     /// Why `draft` is more than a declared account's program says,
-    /// where it is: a hold, a pivot, or a line for the whole machine.
+    /// where it is: a hold, a pivot, a line for the whole machine,
+    /// or a question that names a group, which would ask an answer
+    /// of every session in it at once.
     fn wider(&self, draft: &Draft) -> Option<String> {
+        let machine = &self.machine;
         let stops = matches!(draft.intent, Some(Intent::Hold | Intent::Pivot));
         let whole = |group: &Group| mesh::machine_wide(&mesh::target_for(group));
-        (stops || draft.groups.iter().any(whole)).then(|| {
-            format!(
-                "{} says a declared account's line to peers and groups as an fyi, a finding \
-                 or a question, and this one is a hold, a pivot or for the whole machine: \
-                 say it as one of those three, to a peer or a group",
-                self.machine
-            )
-        })
+        if stops || draft.groups.iter().any(whole) {
+            return Some(format!(
+                "{machine} says a declared account's line to a peer as an fyi, a finding or \
+                 a question and to a group as an fyi or a finding, and this one is a hold, \
+                 a pivot or for the whole machine: say it as one of those"
+            ));
+        }
+        let asks = draft.intent == Some(Intent::Question);
+        let targets = draft.groups.iter().map(mesh::target_for);
+        let group = targets.filter(|_| asks).find(|to| !to.starts_with('@'))?;
+        let group = group.chars().take(SHOWN).collect::<String>();
+        Some(format!(
+            "{machine} says a declared account's question to peers by address alone, and \
+             this one names the group {group}: put it to each peer by address, or say it \
+             to the group as an fyi or a finding"
+        ))
     }
 
     /// Why the node says no line for the process that asks at its

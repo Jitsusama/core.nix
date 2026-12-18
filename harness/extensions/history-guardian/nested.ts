@@ -84,6 +84,24 @@ export function nestedSpans(line: CommandLine): readonly Nested[] {
 	return blocks === null ? whole : [...read.spans, ...blocks];
 }
 
+/**
+ * The comments of `line`, each from its `#` to where it ends, or none
+ * where a bracket of the line pairs with nothing.
+ */
+export function commentSpans(line: CommandLine): readonly Span[] {
+	return bracketedSpans(line)?.comments ?? [];
+}
+
+/**
+ * Whether a bracket or a keyword of `line` pairs with nothing, so
+ * that the whole of it is answered as one part.
+ */
+export function unpaired(line: CommandLine): boolean {
+	const read = bracketedSpans(line);
+	if (read === null) return true;
+	return blockSpans(line, [...read.spans, ...read.comments]) === null;
+}
+
 /** Whether two ranges share any of the line. */
 export const overlaps = (a: Span, b: Span) =>
 	a.start < b.end && b.start < a.end;

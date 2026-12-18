@@ -16,15 +16,14 @@
 //! A home node's stub is counted as such a word, though it says its
 //! session lives on the machine it names: the machine a record names
 //! as holding the session twice may be one that only passed the stub
-//! on. Where two rooms that link only their home both hold a
-//! session, home keeps the word of the first to say it, and a stub
-//! of it that home passes the second is the one word of the double
-//! that reaches a room: the room whose word home kept hears none,
-//! and home's own record names no machine for a session it does not
-//! hold. So a stub is not left out until a record says the double
-//! another way. One that waits behind its machine's own word, of a
-//! session not held here, is counted too where it says its session
-//! lives, and the node's record leaves it out.
+//! on. Where two machines that link only their home both hold a session,
+//! home keeps the word of the first to say it, and a stub of it that home
+//! passes the second is the one word of the double that reaches a machine:
+//! the machine whose word home kept hears none, and home's own record names
+//! no machine for a session it does not hold. So a stub is not left out
+//! until a record says the double another way. One that waits behind its
+//! machine's own word, of a session not held here, is counted too where it
+//! says its session lives, and the node's record leaves it out.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Duration;

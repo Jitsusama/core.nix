@@ -5,19 +5,18 @@
 //! judges who may ask for which, hands the ask to its node's socket,
 //! and bounds what crosses.
 //!
-//! A room's lanes run unfenced, so what the other end may read is
-//! judged by this machine's own marks of what it gave that end, never
-//! by the id it asks with alone ([`reaches`]): a quest it was given
-//! that is shared still, and one under such a quest, so far as this
-//! machine knows no README between them to be a worker's word. Nothing
-//! above a quest is answered yet: a quest's parent is its README's
-//! word, and the store keeps no lasting record of whose word a README
-//! is, so a worker that once wrote one could name any quest above it.
-//! A quest that keeps its documents home is reached only where it was
-//! itself given, since its record names them, and nothing is reached
-//! through it. A session whose hold the asking end's node says, and
-//! this machine's own book of starts began as no strict one, reaches
-//! more: any quest held here that doesn't keep its documents home,
+//! An agents' machine's lanes run unfenced, so what the other end may read
+//! is judged by this machine's own marks of what it gave that end, never by
+//! the id it asks with alone ([`reaches`]): a quest it was given that is
+//! shared still, and one under such a quest, so far as this machine knows
+//! no README between them to be a worker's word. Nothing above a quest is
+//! answered yet: a quest's parent is its README's word, and the store keeps
+//! no lasting record of whose word a README is, so a worker that once wrote
+//! one could name any quest above it. A quest that keeps its documents home
+//! is reached only where it was itself given, since its record names them,
+//! and nothing is reached through it. A session whose hold the asking end's
+//! node says, and this machine's own book of starts began as no strict one,
+//! reaches more: any quest held here that doesn't keep its documents home,
 //! as the same session would here ([`reach`]). Where
 //! this machine can't read a quest's ledger, a README on the way up,
 //! or whether a worker began a quest on it, the quest is reached by
@@ -560,11 +559,10 @@ fn unreached(here: &str, other: &str) -> String {
 /// ([`Places::sibling_reaches`]). That record is the maker's word,
 /// kept on this machine's disk, and never the asker's: a machine
 /// named in it for no quest, or for another, reaches nothing, and
-/// nothing under or above the quest is reached through it. A room
-/// given a quest holds it whole, so the record that the asker was
-/// given it too is all that is weighed; a quest that keeps its
-/// documents home is answered by its record alone, as its node
-/// answers any.
+/// nothing under or above the quest is reached through it. A machine given
+/// a quest holds it whole, so the record that the asker was given it too is
+/// all that is weighed; a quest that keeps its documents home is answered
+/// by its record alone, as its node answers any.
 ///
 /// Who reaches a quest is the maker's judgement by [`reaches`],
 /// carried here as it last said it, and this machine adds none. A
@@ -605,8 +603,8 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
 /// Whether this machine shares `quest` still in its own right: it
 /// keeps a ledger of it that no person's stop stands beside, and not
 /// one kept only as the quest above another, for its README. What a
-/// room answers a room beside for goes by it ([`reaches_beside`]),
-/// and so does a seat of the quest it starts for one.
+/// machine answers a machine beside for goes by it ([`reaches_beside`]),
+/// and so does a session of the quest it starts for one.
 ///
 /// # Errors
 ///

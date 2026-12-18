@@ -309,7 +309,7 @@ pub(super) mod tests {
 
     /// How long a reader that is never let go waits before it answers
     /// by itself, so a keeper that waits on it fails its case, never
-    /// hangs it: a minute, so a room that stalls a case for seconds
+    /// hangs it: a minute, so a machine that stalls a case for seconds
     /// has no held reader answer in the middle of it.
     pub(in crate::declared) const HELD: Duration = Duration::from_secs(60);
 

@@ -100,14 +100,14 @@ async fn a_worker_machine_answers_the_machine_that_made_it_what_its_sessions_wro
     }
 }
 
-// The pin of that order's fourth term: a room never reads the
-// sessions of the machine that made it, nor a room beside it's, and
-// no process of a session's reads another's by saying a link's
-// words. The test above is the control: the same reader answers the
-// maker's ask on the same room.
+// The pin of that order's fourth term: an agents' machine never reads the
+// sessions of the machine that made it, nor a machine beside it's, and no
+// process of a session's reads another's by saying a link's words. The test
+// above is the control: the same reader answers the maker's ask on the same
+// machine.
 #[tokio::test]
 async fn a_recall_over_a_link_is_refused_every_asker_but_the_maker() {
-    /// How a case asks: what the room keeps of its maker, whether a
+    /// How a case asks: what the machine keeps of its maker, whether a
     /// person works on it, whether a session's process asks in the
     /// link's end's place, and what the ask says of who asked.
     type Case = (&'static str, Keeps, bool, bool, (&'static str, bool, bool));
@@ -221,7 +221,7 @@ async fn a_recall_over_a_link_is_refused_every_asker_but_the_maker() {
 // worker's. The log says what it read, the record's name among it.
 #[tokio::test]
 async fn a_recall_over_a_link_is_answered_only_the_machine_the_node_reads_as_its_maker() {
-    /// What a case leaves in the room's state and of what it declares.
+    /// What a case leaves in the machine's state and of what it declares.
     type Left = fn(&Path, &Path);
     /// Leaves a folder where `file` was, which can't be read as one.
     fn unreadable(file: &Path) {
@@ -364,7 +364,7 @@ async fn a_machine_reads_four_recalls_asked_over_links_at_once_and_refuses_a_fif
 async fn a_recall_over_a_link_is_held_to_what_one_ask_may_hold_and_to_this_machines_reader() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, false);
-    // A room given no reader answers each session unread, as it
+    // An agents' machine given no reader answers each session unread, as it
     // answers the person's own recall.
     let unread = recalled_for(&link, (MAKER, true, true), json!([seeks("s-a")])).await;
     assert_eq!(

@@ -362,8 +362,8 @@ async fn a_line_another_account_could_have_written_has_nothing_kept_of_its_hold(
 // A session on another machine stands in no hold here and this node
 // keeps no line of it, so the judgement laid nothing over what its
 // row said of the holds it stood in and of its return, whatever its
-// link had carried. A window at home that kept a room's old hold
-// found no row to be led on by.
+// link had carried. A window at home that kept an agents' machine's old
+// hold found no row to be led on by.
 #[tokio::test]
 async fn a_session_on_another_machine_says_what_its_link_carried_of_its_holds_and_return() {
     let dir = tempfile::tempdir().expect("a temporary folder");

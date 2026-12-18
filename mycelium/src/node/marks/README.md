@@ -11,6 +11,14 @@ apart from itself:
   surface that end says; a start's mark is answered to a process it
   proves owns the session it asks for; and each refusal is said in
   the words the protocol's page says.
+- `passed.rs`: a pick passed on. The person picks an answer on
+  another machine, for a session that machine knows only by a stub
+  this node told it, and the end of this node's link with that
+  machine hands the pick here. What the node holds to before it
+  sends the pick on to the session's machine as the person's own,
+  the one line each other pick is refused in, and the words a pick
+  for a machine out of reach is answered by. It lays no mark: the
+  log says each pick vouched.
 - `started.rs`: a start's mark, as a sprout lays it. The node lays
   it before it asks the start, for an asker it saw was the person's
   own login, by the sum of the first words the start hands its

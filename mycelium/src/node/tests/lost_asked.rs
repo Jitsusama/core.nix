@@ -238,9 +238,9 @@ async fn a_lane_its_machines_node_says_runs_is_parked_or_was_carried_on_is_told_
     );
 }
 
-// A room's node answers `unknown` of an end it has yet to settle, of
-// one from before its record began and of every end while its park
-// markers can't be read. A hush for good would then tell a loss to
+// An agents' machine's node answers `unknown` of an end it has yet to
+// settle, of one from before its record began and of every end while its
+// park markers can't be read. A hush for good would then tell a loss to
 // nobody, so such a lane is told as it was before there was an ask,
 // what to read first and all, saying its machine couldn't say.
 #[tokio::test]

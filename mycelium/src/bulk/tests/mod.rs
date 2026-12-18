@@ -16,6 +16,7 @@ use super::lines::{self, Answered, Chunk, Part, Sent, sum_of};
 mod dialled;
 mod fetched;
 mod gone_on;
+mod handed;
 mod judged;
 mod landed;
 mod left;

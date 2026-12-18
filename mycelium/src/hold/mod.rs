@@ -39,6 +39,7 @@
 //! - [`title`]: the window title the program set last, for one joining
 //! - [`environment`]: the person's environment now, given to each start
 //! - [`journal`]: where a holder says how each run of its program ended
+//! - [`launcher`]: the launcher a start runs within, as declared by then
 //! - [`kept`]: what is held in a folder, listed once and kept while
 //!   nothing it was read of has moved
 //! - [`outcome`]: how a hold ended, and the last its program showed, kept
@@ -59,6 +60,7 @@
 //! the title it set last, then the program's output as it came.
 
 pub mod attach;
+pub mod back;
 #[cfg(test)]
 pub mod counted;
 pub mod end;
@@ -71,11 +73,13 @@ pub mod journal;
 pub mod kept;
 pub mod kept_path;
 pub mod kit;
+pub mod launcher;
 pub mod listed;
 pub mod modes;
 pub mod named;
 pub mod outcome;
 mod passed;
+pub mod piped;
 mod said;
 pub mod start;
 pub mod steering;
@@ -86,6 +90,7 @@ pub mod unheld;
 pub mod uses;
 pub mod viewers;
 mod went;
+pub mod words;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
 pub use named::{AGAIN_SAID, WAKE_SAID, again, name_next, name_own, name_resume, next, resume};
@@ -134,6 +139,16 @@ pub struct Held {
     /// last; each goes the moment its terminal leaves.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub windows: Vec<Window>,
+}
+
+impl Held {
+    /// The process of the program it runs, or none while it is
+    /// parked, when it runs none.
+    #[must_use]
+    pub fn program(&self) -> Option<i32> {
+        let program = i32::try_from(self.pid).ok();
+        program.filter(|program| *program > 1 && !self.parked)
+    }
 }
 
 /// A terminal's size.
@@ -581,9 +596,11 @@ mod record_tests;
 
 #[cfg(test)]
 mod tests {
+    mod back;
     mod kit_followed;
     mod listed_anew;
     mod listed_once;
+    mod piped;
     mod start_ends;
 
     use super::*;

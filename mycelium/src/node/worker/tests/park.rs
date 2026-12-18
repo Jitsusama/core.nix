@@ -66,8 +66,8 @@ async fn a_machines_session_marks_its_hold_parked_through_the_node() {
     );
     assert!(mark.exists() && !others.exists(), "its own, and no other's");
 
-    // A seat asks on the connection that holds its presence, which
-    // goes on after. Its holder took the mark away as the run ended.
+    // A session asks on the connection that holds its presence, which goes
+    // on after. Its holder took the mark away as the run ended.
     fs::remove_file(&mark).expect("the mark is taken away");
     let session = present(&machine, &Holdings::default(), "01c3").await;
     let (session, parked) = asked(session, parking.clone()).await;
@@ -332,8 +332,8 @@ async fn a_session_in_a_hold_that_named_its_next_program_is_told_of_no_asker() {
     );
 }
 
-/// A start as a room's book keeps one its maker's node relayed,
-/// saying the person asked it.
+/// A start as a worker's book keeps one its maker's node relayed, saying
+/// the person asked it.
 fn vouched() -> Value {
     let asked = json!({"by": "person", "at": AT - 40, "words": "c0".repeat(32)});
     json!({
@@ -345,7 +345,7 @@ fn vouched() -> Value {
     })
 }
 
-/// What a seat in the hold [`vouched`] is booked for is told of its
+/// What a session in the hold [`vouched`] is booked for is told of its
 /// start where it is told of no asker.
 fn of_no_asker() -> Value {
     json!({"Ok": {"StartedOwn": {

@@ -49,7 +49,13 @@ import {
 } from "../../lib/core/internal/guardian/history-gate.ts";
 import { discardsWork, movedTo } from "../../lib/mesh/rewrite.ts";
 import { stripShellData } from "../../lib/shell/index.ts";
-import { type Nested, nestedSpans, overlaps } from "./nested.ts";
+import {
+	commentSpans,
+	type Nested,
+	nestedSpans,
+	overlaps,
+	unpaired,
+} from "./nested.ts";
 
 /** The step itself, a script beside this file. */
 const STEP = fileURLToPath(new URL("./aside.sh", import.meta.url));
@@ -165,8 +171,15 @@ interface Steps {
 function stepsFor(command: string, cwd: string | undefined): Steps {
 	const line = tokenize(command);
 	const nested = nestedSpans(line);
+	const comments = commentSpans(line);
+	const commented = (span: SimpleCommand["span"]) =>
+		comments.some((comment) => overlaps(comment, span));
+	// A line whose brackets or keywords pair with nothing is read as
+	// one part, and no way of writing a command on it is known to run.
+	const unread = unpaired(line);
+	const told = new Set<Nested>();
 	const edits: Edit[] = [];
-	const misplaced: Misplaced[] = [];
+	const misplaced: Placed[] = [];
 	let unkeepable = false;
 	let kept = 0;
 	let unkept = 0;
@@ -174,7 +187,14 @@ function stepsFor(command: string, cwd: string | undefined): Steps {
 	let mayNotHaveMoved = false;
 	let before = 0;
 	for (const one of line.commands) {
-		const joins = joinedBy(line, before, one.span.start);
+		// A comment's words are no command, and what joins the command
+		// before it to the one after it is read past it: an `||` with a
+		// comment after it still joins the next line's command.
+		const opens = { start: one.span.start, end: one.span.start + 1 };
+		if (commented(opens)) continue;
+		const joins = joinedBy(line, before, one.span.start).filter(
+			({ span }) => !commented(span),
+		);
 		before = one.span.end;
 		// A move after an and ran only where what came before it ended
 		// well, so past that run of ands the folder is not known.
@@ -222,8 +242,13 @@ function stepsFor(command: string, cwd: string | undefined): Steps {
 				(inside.length > 0 ? ENCLOSED : undefined));
 		if (wrong !== undefined) {
 			const shown = enclosed ? fromItsGit(text) : text;
-			if (must) misplaced.push({ text: atMost(shown), ...wrong });
-			else unkept += 1;
+			if (!must) unkept += 1;
+			else if (unread) unkeepable = true;
+			else {
+				const at = first.span.start;
+				misplaced.push({ at, text: atMost(shown), ...wrong });
+				for (const part of inside) told.add(part);
+			}
 			continue;
 		}
 		if (must) kept += 1;
@@ -232,7 +257,40 @@ function stepsFor(command: string, cwd: string | undefined): Steps {
 			text: `bash ${asWritten(STEP)} ${text} && `,
 		});
 	}
-	return { edits, kept, unkept, misplaced, unkeepable };
+	// The shell may read a command inside a part that nothing above
+	// read as one, as it does one that opens a substitution set to a
+	// variable, so each part nothing was said of is read by itself.
+	for (const part of unread ? [] : nested) {
+		if (told.has(part)) continue;
+		const hidden = hiddenIn(line.source.slice(part.start, part.end));
+		if (hidden === undefined) continue;
+		misplaced.push({ at: part.start, text: atMost(hidden), ...ENCLOSED });
+	}
+	misplaced.sort((a, b) => a.at - b.at);
+	return {
+		edits,
+		kept,
+		unkept,
+		misplaced: misplaced.map(({ text, why, way }) => ({ text, why, way })),
+		unkeepable,
+	};
+}
+
+/** A misplaced command and where on the line it stands. */
+interface Placed extends Misplaced {
+	readonly at: number;
+}
+
+/**
+ * A command within a part's `text` that can't be brought back, as a
+ * refusal names it, if the part holds one.
+ */
+function hiddenIn(text: string): string | undefined {
+	for (const piece of stripShellData(text).split(/&&|\|\||[;|&\n(){}`]/)) {
+		const found = detectDestructiveCommand(piece);
+		if (found?.severity === "irrecoverable") return fromItsGit(piece.trim());
+	}
+	return undefined;
 }
 
 /** What is wrong with a command inside a part that is not the line's own steps. */

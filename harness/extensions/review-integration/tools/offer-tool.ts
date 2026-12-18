@@ -19,6 +19,7 @@ import type { Answer } from "./shared.ts";
 import { renderAnswer, renderInvocation } from "./view.ts";
 
 const offerModule = loadOnce(() => import("./offer.ts"));
+const updateModule = loadOnce(() => import("./offer-update.ts"));
 
 /** What `review_offer` takes. */
 const OFFER_PARAMETERS = Type.Object({
@@ -37,10 +38,11 @@ const OFFER_PARAMETERS = Type.Object({
 			"reviewers",
 			"rerun",
 			"retarget-stack",
+			"update",
 		] as const,
 		{
 			description:
-				"What to do. propose: put a branch up as a change; propose-stack: several, each on the one before. edit: its title, body or base. ready: out of draft, refused outside the person's own repositories until a council of ours is started over the range (review_ask start; start it beside the checks). unready: back to a draft. reviewers: ask people to look. close, reopen, merge. rerun: CI again. retarget-stack: after a local restack, point each change at the branch it now sits on.",
+				"What to do. propose: put a branch up as a change; propose-stack: several, each on the one before. edit: its title, body or base. ready: out of draft, refused outside the person's own repositories until a council of ours is started over the range (review_ask start; start it beside the checks). unready: back to a draft. reviewers: ask people to look. close, reopen, merge. rerun: CI again. retarget-stack: after a local restack, point each change at the branch it now sits on. update: bring your own open pull's branch up from its base, as the host's own update does.",
 		},
 	),
 	change: Type.Optional(
@@ -224,8 +226,13 @@ export function registerOfferTool(pi: ExtensionAPI): void {
 		},
 
 		async execute(_id, params, signal, _onUpdate, ctx): Promise<Answer> {
+			const { action, ...rest } = params;
+			if (action === "update") {
+				const { runUpdate } = await updateModule();
+				return runUpdate(pi, rest, ctx, signal);
+			}
 			const { runOffer } = await offerModule();
-			return runOffer(pi, params, ctx, signal);
+			return runOffer(pi, { ...rest, action }, ctx, signal);
 		},
 	});
 }

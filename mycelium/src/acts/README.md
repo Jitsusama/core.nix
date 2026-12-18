@@ -33,3 +33,11 @@ What `../acts.rs` keeps apart from itself:
   is, one that isn't taken and one that names no act of the name
   asked, with the rows of it the node leaves out. Its cases are among
   `../acts.rs`'s and in `left_out.rs`.
+- `handed.rs`: the file an act hands its asker where its row says
+  it hands one (`hands`). The folder its run is given and the
+  variable that names it, what takes the folder away, the last line
+  a run names its file on, and whether the file lies there as named.
+- `unhanded.rs`: what refuses an act that hands a file before it
+  runs, where its node knows the file could reach nobody, and what
+  it ends in where its program left none to send.
+- `hands_a_file.rs`: the cases of both.

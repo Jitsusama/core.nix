@@ -27,8 +27,9 @@ use mycelium::group::Pattern;
 use mycelium::guarded::{Guarded, Guards, Kept};
 use mycelium::hold::attach::{ended_line, gone_before_joining};
 use mycelium::hold::environment::ServiceManager;
-use mycelium::hold::journal::{Broke, SystemJournal};
-use mycelium::hold::start::{Scope, Starter, login_shell};
+use mycelium::hold::journal::SystemJournal;
+use mycelium::hold::launcher::{Follows, Launcher};
+use mycelium::hold::start::{Scope, Starter};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Held, KEYS_MOST, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
@@ -142,6 +143,9 @@ mod bearing;
 mod made_said;
 #[path = "main/program_carries.rs"]
 mod program_carries;
+#[path = "main/watching.rs"]
+mod watching;
+use watching::WatchAsked;
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
@@ -187,6 +191,9 @@ use harness_flags::HarnessFlags;
 #[path = "main/held_own.rs"]
 mod held_own;
 use held_own::own_held;
+#[path = "main/held_within.rs"]
+mod held_within;
+use held_within::{Within, follows, held_through, within};
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -196,10 +203,15 @@ use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/attaching.rs"]
+mod attaching;
+use attaching::Attaching;
 #[path = "main/bulk_landing.rs"]
 mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/piped.rs"]
+mod piped;
 #[path = "main/reader.rs"]
 mod reader;
 use reader::{left, reader_left};
@@ -1251,18 +1263,14 @@ enum Action {
         /// The session's address.
         address: String,
     },
-    /// Records which hyphae a session orchestrates.
+    /// Says which hyphae a session orchestrates, kept by no node.
     ///
-    /// Run by an orchestrator's session, from its own process, as it loads
-    /// the orchestrating hypha HEADS and whenever the hyphae below it
-    /// change; the node proves which session runs it and records the
-    /// claim, refusing a hypha another session holds. Bare, it prints
-    /// what the session claims, changing nothing; `--forget` forgets it,
-    /// as the session unloads or concludes.
-    ///
-    /// `--free QUEST`, from the person's own login, frees a hypha from
-    /// the session holding it, such as one another session took while its
-    /// orchestrator was away.
+    /// Kept for a harness from before this, which runs it as a session
+    /// loads the orchestrating hypha HEADS and whenever the hyphae below
+    /// it change. The node answers whoever asks, proves nothing and
+    /// records nothing. Bare, it prints what the session orchestrates,
+    /// which is none; `--forget` and `--free QUEST` are answered too,
+    /// and change nothing.
     #[command(
         after_help = "Example:\n  mycelium orchestrates --heads QEST-20261007-WCJQSG \
                       QEST-20261108-OSPHT4 QEST-20261115-HARBOR"
@@ -1274,10 +1282,10 @@ enum Action {
         /// The hyphae it orchestrates.
         #[arg(conflicts_with_all = ["free", "forget"])]
         quests: Vec<String>,
-        /// Forgets what the session claimed.
+        /// Says the session orchestrates no more.
         #[arg(long, conflicts_with = "free")]
         forget: bool,
-        /// A hypha to free from whichever session holds it, as the person.
+        /// A hypha to free, which no node holds for any session.
         #[arg(long)]
         free: Option<String>,
     },
@@ -1353,6 +1361,10 @@ enum Action {
         /// first and every one after a park, as a JSON list of its words.
         #[arg(long, value_parser = within)]
         within: Option<Within>,
+        /// Where that launcher is declared, in JSON, so each start runs
+        /// within the one declared by then.
+        #[arg(long, requires = "within", value_parser = follows)]
+        within_follows: Option<Follows>,
         /// Says the session its program resumes has had no terminal
         /// joined since it began, as the node starting it read of the
         /// session's last hold, so its record says no time a last one
@@ -1410,13 +1422,8 @@ enum Action {
     /// Each is a JSON line, the latest messages first.
     #[command(after_help = "Example:\n  mycelium watch quest.*")]
     Watch {
-        /// Which groups' messages, such as `quest.*`, or as the mesh
-        /// writes them: `@4UHC5Q`, `#quest/*`.
-        #[arg(default_value = ">", value_parser = Pattern::said)]
-        groups: Pattern,
-        /// How many of the latest messages come first.
-        #[arg(long, default_value_t = 20)]
-        recent: usize,
+        #[command(flatten)]
+        asked: WatchAsked,
         #[command(flatten)]
         lines: Lines,
     },
@@ -2419,48 +2426,6 @@ struct ForageAsked {
     output: Output,
 }
 
-/// Which session `attach` joins, and where.
-#[derive(clap::Args)]
-struct Attaching {
-    /// A held session's id, as `holds` lists it; or a cell's name, its
-    /// address or words of its title, as `cells` finds it. None joins
-    /// the cell that has needed you longest.
-    #[arg(conflicts_with = "host")]
-    id: Vec<String>,
-    /// The pi host holding the conversation, by its key, such as
-    /// `work-attended`.
-    #[arg(long, requires = "session")]
-    host: Option<String>,
-    /// The conversation's pi session id within that host.
-    #[arg(long, requires = "host")]
-    session: Option<String>,
-    /// The machine it runs on, when it isn't this one.
-    #[arg(long)]
-    on: Option<String>,
-    /// With `--on`, the words that join it from here, after `--`.
-    #[arg(last = true, requires = "on")]
-    words: Vec<String>,
-    /// With `--on`, the first wait to join again, in milliseconds.
-    #[arg(long, hide = true, requires = "on")]
-    first_wait: Option<u64>,
-    /// A machine this node's link reaches, to open the cell named through
-    /// while no link of this node's reaches the machine that holds it.
-    #[arg(long, conflicts_with_all = ["on", "host"])]
-    through: Option<String>,
-    /// With `--on` and a hold's id, joins it by the words this
-    /// machine's node says join it over its own link, as a machine
-    /// that reaches this one by its provider's program asks it to
-    /// for `attach --through`. It is that machine's word and no
-    /// person's, so the help lists it nowhere.
-    #[arg(
-        long,
-        hide = true,
-        requires = "on",
-        conflicts_with_all = ["words", "host", "first_wait"]
-    )]
-    through_here: bool,
-}
-
 /// What is asked of the sessions held on this machine, by the words after
 /// `holds`.
 #[derive(clap::Args)]
@@ -2491,8 +2456,8 @@ struct Holds {
     /// For `add`: prints its id and leaves it running, unjoined.
     #[arg(long)]
     detached: bool,
-    /// For `end`: how the tree it worked in stands, which its starter's
-    /// orchestrator must say to end it once its starter has ended.
+    /// For `end`: how the tree it worked in stands, which the node reads
+    /// and judges nothing by.
     #[arg(long, value_name = "HOW")]
     tree: Option<Worked>,
     #[command(flatten)]
@@ -2510,10 +2475,9 @@ enum HoldAct {
     /// Names the program its next start runs.
     Again,
     /// Ends it for good, here or on the machine holding it: its program
-    /// is told to end, given ten seconds, then killed. Only the person
-    /// may, or the session's orchestrator on the machine where both run,
-    /// or, once the cell that started it has ended, that cell's
-    /// orchestrator, saying how its tree stands with `--tree`.
+    /// is told to end, given ten seconds, then killed. Only the person,
+    /// the session that runs in it and the cell its node's book names as
+    /// its starter may.
     End,
     /// Marks the hold this command runs in as parked, so its holder
     /// keeps it however its program's run ends: `self park` alone.
@@ -2614,6 +2578,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             on: None,
             host: None,
             through: None,
+            back: None,
             ..
         }) if id.is_empty() => Tree::AttachNext,
         // Every word is one name, as `cells` takes a title's.
@@ -2621,6 +2586,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             id,
             on: None,
             through: None,
+            piped: false,
             ..
         }) if !id.is_empty() => Tree::Attach(id.join(" ")),
         Action::Again { id, command } => Tree::Again {
@@ -2706,12 +2672,12 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
 
 /// A share's answer: what its wait found, and as `writing` what stands
 /// of the machine's writing as the share answers, where there is any to
-/// speak of ([`writing_left`]), `seat` of one given a seat and `given`
+/// speak of ([`writing_left`]), `seat` of one given a session and `given`
 /// of one given the quest whole, and as `attachments`, `given` where its
 /// mark says then that it is given the quest's attachments whole. As
 /// `lifted_taking_back` it says when the quest was last taken back
 /// from the machine, where this share is the gift by hand that lifts
-/// that taking back for the machine's own seats ([`kept_as_given`]):
+/// that taking back for the machine's own sessions ([`kept_as_given`]):
 /// whoever runs a share for another reads the answer and may drop
 /// stderr, as a harness's spawn does, and the person is owed the word.
 #[derive(serde::Serialize)]
@@ -4134,6 +4100,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             login,
             kit,
             within,
+            within_follows,
             never_joined,
             no_echo,
             command,
@@ -4143,21 +4110,21 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let within = within.map(|Within(words)| words).unwrap_or_default();
             let through = held_through(&within, login, &realm, kit.as_deref());
+            let launcher = within_follows.map_or_else(Launcher::as_begun, Launcher::following);
             hold_here(
                 &realm,
                 &id,
                 &folder,
-                &through,
+                (&through, &launcher),
                 &command,
                 (never_joined, no_echo),
                 &socket,
             )
         }
         Action::Watch {
-            groups,
-            recent,
+            asked,
             lines: Lines,
-        } => watch(&socket, groups, recent),
+        } => asked.watched(&socket, named.is_some()),
         Action::Machines { .. }
         | Action::Machine { .. }
         | Action::Holds(_)
@@ -4433,18 +4400,6 @@ fn not_held(dir: &Path, id: &str) -> io::Error {
         ),
     };
     io::Error::new(io::ErrorKind::NotFound, said)
-}
-
-/// Prints what the node says of `groups` as it says it, after the
-/// `recent` it already holds, until the node goes.
-fn watch(socket: &Path, groups: Pattern, recent: usize) -> io::Result<()> {
-    let mut client = Client::connect(socket)?;
-    let watch = mycelium::wire::Watch::of(Some(groups), recent);
-    print_line(&client.ask(&Request::Watch(watch))?)?;
-    while let Some(event) = client.next_event()? {
-        print_line(&event)?;
-    }
-    Ok(())
 }
 
 /// `realm`, once it reads as one. A realm names a socket and goes into the
@@ -4842,7 +4797,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         carries: state.join("carries.jsonl"),
         runs: mycelium::run::Given::at(&state).knowing(trees),
         hosts: place::hosts(),
-        orchestrations: state.join("orchestrations.json"),
         logs: place::logs(),
         words: mycelium::words::Book::at(state.join("said.jsonl")),
         declared: declared.clone(),
@@ -5857,6 +5811,8 @@ fn run_as_asked(
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::AttachPiped(id)) => piped::attach_piped(&realm, &id),
+        Ok(KeyAsked::AttachBack(token)) => piped::attach_back(&realm, &token),
         Ok(KeyAsked::AttachHosted { host, session }) => attach_hosted(
             &realm,
             &socket,
@@ -7348,8 +7304,8 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether the machine `to` is marked as writing `quest`, whole or as a
-/// seat, read only where `to` is one folder's name, so no mark is read
+/// Whether the machine `to` is marked as writing `quest`, whole or for a
+/// session, read only where `to` is one folder's name, so no mark is read
 /// outside the gifts'.
 fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
     let name = std::path::Component::Normal(to.as_ref());
@@ -7359,10 +7315,10 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 
 /// Says on stderr what a share that takes no writing back leaves of
 /// the writing it found the machine `to` given of `quest`: one that
-/// names none, that it stays, whole or a seat; and one that asked
-/// `--seat` of a machine given the quest whole, that it stays whole,
-/// a seat being less, with what narrows it. A seat asked of a seat
-/// is said nothing.
+/// names none, that it stays, whole or for a session; and one that
+/// asked `--for-a-session` of a machine given the quest whole, that it
+/// stays whole, a session's being less, with what narrows it. One
+/// asked for a session of a machine given it for one is said nothing.
 fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
     let given_a_session = shares.given_a_session(to, quest);
     match (gift, given_a_session) {
@@ -7394,10 +7350,10 @@ fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
 /// them yet, once the quest is shared. A machine given the quest to
 /// write while that sharing waited, as a carry of it does, is left
 /// writing it and given no attachments apart, a writer being sent
-/// them all: [`writing_left`] says so as the share answers. `--seat`
-/// gives a seat once the quest is shared, to a machine not given it
-/// whole, and `--write` gives a seat the rest, which the mark's
-/// writer says.
+/// them all: [`writing_left`] says so as the share answers.
+/// `--for-a-session` gives the quest for a session once it is shared,
+/// to a machine not given it whole, and `--write` gives one given it
+/// for a session the rest, which the mark's writer says.
 fn given_as(
     shares: &Places,
     (to, quest): (&str, &str),
@@ -8896,7 +8852,8 @@ fn enter_exactly(folder: &Path) -> io::Result<()> {
 }
 
 /// Holds `command` here as the session `id`, in `folder`, each start of
-/// it inside the words `through` ([`held_through`]), until its scope's
+/// it inside the words `through` ([`held_through`]), their launcher
+/// read anew by `launcher`, until its scope's
 /// stop tells it to end, asking the node at `node` for a turn
 /// first when it resumes a session, and keeping how long each resume
 /// took in the node's timings, where the machine's name reads. Where
@@ -8906,7 +8863,7 @@ fn hold_here(
     realm: &str,
     id: &str,
     folder: &Path,
-    through: &[String],
+    (through, launcher): (&[String], &Launcher),
     command: &[String],
     (never_joined, no_echo): (bool, bool),
     node: &Path,
@@ -8937,44 +8894,20 @@ fn hold_here(
             machine,
         }),
     };
-    be_holder(&holding, first)
-}
-
-/// The words a held program starts inside: a login shell, for a hold a
-/// node starts, or none for a hold from a terminal, which has the
-/// person's environment already. A node's names its realm's `kit`. Each
-/// runs `within` its fence's launcher first, where it names one, so the
-/// login shell's profile runs inside the fence too, as a run's does.
-fn held_through(within: &[String], login: bool, realm: &str, kit: Option<&Path>) -> Vec<String> {
-    let mut through = within.to_vec();
-    if login {
-        through.extend(login_shell(realm, kit));
-    }
-    through
-}
-
-/// A fence's launcher, as the words a held program starts within.
-#[derive(Debug, Clone)]
-struct Within(Vec<String>);
-
-/// The launcher `said` names, a JSON list of its words, the first a
-/// program.
-fn within(said: &str) -> Result<Within, String> {
-    let words: Vec<String> = serde_json::from_str(said)
-        .map_err(|error| format!("{said:?} is no JSON list of words: {error}"))?;
-    if words.first().is_none_or(String::is_empty) {
-        return Err(format!("{said:?} names no launcher"));
-    }
-    Ok(Within(words))
+    be_holder(&holding, (launcher, first))
 }
 
 /// Is the holder `hold` starts: in a session of its own, so the window it
 /// was started from never hangs up on it, saying `held` once a terminal
 /// can join, or why it can't. Its program's `first` start finds the
-/// echo as it was told.
-fn be_holder(holding: &hold::holder::Holding<'_>, first: hold::holder::Echo) -> io::Result<()> {
+/// echo as it was told, and each start runs within what `launcher`
+/// reads then.
+fn be_holder(
+    holding: &hold::holder::Holding<'_>,
+    (launcher, first): (&Launcher, hold::holder::Echo),
+) -> io::Result<()> {
     rustix::process::setsid()?;
-    let held = runtime()?.block_on(hold::holder::hold(holding, first, |_| {
+    let held = runtime()?.block_on(hold::holder::hold(holding, launcher, first, |_| {
         let mut out = io::stdout();
         writeln!(out, "held")?;
         out.flush()?;
@@ -10117,27 +10050,6 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
     Ok(())
 }
 
-/// Says in `journal` that the attach of `session` through `host` of
-/// `realm` broke, where `left` is a fault. However a host lets a window
-/// go is no fault, one that can't be reached among them: the window
-/// says it in words of its own and its holder may wait it out.
-fn break_journalled(
-    journal: &SystemJournal,
-    realm: &str,
-    host: &str,
-    session: &str,
-    left: &io::Result<hosted_attach::Left>,
-) {
-    if let Err(why) = left {
-        journal.broke(&Broke {
-            realm: realm.to_owned(),
-            host: host.to_owned(),
-            session: session.to_owned(),
-            why: why.to_string(),
-        });
-    }
-}
-
 /// Joins what `asked` names, on another machine or through a pi host
 /// here, asking the node at `socket` whether one elsewhere has ended; a
 /// session held here is read as its tree instead.
@@ -10151,7 +10063,15 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
+        piped,
+        back,
     } = asked;
+    if piped {
+        return piped::attach_piped(realm, &id.join(" "));
+    }
+    if let Some(token) = back {
+        return piped::attach_back(realm, &token);
+    }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {
         return match (on, id) {
@@ -10438,9 +10358,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed`, `--behind`, `--quest-as` and `--persons-model` say goes with it, and
-/// where the node is from before it took one and refuses the ask for it, the ask goes
-/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind`, `--quest-as`, `--persons-model` and `--kind` say goes with
+/// it, and where the node is from before it took one and refuses the ask for it, the ask
+/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10553,8 +10473,8 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks and that it was typed there, its name or its hypha's id, and that
-/// node is from before a sprout said so, it refuses the ask as one it
+/// surface asks and that it was typed there, its name, its hypha's id or its kind of work,
+/// and that node is from before a sprout said so, it refuses the ask as one it
 /// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).
 /// No other refusal is asked again, nor this one of an ask that said no such word.
@@ -10620,14 +10540,14 @@ fn end_own(socket: &Path) -> io::Result<()> {
 /// Ends the lane held as `id` that this session's cell sprouted on a
 /// machine beside its own, by asking the worker socket its node named to
 /// it, which ends it only where its own book names that cell the
-/// start's starter. What `tree` says of the tree is for the hold an
-/// ended starter left, which only a node's own socket judges, so it is
-/// refused here and nothing is asked.
+/// start's starter. What `tree` says of the tree is a word of a node's
+/// own socket alone, which the worker socket's ask has no place for,
+/// so it is refused here and nothing is asked.
 fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
     if tree.is_some() {
         return Err(asked_wrongly_by(
-            "--tree is said of a hold its ended starter left, and a room's session ends \
-             only the lane its own cell sprouted beside: holds ID end, with no --tree",
+            "--tree is a word of a node's own socket alone, and a session on a worker machine \
+             ends only the lane its own cell sprouted beside: holds ID end, with no --tree",
         ));
     }
     let ask = serde_json::json!({"EndStarted": {"held": id}});
@@ -12907,9 +12827,8 @@ mod tests {
                         .iter()
                         .map(ToString::to_string)
                         .collect::<Vec<_>>(),
-                    Some(Action::Messages { groups, .. } | Action::Watch { groups, .. }) => {
-                        vec![groups.to_string()]
-                    }
+                    Some(Action::Messages { groups, .. }) => vec![groups.to_string()],
+                    Some(Action::Watch { asked, .. }) => vec![asked.groups.to_string()],
                     _ => panic!("{words:?} names no group"),
                 })
                 .map_err(|error| error.kind())
@@ -16344,7 +16263,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("journal");
         let journal = std::os::unix::net::UnixDatagram::bind(&socket).expect("a journal listening");
-        super::break_journalled(
+        super::hosted::break_journalled(
             &super::SystemJournal::at(&socket),
             "harbour",
             "harbour-attended",
@@ -16379,7 +16298,7 @@ mod tests {
             super::hosted_attach::Left::Unreachable,
             super::hosted_attach::Left::Detached("the conversation closed".to_owned()),
         ] {
-            super::break_journalled(
+            super::hosted::break_journalled(
                 &super::SystemJournal::at(&socket),
                 "harbour",
                 "harbour-attended",

@@ -1,7 +1,7 @@
 //! No session ends a hold as another's orchestrator. A session ends
 //! the hold it runs in, and the hold this node's book says it
-//! started; any other is refused, whatever a record of
-//! orchestrations says of it, in words that end on a way it can
+//! started; any other is refused, whoever says it orchestrates
+//! the session there, in words that end on a way it can
 //! take, and the hold stands. An end for an ended starter's
 //! orchestrator, which a client from before this may still say at
 //! the socket, is read and refused so too, and asked of no machine.
@@ -24,8 +24,8 @@ fn stands(held: &Path, holder: u32, program: u32) -> bool {
     runs(holder) && runs(program) && held.join("e0d4.json").exists()
 }
 
-// WCJQSG orchestrates HARBOR by this node's record of orchestrations,
-// by the list of hyphae and by the mesh's groups. It neither runs in
+// WCJQSG orchestrates HARBOR by its own word to this node, by the
+// list of hyphae and by the mesh's groups. It neither runs in
 // HARBOR's hold nor started it, so it ends it no more than any other
 // session does.
 #[tokio::test]
@@ -146,6 +146,84 @@ async fn an_end_orphan_asked_at_the_socket_ends_nothing_and_the_hold_stands() {
     );
 }
 
+// The words an end for an ended starter's orchestrator names its
+// hold and its ender by are the asker's: each is cut to its first
+// eight letters and then escaped. Escaped first and cut after, the
+// refusal ended a word on half an escape.
+#[tokio::test]
+async fn an_end_orphans_words_are_cut_to_eight_letters_and_then_escaped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    let said = json!({"EndOrphan": {"held": "e0d4567\n89", "from": "wren", "orphaned": {
+        "starter": "KESTRL", "ender": "OSPHT4\u{202e}XYZ", "hypha": "QEST-20261120-KESTRL",
+        "tree": "handed_back",
+    }}});
+    let orphans: Request = serde_json::from_value(said).expect("the word still reads");
+
+    assert_eq!(
+        ask(socket.clone(), orphans).await,
+        Err(
+            "skiff ends nothing for the orchestrator of a starter that has ended, so \
+             e0d4567\\n isn't ended for OSPHT4\\u{202e}X: tell its session to end its own, or \
+             end the hypha, whose end ends its holds; the person ends it too"
+                .to_owned()
+        ),
+        "each word is said by its first eight letters, the eighth escaped whole"
+    );
+}
+
+// KESTRL started the hold by this node's book and stands, and a
+// second session claims the hold beside HARBOR. The book can't say
+// which of the two KESTRL started, so KESTRL ends it as no starter,
+// and is told that, and not that it is neither the hold's session nor
+// its starter, which the book says it is. The log says who asked and
+// which sessions claim the hold.
+#[tokio::test]
+async fn a_starter_of_a_hold_here_two_sessions_claim_is_told_the_book_cant_say_which() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let kestrel = json!({
+        "session": "s-kestrel", "addresses": ["KESTRL"], "groups": [],
+        "busy": false, "state": "listening", "at": jiff::Timestamp::now().to_string(),
+        "quest": "QEST-20261120-KESTRL", "fence": "strict",
+        "owner": {"pid": P7006, "startTicks": started_at(P7006)},
+    });
+    let (_node, held, holder, program) =
+        kestrels_start_held(&store, &socket, &[kestrel], false).await;
+    let _let_go = LetGo(vec![holder, program]);
+    let twin = json!({
+        "session": "s-twin", "addresses": ["TWIN01"], "groups": [],
+        "busy": false, "state": "listening", "at": jiff::Timestamp::now().to_string(),
+        "fence": "strict", "wake": held.join("e0d4.wake"),
+        "owner": {"pid": P7005, "startTicks": started_at(P7005)},
+    });
+    store.start_here("s-twin", twin, true);
+    listed_in_e0d4(&socket, 2).await;
+
+    assert_eq!(
+        ends_e0d4(&socket, P7006).await,
+        Err(
+            "skiff's node's book can't say which of the sessions that claim e0d4 KESTRL \
+             started: tell the one that runs in it to end its own, or end the hypha, whose \
+             end ends its holds; the person ends it too"
+                .to_owned()
+        ),
+        "the book names KESTRL its starter, and can't say of which session"
+    );
+    assert!(stands(&held, holder, program), "so the hold stands");
+    let claimed = "KESTRL asked to end \"e0d4\", refused: 2 sessions there claim it \
+                   (\"s-harbour\", \"s-twin\"), so this node's book can't say which of them it \
+                   started";
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| line.contains(claimed)),
+        "the log says who asked and who claims it: {said:?}"
+    );
+}
+
 // The hold KESTRL started is on tern, and KESTRL has ended. OSPHT4,
 // its orchestrator by every record, is told what any cell the book
 // doesn't name its starter is told, and tern is asked nothing: no
@@ -196,7 +274,7 @@ async fn an_ended_starters_hold_elsewhere_is_asked_of_no_machine_for_its_orchest
             Err(
                 "e0d4 is held on tern, and this node's book doesn't name OSPHT4 its starter: \
                  tell its session to end its own, or end the hypha, whose end ends its holds; \
-                 its starter or the person ends it too"
+                 the person ends it too"
                     .to_owned()
             ),
             "OSPHT4 didn't start it, and tern is asked nothing; of its tree: {tree:?}"

@@ -12,13 +12,16 @@
  *
  *     node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
  *         <install>/scripts/pi-page-at-home.ts \
- *         --most BYTES --host NAME [--host NAME]... URL
+ *         --most BYTES --host NAME [--host NAME]...
+ *         [--under ADDRESS]... URL
  *
  * The cookie never crosses: this reads the cookies of the URL's own
  * host from Chrome's cookie file, sets them into a headless Chrome of
  * its own and writes back the page alone, its DOM without the page's
- * scripts, its text, article and screenshot tiles, cut to `--most`
- * bytes where it is more (`fitted` says in what order).
+ * scripts and its forms' tokens, its text, article and screenshot
+ * tiles, cut to `--most` bytes where it is more (`fitted` says in
+ * what order). A host the row names an `--under` address of is read
+ * only under one (`lib/internal/web/page-at-home.ts`).
  *
  * It is written for the fence such an act runs in: no environment but
  * `CHROME_PATH` and the proxy's address in `HTTPS_PROXY`, the
@@ -30,9 +33,10 @@
  * load.
  *
  * It ends 0 with the page; 3 where the URL's host is none its row
- * lists or its words are in no shape; 4 where the page asks a sign-in
- * here too, by ending on a sign-in address or being sent on to a host
- * off the list; and 1 where the page could not be read. Each but 0
+ * lists, its address is under none its host is held to, or its words
+ * are in no shape; 4 where the page asks a sign-in here too, by
+ * ending on a sign-in address or being sent on to a host or an
+ * address off the list; and 1 where the page could not be read. Each but 0
  * says why in one line on stderr, which names no cookie.
  */
 
@@ -86,14 +90,16 @@ try {
 		},
 	);
 	await closeBrowser();
-	const off = sentOff(ask.url, captured.url, ask.hosts);
+	const off = sentOff(ask.url, captured.url, ask.hosts, ask.unders);
 	if (off !== undefined) ends(ENDS_SIGN_IN, off);
 	process.stdout.write(fitted(captured, ask.most), () => process.exit(0));
 } catch (error) {
 	await closeBrowser().catch(() => undefined);
 	const last = sent.at(-1);
 	const off =
-		last === undefined ? undefined : sentOff(ask.url, last, ask.hosts);
+		last === undefined
+			? undefined
+			: sentOff(ask.url, last, ask.hosts, ask.unders);
 	if (off !== undefined) ends(ENDS_SIGN_IN, off);
 	ends(ENDS_UNREAD, error instanceof Error ? error.message : String(error));
 }

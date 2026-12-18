@@ -276,9 +276,9 @@ fn an_older_hello_takes_no_build() {
 
 #[test]
 fn an_older_hello_answers_no_senses() {
-    // Proves a hello from a build before a room's senses were asked
-    // over a link, which names no `senses`, reads as answering
-    // none, so none is asked of an end that would skip the ask.
+    // Proves a hello from a build before a machine's senses were asked over
+    // a link, which names no `senses`, reads as answering none, so none is
+    // asked of an end that would skip the ask.
     let mut older =
         serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
     let said = older
@@ -581,15 +581,16 @@ fn a_hello_says_whether_its_end_takes_how_relayed_holds_ended() {
 // drops it unread and writes the steer into an inbox of its own
 // machine, so an end says in its hello whether it passes a steer
 // on, and one that doesn't is sent none for another machine. This
-// build's says it passes none on, as one from before the word
-// reads, and a hello that says it does is read as saying so.
+// build's says it passes one on, since its end hands its node the
+// pick to pass, and a hello from before the word reads as passing
+// none.
 #[test]
 fn a_hello_says_whether_its_end_passes_a_steer_on() {
     let mut said =
         serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
     assert_eq!(
-        said["steers_on"], false,
-        "wanted this build's hello to say it passes no steer on: {said}"
+        said["steers_on"], true,
+        "wanted this build's hello to say it passes a steer on: {said}"
     );
 
     said["steers_on"] = serde_json::Value::Bool(true);

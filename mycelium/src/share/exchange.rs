@@ -62,6 +62,7 @@ mod ended_owed;
 mod failed_named;
 mod gifts_moved;
 mod given_kept;
+mod held_already;
 mod kept_beside;
 mod kept_word;
 mod known_there;
@@ -9489,8 +9490,8 @@ impl Exchange {
         }
         match say {
             Say::Holds { quest, files } if self.serves(quest) => {
-                self.held_alike(quest, files);
-                let mut wants = self.gates_wanted(quest, files);
+                let mut wants = self.held_alike(quest, files);
+                wants.extend(self.gates_wanted(quest, files));
                 if self.writes(quest) {
                     wants.extend(self.heard_of_writer(quest, files));
                 } else if !self.undeclared {
@@ -10329,7 +10330,7 @@ impl Exchange {
     /// here already, and returns what this end asks for of it. One
     /// stopped meanwhile is heard of nothing: this begins no share.
     fn hear_held(&mut self, id: &str, files: &BTreeMap<String, State>) -> io::Result<Vec<Say>> {
-        let wants = self.held(id, files.clone())?;
+        let wants = self.held_waited(id, files)?;
         let heard = self.places.ledgers().hold_shared(id).and_then(|held| {
             // Stopped since it was taken up, as another link may stop
             // it: what was heard is kept nowhere.
@@ -11726,12 +11727,11 @@ impl Exchange {
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
-        // The copy sent a worker is marked once a file a worker, so
-        // that mark alone is written soon and not now.
+        // A copy sent is marked once a file, so it waits for another line.
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
+            held.keep_sent_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);
@@ -12773,15 +12773,11 @@ impl Exchange {
         }
         if let Some(entry) = entry {
             held.ledger.enter(key.to_owned(), entry);
-            let state = held.ledger.state_of(key);
-            // Said even when this end now holds just what was sent, so the
-            // other end knows it was taken: a wait for the quest to reach
-            // this machine counts on it.
-            says.push(Say::Holds {
-                quest: id.to_owned(),
-                files: BTreeMap::from([(key.to_owned(), state)]),
-            });
         }
+        // Said even when this end now holds just what was sent, so the
+        // other end knows it was taken: a wait for the quest to reach
+        // this machine counts on it.
+        says.extend(self.says_held((id, key), &held.ledger, entered, theirs));
         let heard = self.heard_sent(&mut held.ledger, (id, key), theirs, entered && !stands);
         if entered || sight.is_new() || heard {
             held.keep()?;
@@ -15290,6 +15286,7 @@ mod tests {
     mod failed_named;
     mod gift_named_next;
     mod given_read_once;
+    mod held_already;
     mod known_there;
     mod laid_before;
     mod made_here;
@@ -15305,6 +15302,7 @@ mod tests {
     mod rests;
     mod said_over;
     mod scratch_named;
+    mod sent_marked;
     mod session_sent;
     mod shed_asked;
     mod took_said;

@@ -1,12 +1,11 @@
-//! The tests of the words a room's node holds, read through the worker
-//! socket: what waits on the mesh, each of its cells' forage and the
-//! latest messages, as `mycelium unanswered`, `forage` and `messages`
-//! ask them of a node's own socket. A module of `../reads.rs` that
-//! shares its helpers. A hold the node started looser than strict reads
-//! them as it reads the realm's sessions; a strict one, which reads
-//! strangers' text, reads no other seat's words and is told why. With
-//! them, what the person bid and arranged of a post in their name, which
-//! the same hold reads there.
+//! The tests of the words a worker's node holds, read through the worker
+//! socket: what waits on the mesh, each of its cells' forage and the latest
+//! messages, as `mycelium unanswered`, `forage` and `messages` ask them of
+//! a node's own socket. A module of `../reads.rs` that shares its helpers.
+//! A hold the node started looser than strict reads them as it reads the
+//! realm's sessions; a strict one, which reads strangers' text, reads no
+//! other session's words and is told why. With them, what the person bid
+//! and arranged of a post in their name, which the same hold reads there.
 
 use std::sync::Arc;
 
@@ -165,7 +164,7 @@ async fn a_fenced_hold_on_a_machine_reads_what_the_person_bid_and_arranged() {
 }
 
 // What a strict session reads, a stranger's text may ask it to say, so
-// it reads no word another seat was sent; nor does a hold whose fence
+// it reads no word another session was sent; nor does a hold whose fence
 // the node never said. Each is told that, in the line that refuses it,
 // so the refusal says what it is for.
 #[tokio::test]
@@ -279,7 +278,7 @@ async fn a_fenced_hold_on_a_machine_reads_no_message_a_receptor_fed_a_cell() {
 }
 
 // The door hands no hold a receptor's message among the latest
-// messages, its own cell's included, so what a cell on a room was fed
+// messages, its own cell's included, so what a cell on a worker was fed
 // reaches it one way: its own watch of this socket, which sends a
 // session what goes to its own groups.
 #[tokio::test]

@@ -13,6 +13,8 @@ import {
 	homeOf,
 	isJoinable,
 	MOST_GROUP_CHARS,
+	saidGroup,
+	saidGroups,
 } from "../../../lib/mesh/group.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
 import { clock, line, senderIdentity } from "../../../lib/mesh/message.ts";
@@ -44,24 +46,25 @@ export async function join(
 			`${params.group} is not a group to join: name one of at most ${MOST_GROUP_CHARS} characters with letters, digits and dashes after a #, with / between a group and its part, as #harness/gate, or give a peer's address. Every peer is in #machine already.`,
 		);
 	}
+	const shown = saidGroup(group);
 	// Joined already, it waits its turn for room rather than being
 	// refused as full, and is told what brings it back.
 	if (at.peer.setAside.includes(group)) {
 		return answer(
-			`Already joined ${group}, but set aside: its work's groups leave no room among the ${MOST_GROUPS} a peer may be in, so it hears nothing there yet. To hear it, ${roomToBringBack(at.peer.setAside, group)}. ${LISTED_IN_GROUPS}`,
+			`Already joined ${shown}, but set aside: its work's groups leave no room among the ${MOST_GROUPS} a peer may be in, so it hears nothing there yet. To hear it, ${roomToBringBack(at.peer.setAside, group)}. ${LISTED_IN_GROUPS}`,
 			{ groups: at.peer.groups },
 		);
 	}
 	const refused = joinRefused(at.peer.groups, group);
 	if (refused === "full") {
 		return answer(
-			`Not in ${group}: this peer is in ${at.peer.groups.length} groups, the most a peer may be in, so ${roomToJoin(at.peer.setAside)} first. ${LISTED_IN_GROUPS}`,
+			`Not in ${shown}: this peer is in ${at.peer.groups.length} groups, the most a peer may be in, so ${roomToJoin(at.peer.setAside.map(saidGroup))} first. ${LISTED_IN_GROUPS}`,
 			{ groups: at.peer.groups },
 		);
 	}
 	if (at.peer.addresses.map(homeOf).includes(group)) {
 		return answer(
-			`${group} is this peer's own home group; it is always in it.`,
+			`${shown} is this peer's own home group; it is always in it.`,
 		);
 	}
 	const already =
@@ -70,14 +73,14 @@ export async function join(
 	const joinedNow = !already && !heard && at.peer.join(group);
 	const standing = listable(await peers(at));
 	const said = already
-		? `Already in ${group} by this peer's work.`
+		? `Already in ${shown} by this peer's work.`
 		: heard
-			? `Already hears ${group} through a group under it, so it was not joined: this peer is in ${at.peer.groups.length} groups, the most a peer may be in.`
+			? `Already hears ${shown} through a group under it, so it was not joined: this peer is in ${at.peer.groups.length} groups, the most a peer may be in.`
 			: at.peer.setAside.includes(group)
 				? // Joined but past the room its work leaves, which standsText
 					// says why, it hears nothing there yet.
-					`Joined ${group}, but set it aside at once, so it hears nothing there yet.`
-				: `In ${group}.`;
+					`Joined ${shown}, but set it aside at once, so it hears nothing there yet.`
+				: `In ${shown}.`;
 	const invited = groupsNamed(params.invite ?? "");
 	// Handed whole once, as it joins; a peer in the group already, by its
 	// work or an earlier join, is told there is one and how to read it.
@@ -143,7 +146,7 @@ export async function join(
 		from: at.peer.signature,
 		to: sendable,
 		intent: "fyi",
-		text: `${at.peer.signature} brings this peer into ${group}${why ? `: ${why}` : "."} It is in ${group} from now on, hearing what is said there, until it leaves with mesh_leave.${named && ` ${named}`}`,
+		text: `${at.peer.signature} brings this peer into ${shown}${why ? `: ${why}` : "."} It is in ${shown} from now on, hearing what is said there, until it leaves with mesh_leave.${named && ` ${named}`}`,
 		...senderIdentity(),
 		invite: group,
 	});
@@ -188,7 +191,7 @@ async function saidLately(at: Local, group: string): Promise<string> {
 		);
 	}
 	return latest.length > 0
-		? `\nSaid in ${group} lately, oldest first (mesh_read has each in full):\n${latest.join("\n")}`
+		? `\nSaid in ${saidGroup(group)} lately, oldest first (mesh_read has each in full):\n${latest.join("\n")}`
 		: "";
 }
 
@@ -212,10 +215,11 @@ export async function leave(
 	const group = groupNamed(params.group);
 	const left = group !== undefined && at.peer.leave(group);
 	const scoped = group !== undefined && at.peer.scopes.includes(group);
+	const shown = group === undefined ? params.group : saidGroup(group);
 	const said = scoped
-		? `${left ? `Left what this peer joined of ${group}, but it` : group} is one of this peer's scopes: its work puts it there, so it hears ${group} until it works on something else.`
+		? `${left ? `Left what this peer joined of ${shown}, but it` : shown} is one of this peer's scopes: its work puts it there, so it hears ${shown} until it works on something else.`
 		: left
-			? `Left ${group}.`
+			? `Left ${shown}.`
 			: `Not in ${params.group}, so nothing changed.`;
 	return answer(`${said} ${standsText(at.peer)} ${LISTED_IN_GROUPS}`, {
 		groups: at.peer.groups,
@@ -235,7 +239,7 @@ function membersText(standing: Census, peer: Peer, group: string): string {
 		.filter((one) => one.session !== peer.session && one.groups.includes(group))
 		.flatMap((one) => one.addresses.slice(0, 1));
 	const own = peer.groups.includes(group) ? peer.addresses.slice(0, 1) : [];
-	return `${group}: ${[...new Set([...others, ...own])].join(", ")}.`;
+	return `${saidGroup(group)}: ${[...new Set([...others, ...own])].join(", ")}.`;
 }
 
 /**
@@ -263,8 +267,10 @@ function standsText(peer: Peer): string {
 		(group) => !peer.scopes.includes(group) && !aside.has(group),
 	);
 	const standsIn = [
-		peer.scopes.length > 0 ? `is in ${peer.scopes.join(", ")} by its work` : "",
-		joined.length > 0 ? `has joined ${joined.join(", ")}` : "",
+		peer.scopes.length > 0
+			? `is in ${saidGroups(peer.scopes)} by its work`
+			: "",
+		joined.length > 0 ? `has joined ${saidGroups(joined)}` : "",
 	].filter(Boolean);
 	const stands =
 		standsIn.length > 0
@@ -273,7 +279,7 @@ function standsText(peer: Peer): string {
 	// Set aside by a scope its work brought, they are heard by nobody
 	// here until there is room, so it is told rather than left to wonder.
 	return aside.size > 0
-		? `${stands} It set aside ${peer.setAside.join(", ")}, which it joined: its work's groups leave no room among the ${MOST_GROUPS} a peer may be in, so it hears none of them until there is room again, when they come back by themselves. Each group it hears and leaves with mesh_leave gives its room to the one set aside that sorts first; leaving one set aside gives none.`
+		? `${stands} It set aside ${saidGroups(peer.setAside)}, which it joined: its work's groups leave no room among the ${MOST_GROUPS} a peer may be in, so it hears none of them until there is room again, when they come back by themselves. Each group it hears and leaves with mesh_leave gives its room to the one set aside that sorts first; leaving one set aside gives none.`
 		: stands;
 }
 
@@ -302,7 +308,7 @@ export function groupsText(
 	}
 	const lines = [...members.keys()]
 		.sort()
-		.map((group) => `${group}: ${members.get(group)?.join(", ")}`);
+		.map((group) => `${saidGroup(group)}: ${members.get(group)?.join(", ")}`);
 	const own = standsText(peer);
 	// An address a live session answers to again (a quest's peer restarted
 	// under a new session) has not ended, so it is not listed as ended.

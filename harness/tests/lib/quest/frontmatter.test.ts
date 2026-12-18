@@ -417,7 +417,6 @@ describe("every front-matter field", () => {
 			],
 			short: "a-short-name",
 			orchestrator: true,
-			orchestratedBy: "QEST-20260601-PPP000",
 			steward: true,
 			hears: "addressed",
 			realm: "work",
@@ -634,5 +633,23 @@ describe("frontmatter parser failure branches", () => {
 		const rendered = serializeQuestFrontMatter(parsed?.frontMatter as never);
 		expect(rendered).toContain("customField: hello");
 		expect(rendered).toContain("- x");
+	});
+
+	// Until 17 December `orchestratedBy` was a field of its own, naming a
+	// hypha above this one. No session is led, so it is no field: a
+	// README that still bears it keeps it as any other unknown key.
+	it("keeps an `orchestratedBy` an older README bears as an unknown key, written back as it was", () => {
+		const base = serializeQuestFrontMatter(SAMPLE_QUEST_FM);
+		const text = `${base.replace(/^---\n/, "---\norchestratedBy: QEST-20260601-PPP000\n")}\n# Title`;
+
+		const parsed = parseQuestFrontMatter(text)?.frontMatter;
+
+		expect(parsed).not.toHaveProperty("orchestratedBy");
+		expect(parsed?._extra).toEqual({
+			orchestratedBy: "QEST-20260601-PPP000",
+		});
+		expect(serializeQuestFrontMatter(parsed as never)).toContain(
+			"orchestratedBy: QEST-20260601-PPP000",
+		);
 	});
 });

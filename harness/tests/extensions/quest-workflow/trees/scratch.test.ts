@@ -224,6 +224,19 @@ describe("a quest's TMPDIR where its scratch lies in a store a group writes", ()
 		expect(readdirSync(next ?? "")).toContain("left");
 	});
 
+	// 17 December: a session begun before its TMPDIR came to lie apart
+	// and begun again after met it empty, forty scripts left behind.
+	it("holds what its scratch's tmp/ was left holding, from before it lay apart", () => {
+		const before = join(workspaces, QUEST, "tmp");
+		mkdirSync(before, { recursive: true });
+		writeFileSync(join(before, "watch-heads.sh"), "echo heads\n");
+
+		const dir = made(workspaces, QUEST, links, undefined, undefined, temps);
+
+		expect(readdirSync(dir ?? "")).toContain("watch-heads.sh");
+		expect(readdirSync(before)).not.toContain("watch-heads.sh");
+	});
+
 	it("closes a folder of its own found open to a group", () => {
 		mkdirSync(join(temps, QUEST), { recursive: true });
 		chmodSync(join(temps, QUEST), 0o2775);

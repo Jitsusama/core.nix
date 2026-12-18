@@ -16,6 +16,7 @@ const ORDER: OrderedCarry = {
 	to: "skiff",
 	why: "its camera work needs the Mac",
 	by: "WCJQSG",
+	itself: true as const,
 };
 
 const LEAVING: StartAgainAnswer = { leaving: true };
@@ -140,7 +141,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.refused, "its node goes on waiting for the start").toEqual([]);
 		expect(one.holds(), "and it holds no door as it goes").toBe(0);
 		expect(one.told).toEqual([
-			"An ordered carry to skiff by WCJQSG found this seat on another harness than its node laid: it starts again on that one first, and carries from there.",
+			"A carry to skiff it asked of itself found this seat on another harness than its node laid: it starts again on that one first, and carries from there.",
 		]);
 		expect(one.kept, "kept for a conversation nobody watches").toEqual(
 			one.told,
@@ -171,7 +172,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.did).toEqual([
 			"again, holding 0",
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(put, "its order is put nowhere").toBe(0);
 		expect(one.kept[0], "why it didn't start again is kept").toBe(
@@ -195,7 +196,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 
 		expect(one.did.slice(1)).toEqual([
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.told.join("\n")).not.toContain("start again");
 	});
@@ -219,7 +220,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 
 		expect(one.did, "a start would find no order to take up").toEqual([
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 
@@ -247,7 +248,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 			"again, holding 0",
 			"again, holding 0",
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 
@@ -258,7 +259,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 
 		expect(one.did, "as a seat with nothing to ask goes").toEqual([
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.looks(), "looked at twice, never a third time").toBe(2);
 	});
@@ -335,7 +336,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.refused, "its node waits on for the reload").toEqual([]);
 		expect(one.did).toEqual(["again, holding 0"]);
 		expect(one.told).toEqual([
-			"An ordered carry to skiff by WCJQSG found this session on a harness its install has left: it reloads onto the one its install has now first, and carries from there.",
+			"A carry to skiff it asked of itself found this session on a harness its install has left: it reloads onto the one its install has now first, and carries from there.",
 		]);
 	});
 
@@ -382,7 +383,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.refused).toEqual([]);
 		expect(one.did).toEqual([
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 
@@ -528,7 +529,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.did).toEqual([
 			"again, holding 0",
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.kept[0], "why it didn't reload is kept").toBe(
 			`It couldn't reload first onto the harness its install has now (a move waits), so it carries on the one it runs, though ${UNREAD}.`,
@@ -549,7 +550,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.did).toEqual([
 			"again, holding 0",
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.kept[0], "so its journal holds what it went on").toBe(
 			`It carries on the harness it runs with nothing reloading it first, though ${UNREAD}.`,
@@ -570,7 +571,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.asked, "nothing is there to ask").toEqual([]);
 		expect(one.did).toEqual([
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.kept[0], "so its journal holds what it went on").toBe(
 			`It carries on the harness it runs with nothing reloading it first, though ${UNREAD}.`,
@@ -676,7 +677,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.did).toEqual([
 			"again, holding 0",
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 		expect(one.kept[0], "why it didn't reload is kept").toBe(
 			"It couldn't reload first onto the harness its install has now (a move waits), so it carries on the one it runs.",
@@ -748,7 +749,7 @@ describe("an ordered carry of a seat that can start again first", () => {
 		expect(one.refused).toEqual([]);
 		expect(one.did.slice(1)).toEqual([
 			"carry to skiff, holding 1",
-			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
+			"close: a carry to skiff it asked of itself, for its camera work needs the Mac",
 		]);
 	});
 });

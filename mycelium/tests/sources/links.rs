@@ -414,7 +414,7 @@ fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_t
 fn what_was_set_aside_is_held_again_as_a_link_ends_and_what_waits_is_said_at_a_keep() {
     let held_back = src().join("link/messages/sent/held_back.rs");
     let held_back = std::fs::read_to_string(held_back).expect("what an end holds back");
-    let opening = "    pub(in crate::link) fn keep_held_back(&mut self, ending: bool) {";
+    let opening = "    pub(in crate::link) async fn keep_held_back(&mut self, ending: bool) {";
     let keep = uncommented(body_of(&held_back, opening));
     let at_its_end = keep.find(
         "        if ending {\n            self.say_what_is_let_go();\n        } else {\n\

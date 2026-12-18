@@ -1,5 +1,5 @@
-//! The tests of a secret's value handed to a node: whom a room takes
-//! one from, what it refuses of one, and that nothing it keeps or
+//! The tests of a secret's value handed to a node: whom an agents' machine
+//! takes one from, what it refuses of one, and that nothing it keeps or
 //! says holds the value.
 
 use base64::Engine;
@@ -46,16 +46,16 @@ async fn handed(machine: &Shared<Memory>, given: Value) -> Result<Value, String>
     }
 }
 
-/// Skiff, a room keeping of its maker what `keeps` says, asked by
-/// the end of its link with `linked`.
+/// Skiff, an agents' machine keeping of its maker what `keeps` says, asked
+/// by the end of its link with `linked`.
 fn skiff_linked_with(dir: &Path, keeps: Keeps, linked: &str) -> Shared<Memory> {
     let (mut machine, _) = a_machine(dir, keeps, false);
     ends_link_with(&mut machine, dir, linked);
     machine
 }
 
-/// What a room answers a value it has no place to run the command
-/// of.
+/// What an agents' machine answers a value it has no place to run the
+/// command of.
 const NO_PLACE: &str = "skiff has no place to run a secret's command";
 
 /// Each file under `dir` that holds `said`.
@@ -114,7 +114,7 @@ async fn a_machine_takes_a_secret_s_value_only_from_the_end_of_its_link_with_its
         Err(format!("{no_end}, and this asker isn't proved that end")),
         "an asker nothing proves the end of that link"
     );
-    // The end of its link with a room beside it.
+    // The end of its link with a machine beside it.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = skiff_linked_with(dir.path(), Keeps::AsAWorker, BESIDE);
     let mut beside = value.clone();

@@ -20,6 +20,7 @@ import { GLYPH } from "../render.ts";
 import { repositoryHomesHere } from "../repository-homes.ts";
 import { candidatesFor, machineSeams, warmStart } from "../warm-start.ts";
 import { type Answer, refuse, say } from "./shared.ts";
+import { snapshotCameHome } from "./snapshot-home.ts";
 
 /** What a cut is asked: the repo, where to cut it from, and at what. */
 export interface CutAsk {
@@ -89,7 +90,19 @@ export async function cutTree(
 		return refuse(`${GLYPH.refused} ${beside.refusal}`);
 	}
 	const request = beside?.request ?? outcome.request;
-	const held = await broker.ensure(request, signal ? { signal } : {});
+	const stop = signal ? { signal } : {};
+	// A snapshot this machine's git could not give, on a host that
+	// refuses the machine by its address, is cut from the commit the
+	// person's own machine fetched for it; any other failure stands.
+	let cameHome = "";
+	const held = await broker.ensure(request, stop).catch(async (failed) => {
+		const came = await snapshotCameHome(exec, request, signal);
+		if (came === undefined) throw failed;
+		if (came.kind === "refused") throw new Error(came.reason);
+		cameHome = `\n   its commit fetched by the person's own machine${came.home ? ` (${came.home})` : ""}, since the host refuses this one`;
+		const repo = { ...request.repo, localPath: came.store };
+		return broker.ensure({ ...request, repo }, stop);
+	});
 	const glyph = action === "snapshot" ? GLYPH.snapshot : GLYPH.tree;
 	// A worktree is where a build happens, so a Rust one starts from a
 	// sibling's target/ rather than compiling every dependency again.
@@ -126,7 +139,7 @@ export async function cutTree(
 			? ` · at ${head.stdout.trim()}`
 			: "";
 	return say(
-		`${beside ? `${beside.said}\n` : ""}${glyph} ${held.identity.key}\n   ${displayPath(held.path)} · ${held.providerId}${at}${warmed}${rules ? `\n\n${rules}` : ""}`,
+		`${beside ? `${beside.said}\n` : ""}${glyph} ${held.identity.key}\n   ${displayPath(held.path)} · ${held.providerId}${at}${cameHome}${warmed}${rules ? `\n\n${rules}` : ""}`,
 		// The details keep the absolute path on purpose. A tilde is a
 		// courtesy for a reader, not something a caller can open, and
 		// this is the value another call gets fed.

@@ -8,6 +8,7 @@ import { ALL } from "../../../lib/mesh/group.ts";
 import {
 	asksEach,
 	clock,
+	heading,
 	isHomeTo,
 	isPutTo,
 	type Message,
@@ -343,6 +344,17 @@ describe("a process in a pid namespace of its own", () => {
 			reaches(own, listener, senderIdentity(true).pid),
 			"its own address keeps it out",
 		).toBe(false);
+	});
+});
+
+describe("what a sender is told of what it sent", () => {
+	it("names a hypha's group by the word a session types, and every other group as it is kept", () => {
+		const sent = message({
+			intent: "fyi",
+			to: ["#quest/5gv2ah", "#harness", "@P9R1KI"],
+		});
+
+		expect(heading(sent)).toContain("to #hypha/5gv2ah, #harness, @P9R1KI");
 	});
 });
 

@@ -5,7 +5,7 @@
  * that can't go is left and said, and keeps no session from leaving.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -17,6 +17,7 @@ import {
 import { orderedHolds } from "../../../extensions/mesh-workflow/peer/ordered-holds.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { UNSAID } from "../../../lib/internal/carry/arrival-takes.ts";
+import { nameFor } from "../../../lib/internal/carry/handed-name.ts";
 import {
 	handoverOf,
 	readHandover,
@@ -35,6 +36,7 @@ import {
 	folder,
 	removeAll,
 } from "../../lib/internal/carry/support/machines.ts";
+import { git } from "../../support/git-fixture.ts";
 import { loaded, session } from "./support/carrying.ts";
 
 const made: string[] = [];
@@ -50,6 +52,7 @@ afterEach(() => {
 		"s-second",
 		"s-plain",
 		"s-roomed",
+		"s-placed",
 	])
 		closeLanded(id);
 	vi.restoreAllMocks();
@@ -230,6 +233,36 @@ describe("a steered session's carry and the trees its quest lists here", () => {
 		expect(carried("s-beside")).toEqual([]);
 		expect(told.join("\n")).toContain(
 			`- ${tree}: session s-stays of its hypha isn't known to have left this machine`,
+		);
+	});
+
+	// No arrival takes a tree by its name from there, so its done file
+	// names it where every machine takes one, and the session is told.
+	it("takes one `tree-add` cut in a checkout's hidden folder off a cloud room, named in the work tool's trees, and tells the session where", async () => {
+		const home = folder(made, "home");
+		const app = await cloneAt(await bareOrigin(made), join(home, "src", "app"));
+		const name = QUEST.toLowerCase();
+		const tree = join(app, ".worktrees", name);
+		await git(app, "worktree", "add", "-q", "-b", "topic", tree);
+		lists(QUEST, [tree]);
+		loaded("s-placed", QUEST);
+		const place = `~/state/trees/${nameFor(realpathSync(tree), QUEST)}`;
+		const told: string[] = [];
+
+		await carryThisSession(
+			session("s-placed", home, fileOf("s-placed")),
+			"skiff",
+			{
+				home,
+				trees: join(home, "state", "trees"),
+				room: true,
+				note: (text) => void told.push(text),
+			},
+		);
+
+		expect(carried("s-placed")).toEqual([place]);
+		expect(told.join("\n")).toContain(
+			`- ~/src/app/.worktrees/${name} to ${place}`,
 		);
 	});
 

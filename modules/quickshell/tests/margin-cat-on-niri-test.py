@@ -124,7 +124,7 @@ BYTE, RGB, RGBA = 8, 2, 6
 # (modules/margin-cat/MarginCatLetters.js's FIRST and SEAT, MarginCatMail.js's LIES), and how
 # many of those pixels her drawing is across; and how much further out each letter under the
 # top one begins (MarginCatLetters.js's FAN).
-FIRST, SEAT, LAIN, SQUARE = 14, 76, 80, 32
+FIRST, SEAT, LAIN, SQUARE = 14, 74, 78, 32
 FAN = 5
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
@@ -1886,7 +1886,7 @@ def test_its_window_taken_into_a_column_never_takes_it_to_the_floor(shell: Shell
 def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     """A row of its column closed under it, it falls at once, never waiting for the keys to rest.
 
-    Its fall ahead of the window grown down over it, and its climb from there, are
+    Its fall in front of the window grown down over it, and its climb from there, are
     MarginCatFalls.js's, frame by frame in Qt's engine; here, only that niri's own close reaches
     it: it sets off in the turn niri says the close, falling first, never shoved, and sits on the
     window left (Joel, 2026-11-14 17:24: "it seems to hang out in the middle then walk across,
@@ -1914,7 +1914,7 @@ def test_a_row_closed_under_it_has_it_fall_at_once(shell: Shell) -> None:
     walk = from_the_close(steps(shell, since), told)[0]["walk"]
     way = walk["beats"]
     assert not walk["rested"], f"the cat waited for the keys to rest, then went: {way}: {told}"
-    assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"
+    assert way[:3] == ["falls", "lands", "shakes"], f"the cat's way off was {way}: {told}"
     assert "shoved" not in way, f"the cat was shoved across a window: {way}: {told}"
 
 
@@ -1948,7 +1948,7 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     way = walked[0]["walk"]["beats"]
     said, _ = shell.said_since(since)
     told = told_briefly(said)
-    assert way[:3] == ["rides", "lands", "shakes"], f"the cat's way off was {way}: {told}"
+    assert way[:3] == ["falls", "lands", "shakes"], f"the cat's way off was {way}: {told}"
     # Onto the row below, never through its face to the floor and back up (the GPU rig,
     # 2026-11-15).
     assert "climbs" not in way, f"the cat fell past the row below, its way {way}: {told}"
@@ -1961,7 +1961,7 @@ def test_a_middle_row_closed_under_it_has_it_fall_onto_the_row_below(shell: Shel
     # Falling wherever a frame of its fall is drawn. The slow software niri may draw none (a
     # builder, 2026-11-17: from y 258 straight to its landing), so the drawing every frame of
     # it shows is margin-cat-rides.qml's to prove, at 120 Hz.
-    falling = {step["walk"]["pose"] for step in walked if step["walk"]["beat"] == "rides"}
+    falling = {step["walk"]["pose"] for step in walked if step["walk"]["beat"] == "falls"}
     assert falling <= {"falling"}, f"the cat fell as {falling}: {told}"
 
 
@@ -2006,8 +2006,8 @@ def test_the_closes_walk_is_known_by_the_shells_word_wherever_it_falls() -> None
     the close's that began another way, was shoved or was set off by the keys' rest each fail.
     """
     rode = stepped(["rides", "turns", "lands"])
-    fell = stepped(["rides", "lands", "shakes"], "closed")
-    climbed = stepped(["rides", "lands", "shakes", "turns", "goes"], "closed")
+    fell = stepped(["falls", "lands", "shakes"], "closed")
+    climbed = stepped(["falls", "lands", "shakes", "turns", "goes"], "closed")
     assert from_the_close([rode, fell, climbed], []) == [fell, climbed]
     assert from_the_close([rode, rode, fell], []) == [fell]
     assert from_the_close([fell, climbed], []) == [fell, climbed]
@@ -2502,6 +2502,59 @@ def rounds_a_stack(shell: Shell, upper: Json, lower: Json) -> list[str]:
     return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
 
 
+def laid_on_the_floor(letters: int) -> Callable[[str], bool]:
+    """Say whether a report has her sat on the floor, this many letters laid, the puppy by."""
+
+    def rests(said: str) -> bool:
+        at = placed(said)
+        if at is None or not on_the_floor(said) or at.get("move"):
+            return False
+        ledge = at["ledge"]
+        return bool(
+            ledge["asked"] == ledge["letters"] == len(ledge["at"]) == letters
+            and not ledge["beat"]
+            and ledge["puppy"] is not None
+        )
+
+    return rests
+
+
+def keeps_its_ground(shell: Shell, upper: Json, lower: Json, alone: Json) -> list[str]:
+    """Close the windows under her and say each report with the row gone or by the screen's top.
+
+    A window closed under a laid pile left pile and puppy hanging in the air where it was, or
+    behind the window niri grew into the place; the puppy packed there and sprang off the
+    screen's top (2026-12-17, real pictures; Joel, 2026-12-14: "I want to make sure that things
+    don't ever just pop into view"). The row goes down with her as one piece. First the lower
+    row of a stack, the upper left: she rides to the floor and climbs to the upper's top, and
+    the puppy goes round by the screen's edge from the floor. Then a window alone on its
+    workspace: she sits on the floor, and the pile lies there beside her as it lay. It gives
+    each report that has the puppy gone, or dropping or springing but in the row's own fall,
+    and says so where the row never fell.
+    """
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {lower['id']}")
+    laid_beside(shell, lower, since, letters=2)
+    since = shell.mark()
+    shell.as_account(f"niri msg action close-window --id {lower['id']}")
+    laid_beside(shell, upper, since, letters=2)
+    said, _ = shell.said_since(since)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {alone['id']}")
+    laid_beside(shell, alone, since, letters=2)
+    since = shell.mark()
+    shell.as_account(f"niri msg action close-window --id {alone['id']}")
+    heard(shell, laid_on_the_floor(2), since, LAYS)
+    said += shell.said_since(since)[0]
+    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    fell = [at for at in seen if at is not None and at["ledge"]["beat"] == "falls"]
+    gone = [f"{at['ledge']}" for at in seen if at is not None and at["ledge"]["puppy"] is None]
+    flown = by_the_top([at for at in seen if at is None or at["ledge"]["beat"] != "falls"])
+    return gone + flown + ([] if fell else ["the row never fell with her"])
+
+
 def by_the_top(seen: list[Json | None]) -> list[str]:
     """Give each of these reports that has the puppy drawn dropping in or springing out."""
     return [
@@ -2578,7 +2631,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
     scrolls as it runs after her (scrolled_as_it_runs). Its first coming, and its going with
     no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge),
-    to a window alone mid-glass too (bounds_to_a_lone_window).
+    to a window alone mid-glass too (bounds_to_a_lone_window). At the end the windows under
+    her are closed, and the row goes down with her (keeps_its_ground).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2625,3 +2679,7 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     )
     gone = gone_with_no_going(shell, lain)
     assert not gone, "the puppy was gone from beside her, never drawn going:\n" + "\n".join(gone)
+    fell = keeps_its_ground(shell, first, lower, below)
+    assert not fell, "a window closed under the row, and it didn't go down with her:\n" + "\n".join(
+        fell
+    )

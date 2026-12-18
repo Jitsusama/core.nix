@@ -1,20 +1,19 @@
-//! A run a room's session asks of a room beside its own, of the
-//! machine that made its own ([`maker`]), or through that machine
-//! of one this node can name no other way ([`through`]), on the
-//! worker socket, since a room's session has no node socket to ask
-//! one through. The node places it as it places any run and hands it to
-//! the link reaching that room, whose end there judges for itself
-//! whether the machine that made it said this room was given the
-//! run's quest, or made this room too, and runs it strictly fenced
-//! or refuses it in its own words.
+//! A run a worker's session asks of a worker beside its own, of the machine
+//! that made its own ([`maker`]), or through that machine of one this node
+//! can name no other way ([`through`]), on the worker socket, since a
+//! worker's session has no node socket to ask one through. The node places
+//! it as it places any run and hands it to the link reaching that machine,
+//! whose end there judges for itself whether the machine that made it said
+//! this machine was given the run's quest, or made this one too, and runs
+//! it strictly fenced or refuses it in its own words.
 //!
-//! Only a room's seat asks one: a hold the node itself says it
-//! started looser than strict, on a machine whose sessions run as an
-//! account of their own and that keeps which machine made it, as a
-//! sprout beside is asked ([`sprout::said_looser`]). Anywhere else
-//! the far end would take the run as its maker's, or what says the
-//! hold's fence and the session's quest would be the asker's to
-//! write, so it is refused before any machine is named.
+//! Only a worker's session asks one: a hold the node itself says it started
+//! looser than strict, on a machine whose sessions run as an account of
+//! their own and that keeps which machine made it, as a sprout beside is
+//! asked ([`sprout::said_looser`]). Anywhere else the far end would take
+//! the run as its maker's, or what says the hold's fence and the session's
+//! quest would be the asker's to write, so it is refused before any machine
+//! is named.
 //!
 //! Who asks is never what the ask says, as for a sprout
 //! ([`super::sprout`]): the kernel names the asking process, the
@@ -22,14 +21,13 @@
 //! the node's own listing names the one session in that hold. The
 //! quest is that session's own word, as its presence says, as a
 //! lend's is ([`super::lend`]), and never the ask's, so a session
-//! asks a run under the quest it says it works on, which the room
-//! asked runs it for only where both rooms were given it, and else
-//! for no quest, in a scratch it keeps for the asking room alone;
-//! one that says none asks no run. The ask carries a room
-//! and a command, so nothing a session adds names a folder, a fence,
-//! a quest or a need, and it runs nothing on this machine: only a
-//! room beside this one, as a sprout may name one
-//! ([`sprout::lacking`]), the machine that made this one, or a
+//! asks a run under the quest it says it works on, which the machine asked
+//! runs it for only where both workers were given it, and else for no
+//! quest, in a scratch it keeps for the asking machine alone; one that says
+//! none asks no run. The ask carries a worker and a command, so nothing a
+//! session adds names a folder, a fence, a quest or a need, and it runs
+//! nothing on this machine: only a worker beside this one, as a sprout may
+//! name one ([`sprout::lacking`]), the machine that made this one, or a
 //! machine asked through that one, is asked.
 //!
 //! In place of a command an ask may name an act, which the machine
@@ -79,16 +77,15 @@ use crate::wire::{Act, Acting, By, Laid, OfLaid, Run};
 /// as one, nor words without end.
 const COMMAND_MOST: usize = 8192;
 
-/// A run as the worker socket takes it: the room beside this one it
-/// runs on and its command, the commit it runs that command at
-/// where it names one, or the act it names in a command's place,
-/// nothing else. Any other field refuses the ask, so nothing a
-/// session adds can name a folder, a quest, a fence or what else a
-/// machine must be.
+/// A run as the worker socket takes it: the worker beside this one it runs
+/// on and its command, the commit it runs that command at where it names
+/// one, or the act it names in a command's place, nothing else. Any other
+/// field refuses the ask, so nothing a session adds can name a folder, a
+/// quest, a fence or what else a machine must be.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Running {
-    /// The room beside this one it runs on.
+    /// The worker beside this one it runs on.
     on: String,
     /// The command and its arguments; none where it names an act.
     #[serde(default)]
@@ -143,27 +140,25 @@ pub(super) async fn run<S: Store>(
     }
 }
 
-/// The run `asked` of the room beside this one it names, or of the
-/// machine that made this one ([`maker::names_it`]), as the node
-/// is asked it, and the node as it asks it of itself; and, where it
-/// is asked through the machine that made this one
-/// ([`through::machine`]), that machine and the one named, which
-/// the run then needs: for the session
-/// in the hold the process `client` runs in, while it is still the
-/// one that connected ([`own::asker_hold`]), and for the quest the
-/// node's listing of that session says, which goes with the run so
-/// the room asked may judge it. It needs that room and nothing else
-/// of a machine, names no folder, and is asked as an agent in the
-/// agent fence, which is as loose as a hold that may ask one was
-/// started, and the room asked runs it strictly fenced whatever this
-/// says; one asked of the machine that made this one, or through
-/// it, is asked as a strictly fenced agent's, and says so itself
-/// where it is asked through it, since this node then places
-/// nothing. The hold is held to no count of its runs here: the room
-/// asked counts what it runs for this one, and for all the rooms
-/// beside it ([`super::super::run_beside`]), and refuses past that
-/// in its own words, so a count here would only refuse a run on a
-/// room with none of this hold's going.
+/// The run `asked` of the worker beside this one it names, or of the
+/// machine that made this one ([`maker::names_it`]), as the node is asked
+/// it, and the node as it asks it of itself; and, where it is asked through
+/// the machine that made this one ([`through::machine`]), that machine and
+/// the one named, which the run then needs: for the session in the hold the
+/// process `client` runs in, while it is still the one that connected
+/// ([`own::asker_hold`]), and for the quest the node's listing of that
+/// session says, which goes with the run so the machine asked may judge it.
+/// It needs that machine and nothing else of a machine, names no folder,
+/// and is asked as an agent in the agent fence, which is as loose as a hold
+/// that may ask one was started, and the machine asked runs it strictly
+/// fenced whatever this says; one asked of the machine that made this one,
+/// or through it, is asked as a strictly fenced agent's, and says so itself
+/// where it is asked through it, since this node then places nothing. The
+/// hold is held to no count of its runs here: the machine asked counts what
+/// it runs for this one, and for all the workers beside it
+/// ([`super::super::run_beside`]), and refuses past that in its own words,
+/// so a count here would only refuse a run on a worker with none of this
+/// hold's going.
 ///
 /// # Errors
 ///
@@ -174,15 +169,15 @@ pub(super) async fn run<S: Store>(
 /// act, or one in no shape a machine lays a commit by; where it
 /// says a stranger's beside an act; where the
 /// process runs in no hold here; where
-/// that hold is none a room's node itself says it started looser than
-/// strict ([`sprout::said_looser`]), which is told nothing of the
-/// machines here; where this machine keeps none as having made it,
-/// so is no room; where the node lists no one session in the hold;
-/// where that session says no quest, or one that is no quest's id;
-/// where the room named is none beside this one that a run may name
-/// ([`sprout::lacking`]), this machine among them, isn't the
-/// machine that made this one and is asked through it by nothing;
-/// where it is that machine, and no link here reaches it now.
+/// that hold is none a worker's node itself says it started looser than
+/// strict ([`sprout::said_looser`]), which is told nothing of the machines
+/// here; where this machine keeps none as having made it, so is no agents'
+/// machine; where the node lists no one session in the hold; where that
+/// session says no quest, or one that is no quest's id; where the machine
+/// named is none beside this one that a run may name ([`sprout::lacking`]),
+/// this machine among them, isn't the machine that made this one and is
+/// asked through it by nothing; where it is that machine, and no link here
+/// reaches it now.
 fn asking<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -209,8 +204,8 @@ fn asking<S: Store>(
             shared.machine
         )
     })?;
-    // A machine keeping none as having made it is no room: one it
-    // made would take its run as its maker's, unjudged.
+    // A machine keeping none as having made it is no agents' machine: one
+    // it made would take its run as its maker's, unjudged.
     if matches!(
         shared.shares.as_deref().map(Places::maker),
         None | Some(Ok(None))

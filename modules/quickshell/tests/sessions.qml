@@ -564,10 +564,13 @@ ShellRoot {
         bellLeavesWhatAStartSaysAgain(live, bells);
         noticeLeavesWhatHeAnswered(live, bells);
         bellRingsOnceForAnAnswerTurnedBack(live, bells);
+        bellRingsOnceForAnAnswerLetGo(live, bells);
         bellLeavesWhatAParkHeld(live, bells);
+        aWantIsNoticedWhereItHadItsBell();
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
         outOfReachAskStands(bells);
+        anAnswerThatReachedNobodyRingsNothing(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -1641,7 +1644,8 @@ ShellRoot {
         });
         const rows = Object.keys(Sessions.turnRows).sort()
             .map(row => [row.replace(` ${now}`, ""), Sessions.turnRows[row]]);
-        const counts = JSON.stringify(Sessions.turnCounts);
+        const counts = JSON.stringify(["all", "rang", "held", "twice"]
+            .map(part => Sessions.turnCounts[part]));
         served(null);
         Sessions.turnsKeep({});
         Sessions.rung = rungWas;
@@ -1664,8 +1668,179 @@ ShellRoot {
             JSON.stringify(rows) === JSON.stringify([["LIVE01 approval@back-anew", 1],
                 ["LIVE01 approval@back-carried", 2], ["LIVE01 approval@back-early", 1],
                 ["LIVE01 approval@back-foot", 1], ["LIVE01 approval@back-keys", 1],
-                ["LIVE01 approval@back-lock", 1], ["LIVE01 approval@back-same", 1]])
-                && counts === JSON.stringify({ all: 8, rang: 3, held: 1, twice: 1 }),
+                ["LIVE01 approval@back-lock", 1], ["LIVE01 approval@back-same", 1],
+                ["answers let go are weighed", 1]])
+                && counts === JSON.stringify([8, 3, 1, 1]),
+            JSON.stringify([rows, counts]));
+    }
+
+    // An answer of his the agents daemon kept and then let go, his yes
+    // grown old, the node refusing it or its session turning it back,
+    // leaves him as one turned back does: the ask is served again at
+    // the raising it had, saying when he answered and why the answer
+    // could not be given, and that raising went by the bell before, so
+    // it stood again silent (VV0WMB's ruling, 2026-12-17). The bell
+    // rings once for it, told by the daemon's word for the why's kind
+    // and by none of its sentence, and its notice says his answer could
+    // not be given and why. Once for each answer let go, however often
+    // its record leaves and comes back, and once for a row: a second
+    // answer to it let go rings for nothing, and so does the daemon's
+    // telling of a turning back its session's own word rang for, or
+    // that word after the daemon's. One of no kind rings all the same.
+    // One whose ask changed is another asking, left to the bell's own
+    // road. Nothing where the window with his keys shows its session;
+    // held behind the lock as any bell is. One whose ask rang and was
+    // answered with no visit here rings too: that bell was before his
+    // answer, and this is after it. One that stands so as the
+    // first shell to weigh them begins rings for nothing, and the file
+    // says from then that a shell weighs them; one a later shell finds
+    // standing that the file does not hold was let go while no shell
+    // stood, and rings (DM2UB0's term, 2026-12-17). sessions-heard.sh
+    // counts each line.
+    function bellRingsOnceForAnAnswerLetGo(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const keysWere = Niri.current;
+        const now = new Date().toISOString();
+        const raised = 1797417048910;
+        const words = { askBack: "back: {why}", askBackBecause: "back: {why}",
+            askLetGo: "gone", askLetGoBecause: "gone: {why}" };
+        // Each pile is the first thing LIVE01 asks, which alone the
+        // daemon says an answer let go of: a want of its own that no
+        // case before this one raised, under a sum of its own.
+        const piles = ["stood", "down", "aged", "plain", "changed", "worded", "daemon", "keys",
+            "lock", "far"];
+        const before = "2000-01-05T00:00:00.000Z";
+        const asks = (pile, gone) => Object.assign({}, first, { wants: "approval",
+            since: piles.indexOf(pile) < 2 ? before : now, rings: true,
+            putOff: false, said: `Let ${pile} go?`,
+            sum: `fffffffffffffff${piles.indexOf(pile)}`,
+            known: `LIVE01 approval@gone-${pile} raised:${raised}`,
+            answers: { want: `approval@gone-${pile}`, raised: raised, own: false, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } },
+            gone ?? {});
+        const served = record => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [record] }));
+        const letGo = (at, why, by) => Object.assign({ answeredAt: at, answerRefused: why },
+            by === "" ? {} : { answerRefusedBy: by });
+        // It rings, he answers it from the launcher, and the daemon
+        // serves it no more while his answer is kept.
+        const answered = pile => {
+            served(asks(pile));
+            Sessions.visit("live01");
+            served(first);
+        };
+        // A shell's start: the daemon's first whole answer to it.
+        const began = pile => {
+            Sessions.wantsKind.answered = false;
+            served(asks(pile, letGo(1797420000000, "your yes grew old", "aged")));
+        };
+        const countsWere = Sessions.turnCounts;
+        const rang = bells();
+        Sessions.turnsKeep({});
+        const stood = [() => began("stood"),
+            () => {
+                served(first);
+                began("down");
+            },
+            () => served(asks("aged")),
+            () => Sessions.visit("live01"),
+            () => served(first),
+            () => served(asks("aged", letGo(1797420000000, "your yes grew old", "aged"))),
+            () => {
+                served(first);
+                served(asks("aged", letGo(1797420000000, "your yes grew old", "aged")));
+            },
+            () => {
+                Sessions.visit("live01");
+                served(first);
+                served(asks("aged", letGo(1797420000001, "", "node")));
+            },
+            () => {
+                answered("plain");
+                served(asks("plain", letGo(1797420000000, "the node said no", "")));
+            },
+            () => {
+                answered("changed");
+                served(asks("changed", letGo(1797420000000, "it changed", "reworded")));
+            },
+            () => {
+                answered("worded");
+                Sessions.answerTurned("live01", "approval@gone-worded", "it moved", false);
+                served(asks("worded", letGo(1797420000000, "it moved", "turned")));
+            },
+            () => {
+                served(first);
+                served(asks("worded", letGo(1797420000000, "it moved", "turned")));
+            },
+            () => {
+                answered("daemon");
+                served(asks("daemon", letGo(1797420000000, "it moved", "turned")));
+            },
+            () => Sessions.answerTurned("live01", "approval@gone-daemon", "it moved", false),
+            () => {
+                answered("keys");
+                Niri.current = live.window.id;
+                served(asks("keys", letGo(1797420000000, "your yes grew old", "aged")));
+                Niri.current = keysWere;
+            },
+            () => {
+                answered("lock");
+                Sessions.behindTheLock = true;
+                served(asks("lock", letGo(1797420000000, "your yes grew old", "aged")));
+                Sessions.behindTheLock = false;
+                Sessions.lockLetGo = true;
+            },
+            () => {
+                served(asks("far"));
+                served(first);
+                served(asks("far", letGo(1797420000000, "your yes grew old", "aged")));
+            }].map(step => {
+            step();
+            return [bells() - rang, Sessions.ringing === live,
+                Sessions.turnSaid(live, words)];
+        });
+        const rows = Object.keys(Sessions.turnRows).sort()
+            .map(row => [row.replace(` ${now}`, "").replace(` ${before}`, " before")
+                .replace("LIVE01 approval@gone-", ""), Sessions.turnRows[row]]);
+        const counts = Object.keys(countsWere)
+            .map(part => Sessions.turnCounts[part] - countsWere[part]);
+        served(first);
+        Sessions.turnsKeep({});
+        Sessions.turnsPaired = {};
+        Sessions.rung = rungWas;
+        expect("an ask standing again because the agents daemon let his answer go rings "
+            + "once and its notice says his answer could not be given, with the why; for "
+            + "nothing as its record leaves and comes back, for a second answer to it let "
+            + "go, for one whose ask changed, for the daemon's telling of a turning back "
+            + "its session's word rang for or that word after the daemon's, where his "
+            + "keys are in its window or for one standing as the first shell to weigh "
+            + "them begins; all the same for one of no kind and for one a later shell "
+            + "finds let go while none stood; held behind the lock with its notice up; "
+            + "and once more for one that rang and was answered with no visit here",
+            JSON.stringify(stood) === JSON.stringify([[0, false, ""],
+                [1, true, "gone: your yes grew old"], [2, true, ""], [2, false, ""],
+                [2, false, ""], [3, true, "gone: your yes grew old"],
+                [3, true, "gone: your yes grew old"], [3, false, ""],
+                [5, true, "gone: the node said no"], [6, false, ""],
+                [8, true, "back: it moved"], [8, true, "back: it moved"],
+                [10, true, "gone: it moved"], [10, true, "gone: it moved"], [11, false, ""],
+                [12, true, "gone: your yes grew old"],
+                [14, true, "gone: your yes grew old"]]),
+            JSON.stringify(stood));
+        expect("each answer let go is kept by its row and when he gave it beside the row's "
+            + "count, and the journal counts those weighed, those of no kind, those past "
+            + "their row's first and those that stood as the shell began",
+            JSON.stringify(rows) === JSON.stringify([["aged", 2],
+                ["aged 1797420000000", 1], ["aged 1797420000001", 1], ["daemon", 1],
+                ["daemon 1797420000000", 1], ["down before", 1],
+                ["down before 1797420000000", 1], ["far", 1], ["far 1797420000000", 1],
+                ["keys", 1], ["keys 1797420000000", 1],
+                ["lock", 1], ["lock 1797420000000", 1], ["plain", 1],
+                ["plain 1797420000000", 1], ["stood before 1797420000000", 1],
+                ["worded", 1], ["worded 1797420000000", 1],
+                ["answers let go are weighed", 1]])
+                && JSON.stringify(counts) === JSON.stringify([2, 6, 1, 0, 8, 1, 1, 1]),
             JSON.stringify([rows, counts]));
     }
 
@@ -1715,6 +1890,56 @@ ShellRoot {
             + "under a new count; and for nothing as a session wakes whose ask a shell "
             + "begun while it was parked heard only as kept",
             JSON.stringify(heard) === "[1,1,1,1,1,1,1,1]", JSON.stringify(heard));
+    }
+
+    // For You holds back the to-do a session on another machine raised as
+    // it ended unfinished while that session asks him itself, and lets it
+    // rise with no notice of its own only where that ask had its bell
+    // here (VV0WMB and DM2UB0, 2026-12-17: "where the session's ask rang
+    // for it, that was the bell"; "a want served is not a want that
+    // rang"). An ask that stood before the shell began rang for nothing
+    // and left nothing that says it ever rang; one that came since went
+    // by the bell, rung or shown before him; and one he put off he has
+    // had, whenever it came, by the daemon's word of it or by his
+    // press here, which is held as asked of the daemon already so
+    // that the shell asks it nothing (the forgetting stage counts
+    // what the daemon was asked).
+    function aWantIsNoticedWhereItHadItsBell() {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const leftWas = Sessions.wantsLeft;
+        const againWas = Sessions.wantsAgain;
+        const ask = (pile, since) => ({
+            known: `LIVE01 approval@${pile} raised:7`, wants: "approval", since: since,
+            rings: true, putOff: false, said: `Allow ${pile}?`, also: [],
+            answers: { want: `approval@${pile}`, own: false, raised: 7, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        const told = leads => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [Object.assign({}, first, leads)] }));
+        const noticed = address => String(Sessions.wantsNoticed ?? "").split(" ")
+            .includes(address);
+        const stood = ask("stood", "2000-01-06T00:00:00.000Z");
+        told(stood);
+        const heard = [noticed("LIVE01")];
+        told(Object.assign({}, stood, { putOff: true, rings: false }));
+        heard.push(noticed("LIVE01"));
+        told(stood);
+        heard.push(noticed("LIVE01"));
+        Sessions.wantsAgain = Object.assign({}, againWas, { [stood.known]: "LIVE01" });
+        Sessions.wantsLeave({ LIVE01: stood.known });
+        heard.push(noticed("LIVE01"));
+        Sessions.wantsLeave({});
+        told(ask("since", new Date().toISOString()));
+        heard.push(noticed("LIVE01"), noticed("NOSUCH"));
+        told({});
+        Sessions.rung = rungWas;
+        Sessions.wantsLeave(leftWas);
+        Sessions.wantsAgain = againWas;
+        expect("a session's ask is noticed where it went by the bell since the shell began, "
+            + "where the daemon says he put it off or he put it off here, and not where it "
+            + "stood before the shell or no session asks",
+            JSON.stringify(heard) === "[false,true,false,true,true,false]",
+            JSON.stringify(heard));
     }
 
     // What the bell keeps of asks is bounded: the names and raisings it
@@ -3326,6 +3551,48 @@ ShellRoot {
                 [0, [true], 0, "OUTSHW"], [0, [true], 0, "OUTSHW"],
                 [0, [], 0, "OUTRCH OUTSHW"], [0, [true], 0, "OUTSHW"],
                 [1, [], 1, "OUTSHW"], [false]]), JSON.stringify(stood));
+    }
+
+    // An answer of his that reached nobody is no want: the agents daemon serves it
+    // under a kind of its own (`answer-ungiven`, ruled 2026-12-17) that this watch
+    // never names, and told one all the same, as a daemon that served it to every
+    // watch would, the shell reads nothing of it: no want of its address, nothing
+    // standing, nothing unheard, and no bell, though the want it carries under
+    // `ask` said it rang. Nor of one made wrongly with that want's fields laid
+    // beside its own, which only its kind then tells from a want. So a shell that
+    // knows nothing of the record draws and rings nothing for it.
+    function anAnswerThatReachedNobodyRingsNothing(bells) {
+        const since = "2026-12-15T12:00:00.000Z";
+        const ask = { key: "want:agents:UNGIV1", kind: "want", address: "UNGIV1",
+            title: "Ended", asked: "Which way?", wants: "question", said: "Which way?",
+            whole: "", withheld: false, since: since, known: "UNGIV1 question-1", sum: "aa",
+            rings: true, putOff: false, unheard: true, also: [],
+            answers: { want: `question@${since}`, own: true, choices: [] } };
+        const ruled = { kind: "answer-ungiven",
+            key: `answer-ungiven:agents:UNGIV1:question@${since}:1`, address: "UNGIV1",
+            ask: ask, answeredAt: 1, answerRefused: "its session ended", letGoAt: 2,
+            answerLabel: "North" };
+        const laidBeside = Object.assign({}, ask, ruled,
+            { key: `answer-ungiven:agents:UNGIV2:question@${since}:1`, address: "UNGIV2" });
+        const reads = () => [Object.keys(Sessions.wantRecords).sort().join(" "),
+            Object.keys(Sessions.rings).sort().join(" "),
+            Object.keys(Sessions.asksStanding).sort().join(" "),
+            Sessions.unheardAsks.map(one => one.address).join(" "),
+            Object.keys(Sessions.putOff).sort().join(" "),
+            Object.keys(Sessions.wants).sort().join(" "),
+            Object.keys(Sessions.hushed).sort().join(" "), Sessions.wanting.length, bells()];
+        const before = reads();
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [ruled, laidBeside] }));
+        expect("an answer that reached nobody, told to the bell's watch, is held by it",
+            Sessions.wantsKind.held[ruled.key]?.kind === "answer-ungiven"
+                && Sessions.wantsKind.held[laidBeside.key]?.rings === true,
+            JSON.stringify(Object.keys(Sessions.wantsKind.held)));
+        expect("and is no want to the shell: none of its address, nothing standing or"
+            + " unheard, and no bell",
+            JSON.stringify(reads()) === JSON.stringify(before),
+            JSON.stringify([before, reads()]));
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [],
+            gone: [ruled.key, laidBeside.key] }));
     }
 
     // The daemon's next words have the ask it didn't hear asked again.

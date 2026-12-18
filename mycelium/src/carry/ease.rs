@@ -9,9 +9,9 @@
 //! the latest, it first puts its waiting sessions to sleep where they
 //! are, counting them, since a sleep frees memory and needs no other
 //! machine. A look told why it puts none to sleep
-//! ([`History::sleeps_none`]), as a room's is, chooses none and
-//! carries with no sleep first. A machine over on its processor alone
-//! puts none to sleep,
+//! ([`History::sleeps_none`]), as an agents' machine's is, chooses none and
+//! carries with no sleep first. A machine over on its processor alone puts
+//! none to sleep,
 //! since a sleep eases a processor nothing, and those it put to sleep
 //! are asked back once its memory has been clear for [`COOL_FOR`]. It
 //! carries only while its node's watch holds it over while another has
@@ -149,7 +149,7 @@ impl Busy {
     }
 }
 
-/// What a session says of being carried to a room, ahead of any ask.
+/// What a session says ahead of any ask of a carry to an agents' machine.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum SaidAhead {
     /// Nothing, so it is weighed as any session is.
@@ -164,8 +164,9 @@ pub enum SaidAhead {
 impl SaidAhead {
     /// Why a look carries the session, `who`, nowhere, if it carries it
     /// nowhere: a look carries into the cloud, so one that would refuse
-    /// a room is asked to go to none, and its refusal spends none of the
-    /// day's carries. Its words are quoted and cut as a refusal's are.
+    /// an agents' machine is asked to go to none, and its refusal spends
+    /// none of the day's carries. Its words are quoted and cut as a
+    /// refusal's are.
     fn keeps(&self, who: &str) -> Option<String> {
         match self {
             SaidAhead::Unsaid => None,
@@ -199,7 +200,7 @@ pub struct Cell {
     pub busy: Option<Vec<Busy>>,
     /// How much of it a carry takes, in bytes: its log's size.
     pub size: Option<u64>,
-    /// What it says of being carried to a room.
+    /// What it says of being carried to an agents' machine.
     pub said_ahead: SaidAhead,
 }
 
@@ -276,14 +277,13 @@ pub struct Moved {
 /// the node's line says the failure arose. One that failed at its
 /// `start` or its `answer` started no session where it went, or told
 /// of none seen running there, so for [`REASK`] after it nothing is
-/// carried to that machine: a room that takes no start is handed no
-/// next session each [`COOLDOWN`], one after another
-/// ([`Self::holds`]). A start the node proved began nothing there,
-/// which it keeps by a step of its own ([`START_UNSENT`]), is its
-/// start, as a cell is told it ([`step_said`]): a room that refuses
-/// an arrival in so many words is held as one that lost it is. Its
-/// push and its close say nothing of the machine, nor does a carry
-/// refused before it was kept, which keeps no failure.
+/// carried to that machine: a machine that takes no start is handed no next
+/// session each [`COOLDOWN`], one after another ([`Self::holds`]). A start
+/// the node proved began nothing there, which it keeps by a step of its own
+/// ([`START_UNSENT`]), is its start, as a cell is told it ([`step_said`]):
+/// a machine that refuses an arrival in so many words is held as one that
+/// lost it is. Its push and its close say nothing of the machine, nor does
+/// a carry refused before it was kept, which keeps no failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failed {
     /// The machine it went to.
@@ -308,19 +308,18 @@ impl Failed {
     /// - a `share` fails on this machine (its mark, its gift, its
     ///   node stopped) or because the other never came to hold the
     ///   handover, and holds only where its line says it arose
-    ///   there: until that word a room that takes no handover was
-    ///   handed the next session each [`COOLDOWN`];
+    ///   there: until that word a machine that takes no handover was handed
+    ///   the next session each [`COOLDOWN`];
     /// - a start that began nowhere ([`START_UNSENT`]) is kept so
-    ///   whether the room refused it or this node did before it
-    ///   asked any machine (the person's stop of agents' starts, the
-    ///   limits pacing them, placement here answering nowhere), and
-    ///   holds unless its line says it arose here: until that word
-    ///   the person's own stop held the room, and was said as a
-    ///   carry that failed there. One that arose here holds every
-    ///   carry instead ([`Self::holds_every`]). One placement here
-    ///   answered nowhere ([`Arose::Unplaced`]) holds the machine
-    ///   its carry named: placement had no such machine to start
-    ///   on, gone, stale or full by this node's count, and says
+    ///   whether the machine refused it or this node did before it asked
+    ///   any machine (the person's stop of agents' starts, the limits
+    ///   pacing them, placement here answering nowhere), and holds unless
+    ///   its line says it arose here: until that word the person's own stop
+    ///   held the machine, and was said as a carry that failed there. One
+    ///   that arose here holds every carry instead ([`Self::holds_every`]).
+    ///   One placement here answered nowhere ([`Arose::Unplaced`]) holds
+    ///   the machine its carry named: placement had no such machine to
+    ///   start on, gone, stale or full by this node's count, and says
     ///   nothing of another.
     ///
     /// A line that says nothing of where, or a word this build
@@ -329,10 +328,10 @@ impl Failed {
     /// [`Arose::Unplaced`] reads a line that says it as it is meant.
     ///
     /// Every carry kept by this node's own name counts, the one a
-    /// room's maker asked of it among them (`carry_seat_asked` in
-    /// `src/node/asked_carry.rs`): that carry asks nothing of these
-    /// holds, and its failure begins or lengthens one as a carry
-    /// the look chose does.
+    /// machine's maker asked of it among them (`carry_seat_asked` in
+    /// `src/node/asked_carry.rs`): that carry asks nothing of these holds,
+    /// and its failure begins or lengthens one as a carry the look chose
+    /// does.
     fn holds(&self) -> bool {
         let step = self.step.as_str();
         if step == Step::Share.name() {
@@ -588,16 +587,14 @@ impl History {
     /// Notes where this machine's node carries which session no more to
     /// ease itself, for what the look can't read in the realm: a quest
     /// a person took back from a machine or stopped sharing here, on
-    /// a room a machine its maker never said was given the quest and
-    /// a room beside it that doesn't declare that its launcher makes
-    /// an arrival a session, a
-    /// room made for another asker that agent-rooms doesn't name, and,
-    /// for every session alike, a machine holding the sessions it
-    /// holds at most as the node counts them.
-    /// The carry itself refuses each
-    /// before it is kept, so the
-    /// look leaves that machine out for that session and tries the
-    /// next, rather than choose a carry refused each time it is asked.
+    /// an agents' machine a machine its maker never said was given the
+    /// quest and one beside it that doesn't declare that its launcher makes
+    /// an arrival a session, a machine made for another asker that
+    /// agent-rooms doesn't name, and, for every session alike, a machine
+    /// holding the sessions it holds at most as the node counts them. The
+    /// carry itself refuses each before it is kept, so the look leaves that
+    /// machine out for that session and tries the next, rather than choose
+    /// a carry refused each time it is asked.
     pub fn kept_from(&mut self, kept: KeptFrom) {
         self.kept_from = kept;
     }
@@ -1174,9 +1171,9 @@ fn over(
 
 /// Whether `machine` takes a session carried from `here` by what stands
 /// of it whatever a look reads: it says what it is, and is one of the
-/// person's own, a room included, or a worker that says it takes
-/// carries and that `here`'s node names to ease onto. A worker's word is
-/// only its own, so one unnamed takes none. Of the person's own, a look
+/// person's own, an agents' machine included, or a worker that says it
+/// takes carries and that `here`'s node names to ease onto. A worker's word
+/// is only its own, so one unnamed takes none. Of the person's own, a look
 /// then keeps only their ground in the cloud ([`off_the_persons_own`]).
 fn takes_from(here: &Here, machine: &Machine) -> bool {
     machine.name != here.name
@@ -1228,9 +1225,9 @@ fn carried(
     // A machine where a carry of this node's just failed is passed
     // over first, and said first, so the rest is judged without it.
     let (peers, mut left_out) = taking_any(history, (here.name, here.declared), peers, now);
-    // A room a run holds whole takes none of them either, nor does one
-    // of the person's own outside the cloud, nor one that hasn't said
-    // its room lately, is being emptied, or says its work disk near full.
+    // A machine a run holds whole takes none of them either, nor does one
+    // of the person's own outside the cloud, nor one that hasn't said its
+    // room lately, is being emptied, or says its work disk near full.
     let peers = lent_to_no_run(peers, &mut left_out, now);
     let peers = off_the_persons_own(peers, &mut left_out, now, here.guarded);
     let peers = screens::screened(peers, &mut left_out, now);
@@ -1339,7 +1336,7 @@ fn carried(
 
 /// Where `work` goes of `peers`, or why none takes it, tried in two
 /// steps: the cloud ground a carry takes as the person's own
-/// ([`ground::in_cloud`]), rooms its node names for agents and the
+/// ([`ground::in_cloud`]), machines its node names for agents and the
 /// person's own machines in the cloud; then the workers. Easing is
 /// there to move load into the cloud and keep the person's other
 /// machines light, so none of those is among `peers`
@@ -1354,9 +1351,9 @@ fn carried(
 /// machines among them, so each machine is placed by
 /// name, alone ([`best_alone`]). Why each machine tried refused goes
 /// with the one that takes it, as it goes with the refusal where none
-/// does, so a carry past a room placement refused says why the room
-/// didn't take it. One past a machine left out before placing says
-/// nothing of it: that is said only where nothing is carried.
+/// does, so a carry past a machine placement refused says why that machine
+/// didn't take it. One past a machine left out before placing says nothing
+/// of it: that is said only where nothing is carried.
 fn placed(work: &Work, peers: &[Machine], here: &Here, now: Timestamp) -> Result<Taker, String> {
     let (loads, guarded) = (here.loads, here.guarded);
     let (cloud, workers): (Vec<Machine>, Vec<Machine>) = peers
@@ -1588,19 +1585,18 @@ fn bringing_any_back(here: ground::Judge<'_>, peers: &[Machine]) -> (Vec<Machine
 }
 
 /// Those of `peers` no run holds whole at `now`, with why each other
-/// is left out added to `left_out`. A room says as its `lent` who
-/// borrowed it whole and until when ([`crate::room::Lent`]): its queue
-/// lets no other run in until then, and a session nobody asked to
-/// carry there would work beside a run promised the room alone. What
-/// the room declares doesn't say so, since that is its image's word
-/// and the lending its queue's. A node passes a lending on with its
-/// end held to no clock, so the look holds it to its own: one whose
-/// end isn't ahead of `now` holds the room no longer, and one whose
-/// end can't be read as a time is held as standing, since nothing
-/// shows the room free. No node makes or passes on a lending whose
-/// end is no time, so the look meets that one only in a list written
-/// by hand, and a room whose queue wrote such an end reads here as
-/// lent to nobody.
+/// is left out added to `left_out`. A machine's room says as its `lent` who
+/// borrowed it whole and until when ([`crate::room::Lent`]): its queue lets
+/// no other run in until then, and a session nobody asked to carry there
+/// would work beside a run promised the machine alone. What the machine
+/// declares doesn't say so, since that is its image's word and the lending
+/// its queue's. A node passes a lending on with its end held to no clock,
+/// so the look holds it to its own: one whose end isn't ahead of `now`
+/// holds the machine no longer, and one whose end can't be read as a time
+/// is held as standing, since nothing shows the machine free. No node makes
+/// or passes on a lending whose end is no time, so the look meets that one
+/// only in a list written by hand, and a machine whose queue wrote such an
+/// end reads here as lent to nobody.
 fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestamp) -> Vec<Machine> {
     peers
         .into_iter()
@@ -1630,8 +1626,8 @@ fn lent_to_no_run(peers: Vec<Machine>, left_out: &mut Vec<String>, now: Timestam
 /// is there to move load into the cloud and keep the person's own
 /// machines light, so none of them takes a session a look chose,
 /// however much room it has and however the cloud stands: where no
-/// room and no worker takes one, nothing is carried. The cloud ground
-/// a carry takes as the person's own ([`ground::in_cloud`]) and the
+/// cloud ground and no worker takes one, nothing is carried. The cloud
+/// ground a carry takes as the person's own ([`ground::in_cloud`]) and the
 /// machines lent to the realm stay.
 fn off_the_persons_own(
     peers: Vec<Machine>,
@@ -1689,9 +1685,9 @@ fn alike(here: &Here, peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, V
 
 /// The machine of `peers` that takes `work` ([`placed`]) with the
 /// reason `here` carries a session to it for ([`why`]), or why no
-/// carry goes: none takes it, or the reason is one the room a seat
+/// carry goes: none takes it, or the reason is one the machine a session
 /// arrives at would refuse ([`crate::carry::sessions_why_holds`]), which
-/// that room judges only once the seat has ended here.
+/// that machine judges only once the session has ended here.
 fn reasoned(
     here: &Here,
     (work, peers): (&Work, &[Machine]),
@@ -1712,13 +1708,12 @@ fn reasoned(
 
 /// Why `here` carries a session to `to`, in one line, saying why each
 /// machine tried before it refused: as many of them, of
-/// [`MOST_REFUSALS_TOLD`] at most, as leave the reason one the room a
-/// seat arrives at takes ([`crate::carry::sessions_why_holds`]), the
-/// rest counted. That room judges the reason once the seat has ended
-/// here, and eight refusals at their most ran past its bound. Where
-/// the reason holds what that room refuses whatever is named, none
-/// is, and it is for who chooses to carry nothing by it
-/// ([`choose`]).
+/// [`MOST_REFUSALS_TOLD`] at most, as leave the reason one the machine a
+/// session arrives at takes ([`crate::carry::sessions_why_holds`]), the
+/// rest counted. That machine judges the reason once the session has ended
+/// here, and eight refusals at their most ran past its bound. Where the
+/// reason holds what that machine refuses whatever is named, none is, and
+/// it is for who chooses to carry nothing by it ([`choose`]).
 fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let load = reading
         .machines
@@ -1812,9 +1807,9 @@ pub(super) mod tests {
     }
 
     /// A ready machine of 16 cores and 64 GiB, with processor pressure
-    /// `cpu`, declaring a session fenced: cloud ground, as a room its
-    /// node names for agents is, since easing carries to no other of
-    /// the person's own.
+    /// `cpu`, declaring a session fenced: cloud ground, as a machine its
+    /// node names for agents is, since easing carries to no other of the
+    /// person's own.
     fn machine(name: &str, cpu: f64) -> Machine {
         let mut machine = laptop(name, cpu);
         machine.held_for = facts::HeldFor::Agents;
@@ -2639,8 +2634,8 @@ pub(super) mod tests {
 
     // A node passes a lending on with its end held to no clock, so the
     // look holds it to its own: one that ended, this very second too,
-    // holds the room no longer, and one whose end is no time is held as
-    // standing, since the room can't be shown free.
+    // holds the machine no longer, and one whose end is no time is held as
+    // standing, since the machine can't be shown free.
     #[test]
     fn a_lending_holds_a_machine_from_the_look_only_while_its_end_is_ahead() {
         for (until, takes) in [
@@ -3417,8 +3412,8 @@ pub(super) mod tests {
         );
     }
 
-    /// A room its node names for agents, where a carried session
-    /// starts, with the given processor pressure.
+    /// A machine its node names for agents, where a carried session starts,
+    /// with the given processor pressure.
     pub(in crate::carry) fn a_made(name: &str, cpu: f64) -> Machine {
         let mut made = machine(name, cpu);
         made.worker = true;
@@ -3671,7 +3666,7 @@ pub(super) mod tests {
         );
     }
 
-    // A room easing itself is no machine it would carry to, so what it
+    // A machine easing itself is no machine it would carry to, so what it
     // says of starting a carried session holds nothing of its own look.
     #[test]
     fn a_machine_easing_itself_holds_nothing_by_its_own_silence() {
@@ -3711,7 +3706,7 @@ pub(super) mod tests {
     }
 
     // Easing moves load into the cloud to keep the person's own machines
-    // light, so a room goes first though one of theirs has more room.
+    // light, so cloud ground goes first though one of theirs has more room.
     #[test]
     fn a_worker_machine_takes_a_session_before_the_persons_own_machine_with_more_room() {
         let realm = vec![
@@ -4066,10 +4061,10 @@ pub(super) mod tests {
         machine
     }
 
-    /// Rooms with room by the reading, one whose processors say they
-    /// are saturated and one over a limit, each ranked by placement
-    /// after a machine that is neither, with what a reason says of it
-    /// as it takes a session.
+    /// Agents' machines with room by the reading, one whose processors say
+    /// they are saturated and one over a limit, each ranked by placement
+    /// after a machine that is neither, with what a reason says of it as it
+    /// takes a session.
     fn tainted_machines() -> [(Machine, &'static str); 2] {
         [
             (
@@ -4194,7 +4189,7 @@ pub(super) mod tests {
                 "a room heard and not cordoned takes it, with far less room"
             );
         }
-        // Left out as it is whatever else is said of it: a room
+        // Left out as it is whatever else is said of it: an agents' machine
         // saturated or over takes a session, and cordoned takes none.
         for (made, _) in tainted_machines() {
             let realm = vec![machine("skiff", 86.0), cordoned(made)];
@@ -4470,9 +4465,9 @@ pub(super) mod tests {
         );
     }
 
-    // And a reason that room would refuse whatever it names of the
-    // refusals, as one that holds a machine's name no log shows whole,
-    // is no carry's: the seat is told nothing, and the look says why.
+    // And a reason that machine would refuse whatever it names of the
+    // refusals, as one that holds a machine's name no log shows whole, is
+    // no carry's: the session is told nothing, and the look says why.
     #[test]
     fn a_carry_whose_reason_the_worker_machine_would_refuse_is_not_chosen() {
         let unseen = "te\u{200b}rn";

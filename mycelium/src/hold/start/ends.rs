@@ -8,6 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::{HOLDS_WITHIN, How, Scope, Starter, says_early, says_on_its_log};
+use crate::hold::launcher::Launched;
 
 /// Who a start has told of its hold's end: called once, off the
 /// start's path, as soon as the holder it began has ended, with the
@@ -53,9 +54,35 @@ impl Starter {
         realm: &str,
         folder: &Path,
         (within, command): (&[String], &[String]),
+        mode: (bool, How),
+        ends: (impl FnOnce(u32) -> Read, Option<Ends>),
+    ) -> io::Result<(String, Option<Read>)> {
+        let within = Launched {
+            within: within.to_vec(),
+            follows: None,
+        };
+        self.start_within(id, realm, folder, (&within, command), mode, ends)
+    }
+
+    /// Starts a hold as [`Self::start_ending`] does, within `within`,
+    /// telling its holder where the launcher those words open with is
+    /// declared, where they say it, so each start of its program runs
+    /// within the launcher declared by then
+    /// ([`crate::hold::launcher`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::start`].
+    pub fn start_within<Read>(
+        &self,
+        id: String,
+        realm: &str,
+        folder: &Path,
+        (within, command): (&Launched, &[String]),
         (login, how): (bool, How),
         (reads, ends): (impl FnOnce(u32) -> Read, Option<Ends>),
     ) -> io::Result<(String, Option<Read>)> {
+        let Launched { within, follows } = within;
         let mut holder = self.scope.command(&self.program, &id);
         // A session and its tools are given the limit on open files the
         // node was started with, not the node's own.
@@ -75,6 +102,10 @@ impl Starter {
             // One word, so none of the launcher's is read as the holder's.
             let words = serde_json::to_string(within).map_err(io::Error::other)?;
             holder.arg("--within").arg(words);
+            if let Some(follows) = follows {
+                let follows = serde_json::to_string(follows).map_err(io::Error::other)?;
+                holder.arg("--within-follows").arg(follows);
+            }
         }
         // Only a node's start runs through the login shell, so `login`
         // says who started it.
