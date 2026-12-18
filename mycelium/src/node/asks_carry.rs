@@ -393,6 +393,7 @@ impl<S: Store> Shared<S> {
             unit: unit.to_owned(),
             why: why.to_owned(),
             standing,
+            starter: None,
         };
         let carried = self.asks.carry_asked(from, quest, to, asked).await;
         let asks = format!(

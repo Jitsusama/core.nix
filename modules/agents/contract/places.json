@@ -4195,6 +4195,10 @@
             "said": "1 open"
           },
           {
+            "name": "Spent a Landing",
+            "said": "about $30"
+          },
+          {
             "name": "Counted Over",
             "said": "the last seven days, as of 2026-12-14"
           }
@@ -4219,6 +4223,72 @@
         {
           "keep": 1,
           "said": "1 open"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cell/TIDE01:spend:under-it",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "4 live · 1 merged, not live · 2 open",
+          "key": "verb:copy"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Hyphae Under It",
+            "said": "3"
+          },
+          {
+            "name": "Live",
+            "said": "4 live"
+          },
+          {
+            "name": "Merged, Not Live",
+            "said": "1 merged, not live"
+          },
+          {
+            "name": "Open Changes",
+            "said": "2 open"
+          },
+          {
+            "name": "Spent Under It",
+            "said": "about $138"
+          },
+          {
+            "name": "Counted Over",
+            "said": "the last seven days, as of 2026-12-14"
+          }
+        ],
+        "title": "Under It"
+      },
+      "key": "row:cell/TIDE01:spend:under-it",
+      "kind": "figure",
+      "name": "Under It",
+      "order": 49152,
+      "parent": "row:cell/TIDE01:spend",
+      "place": "cell/TIDE01",
+      "side": [
+        {
+          "keep": 3,
+          "said": "4 live"
+        },
+        {
+          "keep": 2,
+          "said": "1 merged, not live"
+        },
+        {
+          "keep": 1,
+          "said": "2 open"
         }
       ]
     }
@@ -4264,7 +4334,7 @@
       "key": "row:cell/TIDE01:footprint",
       "kind": "part",
       "name": "Footprint",
-      "order": 49152,
+      "order": 50176,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4292,7 +4362,7 @@
       "key": "row:cell/TIDE01:footprint:processor",
       "kind": "figure",
       "name": "Processor",
-      "order": 50176,
+      "order": 51200,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4316,7 +4386,7 @@
       "key": "row:cell/TIDE01:footprint:memory",
       "kind": "figure",
       "name": "Memory",
-      "order": 51200,
+      "order": 52224,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4343,7 +4413,7 @@
       "key": "row:cell/TIDE01:footprint:processes",
       "kind": "figure",
       "name": "Processes",
-      "order": 53248,
+      "order": 54272,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4367,7 +4437,7 @@
       "key": "row:cell/TIDE01:footprint:trees",
       "kind": "figure",
       "name": "Its Trees",
-      "order": 54272,
+      "order": 55296,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4391,7 +4461,7 @@
       "key": "row:cell/TIDE01:footprint:log",
       "kind": "figure",
       "name": "Its Log",
-      "order": 55296,
+      "order": 56320,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4428,7 +4498,7 @@
       "key": "row:cell/TIDE01:footprint:traffic",
       "kind": "figure",
       "name": "Traffic",
-      "order": 56320,
+      "order": 57344,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [
@@ -4455,7 +4525,7 @@
       "key": "row:cell/TIDE01:landed",
       "kind": "part",
       "name": "Landed",
-      "order": 57344,
+      "order": 58368,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4480,7 +4550,7 @@
       "key": "row:cell/TIDE01:address",
       "kind": "figure",
       "name": "Address",
-      "order": 58368,
+      "order": 59392,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4504,7 +4574,7 @@
       "key": "row:cell/TIDE01:quest-id",
       "kind": "figure",
       "name": "Hypha Id",
-      "order": 59392,
+      "order": 60416,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4528,7 +4598,7 @@
       "key": "row:cell/TIDE01:session",
       "kind": "figure",
       "name": "Session",
-      "order": 60416,
+      "order": 61440,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4552,7 +4622,7 @@
       "key": "row:cell/TIDE01:folder",
       "kind": "figure",
       "name": "Folder",
-      "order": 61440,
+      "order": 62464,
       "place": "cell/TIDE01",
       "side": [
         {
@@ -4581,7 +4651,7 @@
       "key": "row:cell/TIDE01:act:switch",
       "kind": "act",
       "name": "Go To",
-      "order": 62464,
+      "order": 63488,
       "place": "cell/TIDE01"
     }
   },
@@ -4604,7 +4674,7 @@
       "key": "row:cell/TIDE01:act:talk",
       "kind": "act",
       "name": "Talk",
-      "order": 63488,
+      "order": 64512,
       "place": "cell/TIDE01"
     }
   },
@@ -4628,7 +4698,7 @@
       "key": "row:cell/TIDE01:act:favourite",
       "kind": "act",
       "name": "Favourite",
-      "order": 64512,
+      "order": 65536,
       "place": "cell/TIDE01"
     }
   },
@@ -4648,7 +4718,7 @@
       "key": "row:cell/TIDE01:act:map",
       "kind": "act",
       "name": "Map",
-      "order": 65536,
+      "order": 66560,
       "place": "cell/TIDE01"
     }
   },
@@ -4671,7 +4741,7 @@
       "key": "row:cell/TIDE01:act:pause",
       "kind": "act",
       "name": "Pause",
-      "order": 66560,
+      "order": 67584,
       "place": "cell/TIDE01"
     }
   },
@@ -4696,7 +4766,7 @@
       "key": "row:cell/TIDE01:act:carry",
       "kind": "act",
       "name": "Carry Home",
-      "order": 67584,
+      "order": 68608,
       "place": "cell/TIDE01"
     }
   },
@@ -4719,7 +4789,7 @@
       "key": "row:cell/TIDE01:act:stop",
       "kind": "act",
       "name": "Stop",
-      "order": 68608,
+      "order": 69632,
       "place": "cell/TIDE01"
     }
   },
@@ -4737,7 +4807,7 @@
       "key": "row:cell/TIDE01:footprint:disk",
       "kind": "figure",
       "name": "Disk",
-      "order": 52224,
+      "order": 53248,
       "parent": "row:cell/TIDE01:footprint",
       "place": "cell/TIDE01",
       "side": [

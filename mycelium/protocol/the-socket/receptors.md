@@ -1827,6 +1827,23 @@ what the last round read of either. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 
+On a worker machine whose node asks the machine that made it, what
+that machine told of a change is kept with the fence it was asked
+for: the strictest of the cells that sensed the change, or a unit
+above it, as the ask was made. A sense of a cell held stricter is
+told nothing of the change, as the sense is taken or as the change
+moves, whatever the worker machine's own table opens to it: that
+machine may keep the change to looser cells. Such a sense is told how
+the change stands, with nothing marked as changed, once that machine
+answers an ask of it at the cell's fence or a stricter one, or a
+reader on the worker machine says the whole of it. The node asks
+again, from the count 0, as the strictest fence a unit is sensed at
+moves. The fence a change was asked for is kept in memory alone: a
+node that starts again tells no sense a change that rested until a
+line says it, and holds it to the fence that line was asked for.
+What a reader on the worker machine said is told as its table judged
+the sense.
+
 Each sense has a record of what it was told: the latest of each unit,
 of at most 50 units, the one told longest ago going first. Records are
 numbered by one count a node, each by the count it last moved at. A
@@ -2174,9 +2191,14 @@ shape its field holds. `disk` and `workdisk` are said in steps of 5,
 at or under what is in use, and a step moves only once the disk
 stands a whole step from the one last said, so a disk resting at a
 step's edge is said once: `disk=70` is a disk more than 65 and less
-than 75 hundredths in use. A cell or a machine never ends as
-a change does; one the node no longer lists is said no more, and is
-let go a day after it was last said, as any unit no reader said is.
+than 75 hundredths in use. What a node held of a cell or a machine
+rests as what it holds of a change does, so a node that starts again
+tells no cell a line that stands as it rested, and settles a disk
+against the step that rested: a disk is told at a start only where
+it moved a whole step while the node was down. A cell or a machine
+never ends as a change does; one the node no longer lists is said no
+more, and is let go a day after it was last said, as any unit no
+reader said is.
 
 Who may ask the node for its sessions and machines is told them, so a
 unit of either is open to every cell under any table, one that opens

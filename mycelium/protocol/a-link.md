@@ -48,7 +48,7 @@ The lines are:
    "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
-   "settles", "joins_back"}}`,
+   "settles", "joins_back", "carries_starts"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -272,6 +272,11 @@ The lines are:
    that waits on the other end's machine (`JoinBack`, frame 48), or
    refuses it saying why; an end from before it would skip the
    frame, so it is asked none.
+   `carries_starts` says it hands its node the carry of a lane
+   that the cell that started it asks (`Carry` with `starter`,
+   frame 16) as that cell's and no program's; an end from before it
+   would drop which cell asks and hand the carry on as a program's,
+   so it is sent none. Each end says `"carries_starts": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -2661,6 +2666,35 @@ The lines are:
     both. Its node then tells an order a refusal spends, and
     refuses a taking back as a carry that says no reason, with no
     session told.
+    `asked` may say `starter` in place of those two,
+    `{"cell", "held"}`: the cell that started a lane on the other
+    end's machine and asks its carry, by its address, 1 to 255
+    letters and digits, and the hold that lane stands in there, an
+    id of 1 to 64. Said in any other shape, `null` among them, or
+    with a key more, the frame is one this end can't read, which
+    ends the link as the unread body of any known kind an ask may
+    wait on does, and is never read as a program's carry, since
+    the word says by whose word the carry is asked. An end takes such a
+    carry as it takes that cell's end of the lane (`End`, frame
+    18): over a link its key proved, or from a sibling machine a
+    pinned key proved, and for no name alone. One said with
+    `checked`, `stands` or `withdrawn` is refused before its node
+    is asked anything, since a starter saw no person ask and orders
+    nothing that stands. The end runs no step of the carry and
+    hands its node no `CarryAsked`: it hands it one `CarryStart`
+    (The Socket), naming this end's machine as `from`, and answers
+    what that node answers. A node from before `CarryStart` answers
+    that it knows no such request, so no lane is carried on its
+    starter's word as though a program of the machine that made it
+    had asked. A node sends it only for a session on its own
+    machine that its book names the lane's starter (The Worker
+    Socket, `CarryStarted`), and only to an end that said
+    `carries_starts`: of one that didn't, the asker is told
+    `OTHER's mycelium is too old to carry a lane for its starter`.
+    A dialled end of that node's own from before the word is handed
+    none either, and the asker is told that link is from before a
+    lane's starter could ask its carry, and to ask again once it is
+    made afresh.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -6613,7 +6647,11 @@ Three seams shape a link:
   seldom link each other, so what a session on one says to a session
   on another crosses this node, which judges it as it judges any word
   of a worker's. Never one machine's that is no worker to another such,
-  which link each other themselves. A stub is built field by field:
+  which link each other themselves. An end of a link another machine
+  dialled is a process of its own, and tells them where its node
+  answers that it relays (`Keeps`, The Socket): none where its node
+  is another's worker, or from before that word. A stub is built
+  field by field:
   `session`, of the `addresses` its session is judged by, 64 at most
   as a worker's refusal reads them, those no other session living,
   parked or woken goes by, which may be none, in upper case, each once

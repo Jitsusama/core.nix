@@ -9,19 +9,33 @@
 //! starting the command it held where that names the same session,
 //! to keeping the program it tried and never the words, and to
 //! parking as before where falling back would begin something new.
+//!
+//! A hold whose folder was gone took a new harness, and four wakes
+//! after it, began no program at any of them and said nothing in
+//! the journal, whose only lines of it were its runs' ends: the
+//! session was down for hours and why was read nowhere. The last
+//! cases hold a holder to saying a start that fails in the journal,
+//! once, with what it tried, where and the system's error, and once
+//! more only where it would read otherwise.
 
 use std::fs;
+use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 use super::super::super::environment::Given;
 use super::super::super::outcome::unstarted::{self, AsHeld, Failed, Named};
 use super::super::super::{name_next, wake, watch};
+use super::super::{Ending, Holding, Timed};
 use super::{
-    Held, Joined, WINDOW, again, exited, holding_a_sprout, holding_in, holding_sh, listed,
-    listed_parked, resumes_kept, runs_anew, socket, starts_again_as, steps_of,
+    Held, Joined, PATIENCE, SystemJournal, WINDOW, again, exited, hold, holding_a_sprout,
+    holding_in, holding_sh, journal_under, journalled, listed, listed_parked, resumes_kept,
+    runs_anew, socket, starts_again_as, steps_of,
 };
+use crate::timings::{self, Log};
 
 /// The session the commands of these cases name.
 const SESSION: &str = "s-1";
@@ -295,4 +309,289 @@ async fn a_sprouts_first_command_is_never_started_again_in_a_named_ones_place() 
         (Some(Named::Next), None),
         "wanted: named from outside, and no fall-back: {tried:?}"
     );
+}
+
+/// Holds `sh` as [`holding_sh`] does, its program starting in
+/// `folder`, apart from the `root` that holds all else of the case.
+async fn holding_sh_starting_in(
+    root: &Path,
+    folder: &Path,
+) -> (PathBuf, Held, JoinHandle<std::io::Result<Option<i32>>>) {
+    let (dir, folder) = (root.join("held"), folder.to_owned());
+    let journal = root.join("journal");
+    let log = Log::at(root.join(timings::FOLDER));
+    let (told, ready) = oneshot::channel();
+    let holder = {
+        let dir = dir.clone();
+        tokio::spawn(async move {
+            let holding = Holding {
+                dir: &dir,
+                realm: "harbour",
+                id: "trial1",
+                command: &["sh".to_owned()],
+                through: &[],
+                folder: &folder,
+                environment: &Given(Vec::new()),
+                journal: &SystemJournal::at(&journal),
+                ending: Ending::Unsignalled,
+                node: None,
+                never_joined: false,
+                timed: Some(Timed {
+                    log: &log,
+                    machine: "kestrel",
+                }),
+            };
+            hold(&holding, |held| {
+                let _ = told.send(held.clone());
+                Ok(())
+            })
+            .await
+        })
+    };
+    let held = ready.await.expect("the holder says it holds");
+    (dir, held, holder)
+}
+
+/// The entry the journal takes of the one start of `program` in
+/// `folder` that failed with the system's `error` and its number,
+/// `failed` saying which of the two it was laid to.
+fn start_failed(program: &str, folder: &str, failed: &str, (error, errno): (&str, i32)) -> String {
+    let entered = match failed {
+        "folder" => ", which the account holding it can't enter",
+        _ => "",
+    };
+    format!(
+        "MESSAGE=held trial1 in harbour: {program} couldn't start in {folder}{entered}: \
+         {error} (os error {errno}), so it is parked until a key or a message tries again\n\
+         PRIORITY=3\n\
+         SYSLOG_IDENTIFIER=mycelium\n\
+         MYCELIUM_HELD=trial1\n\
+         MYCELIUM_REALM=harbour\n\
+         MYCELIUM_PROGRAM={program}\n\
+         MYCELIUM_FOLDER={folder}\n\
+         MYCELIUM_PARKED=unstarted\n\
+         MYCELIUM_FAILED={failed}\n\
+         ERRNO={errno}\n"
+    )
+}
+
+/// Each entry `journal` takes, once there are at least `count`.
+async fn journalled_at_least(journal: &UnixDatagram, count: usize) -> Vec<String> {
+    let mut look = tokio::time::interval(Duration::from_millis(20));
+    let mut said = Vec::new();
+    let all = tokio::time::timeout(PATIENCE, async {
+        loop {
+            said.extend(journalled(journal));
+            if said.len() >= count {
+                return;
+            }
+            look.tick().await;
+        }
+    })
+    .await;
+    assert!(all.is_ok(), "the journal never held {count}: {said:?}");
+    said
+}
+
+// The moment that left a session down unread: its program quit to
+// start again at once, as one taking a new harness does, and the
+// folder it starts in was gone. The journal holds the start that
+// failed beside the run's end, with the folder and the system's own
+// error, the folder's name kept to its line. A wake that fails the
+// same way says nothing more, one whose error is another says once
+// more, and a start that succeeds says nothing.
+#[tokio::test]
+async fn a_program_that_quit_to_start_again_whose_folder_is_gone_journals_why_once() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let journal = journal_under(root.path());
+    let folder = root.path().join("work\nPRIORITY=0");
+    fs::create_dir(&folder).expect("a folder to start in");
+    let (dir, held, holder) = holding_sh_starting_in(root.path(), &folder).await;
+    let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
+    let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+    window.types("cd /; echo moved $((6 * 7))\r").await;
+    window.sees("moved 42").await;
+    fs::remove_dir(&folder).expect("the folder goes");
+
+    window
+        .types("printf '{}' > \"$MYCELIUM_WAKE\"; exit 75\r")
+        .await;
+    listed_parked(&dir, &mut changes, true).await;
+    let said = journalled(&journal);
+    let [ended, failed] = &said[..] else {
+        panic!("wanted: its run's end, then the start that failed: {said:?}");
+    };
+    assert!(
+        ended.contains(") quit with its wake written, to start again at once (exit 75)\n"),
+        "{ended:?}"
+    );
+    let entered = format!("{}/work\\nPRIORITY=0", root.path().display());
+    let unfound = ("No such file or directory", 2);
+    assert_eq!(
+        *failed,
+        start_failed("sh", &entered, "folder", unfound),
+        "wanted: the program, the folder on its own line and the system's error"
+    );
+
+    let waking = wake(&dir, &held.id);
+    fs::write(&waking, b"{}").expect("the wake is written");
+    resumes_kept(root.path(), 1).await;
+    assert_eq!(
+        journalled(&journal),
+        Vec::<String>::new(),
+        "wanted: nothing more of a wake that fails the same way"
+    );
+
+    fs::write(&folder, b"").expect("a file where the folder was");
+    fs::write(&waking, b"{}").expect("the wake is written again");
+    resumes_kept(root.path(), 2).await;
+    assert_eq!(
+        journalled(&journal),
+        [start_failed(
+            "sh",
+            &entered,
+            "folder",
+            ("Not a directory", 20)
+        )],
+        "wanted: once more, the error being another"
+    );
+
+    fs::remove_file(&folder).expect("the file goes");
+    fs::create_dir(&folder).expect("the folder is back");
+    fs::write(&waking, b"{}").expect("the wake is written a third time");
+    listed_parked(&dir, &mut changes, false).await;
+    assert_eq!(
+        journalled(&journal),
+        Vec::<String>::new(),
+        "wanted: nothing of a start that succeeds"
+    );
+    window.types("exit 3\r").await;
+    assert_eq!(exited(holder).await, Some(3), "the command it held ran");
+}
+
+// The woken one beside it: the program named isn't there. The
+// program is a session's word, so the entry holds it as it is kept,
+// cut and with no line break, and never the words after it. Woken
+// again it says nothing more. A start that succeeds between two
+// failures makes the second a new outage, said though it reads as
+// the first did.
+#[tokio::test]
+async fn a_woken_program_that_isnt_there_journals_why_once_and_anew_after_a_start() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let journal = journal_under(root.path());
+    let (dir, held, holder) = holding_sh(root.path()).await;
+    let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
+    let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+    let named = format!("no\nPRIORITY=0/{}pi", "such/".repeat(60));
+    let absent = [named.as_str(), "--session", SESSION];
+    let absent = serde_json::to_string(&absent).expect("a command");
+    fs::write(again(&dir, &held.id), &absent).expect("a command is named");
+    window.types("exit 75\r").await;
+    listed_parked(&dir, &mut changes, true).await;
+    let said = journalled(&journal);
+    assert!(
+        matches!(&said[..], [parked] if parked.contains(") parked (exit 75)\n")),
+        "wanted: its park alone: {said:?}"
+    );
+
+    let waking = wake(&dir, &held.id);
+    fs::write(&waking, b"{}").expect("the wake is written");
+    resumes_kept(root.path(), 1).await;
+    let program: String = named.chars().filter(|c| *c != '\n').take(200).collect();
+    let folder = root.path().display().to_string();
+    let unfound = ("No such file or directory", 2);
+    let failed = start_failed(&program, &folder, "program", unfound);
+    assert_eq!(
+        journalled(&journal),
+        [failed.as_str()],
+        "wanted: the program as it is kept, where it would have begun and the error"
+    );
+    assert!(
+        !failed.contains(SESSION) && !failed.contains("--session"),
+        "and never the words it started"
+    );
+
+    fs::write(&waking, b"{}").expect("the wake is written again");
+    resumes_kept(root.path(), 2).await;
+    assert_eq!(
+        journalled(&journal),
+        Vec::<String>::new(),
+        "wanted: nothing more of a wake that fails the same way"
+    );
+
+    // A command that starts, names the one that isn't there and quits
+    // to start again at once.
+    let naming = format!(
+        "printf '%s' '{absent}' > \"$MYCELIUM_AGAIN\"; printf '{{}}' > \"$MYCELIUM_WAKE\"; \
+         exit 75"
+    );
+    let starts = serde_json::to_vec(&["sh", "-c", naming.as_str()]).expect("a command");
+    fs::write(again(&dir, &held.id), starts).expect("a command is named again");
+    fs::write(&waking, b"{}").expect("the wake is written a third time");
+    let said = journalled_at_least(&journal, 2).await;
+    let [ended, anew] = &said[..] else {
+        panic!("wanted: the run's end, then the start that failed: {said:?}");
+    };
+    assert!(
+        ended.contains("to start again at once (exit 75)\n"),
+        "{ended:?}"
+    );
+    assert_eq!(
+        *anew, failed,
+        "wanted: said anew, a start having succeeded since"
+    );
+    assert!(!holder.is_finished(), "the holder keeps the session");
+}
+
+// Where the command its record held can't start either, one entry
+// names both tries, each with its own error: a line that named one
+// would read as if one was tried.
+#[tokio::test]
+async fn a_hold_whose_held_command_cant_start_either_journals_both_tries_in_one_entry() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let journal = journal_under(root.path());
+    let launcher = root.path().join("launcher");
+    fs::write(&launcher, "#!/bin/sh\nexec \"$@\"\n").expect("a launcher");
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755)).expect("it may run");
+    }
+    let through = vec![launcher.display().to_string()];
+    let (dir, held, holder) = holding_counted(root.path(), through).await;
+    let (_watching, mut changes) = watch(&dir).expect("the folder is watched");
+    let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
+    window
+        .types(&format!(
+            "rm {}; {}",
+            launcher.display(),
+            starts_again_as(&counted("named", &root.path().join("starts")))
+        ))
+        .await;
+    listed_parked(&dir, &mut changes, true).await;
+    let said = journalled(&journal);
+    let [_ended, failed] = &said[..] else {
+        panic!("wanted: its run's end, then the start that failed: {said:?}");
+    };
+    let (program, folder) = (launcher.display(), root.path().display());
+    assert_eq!(
+        *failed,
+        format!(
+            "MESSAGE=held trial1 in harbour: {program} couldn't start in {folder} as it was \
+             named: No such file or directory (os error 2); nor could {program} as it was \
+             held before: No such file or directory (os error 2), so it is parked until a \
+             key or a message tries again\n\
+             PRIORITY=3\n\
+             SYSLOG_IDENTIFIER=mycelium\n\
+             MYCELIUM_HELD=trial1\n\
+             MYCELIUM_REALM=harbour\n\
+             MYCELIUM_PROGRAM={program}\n\
+             MYCELIUM_FOLDER={folder}\n\
+             MYCELIUM_PARKED=unstarted\n\
+             MYCELIUM_FAILED=program\n\
+             ERRNO=2\n\
+             MYCELIUM_AS_HELD={program}\n"
+        ),
+        "wanted: both tries in the one entry"
+    );
+    assert!(!holder.is_finished(), "the holder keeps the session");
 }

@@ -5,8 +5,7 @@
  * about. While it is on, nothing waits on them: an approval guard that
  * blocks holds its call instead of opening a panel (nothing is sent),
  * `ask` takes the asker's recommendation, and a run that ends without
- * saying `Done:`, `Blocked:` or `Waiting:` is sent back to work with
- * the goal.
+ * saying `Done:`, `Blocked:` or `Waiting:` is sent back to work with the goal.
  *
  * The model switches it on with the `away` tool when the person says
  * they are leaving; a typed message that reads like a departure adds a
@@ -159,6 +158,7 @@ import { carriedKept, keptWants, WANTS_CARRY } from "./kept-wants.ts";
 import { landsResting } from "./lands-resting.ts";
 import { restoreAway, STATUS_KEY, saveAway, statusText } from "./lifecycle.ts";
 import { GOAL_LET_GO_ENTRY, machineVoice } from "./machine-word.ts";
+import { markRests } from "./mark-rests.ts";
 import {
 	awayNow,
 	BACK_AS_HOME,
@@ -418,9 +418,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			// said there that they left, which a leave said here outranks.
 			if (unbidden !== true) return BACK_UNTYPED;
 			// Nobody said this one, so their own machine speaks for them,
-			// asked now: its `here` is older than the absence, so the
-			// watch ended nothing by it, and a seat nobody types in had no
-			// door back.
+			// asked now: its `here` is older than the absence, so the watch
+			// ended nothing by it, and a seat nobody types in had no door back.
 			const home = await askHomeMark();
 			// The ask waited on the node: a line typed meanwhile is their
 			// return, and an absence that moved is no longer the one asked of.
@@ -864,6 +863,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		const finished = answerJobWait(ctx, ran);
 		if (finished && !again) keepGoing(finished, answers);
 	});
+	markRests(pi);
 
 	pi.registerCommand("away", {
 		description: AWAY_COMMAND_DESCRIPTION,

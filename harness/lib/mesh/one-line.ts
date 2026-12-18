@@ -37,6 +37,15 @@ export const BREAK = `[\\s\\p{Cc}\\p{Cs}${UNSEEN}\\u2800]`;
 const BREAKS = new RegExp(`${BREAK}+`, "gu");
 
 /**
+ * What a fold changes: a break that is no space, a space beside
+ * another, or one at either end. A text with none of these has only
+ * single spaces between its words, which a fold writes out as they
+ * were: a title with a dash or an accent in it, folded all the same,
+ * was 2.3 KB for each presence laid anew on 18 December.
+ */
+const FOLDED = new RegExp(`^ | $| {2}|(?! )${BREAK}`, "u");
+
+/**
  * What can break, move or rearrange a printed line: controls, format
  * characters and the line and paragraph separators; and the backslash
  * every code opens with, so a name can't pass for a code.
@@ -71,10 +80,13 @@ export function codesShown(text: string): string {
 /**
  * Text said on one line, however many it came on. A line of plain
  * words is asked for first and answered as it came (plain-line.ts):
- * of its characters only the space is a break.
+ * of its characters only the space is a break. So is any other text
+ * a fold would leave as it is, asked for by a search, which makes
+ * nothing.
  */
 export function oneLine(text: string): string {
 	if (isPlainLine(text)) return text;
+	if (typeof text === "string" && text.search(FOLDED) < 0) return text;
 	return text.replace(BREAKS, " ").trim();
 }
 

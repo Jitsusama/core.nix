@@ -20,6 +20,13 @@ message, say) is never mistaken for a command.
     delete and a forced clean run by default, each behind a
     step that keeps what it throws away. See
     [A Copy Kept First](#a-copy-kept-first).
+  - A request for shallow history is refused even in a lone
+    tree. A fetch in one linked tree cuts history for all of
+    them, and a lone checkout can become a shared one. The
+    guard reads explicit depth and shallow options on `git fetch`,
+    `fetch-pack`, `pull`, `clone` and `submodule update`, not
+    aliases, scripts or flags expanded from variables. A fetch
+    of a named ref and `git fetch --unshallow` still run.
   - Git's upkeep (`git gc`, `prune`, `repack` and their kin)
     is refused where it would act on a store several trees
     share, and runs as written anywhere else. See

@@ -1099,6 +1099,7 @@
       "name": "Delivered",
       "said": {
         "live": "{count} live",
+        "liveAtLeast": "{count}+ live",
         "noneLive": "none live",
         "merged": "{count} merged, not live",
         "open": "{count} open",
@@ -1106,6 +1107,7 @@
         "unknown": "{count} merged where no machine's build could be read",
         "unread": "{count} proposed and not read from their host yet",
         "asOf": "the last seven days, as of {day}",
+        "inPart": "not all this hypha proposed was read",
         "noMeasure": "no daily measure of today or yesterday was read",
         "unnamed": "the daily measure says nothing of this hypha",
         "notOwn": "counted only for a cell on its own hypha",
@@ -1120,6 +1122,20 @@
     { "id": "agents:delivered:unknown-count", "in": "agents:delivered", "name": "Not Known" },
     { "id": "agents:delivered:unread", "in": "agents:delivered", "name": "Not Read Yet" },
     { "id": "agents:delivered:span", "in": "agents:delivered", "name": "Counted Over" },
+    { "id": "agents:delivered:part", "in": "agents:delivered", "name": "Read in Part" },
+    { "id": "agents:delivered:landing", "in": "agents:delivered", "name": "Spent a Landing" },
+    {
+      "id": "agents:under-it",
+      "in": "agents",
+      "name": "Under It",
+      "said": {
+        "noneStarted": "no hypha was started for this one",
+        "older": "the daily measure is older than this figure",
+        "inPart": "not every hypha under it was read whole"
+      }
+    },
+    { "id": "agents:under-it:hyphae", "in": "agents:under-it", "name": "Hyphae Under It" },
+    { "id": "agents:under-it:spent", "in": "agents:under-it", "name": "Spent Under It" },
     { "id": "agents:starts-in", "in": "agents", "name": "Starts In" },
     { "id": "agents:name", "in": "agents", "name": "Name" },
     { "id": "agents:shape", "in": "agents", "name": "Shape" },

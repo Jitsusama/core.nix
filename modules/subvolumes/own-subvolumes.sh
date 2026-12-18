@@ -10,7 +10,14 @@
 # It fails open: a folder that's missing, isn't on Btrfs, is already a
 # subvolume's root, has a writer named running, has a file of the account's
 # open in it, changes while it's copied, or can't be copied in time is left
-# as it was, and the run says why and goes on to the next. One exchange
+# as it was, and the run says why and goes on to the next. A writer named
+# is one rule for every program that writes in the folder by path: its
+# unit is ordered after the move, so a start of it waits while the move
+# runs, and the move goes only while none of them runs. One that is only
+# passing through as the move starts, a round a timer fired or a unit
+# stopping, is waited for, half a minute at most, and where the
+# account's manager doesn't say how they stand in that time either, one
+# may be running. One exchange
 # swaps the subvolume into the folder's place, so its path always names the
 # folder or the subvolume, never nothing, wherever a run stops; a half-made
 # copy is cleared by the next run. The folder as it was is kept beside it,
@@ -20,6 +27,11 @@
 # runs as the account's manager starts, where removing a folder of many
 # small files whole holds up a login or a switch (home.nix says what one
 # cost).
+#
+# Long because the move, its waiter and the kept folders' removal are one
+# program home.nix packages from this one file, which its checks run as
+# it is, and each reads folders, holders, writers and counts by the same
+# functions.
 #
 # A folder left because a process held it is moved once that process
 # quits: the run starts its folder's waiter, named with --waiter, which
@@ -42,7 +54,8 @@ EXAMPLES
       for each copy, unless something has a file open in it
   own-subvolumes --writer slack.service 60 ~/.config/Slack
       the same, but not while slack.service runs, since a
-      writer between writes holds nothing open
+      writer between writes holds nothing open; one only
+      starting, stopping or mid-run has 30 seconds to end
   own-subvolumes --waiter waits.service 60 ~/.config/Slack
       the same, starting waits.service when a process holds
       the folder, to move it once that one quits
@@ -146,6 +159,11 @@ for folder in "$@"; do
     ;;
   esac
 done
+# What a folder's move counts is kept under the writers it was told, as
+# their names' sum, so a move told others counts anew: the copies one
+# spent before it knew a writer say nothing of what it can do now.
+told=$(printf '%s\n' "${writers[@]}" | cksum)
+told=${told%% *}
 
 # Says which process has a file under `$1`, a real path, open, as its
 # folder or mapped, or nothing when none does. Only the account's own are
@@ -175,23 +193,148 @@ holding() {
   echo "$found"
 }
 
-# Says which writer named is running, or nothing when none is. One that
+# The writers named that go on running, and those only passing through,
+# as the last look found them, and whether that look was answered.
+going=()
+passing=()
+unsaid=''
+
+# Whether a process is left in the group `$1`, a unit's own or one under
+# it, by the kernel's word for the group and all beneath. A group that's
+# gone holds none; one whose word can't be read may hold one.
+populated() {
+  local events=/sys/fs/cgroup$1/cgroup.events key value
+  [ -n "$1" ] && [ -e "$events" ] || return 1
+  while read -r key value; do
+    if [ "$key" = populated ] && [ "$value" = 0 ]; then
+      return 1
+    fi
+  done < "$events"
+  return 0
+} 2> /dev/null
+
+# Sorts one writer by how systemd says it stands. One with a process may
+# write for as long as it runs. One starting, stopping or mid-run, as a
+# round a timer fired is, ends by itself or comes to run. One that stands
+# with no process, as a unit kept active once its one command has exited,
+# can't write until it's stopped, which is a change this sees; a process
+# left in its group is one all the same. One that ended and waits to be
+# started again has none either, and that start waits behind the move.
+sorted() {
+  local unit=$1 active=$2 sub=$3 group=$4
+  case $active in
+  activating)
+    case $sub in
+    auto-restart | auto-restart-queued) ;;
+    *) passing+=("$unit") ;;
+    esac
+    ;;
+  deactivating | reloading | refreshing) passing+=("$unit") ;;
+  active)
+    if [ "$sub" != exited ] || populated "$group"; then
+      going+=("$unit")
+    fi
+    ;;
+  *) ;;
+  esac
+}
+
+# Looks at every writer named, in one call, since a fork for each of a
+# folder's twenty took seconds under agents' load. systemd answers a unit
+# at a time, a blank line between two. A look it doesn't answer says
+# nothing of them, which is a doubt and not a writer stopped; why it
+# wasn't answered is systemctl's to say, and is let through to the
+# journal only when `$1` is given, since a look is taken again and again.
+look() {
+  local line said='' unit='' active='' sub='' group=''
+  local -a ask=(systemctl --user show -p Id -p ActiveState -p SubState -p ControlGroup --)
+  going=()
+  passing=()
+  unsaid=''
+  [ "${#writers[@]}" -gt 0 ] || return 0
+  if [ -n "${1:-}" ]; then
+    said=$("${ask[@]}" "${writers[@]}") || said=''
+  else
+    said=$("${ask[@]}" "${writers[@]}" 2> /dev/null) || said=''
+  fi
+  if [ -z "$said" ]; then
+    unsaid=yes
+    return 0
+  fi
+  while IFS= read -r line; do
+    case $line in
+    Id=*) unit=${line#Id=} ;;
+    ActiveState=*) active=${line#ActiveState=} ;;
+    SubState=*) sub=${line#SubState=} ;;
+    ControlGroup=*) group=${line#ControlGroup=} ;;
+    '')
+      [ -z "$unit" ] || sorted "$unit" "$active" "$sub" "$group"
+      unit='' active='' sub='' group=''
+      ;;
+    *) ;;
+    esac
+  done <<< "$said"$'\n'
+}
+
+# Says the writers the last look found going on, every one of them, so
+# whoever stops them for a move reads off this line all there is to stop.
+# Those passing through end by themselves, so they're said only when
+# none goes on.
+found() {
+  local -a all=("${going[@]}")
+  local count rest
+  if [ -n "$unsaid" ]; then
+    echo "a writer may be running, as the account's manager doesn't say how they stand"
+    return 0
+  fi
+  [ "${#all[@]}" -gt 0 ] || all=("${passing[@]}")
+  count=${#all[@]}
+  case $count in
+  0) ;;
+  1) echo "${all[0]} is running" ;;
+  *)
+    printf -v rest '%s, ' "${all[@]:0:count-1}"
+    echo "${rest%, } and ${all[count-1]} are running"
+    ;;
+  esac
+}
+
+# Says which writers named are running, or nothing when none is. One that
 # runs may write in its folder by path at any moment, open or not, so a
 # folder is moved only while its writers are stopped: as the account's
 # manager starts, they wait for the move, but a switch that starts it
 # finds them running.
 running() {
-  local unit state
-  for unit in "${writers[@]}"; do
-    state=$(systemctl --user is-active -- "$unit" 2> /dev/null) || true
-    case $state in
-    active | activating | deactivating | reloading | refreshing)
-      echo "$unit is running"
-      return 0
-      ;;
-    *) ;;
-    esac
+  look
+  found
+}
+
+# Says which writers named still run once those only passing through
+# have had half a minute to end, or nothing when none does. A round a
+# timer fired a moment before the move ends in seconds, and every start
+# after it waits behind the move, so the wait ends at the first look that
+# finds them all stopped; one that goes on running is never waited for.
+# A look that wasn't answered is taken again the same way, since a
+# manager busy with a login answers a moment on, and only the first says
+# why. The half minute is counted in looks and by the clock, whichever
+# ends first, since a look itself takes seconds under load and the
+# unit's time to start allows the wait thirty.
+settled() {
+  local looks began=$SECONDS
+  look aloud
+  for ((looks = 0; looks < 30 && SECONDS - began < 30; looks++)); do
+    if [ "${#going[@]}" -gt 0 ]; then
+      break
+    fi
+    if [ -z "$unsaid" ] && [ "${#passing[@]}" -eq 0 ]; then
+      break
+    fi
+    # systemd has no wait for whichever of several units ends first, and
+    # a look each second is one call, against a round of a second or two.
+    sleep 1
+    look
   done
+  found
 }
 
 # Says whether the process `$1` still holds anything under `$2`, a real
@@ -220,8 +363,22 @@ holds() {
 # nothing where the account has no runtime folder.
 counted() {
   if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -n "$waiter" ]; then
-    echo "$XDG_RUNTIME_DIR/own-subvolumes/$waiter"
+    echo "$XDG_RUNTIME_DIR/own-subvolumes/$waiter.$told"
   fi
+}
+
+# Forgets what the folder's move counted under other writers than it's
+# told now, and under none, as it counted before it kept them apart.
+anew() {
+  local base old
+  base=$(counted)
+  [ -n "$base" ] || return 0
+  for old in "$XDG_RUNTIME_DIR/own-subvolumes/$waiter".*; do
+    case $old in
+    "$base".*) ;;
+    *) rm -f -- "$old" ;;
+    esac
+  done
 }
 
 # Says how many copies of the folder its move began since the machine
@@ -457,7 +614,7 @@ left() {
 # Returns 1 only when something failed.
 own() {
   local folder=$1 real fs inode why late still='' new beside name stamp swapped aside
-  local base copies marked=''
+  local base copies marked='' began=$SECONDS
   if [ ! -d "$folder" ] || [ -L "$folder" ]; then
     echo "$folder isn't a folder here, so it's left as it is"
     return 0
@@ -519,7 +676,7 @@ own() {
       "account's manager next starts" >&2
     return 1
   fi
-  why=$(running)
+  why=$(settled)
   [ -n "$why" ] || why=$(holding "$real")
   if [ -n "$why" ]; then
     left "$folder" "$why" "$real"
@@ -647,7 +804,10 @@ own() {
   rm -f -- "$new.keep"
   base=$(counted)
   [ -z "$base" ] || rm -f -- "$base.copies" "$base.waits" "$base.idle"
-  echo "$folder is a subvolume of its own now, the folder as it was kept at $aside"
+  # How long the move ran is how long a start of a writer named waited
+  # behind it, which whoever stopped them for it reads here.
+  echo "$folder is a subvolume of its own now, the folder as it was kept at $aside;" \
+    "the move took $((SECONDS - began)) s, its writers waiting meanwhile"
 }
 
 # Waits until nothing holds the folder `$1` and no writer named runs, then
@@ -655,7 +815,7 @@ own() {
 # go, as its folder's move would find it, so Chrome's many processes are
 # waited for one at a time, though they mostly quit together.
 after_quit() {
-  local folder=$1 real inode why pid held state last='' waited='' base idle=0
+  local folder=$1 real inode why now pid held state last='' waited='' base idle=0
   local started=$SECONDS
   while :; do
     if [ ! -d "$folder" ] || [ -L "$folder" ]; then
@@ -668,16 +828,23 @@ after_quit() {
       echo "$folder is a subvolume of its own already, so there's nothing to wait for"
       return 0
     fi
-    why=$(running)
+    why=$(settled)
     if [ -n "$why" ]; then
       echo "$why, so this waits for it to stop"
       waited=yes
       # systemd has no wait for a unit to stop, and a look every half
       # minute is one call, against the minute a writer such as Chrome's
       # metrics move takes, and the days the node runs.
+      # Said again whenever other writers run than were last said, as one
+      # stopped by hand that a socket started again, so the journal's last
+      # such line is always what there is to stop.
       while [ -n "$why" ]; do
         sleep 30
-        why=$(running)
+        now=$(running)
+        if [ -n "$now" ] && [ "$now" != "$why" ]; then
+          echo "$now now, so this goes on waiting"
+        fi
+        why=$now
       done
       continue
     fi
@@ -746,6 +913,9 @@ after_quit() {
   systemctl --user restart --no-block -- "$move"
 }
 
+if [ -z "$kept_only" ]; then
+  anew
+fi
 if [ -n "$move" ]; then
   after_quit "$1"
   exit

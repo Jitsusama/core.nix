@@ -131,6 +131,19 @@ fn a_gate_whose_bases_record_is_coming_waits_for_it_and_evaluates_none_of_the_ba
         said.contains("the base's record came from another machine after"),
         "the run's line doesn't say the record came: {said}"
     );
+    // The rung the base ended on, on a line of its own and in the log.
+    assert!(
+        said.contains("changed-checks: the base 0123456789ab's record was waited for ")
+            && said.contains(
+                " s and came from another machine, so none of its checks was evaluated\n"
+            ),
+        "a base whose record came didn't say so on a line of its own: {said}"
+    );
+    assert_eq!(
+        (&run["rung"]["of"], &run["rung"]["waited"]),
+        (&serde_json::json!("came"), &run["awaited"]["seconds"]),
+        "a base whose record came wasn't logged as one that came, with its wait: {run}"
+    );
 }
 
 #[test]
@@ -152,6 +165,15 @@ fn a_gate_whose_base_no_machine_keeps_evaluates_it_as_before_and_says_so() {
     assert!(
         said.contains("no machine has said here that it keeps 0123456789ab, this run's base"),
         "a gate that evaluated its base didn't say why: {said}"
+    );
+    assert!(
+        said.contains("changed-checks: the base 0123456789ab was evaluated whole, in "),
+        "a base evaluated whole didn't say so on a line of its own: {said}"
+    );
+    assert_eq!(
+        (&run["rung"]["of"], &run["rung"]["waited"]),
+        (&serde_json::json!("whole"), &serde_json::Value::Null),
+        "a base evaluated whole with no wait wasn't logged so: {run}"
     );
 }
 
@@ -201,6 +223,28 @@ fn a_gate_evaluates_its_base_once_the_record_coming_is_overdue() {
     assert!(
         said.contains("s and didn't come\n"),
         "a gate that gave up its wait didn't say so: {said}"
+    );
+    assert!(
+        said.contains("changed-checks: the base 0123456789ab's record was waited for ")
+            && said.contains(" s and did not come; it was evaluated whole, in "),
+        "a base evaluated after its wait didn't say the wait and the rung on one line: {said}"
+    );
+    assert_eq!(
+        (&run["rung"]["of"], &run["rung"]["waited"]),
+        (&serde_json::json!("whole"), &run["awaited"]["seconds"]),
+        "a base evaluated after its wait wasn't logged as whole, with the wait: {run}"
+    );
+    // The wait and the rung's seconds add to what the base cost: the
+    // rung's hold none of the wait.
+    let cost = run["phases"]
+        .as_array()
+        .and_then(|phases| phases.iter().find(|phase| phase["of"] == "base"))
+        .and_then(|phase| phase["seconds"].as_f64())
+        .expect("what the base took");
+    let own = run["rung"]["seconds"].as_f64().expect("the rung's seconds");
+    assert!(
+        own + waited <= cost + 0.2,
+        "the rung's {own} s hold some of the {waited} s wait, in a base of {cost} s: {run}"
     );
 }
 
@@ -366,6 +410,19 @@ fn a_gate_whose_base_is_kept_here_waits_for_nothing_though_its_mark_stands() {
     let run = stand_in.runs().pop().expect("the gate's run");
     assert_eq!(evaluated(&run), ["tree"], "{run}");
     assert!(run["awaited"].is_null(), "it waited for a kept base: {run}");
+    assert!(
+        text(&ran.stderr).contains(
+            "changed-checks: the base 0123456789ab was kept, so none of its checks was \
+             evaluated\n"
+        ),
+        "a base kept here didn't say so on a line of its own: {}",
+        text(&ran.stderr)
+    );
+    assert_eq!(
+        (&run["rung"]["of"], &run["rung"]["waited"]),
+        (&serde_json::json!("kept"), &serde_json::Value::Null),
+        "a base kept here wasn't logged as kept: {run}"
+    );
 }
 
 #[test]

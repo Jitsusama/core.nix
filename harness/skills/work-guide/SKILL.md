@@ -104,6 +104,11 @@ a heavy checkout takes ten minutes or more, and a dead end you can read beats a
 command that silently spends the afternoon. Pass `checkout:` when
 the repo lives somewhere else, or its key spells no remote.
 
+Never request shallow history, even in a worktree. A fetch
+with a depth limit hides older commits from every tree sharing
+the repository. Fetch the ref whole and limit what you read
+instead, with `git log -n 10` or `git show REF:path`.
+
 ## Reading Before Writing
 
 ```

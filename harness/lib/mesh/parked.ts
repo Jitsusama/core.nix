@@ -56,7 +56,12 @@ import { type FSWatcher, mkdirSync, watch } from "node:fs";
 import type { HolderSteers, WakingSteers } from "../internal/session/park.ts";
 import { isAddressShaped } from "./address.ts";
 import { attend } from "./attention.ts";
-import { asksEach, type Message, reaches } from "./message.ts";
+import {
+	asksEach,
+	BEARS_TYPED_LINE,
+	type Message,
+	reaches,
+} from "./message.ts";
 import type { Presence, Presences } from "./presence.ts";
 import { type QuietInboxes, quietInboxes } from "./quiet-inboxes.ts";
 import { inboxOf, inWrittenOrder, type Steer, waitingSteers } from "./steer.ts";
@@ -202,6 +207,27 @@ export function wakes(
 	return (
 		reachesParked(message, listener) &&
 		wakesOnceReached(message, parked, listener, read, judgedAt(message, now))
+	);
+}
+
+/**
+ * Whether a message could give any parked peer a turn, by what it says
+ * of itself: it asks or holds, answers another, or is a line the
+ * person typed. News that answers nothing {@link wakes} nobody,
+ * whoever is parked and whatever it names, so a landing is asked this
+ * before a marker or a presence is read for it: on 18 December each
+ * line landing in a repository's group had every session running
+ * beside 45 parked peers read each one's presence and then every
+ * presence on the machine, 4 processor seconds an hour a session.
+ */
+export function couldWake(
+	message: Pick<Message, "intent" | "re" | "bears">,
+): boolean {
+	return (
+		message.intent === "question" ||
+		message.intent === "hold" ||
+		message.re !== undefined ||
+		message.bears === BEARS_TYPED_LINE
 	);
 }
 
@@ -535,11 +561,12 @@ export function parkedAmong(
  * time, since a carried message can land long after it was sent.
  *
  * Every running peer judges every message that lands, so `everyone`
- * is asked for only where the message reaches one of `parked`, the
- * presences of the sessions a park marker names: reading every
- * presence is a stat of each and a parse of each one rewritten since,
- * and on 7 December that, for each landing, was the most an idle
- * session did. A peer this would wake has a marker, so none is missed.
+ * is asked for, to find the sender, only once the message would wake
+ * one of `parked`, the presences of the sessions a park marker names,
+ * that was not handed it: reading every presence is a stat of each and
+ * a parse of each one rewritten since, and on 7 December that, for
+ * each landing, was the most an idle session did. A peer this would
+ * wake has a marker, so none is missed.
  */
 export function wakeForCarriedIn(
 	message: Message,
@@ -550,20 +577,23 @@ export function wakeForCarriedIn(
 	askWake: (session: string, messageId: string) => void,
 	handed: (addresses: readonly string[]) => string | undefined,
 ): string[] {
-	const reached = parked.some(
-		(one) => saysParked(one) && reachesParked(message, listenerOf(one)),
-	);
-	if (!reached) return [];
-	const all = everyone();
-	const sender = all.find((one) => one.addresses.includes(message.from));
-	if (sender !== undefined && sender.machine === undefined) return [];
+	let here: boolean | undefined;
+	const sentFromHere = (): boolean => {
+		if (here === undefined) {
+			const sender = everyone().find((one) =>
+				one.addresses.includes(message.from),
+			);
+			here = sender !== undefined && sender.machine === undefined;
+		}
+		return here;
+	};
 	const unhanded = (one: Presence) => {
 		const last = handed(one.addresses);
 		return last === undefined || last < message.id;
 	};
-	return wakeParked(message, all, read, isParked, askWake, {
+	return wakeParked(message, parked, read, isParked, askWake, {
 		now: Date.now(),
-		still: unhanded,
+		still: (one) => unhanded(one) && !sentFromHere(),
 	});
 }
 

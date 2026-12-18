@@ -23,7 +23,8 @@ read a cell's records. Each module beside it keeps one part apart:
   its sessions, from the record the node keeps of it: the commits
   its system and its harness were built from, its last update, its
   node's build and start, and each disk's hundredths in use, by
-  fives that move only a whole step from the one last said.
+  fives that move only a whole step from the one last said, which
+  a node that starts again reads from the line that rested.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or
@@ -49,6 +50,10 @@ read a cell's records. Each module beside it keeps one part apart:
 - `machines.rs`: what a room is told of the units its own cells sense.
 - `staying.rs`: a unit its source says stays here, as a worker
   machine asks of it: open by its fence, each line of it judged.
+- `fenced.rs`: how far what a unit holds is told where the machine
+  that made this one read it: to cells held no stricter than the
+  fence its line was asked for, a stricter cell's sense awaiting the
+  unit until a line its cell may be told says it.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
   account says what it found, and every record is marked as their word.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it

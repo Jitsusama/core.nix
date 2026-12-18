@@ -30,9 +30,6 @@ const unreadWords = (why: string): string => `The day can't be played back: ${wh
 /** What the foot says as he comes back to now. */
 const NOW_AGAIN = "Now again.";
 
-/** What the foot says of a cell he would open at an earlier moment. */
-const PAST_OPENS_NONE = "A cell opens at now alone.";
-
 /** A reading and the web drawn of it. */
 interface Drawn {
   readonly now: Now;
@@ -224,4 +221,4 @@ class Playing {
 }
 
 export type { Drawn };
-export { PAST_OPENS_NONE, Playing };
+export { Playing };

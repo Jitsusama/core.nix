@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 const SECRET =
-	"switching osprey now (core e51cf873: World #2337203, the Harbour zone)";
+	"switching osprey now (core e51cf873: Wharf #2337203, the Harbour zone)";
 
 /** Send on the work mesh, as a peer there does, and cross what it sent. */
 function sent(draft: Omit<Message, "v" | "id" | "at">): Message {
@@ -71,7 +71,7 @@ describe("a machine hold crossing realms", () => {
 		// The check that no free text crosses: every field the far realm
 		// reads is fixed or the mesh's own, and none is the sender's.
 		const crossed = JSON.stringify(mirror);
-		for (const word of ["16V6F4", "osprey", "e51cf873", "Harbour", "World"]) {
+		for (const word of ["16V6F4", "osprey", "e51cf873", "Harbour", "Wharf"]) {
 			expect(crossed).not.toContain(word);
 		}
 	});

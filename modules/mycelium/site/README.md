@@ -860,10 +860,15 @@ says "Reading the day from the node." until it answers, and where the
 node tells no day's talk, as an older one doesn't, why the day can't be
 played, the map left at now.
 
-A cell is opened, and acted on, at now alone: at an earlier moment
-Return or a press on a mark takes the keys to it and the foot says so,
-and playing the day with a cell open steps out of it first. The outline
-is of now: turning to it comes back first.
+A cell opens at an earlier moment as it does at now, by Return or a
+press on its mark, and says how it stood then: its ties, the questions
+it waited on and was waited on by, and its age, each of the moment
+drawn (`opened.ts` reads the moment's web). It offers no act, since
+what a cell is asked to do it does now: a reading of then says it is
+one (`past.ts`), and Talk, a pick and every steer wait for now. Playing
+the day with a cell open keeps it open, saying each moment in turn,
+until a moment it wasn't there shuts it. The outline is of now: turning
+to it comes back first.
 
 ## The Outline
 

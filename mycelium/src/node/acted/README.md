@@ -20,3 +20,11 @@ What `../acted.rs` keeps apart from itself:
   file's last write lets nothing, and nothing is kept to run at
   their return. Its cases are with the node's, in
   `../tests/acted/typed_within.rs` and the folder beside it.
+- `most_a_line.rs`: an act whose row says the most runs one line of
+  the person's lets its asker (`most_a_line`). The node counts the
+  runs it began for the newest line it saw them write to the
+  session that asks, beside that line's time in
+  `../marks/written.rs`, and refuses the ask past the row's number
+  until they write to it again: before the act is held as running,
+  and once more as it begins, where the run is counted. Its cases
+  are with the node's, in `../tests/acted/most_a_line.rs`.

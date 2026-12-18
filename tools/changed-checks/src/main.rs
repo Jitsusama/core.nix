@@ -450,13 +450,22 @@ fn compare(
     let failed = &AtomicBool::new(false);
     let based = |noted: &mut Run| {
         let coming = shared::awaited((root, base, system), (!in_turn, failed), noted);
-        by_tree::kept(root, base, system, || {
+        // The rung the base ends on is said on a line of its own, timed
+        // from the wait's end (`runs.rs`).
+        let (began, mut evaluated) = (std::time::Instant::now(), false);
+        let found = by_tree::kept(root, base, system, || {
+            evaluated = true;
             coming.unkept(base);
             match alone::past(root, base, system, recorded.as_ref(), noted) {
                 Some(found) => Ok(found),
                 None => derivations(&format!("{flake}?rev={base}"), system, "base", noted),
             }
-        })
+        });
+        if found.is_ok() {
+            let said = noted.based(evaluated, began.elapsed());
+            eprintln!("changed-checks: {said}");
+        }
+        found
     };
     let passed = passed_at(compared);
     // What the change's writers' gate speaks for is built by no run
