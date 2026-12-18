@@ -215,6 +215,19 @@ class Session {
 		});
 	}
 
+	/**
+	 * A script the session started earlier calls a tool: pi names the
+	 * call that made it, and keeps neither in the log.
+	 */
+	scriptCalls(): unknown {
+		return this.#fire("tool_call", {
+			toolName: "read",
+			toolCallId: "t0/1",
+			parentToolCallId: "t0",
+			input: {},
+		});
+	}
+
 	/** A tool's result, or what it was refused with, enters the log. */
 	results(): void {
 		this.#append({ type: "message", message: { role: "toolResult" } });
@@ -366,6 +379,15 @@ describe("while a reply is written again", () => {
 		expect(session.calls()).toEqual(REFUSED);
 	});
 
+	it("a script under way since before the ask calls its tools", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+
+		expect(session.scriptCalls()).toBeUndefined();
+		expect(session.calls()).toEqual(REFUSED);
+	});
+
 	it("a tool runs again once the second reply is written", () => {
 		const session = underWay();
 		session.answers(LONG);
@@ -455,6 +477,19 @@ describe("a draft held back that nothing took the place of", () => {
 		session.settle();
 
 		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+	});
+
+	it("is shown after all when the next reply answers a peer's message that came since", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+		session.hearsPeer();
+		session.answers(SECOND);
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		expect(session.kept(REPLACED_ENTRY)).toEqual([]);
+		session.settle();
+		expect(session.kept(KEPT_ENTRY)).toHaveLength(1);
 	});
 
 	it("is shown after all when the run goes on for another reason", () => {
