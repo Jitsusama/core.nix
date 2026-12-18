@@ -75,8 +75,9 @@ What `../stops_starts.rs` keeps in files of their own:
   and the one to act reads it; and what a file not taken costs.
 - `needs.rs`: how an armed node starts machines between its
   looks, the second need rises: how often it reads the realm's
-  balance, how many readings together have it ask, how many
-  machines at once, how long a start it asked counts against
+  balance, how many readings together have it ask, that a
+  placer's word counts once toward them, how many machines at
+  once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
 - `marked.rs`: how an armed node starts, at need, stopped
