@@ -70,7 +70,6 @@ import {
 	aloneOrBeside,
 	severalAtOnce,
 } from "./several-at-once.ts";
-import { TREES_AT_ONCE } from "./tree-turns.ts";
 import { guardedCheckoutOf } from "./twin.ts";
 
 /** How many trees are asked at once which checkout each is cut from. */
@@ -154,10 +153,14 @@ interface Here {
  * fence guards holds its origin with its branch checked out nowhere.
  * None where fewer than two are: one tree goes as it always did, and
  * no git is asked for it here.
- * They are the first of them only, as many as an arrival makes
- * together (tree-turns.ts) or half the machine's `cores` where that
- * is fewer, since each keeps a core busy as git writes its files; a
- * tree past them is made alone once they stand.
+ * They are the first of them only, as many as half the machine's
+ * `cores`, since each keeps a core busy as git writes its files; a
+ * tree past them is made alone once they stand. Until 18 December
+ * they were eight at the most, and a session that landed with twenty
+ * that day made twelve of them in line. Its cost: an arrival killed
+ * as its trees are given their files leaves as many cut and empty
+ * as it made together, where it left eight, each for the next
+ * arrival to refuse as it refused those.
  *
  * It only reads, so every tree is asked at once, and the checkout is
  * looked for once for the trees of one origin in one folder, rather
@@ -175,7 +178,7 @@ export async function cutTogether(
 	cores = availableParallelism(),
 ): Promise<ReadonlySet<HandedTree>> {
 	const none = new Set<HandedTree>();
-	const most = Math.min(TREES_AT_ONCE, Math.floor(cores / 2));
+	const most = Math.floor(cores / 2);
 	const may = trees.filter((tree) => {
 		if (tree.sparse !== undefined || tree.others !== undefined) return false;
 		// Neither is given to git as it arrives, so neither is here.

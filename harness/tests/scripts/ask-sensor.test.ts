@@ -42,6 +42,7 @@ describe("tally", () => {
 				next: "asked-again",
 			},
 		],
+		saidAgain: [Date.parse("2026-12-11T11:00:00Z")],
 		lines: 2,
 	};
 	const days = tally(
@@ -81,6 +82,13 @@ describe("tally", () => {
 		expect(rows[2]).toMatch(/^\| 2026-12-10 \| 2 \| 2 \| 100% \| 1 \|/);
 		expect(rows[4]).toMatch(/^\| 2026-12-12 \| 0 \| 0 \| - \| 0 \|/);
 		expect(rows[5]).toMatch(/^\| all \| 3 \| 2 \| 67% \| 1 \|/);
+	});
+
+	it("says how many asks were said again at a carry's landing", () => {
+		expect(days.map((day) => day.saidAgain)).toEqual([0, 1, 0]);
+		expect(renderReport(days)).toContain(
+			"- Asks said again at a carry's landing: 1\n",
+		);
 	});
 });
 

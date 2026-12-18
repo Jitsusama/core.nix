@@ -92,6 +92,7 @@ SOON = 0.05
 # What a machine says whose fence lets a run read none of its session logs, and what one
 # is out of reach for whose image lays no necromass.
 HIDDEN = "it lets this run read none of its session logs"
+UNSHOWN = "it lists no log, though one is known of there"
 BARE = "it has no necromass to read its logs with"
 # A pause long enough to tell from none, and short enough to sit out several of.
 PAUSE = 0.4
@@ -826,6 +827,37 @@ def a_machine_out_of_reach_costs_no_other_its_lines(realm: Realm) -> None:
     slow.says("reads", *(f"log {size} {int(LONG_QUIET + 5)}" for size in sizes), once=True)
     slowly = realm.became("far-slow")
     assert slowly == {("far-slow", session(5)): "unsent", ("far-slow", session(4)): "wrote"}
+
+
+def a_machine_that_shows_no_log_where_one_is_known_is_out_of_reach(realm: Realm) -> None:
+    # A node that runs the ask under an account of its own answers whole, and lists
+    # another folder than the sessions': a pass that called that reached would keep that
+    # every log there was read.
+    far = realm.machine("far-one")
+    far.log(1, written=LONG_QUIET)
+    assert realm.became("far-one") == {("far-one", session(1)): "wrote"}
+    for log in far.sessions.iterdir():
+        log.unlink()
+    # The humus holds a line of it, so one is known of there.
+    shown = realm.gather("far-one")["far-one"]
+    assert (shown.reached, shown.why, shown.logs) == (False, UNSHOWN, []), shown
+    kept = {"schema": "necromass.pass/1", "machine": "far-one", "reached": False}
+    kept |= {"bare": False, "leaving": False, "logs": 0, "became": {}, "owed": 0}
+    kept |= {"unnamed": 0, "untaken": 0}
+    assert realm.passed("far-one") == kept, realm.passed("far-one")
+    said = realm.run("once", "far-one").stdout
+    assert said == f"unreached  far-one  {UNSHOWN}\n", said
+    # So is one the node lists a session on, and one nothing is known of holds none.
+    realm.machine("far-new")
+    realm.running((2, "far-new"))
+    listed = realm.gather("far-new")["far-new"]
+    assert (listed.reached, listed.why) == (False, UNSHOWN), listed
+    realm.running()
+    fresh = realm.gather("far-new")["far-new"]
+    assert (fresh.reached, fresh.why, fresh.logs) == (True, None, []), fresh
+    # Once it shows its logs again it is read as any is.
+    far.log(3, written=LONG_QUIET)
+    assert realm.became("far-one") == {("far-one", session(3)): "wrote"}
 
 
 def a_pass_reads_only_so_many_and_the_next_the_rest(realm: Realm) -> None:
@@ -2289,6 +2321,7 @@ def main() -> None:
         a_machine_that_minds_work_is_asked_again_as_tolerating_it,
         a_machine_being_emptied_is_read_though_its_refusal_names_no_flag,
         a_machine_out_of_reach_costs_no_other_its_lines,
+        a_machine_that_shows_no_log_where_one_is_known_is_out_of_reach,
         a_pass_reads_only_so_many_and_the_next_the_rest,
         what_is_asked_about_many_sessions_goes_a_few_at_a_time,
         a_log_too_long_is_passed_over_until_the_bound_moves,

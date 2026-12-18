@@ -3957,7 +3957,7 @@ ShellRoot {
                 && shotMissing.tells[0][2].includes("It may have been on its way, and then that "
                     + "press opens it with nothing done. ")
                 && shotMissing.tells[0][2].endsWith("Where the file is yours alone to read, "
-                    + "`chmod 644` it; where the quest was never shared from your machine, "
+                    + "`chmod 644` it; where the hypha was never shared from your machine, "
                     + `\`mycelium share ${wholeQuest}\` shares it where your machine's node and `
                     + "program are new enough; else tell your orchestrator, as a finding, "
                     + `that ${shotFile} did not reach the machine he pressed on.`)
@@ -3976,7 +3976,7 @@ ShellRoot {
                     + "it, lay the look again, so the look names the bytes that stand now. "
                     + "Where it gives the same and the file is past 5 MiB, no press opens it "
                     + "either: lay a look of a smaller file. Where it gives the same and the "
-                    + "file is smaller, his machine holds an older copy, which the quest's "
+                    + "file is smaller, his machine holds an older copy, which the hypha's "
                     + "share brings by itself, and a later press opens it; if none does, "
                     + "tell your orchestrator, as a finding, what this line says."),
             shotOther.tells[0]?.[2]);

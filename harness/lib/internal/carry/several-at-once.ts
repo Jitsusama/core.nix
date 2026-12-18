@@ -20,6 +20,12 @@ export interface Piece<T> {
 	 * starts until it has.
 	 */
 	readonly together: boolean;
+	/**
+	 * How many of the pieces that name a number here go at once, where
+	 * that is fewer than all of them may: one past it waits for another
+	 * of them to end, and a piece after it that names none goes on.
+	 */
+	readonly atMost?: number | undefined;
 	readonly work: () => Promise<T>;
 }
 
@@ -39,10 +45,20 @@ export function severalAtOnce<T>(
 	const answers: ({ readonly answer: T } | undefined)[] = [];
 	const waiting = [...pieces.entries()];
 	let going = 0;
+	let held = 0;
 	let alone = false;
 	let told = 0;
 	let deaf = false;
 	let thrown: { readonly error: unknown } | undefined;
+	// The first waiting piece that may start now. None passes one that
+	// goes alone, which starts only once every piece before it ended.
+	const startable = (): number | undefined => {
+		for (const [at, [, piece]] of waiting.entries()) {
+			if (!piece.together) return at === 0 && going === 0 ? at : undefined;
+			if (piece.atMost === undefined || held < piece.atMost) return at;
+		}
+		return undefined;
+	};
 	const tell = (): void => {
 		while (!deaf) {
 			const got = answers[told];
@@ -58,7 +74,9 @@ export function severalAtOnce<T>(
 	};
 	return new Promise((resolve, reject) => {
 		const go = async (index: number, piece: Piece<T>): Promise<void> => {
+			const counted = piece.atMost === undefined ? 0 : 1;
 			going += 1;
+			held += counted;
 			alone = !piece.together;
 			try {
 				answers[index] = { answer: await piece.work() };
@@ -67,18 +85,18 @@ export function severalAtOnce<T>(
 				thrown ??= { error };
 			}
 			going -= 1;
+			held -= counted;
 			alone = false;
 			start();
 		};
 		const start = (): void => {
 			if (thrown !== undefined) waiting.length = 0;
 			while (!alone && going < most) {
-				const [next] = waiting;
+				const at = startable();
+				if (at === undefined) break;
+				const [next] = waiting.splice(at, 1);
 				if (next === undefined) break;
-				const [index, piece] = next;
-				if (!piece.together && going > 0) break;
-				waiting.shift();
-				void go(index, piece);
+				void go(...next);
 			}
 			if (going > 0) return;
 			if (thrown === undefined) resolve();

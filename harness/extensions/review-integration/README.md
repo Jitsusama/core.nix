@@ -889,6 +889,49 @@ the host's to say, and a checkout on a machine the host refuses
 can't fetch it: a push from that checkout afterwards names a head
 the host no longer holds, and is refused as moved.
 
+## Where a Write to a Host Runs
+
+A machine may keep the program that reaches a code host, and judge
+a write by the folder it runs in. Every write of these tools ran in
+whatever folder pi did, so on 18 December a proposal was refused on
+a machine whose program takes a write only from a checkout of the
+repository written to, in that program's own words.
+
+Each write GitHub's provider makes, and the ask that brings a
+pull's branch up from its base, now runs in a checkout of the
+repository it writes to (`host-writes.ts`,
+`lib/core/review/providers/host-writes.ts`). The first of these whose origin,
+as git says it there, is that repository:
+
+- the checkout the call named with `repo`, or sits in;
+- the one `review.repos` says the repository is checked out at;
+- a tree the session asked the work tool for;
+- the checkout the machine keeps in the folders its settings name
+  as homes of repositories.
+
+Where none of them holds one, the write runs as it always did,
+since most machines ask nothing of where one runs. Where it then
+fails in words that show neither the host answering (a status, or
+a body) nor the host unreached, the failure ends on how to give a
+checkout: name one with `repo`, or cut a tree of the repository
+with `work tree`. A checkout once found is used for the
+repository's later writes while git still says it is one, so a
+run of writes walks these places once.
+
+A reply in a thread goes by REST, under the comment the thread
+opens with, and a thread is resolved by the plain mutation with
+the thread's id as its one variable, no name and no comment line:
+the forms such a program may still take. Four acts have no form
+but a mutation: marking a pull ready, returning it to draft,
+reopening a resolved thread and joining a merge queue. Where the
+machine says its program refuses mutations (under Configuration)
+each is refused here before the host is asked, and a move between
+draft and ready before its why is said on the change or its
+approval asked. The refusal says to ask the network for a session
+on a machine that says no such thing, with `mesh_send` to `need`.
+A thread whose opening comment GitHub gave no number takes no
+reply; the refusal says to comment on the change instead.
+
 ## A Round While It Runs
 
 A council, judge, critique or audit docks a board above the
@@ -1428,6 +1471,21 @@ the wait then says so. Proposing there still waits unless it
 is a draft, since only a change already put up is read against
 paths.
 
+### A Host Program That Refuses Mutations
+
+A machine whose program for reaching a code host refuses GraphQL
+mutations says so, and the acts only a mutation does are refused
+before they are tried (Where a Write to a Host Runs):
+
+```json
+{ "review": { "hostMutations": "refused" } }
+```
+
+`refused` is the one word it takes; left out, the program takes
+mutations. Any other value is reported and read as left out. It
+is read at each act, so a session started before it was written
+hears it.
+
 ### Councils Mirrored From Another Machine
 
 Proposing or merging waits for a council of ours. A round run on
@@ -1715,6 +1773,21 @@ it, not when it is asked. The note is its session's own, so where
 that session has ended before the change lands, a session still
 running on its hypha says the landing with the line the note kept
 (`lib/mesh/looks/untold.ts`).
+
+What is known wrong with what lands is the merge's to say too. A
+`review_offer merge` is refused, before anything merges, unless
+`wrong` says it in one line, worst first: what never ran on a real
+machine, what no check covers, what is left undone; or the one word
+`none` (`lib/internal/session/landing-wrong.ts`). It is kept with
+the landing in one line of at most 600 characters, any credential
+taken out, and the mesh's note to the repository's network says it
+with the commit and what undoes it. The merge's answer says so, and
+that no landing line is to be written by hand after: on one cloud
+machine in under seven hours of 18 December 2026, 129 sessions
+wrote 330 such lines beside 361 of the mesh's notes, to 1,114
+addresses. A queued change keeps it with its note. A merge handed
+to another is not asked for it, since a keeper's loop copies only
+the lines it knows, and a merge the mesh found carries none.
 
 A merge typed in the shell says no landing, so on github.com, the
 one host `review_offer` reaches through `gh`, it is refused and

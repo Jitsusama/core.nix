@@ -120,8 +120,8 @@ in
         "quests' scratch" = inHome {
           roots = inHomes [ ".cache/pi/agentic-harness.pi/quest-workspace" ];
           each = named;
-          made_by = "agents' quests";
-          for = "a quest's clones, builds and temporary files, removed when it ends";
+          made_by = "agents' hyphae";
+          for = "a hypha's clones, builds and temporary files, removed when it ends";
         };
         "agents' packages" = inHome {
           roots = inHomes [ ".local/share/pi-packages" ];
