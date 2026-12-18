@@ -45,7 +45,8 @@ pub(super) const READERS: usize = 16;
 /// read took on that disk with no page held.
 pub(super) const ALONE_UNDER: usize = 512;
 
-/// What `make` makes of what `store` holds of each of `ids`, in their
+/// What `make` makes of what `store` holds of each of `ids`, handed
+/// the id it was read by with it, in their
 /// order: one the store can't read, or that `make` makes nothing of,
 /// is left out. Read by [`READERS`] at once where there are
 /// [`ALONE_UNDER`] or more, each taking the next id none has taken
@@ -55,9 +56,9 @@ pub(super) const ALONE_UNDER: usize = 512;
 pub fn made<S: Store, T: Send>(
     store: &S,
     ids: &[String],
-    make: impl Fn(Value) -> Option<T> + Sync,
+    make: impl Fn(&str, Value) -> Option<T> + Sync,
 ) -> Vec<T> {
-    let of = |id: &String| store.message(id).and_then(&make);
+    let of = |id: &String| store.message(id).and_then(|read| make(id, read));
     if ids.len() < ALONE_UNDER {
         return ids.iter().filter_map(of).collect();
     }

@@ -1021,6 +1021,16 @@
         "logEnded": "its node says nothing of a cell that has ended; its log is counted in its machine's session logs",
         "treesEnded": "its node says nothing of a cell that has ended; trees it left are counted in its machine's work trees",
         "trafficOfCell": "nothing on its machine counts one cell's traffic apart",
+        "trafficOut": "{size} out",
+        "trafficIn": "{size} in",
+        "trafficSince": "since {time}",
+        "trafficHere": "{size} \u00b7 mostly its model calls, through its machine's relay",
+        "noneCounted": "none counted",
+        "trafficCellUncounted": "its machine's firewall counts no traffic",
+        "trafficCellUnseen": "its machine's firewall had counted nothing of it when it last wrote its counts",
+        "trafficCellUnread": "its machine's counts are in a shape this can't read",
+        "trafficCellStale": "its machine stopped writing its counts",
+        "trafficEnded": "its node says nothing of a cell that has ended",
         "holdsCut": "its machine's measure was cut short, so a part may hold more than is said and the rest less",
         "partHeld": "{part} {size}",
         "partTrees": "work trees",
@@ -1097,6 +1107,26 @@
       "id": "agents:footprint:log",
       "in": "agents:footprint",
       "name": "Its Log"
+    },
+    {
+      "id": "agents:footprint:traffic-sent",
+      "in": "agents:footprint",
+      "name": "Left Its Machine"
+    },
+    {
+      "id": "agents:footprint:traffic-received",
+      "in": "agents:footprint",
+      "name": "Came From Outside"
+    },
+    {
+      "id": "agents:footprint:traffic-here",
+      "in": "agents:footprint",
+      "name": "Stayed On Its Machine"
+    },
+    {
+      "id": "agents:footprint:traffic-a-day",
+      "in": "agents:footprint",
+      "name": "A Day At This Rate"
     },
     {
       "glyph": "fine",

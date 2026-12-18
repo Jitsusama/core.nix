@@ -188,6 +188,19 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     waiting = waitingLists.counts ./every-test-runs-or-fails-waiting;
   };
 
+  # A FileView's reload reads in the background, and a read right after it
+  # waits for that load only where the view waits on every read, so a
+  # function that reloads a file and reads it at once is answered with what
+  # the file said before: a reopening was paced by the machine queue's
+  # verdict from the look before its own (2026-12-18). Those before the rule
+  # wait, counted by file, in
+  # tests/rules/every-read-after-a-reload-waits-for-it-waiting/, and a count
+  # may only fall.
+  every-read-after-a-reload-waits-for-it = self.lib.everyReadAfterAReloadWaitsForIt pkgs {
+    src = ../..;
+    waiting = waitingLists.counts ./every-read-after-a-reload-waits-for-it-waiting;
+  };
+
   # A suppression is a judgement that the linter is wrong here, and one with
   # no reason can't be checked again when the code or the linter changes.
   # Those before the rule wait, counted by file, in
@@ -931,7 +944,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             view = args: { inherit args state; };
           in
           map view [
-            [ ]
+            [ "status" ]
             [ "nodes" ]
             [
               "nodes"

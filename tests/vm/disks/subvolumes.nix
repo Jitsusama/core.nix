@@ -59,9 +59,17 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       # writing a record in the node's state through a name beside it, and
       # hold nothing open between two: a timer starts it four times a
       # second, in a folder whose move names it and in one whose move
-      # doesn't (subvolumes-ticker.sh). The test starts the timer. systemd
-      # refuses a unit's sixth start in ten seconds, so the count is
-      # lifted, as a reader's is.
+      # doesn't (subvolumes-ticker.sh). The copy of the one that doesn't
+      # starts it too, again and again for as long as that copy is there,
+      # so a write lands in that folder as it's copied however fast the
+      # disk is, and no tick has to fall inside the copy. The test starts
+      # the timer and the path unit. systemd refuses a unit's sixth start
+      # in ten seconds, so the count is lifted, as a reader's is, and a
+      # path unit's two hundredth in two seconds, so that is lifted too.
+      systemd.user.paths.ticker.Path = {
+        PathExists = "%h/unticked.subvolume-new";
+        TriggerLimitIntervalSec = 0;
+      };
       systemd.user.timers.ticker.Timer = {
         OnActiveSec = "250ms";
         OnUnitInactiveSec = "250ms";
@@ -76,10 +84,16 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         };
       };
       # Stands in for a round under way as its folder's move starts, which
-      # ends by itself.
+      # ends by itself: once the test, having seen the move wait for it,
+      # lays the file it looks for, so their order decides and no count of
+      # seconds does.
       systemd.user.services.passer.Service = {
         Type = "oneshot";
-        ExecStart = "${pkgs.coreutils}/bin/sleep 4";
+        ExecStart = pkgs.writeShellScript "passer" ''
+          until [ -e ~/passer-ends ]; do
+            ${pkgs.coreutils}/bin/sleep 0.1
+          done
+        '';
       };
       # Stands in for the unit that says a reader off as it stops: active
       # once its one command has exited, with no process to write.

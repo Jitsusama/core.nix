@@ -700,6 +700,15 @@ runs on along her top to the bag's place and lays out there (a real
 niri, 2026-12-18): set down a hair off her seat it found no way along
 it, and sprang off by the screen's top.
 
+Walking along her window's top as it is put out of its stack she
+rides it too, on her window whatever her beat (E6N55C, 2026-12-18),
+and a step short of her seat is set down at her seat:
+`MarginCatFalls.js`'s `rides` finds her window by the row she stood
+on. Put out to the right with every tile heard, as on a walk, it took
+the column she left for hers and she rode nothing: she fell to the
+floor a pixel short of her seat, the puppy afoot after her (a real
+niri, 2026-12-18). Known wrong: no real niri has played the mend.
+
 Her window made another size where it stands, she sat at her seat,
 she rides its middle and the row rides with her, nothing packed (a
 real niri, 2026-12-18: his width key through a half, two thirds and a

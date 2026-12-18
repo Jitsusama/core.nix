@@ -129,5 +129,10 @@
   an earlier moment the web holds none for: no mark the web holds moved, its own places as they
   were once nothing is lent, no mark of a moment laid over another on a day that ended four
   hundred cells, the ground by a busy cell lent again to one that stood at another time, and
-  none lent the ground of a husk the web holds now
+  none lent the ground of a husk the web holds now; and the outline of an earlier moment: the
+  cells that were there folded as they stood then, one ended since a row by its address, and
+  no row for who needs him, a machine in trouble, the balance or what was spent, which the
+  node keeps of now alone; and a phone's scale of the day: a whole day as wide as its
+  window's ground at a whole px an hour, a place along it read by that, the ground ending
+  over the band the scale lies in and no mark seen under it
 ''

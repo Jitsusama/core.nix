@@ -116,27 +116,18 @@ fn here<S: Store>(
 /// that folder. It begins none there where the hold's own tree was
 /// cut by its start ([`Shared::tree_said`]), since the folder is then
 /// where the launcher began the hold and no tree; and where the
-/// folder is its sessions' home ([`is_sessions_home`]) and the lane
-/// is not strict ([`strict_here`]), a strict one being refused that
-/// home by its start, in words. Anywhere else, and on a machine
+/// folder is its sessions' home ([`is_sessions_home`]), a strict
+/// lane's too, which its fence won't let write that home and whose
+/// start would refuse it there. Anywhere else, and on a machine
 /// whose node runs its sessions itself, it begins as it `begins`.
-fn own_where_none_begins<S: Store>(
-    shared: &Shared<S>,
-    (hold, asked): (&str, &Sprouting),
-    begins: Begins,
-) -> Begins {
+fn own_where_none_begins<S: Store>(shared: &Shared<S>, hold: &str, begins: Begins) -> Begins {
     let Begins::Here(folder) = &begins else {
         return begins;
     };
     if shared.launches_home.is_none() {
         return begins;
     }
-    let cut = shared.tree_said(hold).is_some();
-    let at_home = || {
-        is_sessions_home(shared, folder)
-            && strict_here(shared, asked.looser(shared, hold)).is_none()
-    };
-    if cut || at_home() {
+    if shared.tree_said(hold).is_some() || is_sessions_home(shared, folder) {
         return Begins::Own;
     }
     begins
@@ -196,6 +187,6 @@ pub(super) fn sent_on<S: Store>(
         (None, Some(cut_of)) => here(shared, (hold, asked), cut_of, folder),
         (None, None) => Begins::Here(folder),
     };
-    let begins = own_where_none_begins(shared, (hold, asked), begins);
+    let begins = own_where_none_begins(shared, hold, begins);
     Ok((begins, sent_on))
 }

@@ -257,6 +257,18 @@ fn address_told(said: &str) -> Option<String> {
 /// went, so it stays away as before. Only those carries are judged, as
 /// judging reads their handovers.
 pub fn carried(carries: &[Kept], judge: impl Fn(&Kept) -> CarryState, now: i64) -> HashSet<String> {
+    carried_by(carries, judge, now)
+        .map(|carry| carry.said("session").to_owned())
+        .collect()
+}
+
+/// Each of `carries` by which its session's end here is a carry, as
+/// [`carried`] reads them, for one that asks when each was ordered.
+pub fn carried_by(
+    carries: &[Kept],
+    judge: impl Fn(&Kept) -> CarryState,
+    now: i64,
+) -> impl Iterator<Item = &Kept> {
     let here_still = |state: &CarryState| match state {
         CarryState::Refused(_) | CarryState::Back => true,
         CarryState::Failed(step) => crate::carry::asked_no_start(step),
@@ -264,10 +276,8 @@ pub fn carried(carries: &[Kept], judge: impl Fn(&Kept) -> CarryState, now: i64) 
     };
     carries
         .iter()
-        .filter(|carry| now - carry.at.as_millisecond() <= CARRIED_WITHIN)
-        .filter(|carry| !here_still(&judge(carry)))
-        .map(|carry| carry.said("session").to_owned())
-        .collect()
+        .filter(move |carry| now - carry.at.as_millisecond() <= CARRIED_WITHIN)
+        .filter(move |carry| !here_still(&judge(carry)))
 }
 
 /// The sessions whose end here is a carry or a turn rather than their

@@ -46,6 +46,7 @@ The lines are:
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
    "unattended", "renames",
+   "proves_from",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "steers_on", "ended_here", "got", "swears",
    "settles", "joins_back", "carries_starts"}}`,
@@ -268,6 +269,11 @@ The lines are:
    an end older than it skips both frames, as ones it can't read,
    so neither is sent to an end that doesn't say it. Each end says
    `"swears": true`.
+   `proves_from` says its node writes `from_proved` only into a
+   line whose sender it proved, and strikes the key from every
+   other line it hands on; from an end that doesn't say it the key
+   is struck, since an end from before it sends a file whole. Each
+   end says `"proves_from": true`.
    `settles` says it hands its node an ask to let go the trees a
    carry left on its machine (`Settle`, frame 47), or refuses it
    saying why; an end from before it would skip the frame, and its
@@ -506,7 +512,12 @@ The lines are:
    say it through its node, whose worker socket and `send` write a
    message again with only the fields the mesh reads. A file
    written straight into the messages folder is read as written,
-   so one saying it keeps only its own word from crossing. An end
+   so one saying it keeps only its own word from crossing. That a
+   message's sender was proved (`from_proved`) is its node's word
+   too: an end sends the key only on a line its node keeps as
+   proved, in the words it was proved in, and takes it, of a line
+   its machine holds no copy of, as the word of the node at the
+   other end where that end said `proves_from` (The Socket). An end
    of a worker passes no message so marked, nor one kept as a
    worker's word, to the end that made its machine or to one that
    declares itself a worker too: each is its own machine's to send,
@@ -2221,12 +2232,21 @@ The lines are:
     where it lives as `relayedFrom`. The sending end's node lays it
     from that stub and never from an asker's word, and the steer's
     own words don't bear it. Only a pick goes so, an answer that
-    gives a `value` and no `other`, no `text` and no `typed`: what
+    gives a `value` and no `other`, no `text` and no `typed`, or a
+    clearing, an answer that says `"cleared": true` and none of
+    those four: what
     the person types stays on the machine they typed it on, and any
     other steer its node laid a machine on is answered `HERE passes
-    on only a pick, a choice an ask or a look shows, and this steer
-    for A on M is none: say it on that machine`, HERE the sending
-    machine, A the address and M the machine, and crosses no link.
+    on only a pick of a shown choice or a clearing of an ask, and
+    this steer for A on M is neither: say it on that machine`, HERE
+    the sending machine, A the address and M the machine, and
+    crosses no link. A clearing goes wherever a pick is said to go
+    here, and each line below that says a pick says `clearing` of
+    one, and `clearing again` where it says `picking again`. An end
+    from before this keeps a clearing on its machine, or refuses
+    one it hears, as no pick, in the words it had: `HERE passes on
+    only a pick, a choice an ask or a look shows, and this steer
+    for A on M is none: say it on that machine`.
     A pick goes only to an end whose hello says `steers_on`; of any
     other its asker is answered `T's mycelium is too old to pass a
     steer on`, T the other machine. The end that hears a steer
@@ -4960,6 +4980,53 @@ The lines are:
     machine told over one link is let go as the next under its
     name opens. What its node gives by them is in Carrying a
     Quest. From any other end the frame is let go.
+    A line a made machine tells the end kept as having made it,
+    and no line it swears a made machine beside it, says one key
+    more where the record of that carry's arrival on it says how
+    the carry landed: `"landed": {"at", "whole"}`, when the
+    record was written, as the line's `at` writes a time, and
+    whether it came whole, its scratch laid with nothing needed
+    left, as `timings --moves` reads a record (Carrying a Quest).
+    It says none where the record is absent, says `arriving` or
+    no `whole`, or says an `at` before the line's `at`: a record
+    names no carry, and that one is an earlier carry's, so a
+    clock ahead on the machine a session left costs a carry its
+    word and never gives it another's. Once a line has its word
+    a record that says another `at` is a later arrival's, and
+    changes nothing said of the line. The key is outside
+    the hash and sworn by nobody: the made machine's bare claim
+    of a file a session of that quest can write. That machine
+    looks at the record of each line it tells, so at 64 files a
+    telling at the most, and reads one, 1 MiB at the most and
+    following no link, only where its size, the time it was
+    written or its number in its folder moved since it last
+    read it; a record that is absent is looked for at every
+    telling, and one it said `false` of is looked at at none. A
+    `false` takes the place of a `true` it said and a `true`
+    never that of a `false`, since a record that says nothing of
+    a scratch reads as laid until the scratch is laid late. The
+    end that keeps a telling keeps each such word apart from the
+    lines, under the made machine's name (`landed-told/<machine>`
+    of its node's state), as the line's five words and the key:
+    only of a telling it kept, of a line that names that machine
+    as `to`, with an `at` that reads in 64 bytes at the most, at
+    the line's `at` or after it, and a `whole` that is `true` or
+    `false`. A `landed` that reads
+    otherwise costs the key alone, and its line is kept; so does
+    a word its node can't write, which its log says once a link.
+    The first word it hears of a carry stands, but that `false`
+    takes the place of `true`; a telling without the key, or of
+    none, takes no word away, and the file is written only where
+    a word is new or turned `false`, whole and moved into place
+    with no sync, since a word lost in a crash costs one move
+    its landing and nothing else. It keeps 200 carries of one
+    machine, each name 100 bytes at the most, the oldest ordered
+    going first, and as it writes one machine's file it lets go
+    of the files last written more than seven days before, 64 at
+    a write. Nothing is given, let go, settled, counted or
+    stopped by a word kept so: `timings --moves` alone reads it,
+    when it is asked. An end from before the key keeps the line
+    and reads past the key.
 46. `{"Sessions": {"ask"}}`: say the other end's machine's own
     sessions, answered by `Started` with `{"SessionsOn":
     [session]}`, what that machine's node answers of its own
@@ -7407,15 +7474,45 @@ Three seams shape a link:
   though through a home linked to both it still crosses. A session a
   link ends, a stub
   or not, has its presence file removed and is kept for a week in the
-  node's claims folder as `<machine>.gone`, one JSON object written
-  whole, keyed by session id: `{"<session>": {"at": MILLIS, "presence":
-  BODY}}`, its presence as its machine last wrote it. A harness reads it
+  node's claims folder as `<machine>.gone`, one JSON object
+  keyed by session id: `{"<session>": {"at": MILLIS, "presence":
+  BODY}}`, its presence as its machine last wrote it. A session let
+  go is laid at the file's end in one write, over the closing
+  brace: a comma, a line's end, the session under its id and the
+  brace again. So what a let-go writes is that session's own words,
+  however many the file keeps. Nothing is taken out of the file in
+  place: a session let go twice stands twice, and a reader takes
+  the later, as a reader of a JSON object does; one past its week
+  stands until the file is written whole, and a reader passes it
+  over by its `at`; and one whose presence stands again is kept its
+  week all the same. The file is written whole, staged and renamed
+  into place, with each session once and none past its week, while
+  it is under 4096 bytes, where over half of it would be of
+  sessions past their week or said again later, and where it
+  doesn't end as it was written. A write at the file's end is no
+  rename, so a reader may find the file torn: cut short, in the
+  instant of a write and after a writer that died in one, or as
+  long as it was to be and ending in bytes that are no words,
+  after a machine that reset in one. It stays so until that
+  machine's next session is let go, which writes the file whole.
+  Each session laid in place begins a line of its own, so the
+  tear is in the last line. The node's own readers take each
+  session whole before the first fault in the object's words,
+  whatever the fault, and none of a file that opens no object; a
+  harness takes a file that doesn't parse as saying none. The
+  writers of one file, the node and a
+  link that runs apart from it, take turns by a lock on the file
+  (`flock`), and one that waited opens the file again where a whole
+  write took its name. A harness reads it
   to tell a session gone from one never told, and its shape changes
   only as this protocol does. Where the claims folder holds
   `.gone-told`, a link to a folder, each such file is written
-  there too as a session of that machine is let go, whole and for
+  there too as a session of that machine is let go, for
   its group to read (mode 0640), by the node and by a link that
-  runs apart from it alike: where the claims are the node's
+  runs apart from it alike: the same words at the copy's end where
+  the copy is as long as the claims' file was, and the file whole
+  where it isn't, so a copy ends torn only where the claims'
+  file does. Where the claims are the node's
   account's alone, as on a worker machine, a session reads them from
   that folder. Whoever makes the machine makes the folder and the
   link, since who may read there is theirs to say: on Linux a

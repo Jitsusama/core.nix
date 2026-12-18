@@ -1644,12 +1644,17 @@ the pass's parts: where its `on-its-word` file stands alone
 between the two, it keeps no word of the quest and another
 machine, no gift of it and no record, its ledger names no file
 outside that worker's own folder of the handover, and its scratch
-holds only ahead files and their marks there, it ends its share of
-the quest, takes those files, the folders left empty and the
-`on-its-word` file away, and writes no taking back, so the quest
-comes on that worker's word again. With anything more of the quest
-there it takes nothing away, and its log says what it holds. Known
-wrong: a node begun again binds nothing until a pass is bound
+holds only ahead files and their marks there, a `tmp` that holds
+nothing and a `bulk` of machines' folders that hold nothing, it
+ends its share of the quest, takes those files, the folders left
+empty and the `on-its-word` file away, and writes no taking back,
+so the quest comes on that worker's word again. With anything more
+of the quest there, a part of another session's pass among it, it
+takes nothing away, and its log says what it holds. Known wrong:
+an ahead file of another session of that worker's, no part of
+whose pass lies there, goes with the quest, and is sent again at
+that session's next binding; a node begun again binds nothing
+until a pass is bound
 anew; an ahead file asked for under a mark that is laid again
 before it is sent is sent only once the new mark is found; and a
 worker that has stopped naming the quest on the link is asked for
@@ -1991,7 +1996,21 @@ starts the log says so, each quest is walked once more as it is
 watched again, and looks go on as before. So that it seldom comes to
 this, a link's end raises its own limit on open files to all its hard
 limit and the system allow as it starts, as a node does, its log
-saying from what to what.
+saying from what to what and how many it holds open as it says so.
+
+macOS's stream holds open, for each path it is given, that path and
+every folder above it, and macOS starts no program by a pipe whose
+descriptor is numbered 10,240 or higher. So on a Mac an end
+gives its watcher the folder that holds every quest's record once,
+whole, and no path a record. What that one path hears of a record the
+end doesn't watch is let go as it is heard, before a look or a link is
+told of it. A record that is a link leading out of that folder is
+watched by its own path, the log saying so once, and a named scratch
+folder is watched by its own path on every system. Where the folder
+itself is heard removed or renamed, each record under it is walked
+and the folder is put to the watcher again at the look after. On
+Linux, whose watch holds no descriptor a path, each record is watched
+by its own.
 
 Whether a quest has ended here is its README's word, read by one
 open that waits on no pipe, judged by what was opened and read no
@@ -3146,9 +3165,12 @@ say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a
-deletion aren't waited on. It looks four times a second, as long as
-`--within` says, and prints one JSON line, as the harness's spawn
-reads it. Told no `--within`, it is given 120 seconds, and 120 more
+deletion aren't waited on. It looks as a ledger it reads moves on
+this machine, the quest's own or that of a quest above it, and a
+quarter of a second after its last look where none does or its
+watch of them can't be made, as long as `--within` says, and prints
+one JSON line, as the harness's spawn reads it. Told no
+`--within`, it is given 120 seconds, and 120 more
 past each look that finds fewer files lacked than any look before
 it: it goes on while files land, and ends `behind` 120 seconds
 after the last look that found fewer. It is judged by the fewest

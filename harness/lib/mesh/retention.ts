@@ -19,7 +19,7 @@
  *   session restored within the week would otherwise come back without
  *   it, while what the stopped peer sent is still there to reach it;
  * - a peer's leases, once none of them stands;
- * - a steer inbox no present peer answers: an empty one an hour after
+ * - a steer inbox no presence or park marker answers: an empty one an hour after
  *   it was made, one holding anything a week after it last changed,
  *   since a session restored within the week takes up its address and
  *   whatever steer still waits there;
@@ -42,6 +42,7 @@ import { writeWhole } from "../internal/write-whole.ts";
 
 import type { Board } from "./lease.ts";
 import { type Census, census } from "./liveness.ts";
+import { markedPeers } from "./marked-peers.ts";
 import { forgetNeeds } from "./need-route.ts";
 import { forgetNeedStarts } from "./need-start.ts";
 import type { Presence, Presences } from "./presence.ts";
@@ -79,6 +80,8 @@ export interface Kept {
 	readonly board: Board;
 	/** The steer inboxes' folder, one per address, when the mesh has one. */
 	readonly inboxes?: string;
+	/** Where to read park markers, by default this machine's park folder. */
+	readonly parks?: string;
 	/**
 	 * The folder whose needs/ and recalls/ hold a day's each, and under
 	 * needs/ the cells started for those no live cell held, when kept.
@@ -111,8 +114,13 @@ export async function sweep(
 	}
 	const { present, gone } = await ended(kept.presences.all());
 	if (kept.inboxes !== undefined) {
-		const answered = new Set(present.flatMap((one) => one.addresses));
-		forgetInboxes(kept.inboxes, answered, now - HOUR_MS, now - KEEP_MS);
+		const marked = markedPeers(kept.parks);
+		if (marked !== undefined) {
+			const answered = new Set(
+				[...present, ...marked].flatMap((one) => one.addresses),
+			);
+			forgetInboxes(kept.inboxes, answered, now - HOUR_MS, now - KEEP_MS);
+		}
 	}
 	for (const one of gone) {
 		const at = Date.parse(one.at);

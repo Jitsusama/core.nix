@@ -46,6 +46,7 @@ pub(crate) fn found(root: &std::path::Path) -> std::io::Result<Option<Counted>> 
         notes: Vec::new(),
         walked_of: None,
         whole: true,
+        ended: false,
     }))
 }
 

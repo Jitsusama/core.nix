@@ -416,7 +416,7 @@ Home's, `src/home/`, and the network keeps links, addresses and traffic.
 net answers as `home` too, a link the package lays beside it, and as
 `net home`, where the network's help leads to it. `home` typed bare, or
 `home devices`, lists the thermostats, TVs, game consoles, printers and locks in the
-record, as `net` bare shows the network; `home devices NAME` shows one, its controls
+record, as `net status` shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
 devices NAME`), whose page ends with the line back to its place, so
 each leads to the other;
@@ -1090,14 +1090,14 @@ leaves within the week; that is eero's doing as seen, not net's. A
 record with a `game-console` role can't be read by a net from before
 the role, which says so (69) until its daemon writes the record anew.
 
-- `net status`, as `net`: how each source answers and how long ago, how many devices do
+- `net status`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
   under Worth a Look, the ceilings under The Internet, since they're the
   line's speed rather than a fault, then what the line carried over the
   last day each way: its bytes, average, share of the line's speed and
   busiest hour.
-- `net` also names each game console off the network, with how long
-  ago it was last on.
+- `net status` also names each game console off the network, with how
+  long ago it was last on.
 - `net devices`: one line per device, its roles, address, time up and
   model; a narrow terminal drops the model, then the time, then the
   address. Below it, a game console off the network is a line of its

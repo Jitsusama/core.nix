@@ -959,6 +959,22 @@ the waiting list to give it. When core stops taking a shape it read
 wrongly, a bump can find fewer instead, and the failure names each count
 to lower.
 
+Its shell reads a file as it is after a reload, as core's does, through a
+thirteenth:
+
+```nix
+every-read-after-a-reload-waits-for-it = core.lib.everyReadAfterAReloadWaitsForIt pkgs {
+  src = ./.;
+  # How many reads from before a reload each file holds while its view comes to wait.
+  waiting = { };
+};
+```
+
+A FileView's `text()` or `data()` taken as a value after its `reload()`, in
+one function of its QML or the JavaScript beside it, waits for the load
+that reload began: the view says `blockAllReads: true`, or its
+`waitForJob()` stands between the two, as [conventions.md][9] says.
+
 Its names say the glossary's words, as core's do, through a check that reads
 the glossary of the core it locks:
 
@@ -1019,3 +1035,4 @@ each run adds a line to
 [6]: conventions.md#scripts-stay-files
 [7]: conventions.md#a-failed-read-says-so
 [8]: architecture.md#the-librarys-interface
+[9]: conventions.md#a-read-after-a-reload-waits-for-it

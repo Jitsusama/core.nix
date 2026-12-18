@@ -89,7 +89,7 @@ pub fn answer(machine: &str, sessions: &[String], reply: Option<&Value>, heard: 
         let listed = sessions.iter().map(|id| {
             let listed = match uses.get(id) {
                 None | Some(Value::Null) => Listed::Bare,
-                Some(uses) => Used::of(uses).map_or(Listed::Misread, Listed::Used),
+                Some(uses) => Listed::read(Used::of(uses)),
             };
             (id.clone(), listed)
         });

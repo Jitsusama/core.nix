@@ -14,9 +14,14 @@
 //! nothing lasting on it. A weaving stands for a few seconds while every
 //! cell goes by the names it did, so the network, cell and woven records
 //! a burst of asks, or the watchers of one change, make are all made of
-//! one, and the fold of the day's ties runs once for them. A session's
-//! beat moves its presence but none of its names, so it weaves nothing
-//! anew.
+//! one, and the fold of the day's ties runs once for them. Past those
+//! seconds it stands for as long as the ties it was woven of are the
+//! very ties its node holds, which a message heard or a minute gone
+//! makes others of, and the weaving after reads only the records that
+//! moved ([`read_once`]). A session's beat moves its presence but none
+//! of its names, so it weaves nothing anew.
+
+pub(super) mod read_once;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -24,11 +29,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
-use super::tie::faded;
+use read_once::ReadOnce;
+
 use crate::daemon;
 use crate::networks::begun;
 pub use crate::networks::woven::KIND;
-use crate::networks::woven::{self, Tie, Woven};
+use crate::networks::woven::{self, Woven};
 use crate::record::Session;
 use crate::swarm::{self, Standing};
 
@@ -42,11 +48,16 @@ pub fn made_of_weaving(kind: &str) -> bool {
     [super::network::KIND, super::cell::KIND, KIND].contains(&kind)
 }
 
-/// How long a weaving stands, in milliseconds, before the next asked
-/// for is woven anew. Ties fade over hours, so a weaving five seconds
+/// How long a weaving stands, in milliseconds, before the ties are
+/// asked for again. Ties fade over hours, so a weaving five seconds
 /// old says what one woven now would, where no cell came, went or
 /// arrived since.
 const FRESH: i64 = 5_000;
+
+/// The tie records a weaving is woven of, by key: the fold of the
+/// day's messages a node keeps hands the very ones while no message
+/// is heard, no carry noted, no arrival read and no minute gone.
+pub type Ties = BTreeMap<String, daemon::Record>;
 
 /// Each name a cell goes by, by that name, as the cell the tie records
 /// name: what a weaving is woven of besides the ties, which changes as
@@ -97,15 +108,24 @@ impl Moved {
 /// since that was last told.
 #[derive(Default)]
 pub struct Weaving {
-    /// The last weaving, held while the next is woven, so two asking at
-    /// once take turns.
-    turn: Mutex<Option<Arc<Weave>>>,
+    /// The last weaving and what it read, held while the next is woven,
+    /// so two asking at once take turns.
+    turn: Mutex<Turn>,
     /// The same weaving, kept apart while it stands, so a reader taking
     /// it never waits out a weaving begun since.
     stands: Mutex<Option<Arc<Weave>>>,
     /// The furthest a weaving moved from the one before it since
     /// [`Self::untold`] last said so, as a [`Moved`] counts.
     moved: AtomicU8,
+}
+
+/// What the weaving whose turn it is holds of the one before.
+#[derive(Default)]
+struct Turn {
+    /// The last weaving.
+    last: Option<Arc<Weave>>,
+    /// Each tie record as the last weaving read it.
+    read: ReadOnce,
 }
 
 /// One weaving of the realm's ties: its networks, and when each of
@@ -120,6 +140,8 @@ pub struct Weave {
     until: i64,
     /// The names each cell went by when it was woven.
     who: Arc<Who>,
+    /// The ties it was woven of.
+    of: Arc<Ties>,
     /// The networks of ties, the largest first.
     pub networks: Vec<Woven>,
     /// When each cell's latest tie was heard, by the cell.
@@ -130,9 +152,11 @@ impl Weaving {
     /// The networks of ties the node's tie records weave at the time
     /// `clock` says, each cell going by the names `who` says: the last
     /// weaving, where it was woven less than [`FRESH`] before and every
-    /// cell went by the same names, or else a weaving of the records
-    /// `ties` makes of those names at that time, every cell started
-    /// alone, so it reads nothing of the last. The
+    /// cell went by the same names, or where `ties` hands the very
+    /// records it was woven of, no earlier, for those names at that
+    /// time; or else a weaving of the records `ties` hands, every cell
+    /// started alone, so it reads nothing of the last but what each
+    /// record said that stands as it was ([`ReadOnce`]). The
     /// time and the names are read once this weaving's turn comes, so a
     /// watcher told a cell came, went or arrived never takes a weaving
     /// from before it, and one that waited its turn takes the weaving
@@ -140,41 +164,46 @@ impl Weaving {
     /// the very names it did and the time is within it; a clock stepped
     /// back weaves anew at the time it says. Two asking at once take
     /// turns, so the second takes the first's.
-    pub fn woven<W: Into<Arc<Who>>>(
+    pub fn woven<W: Into<Arc<Who>>, T: Into<Arc<Ties>>>(
         &self,
         clock: impl Fn() -> i64,
         who: impl FnOnce() -> W,
-        ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
+        ties: impl FnOnce(&Who, i64) -> T,
     ) -> Arc<Weave> {
-        let mut last = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         let now = clock();
         let who: Arc<Who> = who().into();
-        if let Some(weave) = last
-            .as_ref()
-            .filter(|weave| weave.who == who && (weave.at..weave.until).contains(&now))
+        let named = turn.last.as_ref().filter(|weave| weave.who == who);
+        if let Some(weave) = named.filter(|weave| (weave.at..weave.until).contains(&now)) {
+            return weave.clone();
+        }
+        // Woven of the very ties, nothing it is made of moved: the
+        // ties are let go each minute, so one stands no longer.
+        let ties: Arc<Ties> = ties(&who, now).into();
+        if let Some(weave) = named.filter(|weave| weave.at <= now && Arc::ptr_eq(&weave.of, &ties))
         {
             return weave.clone();
         }
         // Each record read once, for its weight and for when it was
         // heard: a record is its bytes, and reading it parses them.
-        let ties = ties(&who, now);
-        let ties: Vec<Value> = ties.values().map(daemon::Record::value).collect();
-        let weighed: Vec<Tie> = ties.iter().filter_map(|tie| weighed(tie, now)).collect();
-        let networks = woven::weave(&weighed);
-        let heard = heard(&ties);
+        turn.read.read(&ties);
+        let networks = woven::weave(&turn.read.weighed(now));
+        let heard = turn.read.heard();
         // Read last, once all that takes a while is done.
         let until = clock().max(now).saturating_add(FRESH);
         let weave = Arc::new(Weave {
             at: now,
             until,
             who,
+            of: ties,
             networks,
             heard,
         });
-        let was = last.as_ref().map_or(&[][..], |last| &last.networks[..]);
+        let was = turn.last.as_ref();
+        let was = was.map_or(&[][..], |last| &last.networks[..]);
         let moved = Moved::of(was, &weave.networks);
         self.moved.fetch_max(moved as u8, Ordering::Relaxed);
-        *last = Some(weave.clone());
+        turn.last = Some(weave.clone());
         *self.stands.lock().unwrap_or_else(PoisonError::into_inner) = Some(weave.clone());
         weave
     }
@@ -210,33 +239,6 @@ impl Weaving {
             .filter(|weave| (weave.at..weave.until).contains(&now))
             .cloned()
     }
-}
-
-/// A tie record between two cells as a tie to weave at `now`: what is
-/// left of its strength, and each of the day's messages on it as a 24th
-/// of one, so two cells that talked all day stay woven through an hour's
-/// quiet. The day's messages add at most the tie's strength again, since
-/// a cell's file is its session's to write and its counts its own word,
-/// and a tie heard after `now` has faded none. None for a cell's own
-/// record of its talk, or one it can't read.
-fn weighed(record: &Value, now: i64) -> Option<Tie> {
-    let (one, other) = record["key"]
-        .as_str()?
-        .strip_prefix(TIE)?
-        .split_once(BETWEEN)?;
-    let strength = record["strength"].as_f64().unwrap_or_default().max(0.0);
-    let heard = record["heard"].as_i64().unwrap_or(now);
-    let today: f64 = record["today"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_u64)
-        .map(|count| f64::from(u32::try_from(count).unwrap_or(u32::MAX)))
-        .sum();
-    Some(Tie {
-        ends: [one.to_owned(), other.to_owned()],
-        weight: strength * faded(now.saturating_sub(heard).max(0)) + (today / 24.0).min(strength),
-    })
 }
 
 /// Each of `weave`'s networks as its record, by key, heard when the
@@ -340,36 +342,16 @@ pub fn titles<'a>(
         .collect()
 }
 
-/// When each cell's latest tie in `ties`, the tie records as read,
-/// was heard, by the cell. A tie with an end that is no cell's
-/// ([`woven::fed_by`]) is passed over, as the weaving passes over it:
-/// a network was heard when its cells last talked with a cell, never
-/// when one of them was fed.
-fn heard(ties: &[Value]) -> HashMap<String, i64> {
-    let mut heard: HashMap<String, i64> = HashMap::new();
-    for record in ties {
-        let Some((one, other)) = record["key"]
-            .as_str()
-            .and_then(|key| key.strip_prefix(TIE))
-            .and_then(|cells| cells.split_once(BETWEEN))
-        else {
-            continue;
-        };
-        if woven::fed_by(one) || woven::fed_by(other) {
-            continue;
-        }
-        let at = record["heard"].as_i64().unwrap_or_default();
-        for cell in [one, other] {
-            let latest = heard.entry(cell.to_owned()).or_insert(at);
-            *latest = (*latest).max(at);
-        }
-    }
-    heard
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::networks::woven::Tie;
+
+    /// The tie `record` says, weighed at `now`, or none where it is
+    /// no tie between two cells.
+    fn weighed(record: &Value, now: i64) -> Option<Tie> {
+        read_once::Said::of(record).map(|said| said.weighed(now))
+    }
 
     /// An hour, in milliseconds.
     const HOUR: i64 = 60 * 60 * 1000;
@@ -618,7 +600,7 @@ mod tests {
         let waited = weaving.woven(
             || done + FRESH - 1,
             Who::new,
-            |_, _| unreachable!("the ties read again"),
+            |_, _| -> Ties { unreachable!("the ties read again") },
         );
         assert!(
             Arc::ptr_eq(&slow, &waited),
@@ -634,7 +616,7 @@ mod tests {
         let within = weaving.woven(
             || now + FRESH - 1,
             Who::new,
-            |_, _| unreachable!("the ties read again"),
+            |_, _| -> Ties { unreachable!("the ties read again") },
         );
         assert!(
             Arc::ptr_eq(&first, &within),

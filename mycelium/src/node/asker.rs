@@ -42,11 +42,13 @@ pub mod host;
 pub mod looked;
 pub mod one;
 mod persons;
+mod proof;
 pub(super) mod surface;
 mod told;
 pub(super) mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, signed_in, unnamed};
+pub use proof::Proof;
 use told::{Told, forebears, listing, says_as, told_as_listed};
 use unit::agents_unit;
 
@@ -3420,19 +3422,6 @@ pub fn session_alone(
              proved alone"
         )),
     }
-}
-
-/// How far a session that asks to read what is kept for it alone is
-/// proved to be the one that asks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Proof {
-    /// By its own process or the spawner its host said for it, as
-    /// [`session_alone`] proves one.
-    Alone,
-    /// Only by the session its process names (`PI_SESSION_ID`), as its
-    /// host's own child: which of its host's sessions it is, is its own
-    /// word.
-    Named,
 }
 
 /// The session `asker` asks for, to read what is kept for that session

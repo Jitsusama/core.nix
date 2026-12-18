@@ -27,6 +27,10 @@ its own, named and bundled beside the branch it is on,
 several at a time, and held back together once one of a hypha's own
 is refused, `tree-hand.ts` for the process each of them is packed
 by, so the carry's own thread starts none of their gits,
+`tree-away.ts` for one tree's packing, apart from the carry so
+that process loads no more than it, `fence-kind.ts` for the fence
+kinds a done file may name, apart from `fence.ts` for the same
+reason,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays, `leaving-here.ts` for a session's carry off
 this machine as what it leaves unsaid is read for it,
@@ -155,6 +159,8 @@ whole elsewhere, by name, which `pi-carry left` says of a session
 gone,
 `left-own-handover.ts` for what lies under a scratch's own
 `handover` that no carry takes, which that record names,
+`left-kept.ts` for what each ask of a carry said, kept in the
+machine's own state between them so the record is made of both,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
@@ -256,9 +262,11 @@ is laid and taken away once it is,
 `disk-synced.ts` for the one sync of the scratch's disk that makes
 sure of a part laid, before it goes,
 `scratch-parts-record.ts` for what this machine writes down of
-that laying before a part goes, so an arrival asked again takes it
-up where it stood (`scratch-laid-stands.ts` is where a laying
-stands between two archives),
+that laying before a part goes, in the scratch beside its arrivals'
+records, where a laying run in the agent fence can write, so an
+arrival asked again takes it up where it stood
+(`scratch-laid-stands.ts` is where a laying stands between two
+archives),
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the hypha's record of a tree that came, written
@@ -287,8 +295,10 @@ how its session left written as it ends, and the one line said of
 it, `settle-scratch.ts` for what the scratch a session left still
 holds, let go once its landing says it holds all of it,
 `settle-scratch-rests.ts` for what that landing's word gives a
-letting-go to rest on, and `settle-scratch-here.ts` for that asking
-by this machine's own records),
+letting-go to rest on, `settle-scratch-here.ts` for that asking
+by this machine's own records, and `settle-landed-recorded.ts` for
+that asking with the session's record written as it ends, by the
+landing's word it was handed and the archive that word names),
 a machine asked, before a session quits where it runs, what its
 arrival would refuse of that session's trees (`lands.ts`,
 `lands-here.ts` for the ask by this machine's own home, records,

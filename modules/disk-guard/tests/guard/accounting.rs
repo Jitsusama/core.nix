@@ -186,6 +186,7 @@ pub(crate) fn counted(disk: u64, at: f64) -> Counted {
         notes: Vec::new(),
         walked_of: None,
         whole: true,
+        ended: false,
     }
 }
 

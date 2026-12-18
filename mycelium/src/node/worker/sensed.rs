@@ -12,9 +12,10 @@
 //!
 //! What a reader says is the lanes' account's word, any lane's, and
 //! the tray marks it so ([`Shared::lanes_found`]). A lane reads as the
-//! session of the hold the kernel names its process in, whatever fence
-//! that hold was started in, and never by what it says of itself
-//! beyond the address ([`Shared::lane_sensed`]). A read it is refused
+//! session of the hold the kernel names its process in, at the fence
+//! this node says it started that hold in ([`read_at`]), and never by
+//! what it says of itself beyond the address
+//! ([`Shared::lane_sensed`]). A read it is refused
 //! is said on the node's log by that hold, with no word of the ask
 //! and with what no answer says: whether a cell that senses here goes
 //! by the address asked ([`refused`]). A wait it is refused is said
@@ -123,10 +124,21 @@ pub(super) async fn keep<S: Store>(
             // An asker that hangs up leaves its wait. What can be
             // answered at once is answered first, so one that closed
             // its side once it had asked is no hang-up.
+            let fence = read_at(shared, &hold);
+            let lane = (wake.as_str(), fence);
             let reply = tokio::select! {
                 biased;
-                reply = shared.lane_sensed(&wake, &read.cell, read.after, within) => reply,
+                reply = shared.lane_sensed(lane, &read.cell, read.after, within) => reply,
                 _ = lines.next_line() => return,
+            };
+            // A hold said strict while its wait stood is answered as
+            // one that asks now, at once: a wait is judged as it ends.
+            let now = read_at(shared, &hold);
+            let reply = if now == fence {
+                reply
+            } else {
+                let lane = (wake.as_str(), now);
+                shared.lane_sensed(lane, &read.cell, read.after, None).await
             };
             match &reply {
                 Ok(Response::Sensed(_)) => {
@@ -237,6 +249,22 @@ const HERE: &str = "what the node reads of its own machine";
 
 /// What a wait refused is said as having been refused ([`refused`]).
 const WAIT: &str = "a wait for what a cell senses";
+
+/// The fence a read from the hold `hold` is judged at: the one this
+/// node says it started that hold in, by its own sealed word alone
+/// ([`reads::nodes_word`]), as the rows a lane is named are judged
+/// ([`senseable`]); and the strictest where it says none of the hold,
+/// or what says it isn't the node's word alone, as it never is where
+/// this node's sessions run as its own account, one of which may
+/// write it ([`reads::reader`]). Nothing a presence or the asker says
+/// of a fence is weighed.
+fn read_at<S>(shared: &Shared<S>, hold: &str) -> Kind {
+    if !shared.starts_apart {
+        return Kind::Strict;
+    }
+    let told = reads::nodes_word(shared, hold).ok().flatten();
+    told.unwrap_or(Kind::Strict)
+}
 
 /// Says on the node's log that a read of a cell's tray, or a wait on
 /// it, was refused, `what` and why in the node's own words, by the

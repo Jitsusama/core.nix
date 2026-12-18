@@ -338,6 +338,30 @@ create_within=120
 # for its whole two minutes and asked about for two more left that
 # delete seconds before the node's kill.
 answer_within=240
+# The seconds a make by the cloud's API waits for its insert to end
+# before it answers with the VM the insert names, the insert running
+# still, once the cloud says that VM's disks as made of the image and
+# the data asked (insert_made). The cloud ended the inserts of the 22
+# rooms home made on 17 and 18 December 1 min 36 s to 7 min 19 s after
+# taking them, each filling its 1 TB data disk of the snapshot before
+# its VM ran, 9 of them past the make's 240 s, which would have failed
+# the make and deleted each; and home's node heard the make of one of
+# them 139 s after it asked (GEC99M 826f526f). A refusal said in these
+# seconds still ends the make, or tries the next zone: the project's
+# refused inserts said a zone out of stock 4.4 s on and a quota run
+# out 10 to 16 s on (10 December). One said later, as a zone out of
+# stock was 3 min 42 s and 8 min 8 s into a fill (5 December), would
+# have outrun the make's wait anyway; the place's first link reads it
+# and says the place gone (host_key), so its node releases it.
+insert_within=15
+# The longest a place's first link waits on an insert its make left
+# running before it asks the VM for its host key as of one made: past
+# the 7 min 19 s the longest insert above took, and short of the
+# fifteen minutes a node gives a first link (mycelium's
+# UNHEARD_HELLO_WITHIN) with the five a host key is then waited on.
+insert_runs_for=540
+# The seconds between two asks about an insert a first link waits on.
+insert_every=10
 # The seconds between two asks about a create still being made.
 ask_every=5
 # The seconds a make gives a clone of its zone's filled disk, the ask
@@ -1273,7 +1297,7 @@ make_machine() {
   local logged taken booted disk_id data data_kept filled tried=() scheduling made_labels carries account
   local make_by settle_by left asked=() began=${EPOCHREALTIME} by as at data_named='' cloned_of='' data_at
   local data_fill data_of took the_filled clones_of='' cloned tidy_by unmade strays=()
-  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of='' words=()
+  local todo=() nth=0 first spent='' again='' skipped_at=0 filled_over turn_of='' words=() running
   as=
   make_by=$(date +%s)
   make_by=$((make_by + answer_within))
@@ -1453,6 +1477,9 @@ make_machine() {
   data_at=${data#*,size=}
   data_at=${data_at%%GB*}
   data_of=${data##*,source-snapshot=}
+  # The data disk the VM is made with, which a create still running
+  # is read for too (insert_made).
+  [[ "${data_kept}" = none ]] || data_named=${name}-${data_disk}
   # One key for the link, pinned there to the link alone, and one for
   # `run`, for an account that may run anything but sudo.
   ssh-keygen -q -t ed25519 -N '' -C "${from}-links-${name}" -f "${dir}/key"
@@ -1593,7 +1620,6 @@ make_machine() {
       # Both disks are read in one curl where this make has a token
       # of the cloud's API, and by gcloud, one call each, where it
       # has none or the API didn't answer for one.
-      [[ "${data_kept}" = none ]] || data_named=${name}-${data_disk}
       left=$(wait_left 20 "${settle_by}")
       api_reads_made "${name}" "${zone}" "${data_named}" "${left}"
       [[ -z "${api_left}" ]] || {
@@ -1678,7 +1704,10 @@ make_machine() {
           keep_filled "${zone}" "${data_of}" "${data_kept}" "${data_at}" "${tidy_by}"
       fi
       took=$(api_since "${began}")
-      ! api_road || make_says "${name}" "${by}" "${as}" "made in ${zone} ${took} s after it was asked${filled_said}"
+      running=
+      [[ ! -s "${dir}/insert" ]] || running=", its insert running still"
+      ! api_road ||
+        make_says "${name}" "${by}" "${as}" "made in ${zone} ${took} s after it was asked${filled_said}${running}"
       jq -nc --arg place "${name}" --arg until "${until}" \
         '{place: $place, machine: $place, until: $until}'
       return 0
@@ -1723,7 +1752,11 @@ make_machine() {
 # anything, asking after the insert again and again (GEC99M d760df82:
 # 68.7 and 110.4 CPU s a make at home). The insert is written in the
 # place's folder once the cloud names it, as still_making writes
-# one, and waited on to the make's own end. One the cloud ends with
+# one, and waited on for insert_within seconds: one running still
+# then whose VM the cloud says made of what was asked (insert_made)
+# is that VM, the insert kept in the place's `insert` for its first
+# link to read the end of (host_key); any other is waited on to the
+# make's own end. One the cloud ends with
 # an error is its refusal, written in the place's `answer` as
 # gcloud's is, for the zone's stock to be read of. What the API
 # doesn't take goes to gcloud, as it always was, with why in
@@ -1775,8 +1808,20 @@ asks_create() {
       op=$(api_did name) || op=
       [[ "${op}" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || op=unnamed
       printf '%s %s %s\n' "${name}" "${zone}" "${op}" >>"${dir}/asked"
-      left=$(wait_left "${answer_within}")
+      left=$(wait_left "${insert_within}")
       within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
+      if [[ "${ended}" = 1 && "${api_left}" = "the cloud's API said no end of the create of ${name} in time" ]]; then
+        if insert_made "${name}" "${zone}"; then
+          printf '%s\n' "${op}" >"${dir}/insert"
+          api_did target
+          return 0
+        fi
+        # A VM the cloud doesn't say whole yet is waited on as
+        # every insert was, to the make's own end.
+        ended=0
+        left=$(wait_left "${answer_within}")
+        within=${left} api_waits "${zone}" "the create of ${name}" 2>"${dir}/answer" || ended=$?
+      fi
       if [[ "${ended}" = 0 ]]; then
         id=$(api_did target) || id=
         # An insert that says no id of what it made, which none has
@@ -1829,6 +1874,31 @@ asks_create() {
     id=$(still_making 124 "${name}" "${zone}") || return 1
   }
   printf '%s\n' "${id}"
+}
+
+# Whether the insert in api_op, of the VM $1 in zone $2, running still,
+# has made that VM as far as a make reads it: it names the VM's id, and
+# the cloud's API says, in one curl, the boot disk's image and id and,
+# where the make has a data disk, the snapshot or the disk it was made
+# of. Where the cloud says those before the insert ends, the make
+# needn't wait for a fill of the data disk to end. Whether what they
+# are made of is what was asked is the make's to judge after, as of
+# an insert that ended. A disk not said, or a read not answered, is
+# no VM made yet, and the insert is waited on as it always was.
+insert_made() {
+  local name=$1 zone=$2 image id left made_of
+  id=$(api_did target) || id=
+  [[ "${id}" =~ ^[0-9]+$ ]] || return 1
+  left=$(wait_left 10)
+  api_reads_made "${name}" "${zone}" "${data_named}" "${left}"
+  [[ -z "${api_left}" ]] || return 1
+  api_read boot "${name}" || return 1
+  read -r image id < <(api_says boot || true) || true
+  [[ "${image}" =~ ^[0-9]+$ && "${id}" =~ ^[0-9]+$ ]] || return 1
+  [[ -n "${data_named}" ]] || return 0
+  made_of=$(api_says filled) || made_of=
+  [[ -n "${made_of}" ]] || made_of=$(api_says cloned) || made_of=
+  [[ -n "${made_of}" ]]
 }
 
 # The seconds a wait of $1 may take and still end by $2, the make's own
@@ -1991,7 +2061,8 @@ mark_released() {
 }
 
 # Waits for the VM at place $1, in folder $2, to publish its host key,
-# and writes it to known_hosts there. A VM gone is said at once. The key
+# and writes it to known_hosts there, once the insert its make left
+# running has ended (insert_ends). A VM gone is said at once. The key
 # is read once, at the first link, before any cell runs there, and kept:
 # any process on the VM may write its guest attributes, so a key read
 # later could be a cell's, and a VM made again under the same name by
@@ -2007,6 +2078,7 @@ host_key() {
   zone=$(<"${dir}/zone")
   [[ -s "${dir}/id" && -s "${dir}/disk" ]] ||
     fail "${name} keeps no instance or disk id, so no host key is its own"
+  insert_ends "${name}" "${dir}" "${zone}"
   for _ in $(seq 60); do
     same_vm "${name}" "${dir}" "${zone}"
     key=$(gcloud compute instances get-guest-attributes "${name}" --project="${project}" \
@@ -2023,6 +2095,40 @@ host_key() {
   new=$(mktemp "${dir}/known_hosts.XXXXXX")
   printf '%s %s\n' "${name}" "${key}" >"${new}"
   mv -f "${new}" "${dir}/known_hosts"
+}
+
+# Waits on the insert a make answered before its end, which the place
+# in folder $2 keeps in `insert`, for at most insert_runs_for seconds,
+# asking gcloud after it every insert_every. One done with no error is
+# taken from the folder, and the VM is then as one a make waited out.
+# One done with an error made no VM, or one the cloud is taking back,
+# so the place is said gone, in mycelium's words, and its node releases
+# it, which deletes whatever the insert left. One running still at the
+# end, or never read, is left for a link still to read the key, and the
+# host key is asked as of a VM made: the key of a VM that never booted
+# is never said, so nothing is let in by it, and a key said is of a VM
+# booted, whose insert ended done, so a link that has it asks no more.
+insert_ends() {
+  local name=$1 dir=$2 zone=$3 op said status code by now
+  [[ -s "${dir}/insert" ]] || return 0
+  op=$(<"${dir}/insert")
+  [[ "${op}" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || return 0
+  by=$(date +%s)
+  by=$((by + insert_runs_for))
+  while :; do
+    if said=$(within=20 gcloud compute operations describe "${op}" --project="${project}" \
+      --zone="${zone}" --format='value(status,error.errors[0].code)' 2>/dev/null); then
+      IFS=$'\t' read -r status code <<<"${said}" || true
+      if [[ "${status}" = DONE ]]; then
+        [[ -z "${code}" ]] || gone "${name}'s insert ${op} ended with ${code}, so its VM was never made"
+        rm -f "${dir}/insert"
+        return 0
+      fi
+    fi
+    now=$(date +%s)
+    ((now + insert_every < by)) || return 0
+    sleep "${insert_every}"
+  done
 }
 
 # The place whose VM and boot disk a start or a stop read by the
@@ -2312,9 +2418,22 @@ reach() {
   # as ssh does: a dial alone after it opened a second tunnel to the
   # same silent machine, failing as the first did in as long again
   # (20JEF4 47096f1e).
-  local mastering=0
+  # A link or a bulk stream, which `carried` times, says its stages
+  # here, the master's last: ridden it takes a word's round trip, and
+  # dialled it holds the tunnel's gcloud, its WebSocket and ssh's
+  # greeting, key exchange and sign-in. What follows, from ssh's begin
+  # to the far end's first line, the node's journal times itself.
+  local mastering=0 had='to find no master, so its ssh dials alone'
   if ((${#sharing[@]} > 0)); then
     mastered "${persist}" "${fresh}" "${tag}" "${user}@${name}" "${pinned[@]}" || mastering=$?
+    ((mastering != 0)) || had='to have its master; its ssh begins now'
+    ((mastering != 4)) || had='for a master the machine never answered'
+  fi
+  if [[ -n "${staged:-}" ]]; then
+    lapsed
+    echo "gcp-provider: ${staged}, ${lap} s ${had}" >&2
+  fi
+  if ((${#sharing[@]} > 0)); then
     if ((mastering == 4)); then
       echo "gcp-provider: ${name} didn't answer the dial of its master, so it isn't dialled again alone" >&2
       exit 255
@@ -2809,7 +2928,7 @@ bulk() {
 # Carries the stream mycelium asks as $1, `link` or `bulk`, to the far
 # end of the same name on the place the rest of the words name.
 carried() {
-  local word=$1 asked name dir
+  local word=$1 asked name dir lapped=${EPOCHREALTIME//[!0-9]/} lap staged
   shift
   [[ "${1:-}" = --realm ]] || fail "${word} takes --realm REALM PLACE"
   asked=${2:-}
@@ -2828,8 +2947,23 @@ carried() {
   # the fifteen seconds in which a master knows a dead path, and a dial
   # in them fails at its word through the master (mastered); the next
   # finds none and asks.
-  link_rides "${name}" || said_of_vm "${name}" "${dir}"
+  #
+  # Each stage before the far end is dialled is timed and said in one
+  # line, which a node writes in its journal beside the link: a healthy
+  # dial of a machine just started took 21 to 28 s from its begin to
+  # the far end's first line, and nothing said which stage held it
+  # (20JEF4 20428e6c; K205V7 d8380c84). reach says it, as it dials.
+  if link_rides "${name}"; then
+    lapsed
+    staged="the ${word} to ${name} took ${lap} s to read that its VM runs (a master answered)"
+  else
+    said_of_vm "${name}" "${dir}"
+    lapsed
+    staged="the ${word} to ${name} took ${lap} s to read that its VM runs (the cloud was asked)"
+  fi
   host_key "${name}" "${dir}"
+  lapsed
+  staged+=", ${lap} s to read its key"
   # The far end's key is pinned to `mycelium --realm REALM ssh --from
   # FROM`, which runs nothing but its end of the link. What it says on
   # its error output goes through far_said, so the word that a VM is
@@ -2841,6 +2975,15 @@ carried() {
   # being passed on after ssh ended.
   reach "${name}" "${dir}" mycelium "${dir}/key" -T yes mycelium "${word}" --realm "${realm}" \
     2> >(far_said || true)
+}
+
+# Sets `lap` to the seconds, to the thousandth, since the microsecond
+# of the epoch `lapped` holds, and lays `lapped` at now, so each call
+# times the stage since the last. Both are the caller's.
+lapsed() {
+  local now=${EPOCHREALTIME//[!0-9]/}
+  printf -v lap '%d.%03d' $(((now - lapped) / 1000000)) $(((now - lapped) / 1000 % 1000))
+  lapped=${now}
 }
 
 # Whether a master answers for the link's account at the place $1,

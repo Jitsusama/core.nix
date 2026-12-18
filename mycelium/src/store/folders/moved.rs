@@ -501,7 +501,9 @@ impl Folders {
         let facts_of = |body: &Value| {
             #[cfg(test)]
             self.counted.parsed.fetch_add(1, Ordering::Relaxed);
-            Facts::deserialize(body).ok().map(Arc::new)
+            let facts = Facts::deserialize(body).ok().map(Arc::new);
+            // Read anew, so whose process it names may be new too.
+            facts.inspect(|facts| self.hands(facts))
         };
         let pending = waited.values().filter(|one| !one.given_up).count();
         let mut looked = Looked::default();
