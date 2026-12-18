@@ -18,34 +18,11 @@ import {
 	type HolderFacts,
 	holderOf,
 } from "../../../../extensions/quest-workflow/starts/hypha-holder.ts";
-import type { LivenessAsked } from "../../../../lib/mesh/on-quest.ts";
-import type { Presence } from "../../../../lib/mesh/presence.ts";
-
-const HYPHA = "QEST-20261218-AAA111";
-
-function presence(session: string, over: Partial<Presence> = {}): Presence {
-	return {
-		session,
-		addresses: [session.toUpperCase()],
-		groups: [],
-		worksOn: "",
-		owns: [],
-		busy: false,
-		at: "2026-12-18T05:00:00.000Z",
-		quest: HYPHA,
-		...over,
-	};
-}
-
-/** A machine that says each session stands as `standing` names it. */
-function machine(standing: Record<string, string> = {}): LivenessAsked {
-	return {
-		census: async (everyone) => ({
-			present: everyone.filter((one) => standing[one.session] !== "gone"),
-		}),
-		liveness: async (one) => standing[one.session] ?? "present",
-	};
-}
+import {
+	TIP_HYPHA as HYPHA,
+	tipMachine as machine,
+	tipPresence as presence,
+} from "../support/tip-stand-ins.ts";
 
 /** The facts of a machine named skiff, with nothing recorded and nobody present. */
 function facts(over: Partial<HolderFacts> = {}): HolderFacts {
