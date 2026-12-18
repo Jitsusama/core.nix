@@ -158,12 +158,15 @@ async fn sent(seen: &mut watch::Receiver<u64>, moved: u64) {
 // costly is built less often and no change of it is dropped: a
 // watch told of a change while its kind rests is given the resting
 // build, sleeps out the rest, and asks once more when it is over,
-// not window after window meanwhile.
+// not window after window meanwhile. So is a watch begun in the
+// rest, whose first answer is that build, and one whose client asks
+// its `when` again in the rest: no word of a change is still to come
+// to wake either, and each is owed the change the build lacks.
 #[tokio::test(start_paused = true)]
 async fn a_watch_of_a_costly_kind_is_sent_each_change_once_its_kind_has_rested() {
     let kind = "costly-alone";
     let holds = Costly::of([(kind, COST)]);
-    let (mut seen, _when) = watched(&holds, kind);
+    let (mut seen, when) = watched(&holds, kind);
     sent(&mut seen, 0).await;
     for change in 1..=2 {
         holds.moves(kind);
@@ -172,7 +175,12 @@ async fn a_watch_of_a_costly_kind_is_sent_each_change_once_its_kind_has_rested()
     // Three builds say what the kind costs, and the third rests it.
     let third = Instant::now();
     holds.moves(kind);
-    tokio::time::sleep(BETWEEN_SENDS * 2).await;
+    // A window and a half on the watch has asked once and found the
+    // kind resting; its client then asks its `when` again.
+    tokio::time::sleep(BETWEEN_SENDS * 3 / 2).await;
+    when.send_replace(None);
+    // The rest of two windows, of a rest of three or more.
+    tokio::time::sleep(BETWEEN_SENDS / 2).await;
     assert_eq!(
         *seen.borrow(),
         2,
@@ -180,6 +188,9 @@ async fn a_watch_of_a_costly_kind_is_sent_each_change_once_its_kind_has_rested()
          or more, the watch is not yet sent it"
     );
     holds.moves(kind);
+    // A watch begun now is told of nothing more until the rest ends.
+    let (mut late, _late_when) = watched(&holds, kind);
+    sent(&mut late, 2).await;
     sent(&mut seen, 4).await;
     let waited = third.elapsed();
     // A tick of the timer past the bound, which a rest that ends
@@ -189,14 +200,18 @@ async fn a_watch_of_a_costly_kind_is_sent_each_change_once_its_kind_has_rested()
         "it is sent both changes made in the rest a window after that ends at the \
          most, {waited:?} after the build that began it"
     );
+    sent(&mut late, 4).await;
     assert_eq!(
         Building::of_process().taken()[kind].asks,
-        5,
-        "its first answer, two changes, one ask that found the kind resting and one \
-         once the rest was over: it asked no more while the kind rested"
+        8,
+        "its first answer, two changes, one ask that found the kind resting, its \
+         `when` asked again and one once the rest was over; and of the watch begun \
+         in the rest its first answer and one once the rest was over: neither \
+         asked window after window while the kind rested"
     );
     holds.moves(kind);
     sent(&mut seen, 5).await;
+    sent(&mut late, 5).await;
 }
 
 // A node makes some things once for the kinds built at one moment:
@@ -224,7 +239,7 @@ async fn kinds_that_rest_unlike_are_still_built_at_one_moment() {
     }
     let built = kinds.map(|kind| holds.built_at(kind));
     assert!(
-        (5..=7).contains(&built[0].len()),
+        (5..=6).contains(&built[0].len()),
         "a kind that rests three seconds or more is built a window apart until \
          three builds say what it costs, and then each four or five seconds: {:?}",
         built[0]
