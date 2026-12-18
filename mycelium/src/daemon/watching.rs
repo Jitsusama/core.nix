@@ -41,17 +41,19 @@ pub(super) struct Watching {
 /// moved inside it since it was last sent, held back or not. Asked a
 /// limit or some fields, it holds and sends what `cut` says ([`Cut`]).
 ///
-/// Records built for another watch within [`BETWEEN_SENDS`] are shared
-/// though `told` has counted past them, so a stream of changes builds a
-/// kind once each [`BETWEEN_SENDS`] however many watch it. Given such,
-/// the watch asks again once [`BETWEEN_SENDS`] passes, when a newer build
-/// may be made, so the last change of a stream still reaches it, within
-/// twice [`BETWEEN_SENDS`].
+/// Records built for another watch are shared while their kind rests,
+/// [`BETWEEN_SENDS`] or longer where its builds are costly, though
+/// `told` has counted past them, so a stream of changes builds a kind
+/// once each rest however many watch it. Given such, the watch asks
+/// again once the rest is over, when a newer build may be made, so the
+/// last change of a stream still reaches it, within twice
+/// [`BETWEEN_SENDS`] or within its kind's rest where that is longer.
 ///
-/// A watch woken, or given such a build, asks at the moment the daemon's
-/// watches woken before it wait for, of whatever kind, where that is
-/// still to come and no sooner than [`BETWEEN_SENDS`] after the moment it
-/// last asked at and sent ([`asks_at`]): the kinds they watch are then
+/// A watch woken, or given such a build of a kind that rests no longer
+/// than [`BETWEEN_SENDS`], asks at the moment the daemon's watches
+/// woken before it wait for, of whatever kind, where that is still to
+/// come and no sooner than [`BETWEEN_SENDS`] after the moment it last
+/// asked at and sent ([`asks_at`]): the kinds they watch are then
 /// built one after another there, as of that moment, and none of them
 /// asks later than [`BETWEEN_SENDS`] after it was woken. Its window to
 /// ask runs from the moment it asked at and not from the end of its
@@ -77,7 +79,7 @@ pub(super) async fn keep_watching<H: Holds>(
     let Some(first) = held(&holds, &kind, at, None).await else {
         return;
     };
-    let behind = first.behind;
+    let until = first.until;
     let all = first.build.records();
     let within = cut.held(holds.as_ref(), &kind, all, keys.as_deref());
     let watched = all.iter().filter(|(key, _)| match &within {
@@ -101,7 +103,7 @@ pub(super) async fn keep_watching<H: Holds>(
     // for both, when its first answer went.
     let mut sent_at = Instant::now();
     let mut paced_from = sent_at;
-    let mut again = asks_again(holds.as_ref(), behind, paced_from);
+    let mut again = asks_again(holds.as_ref(), until, paced_from);
     loop {
         let owed = tokio::time::sleep_until(again.unwrap_or_else(Instant::now));
         // The moment it waited until, where it waited to one.
@@ -129,7 +131,7 @@ pub(super) async fn keep_watching<H: Holds>(
             return;
         };
         let asked = moment.unwrap_or_else(Instant::now);
-        again = asks_again(holds.as_ref(), now.behind, asked);
+        again = asks_again(holds.as_ref(), now.until, asked);
         let all = now.build.records();
         let within = cut.held(holds.as_ref(), &kind, all, keys.as_deref());
         let Some(answered) = sent.answer_within(
@@ -181,14 +183,15 @@ fn asks_at(holds: &impl Holds, asked: Instant) -> Instant {
 }
 
 /// When a watch that asked at `asked` asks again of its own accord:
-/// where what it was given may lack a change it was told of (`behind`),
-/// at the moment a watch woken now would ([`asks_at`]), which is no
-/// sooner than [`BETWEEN_SENDS`] after `asked`, as by then a newer build
-/// may be made, and which the watches woken meanwhile wait for with it,
-/// so its kind is built with theirs; else never, as `told` wakes it for
-/// the next.
-fn asks_again(holds: &impl Holds, behind: bool, asked: Instant) -> Option<Instant> {
-    behind.then(|| asks_at(holds, asked))
+/// where what it was given may lack a change it was told of, its kind
+/// resting `until` then, at the moment a watch woken now would
+/// ([`asks_at`]), which is no sooner than [`BETWEEN_SENDS`] after
+/// `asked` and which the watches woken meanwhile wait for with it, so
+/// its kind is built with theirs, or at `until` where that is later,
+/// as only then may a newer build be made; else never, as `told` wakes
+/// it for the next.
+fn asks_again(holds: &impl Holds, until: Option<Instant>, asked: Instant) -> Option<Instant> {
+    until.map(|until| asks_at(holds, asked).max(until))
 }
 
 /// `kind`'s records as `holds` holds them once its `told` has counted to

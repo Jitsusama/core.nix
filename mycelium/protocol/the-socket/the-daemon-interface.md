@@ -1777,9 +1777,13 @@ A watch sends what
 changed by key, with only the fields that differ, a dropped one as null;
 nothing while nothing changes; and no sooner than a second after its
 last send, so a reader too slow for it is sent the latest rather than a
-backlog. Every watch of a kind shares one reading of its records each
-second, so while they change steadily a change may reach a watch up to
-two seconds after it was made; a lone change still goes within a second.
+backlog. Every watch of a kind shares one reading of its records, made
+no sooner after the reading before it than a second or 1,500 times the
+processor time the middle one of the kind's last three readings took,
+whichever is longer, and five seconds at the most. So while a kind
+changes steadily a change may reach a watch up to two seconds after it
+was made, or as long after as the kind rests where that is longer; a
+lone change goes within a second once the kind's rest is over.
 A watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since

@@ -295,6 +295,7 @@ fn kept(rose: BTreeMap<String, building::Taken>) -> BTreeMap<String, Builds> {
             asks: taken.asks,
             made: taken.made,
             milliseconds: taken.nanoseconds / 1_000_000,
+            rests_ms: taken.rests_ms(),
         };
         (kind, builds)
     });

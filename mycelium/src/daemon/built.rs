@@ -1,6 +1,8 @@
 //! Each kind's records built once for every watch of it, and at most once
 //! for each [`BETWEEN_SENDS`], however its watches' wakings fall, and the
-//! one moment the watches woken of any kind ask at.
+//! one moment the watches woken of any kind ask at. A kind whose builds
+//! are costly is built less often than that, in proportion to what they
+//! take ([`super::rested`]).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -9,6 +11,7 @@ use tokio::time::Instant;
 
 use super::building::Building;
 use super::records::{Build, shared};
+use super::rested::{Took, spent};
 use super::{BETWEEN_SENDS, Holds};
 
 /// A kind's records as last built: the count of its `told` they were
@@ -21,6 +24,9 @@ struct Last {
     at: Instant,
     /// The records.
     build: Arc<Build>,
+    /// What the kind's latest builds took, this one the newest, which
+    /// says how long it rests before it is built anew.
+    took: Took,
 }
 
 /// The records a watch is given, and whether they may lack a change it was
@@ -30,12 +36,12 @@ pub struct Given {
     /// The records.
     pub build: Arc<Build>,
     /// Whether they were built at another count than the watch asked at,
-    /// shared from a build made within [`BETWEEN_SENDS`] before, so may
-    /// lack a change it was told of: it then asks again once that time
-    /// passes, when a newer build may be made.
+    /// shared from a build its kind still rests after, so may lack a
+    /// change it was told of: it then asks again once the rest is over,
+    /// when a newer build may be made.
     pub behind: bool,
-    /// The moment a newer build may be made, where these may lack a
-    /// change.
+    /// The moment the kind's rest is over and a newer build may be
+    /// made, where these may lack a change.
     pub until: Option<Instant>,
 }
 
@@ -54,6 +60,13 @@ pub struct Given {
 /// read different counts, so a build for each count made one for each
 /// watch: on 27 November a node's watches spent 54% of its one thread
 /// building records, and a watch took 4 to 6 seconds to go live.
+///
+/// A kind rests longer than that where its builds are costly: as many
+/// times the processor time they take as [`Took::rests`] says, so what
+/// a kind costs its node is bounded however much the realm holds. A
+/// watch told of a change while its kind rests is given the resting
+/// build and the moment the rest is over, and asks again then, so no
+/// change is dropped and none waits longer than the rest.
 ///
 /// The watches woken of any kind ask at one moment ([`Built::due`]), so
 /// the kinds they watch are built one after another there, each of what
@@ -90,9 +103,9 @@ impl Built {
 
     /// `kind`'s records as `holds` holds them once its `told` has counted
     /// to `told`. The build made at that count is shared by every watch
-    /// asking at it; one made within [`BETWEEN_SENDS`] before is shared
-    /// too, though made at another count, saying so, as it may lack the
-    /// change asked at. A daemon changes what it holds before it counts,
+    /// asking at it; one the kind still rests after is shared too,
+    /// though made at another count, saying so and when the rest is
+    /// over, as it may lack the change asked at. A daemon changes what it holds before it counts,
     /// so records built at a count hold at least that change.
     pub fn records(&self, holds: &impl Holds, kind: &str, told: u64) -> Option<Given> {
         self.records_at(holds, kind, told, None)
@@ -106,9 +119,11 @@ impl Built {
     /// so the kind built last at one is built anew though it is asked
     /// first at the next, less than that after its build. The ask is
     /// counted for its process once it is answered, and with it a
-    /// build made for it and the time that took, from the lock on the
-    /// builds until it stands to be shared ([`Building`]); an ask for
-    /// a kind `holds` doesn't hold counts nothing.
+    /// build made for it, the time that took, from the lock on the
+    /// builds until it stands to be shared, and the rest it sets
+    /// ([`Building`]); an ask for a kind `holds` doesn't hold counts
+    /// nothing. A build's rest is counted from the processor time its
+    /// thread took over the same span.
     pub fn records_at(
         &self,
         holds: &impl Holds,
@@ -121,6 +136,7 @@ impl Built {
         // first's build rather than each making their own.
         let mut builds = self.builds.lock().unwrap_or_else(PoisonError::into_inner);
         let now = Instant::now();
+        let mut took = Took::default();
         if let Some(last) = builds.get(kind) {
             let build = Arc::clone(&last.build);
             if last.told == told {
@@ -131,26 +147,32 @@ impl Built {
                     until: None,
                 });
             }
-            if now < last.at + BETWEEN_SENDS {
+            let until = last.at + last.took.rests();
+            if now < until {
                 count.asked(kind);
                 return Some(Given {
                     build,
                     behind: true,
-                    until: None,
+                    until: Some(until),
                 });
             }
+            took = last.took;
         }
+        let began = spent();
         let fresh = holds.records_at(kind, moment)?;
         let before = builds.get(kind).map(|last| last.build.shared_records());
         let records = shared(before.as_deref(), fresh);
         let build = Arc::new(Build::after(records, before));
+        let took = took.with(spent().saturating_sub(began));
         let last = Last {
             told,
             at: moment.unwrap_or(now),
             build: Arc::clone(&build),
+            took,
         };
         builds.insert(kind.to_owned(), last);
         count.made(kind, now.elapsed());
+        count.rests(kind, took.rests());
         Some(Given {
             build,
             behind: false,

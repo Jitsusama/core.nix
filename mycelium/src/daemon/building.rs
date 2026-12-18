@@ -29,6 +29,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
+use super::BETWEEN_SENDS;
+
 /// How many kinds one line names, the costliest first: a node holds
 /// some thirty, and its log is told a line a minute at the most.
 const KINDS_SAID: usize = 6;
@@ -50,8 +52,21 @@ impl Taken {
     /// How long its newest build rests it, in milliseconds, where
     /// that is longer than every kind rests.
     #[must_use]
-    pub const fn rests_ms(&self) -> Option<u64> {
-        None
+    pub fn rests_ms(&self) -> Option<u64> {
+        let longer = self.rests > BETWEEN_SENDS;
+        longer.then(|| u64::try_from(self.rests.as_millis()).unwrap_or(u64::MAX))
+    }
+
+    /// What a line says of how long its newest build rests it, to a
+    /// tenth of a second, or nothing where it rests as every kind
+    /// does.
+    fn rests_said(&self) -> String {
+        let tenths = self.rests_ms().unwrap_or_default() / 100;
+        match (tenths / 10, tenths % 10) {
+            (0..=1, 0) | (0, _) => String::new(),
+            (seconds, 0) => format!(" with rests of {seconds} s"),
+            (seconds, tenth) => format!(" with rests of {seconds}.{tenth} s"),
+        }
     }
 }
 
@@ -94,10 +109,10 @@ impl Building {
         });
     }
 
-    /// Notes that `kind`'s newest build rests it for `rests`, where
-    /// the kind has been counted.
+    /// Notes that `kind`'s newest build rests it for `rests` before
+    /// it is built anew.
     pub fn rests(&self, kind: &str, rests: Duration) {
-        todo!("{kind} rests {rests:?} once built, by {self:?}")
+        self.count(kind, |taken| taken.rests = rests);
     }
 
     /// What each kind has taken so far.
@@ -121,8 +136,9 @@ impl Building {
     }
 }
 
-/// What each kind took between two readings, `before` and `now`: a
-/// kind nothing asked for between them is left out.
+/// What each kind took between two readings, `before` and `now`, and
+/// the rest it stands at in `now`: a kind nothing asked for between
+/// them is left out.
 #[must_use]
 pub fn rose(
     before: &BTreeMap<String, Taken>,
@@ -136,7 +152,8 @@ pub fn rose(
             nanoseconds: now.nanoseconds.saturating_sub(before.nanoseconds),
             rests: Duration::ZERO,
         };
-        (rose != Taken::default()).then(|| (kind.clone(), rose))
+        let rests = now.rests;
+        (rose != Taken::default()).then(|| (kind.clone(), Taken { rests, ..rose }))
     });
     rose.collect()
 }
@@ -146,7 +163,10 @@ pub fn rose(
 /// built. The kinds built are named by the time they took, the
 /// costliest first and those that took alike by name, [`KINDS_SAID`]
 /// of them, and the rest are counted; a kind asked for and never
-/// built is not named.
+/// built is not named. A kind its newest build rests for longer than
+/// every kind rests says so, so a log shows which kinds are built
+/// less often for what they cost, and which stand at the longest
+/// rest.
 #[must_use]
 pub fn said(rose: &BTreeMap<String, Taken>) -> Option<String> {
     line(rose, "watches' records built in the last minute", true)
@@ -175,8 +195,8 @@ fn line(rose: &BTreeMap<String, Taken>, opens: &str, of_asks: bool) -> Option<St
             (true, 0) => format!(" of {asks} asks"),
             (true, _) => format!(" of {asks}"),
         };
-        let milliseconds = taken.nanoseconds / 1_000_000;
-        format!("{kind} {made}{of} in {milliseconds} ms")
+        let (milliseconds, rests) = (taken.nanoseconds / 1_000_000, taken.rests_said());
+        format!("{kind} {made}{of} in {milliseconds} ms{rests}")
     });
     let named = named.collect::<Vec<_>>().join(", ");
     let more = match built.len().saturating_sub(KINDS_SAID) {

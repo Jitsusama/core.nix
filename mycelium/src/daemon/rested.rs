@@ -1,8 +1,26 @@
 //! How long a kind's records rest once built, before a watch may
 //! have them built anew: in proportion to the processor time its
 //! builds take.
+//!
+//! A kind built once each [`BETWEEN_SENDS`] costs its node whatever
+//! its builds take, each second, and a build takes longer the more
+//! the realm holds: a node of 334 sessions built its carries in 17 ms
+//! and its networks in 15 ms, each about once a second, and its
+//! watches' builds were a fifth of the processor time it took. A
+//! kind that rests [`RESTS`] times what its builds take costs one
+//! part in [`RESTS`] of a core however much the realm holds, until
+//! its rest reaches [`RESTS_AT_MOST`], past which the cost grows and
+//! what a viewer is shown grows no older.
+//!
+//! What a build takes is its thread's processor time, not the time
+//! that passed: a core's share is what the rest bounds, and a build
+//! a busy machine kept waiting cost the node no more for the wait.
 
 use std::time::Duration;
+
+use rustix::time::{ClockId, clock_gettime};
+
+use super::BETWEEN_SENDS;
 
 /// How many times the processor time a kind's builds take it rests
 /// before it is built anew.
@@ -10,6 +28,16 @@ pub const RESTS: u32 = 1_500;
 
 /// The longest a kind rests, however long its builds take.
 pub const RESTS_AT_MOST: Duration = Duration::from_secs(5);
+
+/// The processor time this thread has taken so far, as its kernel's
+/// clock of it says: what a build took is the difference of two.
+#[must_use]
+pub fn spent() -> Duration {
+    let spent = clock_gettime(ClockId::ThreadCPUTime);
+    let seconds = u64::try_from(spent.tv_sec).unwrap_or_default();
+    let nanoseconds = u32::try_from(spent.tv_nsec).unwrap_or_default();
+    Duration::new(seconds, nanoseconds)
+}
 
 /// The processor time a kind's latest builds took, the oldest first:
 /// the three its rest is counted from.
@@ -24,16 +52,25 @@ impl Took {
         Self([middle, newest, Some(took)])
     }
 
-    /// How long the kind rests after its newest build.
+    /// How long the kind rests after its newest build: [`RESTS`]
+    /// times what the middle one of its last three took, so that one
+    /// build held up, or one that found little to do, moves nothing;
+    /// no less than [`BETWEEN_SENDS`], which it rests until three are
+    /// known, and no more than [`RESTS_AT_MOST`].
     #[must_use]
     pub fn rests(self) -> Duration {
-        todo!("a kind's rest, of what {self:?} took")
+        let [Some(oldest), Some(middle), Some(newest)] = self.0 else {
+            return BETWEEN_SENDS;
+        };
+        let mut took = [oldest, middle, newest];
+        took.sort_unstable();
+        let rests = took[1].saturating_mul(RESTS);
+        rests.clamp(BETWEEN_SENDS, RESTS_AT_MOST)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::BETWEEN_SENDS;
     use super::*;
 
     /// What three builds that took so many microseconds each rest
