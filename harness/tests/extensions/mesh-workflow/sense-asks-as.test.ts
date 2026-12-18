@@ -165,7 +165,7 @@ it("names a change's, Slack's, a calendar's, the mail's and the calls' units and
 	// words core's reader takes after the inbox (its senses-mail.json),
 	// and that a part reaches past what Gmail marked important.
 	expect(words).toMatch(
-		/SORT one of direct \(.*\), list \(.*\), notice \(.*\) or summary \(.*\), such as .* its fields are the inbox's, over every unread piece of that sort in the inbox, those marked important and the fifty newest of those not\. One conversation/,
+		/SORT one of direct \(.*\), list \(.*\), notice \(.*\) or summary \(.*\), such as .* its fields are the inbox's, counted over the unread pieces of that sort in the inbox: the twenty newest marked important and the fifty newest of the rest\. One conversation/,
 	);
 	expect(words).toMatch(
 		/its fields: messages, latest, from \(him\|other: .*\), state \(waiting\|quiet\|none\)\./,
