@@ -15,8 +15,9 @@
 //! went to ([`crate::wire::Request::Unbegun`]), and runs the session
 //! again where it left on that node's yes alone. The asked node
 //! answers yes only where no hold of its own names the session, none
-//! of it waits to start, and none was ever present there
-//! ([`Shared::began_none`]): its own reading of its own holds and
+//! of it waits to start, and none was present there since the
+//! arrival's start was asked, which a stay that ended before it is
+//! not ([`Shared::began_none`]): its own reading of its own holds and
 //! sessions, never the arrival's words nor a session's. Anything
 //! else, a refusal, an older node, no link, no answer in time, is no
 //! yes, and the session rests closed as it did.
@@ -49,6 +50,7 @@ use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
 
 mod at_start;
+mod was_here;
 
 /// How long after it was ordered a carry that failed at its answer
 /// step is asked after: a day, past which its session rests closed
@@ -352,7 +354,8 @@ impl<S: Store> Shared<S> {
                     said!(
                         "{shown} asked whether the arrival of \"{named}\" began no session \
                          here, and is answered that none did: no hold here names it, none \
-                         of it waits to start, and none was ever present{}",
+                         of it waits to start, and none has been present since its start \
+                         was asked{}",
                         paced(unsaid)
                     );
                 }
@@ -403,13 +406,16 @@ impl<S: Store> Shared<S> {
     ///   woken it ([`Self::stands_here_as`]);
     /// - no start of it waits its turn here, as the turns stand once
     ///   looked at ([`Self::waits_its_turn`]);
-    /// - and none was ever present here: no presence of it stands
-    ///   among this machine's, the record of sessions holds none,
-    ///   the record of sessions that ended for good or left keeps
-    ///   none, and this node carried none on from here since
-    ///   ([`Self::carried_from_here`]). A session that ran here a
-    ///   while and ended has its later work here, and run again
-    ///   where it left it would go on from an older log.
+    /// - and none was present here since the arrival's start was
+    ///   asked, nor ever where the book keeps no such start: no
+    ///   presence of it among this machine's, no record of it
+    ///   among the sessions and none among those that ended for
+    ///   good or left ([`Self::was_here`]), and this node carried
+    ///   none on from here since ([`Self::carried_from_here`]). A
+    ///   session that ran here a while and ended has its later
+    ///   work here, and run again where it left it would go on
+    ///   from an older log. One that stood here before that start
+    ///   and left says nothing of the arrival.
     ///
     /// What it gives: a yes is said only of a session nothing here
     /// could run or has run. A no says which reading it was, in a
@@ -435,15 +441,7 @@ impl<S: Store> Shared<S> {
         if self.waits_its_turn(session) {
             return Err(("a turn", "a start of it waits its turn here".to_owned()));
         }
-        let present = (self.store.presences().iter())
-            .any(|one| one.elsewhere.is_none() && one.session == session);
-        let recorded = {
-            let inner = self.lock();
-            let mut each = inner.state.each_session();
-            each.any(|one| one.id == session && one.machine == self.machine)
-        };
-        let was_here = present || recorded || self.ends.knows(session);
-        if was_here || self.carried_from_here(session, held) {
+        if self.was_here(session, held) || self.carried_from_here(session, held) {
             let why = "a session of it was present here, so its arrival began one";
             return Err(("was present", why.to_owned()));
         }
@@ -677,7 +675,8 @@ impl<S: Store> Shared<S> {
         }
         let why = format!(
             "{to}'s node answered that the arrival began no session there: no hold there \
-             names it, none of it waits to start, and none was ever present"
+             names it, none of it waits to start, and none has been present since its \
+             start was asked"
         );
         let now = jiff::Timestamp::now();
         let asked = kept::asked_of(&self.carries, &carry.id).ok().flatten();
