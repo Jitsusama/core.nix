@@ -161,3 +161,128 @@ impl<S: Store> Shared<S> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! How old a line reads and how many are kept: a machine's sleep
+    //! counted, a time of day set back read as nothing, one time an
+    //! address and the bound. And what has a node's lines read older
+    //! for a case elsewhere, so none waits out a real second to see
+    //! one age.
+
+    use jiff::SignedDuration;
+
+    use super::*;
+
+    impl Marks {
+        /// Has every line this node holds read `by` older, as after a
+        /// sleep of that long: the time of day each was seen at is set
+        /// back, and the longer of a line's two ages is its age.
+        pub(in crate::node) fn slept(&self, by: Duration) {
+            let by = SignedDuration::try_from(by).expect("a sleep a time of day can say");
+            let mut kept = self.1.kept.lock().expect("a lock no thread broke");
+            for line in kept.iter_mut() {
+                line.at -= by;
+            }
+        }
+    }
+
+    /// Moves the time of day kept for the newest line `marks` holds
+    /// by `by`, as a machine that slept or a clock set back leaves
+    /// it against the clock that never runs back.
+    fn moved(marks: &Marks, by: SignedDuration) {
+        let mut kept = marks.1.kept.lock().expect("a lock no thread broke");
+        kept.back_mut().expect("a line").at += by;
+    }
+
+    /// How many lines `marks` holds.
+    fn held(marks: &Marks) -> usize {
+        marks.1.kept.lock().expect("a lock no thread broke").len()
+    }
+
+    #[test]
+    fn a_line_laid_before_its_machine_slept_is_as_old_as_the_time_of_day_says() {
+        // The clock that never runs back stands still through a
+        // sleep, so the time of day alone says the hour that passed:
+        // read by that clock only, this line would be a moment old
+        // and an act held to minutes would run on it at the waking.
+        let marks = Marks::default();
+        marks.wrote_to("4UHC5Q", "skiff");
+        moved(&marks, SignedDuration::from_hours(-1));
+
+        let ago = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
+
+        assert!(
+            ago >= Duration::from_secs(3600),
+            "wanted the hour its machine slept counted in the line's age: {ago:?}"
+        );
+    }
+
+    #[test]
+    fn a_time_of_day_set_back_leaves_a_line_as_old_as_the_steady_clock_says() {
+        // A time of day behind the one a line was laid at says no
+        // age at all, and must not be read as a great one or end
+        // the read: the clock that never runs back still answers.
+        let marks = Marks::default();
+        marks.wrote_to("4UHC5Q", "skiff");
+        moved(&marks, SignedDuration::from_hours(1));
+
+        let ago = marks.wrote_to_ago("4UHC5Q", &["skiff"]).expect("a line");
+
+        assert!(
+            ago < Duration::from_secs(60),
+            "wanted the line a moment old, as the clock that never runs back says: {ago:?}"
+        );
+    }
+
+    #[test]
+    fn past_its_bound_the_address_written_to_longest_ago_goes_first() {
+        // One more address than the bound: the first laid is the one
+        // let go, and the next and the newest are both still held.
+        let marks = Marks::default();
+        for nth in 0..=MOST {
+            marks.wrote_to(&format!("A{nth}"), "skiff");
+        }
+
+        let newest = format!("A{MOST}");
+        assert_eq!(
+            held(&marks),
+            MOST,
+            "wanted no more lines held than the bound"
+        );
+        assert_eq!(
+            marks.wrote_to_ago("A0", &["skiff"]),
+            None,
+            "wanted the address written to longest ago let go"
+        );
+        assert!(
+            marks.wrote_to_ago("A1", &["skiff"]).is_some(),
+            "wanted the address written to next still held"
+        );
+        assert!(
+            marks.wrote_to_ago(&newest, &["skiff"]).is_some(),
+            "wanted the address written to last still held"
+        );
+    }
+
+    #[test]
+    fn a_newer_line_takes_the_place_of_the_older_of_its_address_on_any_machine() {
+        // One time is kept an address, so the bound counts addresses:
+        // the same address written to on a second machine, in any
+        // case, leaves the first machine's line gone.
+        let marks = Marks::default();
+        marks.wrote_to("4UHC5Q", "skiff");
+        marks.wrote_to("4uhc5q", "tern");
+
+        assert_eq!(held(&marks), 1, "wanted one line held for the one address");
+        assert_eq!(
+            marks.wrote_to_ago("4UHC5Q", &["skiff"]),
+            None,
+            "wanted the older line, on the first machine, gone"
+        );
+        assert!(
+            marks.wrote_to_ago("4UHC5Q", &["tern"]).is_some(),
+            "wanted the newer line, on the second machine, held"
+        );
+    }
+}
