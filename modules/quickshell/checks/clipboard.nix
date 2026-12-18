@@ -26,8 +26,9 @@
   # answered `dropped` with which; an ask naming no session's address or
   # no count of bytes a copy may hold is answered `unsigned` and shows
   # nothing; and each ask is one line in the journal, the address it was
-  # handed quoted (modules/quickshell/tests/copy-sign-said.sh reads the
-  # lines in order), as modules/quickshell/tests/copy-sign.qml drives
+  # handed quoted, with one more for a sign spent with no frame of it
+  # seen (modules/quickshell/tests/copy-sign-said.sh reads the lines in
+  # order), as modules/quickshell/tests/copy-sign.qml drives
   # CopySign.qml through Quickshell itself, with the sessions, a call,
   # niri's casts and the recorder stood in for.
   each-copy-a-session-makes-is-signed =
@@ -60,6 +61,16 @@
       ${lib.getExe pkgs.bash} ${../tests/copy-sign-said.sh} ${qs}
       touch $out
     '';
+
+  # The ask an act makes of the shell before it copies reaches it from no
+  # environment, with only the account's runtime folder, where its
+  # configuration is and a locale, and the sign is then drawn, seen at niri's frame and gone by its four
+  # seconds rather than its cap
+  # (modules/quickshell/tests/copy-sign-on-niri-test.py).
+  a-copy-asked-from-no-environment-is-signed-on-niri = launcherOnNiri {
+    name = "a-copy-asked-from-no-environment-is-signed-on-niri";
+    tests = ../tests/copy-sign-on-niri-test.py;
+  };
 
   # Super+V's paste lands in the terminal under within 50 ms of Return though the
   # shell is held stopped once it has asked, a stand-in for its thread busy after

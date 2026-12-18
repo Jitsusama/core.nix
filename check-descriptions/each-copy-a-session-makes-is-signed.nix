@@ -7,5 +7,5 @@
   screen is shared, the first of those said in the answer, and shows nothing then; an ask with
   no session's address or no whole count of bytes from 1 to 65536 is answered unsigned and
   shows nothing; and each ask is one line in the journal, in order, with the address it was
-  handed quoted and what dropped it
+  handed quoted and what dropped it, and one more for a sign spent with no frame of it seen
 ''

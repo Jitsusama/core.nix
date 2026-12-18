@@ -8,7 +8,8 @@
 // line ends and controls are spaces, so the sign is one line; a session
 // is found by any address it goes by; a copy while a sign shows takes
 // its place and begins its moment again; and the sign is put down once
-// its moment is spent. It is dropped, never held, while his desktop
+// its moment is spent, one no frame of was seen said as unseen, once. It
+// is dropped, never held, while his desktop
 // marks him away, his screen is locked, a call is heard here or his
 // screen is shared, the first of those that holds said, and shows
 // nothing then; a screen niri hasn't said the casts of is shared, and
@@ -44,7 +45,7 @@ ShellRoot {
     // What a copy of twelve bytes answers and shows while `hold` says
     // something holds, which it then says no longer does.
     function heldBy(hold) {
-        CopySign.spent();
+        CopySign.spent(true);
         hold(true);
         const made = asked("NIGHT1", "12");
         hold(false);
@@ -76,7 +77,7 @@ ShellRoot {
     }
 
     function moments() {
-        CopySign.spent();
+        CopySign.spent(true);
         Expect.same("a sign whose moment is spent is put down", CopySign.line, null);
         const before = CopySign.raised;
         asked("NIGHT1", "12");
@@ -85,6 +86,10 @@ ShellRoot {
             + "moment of its own",
             [second, CopySign.raised - before],
             [["shown", lined("Mend the Hull", "40 bytes")], 2]);
+        CopySign.spent(false);
+        CopySign.spent(false);
+        Expect.same("a sign spent with no frame of it seen is put down as any is, and "
+            + "said unseen once, which copy-sign-said.sh reads", CopySign.line, null);
     }
 
     function drops() {
@@ -118,7 +123,7 @@ ShellRoot {
     }
 
     function refuses() {
-        CopySign.spent();
+        CopySign.spent(true);
         Expect.same("an ask with no address of six to thirty-two capitals and digits is "
             + "refused and shows nothing",
             ["night1", "NIGH1", "N".repeat(33), "NIGHT 1", ""].map(address =>
