@@ -409,7 +409,12 @@ would miss what another binds over it.
   stage decides as before. One start is declared for: a fresh pi a
   spawn starts on the person's own machine declares the fence,
   unless its starter says none and why, which is refused from inside
-  a sandbox and over a fence its hypha declares.
+  a sandbox and over a fence its hypha declares. A machine that says
+  pi fences itself is left as it was.
+- **`fence-machine-says.ts`**: what this machine says of itself that
+  the default reads, from the declaration laid under the account's
+  config folder: whether pi fences itself there, where a node refuses
+  a pi started in the fence by name.
 - **`fence-log.ts`**: the line each sandbox refusal in pi's own
   process leaves in the system's log under `pi-fence`, naming the
   tool, sandbox and session but never what was asked for.

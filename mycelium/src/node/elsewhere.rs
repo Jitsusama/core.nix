@@ -66,7 +66,7 @@ pub(super) fn said(asked: &Request) -> Reply {
         | Request::EndedFrom(_)
         | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
         Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
-        Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
+        Request::Carry(_) => Err("carrying is answered by `carried`".to_owned()),
         Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
         Request::Found { .. } => Err("what a receptor found is answered by `found`".to_owned()),
         Request::Sensed { .. } => Err("what a cell senses is answered by `sensed`".to_owned()),

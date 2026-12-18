@@ -12,6 +12,8 @@
  * origin or work of its own is refused, never written over; and so is a
  * branch here holding commits the carried one lacks. A tree that already
  * stands as carried is left as it is, so arriving again does no harm.
+ * Trees cut from one checkout are each cut alone and then given their
+ * commits and files beside one another ([`cut-beside.ts`](cut-beside.ts)).
  *
  * Where the arriving session runs in a fence, the git of a tree made
  * from the address its done file names runs inside that fence, all of
@@ -48,39 +50,27 @@ import {
 	branchesArrive,
 	branchesStayed,
 } from "./arrive-branches.ts";
+import {
+	AT_ONCE,
+	CATCHING_UP,
+	OUT_OF_TIME,
+	type Turn,
+	takeCommits,
+	turnAt,
+} from "./catching-up.ts";
 import { andLeft, claimed, letGoOf, strayClonesGone } from "./clone-aside.ts";
-import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
+import { type Cut, cutFrom, uncut } from "./cut.ts";
+import { cutOf } from "./cut-beside.ts";
 import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
-import {
-	BOUNDED,
-	gitIn,
-	saidOf,
-	timed,
-	type ViewGit,
-	wasStopped,
-} from "./origin-view.ts";
+import { BOUNDED, gitIn, saidOf, timed, type ViewGit } from "./origin-view.ts";
 import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
-import {
-	manyHands,
-	standOnBranch,
-	standsAsCarried,
-	takeBundle,
-} from "./settle-tree.ts";
-import type { InTurn } from "./several-at-once.ts";
+import { manyHands, standOnBranch, standsAsCarried } from "./settle-tree.ts";
+import type { AloneOrBeside, InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
-import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
+import { cloningAt, twinOf } from "./twin.ts";
 import { twinCloned } from "./twin-objects.ts";
-
-/**
- * How long a tree has to clone or fetch its origin and fetch the commits
- * it needs, all told, over any transport. A tree far
- * behind a big trunk on a slow link takes long, so this only stops a
- * fetch that would never end; `BOUNDED` stops an http link that stalls
- * well before.
- */
-export const CATCHING_UP = 3600;
 
 /** What arriving says of one tree, as `pi-carry arrive` prints it; of its other branches, as arrive-branches.ts does. */
 export interface TreeLine extends BranchesCame {
@@ -162,8 +152,24 @@ interface Here {
 	readonly left: () => number;
 	/** On a room, the trees its sessions share and the store they borrow. */
 	readonly room?: Room;
-	/** How trees made together take turns at the store; at once, left out. */
+	/**
+	 * How trees made together take turns at the store, or at the
+	 * checkout they are cut from; at once, left out.
+	 */
 	readonly inTurn?: InTurn;
+	/**
+	 * How a tree outside a room's shared trees is made beside the
+	 * arrival's others (cut-beside.ts): readied alone, and, where it was
+	 * cut, given its commits and files beside those cut with it. Left
+	 * out, each step goes as it is asked.
+	 */
+	readonly gate?: AloneOrBeside;
+	/**
+	 * How many trees cut beside one another share git's hands, this
+	 * one among them, so git writes each one's files with fewer
+	 * (settle-tree.ts); one, left out.
+	 */
+	readonly sharing?: number;
 	/**
 	 * The arriving session's runs inside its fence, standing in a
 	 * folder, where its arrival names a fence; left out, a tree's git
@@ -264,8 +270,7 @@ export function secondsLeft(
 const AT_PLACE =
 	"take it out before arriving again, since the next arrival finds it there";
 
-/** Why a call to origin isn't made: its tree's time ran out. */
-const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all told ran out`;
+/** Why a tree isn't cloned: its time to reach origin ran out. */
 const NOT_CLONED = `It wasn't cloned, since ${OUT_OF_TIME}.`;
 
 /**
@@ -345,17 +350,54 @@ export async function arriveTree(
 		const stayed = made.did === "fetched" ? branchesStayed(tree) : {};
 		return { ...line, ...stayed, ...made };
 	}
-	const readied = await readyTree(
-		exec,
-		tree,
-		from,
-		path,
-		here,
-		placed.lies === "checkouts",
-	);
+	const gate = here.gate ?? UNGATED;
+	const stands = (readied: Exclude<Readied, { kind: "refused" }>) =>
+		stoodAsCarried(exec, tree, from, path, here, readied);
+	// Readied alone: the tree after it may be cloned from this one, or
+	// read which branch it holds. Only one cut as a worktree gives the
+	// others their turn before it is given its commits and files, which
+	// it then takes beside them; any other keeps them waiting until it
+	// stands.
+	const readied = await gate.alone(async () => {
+		const ready = await readyTree(
+			exec,
+			tree,
+			from,
+			path,
+			here,
+			placed.lies === "checkouts",
+		);
+		return ready.kind === "cut" || ready.kind === "refused"
+			? ready
+			: { came: await stands(ready) };
+	});
+	if ("came" in readied) return readied.came;
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
+	return gate.beside(() => stands(readied));
+}
+
+/** A gate that holds nothing back: each piece of work goes as it is asked. */
+const UNGATED: AloneOrBeside = {
+	alone: (work) => work(),
+	beside: (work) => work(),
+};
+
+/**
+ * The tree at `path`, `readied` there, given its commits, its branch
+ * at its head and its changes: its line once it stands as carried, or
+ * refused with why, what was made for it here taken out again.
+ */
+async function stoodAsCarried(
+	exec: Exec,
+	tree: HandedTree,
+	from: string,
+	path: string,
+	here: Here,
+	readied: Exclude<Readied, { kind: "refused" }>,
+): Promise<Came> {
+	const line = { kind: "tree" as const, path, branch: tree.branch };
 	// Inside its session's fence where one is laid, its other branches too.
 	const git = readied.git;
 	const along = () => branchesArrive(git, tree, from);
@@ -369,9 +411,17 @@ export async function arriveTree(
 		made && tree.sparse !== undefined
 			? await standSparse(git.run, tree.sparse)
 			: undefined;
+	// One cut shares its checkout with the trees cut beside it.
+	const shared =
+		readied.kind === "cut"
+			? {
+					fetching: turnAt(here.inTurn, `${readied.checkout} fetched into`),
+					sharing: here.sharing ?? 1,
+				}
+			: ALONE;
 	const why =
 		unsparse ??
-		(await settleTree(git, tree, from, here.left)) ??
+		(await settleTree(git, tree, from, here.left, shared)) ??
 		(made && tree.sparse?.cone === true
 			? await openWhereStood(git.run, git.said, path)
 			: undefined);
@@ -477,25 +527,16 @@ async function readyTree(
 	if (!existsSync(path)) {
 		// The tree isn't there yet: within judges it where it would be made.
 		if (within(path, here.trees)) {
-			const checkout = await guardedCheckoutOf(
-				exec,
-				path,
-				tree.origin,
-				here.home,
-			);
-			const holder =
-				checkout === undefined
-					? undefined
-					: await holderOf(exec, checkout, tree.branch);
-			if (holder !== undefined && tree.own !== true) {
+			const of = await cutOf(exec, tree, path, here.home);
+			if (of?.holder !== undefined && tree.own !== true) {
 				return no(
-					`Its branch ${tree.branch} is checked out at ${holder}, which shares its branches, so it isn't moved from under it.`,
+					`Its branch ${tree.branch} is checked out at ${of.holder}, which shares its branches, so it isn't moved from under it.`,
 				);
 			}
 			// A checkout of the session's own whose branch is held there
 			// is cloned below, apart, with branches of its own.
-			if (checkout !== undefined && holder === undefined) {
-				const cut = await cutFrom(exec, checkout, path, tree.branch);
+			if (of !== undefined && of.holder === undefined) {
+				const cut = await cutFrom(exec, of.checkout, path, tree.branch);
 				return "why" in cut
 					? no(cut.why)
 					: { kind: "cut", git: gitIn(exec, path), ...cut };
@@ -650,6 +691,17 @@ async function cloneOrigin(
 			};
 }
 
+/** How a tree settles beside the trees that share its repository. */
+interface Shared {
+	/** The turn a fetch into that repository takes. */
+	readonly fetching: Turn;
+	/** How many trees are given their files at once, this one among them. */
+	readonly sharing: number;
+}
+
+/** How a tree settles that shares its repository with none made beside it. */
+const ALONE: Shared = { fetching: AT_ONCE, sharing: 1 };
+
 /**
  * Gives the tree its commits, its branch at its head and its changes;
  * answers why not, or nothing once it stands as carried.
@@ -659,60 +711,15 @@ async function settleTree(
 	tree: HandedTree,
 	from: string,
 	left: () => number,
+	shared: Shared,
 ): Promise<string | undefined> {
 	return (
-		(await takeCommits(git, tree, from, left)) ??
-		(await standOnBranch(git, tree, from, await manyHands(git)))
+		(await takeCommits(git, tree, from, left, shared.fetching)) ??
+		(await standOnBranch(
+			git,
+			tree,
+			from,
+			await manyHands(git, undefined, shared.sharing),
+		))
 	);
-}
-
-/**
- * Brings the commits the tree needs: what the bundle left out, from the
- * remote branch each was on, or failing that from that remote by the
- * commit itself, within the `left` seconds its tree has, then the
- * bundle's own. Answers why not, as the first asking that failed
- * went, or nothing once its head is here.
- */
-async function takeCommits(
-	git: TreeGit,
-	tree: HandedTree,
-	from: string,
-	left: () => number,
-): Promise<string | undefined> {
-	const has = (commit: string) =>
-		git.ok("cat-file", "-e", `${commit}^{commit}`);
-	for (const need of tree.needs) {
-		if (await has(need.commit)) continue;
-		const needs = `It needs ${need.commit}${need.on ? ` from ${need.on}` : ""}`;
-		const [remote, ...branch] = (need.on ?? "").split("/");
-		if (
-			!remote ||
-			branch.length === 0 ||
-			!(await git.ok("remote", "get-url", "--", remote))
-		) {
-			return `${needs}, which no remote here gave.`;
-		}
-		if (left() <= 0) {
-			return `${needs}, but ${OUT_OF_TIME} before it was asked for.`;
-		}
-		// Past `--`, so neither reads as a flag, though arrival already
-		// refuses a tree naming one that would.
-		const asked = (what: string) =>
-			git.within(left()).run(...BOUNDED, "fetch", "-q", "--", remote, what);
-		const fetched = await asked(branch.join("/"));
-		if (await has(need.commit)) continue;
-		// The branch is named by the view the tree left with, and the
-		// remote's may stand elsewhere or be gone since: one that still
-		// holds the commit gives it when asked for the commit itself. A
-		// remote that was stopped unanswered isn't asked again.
-		const again =
-			!wasStopped(fetched) && left() > 0 ? await asked(need.commit) : undefined;
-		if (await has(need.commit)) continue;
-		// Why its branch failed, else why the commit itself did.
-		const failed = [fetched, again].find((one) => one && one.code !== 0);
-		return failed === undefined
-			? `${needs}, which no remote here gave.`
-			: `${needs}, but git couldn't fetch it: ${saidOf(failed)}`;
-	}
-	return takeBundle(git, tree, from);
 }

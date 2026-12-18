@@ -54,15 +54,18 @@ import { errnoOf } from "../files/errno.ts";
 import { stateDir } from "../paths.ts";
 import { pidNamespaceHere } from "../process/pid-namespace.ts";
 import { isRecord } from "../record.ts";
-import { CATCHING_UP } from "./arrive-tree.ts";
+import { CATCHING_UP } from "./catching-up.ts";
 import { messageOf } from "./message.ts";
 
 /**
- * How many of a session's trees are made together in a worker
- * machine's shared trees. Each is one git checkout, which keeps about
- * one core busy: twelve made together on a machine of 48 cores each
- * took the 19 seconds one takes alone, and eight leave the machine's
- * other sessions theirs.
+ * How many of a session's trees are made together, in a worker
+ * machine's shared trees or as worktrees of one checkout
+ * (cut-beside.ts). In the shared trees each is one git checkout,
+ * which keeps about one core busy: twelve made together on a machine
+ * of 48 cores each took the 19 seconds one takes alone, and eight
+ * leave the machine's other sessions theirs. Those cut from a
+ * checkout share half the machine's cores between them
+ * (settle-tree.ts's `manyHands`).
  */
 export const TREES_AT_ONCE = 8;
 
