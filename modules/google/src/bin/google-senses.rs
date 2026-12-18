@@ -12,7 +12,12 @@
 //! google-senses read-mail WORD SOCKET is the same for the mail, as the
 //! mail's reader runs it: the daemon is asked for the mail it holds
 //! (src/sense/mail.rs says which units). It keeps nothing between
-//! rounds, so it needs no folder for marks.
+//! rounds, so it needs no folder for marks. In a round a cell wants
+//! one sort of the mail, it asks the daemon to hold the rest of the
+//! unread inbox too, the mail not marked important (src/rest.rs), and
+//! reads that once the daemon says it holds it; the daemon lets it go
+//! once rounds stop asking, so Gmail is asked for it only while a
+//! cell wants it.
 //!
 //! Only the account the machine declares for its realm is read, in
 //! `MYCELIUM_ACCOUNT`, as the receptors say only that one
@@ -209,12 +214,52 @@ fn said_mail(word: &str, socket: &Path) -> Result<(), Failure> {
     let units = units()?;
     let answer = answered(socket, &["mail", "lately"])?;
     let (records, _) = held(&answer, &declared)?;
+    let rest = if mail::wants_rest(&units, word) {
+        rest(socket, records)?
+    } else {
+        None
+    };
     let summaries = summaries();
     let letters: Vec<Letter> = records
         .iter()
+        .chain(rest.iter().flatten())
         .filter_map(|record| Letter::read(record, &summaries))
         .collect();
-    wrote(&mail::lines(&letters, &units, word))
+    wrote(&mail::lines(&letters, &units, word, rest.is_some()))
+}
+
+/// The rest of the unread inbox as the daemon at `socket` holds it,
+/// or none where it doesn't yet, having asked the daemon to hold it:
+/// asked each round a part is wanted, which is what keeps it held.
+/// Whether it is held is read from the account's record among
+/// `records`, as the daemon said it before this round's ask, so a
+/// daemon that has only just been asked is read a round later, once
+/// it has heard Gmail.
+fn rest(socket: &Path, records: &[Value]) -> Result<Option<Vec<Value>>, Failure> {
+    let unanswered = |error: std::io::Error| {
+        Failure::new(Exit::Unavailable, "google's daemon didn't answer").because(error.to_string())
+    };
+    let socket = rooted(socket)?;
+    told(
+        &socket,
+        &json!({"id": "senses", "ask": "act", "act": {"rest": {}}}),
+    )
+    .map_err(unanswered)?;
+    let holds = records
+        .iter()
+        .find_map(|record| record.get("account"))
+        .and_then(|account| account.get("rest"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if !holds {
+        return Ok(None);
+    }
+    let answer = told(
+        &socket,
+        &json!({"id": "senses", "ask": "list", "kind": ["rest"]}),
+    )
+    .map_err(unanswered)?;
+    Ok(answer.get("records").and_then(Value::as_array).cloned())
 }
 
 /// Says each wanted unit of the calendar `word`, read from the daemon
@@ -292,11 +337,19 @@ fn units() -> Result<Vec<String>, Failure> {
 /// What the daemon at `socket` answers, asked for what it holds of
 /// `kinds` and how the account stands.
 fn asked(socket: &Path, kinds: &[&str]) -> std::io::Result<Value> {
+    let kinds: Vec<&str> = kinds.iter().copied().chain(["account"]).collect();
+    told(
+        socket,
+        &json!({"id": "senses", "ask": "list", "kind": kinds}),
+    )
+}
+
+/// What the daemon at `socket` answers `ask`, which goes under the id
+/// `senses`.
+fn told(socket: &Path, ask: &Value) -> std::io::Result<Value> {
     let mut stream = UnixStream::connect(socket)?;
     stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))?;
-    let kinds: Vec<&str> = kinds.iter().copied().chain(["account"]).collect();
-    let ask = json!({"id": "senses", "ask": "list", "kind": kinds});
     writeln!(stream, "{ask}")?;
     // Whatever else the daemon says first is passed over.
     for line in BufReader::new(stream.take(MOST)).lines() {

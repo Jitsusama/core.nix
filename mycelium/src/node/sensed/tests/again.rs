@@ -568,6 +568,7 @@ pub(super) fn refusing(why: &str, named: Option<&str>) -> BTreeMap<String, Cell>
         id: "sense@1".to_owned(),
         why: why.to_owned(),
         named: named.map(str::to_owned),
+        shut: false,
     };
     let cell = Cell {
         address: "AAAAAA".to_owned(),

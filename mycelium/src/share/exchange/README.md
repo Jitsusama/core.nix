@@ -82,7 +82,11 @@ in its own `tests`, under `tests/`, and:
   brought first: said held as its body comes, and at the next look
   where it is named again while its ask still waited, so that
   machine, which keeps a worker as holding only what the worker
-  says, reads the file held.
+  says, reads the file held. One held by its turn to be asked,
+  under the hash that machine named as it was queued, takes no
+  turn and is said held in place of the ask, so no body of it is
+  sent: a link keeps that hash for each file it waits to ask that
+  machine for.
 - `kept_beside.rs`: what a worker beside this one said it holds
   before this machine took it from that worker, kept on their link
   for the mark made after. Its handover's files and its record's,

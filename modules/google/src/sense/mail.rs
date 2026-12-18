@@ -15,7 +15,14 @@
 //! what came by a mailing list, `notice`, what a program sent, and
 //! `summary`, a meeting's notes sent after it. So a cell that answers
 //! people is woken by no program's mail, and one that reads a
-//! meeting's notes by nothing else. A piece's sort is what its
+//! meeting's notes by nothing else. A part reaches past what wants
+//! him: it counts every unread piece of its sort in the inbox, those
+//! Gmail marked important and the newest of those it didn't (the
+//! rest, ../rest.rs), since a meeting's notes, a list's mail and a
+//! program's are seldom marked. The daemon holds that rest only while
+//! it is asked to, which google-senses does each round a part is
+//! wanted, and a round in which it isn't held yet says no part at
+//! all rather than a count that would grow a round later. A piece's sort is what its
 //! headers say (../sorted.rs), but for `summary`, which is any piece
 //! from an address the machine names as sending such notes
 //! (senses.nix's `summarySenders`), whatever its headers. Or it is one
@@ -38,11 +45,13 @@
 //! line for the node or a word in the journal.
 //!
 //! Nothing is kept between rounds: the daemon's mail is the record.
-//! Known, and the price of asking Gmail nothing: the daemon holds what
-//! wants Joel, twenty at most, and what he sent or read in thirty
-//! days, a hundred at most, so a piece that came unread and not marked
-//! important is told only once he has read it, and a conversation
-//! older than that reads as `none` though Gmail still has it.
+//! Known, and the price of asking Gmail little: the daemon holds what
+//! wants Joel, twenty at most, what he sent or read in thirty days, a
+//! hundred at most, and while a part is wanted the rest, fifty at
+//! most. So the whole inbox's unit and a conversation's tell a piece
+//! that came unread and not marked important only once he has read
+//! it, a part's count stops at those fifty, and a conversation older
+//! than thirty days reads as `none` though Gmail still has it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -68,20 +77,25 @@ pub struct Letter {
     pub sent: bool,
     /// Whether it still wants him.
     pub waiting: bool,
+    /// Whether it is held only as one of the rest: unread in the inbox
+    /// and not marked important, which a part counts and nothing else
+    /// tells.
+    pub rest: bool,
     /// Which sort of mail it is.
     pub sort: Sort,
 }
 
 impl Letter {
     /// The piece `record` tells, or none where it tells none: a record
-    /// of mail that wants Joel or did within the day (`mail`), or of
-    /// what he sent or read lately (`lately`). Its sort is the one the
+    /// of mail that wants Joel or did within the day (`mail`), of what
+    /// he sent or read lately (`lately`), or of the rest of the unread
+    /// inbox (`rest`). Its sort is the one the
     /// record says, a writer's own where it says none, or a meeting's
     /// notes where it came from one of `summaries`, each an address,
     /// whatever the letters' case.
     pub fn read(record: &Value, summaries: &[String]) -> Option<Self> {
         let kind = record.get("kind").and_then(Value::as_str)?;
-        if !matches!(kind, "mail" | "lately") {
+        if !matches!(kind, "mail" | "lately" | "rest") {
             return None;
         }
         let told = record.get(kind)?;
@@ -103,6 +117,7 @@ impl Letter {
             at: told.get("at").and_then(Value::as_i64)?,
             sent: told.get("sent").and_then(Value::as_bool).unwrap_or(false),
             waiting: kind == "mail" && !done,
+            rest: kind == "rest",
             sort,
         })
     }
@@ -152,16 +167,30 @@ pub fn wanted(unit: &str, word: &str) -> Option<Wanted> {
     }
 }
 
+/// Whether any of `units` names one part of the mail `word`, which
+/// wants the rest of the unread inbox held.
+pub fn wants_rest(units: &[String], word: &str) -> bool {
+    units
+        .iter()
+        .any(|unit| matches!(wanted(unit, word), Some(Wanted::Part(_))))
+}
+
 /// The line of each wanted unit this reads, for the reader to hand the
-/// node: `letters` is every piece the daemon holds. A unit nothing here
-/// reads is left unsaid.
-pub fn lines(letters: &[Letter], units: &[String], word: &str) -> Vec<Value> {
+/// node: `letters` is every piece the daemon holds, the rest of the
+/// unread inbox among them where `reached` says the daemon holds it.
+/// A unit nothing here reads is left unsaid, and so is a part while
+/// the rest isn't held.
+pub fn lines(letters: &[Letter], units: &[String], word: &str, reached: bool) -> Vec<Value> {
     // A piece is counted once, however many of the daemon's lists hold
-    // it, and wants Joel where any of them says so.
+    // it, wants Joel where any of them says so, and is one of the rest
+    // only where no other list holds it.
     let mut held: BTreeMap<&str, Letter> = BTreeMap::new();
     for letter in letters {
         held.entry(&letter.id)
-            .and_modify(|kept| kept.waiting |= letter.waiting)
+            .and_modify(|kept| {
+                kept.waiting |= letter.waiting;
+                kept.rest &= letter.rest;
+            })
             .or_insert_with(|| letter.clone());
     }
     let held: Vec<&Letter> = held.values().collect();
@@ -172,6 +201,7 @@ pub fn lines(letters: &[Letter], units: &[String], word: &str) -> Vec<Value> {
     for unit in units {
         let (unit, fields) = match wanted(unit, word) {
             Some(Wanted::Inbox) => (whole.as_str(), inbox(&held, None)),
+            Some(Wanted::Part(_)) if !reached => continue,
             Some(Wanted::Part(sort)) => (unit.as_str(), inbox(&held, Some(sort))),
             Some(Wanted::Thread(id)) => (unit.as_str(), conversation(&held, &id)),
             None => continue,
@@ -194,12 +224,16 @@ fn count(most: usize) -> usize {
     most.min(999_999_999)
 }
 
-/// The inbox's own fields, over every piece that wants him or over
-/// those of `sort` alone.
+/// The inbox's own fields: over every piece that wants him, or over
+/// those of `sort` alone, the rest of the unread inbox counted with
+/// them.
 fn inbox(held: &[&Letter], sort: Option<Sort>) -> Value {
     let waiting: Vec<&&Letter> = held
         .iter()
-        .filter(|letter| letter.waiting && sort.is_none_or(|sort| letter.sort == sort))
+        .filter(|letter| match sort {
+            None => letter.waiting,
+            Some(sort) => (letter.waiting || letter.rest) && letter.sort == sort,
+        })
         .collect();
     let mut fields = json!({"waiting": count(waiting.len())});
     if let Some(latest) = newest(waiting.into_iter()) {
@@ -213,11 +247,13 @@ fn inbox(held: &[&Letter], sort: Option<Sort>) -> Value {
     fields
 }
 
-/// One conversation's fields.
+/// One conversation's fields, read without the rest of the unread
+/// inbox, which is held only while a part is wanted: counted here, a
+/// conversation's pieces would come and go with another cell's want.
 fn conversation(held: &[&Letter], id: &str) -> Value {
     let of: Vec<&&Letter> = held
         .iter()
-        .filter(|letter| letter.thread.as_deref() == Some(id))
+        .filter(|letter| !letter.rest && letter.thread.as_deref() == Some(id))
         .collect();
     let Some(latest) = newest(of.iter().copied()) else {
         return json!({"state": "none"});

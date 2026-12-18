@@ -52,6 +52,11 @@ What `../facts.rs` keeps apart from itself for its length:
 - `runs_beside.rs`: the runs a machine takes for the machines beside
   it, as its node counts them and as another machine's node reads
   them.
+- `runs_listed.rs`: the machines a machine's placer lists to place
+  runs on and the one of them it lets go, as the file the placer
+  keeps beside the queue's record its node is told of says them,
+  when that file says nothing, and how another machine's node
+  reads such a word.
 - `stopped.rs`: since when a machine reads stopped, and on whose
   word.
 - `sources.rs`: where a machine's facts are read from, beyond the

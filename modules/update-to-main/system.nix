@@ -545,14 +545,17 @@ in
         The command the follower runs, as its account, to tell its person
         the machine can't update: once for heads that fail, for a refusal
         only a person's ask gets past, never for being busy, and for a
-        pause once it's a day old, or at once when the file keeping what's
-        held can't be read, then again each week it stands and afresh
-        after an update goes through; and once, when for an hour every
-        system built elsewhere was refused for itself and none was taken,
-        a notice opening "this machine has taken no system built elsewhere
-        for". Why is given after its own
-        arguments. NixOS sends a desktop notice, a Mac its own; none to
-        only log it.
+        pause once it's a day old and the machine hasn't switched for a
+        day, whoever asked for the switch, or at once when the file
+        keeping what's held can't be read, then again each week it stands
+        so, afresh after an update the follower asked for goes through,
+        and as one never told by a follower started again; and once, when
+        for an hour every system built elsewhere was refused for itself
+        and none was taken, a notice opening "this machine has taken no
+        system built elsewhere for". Why is given after its own
+        arguments: the follower's own words name no command to type, and
+        a failure's or a refusal's are the daemon's as it said them.
+        NixOS sends a desktop notice, a Mac its own; none to only log it.
       '';
     };
     trustedBuilders = mkOption {

@@ -149,6 +149,13 @@ pub struct Known<'a> {
     pub sharing: bool,
     /// Today's date where Joel is, as the harness dates a session's usage.
     pub today: &'a str,
+    /// Now, in milliseconds since 1970: what a span its own harness
+    /// counts is weighed at (`own_cost.rs`).
+    pub now_ms: i64,
+    /// Whether the session pi calls an id is one the spend watch is
+    /// trusted to have left out for having spent nothing
+    /// (`cell_spend.rs`'s `quiet`).
+    pub quiet: &'a dyn Fn(&str) -> bool,
 }
 
 /// What a step is, from the record's `stepDetail`: "thinking", or a tool
@@ -954,13 +961,13 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
         .and_then(|collection| collection.get("families"))
         .and_then(|families| families.get(quest))
         .filter(|_| orchestrates && !quest.is_empty());
+    let who = cell_spend::Who::of(session);
     let spent = family.map_or_else(
         // Its own, only where its page's Today says an amount, by the
         // one function that reads a cell's spend (`cell_spend.rs`): of
         // a day nothing read it says no fact, where the page a step in
         // says so.
         || {
-            let who = cell_spend::Who::of(session);
             let own = cell_spend::amount(known.spend, known.sharing, who, short);
             own.map_or_else(String::new, |(said, _)| said.into_owned())
         },
@@ -970,12 +977,23 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
                 .fill("allOf", &[("spent", text(Some(family), "/all"))])
         },
     );
-    // What went on its councils and fleets is a part of what it spent,
-    // so it shares that line rather than taking its own (VKCF3Z,
-    // 2026-11-13).
-    let spent = if spent.is_empty() {
+    // The watch says nothing of its day: the floor its own harness
+    // counts, as its page's Today says it, and no run beside it,
+    // which its harness counts none of.
+    let floor = (spent.is_empty() && family.is_none()).then(|| {
+        let own = cell_spend::Harness::of(session, known.now_ms);
+        let quiet = || (known.quiet)(session.id());
+        cell_spend::own_today(known.spend, known.sharing, who, own, quiet)
+    });
+    let floor = floor.flatten().map(|(said, _)| said);
+    let spent = if let Some(floor) = &floor {
+        floor.clone()
+    } else if spent.is_empty() {
         spent
     } else {
+        // What went on its councils and fleets is a part of what it
+        // spent, so it shares that line rather than taking its own
+        // (VKCF3Z, 2026-11-13).
         joined(&[&spent, &helpers(collection, id, runs_short)], DOT)
     };
     let budget = if known.sharing {
@@ -988,7 +1006,9 @@ fn first(session: Session, orchestrates: bool, words: &Words, known: &Known) -> 
     } else {
         "own"
     };
-    let hours = hours(known.spend, id);
+    // The spark is the watch's drawing of the day, so a floor, which is
+    // said where the watch read no day, wears none, as on its page.
+    let hours = hours(known.spend, id).filter(|_| floor.is_none());
     // Its quest's to-dos are words from outside as its want is, so each
     // is put on one line the same way: joined as written, a title that
     // turned text round bent the rest of the line (a council,
@@ -1171,7 +1191,14 @@ mod tests {
             budgets,
             sharing: false,
             today: "2026-11-10",
+            now_ms: 0,
+            quiet: &loud,
         }
+    }
+
+    /// No session is trusted to have spent nothing.
+    fn loud(_: &str) -> bool {
+        false
     }
 
     fn record(presence: &Value) -> Value {

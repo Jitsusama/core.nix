@@ -403,8 +403,9 @@ fn loads(quest: &str) -> String {
 // name the quest its lane works, and the lane is told to load that one and
 // make none, and what to do where the load is refused, since the node
 // shares nothing and checks no share. Who asked, what the start counts
-// toward and who is answered are as they were, and the node judges nothing
-// of whose quest it is.
+// toward and who is answered are as they were. Whose quest it is the
+// node judges only so far: one a session it holds extends, its asker's
+// own among them, takes no second session.
 #[tokio::test]
 async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -427,12 +428,19 @@ async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
     sprouts(&machine, beside(json!({"quest": quest, "from": "OTHER1"})))
         .await
         .expect("one naming a quest and another cell begins on tern");
-    sprouts(&machine, beside(json!({"quest": own})))
-        .await
-        .expect("one naming its asker's own quest begins as any other");
+    let its_own = sprouts(&machine, beside(json!({"quest": own}))).await;
+    assert_eq!(
+        its_own.expect_err("one naming its asker's own quest is that quest's second session"),
+        format!(
+            "skiff starts no second session on hypha {own}, which 4UHC5Q extends, so nothing \
+             was started: a sprout that names no hypha starts a session that makes a hypha \
+             of its own"
+        ),
+        "its asker's own quest takes no second session"
+    );
     let starts = tern.lock().expect("what tern was asked").clone();
-    let [named, from, its_own] = starts.as_slice() else {
-        panic!("tern is asked three starts: {starts:?}");
+    let [named, from] = starts.as_slice() else {
+        panic!("tern is asked two starts: {starts:?}");
     };
     assert_eq!(
         first_told(named),
@@ -456,16 +464,6 @@ async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
          to its asker and answers both"
     );
     assert_eq!(
-        first_told(its_own),
-        format!(
-            "{} {} Answer 4UHC5Q on the mesh as the work moves.",
-            opening(""),
-            loads(own)
-        ),
-        "its asker's own quest is named as any other: whose quest it is the node \
-         doesn't judge"
-    );
-    assert_eq!(
         named.made_by,
         Some(Maker::Cell("4UHC5Q".to_owned())),
         "made by the cell that asked, whatever quest is named"
@@ -475,7 +473,7 @@ async fn a_sprout_naming_a_quest_has_its_lane_load_that_quest_and_make_none() {
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .filter(|line| line["held"] == json!("7e7e7e7e"))
         .collect();
-    assert_eq!(lines.len(), 3, "the book keeps each start: {kept}");
+    assert_eq!(lines.len(), 2, "the book keeps each start: {kept}");
     for line in &lines {
         assert_eq!(
             (&line["started_by"], &line["quest"]),

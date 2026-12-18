@@ -24,8 +24,17 @@
 # restore keeps the stores as they were in
 # $XDG_STATE_HOME/quest-backup/before-restore-<time>.
 #
+# A run costs what moved in the hour, not what the stores hold. It keeps,
+# in the repository's folder, how each hypha's files stood when it read
+# them and what the secret scan has said, so the next run opens only the
+# hyphae whose files moved and scans only what no scan has read
+# (src/records/unmoved.rs, src/scanned.rs). On 18 December 2026 a laptop's
+# run cost 25 to 29 s of processor an hour whatever had moved, over 61,618
+# records of which the hour changed 663. Either file lost, or a new build
+# of the program, costs one run that reads everything.
+#
 # It stays bounded on its own. The local repository is packed after every
-# run. Every 400 bundles, or whenever the recipients change, the chain
+# run that wrote history. Every 400 bundles, or whenever the recipients change, the chain
 # starts again from one full bundle, so a restore opens that many bundles at
 # most and a new recipient can open everything. Seldom, since the remote is
 # taken to keep every bundle ever pushed (src/chain/mod.rs). A bundle too
