@@ -852,6 +852,7 @@ Provider {
         maker: provider
         drawn: provider.launcherOpen
         onHeard: provider.costHeard()
+        onLinkChanged: provider.costHeard()
     }
     Connections {
         target: costly.link
@@ -864,25 +865,41 @@ Provider {
     // door as last made with what it was made saying, and what AI Spend
     // was last told or listed, each written in place.
     readonly property var costKept: ({ found: false, said: "", door: null, told: "" })
+    // What the place watched last said: whether this watch has answered,
+    // how many cells it lists and its head's line. Written in place as
+    // it's heard, as each budget's is (budgetRead), so AI Spend's binding
+    // of its rows, which reads the door through this, reads nothing of
+    // the watch itself and isn't worked out again at each cell told.
+    readonly property var costRead: ({ answered: false, cells: 0, said: "" })
+    function costReads() {
+        Object.assign(provider.costRead, {
+            answered: costly.link?.answeredThisWatch === true,
+            cells: costly.keys.length,
+            said: String(costly.held[`head:${costly.place}`]?.head?.said ?? "")
+        });
+    }
     // What the door says now: its side's items, or null where it has none.
     function costSays() {
-        if (costly.link?.answeredThisWatch !== true)
+        const read = provider.costRead;
+        if (!read.answered)
             return provider.costKept.found ? [{ said: provider.unread }] : null;
-        void costly.placings;
-        provider.costKept.found = costly.keys.length > 0;
+        provider.costKept.found = read.cells > 0;
         if (!provider.costKept.found)
             return null;
-        const said = String(costly.held[`head:${costly.place}`]?.head?.said ?? "");
-        return [{ said: said === "" ? provider.unread : said }];
+        return [{ said: read.said === "" ? provider.unread : read.said }];
     }
     function costHeard() {
+        provider.costReads();
         const say = JSON.stringify(provider.costSays());
         if (say === provider.costKept.told)
             return;
         provider.costKept.told = say;
         provider.spendMoved();
     }
-    onInSpendChanged: provider.costKept.told = JSON.stringify(provider.costSays())
+    onInSpendChanged: {
+        provider.costReads();
+        provider.costKept.told = JSON.stringify(provider.costSays());
+    }
     // AI Spend's own `rows` with the door after them, where it has one:
     // the one door for as long as it says the same, since AI Spend lists
     // its rows at every figure that moves.

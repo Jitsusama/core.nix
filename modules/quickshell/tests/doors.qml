@@ -27,9 +27,12 @@ pragma ComponentBehavior: Bound
 // lead, a row of a session, a machine or a repository it names a place
 // for holding Its Cell, Its Machine or Its Network after its copy, which
 // opens that page, and one it names none for holding its copy alone; an
-// answer that can't be told is asked again; and By Cell is last among AI
+// answer that can't be told is asked again, as often as its tries and no
+// more, and an opening's ask stands for that opening alone, so the next,
+// typed at home, asks anew; and By Cell is last among AI
 // Spend's own rows, says the line of the cells by what each spent and
-// opens them; and a
+// opens them, AI Spend's binding of its rows worked out again at no cell
+// told; and a
 // repository told of since Code's answer, stepped into, has its files
 // asked ahead and its branches only once Switch Branch is selected or
 // stepped into, which lists the branches served and no row of its own
@@ -250,6 +253,8 @@ ShellRoot {
         property var led: null
         // The row the cursor rests on, where a case says one.
         property var selected: null
+        // Whether anything is typed, where a case says so.
+        property bool typing: false
         // What the foot was last told to say.
         property var said: null
         property var sources: [theAgents, theCode, doors, theSpend]
@@ -405,6 +410,13 @@ ShellRoot {
     readonly property bool sessionAlone: root.sessionRow?.actsOnly ?? true
     // How often AI Spend was told one of its own doors may have moved.
     property int spendMoved: 0
+    // AI Spend's own rows with By Cell after them, bound as AI Spend
+    // binds the rows it lists, how often that was worked out again, and
+    // how often it had been as he went into AI Spend.
+    readonly property var spendListed: doors.withCostDoor([{ key: "own" }])
+    property int spendListings: 0
+    property int spendListingsThen: 0
+    onSpendListedChanged: root.spendListings += 1
     // What the seam's head says of the cells by what each spent.
     readonly property string costSays: "2 need you \u00b7 1 stuck \u00b7 3 of 12 moving"
     // The two budgets' rows as made before he was inside Budgets.
@@ -555,6 +567,8 @@ ShellRoot {
             cutsAgain();
         else if (waiting === "AI Spend left")
             spendLeft();
+        else if (waiting === "a report typed at home")
+            typedAtHome();
         else if (waiting === "a repository cloned since")
             cloned();
         else if (waiting === "its files alone")
@@ -1183,6 +1197,7 @@ ShellRoot {
             + "into, and AI Spend's own rows end with no door",
             [root.leadsAsked, keys(root.sessionRow.targets()), root.sessionRow.actsOnly,
                 keys(doors.withCostDoor([{ key: "own" }]))], [[], ["copy"], true, ["own"]]);
+        root.spendListingsThen = root.spendListings;
         theLauncher.open = true;
         theSpend.wanted = true;
         theLauncher.held = [{ row: { key: "collection:spend", from: theSpend } }];
@@ -1257,11 +1272,24 @@ ShellRoot {
         doors.cutAnswered(doors.cutAsked.said, root.led);
         Expect.same("AI Spend is told nothing more by the cells heard saying the same, "
             + "nor by an answer that leads where the last did", root.spendMoved - told, 0);
+        Expect.same("and its binding of the rows it lists read nothing of the cells' "
+            + "watch: every cell told since he went in worked it out again not once",
+            root.spendListings - root.spendListingsThen, 0);
+        // An answer that leads somewhere else is told, the once each.
+        doors.cutAnswered(doors.cutAsked.said,
+            { doors: Object.assign({}, root.led.doors, { machines: [] }) });
+        const unled = cutRow("row:spend:today/machine/0");
+        const without = [keys(unled.targets()), unled.actsOnly, root.spendMoved - told];
+        doors.cutAnswered(doors.cutAsked.said, root.led);
+        Expect.same("an answer that names no place for a thing it named one for takes "
+            + "its row's act off, AI Spend told to list again by that answer alone, and "
+            + "again by the one that names it once more",
+            [without, root.spendMoved - told], [[["copy"], true, 1], 2]);
         // The daemon hasn't read the node, a row of another machine joins,
-        // and an ask it can't answer is asked no more.
+        // and an ask it can't answer is asked again twice and no more.
         root.leads = root.unread;
         root.leadsAsked = [];
-        doors.cutTries = 0;
+        doors.cutTries = 2;
         root.spent = Object.assign({}, root.spent,
             { "row:spend:today/machine/1": { held: { machine: "osprey" } } });
         wait("an ask unanswered");
@@ -1270,16 +1298,19 @@ ShellRoot {
     // The things changed, so the daemon is asked again; an answer that
     // can't be told changes nothing, and past its tries is asked no more.
     function cutsUnanswered() {
-        // Four times the while an ask is asked again after.
-        if (root.leadsAsked.length < 1 || root.moments < 10)
+        // Its two tries take twice the while an ask is asked again after;
+        // this is eight times it, so a third would have come.
+        if (root.leadsAsked.length < 3 || root.moments < 20)
             return;
         const osprey = cutRow("row:spend:today/machine/1");
         Expect.same("as the things its rows are of change the daemon is asked again, of "
             + "them all; while it can't tell, what it last answered stands, the thing "
-            + "that joined holds no act, and past its tries it is asked no more",
+            + "that joined holds no act, and it is asked again as often as its tries "
+            + "and no more",
             [root.leadsAsked.map(asked => asked.machines),
                 keys(root.sessionRow.targets()), keys(osprey.targets()), osprey.actsOnly],
-            [[["heron", "osprey"]], ["copy", "verb:agent:cell:TIDE01"], ["copy"], true]);
+            [[["heron", "osprey"], ["heron", "osprey"], ["heron", "osprey"]],
+                ["copy", "verb:agent:cell:TIDE01"], ["copy"], true]);
         // With tries left, and another machine's row joined.
         doors.cutTries = 1000;
         root.leadsAsked = [];
@@ -1327,6 +1358,28 @@ ShellRoot {
             [root.leadsAsked, keys(root.sessionRow.targets()),
                 doors.withCostDoor([]).map(door => door.side)],
             [[], ["copy", "verb:agent:cell:TIDE01"], ["\u2026"]]);
+        theLauncher.held = [];
+        theLauncher.typing = true;
+        theLauncher.open = true;
+        wait("a report typed at home");
+    }
+
+    // Opened again at home with something typed, which may list a cut's
+    // rows as a report's words do: the daemon is asked anew, of the very
+    // things it answered the opening before, and nothing of AI Spend's
+    // own rows is watched, which home doesn't list.
+    function typedAtHome() {
+        // Twice the while an ask is asked again after.
+        if (root.leadsAsked.length < 1 || root.moments < 5)
+            return;
+        Expect.same("opened again and typed at home, the daemon is asked once more where "
+            + "the same things lead, an opening's ask standing for that opening alone, "
+            + "and the cells by what each spent aren't watched",
+            [root.leadsAsked.map(asked => asked.machines),
+                watching().some(watch => watch.includes("lens/costliest"))],
+            [[["dory", "heron", "osprey"]], false]);
+        theLauncher.open = false;
+        theLauncher.typing = false;
         theSpend.wanted = false;
         theLauncher.held = [{ row: { key: "collection:code", from: theCode } }];
         theLauncher.open = true;

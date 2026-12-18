@@ -600,6 +600,16 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_what_the_loop_holds
         (Some(&Value::Null), None),
         "a name no network goes by is answered as none, and as no error: {unnamed}"
     );
+    let doors = asked(json!({"id": "doors", "ask": "doors",
+        "sessions": ["s-tide01", "s-none"], "machines": ["heron"]}));
+    assert_eq!(
+        doors["doors"],
+        json!({"sessions": [{"session": "s-tide01", "address": "TIDE01",
+                "place": "cell/TIDE01"}],
+            "machines": [{"machine": "heron", "place": "machine/heron"}],
+            "repositories": []}),
+        "and the doors of AI Spend's things, on the same road: {doors}"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 

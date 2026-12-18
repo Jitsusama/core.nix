@@ -163,7 +163,7 @@
       "id": "spend:by-cell",
       "in": "spend",
       "name": "By Cell",
-      "term": "Agents/cell",
+      "term": "Agents/By Cell",
       "verb": "more",
       "glyph": "agent"
     }

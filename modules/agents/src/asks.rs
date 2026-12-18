@@ -632,9 +632,17 @@ pub(crate) mod tests {
         let doors = json!({"ask": "doors", "sessions": ["s-tide01"]});
         let undoored = asks.search(&doors, brief);
         assert_eq!(
-            (&undoored["doors"], &undoored["error"]["code"]),
-            (&Value::Null, &json!("unanswered")),
+            (undoored.get("doors"), &undoored["error"]["code"]),
+            (Some(&Value::Null), &json!("unanswered")),
             "the doors asked on the same road say so with none, never that there is none"
+        );
+        assert_eq!(
+            (undoored.get("words"), &undoored["error"]["message"]),
+            (
+                None,
+                &json!("the ask for doors wasn't answered: this daemon is still starting")
+            ),
+            "by their own key and in their own words, not a search's"
         );
         let before = woken.load(Ordering::SeqCst);
         for none in [
