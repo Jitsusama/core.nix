@@ -359,6 +359,22 @@ export function needsNothing(text: string): boolean {
 	return flatNothing(undressed(bare.replace(NEEDS_YOU, "")));
 }
 
+/** What a `Done:` or `Waiting:` line says to take a standing question back. */
+const ASKED_NO_LONGER = /\bno longer asked\b/i;
+
+/**
+ * Whether a reply says of a question its session asked that it is
+ * over: its last line ends the run `Done:` or `Waiting:` and says
+ * `no longer asked`. Read where either word alone is no word on the
+ * question, as in a reply to a peer while the person is away
+ * (question-stands.ts).
+ */
+export function saysAskOver(text: string): boolean {
+	const ending = endingOf(text);
+	const ends = ending === "done" || ending === "waiting";
+	return ends && ASKED_NO_LONGER.test(lastLineOf(text));
+}
+
 /** What a marked reply asks: its line, and the parts said under it. */
 interface Marked {
 	readonly said: string;

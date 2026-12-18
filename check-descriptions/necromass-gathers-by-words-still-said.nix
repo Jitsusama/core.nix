@@ -1,7 +1,8 @@
 ''
   what the gatherer reads by name is still named so by who says it: the machine that made
   one, in the row core's locked mycelium answers of a machine; the key it has a machine being
-  emptied refuse work by, which every ask of the gatherer says it tolerates; what necromass
+  emptied refuse work by, and the key it has one whose work disk is full refuse it by, each
+  of which every ask of the gatherer says it tolerates; what necromass
   says first of
   a log it couldn't read, by which one passed over for good is told from one tried again;
   and the words necromass takes to write one log's line and answers of it, by which a machine

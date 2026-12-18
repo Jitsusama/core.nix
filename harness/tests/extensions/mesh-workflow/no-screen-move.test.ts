@@ -25,7 +25,7 @@ vi.mock("../../../lib/mesh/present.ts", () => ({
 	whenPresent: () => () => {},
 }));
 
-/** Past steering's first look at its inboxes, three seconds in. */
+/** How long steering's first look, made as a start ends, is waited for. */
 const STEER_TAKEN_MS = 6000;
 
 const ID = "alpha-AAAAAAAA";

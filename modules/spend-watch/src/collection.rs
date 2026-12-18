@@ -266,6 +266,15 @@ pub struct Collection {
     /// is against usual, "$412 today" (VKCF3Z, 2026-11-08). While the
     /// screen is shared the shell says the first quiet line's instead.
     pub today: String,
+    /// What the day's model calls cost, whole, as a figure: the dollars
+    /// `today` and today's row say in words, whether any of them is
+    /// estimated, and the two said. It is the one figure a reader must
+    /// add to, since the top of AI Spend sums it with the machines'
+    /// rent (`split.rs`), and it moves only when the day's spend does.
+    /// It says nothing of whose money it is. Left out by a watch on
+    /// hold, which read nothing, and by an older watch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub today_spent: Option<report::Figure>,
     /// What every pi session together spent today, said as each of
     /// `sessions` is and empty when nothing was, for the launcher's Agents
     /// to say on its home row. While the screen is shared the shell shows
@@ -1251,6 +1260,7 @@ pub fn collection(
         hold: false,
         rents: None,
         today: today_said(picture),
+        today_spent: Some(report::spent_today(picture)),
         agents_today: report::by_sessions(picture, Period::Today),
         sessions_today: report::today_by_session(picture),
         helpers: report::helpers_by_session(picture, Period::Today),
@@ -1381,6 +1391,7 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         hold: true,
         rents: Some(renting.is_some()),
         today: String::new(),
+        today_spent: None,
         agents_today: String::new(),
         sessions_today: BTreeMap::new(),
         helpers: BTreeMap::new(),
@@ -2314,3 +2325,7 @@ mod quests_over_tests;
 #[cfg(test)]
 #[path = "collection_row_of_tests.rs"]
 mod row_of_tests;
+
+#[cfg(test)]
+#[path = "collection_today_tests.rs"]
+mod today_tests;

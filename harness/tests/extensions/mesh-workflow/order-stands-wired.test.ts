@@ -68,7 +68,7 @@ async function viewedAndSeated() {
 }
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
-// its inbox three seconds after it starts, as it does for a person.
+// its inbox as its start ends, as it does for a person.
 describe("an ordered carry that stands, of a session a window views", () => {
 	it("is kept only where its steer names a time it stands until", async () => {
 		const one = await viewedAndSeated();

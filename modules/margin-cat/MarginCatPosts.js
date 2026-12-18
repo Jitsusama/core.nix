@@ -374,13 +374,23 @@ function frame(showing, t) {
 // A `showing` cut short at the first drawing from `t` ms on that it may
 // stop at, the puppy at rest, so what's wanted next is planned from there
 // rather than once everything planned before is done; whole where it has
-// no such drawing left but its last.
+// no such drawing left but its last. A drawing of an idle that it may
+// leave at any frame (`lets`, Rests.leaves) is left once it's been shown
+// three, for the idle's last.
 function cut(showing, t) {
+    const last = showing.steps.length - 1;
     let ends = 0;
-    for (let at = 0; at < showing.steps.length - 1; at += 1) {
-        const step = showing.steps[at];
+    for (const [at, step] of showing.steps.entries()) {
+        const shown = Math.ceil((t - ends) / Trots.TICK);
         ends += step.ms;
-        if (ends > t && step.rest) {
+        if (ends > t && step.lets) {
+            const ms = Math.min(step.ms, Math.max(Trots.BRISK, shown) * Trots.TICK);
+            const steps = showing.steps.slice(0, at).concat([Object.assign({}, step, { ms })],
+                showing.steps.slice(Math.max(last, at + 1)));
+            const after = at < last ? showing.steps[last].ms : 0;
+            return { steps, ends: ends - step.ms + ms + after, done: showing.done };
+        }
+        if (ends > t && step.rest && at < last) {
             return { steps: showing.steps.slice(0, at + 1), ends, done: Mail.copied(step.stands) };
         }
     }
@@ -406,8 +416,14 @@ function sits(to) {
         // a step (Mail.TURNED): three quarters round, square on for one
         // drawing, three quarters the other way, and down, its last
         // drawing of the turn where it settles, so the sit is shown once.
+        // Out at a pixel a frame (Trots.PACES): at half that it was two
+        // seconds and more from the row laid to its seat, a third of her
+        // whole walk to it (E6N55C, 2026-12-18).
         Mail.turns(to, "sits", Mail.TURNED.away);
+        const hurried = to.brisk;
+        to.brisk = Trots.PACES;
         Mail.steps(to, Mail.SETTLES - (Mail.TURNS - 1) - Mail.TURNED.round[2], "sits", true);
+        to.brisk = hurried;
         Mail.turns(to, "sits", Mail.TURNED.round);
         seats(to);
         return;

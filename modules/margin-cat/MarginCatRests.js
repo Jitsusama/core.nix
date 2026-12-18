@@ -140,6 +140,19 @@ function blinks(to, times) {
         Mail.show(to, HELD.shuts, "blinks", seated(to, DRAWN.shuts));
         Mail.show(to, HELD.lids, "blinks", seated(to, DRAWN.lids));
         Mail.show(to, time + 1 < times ? HELD.opens : 1, "blinks", seated(to, open));
+        leaves(to, time + 1 < times);
+    }
+}
+
+// The drawing just added is one it `may` leave at any frame for its
+// showing's last, where she sets off as it's played (Posts.cut): its
+// sit between two blinks or two twitches, its look up at her, its hind
+// leg raised, its lie. Her setting off waited on its whole idle, up to
+// 80 frames of a look, and it packed 0.8 s late one time in four
+// (E6N55C, 2026-12-18).
+function leaves(to, may) {
+    if (may) {
+        to.steps[to.steps.length - 1].lets = true;
     }
 }
 
@@ -161,6 +174,7 @@ function wags(to, times) {
     for (let time = 0; time < times; time += 1) {
         Mail.show(to, Mail.HELD.wags[0], "wags", { puppy: Mail.posed(Mail.DRAWN.wags, x, set) });
         Mail.show(to, Mail.HELD.wags[1], "wags", { puppy: Mail.posed(Mail.DRAWN.sits, x, set) });
+        to.steps[to.steps.length - 1].rest = time + 1 < times;
     }
 }
 
@@ -171,6 +185,7 @@ function flicks(to, twice) {
     const open = to.now.puppy.pose;
     for (const [nth, frames] of HELD.flicks.slice(0, twice ? 3 : 1).entries()) {
         Mail.show(to, frames, "flicks", seated(to, nth === 1 ? open : DRAWN.flicks));
+        leaves(to, nth === 1);
     }
     Mail.show(to, 1, "flicks", seated(to, open));
 }
@@ -184,6 +199,7 @@ function lies(to) {
     }
     Mail.show(to, Mail.HELD.sits, "lies",
         { puppy: Mail.posed(Mail.DRAWN.lies, Mail.LIES, "lying") });
+    leaves(to, true);
 }
 
 // It lying in `pose`, its eyes open, half shut or shut.
@@ -232,9 +248,11 @@ function scratches(to) {
     const sat = pose => ({ puppy: Mail.posed(pose, x, set) });
     const [raised, stroke] = Mail.HELD.scratches;
     Mail.show(to, raised, "scratches", sat(Mail.DRAWN.scratches[0]));
+    leaves(to, true);
     for (let strokes = 0; strokes < STROKES; strokes += 1) {
         Mail.show(to, stroke, "scratches", sat(Mail.DRAWN.scratches[1]));
         Mail.show(to, stroke, "scratches", sat(Mail.DRAWN.scratches[0]));
+        leaves(to, true);
     }
     Mail.show(to, Mail.HELD.wags[1], "scratches", sat(Mail.DRAWN.sits));
 }
@@ -281,6 +299,7 @@ function eases(to, roll, at) {
         lies(to);
     } else {
         Mail.show(to, Mail.HELD.looks, "looks", seated(to, Mail.DRAWN.looks));
+        leaves(to, true);
         Mail.show(to, Mail.HELD.wags[1], "looks", seated(to, Mail.DRAWN.sits));
     }
 }

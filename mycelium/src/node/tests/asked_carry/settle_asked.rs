@@ -135,7 +135,7 @@ pub(super) fn skiff_left_by_harbour(dir: &Path, answer: &str) -> Shared<Memory> 
 
 /// What skiff keeps in `dir` of what settling came to, a line each,
 /// without the carry and the time each names.
-fn kept_of_settling(dir: &Path) -> Vec<Value> {
+pub(super) fn kept_of_settling(dir: &Path) -> Vec<Value> {
     // No file is no line kept.
     let kept = fs::read_to_string(dir.join("settles.jsonl")).unwrap_or_default();
     kept.lines()

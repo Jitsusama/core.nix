@@ -12,11 +12,13 @@
 //! terminal the person opened it in, so it is proved by less than a
 //! surface is: its asker is the person's own by every mark the node
 //! reads of a process, runs the program the declared path leads to,
-//! and is still the process that connected. Which program it runs
-//! is read as a surface's is ([`Tells::runs`]): from the kernel's
-//! folder of processes, or on a Mac, which keeps none, from what
-//! its kernel tells of the process, by the declared file's own name
-//! or its store's link to it.
+//! and is still the process that connected. That is one proof
+//! ([`portal::proved`]), by which the portal's word that it asks is
+//! taken too (`../asker/surface.rs`). Which program it runs is read
+//! as a surface's is: from the kernel's folder of processes, or on
+//! a Mac, which keeps none, from what its kernel tells of the
+//! process, by the declared file's own name or its store's link to
+//! it.
 //!
 //! Known wrong: that holds against habit and mistake alone. A
 //! process of the person's account that no fence holds can start
@@ -36,12 +38,11 @@
 //! not a line of its own, so keys that go on begin no count again
 //! of an act whose row counts its runs for a line (`most_a_line`).
 
-use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::asker::surface::Tells;
-use super::super::{Processes, Shared, asker, worker};
+use super::super::asker::surface::portal::{self, Not};
+use super::super::{Processes, Shared};
 use super::named;
 use super::own::AGAIN;
 use crate::declared::{self, Declared, NotKnown};
@@ -61,10 +62,6 @@ const AGAIN_S: u32 = 5;
 /// ([`AGAIN_S`]), so a word that came late begins no line, and keys
 /// that rested longer do.
 const ONE_LINE: Duration = Duration::from_secs(15);
-
-/// What only the person's own login does here, as a refusal of an
-/// asker read as another's says it ([`asker::persons_own`]).
-const SAYS: &str = "say where the person's keys go";
 
 /// Why the node of a machine no person works on takes the word from
 /// nobody, after its machine's name.
@@ -135,43 +132,30 @@ fn unlisted(here: &str, said: &Keyed) -> String {
     )
 }
 
-/// That the asker of the word is the portal the person runs: the
-/// process `client` at the connection, its number and its start as
-/// read when the connection was taken up, judged `persons` own by
-/// what claims it and told the person's by its forebears and its
-/// unit ([`asker::persons_own`]), running the program this machine
-/// declares, as far as that is `known`, read where it leads now
-/// and held to the program the kernel names of that process
-/// ([`Tells::runs`]), and still that process once all of it is
-/// read. Else why not, after the name of the machine `here`.
+/// That the asker of the word is the portal the person runs
+/// ([`portal::proved`]): the process `client` at the connection,
+/// judged `persons` own, running the program this machine declares
+/// as far as that is `known`, and still the process that
+/// connected. Else why not, in the word's own refusal, after the
+/// name of the machine `here`.
 fn proved(
-    (client, started): (Option<i32>, Option<u64>),
+    client: (Option<i32>, Option<u64>),
     persons: bool,
     processes: &Processes,
     known: &Result<Option<Declared>, NotKnown>,
     here: &str,
 ) -> Result<(), String> {
     let refused = |why: &str| format!("{here} {why}");
-    let declared = known
-        .as_ref()
-        .map_err(|NotKnown| format!("{here}'s {UNREAD}"))?;
-    let proves = declared
-        .as_ref()
-        .and_then(|declared| declared.proves_keys.as_ref())
-        .ok_or_else(|| refused(UNDECLARED))?;
-    let pid = client.ok_or_else(|| refused(UNNAMED))?;
-    if !persons || asker::persons_own(Some(pid), processes, SAYS).is_err() {
-        return Err(refused(NOT_THE_PERSONS));
-    }
-    let tells = Tells::of(processes).ok_or_else(|| format!("{here}'s {NO_PROGRAMS}"))?;
-    let leads = fs::canonicalize(&proves.program).map_err(|_| refused(LEADS_NOWHERE))?;
-    // A process whose program can't be read has ended, or was never
-    // this account's to read: either way it isn't read as running
-    // the declared one.
-    if tells.runs(pid, &leads).is_err() {
-        return Err(another(here, pid));
-    }
-    worker::still_the_asker((pid, started), processes).map_err(|why| format!("{why}: {AGAIN}"))
+    portal::proved(client, persons, processes, known).map_err(|not| match not {
+        Not::Unread => format!("{here}'s {UNREAD}"),
+        Not::Undeclared => refused(UNDECLARED),
+        Not::Unnamed => refused(UNNAMED),
+        Not::Anothers => refused(NOT_THE_PERSONS),
+        Not::NoPrograms => format!("{here}'s {NO_PROGRAMS}"),
+        Not::LeadsNowhere => refused(LEADS_NOWHERE),
+        Not::Another(pid) => another(here, pid),
+        Not::Moved(why) => format!("{why}: {AGAIN}"),
+    })
 }
 
 impl<S: Store> Shared<S> {

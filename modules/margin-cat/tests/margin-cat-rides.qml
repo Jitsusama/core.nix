@@ -199,7 +199,15 @@ QtObject {
     // top whatever its beat (E6N55C, 2026-12-18), and a step short of its seat ends at its
     // seat. Put out to the right, the column it left comes first and holds the window
     // that was over it, not its own: it rode nothing and fell to the floor, its puppy
-    // after it (a real niri, 2026-12-18, a pixel short of its seat on a walk).
+    // after it (a real niri, 2026-12-18, a pixel short of its seat on a walk). The
+    // windows as they were are as its seat last moved: taken into the stack, its own
+    // window's word came before the one over it was told shrunk, so that one is kept
+    // across its own still, and it fell the same (a real niri, the same day). And niri
+    // tells the put-out in four words: its window's new column number first, the window
+    // still where it lay, so kept from that word it's a column of its own under the one
+    // it was stacked with, and the window beside the stack hasn't moved over yet. The
+    // first column there held no row at its top, and it fell again (the same niri, each
+    // word printed).
     function putOut(expect) {
         const { among } = world();
         const over = { id: 1, left: 16, top: 16, width: 400, height: 376, column: 0 };
@@ -209,9 +217,9 @@ QtObject {
             Object.assign({}, hers, full, { left: 432, column: 1 })];
         const left = [Object.assign({}, hers, full),
             Object.assign({}, over, full, { left: 432, column: 1 })];
-        const out = (x, now, seat) => Paths.walk({ x, y: 399 }, { x: seat, y: 7 }, among({
+        const out = (x, now, seat, was) => Paths.walk({ x, y: 399 }, { x: seat, y: 7 }, among({
             hurried: true, cols: Paths.columns(now, 0),
-            before: Paths.columns([over, hers], 0) }));
+            before: Paths.columns(was ?? [over, hers], 0) }));
         const told = way => [way.beats.map(beat => beat.name), way.beats[0].to];
         for (const [x, name] of [[212, "sat at its seat"], [213, "a step short of its seat"]])
             expect(`${name}, its window put out to the right, it rides to its seat there`,
@@ -220,6 +228,17 @@ QtObject {
             told(out(172, right, 628)), [["rides", "goes", "lands"], { x: 588, y: 7 }]);
         expect("the window that was over it not told grown yet, it rides with its own the same",
             told(out(213, [over, right[1]], 628)), [["rides", "lands"], { x: 628, y: 7 }]);
+        const kept = [Object.assign({}, over, full), hers];
+        for (const [now, name] of [[[over, right[1]], "its own window's word first"],
+            [right, "both told at once"]])
+            expect(`the window over it kept from before it shrank, ${name}, it rides the same`,
+                told(out(213, now, 628, kept)), [["rides", "lands"], { x: 628, y: 7 }]);
+        const beside = Object.assign({}, right[1], { id: 3, column: 2 });
+        expect("its new column told a word before its new place, it rides the same",
+            told(out(212, [over, beside, right[1]].map(one => one.id === 2
+                ? Object.assign({}, one, { height: 376 }) : one), 628,
+            [over, beside, Object.assign({}, hers, { column: 1 })])),
+            [["rides", "lands"], { x: 628, y: 7 }]);
         expect("put out to the left, its window where the stack was, it rides straight up",
             told(out(212, left, 212)), [["rides", "lands"], { x: 212, y: 7 }]);
     }

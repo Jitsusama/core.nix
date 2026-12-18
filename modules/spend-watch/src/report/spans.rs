@@ -39,6 +39,18 @@ impl Figure {
     }
 }
 
+/// What the day's model calls cost, whole, as today's row says it in
+/// words: every piece of today's, whoever spent it.
+pub fn spent_today(picture: &Picture) -> Figure {
+    let (from, to) = Period::Today.days(&picture.zone, picture.now);
+    let pieces = picture.between(from, to);
+    let spent = (
+        crate::series::total(pieces),
+        crate::series::estimated(pieces),
+    );
+    Figure::of(Some(&spent))
+}
+
 /// A session's spend over each span, or a quest's.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Spans {

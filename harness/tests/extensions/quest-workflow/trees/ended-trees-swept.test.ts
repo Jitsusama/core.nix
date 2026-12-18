@@ -2,114 +2,28 @@
  * The machine's sweep of the trees of hyphae nobody will come back to:
  * a tree a hypha cut here is released, by that hypha's own release,
  * once the hypha is sealed or has had no live cell for seven days, and
- * only by a pass after the one that first listed it.
+ * only by a pass after the one that first listed it. How its node is
+ * asked is in `ended-trees-node.test.ts`, and the file that holds a
+ * machine to listing in `ended-trees-held.test.ts`.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-	type EndedTreesAsking,
-	endedTreesPass,
-	LISTED_FIRST_MS,
-} from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
+import { LISTED_FIRST_MS } from "../../../../extensions/quest-workflow/sessions/ended-trees-swept.ts";
 import { unregisterTreeProvider } from "../../../../lib/core/tree/index.ts";
 import { SESSIONLESS_HYPHA_MS } from "../../../../lib/core/work/sweep-numbers.ts";
-import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
-import { listTreesOnQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
-import { succeeded } from "../_helpers.ts";
 import {
-	fixture,
-	KEPT,
-	machine,
-	questWithTrees,
-	type Releasing,
-	times,
-} from "../support/sealed-trees.ts";
-
-const MIB = 1024 * 1024;
-
-/** The moment the hyphae of these cases are made at. */
-const MADE = Date.now();
-
-/**
- * A moment past which a hypha made now has had no live cell for the
- * bound: a hypha counts from the end of the day it began.
- */
-const A_WEEK_ON = MADE + SESSIONLESS_HYPHA_MS + 2 * LISTED_FIRST_MS;
-
-/** What a pass said, and what it wrote to the sweep's log. */
-interface Heard {
-	told: string[];
-	logged: Record<string, unknown>[];
-}
-
-/** One pass at `now`, this machine's node answering and no cell present unless `over` says. */
-async function pass(
-	now: number,
-	over: Partial<EndedTreesAsking> & {
-		sight?: Partial<EndedTreesAsking["sight"]>;
-	} = {},
-): Promise<Heard> {
-	const heard: Heard = { told: [], logged: [] };
-	clearDiscoveryCache();
-	await endedTreesPass({
-		questsRoot: join(fixture.root, "quests"),
-		listOnly: false,
-		tell: (line) => heard.told.push(line),
-		log: (line) => heard.logged.push(line),
-		listedAt: join(fixture.root, "hypha-trees-listed.json"),
-		...over,
-		sight: {
-			now: () => now,
-			node: async () => new Map(),
-			presences: () => [],
-			records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
-			state: (questsRoot) =>
-				createQuestState({
-					questsRoot,
-					standsWithin: async (path, own) => {
-						const said = await machine.stands(path, own);
-						return typeof said === "string" ? { why: said, live: false } : said;
-					},
-					sessionRuns: () => undefined,
-				}),
-			measured: async () => ({ files: 3, bytes: 5 * MIB, more: false }),
-			...over.sight,
-		},
-	});
-	return heard;
-}
-
-/** A sealed hypha whose one tree its sealing left standing, nobody within it now. */
-async function sealedWithATreeLeft(releasing?: Releasing) {
-	const made = await questWithTrees(releasing);
-	await made.attach("sess-inside");
-	succeeded(await made.seal("conclude"));
-	succeeded(
-		await made.act({ action: "session-detach", sessionId: "sess-inside" }),
-	);
-	return made;
-}
-
-/** A live hypha with its tree, the session that made it gone from it. */
-async function liveWithATree(releasing?: Releasing) {
-	const made = await questWithTrees(releasing);
-	const id = made.state.questId ?? "";
-	succeeded(await made.act({ action: "session-detach", sessionId: "sess-1" }));
-	return { ...made, id };
-}
-
-/** Whether the folder at `path` stands or is gone. */
-const standing = (path: string): string =>
-	existsSync(path) ? "stands" : "gone";
-
-/** The paths the hypha at `questDir` still lists. */
-function listedBy(questDir: string | null): string[] {
-	const listing = listTreesOnQuest(questDir ?? "");
-	return listing.ok ? listing.trees.map((tree) => tree.path) : [];
-}
+	A_WEEK_ON,
+	listedBy,
+	liveWithATree,
+	MADE,
+	pass,
+	questWithTreesSealed,
+	sealedWithATreeLeft,
+	standing,
+} from "../support/ended-trees.ts";
+import { fixture, KEPT, machine, times } from "../support/sealed-trees.ts";
 
 describe("the sweep's pass over the trees of hyphae nobody will come back to", () => {
 	it("lists a sealed hypha's tree with its hypha, its state, its size and what it would do, and takes nothing, where it is asked only to list", async () => {
@@ -155,18 +69,78 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 		expect(listedBy(state.questDir)).toEqual([]);
 		expect(logged).toEqual([
 			{ hyphaTreeAsked: path, hypha: state.questId, why: "sealed", mb: 5 },
-			{ hyphaTreeReleased: path, hypha: state.questId },
+			{ hyphaTreeReleased: path, hypha: state.questId, said: [KEPT] },
 		]);
 		expect(told).toContain(
-			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: released.`,
+			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: released; its provider said: ${KEPT}.`,
 		);
 		expect(
 			times(journey(), `Pruning the tree at ${path}: ${KEPT}.`),
 			"times the Journey keeps what its provider said",
 		).toBe(1);
 		expect(journey()).toContain(
-			`The machine's sweep released the tree at ${path}, since the hypha is sealed.`,
+			`The machine's sweep released the tree at ${path}, since the hypha is sealed. Its provider said: ${KEPT}.`,
 		);
+	});
+
+	it("says in the hypha's Journey, in the one line of the take, each thing its provider said it kept and where", async () => {
+		const stash = "kept 2 changed files as refs/kept/its-tree";
+		const { path, journey } = await sealedWithATreeLeft((input) => {
+			input.say?.(KEPT);
+			input.say?.(stash);
+		});
+		await pass(MADE);
+
+		const { logged } = await pass(MADE + LISTED_FIRST_MS);
+
+		expect(journey()).toContain(
+			`The machine's sweep released the tree at ${path}, since the hypha is sealed. Its provider said: ${KEPT}; ${stash}.`,
+		);
+		expect(logged.at(-1)).toMatchObject({ said: [KEPT, stash] });
+	});
+
+	it("says of each of two trees what its provider said of that one, and of neither what it said of the other", async () => {
+		const { state, journey } = await questWithTreesSealed(
+			["one", "two"],
+			(input) => input.say?.(`kept its work as refs/kept${input.path}`),
+		);
+		const trees = ["one", "two"].map((name) => join(fixture.root, name));
+		await pass(MADE);
+
+		const { told, logged } = await pass(MADE + LISTED_FIRST_MS);
+
+		for (const path of trees) {
+			expect(journey()).toContain(
+				`The machine's sweep released the tree at ${path}, since the hypha is sealed. Its provider said: kept its work as refs/kept${path}.`,
+			);
+			expect(told).toContain(
+				`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: released; its provider said: kept its work as refs/kept${path}.`,
+			);
+			expect(logged).toContainEqual({
+				hyphaTreeReleased: path,
+				hypha: state.questId,
+				said: [`kept its work as refs/kept${path}`],
+			});
+		}
+	});
+
+	it("says in the hypha's Journey that its provider said nothing, where it kept nothing aside", async () => {
+		const { state, path, journey } = await sealedWithATreeLeft();
+		await pass(MADE);
+
+		const { told, logged } = await pass(MADE + LISTED_FIRST_MS);
+
+		expect(journey()).toContain(
+			`The machine's sweep released the tree at ${path}, since the hypha is sealed. Its provider said nothing of keeping any of it aside.`,
+		);
+		expect(told).toContain(
+			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: released.`,
+		);
+		expect(logged.at(-1)).toEqual({
+			hyphaTreeReleased: path,
+			hypha: state.questId,
+			said: [],
+		});
 	});
 
 	it("leaves a tree its provider refuses, says why, and asks again at a later pass", async () => {
@@ -284,21 +258,6 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 		expect(told).toContain(
 			`hypha tree ${path} (5 MB), of ${state.questId}, which is sealed: stays, since its provider couldn't be told that its work has ended: the machine's processes couldn't be read.`,
 		);
-		expect(asked).toEqual([]);
-		expect(standing(path)).toBe("stands");
-	});
-
-	it("takes nothing, and says why, where this machine's node can't be asked", async () => {
-		const { asked, path } = await sealedWithATreeLeft();
-		await pass(MADE);
-
-		const { told } = await pass(MADE + LISTED_FIRST_MS, {
-			sight: { node: async () => undefined },
-		});
-
-		expect(told).toEqual([
-			"hypha trees: this machine took none, since its node didn't answer, and it alone says which cells live on other machines; a pass once the node answers judges them.",
-		]);
 		expect(asked).toEqual([]);
 		expect(standing(path)).toBe("stands");
 	});
@@ -421,18 +380,3 @@ describe("the sweep's pass over the trees of hyphae nobody will come back to", (
 		expect(standing(path)).toBe("stands");
 	});
 });
-
-/** A sealed hypha with a tree for each of `names` left standing, nobody within them now. */
-async function questWithTreesSealed(names: readonly string[]) {
-	const made = await questWithTrees(undefined, names);
-	for (const name of names) {
-		await made.attach(`sess-${name}`, join(fixture.root, name));
-	}
-	succeeded(await made.seal("conclude"));
-	for (const name of names) {
-		succeeded(
-			await made.act({ action: "session-detach", sessionId: `sess-${name}` }),
-		);
-	}
-	return made;
-}

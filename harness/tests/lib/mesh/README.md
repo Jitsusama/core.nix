@@ -20,6 +20,8 @@ For `sprout` one more:
 - `support/`: the needs, cells and ties the need-routing tests build,
   the runner the sprout tests answer through, a stand-in node that
   keeps the marks of typed lines it is told and says which it holds,
+  a stand-in node that answers each line it reads at a socket in a
+  folder of the test's own,
   and the parked peer and the message to it the parked-peer tests share.
 - `fixtures/`: a program a test runs as a process of its own: the
   stand-in node the `nodes-program` process test asks which build it

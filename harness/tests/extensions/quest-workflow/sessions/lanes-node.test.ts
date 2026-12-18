@@ -148,7 +148,7 @@ describe("the node asked how sessions stand, for a word that lets a folder go", 
 		);
 
 		expect(await nodeSays(seen, [ENDED])).toBe(
-			"the node's word lets no folder go here: the node serving /run/other-worker.sock wasn't asked",
+			"the node's word lets nothing go here: the node serving /run/other-worker.sock wasn't asked",
 		);
 		expect(calls).toEqual([]);
 	});
