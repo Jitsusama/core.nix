@@ -118,6 +118,12 @@ A to-do's record is `to-do:<hypha>:<id>`, with `item`, `verdict`, `joel`,
 `state` and `order` as [`src/stream.rs`][stream] says them. Given the
 launcher's words it carries `acts` too, each with the ask that does it.
 
+No ask is answered before the daemon's first telling: its socket is
+held from the start and nothing is taken from it until the records
+stand. So a watch opened as the daemon starts waits, and holds every
+standing to-do once answered; answered sooner it held none, and a
+surface took each to-do told after for a new one.
+
 `rose` is on the record of a to-do, the folder's or a far one, while
 its `state` is `now`, and says why it came to wait on him
 ([Why a To-Do Rose](#why-a-to-do-rose)). A record that bears none is no
