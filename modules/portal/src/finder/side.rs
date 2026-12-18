@@ -204,6 +204,11 @@ fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     let rest = stood.map(|line| Row::Said(Tone::Text, inset, line));
     side.rows.extend(rest);
     side.part();
+    // What became of an answer of his, over all its session says.
+    if let Some(back) = &look.offers.back {
+        side.say(Tone::Text, 0, back);
+        side.part();
+    }
     // An empty line is the break its writer left between two
     // parts, as a panel's body has them.
     for told in &look.offers.told {
@@ -396,6 +401,11 @@ mod tests {
         let side = read(&said(&asked, On::Listed, 60));
         let told = ["", "The tree is clean.", "", "It takes ten minutes.", ""];
         assert_eq!(side[2..7], told, "two parts, one gap between: {side:?}");
+        // What became of an answer of his is a part of its own, first.
+        asked.offers.back = Some("Answered at 11:51: untaken".to_owned());
+        let side = read(&said(&asked, On::Listed, 60));
+        let back = ["", "Answered at 11:51: untaken", "", "The tree is clean."];
+        assert_eq!(side[2..6], back, "over what its session tells: {side:?}");
     }
 
     #[test]
