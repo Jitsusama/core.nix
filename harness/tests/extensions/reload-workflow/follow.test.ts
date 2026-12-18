@@ -23,7 +23,6 @@ import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	follow,
-	MOVE_TAKEN_AS_ASKED,
 	RESTS,
 	WAITING_ENTRY,
 } from "../../../extensions/reload-workflow/follow.ts";
@@ -32,6 +31,7 @@ import {
 	HELD_MS,
 } from "../../../extensions/reload-workflow/held.ts";
 import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
+import { MOVE_TAKEN_AS_ASKED } from "../../../extensions/reload-workflow/waits.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { noteRun, REST_MS } from "../../../lib/internal/reload/rest.ts";

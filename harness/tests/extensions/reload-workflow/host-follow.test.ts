@@ -15,7 +15,6 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import {
 	type Follower,
 	follow,
-	MOVE_TOOK_HOSTS,
 	RESTS,
 	stopFollowing,
 } from "../../../extensions/reload-workflow/follow.ts";
@@ -24,6 +23,7 @@ import {
 	takeHostedLanding,
 } from "../../../extensions/reload-workflow/hosted.ts";
 import { landedText } from "../../../extensions/reload-workflow/lifecycle.ts";
+import { MOVE_TOOK_HOSTS } from "../../../extensions/reload-workflow/waits.ts";
 import {
 	type HostReloadRequest,
 	installHost,

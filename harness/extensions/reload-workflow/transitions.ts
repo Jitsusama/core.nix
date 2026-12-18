@@ -55,6 +55,12 @@ import { getParentPiInstall } from "../../lib/subagent/install.ts";
 import { hostReloads, reloadThroughHost } from "./hosted.ts";
 import { canonical, PACKAGE_NAME } from "./lifecycle.ts";
 import { treeInItsOwnPi } from "./rules.ts";
+import {
+	BEHIND_THE_FIRST,
+	behindTheFirst,
+	NOTHING_STARTED,
+	saysItGoes,
+} from "./says-first.ts";
 
 /** What `onto` says to mean the install pi's settings name. */
 export const INSTALLED = "installed";
@@ -566,17 +572,31 @@ async function reloadOnce(
 			"warning",
 		);
 	}
+	// The follower's own goes first onto what its install has now, or
+	// waits on the session that did (says-first.ts). Taken back quietly,
+	// its next look says where it stands and asks again once the first
+	// is back; a reload somebody asked for is theirs to judge.
+	if (request.by === "self" && behindTheFirst(ctx)) {
+		slot.request = undefined;
+		slot.dispatched = false;
+		slot.dispatchedAt = undefined;
+		run.tookBack?.(BEHIND_THE_FIRST, {});
+		return false;
+	}
+	// Said before anything is touched: from here its context goes stale,
+	// and each step is kept in its record as it is taken.
+	const trail = saysItGoes(ctx, request, running.root);
 	let restore: Restore | undefined;
 	if (request.tree !== undefined) {
 		try {
 			restore = await pointEntryAt(settings, PACKAGE_NAME, request.tree);
+			trail.step("pi's settings were pointed at the tree");
 		} catch (error) {
+			const why = error instanceof Error ? error.message : String(error);
+			trail.failed("pi's settings could not be pointed at the tree", why);
 			slot.request = undefined;
 			slot.dispatched = false;
-			ctx.ui.notify(
-				`Did not reload: ${error instanceof Error ? error.message : String(error)}`,
-				"error",
-			);
+			ctx.ui.notify(`Did not reload: ${why}`, "error");
 			return false;
 		}
 	}
@@ -584,10 +604,16 @@ async function reloadOnce(
 	slot.waitingIn = undefined;
 	slot.reloading = true;
 	let restored: boolean | undefined;
+	let threw: string | undefined;
+	trail.step("pi's reload was called");
 	try {
 		await ctx.reload();
+	} catch (error) {
+		threw = `pi's reload threw: ${error instanceof Error ? error.message : String(error)}`;
+		throw error;
 	} finally {
 		slot.reloading = false;
+		if (threw === undefined) trail.step("pi's reload returned");
 		if (restore) {
 			try {
 				restored = await restore();
@@ -595,13 +621,26 @@ async function reloadOnce(
 				// Unwritten is as bad as changed: the settings may still name the tree.
 				restored = false;
 			}
+			trail.step(
+				restored
+					? "pi's settings were put back"
+					: "pi's settings may still name the tree",
+			);
 		}
 		// Left by the new runtime if it came up; this context is stale now,
 		// so it is the only voice the reload has.
 		const landed = reloadSlot().landed;
 		slot.request = undefined;
 		slot.dispatched = false;
+		// pi draws a load that failed in the window and returns all the
+		// same, so a reload with no runtime to say it landed did not.
+		if (landed) trail.landed();
+		else trail.failed(NOTHING_STARTED, threw ?? NO_WORD_LEFT);
 		landed?.({ ...request, ...(restored === undefined ? {} : { restored }) });
 	}
 	return true;
 }
+
+/** Why a reload that returned is read as failed: nothing said it landed. */
+const NO_WORD_LEFT =
+	"pi's reload returned and the code it loaded left no way to say it landed; where pi's own load failed, its window says why";

@@ -123,7 +123,12 @@ no caller reads by.
   checkout or one folder of a larger one (`head.ts` `repositoryOf`),
   and a version of an install may hold the package's files alone:
   its folder's name then says its commit, and the install's mirror
-  its history (`loaded.ts` `mirrorOf`, `version-order.ts`).
+  its history (`loaded.ts` `mirrorOf`, `version-order.ts`). A
+  reload's own record, written before pi's reload is called and a
+  step at a time after, so one that never landed shows what was
+  tried (`way-back.ts`), and which session on the machine went
+  first onto a version and whether it came back, which the rest
+  wait on (`first-back.ts`).
 - **`room/`**: a cloud machine's layout as its config tells it
   (its root, the bare repository that marks it and the further folders
   whose repositories pi's git accepts there), the one layout held

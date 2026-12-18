@@ -44,6 +44,7 @@ import {
 	sayHeldOnce,
 } from "../../lib/internal/install/held.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
+import { versionLaid } from "../../lib/internal/reload/first-back.ts";
 import { askHeldIn, TAKES_TREE } from "../../lib/internal/reload/laid.ts";
 import { launcherSays } from "../../lib/internal/reload/launcher-says.ts";
 import {
@@ -89,7 +90,9 @@ import {
 } from "./lifecycle.ts";
 import { keepMcpServersAcrossReloads } from "./mcp.ts";
 import { followLaid, type RoomFollower, stopFollowingLaid } from "./room.ts";
+import { installedRoots } from "./roots.ts";
 import { reloadRules, settingsNameAPackage } from "./rules.ts";
+import { sayNotLanded, speaksThrough } from "./says-first.ts";
 import { sayStopped } from "./stopped-said.ts";
 import {
 	COMMAND,
@@ -272,6 +275,11 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// or runs, and a session long down is told so ahead of what reached
 		// it meanwhile, which other extensions hand it as git answers.
 		sayCameUp(pi, ctx, running.root);
+		// A reload says that it goes through the runtime that is live as
+		// it does, and one that never landed is said by the first start
+		// to find its record (says-first.ts).
+		speaksThrough(pi, ctx, () => versionLaid(installedRoots(settings)));
+		sayNotLanded(pi, ctx, () => describeLoaded(PACKAGE_NAME, running));
 		// A room's seat asks its node where its hold was begun while git
 		// says what runs, so its follower knows from its first look.
 		const socket = hosted() ? undefined : workerSocket();
