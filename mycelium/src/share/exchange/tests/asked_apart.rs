@@ -296,3 +296,25 @@ fn a_text_queued_again_unnamed_waits_behind_those_the_other_end_named() {
         "and is asked once each of them has had its turn"
     );
 }
+
+// Every text waits its turn on every link that named it, so an end
+// that stops sending leaves none unasked: the link that goes on
+// asks in its turn for each text the other never brought.
+#[test]
+fn a_quest_one_of_two_ends_stops_sending_is_laid_whole_by_the_end_that_goes_on() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut links, asked) = named_by_each((&osprey, &skiff, &tern), &[&skiff]);
+    let bodies = bodies_crossing(&mut links, asked, 1);
+    assert_eq!(
+        bodies,
+        TEXTS + ASKED_AT_ONCE,
+        "the control: skiff sends the one round asked of it, which never comes, and \
+         osprey sends every text"
+    );
+    let keys = text_keys();
+    assert_eq!(
+        (named_by(&tern, &keys), lacked_by_tern(&osprey)),
+        (named_by(&osprey, &keys), Vec::new()),
+        "tern holds every text, and a wait on osprey reads it so"
+    );
+}
